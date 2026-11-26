@@ -24,6 +24,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 
 import java.io.ByteArrayInputStream;
@@ -68,6 +69,35 @@ public final class Shapeshifter {
                                           final FunctionRegistry registry,
                                           final Encoding source) {
         return Compiler.compile(project, registry, source);
+    }
+
+    /// Compile a configuration against the functions it may call and the formats its native
+    /// templates may read (design 42 §4): a format with no reader registered is a
+    /// [ConfigException], by name.
+    ///
+    /// @param project   the configuration
+    /// @param functions the functions it may call
+    /// @param formats   the readers its native templates may use
+    /// @return the graph
+    public static CompiledProject compile(final Project project,
+                                          final FunctionRegistry functions,
+                                          final FormatRegistry formats) {
+        return Compiler.compile(project, functions, formats);
+    }
+
+    /// Compile a configuration for a reading, against the functions it may call and the formats
+    /// its native templates may read: [#compile(Project, FunctionRegistry, Encoding)] with readers.
+    ///
+    /// @param project   the configuration
+    /// @param functions the functions it may call
+    /// @param formats   the readers its native templates may use
+    /// @param source    the reading the input is in; never `auto`
+    /// @return the graph
+    public static CompiledProject compile(final Project project,
+                                          final FunctionRegistry functions,
+                                          final FormatRegistry formats,
+                                          final Encoding source) {
+        return Compiler.compile(project, functions, formats, source);
     }
 
     /// Whether a configuration writes text rather than XML events (design 24), asked without

@@ -160,6 +160,10 @@ class EveryVariantTest {
                 new MatchExpression.Delimiter(",", "\\", "\"", "\""),
                 new MatchExpression.Source(),
                 new MatchExpression.Named(),
+                // A format a library reads (design 42), with all it can say and with nothing,
+                // which is written as the bare name
+                new MatchExpression.Native.Json("$.users[*]", List.of("name", "age")),
+                new MatchExpression.Native.Json(null, List.of()),
                 // The pattern tree, every node once (design 38)
                 new MatchExpression.Pattern(new PatternNode.Sequence(List.of(
                         new PatternNode.Labelled(new PatternNode.Tag("x"), "t", null),

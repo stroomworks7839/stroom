@@ -104,7 +104,7 @@ final class RootPlanner {
      * The directive of the first apply-templates in a body, searched top down and inside any
      * {@code element} that encloses it — the same descent the split makes.
      */
-    private static ApplyDirective applyDirective(final List<OutputNode> body) {
+    static ApplyDirective applyDirective(final List<OutputNode> body) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply) {
                 return apply.directive();

@@ -16,16 +16,16 @@
 
 package stroom.shapeshifter.engine.exec;
 
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
-import stroom.shapeshifter.engine.graph.CompiledMatch;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.graph.CompiledTemplate;
-import stroom.shapeshifter.engine.graph.RootPlan;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.match.RecordReader;
 import stroom.shapeshifter.engine.match.Records;
 import stroom.shapeshifter.engine.output.XmlByteSink;
@@ -47,13 +47,13 @@ import static org.assertj.core.api.Assertions.tuple;
 
 /// A level of native templates (design 42 §3, phase 0 step 0a), run over a test reader of fixed
 /// records, since nothing in the model can name a reader yet. Each configuration is compiled with
-/// regex templates whose groups stand where a reader's fields will, and the regexes are then
-/// swapped for readers.
+/// `json` templates whose reader is the test's, registered for the compile: each template's `select`
+/// names the reader it gets.
 class TestLevel {
 
     private static final String ROW = "{\"value-of\": {\"parts\": [{\"text\": \"[\"}, "
-                                      + "{\"capture\": {\"group\": 1}}, {\"text\": \":\"}, "
-                                      + "{\"capture\": {\"group\": 2}}, {\"text\": \"]\"}]}}";
+                                      + "{\"capture\": {\"label\": \"name\"}}, {\"text\": \":\"}, "
+                                      + "{\"capture\": {\"label\": \"age\"}}, {\"text\": \"]\"}]}}";
 
     @Test
     void eachRecordIsAMatchAndItsFieldsAreTheGroups() {
@@ -128,6 +128,24 @@ class TestLevel {
     }
 
     @Test
+    void aReadersStructuredFieldIsCopiedWhenItIsCaptured() {
+        // The reader fills one map for every record, as a reader reusing its maps would. The
+        // first template keeps the first record's map, and the second template's records then
+        // rebind the reader's map: what was kept is the configuration's own copy (design 42 §2).
+        final TypedValue.Map shared = new TypedValue.Map();
+        final Reader reader = new Reader(shared, "k", "a", "b", "c");
+        final String keep = template("keep", "{\"text\": \"\"}", ", \"match_limits\": {\"max_match\": 1},"
+                + " \"captures\": [{\"name\": \"seen\", \"select\": {\"label\": \"name\"}}]");
+        final String show = template("show", "{\"value-of\": {\"parts\": [{\"get\": {\"of\": {\"parts\": "
+                + "[{\"get\": {\"of\": \"seen\", \"key\": 1}}]}, \"key\": \"k\"}}]}}", "");
+        final Ran ran = runWhole(declaring("{\"name\": \"seen\", \"type\": \"list\"}", keep, show),
+                Map.of("keep", reader, "show", reader), "x");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("aaa");
+    }
+
+    @Test
     void anUnreadableRecordIsSkippedWithAnErrorUnderTheGate() {
         final Reader reader = new Reader(
                 record(0, 1, null, utf8("a"), null),
@@ -171,9 +189,7 @@ class TestLevel {
         // Streaming a native format is design 42's phase 5; until then its level reads the
         // input whole, however small the configuration's buffer.
         final Reader reader = new Reader(record(0, 6, null, utf8("a"), null));
-        final CompiledProject compiled = withReaders(
-                Shapeshifter.compile(ProjectReader.read(config(template("people", ROW, "")))),
-                Map.of("people", reader));
+        final CompiledProject compiled = compile(config(template("people", ROW, "")), Map.of("people", reader));
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         Shapeshifter.run(compiled, new ByteArrayInputStream("abcdef".getBytes(StandardCharsets.UTF_8)),
                 new XmlByteSink(output));
@@ -190,9 +206,7 @@ class TestLevel {
                 record(3, 6, Reader.SLICE, utf8("bob"), null),
                 record(Records.NOWHERE, Records.NOWHERE, null, utf8("cat"), null));
         final TraceRecorder trace = new TraceRecorder();
-        final CompiledProject compiled = withReaders(
-                Shapeshifter.compile(ProjectReader.read(config(template("people", ROW, "")))),
-                Map.of("people", reader));
+        final CompiledProject compiled = compile(config(template("people", ROW, "")), Map.of("people", reader));
         Shapeshifter.runWhole(compiled, input, new XmlByteSink(new ByteArrayOutputStream()), trace);
 
         assertThat(trace.frames()).extracting(TraceRecorder.Frame::inputOffset, TraceRecorder.Frame::inputLength,
@@ -252,9 +266,7 @@ class TestLevel {
         for (final byte[] input : List.of(new byte[]{(byte) 0xFF, (byte) 0xFE, 0x01, 0x02},
                 new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 0x61, 0x62})) {
             final Reader reader = new Reader(record(0, input.length, null, utf8("a"), null));
-            final CompiledProject compiled = withReaders(
-                    Shapeshifter.compile(ProjectReader.read(config(template("people", ROW, "")))),
-                    Map.of("people", reader));
+            final CompiledProject compiled = compile(config(template("people", ROW, "")), Map.of("people", reader));
             final ByteArrayOutputStream output = new ByteArrayOutputStream();
             final List<Message> messages = Shapeshifter.runWhole(compiled, input, new XmlByteSink(output));
 
@@ -307,8 +319,7 @@ class TestLevel {
                  "match": {"regex": {"pattern": "[a-z]+"}},
                  "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}""".formatted(id("word"));
         final TraceRecorder trace = new TraceRecorder();
-        final CompiledProject compiled = withReaders(
-                Shapeshifter.compile(ProjectReader.read(config(template("people", dispatch, ""), word))),
+        final CompiledProject compiled = compile(config(template("people", dispatch, ""), word),
                 Map.of("people", reader));
         Shapeshifter.runWhole(compiled, input, new XmlByteSink(new ByteArrayOutputStream()), trace);
         return trace;
@@ -318,24 +329,30 @@ class TestLevel {
 
     /// A configuration whose source dispatches its whole input to mode `records`.
     private static String config(final String... templates) {
+        return declaring("", templates);
+    }
+
+    /// The same, with the source declaring what `declarations` holds, which lasts the run.
+    private static String declaring(final String declarations, final String... templates) {
         return """
                 {"name": "native", "version": 5,
                  "source": {"buffer_size": 2, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "declarations": [%s],
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                  "mode": "records"}}]},
                   %s]}
-                """.formatted(String.join(",\n", templates));
+                """.formatted(declarations, String.join(",\n", templates));
     }
 
-    /// A template in mode `records` whose regex has two groups, standing where a reader's fields
-    /// will be; `more` is added to its JSON object.
+    /// A `json` template in mode `records`, its fields `name` and `age` and its reader the one
+    /// registered under its own name; `more` is added to its JSON object.
     private static String template(final String name, final String body, final String more) {
         return """
                 {"id": "%s", "name": "%s", "mode": "records",
-                 "match": {"regex": {"pattern": "(?<name>a)(?<age>b)?"}}%s,
-                 "body": [%s]}""".formatted(id(name), name, more, body);
+                 "match": {"json": {"select": "%s", "fields": ["name", "age"]}}%s,
+                 "body": [%s]}""".formatted(id(name), name, name, more, body);
     }
 
     private static String id(final String name) {
@@ -343,34 +360,20 @@ class TestLevel {
     }
 
     private static Ran runWhole(final String json, final Map<String, RecordReader> readers, final String input) {
-        final CompiledProject compiled = withReaders(Shapeshifter.compile(ProjectReader.read(json)), readers);
+        final CompiledProject compiled = compile(json, readers);
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<Message> messages = Shapeshifter.runWhole(compiled, input.getBytes(StandardCharsets.UTF_8),
                 new XmlByteSink(output));
         return new Ran(output.toString(StandardCharsets.UTF_8), messages);
     }
 
-    /// The compiled configuration with each named root template's match replaced by a reader.
-    private static CompiledProject withReaders(final CompiledProject compiled,
-                                               final Map<String, RecordReader> readers) {
-        final RootPlan plan = compiled.rootPlan();
-        final CompiledTemplate[] roots = Arrays.stream(plan.roots())
-                .map(template -> readers.containsKey(template.template().name())
-                        ? reading(template, readers.get(template.template().name()))
-                        : template)
-                .toArray(CompiledTemplate[]::new);
-        return new CompiledProject(compiled.project(), compiled.templates(), compiled.encoding(),
-                compiled.transcodeFrom(), compiled.warnings(), compiled.functions(), compiled.structured(),
-                compiled.names(), new RootPlan(plan.dispatch(), roots, plan.ignoreErrors(), plan.prologues(),
-                plan.opened(), plan.tails()));
-    }
-
-    private static CompiledTemplate reading(final CompiledTemplate template, final RecordReader reader) {
-        return new CompiledTemplate(template.template(),
-                new CompiledMatch.Native(reader, template.match().groupNames()),
-                template.body(), template.encoding(), template.captures(), template.maxMatch(), template.consume(),
-                template.contentGroup(), template.onlyMatch(), template.guard(), template.clearNames(),
-                template.declared(), template.initial());
+    /// The configuration compiled with a `json` reader that hands each template the reader named
+    /// by its `select`.
+    private static CompiledProject compile(final String json, final Map<String, RecordReader> readers) {
+        final FormatRegistry formats = FormatRegistry.builder()
+                .register(MatchExpression.Native.Json.class, (match, fields) -> readers.get(match.select()))
+                .build();
+        return Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, formats);
     }
 
     private static TypedValue utf8(final String text) {
@@ -412,6 +415,15 @@ class TestLevel {
             this.records = List.of(records);
         }
 
+        /// A reader whose every record's first field is `shared`, the one map, bound afresh to
+        /// `key` and the next of `values`: what a reader reusing its maps hands out.
+        Reader(final TypedValue.Map shared, final String key, final String... values) {
+            this.records = Arrays.stream(values)
+                    .map(value -> new Fixed(Records.NOWHERE, Records.NOWHERE,
+                            new TypedValue[]{null, shared, TypedValue.of(key), TypedValue.of(value)}))
+                    .toList();
+        }
+
         @Override
         public Records open(final byte[] data, final int from, final int to) {
             opened.add(from + ".." + to);
@@ -431,6 +443,11 @@ class TestLevel {
                         return UNREADABLE;
                     }
                     Arrays.fill(groups, null);
+                    if (last.groups().length == 4 && last.groups()[1] instanceof final TypedValue.Map map) {
+                        map.put(last.groups()[2], last.groups()[3]);
+                        groups[1] = map;
+                        return RECORD;
+                    }
                     System.arraycopy(last.groups(), 0, groups, 0, Math.min(groups.length, last.groups().length));
                     if (groups[0] == SLICE) {
                         groups[0] = TypedValue.slice(data, last.start(), last.end(), Encoding.UTF_8);

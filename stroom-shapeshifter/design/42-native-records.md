@@ -87,8 +87,10 @@ records, and each such node is one match.
   numbered from the schema where the reader has one (Avro, protobuf, Parquet) and otherwise
   derived from what the template's body and captures read, an explicit `fields` list being
   an assertion of shape and order rather than a necessity (ruling 1b); reachable by name
-  through `{"field": "age"}` in a capture and in a body. The
-  `field` source returns, compiled to a group number exactly as a label is. Absent fields
+  through `{"label": "age"}` in a capture and in a body. **A record's fields are its labels**
+  (ruling 6, amended 2026-11-26): a labelled group already is a group reached by name and
+  compiled to its number, and the editor already offers labels, so a `field` word would have been
+  a second spelling of one thing. Absent fields
   are absent groups. Values are **typed as the reader read them** — an integer, a double, a
   boolean, UTF-8 bytes — the same kinds a `read` cast produces, so a body treats a native
   field and a cast label identically.
@@ -97,8 +99,9 @@ records, and each such node is one match.
   an engine `Map` or `List` (design 35), filled all the way down when the record is read. They are
   the classes every configuration has today and nothing is added to them, so a body cannot tell a
   map a reader made from one it built itself, and the test of a value's kind costs what it did.
-- **Only the fields a template uses are read.** They are the groups: the `field` captures and
-  references in its body, or its explicit `fields` list, known when it is compiled, one level
+- **Only the fields a template uses are read.** They are the groups: the labels its body and
+  captures name, in the order they first name them, or its explicit `fields` list, known when it
+  is compiled, one level
   deep. The reader is handed that set of names and **skips every other member** without building
   it — Jackson skips a subtree, protobuf a field by its tag, Parquet reads only the columns named
   — so what a record costs is the members the template names. A structured member that is named
@@ -109,8 +112,9 @@ records, and each such node is one match.
   the root object holds the document's.
 - **A reader's values are the match's, and are not changed.** Storing one copies it, as storing
   any collection does (design 35 §11), so what a configuration declares and changes is its own.
-  The one way to reach a reader's own map would be a `put` or an `append` whose target is a
-  `field` reference, and the compiler refuses that: a mutation starts from a declared name. The
+  The one way to reach a reader's own map would be a mutation whose target is a group of the
+  match, or reached from one through `get`, and the compiler refuses that for every match: a
+  mutation starts from a declared name. The
   copy is paid only by capturing; a body that reads or dispatches a field without capturing it
   makes none.
 - **What a value may be** is what an engine collection may hold. JSON's `null` is absence held,
@@ -296,9 +300,11 @@ left that is not a value it already knows.
 tree, the sequence and the delimiter; and `CompiledMatch.Record(route, int groupCount)`
 for the format-free kind. `MatchCompiler` resolves a native variant against the registry the
 compile was given (§4), hands the reader the variant, and takes back the field table: name
-→ group, which goes into the interner as labels do, so `field` captures and references
-compile to group numbers with no run-time lookup. A `record` template's table is the
-`fields` it names or the compiler derives.
+→ group, which goes into the interner as labels do, so label captures and references compile to
+group numbers with no run-time lookup. A template that lists no fields leaves its label table
+open while its body and captures compile, each label it names becoming the next group, and its
+reader is made once they have: the walk that compiles them is the walk that finds them. A
+`record` template's table is the `fields` it names or the compiler derives.
 
 At run time a native template is a **source of records**, not a pattern to try at a cursor.
 A native level opens each template's reader on the region and asks it for records:
@@ -417,7 +423,7 @@ body written against the canonical image is the body written against the text. A
    `FormatRegistry`, `CompiledMatch.Native` and `CompiledMatch.Record`, the
    `MatchExpression.Native` family with its first variant and the format-free `Record` kind
    in the model and JSON, the fields a template uses found by the compiler, `apply-templates` over a
-   collection value, the `field` capture source and reference, `MatchCompiler` resolving a
+   collection value, the fields as labels, `MatchCompiler` resolving a
    format or refusing it by name, `Level` running a native template whole-buffer. An engine-side test reader (records from a fixed list) so the
    engine's own tests cover the seam with no library. `EveryVariantTest` extended.
 1. **JSON** over Jackson, the first sub-package of the formats module: `select` paths,
@@ -458,7 +464,7 @@ it, and are marked.
 | 3 | Where readers live | **A `stroom-shapeshifter-formats` module**, one sub-package per format, one public registration class each, the rest hidden. Parquet's own module if Hadoop's weight says so, at phase 2. |
 | 4 | First formats | **JSON, then Parquet**; XML third as the correctness phase; Avro and protobuf readers when a configuration needs what they add. |
 | 5 | Whole-buffer or streaming | **Whole-buffer first, to establish the contract and mechanism — and streaming as a committed phase, not on demand**: large inputs cannot be held whole. *Changed the design*: §7's phase 5 is owed, and the slice contract must say a record's bytes stay resident for the record's life, which is design 23's window contract for text applied to a record. |
-| 6 | The `field` source | **Returns**, compiled to a group number as a label is. |
+| 6 | The `field` source | **Returns**, compiled to a group number as a label is. **Amended 2026-11-26: a record's fields are its labels**, `{"label": "age"}`; no second spelling. |
 | 7 | XML as a native format | **Yes — and with new fixtures beside the existing ones**, not a move: both mechanisms stay tested and the corpus grows. *Changed the design*: §7's phase 3 adds fixtures rather than moving `xml_to_json` and `win_sec_xml`. |
 | 8 | Selection by position only | **A route, never a query**; every decision about a value in a guard or a body; the `select` grammar fixed here and grown only by a ruling. |
 | 9 | One format-free `record` kind beneath the reader | **Yes**; format arms only where a reader opens bytes. |
@@ -474,19 +480,23 @@ gone too, what is left of it being 0c's. Nothing is built.
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 0a | `RecordReader`, `Records` and `CompiledMatch.Native`, run whole-buffer at the root by a loop of their own in `Level`, over a test reader of fixed records. **Built 2026-11-26** (below) | engine only; nothing in the model can name it yet | engine tests; no golden moves |
-| 0b | `CompiledMatch.Record`; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own; and the rule that a mode is all byte, all `record` or all one format | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
-| 0c | The model: `MatchExpression.Native` with its JSON arm, `Record`, the `field` capture source and reference; JSON both ways; the fields a template uses; `FormatRegistry`, and the compiler resolving a format or refusing it by name, and refusing a mutation of a `field`; the test that a captured field is the configuration's copy | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
+| 0b | The model: `MatchExpression.Native` with its `json` arm and JSON both ways; the fields as labels; `FormatRegistry`, and the compiler resolving a format or refusing it by name; a mode all byte or all one format; a format read only at the root until 0c; a mutation refused when it starts from the match; the test that a captured field is the configuration's copy. **Built 2026-11-26** (below) | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
+| 0c | `CompiledMatch.Record` and its model arm; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own, the root-only refusal lifted | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
 | 0d | The editor reads a native or `record` match, shows what it is and leaves it alone | `MatchKind`, `MatchLine`, `Templates` and the match editor, where a sealed switch has to say something | client tests, a story |
 
-0c follows 0b so that nothing can be authored that cannot be run.
+**Model first (ruled 2026-11-26).** The plan had the dispatch instructions before the model. But an
+instruction is chosen when the compiler links an apply-templates to its mode, and until the model
+can name a reader no compile produces one, so the instructions could only have been tested by
+editing a compiled graph and linking it again by hand. The model came first instead: every test
+since 0b runs through a real compile, with the test reader registered for `json`, and what can be
+authored but not yet run — a format dispatched from a body — is refused by name until 0c.
 
 **0a as built, 2026-11-26.** Three things moved from the plan, each to the step that first has a
-use for it. `CompiledMatch.Record` went to 0b, the first step that dispatches a value. A native
-mode dispatched from a body over a byte region went to 0b as well, since it needs the same kind of
-instruction of its own; in 0a a level of readers is reached only at the root. `FormatRegistry` went
-to 0c: it maps a model variant to a reader, and there is no variant before 0c. The test that a
-captured field is a copy went with it, since no configuration can read a reader's map before the
-`field` reference: `get` reads a declared map, and a capture cannot fill one. The run reads its
+use for it. `CompiledMatch.Record`, and a native mode dispatched from a body over a byte region,
+went to the step with the dispatch instructions (0c, once the model came first); in 0a a level of
+readers is reached only at the root. `FormatRegistry` went to the model step (0b): it maps a model
+variant to a reader, and there is no variant before it. The test that a captured field is a copy
+went with it, since no configuration can name a reader's field before the model can. The run reads its
 input whole when its root level is native, whichever way it was asked to run. The byte loop's
 methods are unchanged in size; `Level.match` gained one cold arm, 273 to 288 bytes against the
 325-byte hot-method limit. `PrintInlining` on `regex_lines`, `csv_header` and `avro_users`, base
@@ -494,6 +504,20 @@ methods are unchanged in size; `Level.match` gained one cold arm, 273 to 288 byt
 the step put `processMatch` out of line as "already compiled into a big method", and three
 alternated repeats on each side then read alike, so that was compile timing, not the step. No
 benchmark, by S3; the full point is the phase's.
+
+**0b as built, 2026-11-26.** The model gained `MatchExpression.Native`, a sealed family whose one
+variant is `Json(select, fields)`, written `{"json": {"select": …, "fields": […]}}` or, saying
+nothing, the bare `"json"`. Fields are labels. `FormatRegistry` maps a variant's class to a
+factory that makes a template's reader from its match and its fields, and `Shapeshifter.compile`
+takes one beside the function registry; the engine registers none, so a `json` template compiles
+nowhere a reader has not been registered, and is refused by name. Three compile rules came with it:
+a mode is all byte templates or all one format; a format is read only at the root, by the
+document's apply-templates, until 0c; and a mutation whose target is a group of the match, or is
+reached from one through an accessor, is refused for every match, byte or native, since nothing
+the configuration did not declare is its to change. The captured-copy test is
+`TestLevel.aReadersStructuredFieldIsCopiedWhenItIsCaptured`, read through a declared list and a
+nested `get`, and it fails if a list stores what it is given uncopied. The editor shows a `json`
+match as `named` until 0d.
 
 **What guards the existing rows.** 0a and 0b each add arms to a switch on the matching or dispatch
 path, so each is checked with `PrintInlining` and the bytecode size of the methods it touched

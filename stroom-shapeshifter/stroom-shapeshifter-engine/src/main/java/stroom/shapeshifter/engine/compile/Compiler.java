@@ -31,6 +31,7 @@ import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.VarName;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -113,6 +114,39 @@ public final class Compiler {
     public static CompiledProject compile(final Project project,
                                           final FunctionRegistry registry,
                                           final Encoding source) {
+        return compile(project, registry, FormatRegistry.EMPTY, source);
+    }
+
+    /// Compile a configuration against the functions it may call and the formats it may read
+    /// (design 42 §4), the source's declared encoding used as [#compile(Project, FunctionRegistry)]
+    /// uses it.
+    ///
+    /// @param project   the configuration
+    /// @param functions the functions it may call
+    /// @param formats   the readers its native templates may use: a format with no reader here
+    ///                  is refused by name
+    /// @return the graph
+    /// @throws ConfigException if anything in it cannot be compiled
+    public static CompiledProject compile(final Project project,
+                                          final FunctionRegistry functions,
+                                          final FormatRegistry formats) {
+        final Encoding declared = encoding(project.source().encoding());
+        return compile(project, functions, formats, declared == Encoding.AUTO ? Encoding.UTF_8 : declared);
+    }
+
+    /// Compile a configuration for a reading, against the functions it may call and the formats
+    /// it may read; as [#compile(Project, FunctionRegistry, Encoding)] with readers.
+    ///
+    /// @param project  the configuration
+    /// @param registry the functions it may call
+    /// @param formats  the readers its native templates may use
+    /// @param source   the reading the input is in; never `AUTO`
+    /// @return the graph
+    /// @throws ConfigException if anything in it cannot be compiled
+    public static CompiledProject compile(final Project project,
+                                          final FunctionRegistry registry,
+                                          final FormatRegistry formats,
+                                          final Encoding source) {
         if (source == Encoding.AUTO) {
             throw new ConfigException("A configuration is compiled for a reading, and 'auto' is "
                                       + "an instruction rather than one: settle the encoding "
@@ -142,7 +176,7 @@ public final class Compiler {
             }
         }
         PatternCompiler.refuseShadowing(project.patterns());
-        final MatchCompiler matches = new MatchCompiler(project.patterns());
+        final MatchCompiler matches = new MatchCompiler(project.patterns(), formats);
         final List<CompiledTemplate> templates = new ArrayList<>(project.templates().size());
         final List<Message> warnings = new ArrayList<>();
 
@@ -152,18 +186,20 @@ public final class Compiler {
             final Encoding declared = declaredEncoding(template, transcodeFrom);
             final Encoding matchEncoding = declared == null ? encoding : declared;
             final CompiledMatch match = matches.compile(template, matchEncoding, names);
-            templates.add(template(template, match,
-                    bodies.compile(template.body()),
-                    declared,
-                    CaptureCompiler.compile(template.captures(), names),
-                    // The guard's patterns were interned by the match compile above.
-                    ConditionCompiler.compile(template.guard(), matches.patterns(), names),
-                    names));
+            final CompiledOp[] body = bodies.compile(template.body());
+            final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
+            // The guard's patterns were interned by the match compile above.
+            final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
+            // A native match is finished last: its fields are the labels the body and captures
+            // just named (design 42 §2).
+            templates.add(template(template, matches.finish(template, match, names),
+                    body, declared, captures, guard, names));
         }
         final List<TemplateUses> uses = TemplateUses.of(project);
         TemplateUses.resolveNames(project, uses);
         TemplateUses.refuseReservedMode(uses);
         TemplateUses.lintDispatch(project, templates, uses, warnings);
+        TemplateUses.refuseNativeModes(project, uses);
         final boolean structured = bodyChecks(project, warnings);
         // The bodies were compiled before the templates they name existed; now they do. This
         // runs before the graph is built rather than after, because linking interns the last

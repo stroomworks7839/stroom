@@ -394,6 +394,14 @@ final class ReferenceCheck {
             throw new ConfigException("Template '" + templateName + "' " + verb + " " + counter.counter().spelling()
                     + ", which is a function, not a variable: copy it into a declared list to change it.");
         }
+        if (mutation(verb) && rootedInTheMatch(ref)) {
+            // A match's groups are the match's: a reader's map or list is the record it read, and
+            // changing it would change the reader's (design 42 §2). A configuration changes what it
+            // declared, so a mutation starts from a declared name.
+            throw new ConfigException("Template '" + templateName + "' " + verb + " a group of its match,"
+                    + " which is the match's, not the configuration's: a mutation starts from a declared"
+                    + " name, so capture the group into one and change that.");
+        }
         final String name = ref.bareName();
         if (name != null) {
             // A bare name is judged as a typed use, not read: the operation is the writer.
@@ -401,6 +409,19 @@ final class ReferenceCheck {
             return;
         }
         value(ref);
+    }
+
+    /// Whether a reference is a group of the current match, or reached from one through accessors.
+    private static boolean rootedInTheMatch(final RefExpression ref) {
+        if (ref == null || ref.parts().size() != 1) {
+            return false;
+        }
+        return switch (ref.parts().getFirst()) {
+            case final RefExpression.RefPart.Capture capture -> capture.varId() == null;
+            case final RefExpression.RefPart.Accessor accessor -> rootedInTheMatch(accessor.of());
+            case final RefExpression.RefPart.Text ignored -> false;
+            case final RefExpression.RefPart.Counter ignored -> false;
+        };
     }
 
     /** Whether a target verb changes its collection, as opposed to walking or reading it. */

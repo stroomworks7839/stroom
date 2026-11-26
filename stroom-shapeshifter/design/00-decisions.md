@@ -1568,6 +1568,11 @@ work (design 42 §10). Nothing had been built.
 
 ---
 
+
+**Amended 2026-11-26.** A record's fields are its labels — `{"label": "age"}` — rather than a
+`field` source of their own (ruling 6): a labelled group is already a group reached by name and
+compiled to its number. And the model came before the dispatch instructions in phase 0 (design 42
+§9), so that every test runs through a real compile.
 ## D58 — The configuration model is one module, shared with the client
 
 *Ruled by the owner, 2026-09-17, on design 43 Q1: "yes create a new module for the config to

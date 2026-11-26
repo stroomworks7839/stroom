@@ -160,4 +160,49 @@ public sealed interface MatchExpression {
     record Named() implements MatchExpression {
 
     }
+
+    /// A format a library reads (design 42 §2): the template's matches are the records the
+    /// format's reader selects, not bytes a pattern finds, and each record's fields are the
+    /// match's labelled groups. One variant per format, each with its own fields.
+    ///
+    /// The fields a template reads are its labels. A template that lists none takes them from
+    /// the labels its body and captures name; a list is an assertion of which fields there are
+    /// and their group order, and naming a label outside it is refused.
+    sealed interface Native extends MatchExpression {
+
+        /// The format's name, as a configuration spells it.
+        ///
+        /// @return the name, which is the JSON key the variant is written under
+        String format();
+
+        /// The fields this template declares.
+        ///
+        /// @return the names in group order from 1, or empty to take them from the labels read
+        List<String> fields();
+
+        /// JSON, each record a value the path selects (design 42 §2, ruling 8: a route, never a
+        /// query).
+        ///
+        /// @param select the path to the records, or null for the document's root value
+        /// @param fields the fields declared, or empty to take them from the labels read
+        record Json(String select, List<String> fields) implements Native {
+
+            public Json {
+                fields = fields == null ? List.of() : List.copyOf(fields);
+                for (int i = 0; i < fields.size(); i++) {
+                    if (fields.get(i) == null || fields.get(i).isEmpty()) {
+                        throw new ConfigException("A json match's field names cannot be empty");
+                    }
+                    if (fields.indexOf(fields.get(i)) != i) {
+                        throw new ConfigException("A json match names field '" + fields.get(i) + "' twice");
+                    }
+                }
+            }
+
+            @Override
+            public String format() {
+                return "json";
+            }
+        }
+    }
 }

@@ -23,7 +23,9 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.match.PatternKey;
+import stroom.shapeshifter.engine.match.RecordReader;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.regex.BytePattern;
@@ -50,10 +52,13 @@ final class MatchCompiler {
 
     private final Map<PatternKey, BytePattern> patterns = new HashMap<>();
     private final Map<String, PatternNode> library;
+    private final FormatRegistry formats;
 
-    /** @param library the project's own pattern parts (design 44 §3), what a tree's {@code ref} names first */
-    MatchCompiler(final Map<String, PatternNode> library) {
+    /// @param library the project's own pattern parts (design 44 §3), what a tree's `ref` names first
+    /// @param formats the readers a native match may use (design 42 §4)
+    MatchCompiler(final Map<String, PatternNode> library, final FormatRegistry formats) {
         this.library = library;
+        this.formats = formats;
     }
 
     /**
@@ -178,7 +183,45 @@ final class MatchCompiler {
             case final MatchExpression.All ignored -> new CompiledMatch.All();
             case final MatchExpression.Source ignored -> new CompiledMatch.Source();
             case final MatchExpression.Named ignored -> new CompiledMatch.Named();
+            case final MatchExpression.Native match -> {
+                // Its fields are its labels, and which those are is known only once its body and
+                // captures have compiled, unless it lists them: finish() makes the reader then.
+                if (match.fields().isEmpty()) {
+                    names.openLabels();
+                } else {
+                    final Map<String, Integer> labels = new LinkedHashMap<>();
+                    for (final String field : match.fields()) {
+                        labels.put(field, labels.size() + 1);
+                    }
+                    names.labels(labels);
+                }
+                yield null;
+            }
         };
+    }
+
+    /// Finish a template's match once its body and captures have compiled. Every match but a
+    /// native one was finished by [#compile]; a native one gets its reader now, configured with
+    /// the fields the template reads (design 42 §2): the ones it lists, or else the labels its body
+    /// and captures named, in the order they first named them.
+    ///
+    /// @param compiled what [#compile] returned for the template, null for a native match
+    /// @return the template's match, finished
+    CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
+        if (!(template.match() instanceof final MatchExpression.Native match)) {
+            return compiled;
+        }
+        final List<String> fields = match.fields().isEmpty() ? names.labelsNamed() : match.fields();
+        final RecordReader reader = formats.reader(match, fields);
+        if (reader == null) {
+            throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
+                                      + ", and no " + match.format() + " reader is registered with this compile");
+        }
+        final String[] groupNames = new String[fields.size() + 1];
+        for (int i = 0; i < fields.size(); i++) {
+            groupNames[i + 1] = fields.get(i);
+        }
+        return new CompiledMatch.Native(reader, groupNames);
     }
 
     /**

@@ -22,6 +22,8 @@ import stroom.shapeshifter.engine.graph.Names;
 import stroom.shapeshifter.engine.graph.VarName;
 
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -51,12 +53,32 @@ final class Interner {
     /** The template being compiled's labels, by group (design 38 §4); empty outside a match with labels. */
     private Map<String, Integer> labels = Map.of();
 
+    /** Whether a label not yet in the table is the next group rather than a refusal. */
+    private boolean open;
+
     void labels(final Map<String, Integer> labels) {
         this.labels = labels == null ? Map.of() : labels;
+        this.open = false;
+    }
+
+    /// Leave the current template's labels open (design 42 §2): a native template that lists no
+    /// fields reads the ones its body and captures name, each label the next group as it is first
+    /// named. The same walk that compiles them finds them.
+    void openLabels() {
+        this.labels = new LinkedHashMap<>();
+        this.open = true;
+    }
+
+    /// The labels the current template named, in group order from 1.
+    List<String> labelsNamed() {
+        return List.copyOf(labels.keySet());
     }
 
     /** The group a label names in the current template, or a refusal. */
     int group(final String label) {
+        if (open) {
+            return labels.computeIfAbsent(label, named -> labels.size() + 1);
+        }
         final Integer group = labels.get(label);
         if (group == null) {
             throw new ConfigException("No label '" + label + "' in this template's match; it has "

@@ -1,0 +1,167 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.engine.compile;
+
+import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.graph.CompiledMatch;
+import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.match.FormatRegistry;
+import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.value.TypedValue;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/// A native match compiled (design 42 §2, §4): its reader made by the registered format with the
+/// fields the template reads, which are its labels, listed or named.
+class TestMatchCompiler {
+
+    /// What each reader was made with, in the order the templates compiled.
+    private final List<MatchExpression.Native.Json> matches = new ArrayList<>();
+    private final List<List<String>> fields = new ArrayList<>();
+
+    private final FormatRegistry formats = FormatRegistry.builder()
+            .register(MatchExpression.Native.Json.class, (match, named) -> {
+                matches.add(match);
+                fields.add(named);
+                return (data, from, to) -> new NoRecords();
+            })
+            .build();
+
+    /// One `json` template at the root, its match and the rest of its object as given.
+    private static String project(final String match, final String rest) {
+        return """
+                {"name": "native", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "records"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
+                   "match": %s%s}]}
+                """.formatted(match, rest);
+    }
+
+    private static String label(final String label) {
+        return "{\"value-of\": {\"parts\": [{\"capture\": {\"label\": \"" + label + "\"}}]}}";
+    }
+
+    private CompiledProject compile(final String json) {
+        return Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, formats);
+    }
+
+    @Test
+    void theFieldsReadAreTheLabelsNamedInTheOrderTheyAreFirstNamed() {
+        // The body compiles before the captures, so its labels come first; a label named again is
+        // the group it already is.
+        final CompiledProject compiled = compile(project("{\"json\": {\"select\": \"$.users[*]\"}}",
+                ", \"body\": [" + label("b") + ", " + label("a") + ", " + label("b") + "],"
+                + " \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
+                + " \"captures\": [{\"name\": \"c\", \"select\": {\"label\": \"c\"}}]"));
+
+        assertThat(fields).containsExactly(List.of("b", "a", "c"));
+        assertThat(matches).containsExactly(new MatchExpression.Native.Json("$.users[*]", List.of()));
+        assertThat(compiled.rootPlan().roots()[0].match()).isInstanceOfSatisfying(CompiledMatch.Native.class,
+                match -> assertThat(match.groupNames()).containsExactly(null, "b", "a", "c"));
+    }
+
+    @Test
+    void listedFieldsAreTheFieldsAndTheirOrderWhateverIsRead() {
+        compile(project("{\"json\": {\"fields\": [\"x\", \"y\", \"z\"]}}", ", \"body\": [" + label("z") + "]"));
+
+        assertThat(fields).containsExactly(List.of("x", "y", "z"));
+    }
+
+    @Test
+    void aLabelOutsideTheListIsRefused() {
+        assertThatThrownBy(() -> compile(project("{\"json\": {\"fields\": [\"x\", \"y\"]}}",
+                ", \"body\": [" + label("w") + "]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("No label 'w' in this template's match; it has [x, y]");
+    }
+
+    @Test
+    void aTemplateReadingNoFieldsGetsAReaderForNone() {
+        compile(project("\"json\"", ", \"body\": [{\"text\": \"x\"}]"));
+
+        assertThat(fields).containsExactly(List.of());
+    }
+
+    @Test
+    void aFormatWithNoReaderIsRefusedByName() {
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project("\"json\"", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'people' reads json, and no json reader is registered with this compile");
+    }
+
+    @Test
+    void theNextTemplatesLabelsAreItsOwn() {
+        // A native template's open table must not stay open for the template after it.
+        assertThatThrownBy(() -> compile("""
+                {"name": "native", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "records"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
+                   "match": "json", "body": [%s]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "words", "mode": "words",
+                   "match": {"regex": {"pattern": "[a-z]+"}}, "body": [%s]}]}
+                """.formatted(label("a"), label("b"))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("No label 'b' in this template's match; it has no labels");
+    }
+
+    /// A reading of nothing.
+    private static final class NoRecords implements Records {
+
+        @Override
+        public int next(final TypedValue[] groups) {
+            return END;
+        }
+
+        @Override
+        public int start() {
+            return NOWHERE;
+        }
+
+        @Override
+        public int end() {
+            return NOWHERE;
+        }
+
+        @Override
+        public String problem() {
+            return null;
+        }
+
+        @Override
+        public void close() {
+            // Nothing held.
+        }
+    }
+}

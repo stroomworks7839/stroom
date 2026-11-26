@@ -80,6 +80,11 @@ final class MatchJson {
                 JsonFields.checkFields(body, "named");
                 yield new MatchExpression.Named();
             }
+            case "json" -> {
+                JsonFields.checkFields(body, "json", "select", "fields");
+                yield new MatchExpression.Native.Json(JsonFields.optionalText(body, "select"),
+                        JsonFields.list(body.get("fields"), "fields", field -> JsonFields.text(field, "a json field")));
+            }
             default -> throw new ConfigException("Unknown match expression: " + tagged.name());
         };
     }
@@ -108,6 +113,17 @@ final class MatchJson {
             return new JsonString("all");
         } else if (match instanceof MatchExpression.Named) {
             return new JsonString("named");
+        } else if (match instanceof MatchExpression.Native.Json json) {
+            // Nothing said is the bare name, as every variant carrying nothing is written.
+            if (json.select() == null && json.fields().isEmpty()) {
+                return new JsonString("json");
+            }
+            final JsonObject body = new JsonObject();
+            JsonFields.putIfPresent(body, "select", json.select());
+            if (!json.fields().isEmpty()) {
+                body.put("fields", JsonFields.array(json.fields(), JsonString::new));
+            }
+            return JsonFields.wrap("json", body);
         } else {
             throw new IllegalStateException("Unknown variant: " + match);
         }

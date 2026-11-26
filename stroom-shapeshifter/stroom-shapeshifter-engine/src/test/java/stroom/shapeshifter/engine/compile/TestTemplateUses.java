@@ -17,8 +17,11 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 
 import org.junit.jupiter.api.Test;
 
@@ -67,5 +70,72 @@ class TestTemplateUses {
         assertThat(Shapeshifter.compile(ProjectReader.read(project("root", "root")))).isNotNull();
         // and only the exact name is reserved
         assertThat(Shapeshifter.compile(ProjectReader.read(project("Default", "Default")))).isNotNull();
+    }
+
+    // ---- native modes (design 42 §3) ----
+
+    private static final FormatRegistry JSON = FormatRegistry.builder()
+            .register(MatchExpression.Native.Json.class, (match, fields) -> (data, from, to) -> {
+                throw new AssertionError("not run");
+            })
+            .build();
+
+    /// The document dispatches to mode `records`, whose templates are those given; `words` is a
+    /// byte mode that a `records` template may dispatch into, or be dispatched from.
+    private static String nativeProject(final String... templates) {
+        return """
+                {"name": "native", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "records"}}]},
+                  %s]}
+                """.formatted(String.join(",\n", templates));
+    }
+
+    private static String nativeTemplate(final String id, final String name, final String mode, final String match,
+                                         final String body) {
+        return """
+                {"id": "00000000-0000-0000-0000-00000000000%s", "name": "%s", "mode": "%s",
+                 "match": %s, "body": [%s]}""".formatted(id, name, mode, match, body);
+    }
+
+    private static String dispatchTo(final String mode) {
+        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
+               + "\"mode\": \"" + mode + "\"}}";
+    }
+
+    private static void compileNative(final String json) {
+        Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, JSON);
+    }
+
+    @Test
+    void aFormatIsReadAtTheRootAndItsRecordsDispatchIntoBytes() {
+        compileNative(nativeProject(
+                nativeTemplate("2", "people", "records", "\"json\"", dispatchTo("words")),
+                nativeTemplate("3", "word", "words", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", "")));
+    }
+
+    @Test
+    void aModeMixingAFormatWithBytesIsRefused() {
+        assertThatThrownBy(() -> compileNative(nativeProject(
+                nativeTemplate("2", "people", "records", "\"json\"", ""),
+                nativeTemplate("3", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' matches bytes in mode 'records', whose other templates read json:"
+                            + " a mode is all byte templates or all one format");
+    }
+
+    @Test
+    void aBodyDispatchingIntoAFormatIsRefusedUntilItCanRun() {
+        assertThatThrownBy(() -> compileNative(nativeProject(
+                nativeTemplate("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
+                        dispatchTo("inner")),
+                nativeTemplate("3", "people", "inner", "\"json\"", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' dispatches into mode 'inner', whose templates read json: a format is"
+                            + " read only at the root, by the document's apply-templates, until design 42's next"
+                            + " step");
     }
 }

@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Severity;
@@ -28,8 +29,10 @@ import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -150,5 +153,62 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                         + " starts. If line iteration is intended, add a line eater."));
             }
         }
+    }
+
+    /// A mode is all byte templates or all native ones of one format (design 42 §3), since a level
+    /// of readers runs a loop of its own; and until design 42's step that dispatches into one from a
+    /// body, a native mode is read only at the root, by the document's apply-templates.
+    ///
+    /// @param project the configuration
+    /// @param uses    every template's uses, one per template, as [#of] gives them
+    /// @throws ConfigException naming the mode, or the template that dispatches into it
+    static void refuseNativeModes(final Project project, final List<TemplateUses> uses) {
+        final Map<String, String> formats = new HashMap<>();
+        final Map<String, String> byteTemplates = new HashMap<>();
+        for (final Template template : project.templates()) {
+            final String mode = template.mode();
+            if (template.match() instanceof final MatchExpression.Native match) {
+                final String before = formats.putIfAbsent(mode, match.format());
+                if (before != null && !before.equals(match.format())) {
+                    throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
+                                              + " in " + modeName(mode) + ", whose other templates read "
+                                              + before + ": a mode reads one format");
+                }
+            } else if (!(template.match() instanceof MatchExpression.Source)
+                       && !(template.match() instanceof MatchExpression.Named)) {
+                byteTemplates.putIfAbsent(mode, template.name());
+            }
+        }
+        for (final Map.Entry<String, String> mode : formats.entrySet()) {
+            final String byteTemplate = byteTemplates.get(mode.getKey());
+            if (byteTemplate != null) {
+                throw new ConfigException("Template '" + byteTemplate + "' matches bytes in "
+                                          + modeName(mode.getKey()) + ", whose other templates read "
+                                          + mode.getValue() + ": a mode is all byte templates or all one format");
+            }
+        }
+        if (formats.isEmpty()) {
+            return;
+        }
+        final OutputNode.ApplyDirective root = project.templates().stream()
+                .filter(template -> template.match() instanceof MatchExpression.Source)
+                .findFirst()
+                .map(source -> RootPlanner.applyDirective(source.body()))
+                .orElse(null);
+        for (final TemplateUses use : uses) {
+            for (final OutputNode.ApplyDirective directive : use.applies()) {
+                if (directive != root && formats.containsKey(directive.mode())) {
+                    throw new ConfigException("Template '" + use.template().name() + "' dispatches into "
+                                              + modeName(directive.mode()) + ", whose templates read "
+                                              + formats.get(directive.mode()) + ": a format is read only at"
+                                              + " the root, by the document's apply-templates, until design 42's"
+                                              + " next step");
+                }
+            }
+        }
+    }
+
+    private static String modeName(final String mode) {
+        return mode == null ? "the default mode" : "mode '" + mode + "'";
     }
 }
