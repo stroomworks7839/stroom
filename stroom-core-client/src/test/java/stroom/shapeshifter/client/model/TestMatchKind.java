@@ -30,15 +30,19 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * The match kind picker's arithmetic (design 44 §1): every kind can be arrived at, the three
+ * The match kind picker's arithmetic (design 44 §1): every kind chosen here can be arrived at
+ * (a json or record match is written in the Source tab, design 42 S1), the three
  * pattern kinds carry their pattern between them, and only a sequence of several parts has
  * something a single pattern cannot hold.
  */
-class MatchKindTest {
+class TestMatchKind {
 
     @Test
-    void everyKindHasABlankToArriveAt() {
+    void everyKindChosenHereHasABlankToArriveAt() {
         for (final MatchKind kind : MatchKind.values()) {
+            if (!kind.editable()) {
+                continue;
+            }
             assertThat(MatchKind.of(Templates.blank(kind))).as(kind.label()).isEqualTo(kind);
         }
         assertThat(Templates.blank(MatchKind.DELIMITER))
@@ -83,5 +87,30 @@ class MatchKindTest {
                 new MatchPart.Take(new MatchExpression.Length.Literal(2), "code")));
         assertThat(Templates.holdsPattern(parts)).isTrue();
         assertThat(Templates.singlePattern(parts)).isNull();
+    }
+
+    @Test
+    void aReadersKindsAreNamedAndNotEditedHere() {
+        // Design 42 S1: a json and a record match are shown for what they are, and written in the
+        // Source tab; every other kind is chosen and changed here.
+        assertThat(MatchKind.of(new MatchExpression.Native.Json("$.people[*]", List.of("name"))))
+                .isEqualTo(MatchKind.JSON);
+        assertThat(MatchKind.of(new MatchExpression.Record(List.of()))).isEqualTo(MatchKind.RECORD);
+        assertThat(Templates.kind(new MatchExpression.Record(List.of("sku")))).isEqualTo("record");
+        for (final MatchKind kind : MatchKind.values()) {
+            assertThat(kind.editable()).as(kind.label())
+                    .isEqualTo(kind != MatchKind.JSON && kind != MatchKind.RECORD);
+        }
+    }
+
+    @Test
+    void aReadersMatchIsDescribedByWhatItSelectsAndItsFields() {
+        // Its kind word alone would read "json json" in the strip, naming nothing.
+        assertThat(Templates.describe(new MatchExpression.Native.Json("$.people[*]", List.of("name", "items"))))
+                .isEqualTo("select $.people[*] · fields name, items");
+        assertThat(Templates.describe(new MatchExpression.Native.Json(null, List.of())))
+                .isEqualTo("select the root · fields as read");
+        assertThat(Templates.describe(new MatchExpression.Record(List.of("sku")))).isEqualTo("fields sku");
+        assertThat(Templates.describe(new MatchExpression.Record(List.of()))).isEqualTo("fields as read");
     }
 }

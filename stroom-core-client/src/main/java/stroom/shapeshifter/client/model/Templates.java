@@ -479,7 +479,7 @@ public final class Templates {
 
     /// The one pattern a match holds, or null: a tree's node, a one-part sequence's, and a
     /// regex's as a leaf. Null means either that the match holds no pattern at all — source,
-    /// all, named, delimiter — or that it holds more than one, which [#holdsPattern] tells
+    /// all, named, delimiter, json, record — or that it holds more than one, which [#holdsPattern] tells
     /// apart.
     public static PatternNode singlePattern(final MatchExpression match) {
         if (match instanceof MatchExpression.Pattern pattern) {
@@ -526,8 +526,22 @@ public final class Templates {
             // collapses to a space — which reads as "split on a space", the wrong answer to the
             // question the chip is there to answer.
             return "split on " + quote(ControlEscapes.escape(delimiter.delimiter()));
+        } else if (match instanceof MatchExpression.Native.Json json) {
+            // The path and fields are what tell one json template from another (design 42 §2).
+            return "select " + (json.select() == null ? "the root" : json.select()) + " · "
+                   + describeFields(json.fields());
+        } else if (match instanceof MatchExpression.Record record) {
+            return describeFields(record.fields());
         }
         return kind(match);
+    }
+
+    /// A native or record match's declared fields, for a chip.
+    ///
+    /// @param fields the fields declared, empty when they are taken from the labels read
+    /// @return the fields comma-separated, or a phrase saying they are the labels read
+    private static String describeFields(final List<String> fields) {
+        return fields.isEmpty() ? "fields as read" : "fields " + String.join(", ", fields);
     }
 
     public static String describe(final MatchPart part) {

@@ -151,6 +151,7 @@ import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterLenRecordsStorie
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterLexerStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterLibraryStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterLongSampleStories;
+import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterNativeStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterPaneStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterSplitStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterTemplateStories;
@@ -423,6 +424,7 @@ public final class AppStories {
         ShapeshifterPaneStories.addTo(registry);
         ShapeshifterCardStories.addTo(registry);
         ShapeshifterTemplateStories.addTo(registry);
+        ShapeshifterNativeStories.addTo(registry);
         ShapeshifterLibraryStories.addTo(registry);
         ShapeshifterTreeStories.addTo(registry);
         ShapeshifterSplitStories.addTo(registry);

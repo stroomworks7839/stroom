@@ -39,7 +39,7 @@ picker a one-way door. So a kind with no pattern to carry — source, all, named
 arrives blank in either direction, and the one refusal left is a match that *does* hold a
 pattern the new kind cannot carry: a sequence of several parts, whose takes, seeks and reads
 are not a single pattern. `Templates.blank(kind)`, `singlePattern` and `holdsPattern` are the
-arithmetic, pinned in `MatchKindTest` — the presenter itself no JVM test can reach.
+arithmetic, pinned in `TestMatchKind` — the presenter itself no JVM test can reach.
 
 **And what a kind held is kept for the session** (2026-09-22, the owner's follow-up): moving
 through a kind to reach another — a regex to a source and back — should not cost what was

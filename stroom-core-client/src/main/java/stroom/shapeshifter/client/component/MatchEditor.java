@@ -49,11 +49,13 @@ public class MatchEditor extends Component {
     @UiField
     SimplePanel body;
 
+    private boolean kindLocked;
+
     public MatchEditor() {
         initWidget(BINDER.createAndBindUi(this));
         kind.addValueChangeHandler(event -> onKind(event));
         kind.setDisplayValueFunction(MatchKind::label);
-        kind.addItems(MatchKind.values());
+        offerKinds(null);
     }
 
 
@@ -65,10 +67,20 @@ public class MatchEditor extends Component {
 
     @Override
     protected void onReadOnlyChange(final boolean readOnly) {
-        kind.setEnabled(!readOnly);
+        kind.setEnabled(!readOnly && !kindLocked);
+    }
+
+    /// Lock the kind where the match is not one the editor changes (design 42 S1): it is shown,
+    /// and left alone.
+    ///
+    /// @param locked whether the kind can be chosen
+    public void setKindLocked(final boolean locked) {
+        this.kindLocked = locked;
+        kind.setEnabled(!isReadOnly() && !locked);
     }
 
     public void setKind(final MatchKind value) {
+        offerKinds(value);
         kind.setValue(value, false);
         note.setText(value == null
                 ? ""
@@ -89,6 +101,17 @@ public class MatchEditor extends Component {
         body.setWidget(note);
     }
 
+
+    /// The kinds the picker lists: the ones chosen here, and the shown kind when it is a reader's
+    /// (design 42 S1), so the locked box still names it without offering it elsewhere.
+    private void offerKinds(final MatchKind shown) {
+        kind.clear();
+        for (final MatchKind each : MatchKind.values()) {
+            if (each.editable() || each == shown) {
+                kind.addItem(each);
+            }
+        }
+    }
 
     /// @param onKind Told when kind.
     public void setOnKind(final Consumer<MatchKind> onKind) {

@@ -45,7 +45,9 @@ import java.util.function.IntConsumer;
 
 /// The match editor (design 44 §1): the match's **kind** as one choice, and beneath it the
 /// form that kind has — regex, pattern tree, parts, delimiter — or, for source, all and named,
-/// a sentence saying what the kind means, since they have nothing to set. The body always shows
+/// a sentence saying what the kind means, since they have nothing to set. A json or record match
+/// (design 42 S1) also gets a sentence: it is written in the Source tab, shown here and never
+/// converted, to or from. The body always shows
 /// the template's match as the model holds it; choosing another kind converts the match to that
 /// kind where the engine can say what it means — a regex explodes into the tree (`explode`),
 /// the tree prints back to a regex (`print`), either wraps into a one-part sequence, and
@@ -204,6 +206,7 @@ public class MatchEditorController extends Controller {
         view.showKind(true);
         applyReadOnly();
         view.setKind(kind);
+        view.setKindLocked(!kind.editable());
         if (kind != shown) {
             shown = kind;
             final MatchForm form = form(kind);
@@ -245,6 +248,13 @@ public class MatchEditorController extends Controller {
                 return "Everything handed to this template is the match, as group 0. Not valid at the root.";
             case NAMED:
                 return "Invoked by name only, with a call; never a candidate for apply-templates.";
+            case JSON:
+                return "Its matches are the records a JSON reader selects, each record's fields its labels. It "
+                       + "is written in the Source tab: the editor shows it and leaves it alone.";
+            case RECORD:
+                return "Its matches are the maps handed to it as values, a list's elements or the one map, each "
+                       + "map's members its labels. It is written in the Source tab: the editor shows it and "
+                       + "leaves it alone.";
             default:
                 return "";
         }
@@ -266,6 +276,13 @@ public class MatchEditorController extends Controller {
             view.setKind(current);
             return;
         }
+        if (!kind.editable() || !current.editable()) {
+            // A reader's kinds are written in the Source tab (design 42 S1): the picker neither
+            // offers them nor opens on one, so this is only the box springing back should a
+            // choice arrive some other way.
+            view.setKind(current);
+            return;
+        }
         convert(kind);
     }
 
@@ -274,13 +291,17 @@ public class MatchEditorController extends Controller {
     /// choosing a kind is saying what the match is, and what the old kind held is gone whichever
     /// way round the choice goes. The one refusal left is a match that does hold a pattern the
     /// new kind cannot carry: a sequence of several parts, whose framing verbs no single pattern
-    /// expresses.
+    /// expresses. A json or record match is never converted, to or from (design 42 S1): what the
+    /// Source tab wrote would be lost, so whatever asks, nothing happens.
     private void convert(final MatchKind kind) {
         final Template template = host.template(templateId);
         if (template == null || readOnly) {
             return;
         }
         final MatchExpression match = template.match();
+        if (!kind.editable() || !MatchKind.of(match).editable()) {
+            return;
+        }
         final PatternNode node = Templates.singlePattern(match);
         if (node == null && Templates.holdsPattern(match) && kind.holdsPattern()) {
             refuse(kind, match);

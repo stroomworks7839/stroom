@@ -482,7 +482,7 @@ gone too, what is left of it being 0c's. Nothing is built.
 | 0a | `RecordReader`, `Records` and `CompiledMatch.Native`, run whole-buffer at the root by a loop of their own in `Level`, over a test reader of fixed records. **Built 2026-11-26** (below) | engine only; nothing in the model can name it yet | engine tests; no golden moves |
 | 0b | The model: `MatchExpression.Native` with its `json` arm and JSON both ways; the fields as labels; `FormatRegistry`, and the compiler resolving a format or refusing it by name; a mode all byte or all one format; a format read only at the root until 0c; a mutation refused when it starts from the match; the test that a captured field is the configuration's copy. **Built 2026-11-26** (below) | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
 | 0c | `CompiledMatch.Record` and its model arm; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own, the root-only refusal lifted. **Built 2026-11-26** (below) | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
-| 0d | The editor reads a native or `record` match, shows what it is and leaves it alone | `MatchKind`, `MatchLine`, `Templates` and the match editor, where a sealed switch has to say something | client tests, a story |
+| 0d | The editor reads a native or `record` match, shows what it is and leaves it alone. **Built 2026-11-26** (below) | `MatchKind`, `MatchLine`, `Templates` and the match editor, where a sealed switch has to say something | client tests, a story |
 
 **Model first (ruled 2026-11-26).** The plan had the dispatch instructions before the model. But an
 instruction is chosen when the compiler links an apply-templates to its mode, and until the model
@@ -544,6 +544,15 @@ map handed to a format is an error under the gate and fatal without it, as a rec
 read is; an empty one read from a group is absent, as an empty group of bytes is, and hands
 nothing. And a list's elements are taken when its reading opens, so a body that changes the list
 changes the list, not the reading.
+
+**0d as built, 2026-11-26.** `MatchKind` gained `json` and `record`, so the navigator and the
+workbench name such a template for what it is rather than calling it named. Neither kind is
+`editable()` (S1): the workbench shows the kind locked, and under it what the match is and that it
+is written in the Source tab, and the kind picker offers neither for another template. The strip's
+chip says what a json match selects and which fields, `select $.people[*] · fields name, items`, and
+a record's fields, or `fields as read` when none are listed. Conversion refuses both kinds, to and
+from, at the one place a match is replaced, so no caller can lose what the Source tab said. The sample page says such a match has no pattern to try. The
+stories are `ShapeshifterNative`'s three, under the leak check; `TestMatchKind` pins the kinds.
 
 **What guards the existing rows.** 0a and 0b each add arms to a switch on the matching or dispatch
 path, so each is checked with `PrintInlining` and the bytecode size of the methods it touched
