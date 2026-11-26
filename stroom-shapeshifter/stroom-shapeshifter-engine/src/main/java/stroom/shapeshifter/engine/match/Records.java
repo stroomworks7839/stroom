@@ -1,0 +1,78 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.engine.match;
+
+import stroom.shapeshifter.engine.value.TypedValue;
+
+/// One region's records, as a [RecordReader] opened it, read one at a time (design 42 §3).
+///
+/// Each record fills the groups it is handed: the fields the template uses at the group numbers
+/// the template was compiled with, as plain values (a scalar as the reader read it, a structured
+/// member as an engine map or list, filled all the way down), and group 0 the record's image or
+/// absent. A field the record has not got is an absent group. The array is the level's and is
+/// reused from one record to the next, so the reader clears what it does not fill.
+///
+/// A reader never throws through the level. A record it cannot read is [#UNREADABLE], and
+/// [#problem] says why.
+///
+/// The level closes its records when it has done with the region, however it got there: at the
+/// last record, at a template's `max_match`, or by a fatal error ending the run. That is when the
+/// reader lets go of what it held for the region.
+public interface Records extends AutoCloseable {
+
+    /// [#next]'s answer when a record was read.
+    int RECORD = 0;
+
+    /// [#next]'s answer when there are no more records.
+    int END = -1;
+
+    /// [#next]'s answer for a record that could not be read; [#problem] says why. Whether the
+    /// level asks for the next record after one is the level's decision, so a reader that
+    /// returns this must be ready to go on past it, or return [#END] when asked again.
+    int UNREADABLE = -2;
+
+    /// [#start] and [#end] for a format with no bytes that are this record: a container's, a
+    /// columnar file's. Such a record is located by its count alone.
+    int NOWHERE = -1;
+
+    /// Read the next record into `groups`.
+    ///
+    /// @param groups the level's array, as long as the template has groups plus one
+    /// @return [#RECORD], [#END] or [#UNREADABLE]
+    int next(TypedValue[] groups);
+
+    /// Where the record last read begins, an unreadable one included.
+    ///
+    /// @return its offset in the array the reader was opened on, or [#NOWHERE]. An unreadable
+    /// record answered twice at the same offset is a reader that has stopped moving, and the
+    /// level stops reading it
+    int start();
+
+    /// Where the record last read ends.
+    ///
+    /// @return its end in the array the reader was opened on, exclusive, or [#NOWHERE]
+    int end();
+
+    /// Why the last record could not be read.
+    ///
+    /// @return the reason, in words for the run's messages; null if it could be read
+    String problem();
+
+    /// Let go of what was held for the region. Called once, and nothing is asked after it.
+    @Override
+    void close();
+}

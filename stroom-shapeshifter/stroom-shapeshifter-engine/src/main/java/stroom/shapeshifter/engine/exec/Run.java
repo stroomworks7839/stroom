@@ -23,6 +23,7 @@ import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
+import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
@@ -215,19 +216,26 @@ public final class Run {
                                final boolean rootIgnoreErrors,
                                final InputStream input,
                                final boolean wholeBuffer) {
-        final int bufferSize = wholeBuffer
+        // A level of readers reads the input whole, whatever the run asked for: streaming a
+        // native format through the window is design 42's phase 5. A mode is all native or none
+        // of it, so its first template says which.
+        final boolean records = roots.length > 0 && roots[0].match() instanceof CompiledMatch.Native;
+        final boolean whole = wholeBuffer || records;
+        final int bufferSize = whole
                 ? Integer.MAX_VALUE
                 : Math.max(1, compiled.project().source().bufferSize());
         final boolean chunked = rootDispatch == Dispatch.CLASSIFY || rootDispatch == Dispatch.ANY;
-        body.chunkedRoot(!wholeBuffer && chunked);
-        if (wholeBuffer || chunked) {
+        body.chunkedRoot(!whole && chunked);
+        if (whole || chunked) {
             boolean first = true;
             long read = 0;
             for (byte[] chunk = InputWindow.read(input, bufferSize);
                  chunk != null;
                  chunk = InputWindow.read(input, bufferSize)) {
                 int from = 0;
-                if (first) {
+                // A reader is handed the bytes as they are: what a byte-order mark means, or
+                // whether what looks like one is a length or a tag, is its format's to say.
+                if (first && !records) {
                     first = false;
                     final Encoding.ByteOrderMark mark = InputWindow.byteOrderMark(chunk, chunk.length);
                     if (mark != null) {
@@ -240,14 +248,19 @@ public final class Run {
                 if (from >= chunk.length) {
                     continue;
                 }
-                // A chunk is read once and never reused, but it is the root: the root copies
-                // (design 37 §5), and whether it need not is phase 3d's question. A watched run
-                // slices: the trace places a capture by its group's offset in the content's
-                // array (design 18 §5.3), which a copy has not got, and the chunk permits it.
-                level.dispatch(roots, chunk, from, chunk.length, out, read,
-                        rootIgnoreErrors, 0, rootDispatch, encoding, watched
-                                ? new ByteSource.Slicing(chunk)
-                                : new ByteSource.Copying(chunk));
+                if (records) {
+                    // What a reader fills is its own, so there is no source to choose.
+                    level.records(roots, chunk, from, chunk.length, out, read, rootIgnoreErrors, 0, encoding);
+                } else {
+                    // A chunk is read once and never reused, but it is the root: the root copies
+                    // (design 37 §5), and whether it need not is phase 3d's question. A watched run
+                    // slices: the trace places a capture by its group's offset in the content's
+                    // array (design 18 §5.3), which a copy has not got, and the chunk permits it.
+                    level.dispatch(roots, chunk, from, chunk.length, out, read,
+                            rootIgnoreErrors, 0, rootDispatch, encoding, watched
+                                    ? new ByteSource.Slicing(chunk)
+                                    : new ByteSource.Copying(chunk));
+                }
                 read += chunk.length - from;
             }
         } else {

@@ -29,6 +29,7 @@ import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.MatchResult;
+import stroom.shapeshifter.engine.match.Records;
 import stroom.shapeshifter.engine.match.Splitter;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.ByteSource;
@@ -55,6 +56,9 @@ import java.util.List;
  * output — is one method every mode shares, the classify mode included.
  */
 final class Level {
+
+    /** A record's content where its format has no image of it: nothing, which no body can dispatch. */
+    private static final TypedValue NO_IMAGE = TypedValue.utf8(new byte[0]);
 
     private final Instrument instrument;
     private final List<Message> messages;
@@ -537,6 +541,233 @@ final class Level {
         }
     }
 
+    /// A level of native templates (design 42 §3): sources of records, not patterns. Each
+    /// template's reader is opened on the region in turn, in authored order, and every record it
+    /// reads is one of that template's matches, its fields the groups. There is no cursor, so
+    /// there is no choice between templates and nothing left unmatched: what a level of readers
+    /// can leave behind is a record that could not be read, and that is said record by record.
+    ///
+    /// A loop of its own, not an arm of [#dispatch]: the byte loop is the hottest code the engine
+    /// has, and a mode is all native or none of it, so the choice is made by the caller once and
+    /// the byte loop gains no test.
+    ///
+    /// A record that cannot be read is skipped with an error under the level's gate, and ends the
+    /// run without it (design 42 §3, D36's per-record rule): a reader that cannot read has lost the
+    /// input's shape, which is not content to step past. A reader that answers so twice at the same
+    /// place has stopped moving, and the level stops with it.
+    ///
+    /// @param templates    the level's templates, every one of them native
+    /// @param data         the array the region lies in
+    /// @param from         where the region starts in `data`
+    /// @param to           where it ends, exclusive
+    /// @param out          where the bodies write
+    /// @param inputBase    the region's start as an absolute input offset, or
+    ///                     [Instrument#UNLOCATABLE]
+    /// @param ignoreErrors the level's gate, as for [#dispatch]
+    /// @param depth        the level's depth, zero at the root
+    /// @param encoding     the run's encoding in force, as for [#dispatch]
+    void records(final CompiledTemplate[] templates,
+                 final byte[] data,
+                 final int from,
+                 final int to,
+                 final Output out,
+                 final long inputBase,
+                 final boolean ignoreErrors,
+                 final int depth,
+                 final Encoding encoding) {
+        this.encoding = encoding;
+        enterLevel(depth, inputBase);
+        final int[] counts = new int[templates.length];
+        final boolean[] allowed = guards(templates, depth);
+        for (int i = 0; i < templates.length; i++) {
+            if (allowed == null || allowed[i]) {
+                final CompiledTemplate candidate = templates[i];
+                final CompiledMatch.Native compiled = (CompiledMatch.Native) candidate.match();
+                // Closed however the reading ends: at its last record, at max_match, or by a
+                // fatal error ending the run.
+                try (Records records = compiled.reader().open(data, from, to)) {
+                    counts[i] = read(candidate, compiled, records, data, from, out, inputBase, ignoreErrors,
+                            depth);
+                }
+            }
+        }
+        report(templates, counts, ignoreErrors, data, to, to);
+    }
+
+    /// One template's reading of a region: its records, each a match, until the reader has no
+    /// more, the template its `max_match`, or the reader stops moving.
+    ///
+    /// @return how many records counted
+    private int read(final CompiledTemplate candidate,
+                     final CompiledMatch.Native compiled,
+                     final Records records,
+                     final byte[] data,
+                     final int from,
+                     final Output out,
+                     final long inputBase,
+                     final boolean ignoreErrors,
+                     final int depth) {
+        // One array for every record of this reading: the reader clears what it does not
+        // fill, and captures take the values out of it, never the array.
+        final TypedValue[] groups = new TypedValue[compiled.groupNames().length];
+        final MatchResult match = new MatchResult(groups, 0, 0);
+        final int maxMatch = candidate.maxMatch();
+        int count = 0;
+        int stuckAt = Records.NOWHERE;
+        while (candidate.consume() || maxMatch < 0 || count < maxMatch) {
+            final long timing = instrument.startTiming();
+            final int read = records.next(groups);
+            if (read == Records.END) {
+                break;
+            }
+            final int start = records.start();
+            final long inputOffset = start == Records.NOWHERE
+                    ? Instrument.UNLOCATABLE
+                    : locate(inputBase, start - from);
+            attempted(depth, candidate.template().id(), timing, read == Records.RECORD, inputOffset,
+                    start == Records.NOWHERE ? Instrument.NOT_A_SLICE : start);
+            if (read != Records.RECORD) {
+                if (start != Records.NOWHERE && start == stuckAt) {
+                    messages.add(new Message(Severity.ERROR, "Template '" + candidate.template().name()
+                            + "' could not read past content offset " + (start - from)
+                            + "; the level cannot make progress."));
+                    break;
+                }
+                unreadable(candidate, records, ignoreErrors);
+                stuckAt = start;
+                continue;
+            }
+            stuckAt = Records.NOWHERE;
+            // What the body dispatches is placed from the record, and only when the record's
+            // image is the input's own bytes where the reader says the record lies: a serialised
+            // image, or none, is no part of the input to point into (design 18 §7 G2).
+            final long base = inInput(match, data, start) ? inputOffset : Instrument.UNLOCATABLE;
+            if (candidate.consume()) {
+                enter(candidate);
+                body.body(candidate.body(), match, 1, image(match), out, base, ignoreErrors, depth);
+                exit(candidate);
+                continue;
+            }
+            count++;
+            processRecord(candidate, match, count, records, inputOffset, base, out, ignoreErrors, depth);
+        }
+        return count;
+    }
+
+    /// Whether a record's image is the input's own bytes, where the reader says the record lies.
+    private static boolean inInput(final MatchResult match, final byte[] data, final int start) {
+        return start != Records.NOWHERE
+               && match.group(0) instanceof final TypedValue.Bytes image
+               && image.readArray() == data
+               && image.readOffset() == start;
+    }
+
+    /// A record a reader could not read: an error, and the next record, under the level's gate or
+    /// the template's; without either, a fatal error and the end of the run.
+    private void unreadable(final CompiledTemplate candidate, final Records records, final boolean ignoreErrors) {
+        final Template template = candidate.template();
+        final String said = "Template '" + template.name() + "' could not read a record: " + records.problem();
+        if (ignoreErrors || template.ignoreErrors()) {
+            messages.add(new Message(Severity.ERROR, said));
+            return;
+        }
+        messages.add(new Message(Severity.FATAL, said));
+        throw new AbortRun();
+    }
+
+    /// A record's counted match: what [#processMatch] does for a byte match, less the skip report,
+    /// which a reader has no cursor to make. Written out again rather than shared so that the byte
+    /// path's compiled form is the one it had.
+    ///
+    /// @param inputOffset where the record lies in the input, or [Instrument#UNLOCATABLE]
+    /// @param locateBase  where what its body dispatches is placed from: the record's offset when
+    ///                    its image is the input's bytes, and [Instrument#UNLOCATABLE] otherwise
+    private void processRecord(final CompiledTemplate candidate,
+                               final MatchResult match,
+                               final int matchCount,
+                               final Records records,
+                               final long inputOffset,
+                               final long locateBase,
+                               final Output out,
+                               final boolean ignoreErrors,
+                               final int depth) {
+        if (depth == 0) {
+            functions.countRecord();
+        }
+        if (matchCount == 1) {
+            for (final VarName name : candidate.clearNames()) {
+                vars.clear(name);
+            }
+        }
+        vars.frames().match(matchCount);
+        final int[] onlyMatch = candidate.onlyMatch();
+        boolean wanted = onlyMatch == null;
+        if (!wanted) {
+            for (final int only : onlyMatch) {
+                if (only == matchCount) {
+                    wanted = true;
+                    break;
+                }
+            }
+        }
+        if (wanted) {
+            runRecord(candidate, match, matchCount, records, inputOffset, locateBase, out, ignoreErrors, depth);
+        }
+    }
+
+    /// A wanted record: [#runBody] for a match whose content may be absent. A record's content is
+    /// its image, group 0, which a container or a columnar file has not got (design 42 ruling 2);
+    /// its body runs all the same, over its fields, where a byte match with no content has nothing
+    /// to run over. The content is placed in its parent's only when it is the input's own bytes;
+    /// otherwise the frame carries them.
+    private void runRecord(final CompiledTemplate candidate,
+                           final MatchResult match,
+                           final int matchCount,
+                           final Records records,
+                           final long inputOffset,
+                           final long locateBase,
+                           final Output out,
+                           final boolean ignoreErrors,
+                           final int depth) {
+        final Template template = candidate.template();
+        final TypedValue content = image(match);
+        final long frameId = openFrame(depth, content);
+        final int contentOffset = locateBase == Instrument.UNLOCATABLE
+                ? Instrument.NOT_A_SLICE
+                : contentOffset(depth, content, inputOffset);
+        final int length = records.start() == Records.NOWHERE ? 0 : records.end() - records.start();
+        instrument.onMatch(frameId, parentFrame(depth), template.id(), template.name(), inputOffset,
+                length, contentOffset, contentLength(content), matchCount, depth);
+        if (instrument != Instrument.NONE) {
+            if (contentOffset == Instrument.NOT_A_SLICE) {
+                instrument.onMatchContent(frameId, contentBytes(content));
+            }
+            reportGroups(candidate, match, matchCount, frameId, content);
+        }
+        enter(candidate);
+        bindCaptures(candidate, match, matchCount, frameId, content);
+        final long before = out.sink().position();
+        if (instrument == Instrument.NONE) {
+            body.body(candidate.body(), match, matchCount, content, out,
+                    locateBase, ignoreErrors, depth);
+        } else {
+            final long outer = currentFrame;
+            currentFrame = frameId;
+            body.watchedBody(candidate.body(), match, matchCount, content, out,
+                    locateBase, ignoreErrors, depth, frameId);
+            currentFrame = outer;
+        }
+        exit(candidate);
+        instrument.onOutput(frameId, template.id(), matchCount, before, out.sink().position() - before,
+                out.sink().unit());
+    }
+
+    /// A record's content: its image, or nothing where the format has none.
+    private static TypedValue image(final MatchResult match) {
+        final TypedValue image = match.group(0);
+        return image == null ? NO_IMAGE : image;
+    }
+
     /**
      * Guards, evaluated once on the way in — not per pass. The distinction is load-bearing: a
      * guard reads scope, and scope includes the parent's match counter, which DS3-style
@@ -827,6 +1058,8 @@ final class Level {
                     new TypedValue[]{source.slice(from, to, effective(compiledTemplate))}, to - from, 0);
             case final CompiledMatch.Source ignored -> null;
             case final CompiledMatch.Named ignored -> null;
+            // A reader's level runs its own loop, records(), and a byte level never holds one.
+            case final CompiledMatch.Native ignored -> null;
         };
     }
 

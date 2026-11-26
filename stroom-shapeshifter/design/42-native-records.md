@@ -301,22 +301,33 @@ compile to group numbers with no run-time lookup. A `record` template's table is
 `fields` it names or the compiler derives.
 
 At run time a native template is a **source of records**, not a pattern to try at a cursor.
-A native level asks the reader for the record at the cursor:
+A native level opens each template's reader on the region and asks it for records:
 
 ```
-RecordReader.open(data, from, to) → Records          once per dispatch region
-Records.next(groups) → advance, or -1 at the end     once per record
+RecordReader.open(data, from, to) → Records             once per template per dispatch region
+Records.next(groups) → RECORD, END or UNREADABLE        once per record
+Records.start(), end() → where the record lies, or NOWHERE
+Records.problem() → why the last record could not be read
+Records.close()                                         once, however the reading ends
 ```
 
-The reader fills the `groups[]` array it is given (as `partsMatch` fills its own — clear,
-don't allocate), which is already an array of values: the fields named, plain values all the way
-down; group 0 the record's image or absent (ruling 2), and an image that has to be serialised
-made only where the template uses group 0, since the members it skipped would have to be read
-for it. It returns the bytes it
-consumed, or the position after the record when it knows it, or 0 when the format has no
-per-record position, in which case the level advances by the reader's word alone and
-locates records by count; instrumentation gets a record index where it cannot get a byte
-offset. A `record` template's match is the check that the dispatched value is a map (or
+The reader fills the `groups[]` array it is given (one array for a template's reading, reused
+from record to record — the reader clears what it does not fill), which is already an array of
+values: the fields named, plain values all the way down; group 0 the record's image or absent
+(ruling 2), and an image that has to be serialised made only where the template uses group 0,
+since the members it skipped would have to be read for it. Where the record lies in the region is
+asked of the reader rather than returned, because only a watched run needs it; a format with no
+bytes that are the record says `NOWHERE`, and the record is located by its count alone.
+
+**A level of readers has no cursor**, so it has no choice to make between its templates (as built
+in 0a, 2026-11-26): each template's reader reads the whole region in turn, in authored order, and
+every record it reads is that template's match — counted, limited by `max_match`, filtered by
+`only_match`, and judged against `min_match` at the level's end, as a byte template's are. Two
+templates over one JSON document with different `select`s are two readings of it. Nothing can be
+left unmatched, so the unmatched-content report has nothing to say; what a level of readers can
+leave behind is a record it could not read, which is said record by record (below).
+
+A `record` template's match is the check that the dispatched value is a map (or
 that its route resolves to one) and the same fill from the map's members.
 
 **The byte path is not entered differently.** A mode is all byte, all `record` or all native of
@@ -329,9 +340,17 @@ must still name the new kinds, its arm is a cold one, as `Body`'s are.
 today, to establish the contract and the mechanism; streaming a framed format through the
 window is phase 5 and is owed (ruling 5), since large inputs cannot be held whole.
 
-**Errors.** A reader that cannot read — a malformed document, a schema mismatch — reports
-through the run's messages as a match failure would (D36's per-record rule): the record is
-skipped with a message under `ignore_errors`, or the run aborts without it. A reader never
+**Errors.** A reader that cannot read — a malformed document, a schema mismatch — answers
+`UNREADABLE` and says why. Under `ignore_errors`, the level's or the template's, the record is
+skipped with an error and the next asked for; without it the error is fatal and the run ends, since
+a reader that cannot read has lost the input's shape, which is not content to step past (as built
+in 0a; D36's per-record rule). A reader that answers `UNREADABLE` twice at the same place has
+stopped moving, and the level stops reading it with an error, as a byte match that does not advance
+stops its level. A reader is handed the region's bytes as they are: a byte-order mark is not looked
+for in front of a native root, since what looks like one may be a length or a tag, and is the
+format's to read. What a record's body dispatches is placed in the input from the record, and only
+when its image is the input's own bytes where the reader says the record lies; a serialised image,
+or none, leaves everything beneath it unplaced rather than placed wrongly. A reader never
 throws through the level.
 
 ## 4. Where the readers live
@@ -454,12 +473,27 @@ gone too, what is left of it being 0c's. Nothing is built.
 
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
-| 0a | `RecordReader`, `Records`, `FormatRegistry`, `CompiledMatch.Native` and `Record`, run whole-buffer by a loop of their own in `Level`, over a test reader of fixed records | engine only; nothing in the model can name it yet | engine tests; no golden moves |
-| 0b | `apply-templates` over a collection value, as an instruction of its own, and the rule that a mode is all byte, all `record` or all one format | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
-| 0c | The model: `MatchExpression.Native` with its JSON arm, `Record`, the `field` capture source and reference; JSON both ways; the fields a template uses; the compiler resolving a format or refusing it by name, and refusing a mutation of a `field` | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
+| 0a | `RecordReader`, `Records` and `CompiledMatch.Native`, run whole-buffer at the root by a loop of their own in `Level`, over a test reader of fixed records. **Built 2026-11-26** (below) | engine only; nothing in the model can name it yet | engine tests; no golden moves |
+| 0b | `CompiledMatch.Record`; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own; and the rule that a mode is all byte, all `record` or all one format | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
+| 0c | The model: `MatchExpression.Native` with its JSON arm, `Record`, the `field` capture source and reference; JSON both ways; the fields a template uses; `FormatRegistry`, and the compiler resolving a format or refusing it by name, and refusing a mutation of a `field`; the test that a captured field is the configuration's copy | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
 | 0d | The editor reads a native or `record` match, shows what it is and leaves it alone | `MatchKind`, `MatchLine`, `Templates` and the match editor, where a sealed switch has to say something | client tests, a story |
 
 0c follows 0b so that nothing can be authored that cannot be run.
+
+**0a as built, 2026-11-26.** Three things moved from the plan, each to the step that first has a
+use for it. `CompiledMatch.Record` went to 0b, the first step that dispatches a value. A native
+mode dispatched from a body over a byte region went to 0b as well, since it needs the same kind of
+instruction of its own; in 0a a level of readers is reached only at the root. `FormatRegistry` went
+to 0c: it maps a model variant to a reader, and there is no variant before 0c. The test that a
+captured field is a copy went with it, since no configuration can read a reader's map before the
+`field` reference: `get` reads a declared map, and a capture cannot fill one. The run reads its
+input whole when its root level is native, whichever way it was asked to run. The byte loop's
+methods are unchanged in size; `Level.match` gained one cold arm, 273 to 288 bytes against the
+325-byte hot-method limit. `PrintInlining` on `regex_lines`, `csv_header` and `avro_users`, base
+`7cd8898c27` against the step, makes the same decisions on the byte loop: one `csv_header` run of
+the step put `processMatch` out of line as "already compiled into a big method", and three
+alternated repeats on each side then read alike, so that was compile timing, not the step. No
+benchmark, by S3; the full point is the phase's.
 
 **What guards the existing rows.** 0a and 0b each add arms to a switch on the matching or dispatch
 path, so each is checked with `PrintInlining` and the bytecode size of the methods it touched

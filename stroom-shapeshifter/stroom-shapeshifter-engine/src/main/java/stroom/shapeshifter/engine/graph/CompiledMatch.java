@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.graph;
 
 import stroom.shapeshifter.config.BinaryCast;
+import stroom.shapeshifter.engine.match.RecordReader;
 import stroom.shapeshifter.regex.Anchoring;
 import stroom.shapeshifter.regex.ByteMatcher;
 import stroom.shapeshifter.regex.BytePattern;
@@ -229,6 +230,18 @@ public sealed interface CompiledMatch {
         public String[] groupNames() {
             return GROUPS;
         }
+    }
+
+    /// A source of records rather than a pattern (design 42 §3): its reader is opened on the
+    /// region and each record it reads is one match, its fields the groups. A level of these runs
+    /// a loop of its own, so the byte loop never meets one.
+    ///
+    /// @param reader     the format's reader, configured with what this template selects and the
+    ///                   fields it uses
+    /// @param groupNames each group's field name, entry 0 the record's image; as long as the match
+    ///                   has groups, plus one
+    record Native(RecordReader reader, String[] groupNames) implements CompiledMatch {
+
     }
 
     /**
