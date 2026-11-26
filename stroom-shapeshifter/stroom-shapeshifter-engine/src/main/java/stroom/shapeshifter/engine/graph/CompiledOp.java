@@ -187,6 +187,23 @@ public sealed interface CompiledOp {
 
     }
 
+    /// An apply-templates into a mode of records (design 42 §3): its select is a value, and the
+    /// level is handed the value rather than bytes, a list's elements or the one map. An
+    /// instruction of its own, so the byte apply gains no test.
+    ///
+    /// @param apply the apply as compiled and linked: its directive, select and candidates
+    record ApplyRecords(Apply apply) implements CompiledOp {
+
+    }
+
+    /// An apply-templates into a mode a format's reader reads (design 42 §3): the selected bytes
+    /// are opened by each template's reader. An instruction of its own, as [ApplyRecords] is.
+    ///
+    /// @param apply the apply as compiled and linked: its directive, select and candidates
+    record ApplyNative(Apply apply) implements CompiledOp {
+
+    }
+
     /** Emit a message into the run's stream; {@code FATAL} aborts the run (D36). */
     record EmitError(Severity severity, CompiledRef message) implements CompiledOp {
 

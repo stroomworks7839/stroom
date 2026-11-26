@@ -41,6 +41,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -307,6 +311,208 @@ class TestLevel {
         assertThat(limited.closed).isEqualTo(1);
         assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
         assertThat(aborted.closed).isEqualTo(1);
+    }
+
+    // ---- dispatching from a body (design 42 step 0c) ----
+
+    @Test
+    void aBodyHandsBytesToAFormat() {
+        // Each line of the input is opened by the reader, as the input is at the root.
+        final Reader reader = new Reader(record(0, 2, null, utf8("a"), null));
+        final String line = """
+                {"id": "%s", "name": "line", "mode": "lines",
+                 "match": {"regex": {"pattern": "[a-z]+\\n?"}},
+                 "body": [%s]}""".formatted(id("line"), dispatch("records", "{\"group\": 0}"));
+        final Ran ran = runWhole(rooted("lines", line, template("people", ROW, "")),
+                Map.of("people", reader), "ab\ncd\n");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("[a:][a:]");
+        assertThat(reader.opened).containsExactly("0..3", "0..3");
+    }
+
+    @Test
+    void aReadersListIsHandedToRecordsOneElementEach() {
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        items.append(item("b2", 2));
+        final Reader reader = new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items));
+        final Ran ran = runWhole(config(template("people", dispatch("items", "{\"label\": \"age\"}"), ""), ITEM),
+                Map.of("people", reader), "x");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("a1=1;b2=2;");
+    }
+
+    @Test
+    void aMapIsHandedToRecordsAsOne() {
+        final Reader reader = new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), item("c3", 3)));
+        final Ran ran = runWhole(config(template("people", dispatch("items", "{\"label\": \"age\"}"), ""), ITEM),
+                Map.of("people", reader), "x");
+
+        assertThat(ran.output()).isEqualTo("c3=3;");
+    }
+
+    @Test
+    void aValueThatIsNotAMapIsARecordThatCannotBeRead() {
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        items.append(utf8("loose"));
+        items.append(item("b2", 2));
+        final Reader gated = new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items));
+        final String apply = dispatch("items", "{\"label\": \"age\"}")
+                .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+        final Ran skipped = runWhole(config(template("people", apply, ""), ITEM), Map.of("people", gated), "x");
+
+        assertThat(skipped.output()).isEqualTo("a1=1;b2=2;");
+        assertThat(skipped.messages()).containsExactly(new Message(Severity.ERROR,
+                "Template 'item' could not read a record: value 2 is a scalar, not a map"));
+
+        final Reader ungated = new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items));
+        final Ran ended = runWhole(config(template("people", dispatch("items", "{\"label\": \"age\"}"), ""), ITEM),
+                Map.of("people", ungated), "x");
+
+        assertThat(ended.output()).isEqualTo("a1=1;");
+        assertThat(ended.messages()).containsExactly(new Message(Severity.FATAL,
+                "Template 'item' could not read a record: value 2 is a scalar, not a map"));
+    }
+
+    @Test
+    void aCollectionHandedToAFormatHasNoBytesToRead() {
+        // Without the gate the run ends, as a record a reader cannot read ends it; under it an
+        // error, and the level beneath is never opened. (An empty list read from a group is
+        // absent, as an empty group of bytes is, so it hands nothing and says nothing.)
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        final Reader inner = new Reader(record(0, 1, null, utf8("never"), null));
+        final String innerTemplate = template("inner", ROW, "").replace("\"mode\": \"records\"", "\"mode\": \"inner\"");
+
+        final Ran ended = runWhole(config(template("people", dispatch("inner", "{\"label\": \"age\"}"), ""),
+                        innerTemplate),
+                Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
+                        "inner", inner), "x");
+        assertThat(ended.messages()).containsExactly(new Message(Severity.FATAL,
+                "Mode 'inner' reads a format, and was handed a list, which has no bytes to read"));
+
+        final String gated = dispatch("inner", "{\"label\": \"age\"}")
+                .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+        final Ran skipped = runWhole(config(template("people", gated, ""), innerTemplate),
+                Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
+                        "inner", inner), "x");
+        assertThat(skipped.messages()).containsExactly(new Message(Severity.ERROR,
+                "Mode 'inner' reads a format, and was handed a list, which has no bytes to read"));
+        assertThat(inner.opened).isEmpty();
+    }
+
+    @Test
+    void aNamedTemplateInAModeOfRecordsReadsNothing() {
+        // A named template may sit in any mode, and an apply hands the level every template in
+        // its mode: the record template reads, and the named one is passed over.
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        final String helper = """
+                {"id": "00000000-0000-0000-0000-000000000098", "name": "helper", "mode": "items", "match": "named",
+                 "body": [{"text": "!"}]}""";
+        final Ran ran = runWhole(config(template("people", dispatch("items", "{\"label\": \"age\"}"), ""),
+                        helper, ITEM),
+                Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items))), "x");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("a1=1;");
+    }
+
+    @Test
+    void theDefaultModesRecordsSitBesideTheDocumentTemplate() {
+        // The document's template is in the default mode too, and reads nothing there.
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        final String apply = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": "
+                             + "{\"label\": \"age\"}}]}}}";
+        final String item = ITEM.replace("\"mode\": \"items\", ", "");
+        final Ran ran = runWhole(config(template("people", apply, ""), item),
+                Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items))), "x");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("a1=1;");
+    }
+
+    @Test
+    void aRecordHandsItselfOnAsGroupZero() {
+        // A record has no bytes, so its frame has no content: group 0 is the map, and handing it on
+        // hands the map.
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        final String onward = """
+                {"id": "00000000-0000-0000-0000-000000000097", "name": "item", "mode": "items", "match": "record",
+                 "body": [%s]}""".formatted(dispatch("again", "{\"group\": 0}"));
+        final String again = ITEM.replace("\"mode\": \"items\"", "\"mode\": \"again\"")
+                .replace("000000000099", "000000000096");
+        final Ran ran = runWhole(config(template("people", dispatch("items", "{\"label\": \"age\"}"), ""),
+                        onward, again),
+                Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items))), "x");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("a1=1;");
+    }
+
+    @Test
+    void aWatchedRunOfRecordsPlacesNothingAndCarriesNoContent() {
+        // Values are no part of the input: each record's frame is unplaced, its content none, its
+        // fields reported by name, and its output measured as any frame's is.
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        items.append(item("b2", 2));
+        final Reader reader = new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items));
+        final TraceRecorder trace = new TraceRecorder();
+        final CompiledProject compiled = compile(
+                config(template("people", dispatch("items", "{\"label\": \"age\"}"), ""), ITEM),
+                Map.of("people", reader));
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Shapeshifter.runWhole(compiled, "x".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(output), trace);
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("a1=1;b2=2;");
+        assertThat(trace.frames()).filteredOn(frame -> frame.depth() == 1)
+                .extracting(TraceRecorder.Frame::templateName, TraceRecorder.Frame::inputOffset,
+                        TraceRecorder.Frame::contentOffset, TraceRecorder.Frame::matchIndex)
+                .containsExactly(
+                        tuple("item", Instrument.UNLOCATABLE, Instrument.NOT_A_SLICE, 1),
+                        tuple("item", Instrument.UNLOCATABLE, Instrument.NOT_A_SLICE, 2));
+        final Set<Long> itemFrames = trace.frames().stream()
+                .filter(frame -> frame.depth() == 1)
+                .map(TraceRecorder.Frame::id)
+                .collect(Collectors.toSet());
+        assertThat(trace.groups()).filteredOn(group -> itemFrames.contains(group.frameId()) && group.index() > 0)
+                .extracting(TraceRecorder.Group::name, TraceRecorder.Group::contentOffset)
+                .containsExactly(tuple("sku", Instrument.NOT_A_SLICE), tuple("qty", Instrument.NOT_A_SLICE),
+                        tuple("sku", Instrument.NOT_A_SLICE), tuple("qty", Instrument.NOT_A_SLICE));
+    }
+
+    /// A record template in mode `items`, its fields the labels its body names.
+    private static final String ITEM = """
+            {"id": "00000000-0000-0000-0000-000000000099", "name": "item", "mode": "items", "match": "record",
+             "body": [{"value-of": {"parts": [{"capture": {"label": "sku"}}, {"text": "="},
+                                              {"capture": {"label": "qty"}}, {"text": ";"}]}}]}""";
+
+    private static TypedValue.Map item(final String sku, final long qty) {
+        final TypedValue.Map item = new TypedValue.Map();
+        item.put(TypedValue.of("sku"), TypedValue.of(sku));
+        item.put(TypedValue.of("qty"), new TypedValue.Integer(qty));
+        return item;
+    }
+
+    /// An apply-templates into `mode` of what the capture reference `capture` names.
+    private static String dispatch(final String mode, final String capture) {
+        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": " + capture + "}]}, "
+               + "\"mode\": \"" + mode + "\"}}";
+    }
+
+    /// A configuration whose source dispatches its input to `rootMode`.
+    private static String rooted(final String rootMode, final String... templates) {
+        // The document's dispatch is the first in the configuration; a template's may follow.
+        return declaring("", templates).replaceFirst(Pattern.quote("\"mode\": \"records\"}}]}"),
+                Matcher.quoteReplacement("\"mode\": \"" + rootMode + "\"}}]}"));
     }
 
     /// A watched whole-buffer run of a level whose records hand their image to a byte mode,

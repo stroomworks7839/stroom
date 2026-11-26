@@ -26,8 +26,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// The `json` match's spelling (design 42 §2): a path and a list of fields, both optional, and the
-/// bare name when neither is said.
+/// The `json` and `record` matches' spellings (design 42 §2): a path and a list of fields, both
+/// optional, and the bare name when nothing is said.
 class TestMatchJson {
 
     private static MatchExpression read(final String json) {
@@ -74,5 +74,20 @@ class TestMatchJson {
         assertThatThrownBy(() -> read("{\"json\": {\"fields\": [\"\"]}}"))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("A json match's field names cannot be empty");
+    }
+
+    @Test
+    void aRecordIsItsFieldsOrTheBareName() {
+        assertThat(read("\"record\"")).isEqualTo(new MatchExpression.Record(List.of()));
+        assertThat(write(new MatchExpression.Record(List.of()))).isEqualTo("\"record\"");
+        final MatchExpression match = read("{\"record\": {\"fields\": [\"sku\", \"qty\"]}}");
+        assertThat(match).isEqualTo(new MatchExpression.Record(List.of("sku", "qty")));
+        assertThat(read(write(match))).isEqualTo(match);
+        assertThatThrownBy(() -> read("{\"record\": {\"select\": \"$\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'select' in record");
+        assertThatThrownBy(() -> read("{\"record\": {\"fields\": [\"a\", \"a\"]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("A record match names field 'a' twice");
     }
 }

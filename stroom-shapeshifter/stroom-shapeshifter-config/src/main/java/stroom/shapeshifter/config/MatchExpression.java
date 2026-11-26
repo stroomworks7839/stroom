@@ -180,6 +180,30 @@ public sealed interface MatchExpression {
         /// @return the names in group order from 1, or empty to take them from the labels read
         List<String> fields();
 
+        /// A match's declared fields, checked: none empty, none twice.
+        ///
+        /// @param kind   the match's name, for the refusal
+        /// @param fields the fields as given, or null for none
+        /// @return the fields, unmodifiable
+        static List<String> checkedFields(final String kind, final List<String> fields) {
+            if (fields == null) {
+                return List.of();
+            }
+            // Checked before the copy, which would refuse a null with no word of which match.
+            for (final String field : fields) {
+                if (field == null || field.isEmpty()) {
+                    throw new ConfigException("A " + kind + " match's field names cannot be empty");
+                }
+            }
+            final List<String> checked = List.copyOf(fields);
+            for (int i = 0; i < checked.size(); i++) {
+                if (checked.indexOf(checked.get(i)) != i) {
+                    throw new ConfigException("A " + kind + " match names field '" + checked.get(i) + "' twice");
+                }
+            }
+            return checked;
+        }
+
         /// JSON, each record a value the path selects (design 42 §2, ruling 8: a route, never a
         /// query).
         ///
@@ -188,21 +212,26 @@ public sealed interface MatchExpression {
         record Json(String select, List<String> fields) implements Native {
 
             public Json {
-                fields = fields == null ? List.of() : List.copyOf(fields);
-                for (int i = 0; i < fields.size(); i++) {
-                    if (fields.get(i) == null || fields.get(i).isEmpty()) {
-                        throw new ConfigException("A json match's field names cannot be empty");
-                    }
-                    if (fields.indexOf(fields.get(i)) != i) {
-                        throw new ConfigException("A json match names field '" + fields.get(i) + "' twice");
-                    }
-                }
+                fields = checkedFields("json", fields);
             }
 
             @Override
             public String format() {
                 return "json";
             }
+        }
+    }
+
+    /// A record: a map a reader filled or a configuration built, dispatched to the template as a
+    /// value rather than read from bytes (design 42 §2). The same template whatever the map's
+    /// origin, so no format is named. Its fields are its labels, the map's members of those names,
+    /// as a native template's are.
+    ///
+    /// @param fields the fields declared, or empty to take them from the labels read
+    record Record(List<String> fields) implements MatchExpression {
+
+        public Record {
+            fields = Native.checkedFields("record", fields);
         }
     }
 }

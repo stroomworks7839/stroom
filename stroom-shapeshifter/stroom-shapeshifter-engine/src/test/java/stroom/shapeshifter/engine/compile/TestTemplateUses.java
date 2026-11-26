@@ -124,18 +124,48 @@ class TestTemplateUses {
                 nativeTemplate("3", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", ""))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' matches bytes in mode 'records', whose other templates read json:"
-                            + " a mode is all byte templates or all one format");
+                            + " a mode reads one kind");
     }
 
     @Test
-    void aBodyDispatchingIntoAFormatIsRefusedUntilItCanRun() {
-        assertThatThrownBy(() -> compileNative(nativeProject(
+    void aBodyMayDispatchIntoAFormatOrIntoRecords() {
+        compileNative(nativeProject(
                 nativeTemplate("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
                         dispatchTo("inner")),
-                nativeTemplate("3", "people", "inner", "\"json\"", ""))))
+                nativeTemplate("3", "people", "inner", "\"json\"", dispatchTo("items")),
+                nativeTemplate("4", "item", "items", "\"record\"", "")));
+    }
+
+    @Test
+    void aModeMixingRecordsWithAFormatIsRefused() {
+        assertThatThrownBy(() -> compileNative(nativeProject(
+                nativeTemplate("2", "people", "records", "\"json\"", dispatchTo("items")),
+                nativeTemplate("3", "item", "items", "\"record\"", ""),
+                nativeTemplate("4", "other", "items", "\"json\"", ""))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' dispatches into mode 'inner', whose templates read json: a format is"
-                            + " read only at the root, by the document's apply-templates, until design 42's next"
-                            + " step");
+                .hasMessage("Template 'other' reads json in mode 'items', whose other templates read records:"
+                            + " a mode reads one kind");
+    }
+
+    @Test
+    void theDocumentsInputIsNotHandedToRecords() {
+        assertThatThrownBy(() -> compileNative(nativeProject(
+                nativeTemplate("2", "item", "records", "\"record\"", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("The document dispatches its input into mode 'records', whose templates are records:"
+                            + " the input is bytes, and a record is handed a value");
+    }
+
+    @Test
+    void withNoDocumentTemplateTheInputStillGoesToTheDefaultMode() {
+        assertThatThrownBy(() -> compileNative("""
+                {"name": "native", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "match": "record", "body": []}]}
+                """))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("The document dispatches its input into the default mode, whose templates are records:"
+                            + " the input is bytes, and a record is handed a value");
     }
 }

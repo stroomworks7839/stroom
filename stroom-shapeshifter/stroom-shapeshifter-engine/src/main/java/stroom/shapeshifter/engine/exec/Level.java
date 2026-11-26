@@ -60,6 +60,9 @@ final class Level {
     /** A record's content where its format has no image of it: nothing, which no body can dispatch. */
     private static final TypedValue NO_IMAGE = TypedValue.utf8(new byte[0]);
 
+    /// A level of values' region, for the end-of-level report, which has no bytes to look at.
+    private static final byte[] NO_BYTES = new byte[0];
+
     private final Instrument instrument;
     private final List<Message> messages;
     private final VarRegistry vars;
@@ -580,18 +583,56 @@ final class Level {
         final int[] counts = new int[templates.length];
         final boolean[] allowed = guards(templates, depth);
         for (int i = 0; i < templates.length; i++) {
-            if (allowed == null || allowed[i]) {
+            // A named template may share the mode, and the document's sits in the default one:
+            // neither reads, as neither matches in a byte level.
+            if ((allowed == null || allowed[i])
+                && templates[i].match() instanceof final CompiledMatch.Native compiled) {
                 final CompiledTemplate candidate = templates[i];
-                final CompiledMatch.Native compiled = (CompiledMatch.Native) candidate.match();
                 // Closed however the reading ends: at its last record, at max_match, or by a
                 // fatal error ending the run.
                 try (Records records = compiled.reader().open(data, from, to)) {
-                    counts[i] = read(candidate, compiled, records, data, from, out, inputBase, ignoreErrors,
-                            depth);
+                    counts[i] = read(candidate, compiled.groupNames().length, records, data, from, out, inputBase,
+                            ignoreErrors, depth);
                 }
             }
         }
         report(templates, counts, ignoreErrors, data, to, to);
+    }
+
+    /// A level of records (design 42 §3): the native loop over values rather than a region, each
+    /// template reading every value it was handed in turn, a list's elements or the one value, a
+    /// map's members of its fields' names the groups. A value that is not a map is a record that
+    /// cannot be read, said as a reader's is. Values are no part of the input, so nothing here is
+    /// placed in it.
+    ///
+    /// @param templates    the level's templates, every one of them a record
+    /// @param selected     what was handed: a list, whose elements are the records, or one value
+    /// @param out          where the bodies write
+    /// @param ignoreErrors the level's gate, as for [#dispatch]
+    /// @param depth        the level's depth
+    /// @param encoding     the run's encoding in force, as for [#dispatch]
+    void values(final CompiledTemplate[] templates,
+                final TypedValue selected,
+                final Output out,
+                final boolean ignoreErrors,
+                final int depth,
+                final Encoding encoding) {
+        this.encoding = encoding;
+        enterLevel(depth, Instrument.UNLOCATABLE);
+        final int[] counts = new int[templates.length];
+        final boolean[] allowed = guards(templates, depth);
+        for (int i = 0; i < templates.length; i++) {
+            // As in records(): a named or the document's template in the mode reads nothing.
+            if ((allowed == null || allowed[i])
+                && templates[i].match() instanceof final CompiledMatch.Record compiled) {
+                final CompiledTemplate candidate = templates[i];
+                try (Records records = new ValueRecords(selected, compiled.keys())) {
+                    counts[i] = read(candidate, compiled.groupNames().length, records, null, 0, out,
+                            Instrument.UNLOCATABLE, ignoreErrors, depth);
+                }
+            }
+        }
+        report(templates, counts, ignoreErrors, NO_BYTES, 0, 0);
     }
 
     /// One template's reading of a region: its records, each a match, until the reader has no
@@ -599,7 +640,7 @@ final class Level {
     ///
     /// @return how many records counted
     private int read(final CompiledTemplate candidate,
-                     final CompiledMatch.Native compiled,
+                     final int groupCount,
                      final Records records,
                      final byte[] data,
                      final int from,
@@ -609,7 +650,7 @@ final class Level {
                      final int depth) {
         // One array for every record of this reading: the reader clears what it does not
         // fill, and captures take the values out of it, never the array.
-        final TypedValue[] groups = new TypedValue[compiled.groupNames().length];
+        final TypedValue[] groups = new TypedValue[groupCount];
         final MatchResult match = new MatchResult(groups, 0, 0);
         final int maxMatch = candidate.maxMatch();
         int count = 0;
@@ -762,10 +803,10 @@ final class Level {
                 out.sink().unit());
     }
 
-    /// A record's content: its image, or nothing where the format has none.
+    /// A record's content: its image, or nothing where the format has none or the record is a
+    /// value, whose group 0 is the map itself.
     private static TypedValue image(final MatchResult match) {
-        final TypedValue image = match.group(0);
-        return image == null ? NO_IMAGE : image;
+        return match.group(0) instanceof final TypedValue.Bytes image ? image : NO_IMAGE;
     }
 
     /**
@@ -1060,6 +1101,7 @@ final class Level {
             case final CompiledMatch.Named ignored -> null;
             // A reader's level runs its own loop, records(), and a byte level never holds one.
             case final CompiledMatch.Native ignored -> null;
+            case final CompiledMatch.Record ignored -> null;
         };
     }
 

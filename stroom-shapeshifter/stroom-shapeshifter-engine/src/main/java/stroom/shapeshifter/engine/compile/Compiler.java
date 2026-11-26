@@ -199,7 +199,7 @@ public final class Compiler {
         TemplateUses.resolveNames(project, uses);
         TemplateUses.refuseReservedMode(uses);
         TemplateUses.lintDispatch(project, templates, uses, warnings);
-        TemplateUses.refuseNativeModes(project, uses);
+        TemplateUses.refuseMixedModes(project);
         final boolean structured = bodyChecks(project, warnings);
         // The bodies were compiled before the templates they name existed; now they do. This
         // runs before the graph is built rather than after, because linking interns the last

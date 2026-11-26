@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
@@ -78,6 +79,12 @@ final class BodyCompiler {
     private final List<CompiledOp.Apply> applies = new ArrayList<>();
     private final List<CompiledOp.CallTemplate> calls = new ArrayList<>();
 
+    /// What each mode's templates read, where it is not bytes: [#RECORD], or a format's name.
+    private final Map<String, String> modeKinds;
+
+    /// [#modeKinds]' word for a mode of records.
+    static final String RECORD = "record";
+
     /**
      * @param patterns the project's interned patterns, already collected — a regex replace
      *                 resolves its {@link BytePattern} here, once
@@ -90,6 +97,7 @@ final class BodyCompiler {
         this.project = project;
         this.functions = functions;
         this.names = names;
+        this.modeKinds = modeKinds(project);
     }
 
     /**
@@ -128,6 +136,23 @@ final class BodyCompiler {
         }
     }
 
+    /// What each mode's templates read, from the model, so that an apply-templates is compiled to
+    /// its instruction before the templates it names have compiled: a mode of records, a format,
+    /// or, absent, bytes. Whether a mode mixes them is [TemplateUses]'s to refuse.
+    ///
+    /// @return each mode that is not bytes, with what its templates read
+    static Map<String, String> modeKinds(final Project project) {
+        final Map<String, String> kinds = new HashMap<>();
+        for (final Template template : project.templates()) {
+            if (template.match() instanceof final MatchExpression.Native match) {
+                kinds.putIfAbsent(template.mode(), match.format());
+            } else if (template.match() instanceof MatchExpression.Record) {
+                kinds.putIfAbsent(template.mode(), RECORD);
+            }
+        }
+        return kinds;
+    }
+
     /** How an arithmetic instruction's select count is checked. */
     private enum Arity { EXACTLY, AT_LEAST }
 
@@ -163,7 +188,16 @@ final class BodyCompiler {
                             isLocalGroup(select),
                             Dispatch.effective(apply.directive().dispatch(), project));
                     applies.add(applyOp);
-                    yield applyOp;
+                    // The mode's kind chooses the instruction, once, here: a level of readers or
+                    // of records is entered by an instruction of its own, so the byte apply
+                    // gains no test (design 42 §3).
+                    final String kind = modeKinds.get(apply.directive().mode());
+                    if (kind == null) {
+                        yield applyOp;
+                    }
+                    yield RECORD.equals(kind)
+                            ? new CompiledOp.ApplyRecords(applyOp)
+                            : new CompiledOp.ApplyNative(applyOp);
                 }
                 case final OutputNode.EmitError value ->
                     new CompiledOp.EmitError(value.severity(), RefCompiler.compile(value.message(), names));

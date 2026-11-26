@@ -122,7 +122,7 @@ final class RootPlanner {
     private static int indexOfApplyOrEnclosingElement(final CompiledOp[] body) {
         for (int i = 0; i < body.length; i++) {
             final CompiledOp op = body[i];
-            if (op instanceof CompiledOp.Apply
+            if (isApply(op)
                 || (op instanceof final CompiledOp.Element element && containsApply(element.body()))) {
                 return i;
             }
@@ -132,11 +132,17 @@ final class RootPlanner {
 
     private static boolean containsApply(final CompiledOp[] body) {
         for (final CompiledOp op : body) {
-            if (op instanceof CompiledOp.Apply
+            if (isApply(op)
                 || (op instanceof final CompiledOp.Element element && containsApply(element.body()))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /// An apply-templates in any of its instructions: into bytes, a format or records.
+    private static boolean isApply(final CompiledOp op) {
+        return op instanceof CompiledOp.Apply || op instanceof CompiledOp.ApplyNative
+               || op instanceof CompiledOp.ApplyRecords;
     }
 }

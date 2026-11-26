@@ -28,6 +28,7 @@ import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.engine.match.RecordReader;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
+import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.BytePattern;
 import stroom.shapeshifter.regex.PatternCompileException;
 
@@ -183,45 +184,75 @@ final class MatchCompiler {
             case final MatchExpression.All ignored -> new CompiledMatch.All();
             case final MatchExpression.Source ignored -> new CompiledMatch.Source();
             case final MatchExpression.Named ignored -> new CompiledMatch.Named();
+            // Their fields are their labels, and which those are is known only once the body and
+            // captures have compiled, unless they are listed: finish() completes the match then.
             case final MatchExpression.Native match -> {
-                // Its fields are its labels, and which those are is known only once its body and
-                // captures have compiled, unless it lists them: finish() makes the reader then.
-                if (match.fields().isEmpty()) {
-                    names.openLabels();
-                } else {
-                    final Map<String, Integer> labels = new LinkedHashMap<>();
-                    for (final String field : match.fields()) {
-                        labels.put(field, labels.size() + 1);
-                    }
-                    names.labels(labels);
-                }
+                fieldLabels(match.fields(), names);
+                yield null;
+            }
+            case final MatchExpression.Record match -> {
+                fieldLabels(match.fields(), names);
                 yield null;
             }
         };
     }
 
+    /// A native or record template's labels: the fields it lists, or a table left open for the
+    /// labels its body and captures name.
+    private static void fieldLabels(final List<String> fields, final Interner names) {
+        if (fields.isEmpty()) {
+            names.openLabels();
+            return;
+        }
+        final Map<String, Integer> labels = new LinkedHashMap<>();
+        for (final String field : fields) {
+            labels.put(field, labels.size() + 1);
+        }
+        names.labels(labels);
+    }
+
     /// Finish a template's match once its body and captures have compiled. Every match but a
-    /// native one was finished by [#compile]; a native one gets its reader now, configured with
-    /// the fields the template reads (design 42 §2): the ones it lists, or else the labels its body
-    /// and captures named, in the order they first named them.
+    /// native or a record one was finished by [#compile]; those are finished now, with the fields
+    /// the template reads (design 42 §2): the ones it lists, or else the labels its body and
+    /// captures named, in the order they first named them. A native match gets its reader, and a
+    /// record its fields' keys.
     ///
-    /// @param compiled what [#compile] returned for the template, null for a native match
+    /// @param compiled what [#compile] returned for the template, null for a native or record match
     /// @return the template's match, finished
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
-        if (!(template.match() instanceof final MatchExpression.Native match)) {
-            return compiled;
+        if (template.match() instanceof final MatchExpression.Native match) {
+            final List<String> fields = fields(match.fields(), names);
+            final RecordReader reader = formats.reader(match, fields);
+            if (reader == null) {
+                throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
+                                          + ", and no " + match.format() + " reader is registered with this compile");
+            }
+            return new CompiledMatch.Native(reader, groupNames(fields));
         }
-        final List<String> fields = match.fields().isEmpty() ? names.labelsNamed() : match.fields();
-        final RecordReader reader = formats.reader(match, fields);
-        if (reader == null) {
-            throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
-                                      + ", and no " + match.format() + " reader is registered with this compile");
+        if (template.match() instanceof final MatchExpression.Record match) {
+            final List<String> fields = fields(match.fields(), names);
+            // The keys a record's members are looked up by, made here once rather than per record.
+            final TypedValue[] keys = new TypedValue[fields.size() + 1];
+            for (int i = 0; i < fields.size(); i++) {
+                keys[i + 1] = TypedValue.of(fields.get(i));
+            }
+            return new CompiledMatch.Record(keys, groupNames(fields));
         }
+        return compiled;
+    }
+
+    /// The fields a template reads: the ones it lists, or else the labels it named.
+    private static List<String> fields(final List<String> listed, final Interner names) {
+        return listed.isEmpty() ? names.labelsNamed() : listed;
+    }
+
+    /// Each group's name, entry 0 unnamed: the match itself.
+    private static String[] groupNames(final List<String> fields) {
         final String[] groupNames = new String[fields.size() + 1];
         for (int i = 0; i < fields.size(); i++) {
             groupNames[i + 1] = fields.get(i);
         }
-        return new CompiledMatch.Native(reader, groupNames);
+        return groupNames;
     }
 
     /**

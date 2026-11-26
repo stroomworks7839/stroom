@@ -481,7 +481,7 @@ gone too, what is left of it being 0c's. Nothing is built.
 |---|---|---|---|
 | 0a | `RecordReader`, `Records` and `CompiledMatch.Native`, run whole-buffer at the root by a loop of their own in `Level`, over a test reader of fixed records. **Built 2026-11-26** (below) | engine only; nothing in the model can name it yet | engine tests; no golden moves |
 | 0b | The model: `MatchExpression.Native` with its `json` arm and JSON both ways; the fields as labels; `FormatRegistry`, and the compiler resolving a format or refusing it by name; a mode all byte or all one format; a format read only at the root until 0c; a mutation refused when it starts from the match; the test that a captured field is the configuration's copy. **Built 2026-11-26** (below) | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
-| 0c | `CompiledMatch.Record` and its model arm; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own, the root-only refusal lifted | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
+| 0c | `CompiledMatch.Record` and its model arm; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own, the root-only refusal lifted. **Built 2026-11-26** (below) | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
 | 0d | The editor reads a native or `record` match, shows what it is and leaves it alone | `MatchKind`, `MatchLine`, `Templates` and the match editor, where a sealed switch has to say something | client tests, a story |
 
 **Model first (ruled 2026-11-26).** The plan had the dispatch instructions before the model. But an
@@ -518,6 +518,32 @@ the configuration did not declare is its to change. The captured-copy test is
 `TestLevel.aReadersStructuredFieldIsCopiedWhenItIsCaptured`, read through a declared list and a
 nested `get`, and it fails if a list stores what it is given uncopied. The editor shows a `json`
 match as `named` until 0d.
+
+**0c as built, 2026-11-26.** The model gained `MatchExpression.Record(fields)`, written
+`{"record": {"fields": […]}}` or the bare `"record"`; its fields are its labels as a native
+template's are, and its graph form carries each field's key, made once. The optional route of §2
+is not built: nothing needs one yet, and a body can `get` its way into a map and dispatch what it
+finds. What a mode's templates read — bytes, records or a format — is known from the model before
+any body compiles, so an apply-templates compiles straight to its instruction: `Apply` for bytes,
+`ApplyNative` for a format, `ApplyRecords` for records, the two new ones wrapping the `Apply` so that
+linking is as it was. Both run from `Body`'s cold arms. A format is handed the selected bytes and
+opened on them as the input is at the root; a collection handed to one is an error, having no bytes.
+A record level is the native loop over `ValueRecords`: each template reads every value it is handed
+in turn, a list's elements or the one value, its groups a map's members by key and group 0 the map
+itself, which is no frame's content; a value that is not a map is a record that cannot be read,
+under the same rule as a reader's. The document's input is bytes, so a root mode of records is
+refused. `Level.match` gained a second cold arm, 288 to 303 bytes against 325; `Body.body`, `apply`
+and the byte loop's methods are unchanged in size; and `PrintInlining` on the three rows makes the
+same decisions as the base. A review the same day settled five more points. A named template may share a mode
+with records or readers, and the document's template sits in the default mode, so a level of either
+passes over a template of another kind as a byte level does. With no document template, or none
+that applies templates, the input still goes to the default mode, and the refusal of records there
+holds. Group 0 handed on from a record, or from a reader whose image is a value, is read itself,
+since such a frame has no content to pass through: a record hands itself on as its map. A list or
+map handed to a format is an error under the gate and fatal without it, as a record a reader cannot
+read is; an empty one read from a group is absent, as an empty group of bytes is, and hands
+nothing. And a list's elements are taken when its reading opens, so a body that changes the list
+changes the list, not the reading.
 
 **What guards the existing rows.** 0a and 0b each add arms to a switch on the matching or dispatch
 path, so each is checked with `PrintInlining` and the bytecode size of the methods it touched
