@@ -270,6 +270,23 @@ class TestLevel {
     }
 
     @Test
+    void aSerialisedImageNothingReadsIsNotMadeAndTheRecordIsShownWhereItLies() {
+        // The template reads a label and never group 0, so the reader is told not to make the
+        // image: the frame is placed where the reader says the record lies, and carries no content.
+        final Reader reader = new Reader(record(0, 6, utf8("ann"), utf8("ann"), null));
+        final TraceRecorder trace = new TraceRecorder();
+        final CompiledProject compiled = compile(config(template("people", ROW, "")), Map.of("people", reader));
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Shapeshifter.runWhole(compiled, "annbob".getBytes(StandardCharsets.UTF_8), new XmlByteSink(output), trace);
+
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[ann:]");
+        final TraceRecorder.Frame recordFrame = trace.frames().getFirst();
+        assertThat(recordFrame.inputOffset()).isZero();
+        assertThat(recordFrame.inputLength()).isEqualTo(6);
+        assertThat(trace.contents().get(recordFrame.id())).isEmpty();
+    }
+
+    @Test
     void aReaderIsHandedTheBytesAsTheyAreWhatLooksLikeAMarkIncluded() {
         // A length of 32,639 as a varint begins FF FE, which is UTF-16's mark; and three bytes
         // that are UTF-8's are the format's to read or not. Neither is the run's to strip or refuse.
@@ -692,10 +709,15 @@ class TestLevel {
     }
 
     /// The configuration compiled with a `json` reader that hands each template the reader named
-    /// by its `select`.
+    /// by its `select`, told whether the template reads group 0.
     private static CompiledProject compile(final String json, final Map<String, RecordReader> readers) {
         final FormatRegistry formats = FormatRegistry.builder()
-                .register(MatchExpression.Native.Json.class, (match, fields) -> readers.get(match.select().text()))
+                .register(MatchExpression.Native.Json.class, (match, fields, image) -> {
+                    final RecordReader reader = readers.get(match.select().text());
+                    return reader instanceof final Reader fixed && !image
+                            ? (data, from, to) -> fixed.open(data, from, to, false)
+                            : reader;
+                })
                 .build();
         return Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, formats);
     }
@@ -754,6 +776,18 @@ class TestLevel {
 
         @Override
         public Records open(final byte[] data, final int from, final int to) {
+            return open(data, from, to, true);
+        }
+
+        /// A reading of a region, making each record's image only where it is wanted, as a reader
+        /// is told to: an image that is the record's bytes costs nothing, and is given either way.
+        ///
+        /// @param data  the bytes
+        /// @param from  where the region starts
+        /// @param to    where it ends, exclusive
+        /// @param image whether the template reads group 0, and so wants an image made
+        /// @return the region's records
+        Records open(final byte[] data, final int from, final int to, final boolean image) {
             opened.add(from + ".." + to);
             return new Records() {
 
@@ -777,6 +811,9 @@ class TestLevel {
                         return RECORD;
                     }
                     System.arraycopy(last.groups(), 0, groups, 0, Math.min(groups.length, last.groups().length));
+                    if (!image && groups[0] != SLICE) {
+                        groups[0] = null;
+                    }
                     if (groups[0] == SLICE) {
                         groups[0] = TypedValue.slice(data, last.start(), last.end(), Encoding.UTF_8);
                     }

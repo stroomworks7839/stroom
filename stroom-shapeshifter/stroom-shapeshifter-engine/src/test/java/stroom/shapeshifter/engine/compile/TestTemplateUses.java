@@ -75,7 +75,7 @@ class TestTemplateUses {
     // ---- native modes (design 42 §3) ----
 
     private static final FormatRegistry JSON = FormatRegistry.builder()
-            .register(MatchExpression.Native.Json.class, (match, fields) -> (data, from, to) -> {
+            .register(MatchExpression.Native.Json.class, (match, fields, image) -> (data, from, to) -> {
                 throw new AssertionError("not run");
             })
             .build();

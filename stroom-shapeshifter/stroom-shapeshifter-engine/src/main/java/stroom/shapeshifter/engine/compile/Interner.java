@@ -56,9 +56,14 @@ final class Interner {
     /// Whether a label not yet in the table is the next group rather than a refusal.
     private boolean open;
 
+    /// Whether the current template reads its match's group 0 (design 42 §3): a reader whose image
+    /// of a record has to be made is told, so that it makes one only where it is read.
+    private boolean wholeRead;
+
     void labels(final Map<String, Integer> labels) {
         this.labels = labels == null ? Map.of() : labels;
         this.open = false;
+        this.wholeRead = false;
     }
 
     /// Leave the current template's labels open (design 42 §2): a native template that lists no
@@ -67,6 +72,49 @@ final class Interner {
     void openLabels() {
         this.labels = new LinkedHashMap<>();
         this.open = true;
+        this.wholeRead = false;
+    }
+
+    /// A group of the current template's match, read by number: noted where it is group 0.
+    ///
+    /// @param group the group's number
+    /// @return the same number
+    int localGroup(final int group) {
+        if (group == 0) {
+            wholeRead = true;
+        }
+        return group;
+    }
+
+    /// Whether the current template's body or captures read its match's group 0, or call a
+    /// template, whose body runs against this one's match and was compiled on its own.
+    ///
+    /// @return whether a reference or capture of group 0, or a call, has been compiled for it
+    boolean wholeRead() {
+        return wholeRead;
+    }
+
+    /// Note a call from the current template: the callee's body runs against this template's
+    /// match (`Body.callTemplate`), and whether it reads group 0 is not known when this template's
+    /// reader is made, so the call is taken to read it.
+    void called() {
+        wholeRead = true;
+    }
+
+    /// Set aside what the current template has read of group 0, for a guard to compile without
+    /// adding to it: a guard is decided before any record is read (`Level.guards`), so group 0 is
+    /// empty to it, and no reason to make an image.
+    ///
+    /// @return what had been read, for [#restoreWholeRead]
+    boolean setAsideWholeRead() {
+        return wholeRead;
+    }
+
+    /// Put back what [#setAsideWholeRead] set aside, forgetting what was read since.
+    ///
+    /// @param read what it returned
+    void restoreWholeRead(final boolean read) {
+        wholeRead = read;
     }
 
     /// The labels the current template named.

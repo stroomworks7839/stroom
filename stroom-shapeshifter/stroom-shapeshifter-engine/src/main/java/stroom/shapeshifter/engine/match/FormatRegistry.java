@@ -51,17 +51,19 @@ public final class FormatRegistry {
     ///
     /// @param match  the template's match
     /// @param fields the fields it reads, in group order from 1
+    /// @param image  whether it reads group 0, the record's image
     /// @return the reader, or null when no reader for the match's format is registered
-    public RecordReader reader(final MatchExpression.Native match, final List<String> fields) {
-        return create(factories.get(match.getClass()), match, fields);
+    public RecordReader reader(final MatchExpression.Native match, final List<String> fields, final boolean image) {
+        return create(factories.get(match.getClass()), match, fields, image);
     }
 
     @SuppressWarnings("unchecked")
     private static <T extends MatchExpression.Native> RecordReader create(final ReaderFactory<T> factory,
                                                                          final MatchExpression.Native match,
-                                                                         final List<String> fields) {
+                                                                         final List<String> fields,
+                                                                         final boolean image) {
         // The factory was registered for the match's own class, so the cast holds.
-        return factory == null ? null : factory.reader((T) match, fields);
+        return factory == null ? null : factory.reader((T) match, fields, image);
     }
 
     /// Makes a format's reader for a template.
@@ -75,8 +77,12 @@ public final class FormatRegistry {
         /// @param match  the template's match: what it selects, in the format's own terms
         /// @param fields the fields the template reads, in group order from 1; only these are
         ///               to be read, and every other member skipped
+        /// @param image  whether the template reads group 0. An image that has to be made, a
+        ///               serialisation of what was read, is made only where it is; one that costs
+        ///               nothing, the record's own bytes in the region, is given either way, since
+        ///               it is what places the record and what its body hands on (design 42 §3)
         /// @return the reader
-        RecordReader reader(T match, List<String> fields);
+        RecordReader reader(T match, List<String> fields, boolean image);
     }
 
     /// Builds a [FormatRegistry], one format at a time.

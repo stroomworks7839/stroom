@@ -224,7 +224,7 @@ final class MatchCompiler {
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
         if (template.match() instanceof final MatchExpression.Native match) {
             final List<String> fields = fields(match.fields(), names);
-            final RecordReader reader = formats.reader(match, fields);
+            final RecordReader reader = formats.reader(match, fields, names.wholeRead());
             if (reader == null) {
                 throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
                                           + ", and no " + match.format() + " reader is registered with this compile");

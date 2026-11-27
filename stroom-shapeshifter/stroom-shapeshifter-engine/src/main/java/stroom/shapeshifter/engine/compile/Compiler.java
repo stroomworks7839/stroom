@@ -188,8 +188,11 @@ public final class Compiler {
             final CompiledMatch match = matches.compile(template, matchEncoding, names);
             final CompiledOp[] body = bodies.compile(template.body());
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
-            // The guard's patterns were interned by the match compile above.
+            // The guard's patterns were interned by the match compile above. What it reads of
+            // group 0 is not a reason for a reader to make an image: it is decided before a record is.
+            final boolean read = names.setAsideWholeRead();
             final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
+            names.restoreWholeRead(read);
             // A native match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),

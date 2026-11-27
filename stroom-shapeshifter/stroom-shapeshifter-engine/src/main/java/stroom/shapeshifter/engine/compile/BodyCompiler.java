@@ -210,6 +210,7 @@ final class BodyCompiler {
                                             RefCompiler.compile(param.value(), names)))
                                     .toArray(CompiledOp.Arg[]::new));
                     calls.add(call);
+                    names.called();
                     yield call;
                 }
                 case final OutputNode.Variable value ->

@@ -23,8 +23,11 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// Each record fills the groups it is handed: the fields the template uses at the group numbers
 /// the template was compiled with, as plain values (a scalar as the reader read it, a structured
 /// member as an engine map or list, filled all the way down), and group 0 the record's image or
-/// absent. A field the record has not got is an absent group. The array is the level's and is
-/// reused from one record to the next, so the reader clears what it does not fill.
+/// absent: absent where the format has none, or where the image would have to be made and the
+/// template does not read it ([FormatRegistry.ReaderFactory] says which). An image that is the
+/// record's own bytes is always given, since it is what places the record. A field the record has
+/// not got is an absent group. The array is the level's and is reused from one record to the next,
+/// so the reader clears what it does not fill.
 ///
 /// A reader never throws through the level. A record it cannot read is [#UNREADABLE], and
 /// [#problem] says why.

@@ -43,11 +43,13 @@ class TestMatchCompiler {
     /// What each reader was made with, in the order the templates compiled.
     private final List<MatchExpression.Native.Json> matches = new ArrayList<>();
     private final List<List<String>> fields = new ArrayList<>();
+    private final List<Boolean> images = new ArrayList<>();
 
     private final FormatRegistry formats = FormatRegistry.builder()
-            .register(MatchExpression.Native.Json.class, (match, named) -> {
+            .register(MatchExpression.Native.Json.class, (match, named, image) -> {
                 matches.add(match);
                 fields.add(named);
+                images.add(image);
                 return (data, from, to) -> new NoRecords();
             })
             .build();
@@ -109,6 +111,62 @@ class TestMatchCompiler {
         compile(project("\"json\"", ", \"body\": [{\"text\": \"x\"}]"));
 
         assertThat(fields).containsExactly(List.of());
+    }
+
+    @Test
+    void theReaderIsToldWhetherTheTemplateReadsGroupZero() {
+        // Design 42 §3: an image that has to be made is made only where something reads it, by a
+        // reference, a capture or a hand-on of the record whole.
+        compile(project("\"json\"", ", \"body\": [" + label("a") + "]"));
+        compile(project("\"json\"", ", \"body\": [{\"value-of\": {\"parts\": [{\"capture\": {\"group\": 0}}]}}]"));
+        compile(project("\"json\"", ", \"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
+                                     + "[{\"capture\": {\"group\": 0}}]}, \"mode\": \"words\"}}],"
+                                     + " \"declarations\": []"));
+        compile(project("\"json\"", ", \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
+                                     + " \"captures\": [{\"name\": \"c\", \"select\": {\"group\": 0}}]"));
+
+        assertThat(images).containsExactly(false, true, true, true);
+    }
+
+    @Test
+    void aCallIsTakenToReadGroupZeroAndAGuardIsNot() {
+        // A callee's body runs against the caller's match, and is compiled on its own; a guard is
+        // decided before any record is read, so its group 0 is always empty.
+        compile("""
+                {"name": "native", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "records"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
+                   "match": "json", "body": [{"call-template": {"name": "emit"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "emit", "match": "named",
+                   "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
+                """);
+        compile(project("\"json\"", ", \"body\": [" + label("a") + "], \"guard\": {\"eq\": {"
+                                     + "\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
+                                     + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}"));
+
+        assertThat(images).containsExactly(true, false);
+    }
+
+    @Test
+    void aTemplateBeforeANativeOneDoesNotLendItItsReadingOfGroupZero() {
+        // What the template before it read is its own: the native template reading only a label is
+        // told it reads no image.
+        compile("""
+                {"name": "native", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "records"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
+                   "match": "json", "body": [%s]}]}
+                """.formatted(label("a")));
+
+        assertThat(images).containsExactly(false);
     }
 
     @Test
