@@ -56,7 +56,7 @@ records, and each such node is one match.
 
 ```
 {"id": …, "name": "user", "mode": "records",
- "match": {"json": {"select": "$.users[*]", "fields": ["name", "age", "score", "active"]}},
+ "match": {"json": {"select": "users[*]", "fields": ["name", "age", "score", "active"]}},
  "captures": [{"name": "age", "select": {"field": "age"}}],
  "body": [ … as any template … ]}
 ```
@@ -77,7 +77,7 @@ records, and each such node is one match.
   unknown function is. Adding a format touches the model, its JSON and the variant test,
   which is the codebase's discipline for every addition and the right cost.
 - `select` names the nodes that are this template's records, in the format's own idiom — a
-  path for JSON (`$.users[*]`; the root object alone is the default), an element name or
+  path for JSON (`users[*]`; each top-level value itself is the default, P2), an element name or
   depth for XML, a field path for Avro and protobuf (`items[*]`), the row for Parquet — and
   its type is the variant's, so an XML depth is an integer and a JSON path a string. **At
   the root it is relative to the document; in a nested dispatch it is relative to the record
@@ -572,6 +572,36 @@ the modes, paid once per configuration. No step is undone.
 | S1 | What does the editor do with a native match before its form exists (43's 42.x)? | **Show it and not edit it**, the Source tab being where it is written. A form designed before a reader exists would be designed against nothing. Ruled 2026-11-24. |
 | S2 | One commit a step, or the phase as one? | **One a step**, each gated, so a benchmark that moves has one change to blame. Ruled 2026-11-24. |
 | S3 | Is a step benchmarked if `PrintInlining` shows no change? | **No**: D57's cheap check, and a full point once, when the phase is done. Ruled 2026-11-24. |
+
+## 9b. Phase 1, in steps — proposed 2026-11-27
+
+JSON over Jackson (§7 item 1), sized against the code as phase 0 left it. Jackson is already the
+project's (3.2.4, `tools.jackson`), so the phase adds a module, not a dependency, and the reader
+uses the streaming core alone, not databind. One commit a step (S2); the steps that touch the
+engine's main code get the cheap check (S3), and the phase a full point at its end against
+`e08c63439f`.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 1a | **The route.** `select`'s grammar (ruling 8, and P1 below; ruled 2026-11-27 with P2–P5) parsed and checked when the model is read, in the config module so the editor can later render it as a breadcrumb from the parser's own facts; a malformed route refused there, with where. The tests and the 0d story that spelled `$.users[*]` and `$.people[*]` spell the grammar. | config (which GWT compiles too), engine tests | config and engine `check`, the GWT compile |
+| 1b | **Demand for group 0.** The compiler finds whether a native template reads group 0 — a capture or reference of it, an `apply-templates` that hands it on — and the reader factory is told, so an image that has to be serialised is made only where it is read (§3). The test reader honours it. | `MatchCompiler`, `FormatRegistry.ReaderFactory` | engine tests; javap and `PrintInlining` against the base |
+| 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). | the new module only | its tests, against the `Records` contract case by case |
+| 1d | **Registered where compiles happen.** The pipeline's Guice module builds a `FormatRegistry` with JSON in it and hands it to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
+| 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. | engine test resources, the fixture ledger | the corpus |
+| 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. | xmlbench, the engine's benchmark | parity; the full suite |
+
+**What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
+design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`
+template's route (§2b) — nothing in the phase needs it, and it is the same grammar as 1a's when
+something does.
+
+| # | Question | Ruling — 2026-11-27, each as recommended |
+|---|---|---|
+| P1 | `select`'s exact spelling: design 42's examples said both `$.users[*]` and `orders[*]`. | **No `$`**: member names joined by `.`, `[*]` for every element, `[n]` for one, `["a.b"]` for a name the plain form cannot spell. A `$` reads as JSONPath and invites the query ruling 8 refuses. The default, no `select`, is the top-level value itself. |
+| P2 | What the root is when the input holds several top-level values, as JSON Lines does. | **Each top-level value in turn is the root**, and `select` applies within each, so JSON Lines needs no `select` and a single document is the case of one. |
+| P3 | What follows a document Jackson cannot read. | **`UNREADABLE` once, with Jackson's reason and place, then `END`**: Jackson cannot find its feet again, and guessing at a resynchronisation is the format's shape lost. A feed that wants each line read on its own is the embedding form — a regex per line, dispatched to the `json` mode — where every line is a reading of its own. |
+| P4 | A number the kinds cannot hold exactly. | **An integer outside a `long` is its text, as bytes**; a fraction or exponent a `Double`, or its text where a `double` cannot hold it. Never silently rounded: 64-bit unsigned identifiers are common in security feeds and must print as they came. |
+| P5 | Where the native fixtures and benchmark rows live. | **In the existing corpus and `EngineBenchmark`**, the engine's tests depending on the formats module (a test dependency, no cycle), rather than a second runner in the formats module. |
 
 ## 10. Possible future work
 
