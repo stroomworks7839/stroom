@@ -987,6 +987,35 @@ The two rows that did not benefit are the two that run the step interpreter, and
 says point 34 cost them: −4.09% and −3.36%, twelve readings out of twelve negative. Without that
 point the set's step rows are roughly flat rather than down.
 
+## Design 42 phase 0 — 2026-11-27, run 07:57 to 08:32
+
+Two points, the full suite each, the box idle throughout (load at most 1.97, which is JMH's
+own): `7cd8898c27`, the redesign the phase started from, and `e08c63439f`, the phase done
+(steps 0a to 0d, design 42 §9). Files `2026-11-27-0757-7cd8898c27-full.json` and
+`2026-11-27-0815-e08c63439f-full.json`. Run rows, ops/s, ± the 99.9% interval:
+
+| Workload | 7cd8898c27 | e08c63439f | Δ |
+|---|---|---|---|
+| regex_lines | 944 ± 21 | 936 ± 13 | −0.9% |
+| csv_header | 345 ± 5 | 344 ± 3 | −0.4% |
+| apache_httpd | 362 ± 8 | 361 ± 5 | −0.1% |
+| ausearch | 397 ± 19 | 405 ± 10 | +1.9% |
+| ausearch_dispatch | 517 ± 10 | 513 ± 17 | −0.7% |
+| win_sec | 68.4 ± 1.6 | 68.6 ± 1.6 | +0.4% |
+| win_sec_strict | 48.4 ± 2.1 | 47.9 ± 2.1 | −1.1% |
+| win_sec_xml | 111 ± 3 | 112 ± 3 | +0.7% |
+| progressive_text | 1720 ± 15 | 1717 ± 12 | −0.2% |
+| element_storm | 164 ± 4 | 165 ± 5 | +0.8% |
+| log_sessions | 152 ± 10 | 152 ± 9 | −0.1% |
+| avro_users | 372 ± 47 | 397 ± 7 | +6.8% |
+
+Every run row is inside its interval: `avro_users`' rise is the base run's own spread, ±47
+against ±7. Three compile rows fell just outside the base's interval, `apache_httpd` −2.1%,
+`win_sec_xml` −1.8% and `avro_users` −1.6%, the intervals overlapping in each; the phase gives
+the compiler a pass over the modes and a label table to keep, so a small real cost there is
+plausible, and it is paid once per configuration. The reading is what the cheap check said
+before it: the byte path the same size, `PrintInlining` the base's.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter

@@ -475,7 +475,7 @@ it, and are marked.
 
 Sized against the code as it is. The step that made the collections interfaces is gone, and with it
 the only one that changed a class today's configurations use; the step that derived a projection is
-gone too, what is left of it being 0c's. Nothing is built.
+gone too, what is left of it being 0c's. All four steps were built on 2026-11-26.
 
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
@@ -559,6 +559,13 @@ path, so each is checked with `PrintInlining` and the bytecode size of the metho
 against their inlining limits. No value class changes, so there is no type test for that check to
 miss. A full point is taken when the phase is done, and against its baseline a row outside its
 interval is a step to undo.
+
+**The phase's point, taken 2026-11-27.** The full suite at `7cd8898c27` and at `e08c63439f`,
+the box idle (`benchmarks/points.md`, files `2026-11-27-0757-7cd8898c27-full.json` and
+`2026-11-27-0815-e08c63439f-full.json`): every run row inside its 99.9% interval, from −1.1% to
++1.9% bar `avro_users`, whose +6.8% is the base run's ±47. Three compile rows sit just outside
+the base's interval, −1.6% to −2.1% with the intervals overlapping: the compiler's new pass over
+the modes, paid once per configuration. No step is undone.
 
 | # | Question | Ruling or recommendation |
 |---|---|---|
