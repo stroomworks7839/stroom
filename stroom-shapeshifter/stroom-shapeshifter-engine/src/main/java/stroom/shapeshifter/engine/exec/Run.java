@@ -204,6 +204,17 @@ public final class Run {
         body.leaveSource();
     }
 
+    /// Whether the root's templates are a format's readers: any one of them is, since a mode is
+    /// all native or none of it bar the named templates, which read nothing.
+    private static boolean readsRecords(final CompiledTemplate[] roots) {
+        for (final CompiledTemplate root : roots) {
+            if (root.match() instanceof CompiledMatch.Native) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the
      * roots that do not slide — classify, which consumes nothing, and any, which excises from a
@@ -218,8 +229,9 @@ public final class Run {
                                final boolean wholeBuffer) {
         // A level of readers reads the input whole, whatever the run asked for: streaming a
         // native format through the window is design 42's phase 5. A mode is all native or none
-        // of it, so its first template says which.
-        final boolean records = roots.length > 0 && roots[0].match() instanceof CompiledMatch.Native;
+        // of it, a named template aside, which may sit in any mode and be listed first, so any
+        // native template says which.
+        final boolean records = readsRecords(roots);
         final boolean whole = wholeBuffer || records;
         final int bufferSize = whole
                 ? Integer.MAX_VALUE

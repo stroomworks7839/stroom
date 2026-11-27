@@ -217,7 +217,9 @@ final class MatchCompiler {
     /// captures named, in the order they first named them. A native match gets its reader, and a
     /// record its fields' keys.
     ///
+    /// @param template the template whose match it is
     /// @param compiled what [#compile] returned for the template, null for a native or record match
+    /// @param names    the interner, holding the labels the template's body and captures named
     /// @return the template's match, finished
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
         if (template.match() instanceof final MatchExpression.Native match) {

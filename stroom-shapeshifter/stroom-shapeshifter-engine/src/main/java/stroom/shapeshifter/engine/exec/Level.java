@@ -57,7 +57,7 @@ import java.util.List;
  */
 final class Level {
 
-    /** A record's content where its format has no image of it: nothing, which no body can dispatch. */
+    /// A record's content where its format has no image of it: nothing, which no body can dispatch.
     private static final TypedValue NO_IMAGE = TypedValue.utf8(new byte[0]);
 
     /// A level of values' region, for the end-of-level report, which has no bytes to look at.

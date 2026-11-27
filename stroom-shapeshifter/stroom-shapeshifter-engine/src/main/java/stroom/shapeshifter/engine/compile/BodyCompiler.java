@@ -140,6 +140,7 @@ final class BodyCompiler {
     /// its instruction before the templates it names have compiled: a mode of records, a format,
     /// or, absent, bytes. Whether a mode mixes them is [TemplateUses]'s to refuse.
     ///
+    /// @param project the project, its templates' matches and modes as the model holds them
     /// @return each mode that is not bytes, with what its templates read
     static Map<String, String> modeKinds(final Project project) {
         final Map<String, String> kinds = new HashMap<>();

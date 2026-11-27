@@ -42,7 +42,11 @@ public interface Records extends AutoCloseable {
 
     /// [#next]'s answer for a record that could not be read; [#problem] says why. Whether the
     /// level asks for the next record after one is the level's decision, so a reader that
-    /// returns this must be ready to go on past it, or return [#END] when asked again.
+    /// returns this must be ready to go on past it, or return [#END] when asked again. Past it
+    /// means a later record: a reader never answers for the same one twice. The level can see a
+    /// reader that does only where the record has an offset ([#start]); a reader of a format
+    /// with none, which answers [#NOWHERE], is trusted to move on, and one that does not reads
+    /// for ever.
     int UNREADABLE = -2;
 
     /// [#start] and [#end] for a format with no bytes that are this record: a container's, a

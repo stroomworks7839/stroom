@@ -53,7 +53,7 @@ final class Interner {
     /** The template being compiled's labels, by group (design 38 §4); empty outside a match with labels. */
     private Map<String, Integer> labels = Map.of();
 
-    /** Whether a label not yet in the table is the next group rather than a refusal. */
+    /// Whether a label not yet in the table is the next group rather than a refusal.
     private boolean open;
 
     void labels(final Map<String, Integer> labels) {
@@ -69,7 +69,9 @@ final class Interner {
         this.open = true;
     }
 
-    /// The labels the current template named, in group order from 1.
+    /// The labels the current template named.
+    ///
+    /// @return the labels in group order from 1
     List<String> labelsNamed() {
         return List.copyOf(labels.keySet());
     }

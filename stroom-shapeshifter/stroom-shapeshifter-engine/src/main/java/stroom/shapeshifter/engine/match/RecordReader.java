@@ -26,9 +26,13 @@ package stroom.shapeshifter.engine.match;
 /// The engine holds the seam and no reader. Readers live with the libraries they wrap, outside
 /// the engine, and implement this and [Records] and nothing else the engine owns.
 ///
-/// A reader belongs to a compiled graph, which runs one execution at a time, so it may keep
-/// state between one region and the next; it must not keep anything a region's records hold
-/// once that region is done.
+/// A reader belongs to a compiled graph, which runs one execution at a time, but within it a
+/// reader can be opened again before an earlier region is done: a record's body may hand a field
+/// to a mode the same reader reads (JSON in a JSON string, design 42 §2), and that reading opens
+/// and closes inside the record's. So each [Records] [#open] returns must be a reading of its own,
+/// holding its own place: what a reader keeps for itself, a parser factory or a schema, must not
+/// be what a reading is in the middle of. Nor may it keep anything a region's records hold once
+/// that region is done.
 public interface RecordReader {
 
     /// Open a region of bytes for reading.

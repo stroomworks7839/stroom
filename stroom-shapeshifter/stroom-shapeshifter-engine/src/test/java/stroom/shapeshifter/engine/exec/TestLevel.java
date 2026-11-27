@@ -422,6 +422,20 @@ class TestLevel {
     }
 
     @Test
+    void aNamedTemplateListedFirstAtTheRootLeavesTheRootAReaders() {
+        // The root's templates are its mode's, a named one among them where it shares the mode:
+        // listed first, it must not send the input down the byte path, where nothing would match.
+        final String helper = """
+                {"id": "00000000-0000-0000-0000-000000000098", "name": "helper", "mode": "records",
+                 "match": "named", "body": [{"text": "!"}]}""";
+        final Ran ran = runWhole(config(helper, template("people", ROW, "")),
+                Map.of("people", new Reader(record(0, 4, null, utf8("ann"), new TypedValue.Integer(7)))), "....");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("[ann:7]");
+    }
+
+    @Test
     void theDefaultModesRecordsSitBesideTheDocumentTemplate() {
         // The document's template is in the default mode too, and reads nothing there.
         final TypedValue.List items = new TypedValue.List();
@@ -494,6 +508,28 @@ class TestLevel {
             {"id": "00000000-0000-0000-0000-000000000099", "name": "item", "mode": "items", "match": "record",
              "body": [{"value-of": {"parts": [{"capture": {"label": "sku"}}, {"text": "="},
                                               {"capture": {"label": "qty"}}, {"text": ";"}]}}]}""";
+
+    @Test
+    void aReaderOpenedAgainWhileItReadsReadsEachRegionOnItsOwn() {
+        // One reader serves two templates, and the first one's records hand their name to the
+        // second's mode: the reader is opened again while its first reading is still open, and
+        // each reading keeps its own place (the contract RecordReader states).
+        final Reader reader = new Reader(
+                record(0, 2, null, utf8("ann"), null),
+                record(2, 4, null, utf8("bob"), null));
+        final String inner = """
+                {"id": "%s", "name": "inner", "mode": "inner",
+                 "match": {"json": {"select": "inner", "fields": ["name", "age"]}},
+                 "body": [{"value-of": {"parts": [{"text": "<"}, {"capture": {"label": "name"}}, {"text": ">"}]}}]}"""
+                .formatted(id("inner"));
+        final Ran ran = runWhole(config(template("people", ROW + ", " + dispatch("inner", "{\"label\": \"name\"}"), ""),
+                        inner),
+                Map.of("people", reader, "inner", reader), "abcd");
+
+        assertThat(ran.messages()).isEmpty();
+        assertThat(ran.output()).isEqualTo("[ann:]<ann><bob>[bob:]<ann><bob>");
+        assertThat(reader.opened).containsExactly("0..4", "0..3", "0..3");
+    }
 
     private static TypedValue.Map item(final String sku, final long qty) {
         final TypedValue.Map item = new TypedValue.Map();
