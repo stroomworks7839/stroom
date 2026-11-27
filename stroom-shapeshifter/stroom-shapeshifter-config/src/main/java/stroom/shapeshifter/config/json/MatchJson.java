@@ -18,6 +18,7 @@ package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template.RegexFlags;
 
 
@@ -82,7 +83,8 @@ final class MatchJson {
             }
             case "json" -> {
                 JsonFields.checkFields(body, "json", "select", "fields");
-                yield new MatchExpression.Native.Json(JsonFields.optionalText(body, "select"),
+                final String select = JsonFields.optionalText(body, "select");
+                yield new MatchExpression.Native.Json(select == null ? Route.ROOT : Route.parse(select),
                         JsonFields.list(body.get("fields"), "fields", field -> JsonFields.text(field, "a json field")));
             }
             case "record" -> {
@@ -120,11 +122,13 @@ final class MatchJson {
             return new JsonString("named");
         } else if (match instanceof MatchExpression.Native.Json json) {
             // Nothing said is the bare name, as every variant carrying nothing is written.
-            if (json.select() == null && json.fields().isEmpty()) {
+            if (json.select().isRoot() && json.fields().isEmpty()) {
                 return new JsonString("json");
             }
             final JsonObject body = new JsonObject();
-            JsonFields.putIfPresent(body, "select", json.select());
+            if (!json.select().isRoot()) {
+                body.put("select", json.select().text());
+            }
             if (!json.fields().isEmpty()) {
                 body.put("fields", JsonFields.array(json.fields(), JsonString::new));
             }

@@ -528,7 +528,7 @@ public final class Templates {
             return "split on " + quote(ControlEscapes.escape(delimiter.delimiter()));
         } else if (match instanceof MatchExpression.Native.Json json) {
             // The path and fields are what tell one json template from another (design 42 §2).
-            return "select " + (json.select() == null ? "the root" : json.select()) + " · "
+            return "select " + (json.select().isRoot() ? "each top-level value" : json.select().text()) + " · "
                    + describeFields(json.fields());
         } else if (match instanceof MatchExpression.Record record) {
             return describeFields(record.fields());

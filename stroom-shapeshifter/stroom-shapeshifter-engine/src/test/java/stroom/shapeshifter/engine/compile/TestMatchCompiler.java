@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
@@ -77,13 +78,13 @@ class TestMatchCompiler {
     void theFieldsReadAreTheLabelsNamedInTheOrderTheyAreFirstNamed() {
         // The body compiles before the captures, so its labels come first; a label named again is
         // the group it already is.
-        final CompiledProject compiled = compile(project("{\"json\": {\"select\": \"$.users[*]\"}}",
+        final CompiledProject compiled = compile(project("{\"json\": {\"select\": \"users[*]\"}}",
                 ", \"body\": [" + label("b") + ", " + label("a") + ", " + label("b") + "],"
                 + " \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
                 + " \"captures\": [{\"name\": \"c\", \"select\": {\"label\": \"c\"}}]"));
 
         assertThat(fields).containsExactly(List.of("b", "a", "c"));
-        assertThat(matches).containsExactly(new MatchExpression.Native.Json("$.users[*]", List.of()));
+        assertThat(matches).containsExactly(new MatchExpression.Native.Json(Route.parse("users[*]"), List.of()));
         assertThat(compiled.rootPlan().roots()[0].match()).isInstanceOfSatisfying(CompiledMatch.Native.class,
                 match -> assertThat(match.groupNames()).containsExactly(null, "b", "a", "c"));
     }

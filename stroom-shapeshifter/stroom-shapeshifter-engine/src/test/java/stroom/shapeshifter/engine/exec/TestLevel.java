@@ -695,7 +695,7 @@ class TestLevel {
     /// by its `select`.
     private static CompiledProject compile(final String json, final Map<String, RecordReader> readers) {
         final FormatRegistry formats = FormatRegistry.builder()
-                .register(MatchExpression.Native.Json.class, (match, fields) -> readers.get(match.select()))
+                .register(MatchExpression.Native.Json.class, (match, fields) -> readers.get(match.select().text()))
                 .build();
         return Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, formats);
     }

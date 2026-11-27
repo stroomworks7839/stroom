@@ -38,6 +38,7 @@ import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.RefExpression.RefPart.Accessor;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
@@ -162,8 +163,8 @@ class EveryVariantTest {
                 new MatchExpression.Named(),
                 // A format a library reads (design 42), with all it can say and with nothing,
                 // which is written as the bare name
-                new MatchExpression.Native.Json("$.users[*]", List.of("name", "age")),
-                new MatchExpression.Native.Json(null, List.of()),
+                new MatchExpression.Native.Json(Route.parse("users[*]"), List.of("name", "age")),
+                new MatchExpression.Native.Json(Route.ROOT, List.of()),
                 new MatchExpression.Record(List.of("sku", "qty")),
                 new MatchExpression.Record(List.of()),
                 // The pattern tree, every node once (design 38)

@@ -18,6 +18,7 @@ package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
@@ -40,18 +41,22 @@ class TestMatchJson {
 
     @Test
     void theBareNameIsTheRootValueWithItsFieldsFromTheLabelsRead() {
-        assertThat(read("\"json\"")).isEqualTo(new MatchExpression.Native.Json(null, List.of()));
-        assertThat(read("{\"json\": {}}")).isEqualTo(new MatchExpression.Native.Json(null, List.of()));
-        assertThat(write(new MatchExpression.Native.Json(null, List.of()))).isEqualTo("\"json\"");
+        assertThat(read("\"json\"")).isEqualTo(new MatchExpression.Native.Json(Route.ROOT, List.of()));
+        assertThat(read("{\"json\": {}}")).isEqualTo(new MatchExpression.Native.Json(Route.ROOT, List.of()));
+        assertThat(write(new MatchExpression.Native.Json(Route.ROOT, List.of()))).isEqualTo("\"json\"");
+        assertThat(new MatchExpression.Native.Json(null, List.of()).select()).isEqualTo(Route.ROOT);
     }
 
     @Test
     void aPathAndFieldsAreReadAndWrittenAsSaid() {
-        final MatchExpression match = read("{\"json\": {\"select\": \"$.users[*]\", \"fields\": [\"name\", \"age\"]}}");
+        final MatchExpression match = read("{\"json\": {\"select\": \"users[*]\", \"fields\": [\"name\", \"age\"]}}");
 
-        assertThat(match).isEqualTo(new MatchExpression.Native.Json("$.users[*]", List.of("name", "age")));
+        assertThat(match).isEqualTo(new MatchExpression.Native.Json(Route.parse("users[*]"), List.of("name", "age")));
         assertThat(read(write(match))).isEqualTo(match);
-        assertThat(write(new MatchExpression.Native.Json("$.a", List.of()))).doesNotContain("fields");
+        assertThat(write(new MatchExpression.Native.Json(Route.parse("a"), List.of()))).doesNotContain("fields");
+        // The route is written as its canonical text.
+        assertThat(write(read("{\"json\": {\"select\": \"[\\\"a\\\"][01]\"}}")))
+                .isEqualTo("{\"json\":{\"select\":\"a[1]\"}}");
     }
 
     @Test
@@ -64,6 +69,17 @@ class TestMatchJson {
                 .hasMessage("Expected an array for 'fields'");
         assertThatThrownBy(() -> read("{\"json\": {\"fields\": [1]}}"))
                 .isInstanceOf(ConfigException.class);
+    }
+
+    @Test
+    void aRouteThatIsNoRouteIsRefusedWhereItIsRead() {
+        assertThatThrownBy(() -> read("{\"json\": {\"select\": \"$.users[*]\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Route '$.users[*]' cannot be read at character 1 of the route: "
+                                        + "a route has no '$'");
+        assertThatThrownBy(() -> read("{\"json\": {\"select\": \"users[?(@.age>1)]\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Route 'users[?(@.age>1)]' cannot be read at character 7 of the route");
     }
 
     @Test

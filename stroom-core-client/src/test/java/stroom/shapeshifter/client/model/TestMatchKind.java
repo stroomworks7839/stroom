@@ -22,6 +22,7 @@ import stroom.shapeshifter.client.component.Regex;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.PatternNode;
+import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
@@ -93,7 +94,7 @@ class TestMatchKind {
     void aReadersKindsAreNamedAndNotEditedHere() {
         // Design 42 S1: a json and a record match are shown for what they are, and written in the
         // Source tab; every other kind is chosen and changed here.
-        assertThat(MatchKind.of(new MatchExpression.Native.Json("$.people[*]", List.of("name"))))
+        assertThat(MatchKind.of(new MatchExpression.Native.Json(Route.parse("people[*]"), List.of("name"))))
                 .isEqualTo(MatchKind.JSON);
         assertThat(MatchKind.of(new MatchExpression.Record(List.of()))).isEqualTo(MatchKind.RECORD);
         assertThat(Templates.kind(new MatchExpression.Record(List.of("sku")))).isEqualTo("record");
@@ -106,10 +107,11 @@ class TestMatchKind {
     @Test
     void aReadersMatchIsDescribedByWhatItSelectsAndItsFields() {
         // Its kind word alone would read "json json" in the strip, naming nothing.
-        assertThat(Templates.describe(new MatchExpression.Native.Json("$.people[*]", List.of("name", "items"))))
-                .isEqualTo("select $.people[*] · fields name, items");
+        assertThat(Templates.describe(
+                new MatchExpression.Native.Json(Route.parse("people[*]"), List.of("name", "items"))))
+                .isEqualTo("select people[*] · fields name, items");
         assertThat(Templates.describe(new MatchExpression.Native.Json(null, List.of())))
-                .isEqualTo("select the root · fields as read");
+                .isEqualTo("select each top-level value · fields as read");
         assertThat(Templates.describe(new MatchExpression.Record(List.of("sku")))).isEqualTo("fields sku");
         assertThat(Templates.describe(new MatchExpression.Record(List.of()))).isEqualTo("fields as read");
     }

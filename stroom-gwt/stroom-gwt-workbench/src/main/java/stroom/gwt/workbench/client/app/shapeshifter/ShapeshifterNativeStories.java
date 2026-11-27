@@ -49,7 +49,7 @@ public final class ShapeshifterNativeStories {
                "match": {"regex": {"pattern": "[^\\\\n]*\\\\n"}},
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people",
-               "match": {"json": {"select": "$.people[*]", "fields": ["name", "items"]}},
+               "match": {"json": {"select": "people[*]", "fields": ["name", "items"]}},
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "items"}}]},
                                              "mode": "items"}}]},
               {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items", "match": "record",
@@ -79,7 +79,7 @@ public final class ShapeshifterNativeStories {
                     // The strip says which records, not the kind twice
                     select(play, "person");
                     play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
-                            .toHaveTextContent("select $.people[*] · fields name, items");
+                            .toHaveTextContent("select people[*] · fields name, items");
                     openWorkbench(play);
                     play.expect(play.getByLabelText(KIND)).toHaveValue("json");
                     play.expect(play.getByLabelText(KIND)).toBeDisabled();

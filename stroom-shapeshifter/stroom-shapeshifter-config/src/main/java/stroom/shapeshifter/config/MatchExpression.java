@@ -204,14 +204,16 @@ public sealed interface MatchExpression {
             return checked;
         }
 
-        /// JSON, each record a value the path selects (design 42 §2, ruling 8: a route, never a
-        /// query).
+        /// JSON, each record a value the route reaches (design 42 §2, ruling 8: a route, never a
+        /// query), from each top-level value in turn (ruling P2).
         ///
-        /// @param select the path to the records, or null for the document's root value
+        /// @param select the route to the records, or [Route#ROOT] (or null) for each top-level
+        ///               value itself
         /// @param fields the fields declared, or empty to take them from the labels read
-        record Json(String select, List<String> fields) implements Native {
+        record Json(Route select, List<String> fields) implements Native {
 
             public Json {
+                select = select == null ? Route.ROOT : select;
                 fields = checkedFields("json", fields);
             }
 

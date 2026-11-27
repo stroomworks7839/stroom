@@ -583,12 +583,26 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
-| 1a | **The route.** `select`'s grammar (ruling 8, and P1 below; ruled 2026-11-27 with P2–P5) parsed and checked when the model is read, in the config module so the editor can later render it as a breadcrumb from the parser's own facts; a malformed route refused there, with where. The tests and the 0d story that spelled `$.users[*]` and `$.people[*]` spell the grammar. | config (which GWT compiles too), engine tests | config and engine `check`, the GWT compile |
+| 1a | **The route.** `select`'s grammar (ruling 8, and P1 below; ruled 2026-11-27 with P2–P5) parsed and checked when the model is read, in the config module so the editor can later render it as a breadcrumb from the parser's own facts; a malformed route refused there, with where. The tests and the 0d story that spelled `$.users[*]` and `$.people[*]` spell the grammar. **Built 2026-11-27** (below) | config (which GWT compiles too), engine tests | config and engine `check`, the GWT compile |
 | 1b | **Demand for group 0.** The compiler finds whether a native template reads group 0 — a capture or reference of it, an `apply-templates` that hands it on — and the reader factory is told, so an image that has to be serialised is made only where it is read (§3). The test reader honours it. | `MatchCompiler`, `FormatRegistry.ReaderFactory` | engine tests; javap and `PrintInlining` against the base |
 | 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). | the new module only | its tests, against the `Records` contract case by case |
 | 1d | **Registered where compiles happen.** The pipeline's Guice module builds a `FormatRegistry` with JSON in it and hands it to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
 | 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. | engine test resources, the fixture ledger | the corpus |
 | 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. | xmlbench, the engine's benchmark | parity; the full suite |
+
+**1a as built, 2026-11-27.** `Route` is a record of the config module, compiled into the client
+with the rest of the model: its steps are `Member(name)`, `Each` and `Index(n)`, `parse` reads the
+text and refuses what is no route with the character it went wrong at and why, and `text()` writes
+it back canonically, a name plainly wherever `parse` would read it back as that name and quoted
+otherwise. The model holds the parsed route, `Json(Route select, fields)`, so nothing downstream
+reads route text: the steps are the parser's facts, for the reader to walk and the editor to render.
+No `select` is `Route.ROOT`, and the chip reads it as "each top-level value" (P2). Two refusals
+are worth their words: a leading `$` says to write the route from its first name, and a bracket
+holding anything but `*`, an index or a quoted name says a route selects by position, never by a
+test of a value — which is where a JSONPath filter lands. A name that is `*`, a first name that
+starts with `$`, or a name with a space at either end is written quoted; a plain name with one is
+refused as the slip it likely is (`people [*]`), where it would have loaded and found nothing. GWT's compiler needed the permitted steps named on the sealed
+interface, which `javac` infers.
 
 **What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
 design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`

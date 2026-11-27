@@ -30,7 +30,7 @@ class TestMatchExpression {
         assertThatThrownBy(() -> new MatchExpression.Record(Arrays.asList("a", null)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("A record match's field names cannot be empty");
-        assertThatThrownBy(() -> new MatchExpression.Native.Json("$", Arrays.asList(null, "b")))
+        assertThatThrownBy(() -> new MatchExpression.Native.Json(null, Arrays.asList(null, "b")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("A json match's field names cannot be empty");
     }
