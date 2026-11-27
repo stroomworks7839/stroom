@@ -1260,9 +1260,9 @@ final class Body {
                 : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
 
         // Content taken straight from the parent, or from one of its groups, is still part of
-        // the input and can be pointed at. Content built from a variable cannot be, and the
-        // level says so of every frame it opens over it (design 18 §7 G2).
-        final long childBase = op.locatable() ? parentBase : Instrument.UNLOCATABLE;
+        // the input and can be pointed at, where it lies. Content built from a variable cannot
+        // be, and the level says so of every frame it opens over it (design 18 §7 G2).
+        final long childBase = op.locatable() ? childBase(op, match, content, parentBase) : Instrument.UNLOCATABLE;
 
         // A compile-time fact read as a field: the op holds the templates its mode answers to,
         // bound when the project finished compiling (design 29 §3.2).
@@ -1279,6 +1279,33 @@ final class Body {
         level.dispatch(candidates, content.readArray(), from, from + content.readLength(), out, childBase,
                 inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1, op.dispatch(), encoding,
                 content.source());
+    }
+
+    /// Where handed-on content lies in the input, for the level it opens: `parentBase` plus the
+    /// match's start is where the match's group 0 lies, and the content is placed from there.
+    /// The parent's whole content starts where its match does. A group lies at its offset from
+    /// group 0 when the two are ranges of one array; a group copied out of a window that moves
+    /// has no offset to give, and is not placed rather than placed at the match's start.
+    ///
+    /// @param op         the apply, whose select is a local group
+    /// @param match      the parent's match
+    /// @param content    the bytes handed on
+    /// @param parentBase where the parent's match is placed from, or [Instrument#UNLOCATABLE]
+    /// @return where the content's first byte lies in the input, or [Instrument#UNLOCATABLE]
+    private static long childBase(final CompiledOp.Apply op,
+                                  final MatchResult match,
+                                  final TypedValue.Bytes content,
+                                  final long parentBase) {
+        final long matchBase = Level.locate(parentBase, match.matchStart());
+        if (op.wholeParentContent() || matchBase >= Instrument.UNLOCATABLE) {
+            return matchBase;
+        }
+        return match.group(0) instanceof final TypedValue.Bytes whole
+               && content.readArray() == whole.readArray()
+               && content.readOffset() >= whole.readOffset()
+               && content.readOffset() + content.readLength() <= whole.readOffset() + whole.readLength()
+                ? matchBase + content.readOffset() - whole.readOffset()
+                : Instrument.UNLOCATABLE;
     }
 
     /// Hand a value to a mode of records (design 42 §3): a list's elements are its records, and
@@ -1339,7 +1366,7 @@ final class Body {
         final TypedValue.Bytes content = selected instanceof final TypedValue.Bytes bytes
                 ? bytes
                 : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
-        final long childBase = op.locatable() ? parentBase : Instrument.UNLOCATABLE;
+        final long childBase = op.locatable() ? childBase(op, match, content, parentBase) : Instrument.UNLOCATABLE;
         final int from = content.readOffset();
         level.records(op.candidates(), content.readArray(), from, from + content.readLength(), out, childBase,
                 gated, depth + 1, encoding);

@@ -59,6 +59,12 @@ class TestLevel {
                                       + "{\"capture\": {\"label\": \"name\"}}, {\"text\": \":\"}, "
                                       + "{\"capture\": {\"label\": \"age\"}}, {\"text\": \"]\"}]}}";
 
+    /// A byte template in mode `words` writing each word it finds.
+    private static final String WORD = """
+            {"id": "00000000-0000-0000-0000-000000000097", "name": "word", "mode": "words",
+             "match": {"regex": {"pattern": "[a-z0-9]+"}},
+             "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}""";
+
     @Test
     void eachRecordIsAMatchAndItsFieldsAreTheGroups() {
         final Reader reader = new Reader(
@@ -531,6 +537,62 @@ class TestLevel {
         assertThat(reader.opened).containsExactly("0..4", "0..3", "0..3");
     }
 
+    @Test
+    void aGroupHandedOnIsPlacedWhereItLies() {
+        // Group 2 of `aaabb` lies at 3, and so does the word the next level finds in it: placed
+        // from the match's start, it was put at 0.
+        final TraceRecorder trace = watchBytes("aaabb", template("line", "(a+)(b+)", false, 2));
+
+        assertThat(trace.frames()).filteredOn(frame -> frame.depth() == 1)
+                .extracting(TraceRecorder.Frame::inputOffset)
+                .containsExactly(3L);
+    }
+
+    @Test
+    void anEatersGroupHandedOnIsPlacedWhereItLies() {
+        // The eater wins at 2, after a word, and its group 2 lies at 3: an eater's body was placed
+        // from the region's start rather than its own.
+        final TraceRecorder trace = watchBytes("ab12", template("letters", "[a-z]+", false, 0),
+                template("digits", "([0-9])([0-9])", true, 2));
+
+        assertThat(trace.frames()).filteredOn(frame -> frame.depth() == 1)
+                .extracting(TraceRecorder.Frame::inputOffset)
+                .containsExactly(3L);
+    }
+
+    @Test
+    void aFieldHandedOnFromARecordIsPlacedWhereItLies() {
+        // The record lies at 0..6 and its field, a range of the same bytes, at 3..6.
+        final Reader reader = new Reader(record(0, 6, Reader.SLICE, Reader.TAIL, null));
+        final TraceRecorder trace = new TraceRecorder();
+        final String handOn = dispatch("words", "{\"label\": \"name\"}");
+        final CompiledProject compiled = compile(config(template("people", handOn, ""), WORD),
+                Map.of("people", reader));
+        Shapeshifter.runWhole(compiled, "annbob".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), trace);
+
+        assertThat(trace.frames()).filteredOn(frame -> frame.depth() == 1)
+                .extracting(TraceRecorder.Frame::inputOffset)
+                .containsExactly(3L);
+    }
+
+    @Test
+    void aFieldTheReaderMadeIsNotPlaced() {
+        // A field in an array of its own, as a reader that decodes makes one, lies nowhere in
+        // the input, so what is found in it is not placed at all, rather than placed wrongly.
+        final Reader reader = new Reader(record(0, 6, Reader.SLICE, utf8("bob"), null));
+        final TraceRecorder trace = new TraceRecorder();
+        final String handOn = dispatch("words", "{\"label\": \"name\"}");
+        final CompiledProject compiled = compile(config(template("people", handOn, ""), WORD),
+                Map.of("people", reader));
+        Shapeshifter.runWhole(compiled, "annbob".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), trace);
+
+        assertThat(trace.frames()).filteredOn(frame -> frame.depth() == 1)
+                .extracting(TraceRecorder.Frame::inputOffset)
+                .containsExactly(Instrument.UNLOCATABLE);
+    }
+
     private static TypedValue.Map item(final String sku, final long qty) {
         final TypedValue.Map item = new TypedValue.Map();
         item.put(TypedValue.of("sku"), TypedValue.of(sku));
@@ -568,6 +630,26 @@ class TestLevel {
     }
 
     // ---- the configuration and the run ----
+
+    /// A byte template in mode `records` matching `pattern`, an eater where `eats`, whose body
+    /// hands group `handed` to mode `words`.
+    private static String template(final String name, final String pattern, final boolean eats, final int handed) {
+        return """
+                {"id": "%s", "name": "%s", "mode": "records", "consume": %s,
+                 "match": {"regex": {"pattern": "%s"}},
+                 "body": [%s]}""".formatted(id(name), name, eats, pattern,
+                handed == 0 ? "" : dispatch("words", "{\"group\": " + handed + "}"));
+    }
+
+    /// A watched whole-buffer run of the byte templates given, beside [#WORD].
+    private static TraceRecorder watchBytes(final String input, final String... templates) {
+        final String[] all = Arrays.copyOf(templates, templates.length + 1);
+        all[templates.length] = WORD;
+        final TraceRecorder trace = new TraceRecorder();
+        Shapeshifter.runWhole(compile(config(all), Map.of()), input.getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), trace);
+        return trace;
+    }
 
     /// A configuration whose source dispatches its whole input to mode `records`.
     private static String config(final String... templates) {
@@ -648,6 +730,10 @@ class TestLevel {
         /// An image that is the record's bytes in the array the reader was opened on.
         private static final TypedValue SLICE = TypedValue.utf8(new byte[0]);
 
+        /// A field that is the second half of the record's bytes in the array the reader was
+        /// opened on.
+        private static final TypedValue TAIL = TypedValue.utf8(new byte[0]);
+
         private final List<Fixed> records;
         private final List<String> opened = new ArrayList<>();
         private int asked;
@@ -693,6 +779,12 @@ class TestLevel {
                     System.arraycopy(last.groups(), 0, groups, 0, Math.min(groups.length, last.groups().length));
                     if (groups[0] == SLICE) {
                         groups[0] = TypedValue.slice(data, last.start(), last.end(), Encoding.UTF_8);
+                    }
+                    for (int i = 1; i < groups.length; i++) {
+                        if (groups[i] == TAIL) {
+                            groups[i] = TypedValue.slice(data, (last.start() + last.end()) / 2, last.end(),
+                                    Encoding.UTF_8);
+                        }
                     }
                     return RECORD;
                 }

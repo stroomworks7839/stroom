@@ -188,7 +188,7 @@ final class Level {
             // An eater: advance, don't count (D36). No counters move, no lists restart,
             // no skip report — the eater is the authored skip.
             if (candidate.consume()) {
-                processEater(candidate, match, out, inputBase, ignoreErrors, depth);
+                processEater(candidate, match, out, locate(inputBase, cursor - from), ignoreErrors, depth);
                 cursor += match.advance();
                 continue;
             }
@@ -997,10 +997,10 @@ final class Level {
      * groups are copies (design 37 §5) that carry no offset of their own: the content is placed
      * where the match begins, which is where every kind's content begins. Deeper, a level runs
      * over its parent's content array and its groups are slices of it, so the content's offset
-     * in that array is its offset in the parent's content — with one approximation the engine's
-     * input offsets already make: a level dispatched on a group other than the content group is
-     * placed as if that group began where the content does. A level whose bytes came from a
-     * variable is no slice of anything the parent frame holds.
+     * in that array is its offset in the parent's content, and a level dispatched on a group is
+     * placed in the input where the group lies ({@code Body.childBase}), or not at all where the
+     * group is a copy with nowhere to lie. A level whose bytes came from a variable is no slice
+     * of anything the parent frame holds.
      */
     private int contentOffset(final int depth, final TypedValue content, final long inputOffset) {
         if (!levelLocatable[depth] || !(content instanceof final TypedValue.Bytes bytes)) {
