@@ -569,7 +569,7 @@ the modes, paid once per configuration. No step is undone.
 
 | # | Question | Ruling or recommendation |
 |---|---|---|
-| S1 | What does the editor do with a native match before its form exists (43's 42.x)? | **Show it and not edit it**, the Source tab being where it is written. A form designed before a reader exists would be designed against nothing. Ruled 2026-11-24. |
+| S1 | What does the editor do with a native match before its form exists (43's 42.x)? | **Show it and not edit it**, the Source tab being where it is written. A form designed before a reader exists would be designed against nothing. Ruled 2026-11-24; superseded by §9c (F-Q5). |
 | S2 | One commit a step, or the phase as one? | **One a step**, each gated, so a benchmark that moves has one change to blame. Ruled 2026-11-24. |
 | S3 | Is a step benchmarked if `PrintInlining` shows no change? | **No**: D57's cheap check, and a full point once, when the phase is done. Ruled 2026-11-24. |
 
@@ -749,6 +749,65 @@ something does.
 | P3 | What follows a document Jackson cannot read. | **`UNREADABLE` once, with Jackson's reason and place, then `END`**: Jackson cannot find its feet again, and guessing at a resynchronisation is the format's shape lost. A feed that wants each line read on its own is the embedding form — a regex per line, dispatched to the `json` mode — where every line is a reading of its own. |
 | P4 | A number the kinds cannot hold exactly. | **An integer outside a `long` is its text, as bytes**; a fraction or exponent a `Double`, or its text where a `double` cannot hold it. Never silently rounded: 64-bit unsigned identifiers are common in security feeds and must print as they came. |
 | P5 | Where the native fixtures and benchmark rows live. | **In the existing corpus and `EngineBenchmark`**, the engine's tests depending on the formats module (a test dependency, no cycle), rather than a second runner in the formats module. |
+
+## 9c. The json match's form, in steps — proposed and ruled 2026-11-28
+
+S1 held the form back until a reader existed to design it against; phase 1 built one, and this
+is the form (design 43's `NativeMatchPresenter`, 42.x). It was sized against the editor as 0d left
+it: `MatchKind.JSON` and `RECORD` were not `editable()`, so the kind picker showed them locked and
+offered them nowhere else; the match editor's body for them was a sentence saying they are written
+in the Source tab; conversion refused them, to and from; and the sample page said a json match has
+no pattern to try. The client compiles the config module, so `Route.parse` and `Route.text` are
+already the client's (1a), and the form reads its facts from the parser rather than from the text.
+
+S1's reason for refusing conversion was that the editor could not hold what the Source tab wrote.
+A form that holds the whole match, route and fields, takes that reason away, so the kinds become
+ordinary ones: chosen in the picker, arriving blank (each top-level value, fields as read) as the
+plain kinds do, and kept as a draft for the session as every kind is. Between F1 and F2 that reason
+holds only for a match with nothing written in it, so F1 keeps a narrower refusal, which F2 removes
+(F-Q5).
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| F1 | **The kinds become editable.** `editable()` goes, with the locks and refusals it fed: the picker offers json and record, a choice replaces the match outright with the kind's blank (`Templates.blank`), what it held kept as a draft. A json or record match holding a route or fields is still not converted (F-Q5). The sentences stay until F2 replaces them. **Built 2026-11-28** (below) | `MatchKind`, `MatchEditor`, `MatchEditorController`, `Templates` | client JVM tests; the `ShapeshifterNative` stories rewritten to what is now true |
+| F2 | **The forms.** F1's refusal of a match holding a route or fields goes. A json form: the route as a text box committed when left, parsed by `Route.parse` and refused in place with its character and reason, written back as `Route.text()` gives it, and beneath it the route's steps as a breadcrumb, `each top-level value` for the root; then the fields, a list added to, removed from and reordered, its empty state saying the fields are the labels the body reads. A record form: the fields alone, the same list. | two components and their controllers, one fields list shared | stories for each: default, read-only, a route refused in place, a `$` refused with its own word, fields added, moved and removed, under the leak check |
+| F3 | **The sample tries a json match.** A json template is tried as the others are, through `preview` with the trial project, and the sample marks each record where it lies. A record match still has nothing to try: no text is a record, which only a value handed to the template is. | `SampleController`, `Templates.experiment` | stories with the preview stubbed: records marked, a document Jackson cannot read showing its message |
+| F4 | **The walkthrough.** `json_to_xml_native` built from a blank project in the editor, a stage and a screenshot per step as design 46's rungs are, its project checked against the fixture's by containment. It is the evidence that the form makes the kind authorable, and the place a missing affordance shows. | a story file of its own, design 46's pattern | the stories; the screenshots read in order |
+
+**F1 as built, 2026-11-28.** `MatchKind.editable()` is gone, and with it the locked picker and
+the filtered list of kinds: the picker lists every kind for every template. A json match arrives as
+`Templates.blank` makes it, each top-level value with its fields as read, and a record with its
+fields as read; what either held is kept as the session's draft, as any kind's is. One refusal
+stays until F2, found by review: a json match holding a route or fields, or a record holding
+fields, is not converted, since the draft that keeps them ends when the workbench closes or moves
+to another template and no form here could write them back. The author is told to change the kind
+in the Source tab, or to clear them there first, and the picker springs back. The sentences under the two kinds say in general terms
+what a route and a list of fields do, and what happens when there are none, rather than describing
+defaults a given template may not use. They say that both are written in the Source tab, which is true until F2,
+and that every template in a mode reads one kind, which the compiler holds to
+(`TemplateUses`): a json template chosen into a mode of regex templates makes the configuration
+fail to compile. The record's sentence also says that its mode is never the one the document
+dispatches into, which reads bytes. The stories are `ShapeshifterNative`'s six:
+- each kind shown;
+- a reader's kind chosen for a regex template arriving blank;
+- a regex kept through json;
+- a json match with a route refused, and still as it was;
+- both kinds' pickers disabled in a read-only document, which, with conversion open, is what keeps
+  the match.
+
+The strip's chip is read once the workbench is closed, since the workbench takes the strip's place
+while it is open, and closing it ends the session's drafts, so each round trip is made within one
+opening.
+
+**Rulings.**
+
+| # | Question | Ruling — 2026-11-28, F-Q1, F-Q2 and F-Q4 as recommended; F-Q5 from review |
+|---|---|---|
+| F-Q1 | How is the route entered? | **As text**, `people[*].orders[*]`, with the breadcrumb beneath it rendered from `Route`'s steps. A route is a few characters an author who knows JSON already reads, and the parser's refusals (a `$`, a filter in a bracket) teach the grammar where the author is typing. A step builder, a row per step with a kind and a name, is four controls for what is one line. |
+| F-Q2 | What does a trial show of a record's fields? | **Where each record lies, and the fields' values only once the trace carries them.** A trace's group is a span of the input (`ShapeshifterTrace.Group`), and a record's fields are values with no span, so showing them is a new member on the wire and in the recorder. F3 marks the records, which answers the author's first question, whether the route found them; the values are a step of their own if the walkthrough (F4) shows the author needs them there rather than in Run's output. |
+| F-Q3 | Does a trial of a match with no fields listed show any? | **No, and the form says so**: its fields are the labels its body reads, and a trial runs the match without its body. Listing the fields is the way to see them, and the empty list's sentence says that. Follows from F-Q2: a trial shows where records lie, not what they hold. |
+| F-Q4 | Does the walkthrough (F4) belong to this work, or to design 46's rungs? | **To this work**: it is the test of this form, and the first native rung; design 46 gains it as a seventh. |
+| F-Q5 | Does S1 still hold once F1 is built? | **It is superseded by §9c**: a json or record match is chosen and converted in the match editor. Between F1 and F2 alone, a match holding a route or fields is not converted, which is S1's reason kept for the one case it still covers; F2 removes that last refusal. |
 
 ## 10. Possible future work
 

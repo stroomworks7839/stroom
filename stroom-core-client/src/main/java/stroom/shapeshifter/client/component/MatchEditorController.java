@@ -46,8 +46,9 @@ import java.util.function.IntConsumer;
 /// The match editor (design 44 §1): the match's **kind** as one choice, and beneath it the
 /// form that kind has — regex, pattern tree, parts, delimiter — or, for source, all and named,
 /// a sentence saying what the kind means, since they have nothing to set. A json or record match
-/// (design 42 S1) also gets a sentence: it is written in the Source tab, shown here and never
-/// converted, to or from. The body always shows
+/// (design 42 §9c) is a kind like the others, chosen here and arriving blank; until its form
+/// exists (§9c's F2), one holding a route or fields is not converted, since they could be lost
+/// with no way to type them back. The body always shows
 /// the template's match as the model holds it; choosing another kind converts the match to that
 /// kind where the engine can say what it means — a regex explodes into the tree (`explode`),
 /// the tree prints back to a regex (`print`), either wraps into a one-part sequence, and
@@ -206,7 +207,6 @@ public class MatchEditorController extends Controller {
         view.showKind(true);
         applyReadOnly();
         view.setKind(kind);
-        view.setKindLocked(!kind.editable());
         if (kind != shown) {
             shown = kind;
             final MatchForm form = form(kind);
@@ -249,12 +249,16 @@ public class MatchEditorController extends Controller {
             case NAMED:
                 return "Invoked by name only, with a call; never a candidate for apply-templates.";
             case JSON:
-                return "Its matches are the records a JSON reader selects, each record's fields its labels. It "
-                       + "is written in the Source tab: the editor shows it and leaves it alone.";
+                return "Its records are the values its route selects, each top-level value where it has no "
+                       + "route; their fields are the ones it lists, or the labels its body reads where it lists "
+                       + "none. The route and fields are written in the Source tab. Every template in a mode "
+                       + "reads one kind, so a json template's mode holds json templates alone.";
             case RECORD:
-                return "Its matches are the maps handed to it as values, a list's elements or the one map, each "
-                       + "map's members its labels. It is written in the Source tab: the editor shows it and "
-                       + "leaves it alone.";
+                return "Its matches are the maps handed to it as values, a list's elements or the one map; their "
+                       + "fields are the ones it lists, or the members its body reads where it lists none, the "
+                       + "list written in the Source tab. Every template in a mode reads one kind, so a record "
+                       + "template's mode holds record templates alone, and is never the mode the document "
+                       + "dispatches into, which reads bytes.";
             default:
                 return "";
         }
@@ -276,13 +280,6 @@ public class MatchEditorController extends Controller {
             view.setKind(current);
             return;
         }
-        if (!kind.editable() || !current.editable()) {
-            // A reader's kinds are written in the Source tab (design 42 S1): the picker neither
-            // offers them nor opens on one, so this is only the box springing back should a
-            // choice arrive some other way.
-            view.setKind(current);
-            return;
-        }
         convert(kind);
     }
 
@@ -291,15 +288,16 @@ public class MatchEditorController extends Controller {
     /// choosing a kind is saying what the match is, and what the old kind held is gone whichever
     /// way round the choice goes. The one refusal left is a match that does hold a pattern the
     /// new kind cannot carry: a sequence of several parts, whose framing verbs no single pattern
-    /// expresses. A json or record match is never converted, to or from (design 42 S1): what the
-    /// Source tab wrote would be lost, so whatever asks, nothing happens.
+    /// expresses. A json or record match holds no pattern, so it is left and arrived at as the plain
+    /// kinds are.
     private void convert(final MatchKind kind) {
         final Template template = host.template(templateId);
         if (template == null || readOnly) {
             return;
         }
         final MatchExpression match = template.match();
-        if (!kind.editable() || !MatchKind.of(match).editable()) {
+        if (holdsWhatNoFormWrites(match)) {
+            refuseUnwritable(match);
             return;
         }
         final PatternNode node = Templates.singlePattern(match);
@@ -347,6 +345,21 @@ public class MatchEditorController extends Controller {
         AlertEvent.fireWarn(this, "A match of several parts cannot be re-expressed as a " + kind.label()
                                   + ": its takes, seeks and reads are not a single pattern. Reduce it to one "
                                   + "pattern part first, or edit it in the Source tab.", null);
+    }
+
+    /// Whether a match holds what no form here can write back (design 42 §9c, until F2): a json
+    /// match's route or fields, or a record's fields. Converting it would keep them only as the
+    /// session's draft, lost when the workbench closes or moves to another template.
+    private static boolean holdsWhatNoFormWrites(final MatchExpression match) {
+        final MatchKind kind = MatchKind.of(match);
+        return (kind == MatchKind.JSON || kind == MatchKind.RECORD) && !match.equals(Templates.blank(kind));
+    }
+
+    private void refuseUnwritable(final MatchExpression match) {
+        view.setKind(MatchKind.of(match));
+        AlertEvent.fireWarn(this, "This " + Templates.kind(match) + " match's route or fields are written in the "
+                                  + "Source tab, and the match editor has no form for them yet. Change its kind "
+                                  + "there, or clear them there first.", null);
     }
 
     /// The engine would not convert: the match is as it was, so the picker says so again.

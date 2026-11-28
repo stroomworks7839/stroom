@@ -18,6 +18,7 @@ package stroom.gwt.workbench.client.app.shapeshifter;
 
 import stroom.gwt.workbench.client.app.rest.RestFixtures;
 import stroom.gwt.workbench.client.app.rest.RestReply;
+import stroom.gwt.workbench.client.app.screen.StroomDom;
 import stroom.gwt.workbench.framework.client.play.Play;
 import stroom.gwt.workbench.framework.client.play.TextMatch;
 import stroom.gwt.workbench.framework.client.story.StoryContext;
@@ -27,10 +28,12 @@ import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import com.google.gwt.user.client.ui.Widget;
 
-/// A match a library's reader brings, in the editor (design 42 step 0d, ruling S1): a `json`
-/// template and a `record` one are shown for what they are and left alone. Their kind is named and
-/// cannot be changed, what they are is said under it and in the strip, and neither kind is offered
-/// for another template: both are written in the Source tab until they have forms of their own.
+/// A match a library's reader brings, in the editor (design 42 step 0d, and §9c's F1): a `json`
+/// template and a `record` one are shown for what they are, and both kinds are chosen in the
+/// workbench as any other is: offered for every template, arriving blank, and kept as a draft for
+/// the session when the author moves through them to another kind and back. Until the form exists
+/// (§9c's F2), a match holding a route or fields is not converted, since they could be lost with no
+/// way to type them back.
 public final class ShapeshifterNativeStories {
 
     private static final String TITLE = "App/Shapeshifter/ShapeshifterNative";
@@ -73,49 +76,97 @@ public final class ShapeshifterNativeStories {
     public static void addTo(final StoryRegistry registry) {
         registry.component(TITLE, ShapeshifterNativeStories.class)
                 .layout(StoryLayout.FULLSCREEN)
-                // A json template in the workbench: its kind named and locked, and what it is said
-                .story("AJsonMatchIsShownAndLeftAlone", ShapeshifterNativeStories::render)
+                // A json template in the workbench: its kind named, and what it is said
+                .story("AJsonMatchIsShown", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     // The strip says which records, not the kind twice
                     select(play, "person");
-                    play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
-                            .toHaveTextContent("select people[*] · fields name, items");
+                    expectChip(play, "select people[*] · fields name, items");
                     openWorkbench(play);
                     play.expect(play.getByLabelText(KIND)).toHaveValue("json");
-                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
-                    play.expect(play.getByText(TextMatch.regex("each record's fields its labels"))).toBeVisible();
-                    play.expect(play.getByText(TextMatch.regex("It is written in the Source tab"))).toBeVisible();
+                    play.expect(play.getByLabelText(KIND)).toBeEnabled();
+                    play.expect(play.getByText(TextMatch.regex("the values its route selects"))).toBeVisible();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // A record template the same: named, locked and said
-                .story("ARecordMatchIsShownAndLeftAlone", ShapeshifterNativeStories::render)
+                // A record template the same: named and said
+                .story("ARecordMatchIsShown", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     open(play, "item");
                     play.expect(play.getByLabelText(KIND)).toHaveValue("record");
-                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
+                    play.expect(play.getByLabelText(KIND)).toBeEnabled();
                     play.expect(play.getByText(TextMatch.regex("the maps handed to it as values"))).toBeVisible();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // Neither kind is offered for a template of another: they are written in the
-                // Source tab
-                .story("AReadersKindIsNotOfferedHere", ShapeshifterNativeStories::render)
+                // A reader's kind chosen for a regex template arrives blank
+                .story("AReadersKindIsChosenHereAndArrivesBlank", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     open(play, "line");
                     play.expect(play.getByLabelText(KIND)).toHaveValue("regex");
-                    play.expect(play.getByLabelText(KIND)).toBeEnabled();
-                    play.click(play.getByLabelText(KIND));
-                    play.waitFor(() -> play.expect(
-                            screen.findByText("delimiter", ShapeshifterEditorStories.SELECTION_ITEM)).toBeVisible());
-                    play.expect(screen.queryByText("json", ShapeshifterEditorStories.SELECTION_ITEM)).toBeNull();
-                    play.expect(screen.queryByText("record", ShapeshifterEditorStories.SELECTION_ITEM)).toBeNull();
-                    play.keyboard("{Escape}");
-                    play.expect(play.getByLabelText(KIND)).toHaveValue("regex");
+                    choose(play, "json");
+                    closeWorkbench(play);
+                    expectChip(play, "select each top-level value · fields as read");
+                })
+                // Moving through another kind loses nothing for the session: a regex through json
+                .story("AMoveThroughAnotherKindLosesNothing", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "line");
+                    choose(play, "json");
+                    choose(play, "regex");
+                    closeWorkbench(play);
+                    play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
+                            .toHaveTextContent(TextMatch.containing("[^\\n]*\\n"));
+                })
+                // A json match with a route and fields is not converted while no form here can
+                // write them back: the author is told, and the match is as it was
+                .story("AJsonMatchWithARouteIsNotConverted", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    open(play, "person");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(KIND), "record");
+                    play.waitFor(() -> play.expect(screen.getByText(
+                            TextMatch.regex("route or fields are written in the Source tab"))).toBeVisible());
+                    play.click(screen.getByRole("button", StroomDom.button("Close")));
+                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue("json"));
+                    closeWorkbench(play);
+                    expectChip(play, "select people[*] · fields name, items");
+                })
+                // Read-only, neither kind can be changed: read-only is what keeps the match
+                .story("ReadOnly", context -> render(context, true))
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("json");
+                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
+                    closeWorkbench(play);
+                    open(play, "item");
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("record");
+                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
                 });
     }
 
+    // A kind chosen in the workbench's picker, and the picker showing it
+    private static void choose(final Play play, final String kind) {
+        ShapeshifterEditorStories.pickFromBox(play, play.screen(), play.getByLabelText(KIND), kind);
+        play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue(kind));
+    }
+
+    // The workbench closed, so the strip shows again
+    private static void closeWorkbench(final Play play) {
+        play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
+        play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP)).not().toBeNull());
+    }
+
+    // The strip's match chip reads the text
+    private static void expectChip(final Play play, final String text) {
+        play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
+                .toHaveTextContent(text));
+    }
+
     private static Widget render(final StoryContext context) {
-        return ShapeshifterEditorStories.render(context, RestFixtures.builder()
+        return render(context, false);
+    }
+
+    private static Widget render(final StoryContext context, final boolean readOnly) {
+        return ShapeshifterEditorStories.renderOverriding(context, readOnly, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
                 .build());
     }

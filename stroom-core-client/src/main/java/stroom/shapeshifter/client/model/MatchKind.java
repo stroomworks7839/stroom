@@ -35,8 +35,8 @@ public enum MatchKind {
     SOURCE("source", "source", "the document itself, matched once"),
     ALL("all", "all", "everything handed to this template"),
     NAMED("named", "named", "invoked by name only"),
-    JSON("json", "json", "records a JSON reader selects, written in the Source tab"),
-    RECORD("record", "record", "a map handed to it as a value, written in the Source tab");
+    JSON("json", "json", "records a JSON reader selects by a route, each record's fields its labels"),
+    RECORD("record", "record", "a map handed to it as a value, its members the labels");
 
     private final String spelling;
     private final String label;
@@ -59,15 +59,6 @@ public enum MatchKind {
 
     public String label() {
         return label;
-    }
-
-    /// Whether this kind is authored here: every kind but the two a library's reader brings, which
-    /// are written in the Source tab until they have forms of their own (design 42 S1). The editor
-    /// shows them and leaves them alone.
-    ///
-    /// @return whether a template can be given this kind, or changed from it, in the match editor
-    public boolean editable() {
-        return this != JSON && this != RECORD;
     }
 
     /// Whether this kind holds a pattern: the three that convert between one another.

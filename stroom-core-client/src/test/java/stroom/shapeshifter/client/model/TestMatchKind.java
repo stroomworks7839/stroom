@@ -30,33 +30,31 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The match kind picker's arithmetic (design 44 §1): every kind chosen here can be arrived at
- * (a json or record match is written in the Source tab, design 42 S1), the three
- * pattern kinds carry their pattern between them, and only a sequence of several parts has
- * something a single pattern cannot hold.
- */
+/// The match kind picker's arithmetic (design 44 §1): every kind can be arrived at, the three
+/// pattern kinds carry their pattern between them, and only a sequence of several parts has
+/// something a single pattern cannot hold.
 class TestMatchKind {
 
     @Test
-    void everyKindChosenHereHasABlankToArriveAt() {
+    void everyKindHasABlankToArriveAt() {
         for (final MatchKind kind : MatchKind.values()) {
-            if (!kind.editable()) {
-                continue;
-            }
             assertThat(MatchKind.of(Templates.blank(kind))).as(kind.label()).isEqualTo(kind);
         }
         assertThat(Templates.blank(MatchKind.DELIMITER))
                 .as("a delimiter needs one, and a line is the usual")
                 .isEqualTo(new MatchExpression.Delimiter("\n", null, null, null));
+        assertThat(Templates.blank(MatchKind.JSON))
+                .as("each top-level value, its fields the labels its body reads")
+                .isEqualTo(new MatchExpression.Native.Json(Route.ROOT, List.of()));
+        assertThat(Templates.blank(MatchKind.RECORD)).isEqualTo(new MatchExpression.Record(List.of()));
     }
 
     @Test
     void theKindsWithoutAPatternAreLeftBehindWhenOneIsChosen() {
-        // Source, all and named hold nothing to carry, so switching to a pattern kind starts
+        // Source, all, named and a reader's kinds hold no pattern to carry, so switching to a pattern kind starts
         // blank rather than being refused - which is what switching away from one already did.
         for (final MatchKind kind : new MatchKind[]{MatchKind.SOURCE, MatchKind.ALL, MatchKind.NAMED,
-                MatchKind.DELIMITER}) {
+                MatchKind.DELIMITER, MatchKind.JSON, MatchKind.RECORD}) {
             final MatchExpression match = Templates.blank(kind);
             assertThat(Templates.singlePattern(match)).as(kind.label()).isNull();
             assertThat(Templates.holdsPattern(match)).as(kind.label()).isFalse();
@@ -91,17 +89,11 @@ class TestMatchKind {
     }
 
     @Test
-    void aReadersKindsAreNamedAndNotEditedHere() {
-        // Design 42 S1: a json and a record match are shown for what they are, and written in the
-        // Source tab; every other kind is chosen and changed here.
+    void aReadersKindsAreNamedForWhatTheyAre() {
         assertThat(MatchKind.of(new MatchExpression.Native.Json(Route.parse("people[*]"), List.of("name"))))
                 .isEqualTo(MatchKind.JSON);
         assertThat(MatchKind.of(new MatchExpression.Record(List.of()))).isEqualTo(MatchKind.RECORD);
         assertThat(Templates.kind(new MatchExpression.Record(List.of("sku")))).isEqualTo("record");
-        for (final MatchKind kind : MatchKind.values()) {
-            assertThat(kind.editable()).as(kind.label())
-                    .isEqualTo(kind != MatchKind.JSON && kind != MatchKind.RECORD);
-        }
     }
 
     @Test

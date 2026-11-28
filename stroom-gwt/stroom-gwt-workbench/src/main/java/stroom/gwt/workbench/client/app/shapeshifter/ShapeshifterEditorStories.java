@@ -1831,7 +1831,18 @@ public final class ShapeshifterEditorStories {
     /// @param overrides Routes that answer before the document's own.
     /// @return The editor.
     static Widget render(final StoryContext context, final RestFixtures overrides) {
-        return render(context, false, overrides.followedBy(FIXTURES), DOC_REF);
+        return renderOverriding(context, false, overrides);
+    }
+
+    /// The strict_kv document, with some of its routes answered otherwise, read-only or not.
+    ///
+    /// @param context The story's context.
+    /// @param readOnly Whether the document is opened read-only.
+    /// @param overrides Routes that answer before the document's own.
+    /// @return The editor.
+    static Widget renderOverriding(final StoryContext context, final boolean readOnly,
+                                   final RestFixtures overrides) {
+        return render(context, readOnly, overrides.followedBy(FIXTURES), DOC_REF);
     }
 
     // A dialog by a word in its title, as a Play to scope queries to it: nested dialogs (the

@@ -30,6 +30,7 @@ import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
@@ -456,7 +457,8 @@ public final class Templates {
 
     /// The match a kind starts as when there is nothing to carry into it (design 44 §1): the
     /// picker says what kind this match *is*, so choosing one always arrives at that kind —
-    /// an empty pattern, a newline delimiter, or the kinds that hold nothing at all.
+    /// an empty pattern, a newline delimiter, a json match of each top-level value and a record
+    /// with its fields as read, or the kinds that hold nothing at all.
     public static MatchExpression blank(final MatchKind kind) {
         switch (kind) {
             case REGEX:
@@ -472,6 +474,10 @@ public final class Templates {
                 return new MatchExpression.Source();
             case ALL:
                 return new MatchExpression.All();
+            case JSON:
+                return new MatchExpression.Native.Json(Route.ROOT, List.of());
+            case RECORD:
+                return new MatchExpression.Record(List.of());
             default:
                 return new MatchExpression.Named();
         }
