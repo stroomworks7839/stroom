@@ -1,0 +1,33 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+ext.moduleName = 'stroom.shapeshifter.formats'
+
+dependencies {
+
+    // The readers of native formats (design 42 §4, ruling 3): the engine holds the seam and no
+    // reader, and this module holds the readers and the libraries they wrap, so no library is
+    // ever the engine's. `api` because each format's one public class registers with the
+    // engine's FormatRegistry, which is in its signature.
+    api project(':stroom-shapeshifter:stroom-shapeshifter-engine')
+
+    // JSON's reader (design 42 §9b): Jackson's streaming core alone, not databind. Already the
+    // project's, so the format adds a module and no dependency.
+    implementation libs.jackson.core
+
+    testImplementation libs.bundles.common.test.implementation
+    testRuntimeOnly libs.bundles.common.test.runtime
+}

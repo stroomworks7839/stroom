@@ -585,7 +585,7 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 |---|---|---|---|
 | 1a | **The route.** `select`'s grammar (ruling 8, and P1 below; ruled 2026-11-27 with P2–P5) parsed and checked when the model is read, in the config module so the editor can later render it as a breadcrumb from the parser's own facts; a malformed route refused there, with where. The tests and the 0d story that spelled `$.users[*]` and `$.people[*]` spell the grammar. **Built 2026-11-27** (below) | config (which GWT compiles too), engine tests | config and engine `check`, the GWT compile |
 | 1b | **Demand for group 0.** The compiler finds whether a native template reads group 0 — a capture or reference of it, an `apply-templates` that hands it on — and the reader factory is told, so an image that has to be serialised is made only where it is read (§3). The test reader honours it. **Built 2026-11-27** (below) | `MatchCompiler`, `FormatRegistry.ReaderFactory` | engine tests; javap and `PrintInlining` against the base |
-| 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). | the new module only | its tests, against the `Records` contract case by case |
+| 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). **Built 2026-11-27** (below) | the new module only | its tests, against the `Records` contract case by case |
 | 1d | **Registered where compiles happen.** The pipeline's Guice module builds a `FormatRegistry` with JSON in it and hands it to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
 | 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. | engine test resources, the fixture ledger | the corpus |
 | 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. | xmlbench, the engine's benchmark | parity; the full suite |
@@ -617,6 +617,42 @@ serialisation, is made only where it is read, and one that costs nothing, the re
 is given either way — it is the image that places the record and what its body hands on. A watched run of a template that reads no group 0
 shows its records by where they lie, not by their content. Compiler only: nothing on the run
 path changed, so there was nothing for the cheap check to read.
+
+**1c as built, 2026-11-27.** `stroom-shapeshifter-formats` holds `formats.json`, whose one public
+class `JsonFormat.register(FormatRegistry.Builder)` registers a factory for `Json`; `JsonReader`
+(the route, the fields' groups, the image flag, and the one shared Jackson factory, immutable) and
+`JsonRecords` (a parser and a place on the route, one per `open`) are package-private. The module
+depends on the engine and on `jackson-core` alone. The route is walked by a pull loop over Jackson's
+tokens, the containers along it entered and everything off it skipped by `skipChildren`, unbuilt;
+a value that is not the container its step needs is passed over, so a route finds what is there.
+Group 0, when demanded, is written token by token as the record is read, so it costs no second
+pass, and every number is written as its text came: Jackson's own copy re-renders `1E2` as
+`1E+2`, which would not print an identifier as it was sent. Where a record lies is its first
+token's byte offset and its end, past a container's close or a scalar's text. Four things are
+decisions the step made, not the plan:
+
+- **A member named twice on the route is gone into at each.** A field named twice keeps the
+  last, as §2 says, but keeping the last on the route would mean holding the first until the
+  object closes; reading each is what the document holds, and streaming.
+- **A record that is not an object has no fields** and is its image alone: `[*]` over an array
+  of numbers gives one record each, every group absent, group 0 the number.
+- **A fraction too small for a `double`** (`2.5e-400`, read as 0) is its text, as one too large
+  is: P4's "where a double cannot hold it" read as both ends of the range.
+- **The depth bound is Jackson's, named**: `JsonReader.MAX_DEPTH`, 500, set on the factory, so
+  filling a record, which recurses, is bounded by it. Past it the document is `UNREADABLE` with
+  Jackson's reason.
+
+A problem reads `the JSON cannot be read at byte N (line L, byte C of the line): <Jackson's
+reason>`, the byte counted from the region's start (Jackson's column counts bytes in UTF-8, so it
+is called one), with Jackson's redacted account of where an unclosed container began taken out.
+Three cases are the reader's to answer, found by review: a region whose first bytes Jackson takes
+for UTF-16 or UTF-32 is refused, since an embedded reader opens UTF-8 (§2) and the parser Jackson
+picks for those has no byte offsets; a prefix Jackson cannot decide an encoding for, which it
+throws on while making the parser, is an answer, the parser being made in the first `next`; and a
+string the record's values would hold with an unpaired surrogate is refused rather than turned to
+`?` in the value while the image keeps the escape (Jackson refuses one in a name itself). Each is
+`UNREADABLE` and then `END`, as P3 has it. Group 0 is never the record's own bytes, so under §3's rule nothing a
+json record's body hands on is placed in the input.
 
 **What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
 design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`
