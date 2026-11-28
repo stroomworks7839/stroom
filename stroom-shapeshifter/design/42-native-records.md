@@ -588,7 +588,7 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 | 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). **Built 2026-11-27** (below) | the new module only | its tests, against the `Records` contract case by case |
 | 1d | **Registered where compiles happen.** A `FormatRegistry` with JSON in it — built as a constant, not bound in Guice (below) — handed to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. **Built 2026-11-28** (below) | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
 | 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. **Built 2026-11-28** (below) | engine test resources, the fixture ledger | the corpus |
-| 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. | xmlbench, the engine's benchmark | parity; the full suite |
+| 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. **Built 2026-11-28** (below); the point to come | xmlbench, the engine's benchmark | parity; the full suite |
 
 **1a as built, 2026-11-27.** `Route` is a record of the config module, compiled into the client
 with the rest of the model: its steps are `Member(name)`, `Each` and `Index(n)`, `parse` reads the
@@ -641,10 +641,16 @@ decisions the step made, not the plan:
 - **The depth bound is Jackson's, named**: `JsonReader.MAX_DEPTH`, 500, set on the factory, so
   filling a record, which recurses, is bounded by it. Past it the document is `UNREADABLE` with
   Jackson's reason.
+- **Jackson's other limits are lifted**, on a number's length (1,000 by default), a name's
+  (50,000) and a string's: the input bounds them already, and past one Jackson refused the
+  document, where P4 reads a number no long holds as its text. Nothing slow follows, since a big
+  integer is kept as its text and a long decimal is read by the JDK's linear parser. Found by
+  the phase's review, and fixed with 1f.
 
 A problem reads `the JSON cannot be read at byte N of its content (line L, byte C of the line):
-<Jackson's reason>`, the byte counted from the region's start (Jackson's column counts bytes in UTF-8, so it
-is called one), with Jackson's redacted account of where an unclosed container began taken out.
+<Jackson's reason>`, both bytes counted from 0, the content's from the region's start and the
+line's from the line's, and lines from 1 (Jackson's column counts bytes in UTF-8, so it is called
+one, but from 1, so one is taken off: review found the two counts naming one byte two ways), with Jackson's redacted account of where an unclosed container began taken out.
 Three cases are the reader's to answer, found by review: a region whose first bytes Jackson takes
 for UTF-16 or UTF-32 is refused, since an embedded reader opens UTF-8 (§2) and the parser Jackson
 picks for those has no byte offsets; a prefix Jackson cannot decide an encoding for, which it
@@ -702,6 +708,25 @@ watched run, as the editor's preview is, and for content handed on as a whole ma
 unwatched run's root copies its groups (design 37 §5), so a group handed on has no place in the
 input to give, and its message is the content's place alone. Carrying a copied group's offset
 would change the matching path, and was not done for a message.
+
+**1f as built, 2026-11-28.** `json-parse-native.project.json` reads design 40's JSON lines with a
+`json` match naming the seven fields and writes the template configuration's `record` and
+`field` events from them, `host` under an `exists`, the one field only every third line has.
+`JsonParseParityTest` holds it to Jackson's records from bytes and from a string, as it holds the
+template one, and it was the same on its first run: names, order, decoded strings and numbers as
+their text. `JsonParseBenchmark` gains `shapeshifterNativeBytes` and `shapeshifterNativeString`
+beside the template rows, and the xmlbench module the formats module as a test dependency.
+`EngineBenchmark` gains `json_native`, the 1e twin over its input repeated to the target, a
+standing row, and `json_to_xml`, the regex original over the same input, by name, so the two are
+one comparison; a json row compiles with the JSON reader registered, every other as before, so
+the existing `compile` rows measure the same call.
+
+The cheap check, against `e08c63439f`, before the point: no method the byte rows run crosses an
+inlining limit. `Body.apply` is 196 bytes there and 203 here, with `childBase` (139 bytes, new
+with the placement of handed-on content just before 1a) called from it on every dispatch of a
+group, which is the one new cost per record the byte rows carry; `Run.dispatchInput` is 368 and
+372, its new `next` per chunk; `Level.read`, the native reading, 324 and 326, run by no row at
+the base. So nothing refutes a cost before the run, and the run is what can see `childBase`'s.
 
 **What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
 design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`

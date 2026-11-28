@@ -1,0 +1,363 @@
+{
+ "name": "json_parse_native",
+ "version": 5,
+ "source": {
+  "buffer_size": 1000000,
+  "ignore_errors": true,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "00000000-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "records",
+      "namespace": null,
+      "omit-if-empty": false,
+      "body": [
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "record",
+         "max_depth": 64
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "00000000-0000-0000-0000-000000000002",
+   "name": "record",
+   "mode": "record",
+   "match": {
+    "json": {
+     "fields": [
+      "date",
+      "time",
+      "fileNo",
+      "lineNo",
+      "user",
+      "message",
+      "host"
+     ]
+    }
+   },
+   "body": [
+    {
+     "element": {
+      "name": "record",
+      "namespace": null,
+      "omit-if-empty": false,
+      "body": [
+       {
+        "element": {
+         "name": "field",
+         "namespace": null,
+         "omit-if-empty": false,
+         "body": [
+          {
+           "attribute": {
+            "name": "name",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "text": "date"
+             }
+            ]
+           }
+          },
+          {
+           "attribute": {
+            "name": "value",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "label": "date"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "element": {
+         "name": "field",
+         "namespace": null,
+         "omit-if-empty": false,
+         "body": [
+          {
+           "attribute": {
+            "name": "name",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "text": "time"
+             }
+            ]
+           }
+          },
+          {
+           "attribute": {
+            "name": "value",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "label": "time"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "element": {
+         "name": "field",
+         "namespace": null,
+         "omit-if-empty": false,
+         "body": [
+          {
+           "attribute": {
+            "name": "name",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "text": "fileNo"
+             }
+            ]
+           }
+          },
+          {
+           "attribute": {
+            "name": "value",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "label": "fileNo"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "element": {
+         "name": "field",
+         "namespace": null,
+         "omit-if-empty": false,
+         "body": [
+          {
+           "attribute": {
+            "name": "name",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "text": "lineNo"
+             }
+            ]
+           }
+          },
+          {
+           "attribute": {
+            "name": "value",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "label": "lineNo"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "element": {
+         "name": "field",
+         "namespace": null,
+         "omit-if-empty": false,
+         "body": [
+          {
+           "attribute": {
+            "name": "name",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "text": "user"
+             }
+            ]
+           }
+          },
+          {
+           "attribute": {
+            "name": "value",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "label": "user"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "element": {
+         "name": "field",
+         "namespace": null,
+         "omit-if-empty": false,
+         "body": [
+          {
+           "attribute": {
+            "name": "name",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "text": "message"
+             }
+            ]
+           }
+          },
+          {
+           "attribute": {
+            "name": "value",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "label": "message"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "if": {
+         "test": {
+          "exists": {
+           "select": {
+            "parts": [
+             {
+              "capture": {
+               "label": "host"
+              }
+             }
+            ]
+           }
+          }
+         },
+         "then": [
+          {
+           "element": {
+            "name": "field",
+            "namespace": null,
+            "omit-if-empty": false,
+            "body": [
+             {
+              "attribute": {
+               "name": "name",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "text": "host"
+                }
+               ]
+              }
+             },
+             {
+              "attribute": {
+               "name": "value",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "capture": {
+                     "label": "host"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

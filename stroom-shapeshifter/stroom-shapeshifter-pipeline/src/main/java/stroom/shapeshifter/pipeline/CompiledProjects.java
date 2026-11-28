@@ -68,10 +68,11 @@ public final class CompiledProjects {
     private final FunctionRegistry registry;
     private final Map<Encoding, CompiledProject> byEncoding = new ConcurrentHashMap<>();
 
-    /**
-     * A configuration to compile against the functions it may call and the native formats
-     * Stroom reads, which are always registered ({@link ShapeshifterFormats}).
-     */
+    /// A configuration to compile against the functions it may call and the native formats
+    /// Stroom reads, which are always registered ([ShapeshifterFormats]).
+    ///
+    /// @param project  the configuration
+    /// @param registry the functions it may call
     public CompiledProjects(final Project project, final FunctionRegistry registry) {
         this.project = Objects.requireNonNull(project, "project");
         this.registry = Objects.requireNonNull(registry, "registry");

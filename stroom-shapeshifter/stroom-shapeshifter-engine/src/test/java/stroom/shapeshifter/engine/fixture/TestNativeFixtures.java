@@ -44,7 +44,7 @@ class TestNativeFixtures {
     @Test
     void aLogLineWhoseJsonWillNotReadIsOneErrorAndTheNextLineReads() {
         final String said = "Error\tTemplate 'detail' could not read a record: the JSON cannot be read at byte 41 "
-                            + "of its content (line 1, byte 42 of the line): Unexpected end-of-input "
+                            + "of its content (line 1, byte 41 of the line): Unexpected end-of-input "
                             + "within/between Object entries";
         assertThat(run("json_in_log_line").messages()).extracting(EngineHarness.Message::toString)
                 .containsExactly(said);

@@ -39,6 +39,7 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.core.json.JsonFactory;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
@@ -48,8 +49,10 @@ import java.util.concurrent.TimeUnit;
  * each from bytes and from a {@link String}, into a count of objects, fields and value
  * characters. The engine runs a configuration that tokenises <em>this corpus's shape</em> —
  * one object per line, string and bare values, two escapes decoded — into field events; it
- * is a comparison for this shape, not a claim that the engine is a JSON parser.
- * {@link JsonParseParityTest} holds all four rows to the same records.
+ * is a comparison for this shape, not a claim that the engine is a JSON parser. Its native
+ * rows read each line with the engine's JSON reader (design 42 step 1f), which is one: the
+ * same events, written by a body over the reader's fields. {@link JsonParseParityTest} holds
+ * all six rows to the same records.
  *
  * <p>As in the XML row, the engine's string row encodes to UTF-8 inside the measured region.
  */
@@ -68,16 +71,18 @@ public class JsonParseBenchmark {
     private String text;
     private JsonFactory factory;
     private CompiledProject parser;
+    private CompiledProject nativeParser;
 
     @Setup
     public void setup() throws Exception {
         bytes = JsonRecordsGenerator.generate(records);
         text = new String(bytes, StandardCharsets.UTF_8);
         factory = JsonFactory.builder().build();
-        try (var config = getClass().getResourceAsStream("/xmlbench/json-parse.project.json")) {
+        try (InputStream config = getClass().getResourceAsStream("/xmlbench/json-parse.project.json")) {
             parser = Shapeshifter.compile(ProjectReader.read(
                     new String(config.readAllBytes(), StandardCharsets.UTF_8)));
         }
+        nativeParser = JsonParseParityTest.compileNativeParser();
     }
 
     @Benchmark
@@ -106,6 +111,27 @@ public class JsonParseBenchmark {
     public long shapeshifterString() {
         final Counting handler = new Counting();
         Shapeshifter.run(parser, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
+                new SaxEventSink(handler));
+        return handler.total();
+    }
+
+    /// The engine's JSON reader, from bytes.
+    ///
+    /// @return the count of records, fields and value characters
+    @Benchmark
+    public long shapeshifterNativeBytes() {
+        final Counting handler = new Counting();
+        Shapeshifter.run(nativeParser, new ByteArrayInputStream(bytes), new SaxEventSink(handler));
+        return handler.total();
+    }
+
+    /// The engine's JSON reader, from a string: the encode is measured, as in [#shapeshifterString].
+    ///
+    /// @return the count of records, fields and value characters
+    @Benchmark
+    public long shapeshifterNativeString() {
+        final Counting handler = new Counting();
+        Shapeshifter.run(nativeParser, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
                 new SaxEventSink(handler));
         return handler.total();
     }

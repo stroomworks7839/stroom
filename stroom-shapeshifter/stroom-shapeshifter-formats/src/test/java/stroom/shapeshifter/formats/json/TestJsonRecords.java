@@ -120,6 +120,22 @@ class TestJsonRecords {
                 TypedValue.of("-9223372036854775809"));
     }
 
+    /// Past Jackson's default limits, a thousand characters of number and fifty thousand of name,
+    /// a value is still read, and the record after it: the input bounds them, not the reader.
+    @Test
+    void aNumberOrANameLongerThanJacksonsDefaultsIsReadAndSoIsTheNextRecord() {
+        final String digits = "7".repeat(1200);
+        final String name = "n".repeat(60_000);
+        final List<Read> reads = readAll("{\"big\": " + digits + ", \"exact\": 0." + digits + ", \"" + name
+                                         + "\": 1} {\"big\": 2}",
+                Route.ROOT, List.of("big", "exact"), false);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD, Records.RECORD);
+        assertThat(reads.get(0).groups()).containsExactly(null, TypedValue.of(digits),
+                new TypedValue.Double(0.7777777777777778));
+        assertThat(reads.get(1).groups()).containsExactly(null, integer(2), null);
+    }
+
     @Test
     void aStructuredFieldIsAMapOrAListFilledAllTheWayDown() {
         final Read read = readAll("{\"customer\": {\"name\": \"Ann\", \"tags\": [\"x\", null, {\"k\": 1}], "
@@ -193,7 +209,7 @@ class TestJsonRecords {
         assertThat(records.problem()).isNull();
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
         assertThat(records.problem())
-                .startsWith("the JSON cannot be read at byte 23 of its content (line 3, byte 6 of the line): ")
+                .startsWith("the JSON cannot be read at byte 23 of its content (line 3, byte 5 of the line): ")
                 .contains("was expecting a colon")
                 .doesNotContain("Source");
         assertThat(records.start()).isEqualTo(23);
@@ -212,7 +228,7 @@ class TestJsonRecords {
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
         assertThat(records.problem()).isEqualTo("the JSON cannot be read at byte 11 of its content "
-                                                + "(line 1, byte 12 of the line): "
+                                                + "(line 1, byte 11 of the line): "
                                                 + "Unexpected end-of-input: expected close marker for Array");
         assertThat(records.next(groups)).isEqualTo(Records.END);
     }
@@ -221,9 +237,9 @@ class TestJsonRecords {
     void wherePlacesAProblemOnItsLineItCountsBytes() {
         final List<Read> reads = readAll("{\"ééé\": x}", Route.ROOT, List.of(), false);
 
-        // The x is the line's ninth character and its twelfth byte.
+        // The x is the line's ninth character, and eleven bytes precede it.
         assertThat(reads).extracting(Read::problem).singleElement().asString()
-                .startsWith("the JSON cannot be read at byte 11 of its content (line 1, byte 12 of the line): ");
+                .startsWith("the JSON cannot be read at byte 11 of its content (line 1, byte 11 of the line): ");
     }
 
     @Test
@@ -264,7 +280,7 @@ class TestJsonRecords {
 
         assertThat(value).extracting(Read::answer).containsExactly(Records.UNREADABLE);
         assertThat(value.get(0).problem()).isEqualTo("the JSON cannot be read at byte 6 of its content "
-                                                     + "(line 1, byte 7 of the line): "
+                                                     + "(line 1, byte 6 of the line): "
                                                      + "the string holds an unpaired surrogate, \\uD800, which no "
                                                      + "UTF-8 holds");
         assertThat(key).extracting(Read::answer).containsExactly(Records.UNREADABLE);

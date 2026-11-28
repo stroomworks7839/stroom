@@ -23,8 +23,11 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.AvroContainers;
 import stroom.shapeshifter.engine.fixture.FixtureLedger;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.formats.json.JsonFormat;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -69,7 +72,9 @@ import java.util.concurrent.TimeUnit;
  * the casts and nested dispatch over raw bytes together. {@code log_sessions} is the
  * reference-heavy row: its matching is a delimiter split and its work is iteration, grouping,
  * keys and sequences, so what it measures is variable resolution and the engine's own
- * iteration variables (design 30).
+ * iteration variables (design 30). {@code json_native} is the native JSON reader (design 42):
+ * JSON lines read as records by Jackson and written by a body over their fields, the same job
+ * and output as {@code json_to_xml}, its regex twin, which runs by name.
  *
  * <p>{@code compile} is measured too, because a configuration that compiles per stream would be
  * paying it per stream — and because the compilation stage is where the optimisation work is
@@ -96,10 +101,11 @@ public class EngineBenchmark {
      */
     @Param({"regex_lines", "csv_header", "ausearch", "ausearch_dispatch", "apache_httpd",
             "win_sec", "win_sec_strict", "win_sec_xml", "progressive_text", "avro_users",
-            "log_sessions", "element_storm"})
+            "log_sessions", "element_storm", "json_native"})
     public String workload;
 
     private Project project;
+    private FormatRegistry formats = FormatRegistry.EMPTY;
     private CompiledProject compiled;
     private byte[] input;
     private boolean wholeBuffer;
@@ -181,13 +187,22 @@ public class EngineBenchmark {
             // phase 5, which was built unmeasured for want of this row).
             case "element_storm" -> streamed("projects/element_storm/project.json",
                     FixtureLedger.bytes("projects/element_storm/input.txt"));
+            // JSON lines read by the native reader, and the same job by regex, on request: the
+            // twins write the same output from the same input (design 42 step 1e).
+            case "json_native" -> {
+                formats = JsonFormat.register(FormatRegistry.builder()).build();
+                streamed("projects/json_to_xml_native/project.json",
+                        FixtureLedger.bytes("projects/json_to_xml_native/input.txt"));
+            }
+            case "json_to_xml" -> streamed("projects/json_to_xml/project.json",
+                    FixtureLedger.bytes("projects/json_to_xml/input.txt"));
             default -> throw new IllegalArgumentException(workload);
         }
     }
 
     private void streamed(final String configPath, final byte[] unit) {
         project = ProjectReader.read(FixtureLedger.text(configPath));
-        compiled = Shapeshifter.compile(project);
+        compiled = compile();
         input = repeat(unit, new byte[0]);
     }
 
@@ -260,7 +275,9 @@ public class EngineBenchmark {
 
     @Benchmark
     public CompiledProject compile() {
-        return Shapeshifter.compile(project);
+        return formats == FormatRegistry.EMPTY
+                ? Shapeshifter.compile(project)
+                : Shapeshifter.compile(project, FunctionRegistry.EMPTY, formats);
     }
 
     public static void main(final String[] args) throws RunnerException {

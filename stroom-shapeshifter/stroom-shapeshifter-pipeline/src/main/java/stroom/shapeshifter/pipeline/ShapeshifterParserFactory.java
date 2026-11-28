@@ -39,10 +39,11 @@ public class ShapeshifterParserFactory implements ParserFactory {
         this(project, FunctionRegistry.EMPTY);
     }
 
-    /**
-     * Compile against the functions the configuration may call (design 26), and the native
-     * formats Stroom reads, which are always registered ({@link ShapeshifterFormats}).
-     */
+    /// Compile against the functions the configuration may call (design 26), and the native
+    /// formats Stroom reads, which are always registered ([ShapeshifterFormats]).
+    ///
+    /// @param project  the configuration
+    /// @param registry the functions it may call
     public ShapeshifterParserFactory(final Project project, final FunctionRegistry registry) {
         this.compiled = new CompiledProjects(project, registry);
     }

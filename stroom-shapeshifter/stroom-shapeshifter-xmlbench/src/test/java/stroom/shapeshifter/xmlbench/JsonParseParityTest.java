@@ -18,8 +18,11 @@ package stroom.shapeshifter.xmlbench;
 
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.SaxEventSink;
+import stroom.shapeshifter.formats.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 import org.xml.sax.Attributes;
@@ -29,6 +32,7 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.core.json.JsonFactory;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,7 +43,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The JSON parse head-to-head's parity gate (design 40 §5): Jackson's token stream, from
  * bytes and from a string, and the engine's field events for the same JSON lines are the
  * same records — each object's fields in order, names and values, strings decoded and
- * numbers as their text.
+ * numbers as their text. The engine gives them twice: by a template configuration, and by
+ * its native JSON reader (design 42 step 1f).
  */
 class JsonParseParityTest {
 
@@ -72,8 +77,23 @@ class JsonParseParityTest {
     }
 
     static CompiledProject compileParser() throws Exception {
-        try (var config = JsonParseParityTest.class.getResourceAsStream("/xmlbench/json-parse.project.json")) {
+        try (InputStream config = JsonParseParityTest.class.getResourceAsStream("/xmlbench/json-parse.project.json")) {
             return Shapeshifter.compile(ProjectReader.read(new String(config.readAllBytes(), StandardCharsets.UTF_8)));
+        }
+    }
+
+    /// The configuration that reads each line with the native JSON reader and writes the same
+    /// record and field events as [#compileParser]'s.
+    ///
+    /// @return it, compiled with the JSON reader registered
+    /// @throws Exception if the configuration cannot be read
+    static CompiledProject compileNativeParser() throws Exception {
+        try (InputStream config = JsonParseParityTest.class.getResourceAsStream(
+                "/xmlbench/json-parse-native.project.json")) {
+            return Shapeshifter.compile(
+                    ProjectReader.read(new String(config.readAllBytes(), StandardCharsets.UTF_8)),
+                    FunctionRegistry.EMPTY,
+                    JsonFormat.register(FormatRegistry.builder()).build());
         }
     }
 
@@ -90,6 +110,11 @@ class JsonParseParityTest {
         assertThat(shapeshifterRecords(parser, bytes)).as("Shapeshifter from bytes").isEqualTo(jackson);
         assertThat(shapeshifterRecords(parser, text.getBytes(StandardCharsets.UTF_8)))
                 .as("Shapeshifter from a string, encoded").isEqualTo(jackson);
+        final CompiledProject nativeParser = compileNativeParser();
+        assertThat(shapeshifterRecords(nativeParser, bytes)).as("Shapeshifter's JSON reader from bytes")
+                .isEqualTo(jackson);
+        assertThat(shapeshifterRecords(nativeParser, text.getBytes(StandardCharsets.UTF_8)))
+                .as("Shapeshifter's JSON reader from a string, encoded").isEqualTo(jackson);
     }
 
     /** Turns the engine's record and field elements back into the same lines. */

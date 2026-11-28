@@ -425,9 +425,10 @@ final class JsonRecords implements Records {
             problem = "the JSON cannot be read: " + why;
         } else {
             start = from + (int) at.getByteOffset();
-            // Jackson's column counts bytes in a UTF-8 document, so it is called a byte here.
+            // Jackson's column counts bytes in a UTF-8 document, so it is called a byte here, and
+            // from 0 as the content's byte is, where Jackson counts it from 1.
             problem = "the JSON cannot be read at byte " + at.getByteOffset() + " of its content (line "
-                      + at.getLineNr() + ", byte " + at.getColumnNr() + " of the line): " + why;
+                      + at.getLineNr() + ", byte " + (at.getColumnNr() - 1) + " of the line): " + why;
         }
         end = start;
         finish();
