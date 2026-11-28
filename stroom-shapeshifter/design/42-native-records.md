@@ -588,7 +588,7 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 | 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). **Built 2026-11-27** (below) | the new module only | its tests, against the `Records` contract case by case |
 | 1d | **Registered where compiles happen.** A `FormatRegistry` with JSON in it — built as a constant, not bound in Guice (below) — handed to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. **Built 2026-11-28** (below) | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
 | 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. **Built 2026-11-28** (below) | engine test resources, the fixture ledger | the corpus |
-| 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. **Built 2026-11-28** (below); the point to come | xmlbench, the engine's benchmark | parity; the full suite |
+| 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. **Built 2026-11-28** (below); the point taken (below) | xmlbench, the engine's benchmark | parity; the full suite |
 
 **1a as built, 2026-11-27.** `Route` is a record of the config module, compiled into the client
 with the rest of the model: its steps are `Member(name)`, `Each` and `Index(n)`, `parse` reads the
@@ -727,6 +727,15 @@ with the placement of handed-on content just before 1a) called from it on every 
 group, which is the one new cost per record the byte rows carry; `Run.dispatchInput` is 368 and
 372, its new `next` per chunk; `Level.read`, the native reading, 324 and 326, run by no row at
 the base. So nothing refutes a cost before the run, and the run is what can see `childBase`'s.
+
+**The phase's point, taken 2026-11-28.** The full suite at `e08c63439f` and at `b6ef4b9de0`
+(`benchmarks/points.md`, files `2026-11-28-1455-e08c63439f-full.json` and
+`2026-11-28-1513-b6ef4b9de0-full.json`): every run row inside its 99.9% interval, from −2.0% to
++1.4%, so `childBase` costs nothing the suite can see. Three compile rows read 2–6% below the
+base's interval with the new side's own several times wider and overlapping it, noise rather
+than a cost. `json_native` reads 1522 ± 45 ops/s, about 380 MiB/s of JSON lines, and beside
+its regex twin on one build 1464 ± 107 against 822 ± 26: the native reader does `json_to_xml`'s
+job 1.8 times as fast. No step is undone, and phase 1 is done.
 
 **What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
 design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`

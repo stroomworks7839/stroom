@@ -1016,6 +1016,43 @@ the compiler a pass over the modes and a label table to keep, so a small real co
 plausible, and it is paid once per configuration. The reading is what the cheap check said
 before it: the byte path the same size, `PrintInlining` the base's.
 
+## Design 42 phase 1 — 2026-11-28, run 14:55 to 15:35
+
+Two points, the full suite each: `e08c63439f`, phase 0 done, and `b6ef4b9de0`, phase 1 done
+(steps 1a to 1f, design 42 §9b, and the placement of handed-on content just before them). Files
+`2026-11-28-1455-e08c63439f-full.json` and `2026-11-28-1513-b6ef4b9de0-full.json`. A first pair
+run from 14:12 is not filed: something else loaded the box through its base run (the 15-minute
+load 3.8 at its end), which read 10–44% below the day before's base, and its `json_native` row
+failed setup, the script not yet building the formats module's jar. The rerun's base is within
+2.3% of the day before's on every run row. Run rows, ops/s, ± the 99.9% interval:
+
+| Workload | e08c63439f | b6ef4b9de0 | Δ |
+|---|---|---|---|
+| regex_lines | 945 ± 18 | 953 ± 18 | +0.8% |
+| csv_header | 339 ± 11 | 343 ± 2 | +1.2% |
+| apache_httpd | 364 ± 6 | 361 ± 6 | −0.7% |
+| ausearch | 400 ± 21 | 392 ± 12 | −2.0% |
+| ausearch_dispatch | 512 ± 23 | 510 ± 19 | −0.5% |
+| win_sec | 68.5 ± 1.7 | 67.8 ± 2.3 | −1.0% |
+| win_sec_strict | 48.0 ± 1.9 | 47.8 ± 2.0 | −0.4% |
+| win_sec_xml | 110 ± 4 | 111 ± 3 | +1.4% |
+| progressive_text | 1731 ± 59 | 1703 ± 19 | −1.6% |
+| element_storm | 167 ± 4 | 165 ± 9 | −1.0% |
+| log_sessions | 152 ± 11 | 153 ± 8 | +0.6% |
+| avro_users | 390 ± 14 | 387 ± 22 | −0.7% |
+| json_native | — | 1522 ± 45 | new |
+
+Every run row is inside its interval. The one cost the cheap check named, `childBase` on every
+dispatch of a group, does not show. Three compile rows read below the base outside its interval,
+`regex_lines` −5.9%, `win_sec_strict` −2.4% and `element_storm` −2.3%, each with the new side's
+interval several times the base's (±26,706 against ±3,365 for `regex_lines`) and overlapping it:
+a noisy compile run rather than a cost, the phase's compile change being 1b's note of group 0,
+paid once per configuration.
+
+`json_native` is the 1e twin. Run by name beside its regex original on the same build, five
+forks each (`2026-11-28-1532-b6ef4b9de0-json-pair.json`), the native reader does the same job
+to the same bytes at 1464 ± 107 ops/s against the regex configuration's 822 ± 26: 1.8 times.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter
