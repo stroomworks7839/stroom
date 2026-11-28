@@ -587,7 +587,7 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 | 1b | **Demand for group 0.** The compiler finds whether a native template reads group 0 — a capture or reference of it, an `apply-templates` that hands it on — and the reader factory is told, so an image that has to be serialised is made only where it is read (§3). The test reader honours it. **Built 2026-11-27** (below) | `MatchCompiler`, `FormatRegistry.ReaderFactory` | engine tests; javap and `PrintInlining` against the base |
 | 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). **Built 2026-11-27** (below) | the new module only | its tests, against the `Records` contract case by case |
 | 1d | **Registered where compiles happen.** A `FormatRegistry` with JSON in it — built as a constant, not bound in Guice (below) — handed to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. **Built 2026-11-28** (below) | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
-| 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. | engine test resources, the fixture ledger | the corpus |
+| 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. **Built 2026-11-28** (below) | engine test resources, the fixture ledger | the corpus |
 | 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. | xmlbench, the engine's benchmark | parity; the full suite |
 
 **1a as built, 2026-11-27.** `Route` is a record of the config module, compiled into the client
@@ -642,8 +642,8 @@ decisions the step made, not the plan:
   filling a record, which recurses, is bounded by it. Past it the document is `UNREADABLE` with
   Jackson's reason.
 
-A problem reads `the JSON cannot be read at byte N (line L, byte C of the line): <Jackson's
-reason>`, the byte counted from the region's start (Jackson's column counts bytes in UTF-8, so it
+A problem reads `the JSON cannot be read at byte N of its content (line L, byte C of the line):
+<Jackson's reason>`, the byte counted from the region's start (Jackson's column counts bytes in UTF-8, so it
 is called one), with Jackson's redacted account of where an unclosed container began taken out.
 Three cases are the reader's to answer, found by review: a region whose first bytes Jackson takes
 for UTF-16 or UTF-32 is refused, since an embedded reader opens UTF-8 (§2) and the parser Jackson
@@ -674,6 +674,34 @@ to the native mode, which streams. A whole-buffer run (`runWhole`, the editor's 
 caller's input and is not bounded. `TestRun` holds the limit at its edge, one byte either side.
 The cost is a branch per chunk in `dispatchInput`, once per run for a native root, and nothing on
 the level's path.
+
+**1e as built, 2026-11-28.** Three fixtures in `projects/`, in the ledger as `PASS`, and the
+fixture harness compiles every project with the formats module's readers registered.
+`json_to_xml_native` does `json_to_xml`'s job with a `{"json": {"fields": [...]}}` match, over a
+copy of the same input against a copy of the same golden; the regex one is kept, and
+`TestNativeFixtures` holds the copies identical, so the twin is §6's first test passed: the same
+golden from a `json` arm. It is the same output, not the same project: the original hands each
+record to a regex mode that writes its fields in the order they come, where the twin's one body
+writes five named fields in a fixed order, which this input's lines happen to share; and its
+source is version 5 and strict, where the original's is version 3, `lax`, ignoring errors and
+`auto`-encoded. `json_in_log_line`
+finds each line's JSON with a regex and dispatches it to a `json` mode whose one template takes
+its fields from the labels it reads: escapes decoded (`\u00e9`, `\"`), a nested object it does
+not read skipped, a key twice the last, and one line cut short, which is an error at its byte
+in the JSON (and, in a watched run, the JSON's start in the input; see below) and an empty
+event, the next line read as ever, since each region is a reading of its own (P3's
+embedding form). `xml_in_json_string` dispatches a `payload` string field into a byte mode whose
+regex templates read its elements, the JSON escapes decoded before the byte path sees them, and
+an identifier past a `long` printed as it came (P4). The goldens were checked by hand; the
+golden runner compares output, so `TestNativeFixtures` pins each fixture's messages too.
+
+Review found the cut-short line's error placed in the line's JSON alone (`line 1`, where the JSON
+is on line 4), so `Level` says where the content starts in the input when it knows and the
+content is not the input from its start: `; the content starts at input byte N`. It knows in a
+watched run, as the editor's preview is, and for content handed on as a whole match; an
+unwatched run's root copies its groups (design 37 §5), so a group handed on has no place in the
+input to give, and its message is the content's place alone. Carrying a copied group's offset
+would change the matching path, and was not done for a message.
 
 **What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
 design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`

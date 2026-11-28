@@ -1,0 +1,229 @@
+{
+  "name": "json_in_log_line",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a2000000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "element": {
+            "name": "events",
+            "body": [
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "group": 0
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "lines"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a2000000-0000-0000-0000-000000000002",
+      "name": "line",
+      "mode": "lines",
+      "match": {
+        "regex": {
+          "pattern": "(\\S+) (\\S+) (\\S+) ([^\\n]*)\\n"
+        }
+      },
+      "body": [
+        {
+          "element": {
+            "name": "event",
+            "body": [
+              {
+                "attribute": {
+                  "name": "time",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "group": 1
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "level",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "group": 2
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "source",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "group": 3
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "group": 4
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "detail"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a2000000-0000-0000-0000-000000000003",
+      "name": "detail",
+      "mode": "detail",
+      "ignore_errors": true,
+      "match": {
+        "json": {}
+      },
+      "body": [
+        {
+          "element": {
+            "name": "user",
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "user"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "element": {
+            "name": "action",
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "action"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "element": {
+            "name": "ok",
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "ok"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "element": {
+            "name": "attempts",
+            "omit-if-empty": true,
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "attempts"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "element": {
+            "name": "note",
+            "omit-if-empty": true,
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "note"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

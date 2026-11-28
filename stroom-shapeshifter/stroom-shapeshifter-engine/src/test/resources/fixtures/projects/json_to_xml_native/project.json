@@ -1,0 +1,135 @@
+{
+  "name": "json_to_xml_native",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a1000000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "value-of": {
+            "parts": [
+              {
+                "text": "<records>\n"
+              }
+            ]
+          }
+        },
+        {
+          "apply-templates": {
+            "select": {
+              "parts": [
+                {
+                  "capture": {
+                    "group": 0
+                  }
+                }
+              ]
+            },
+            "mode": "records"
+          }
+        },
+        {
+          "value-of": {
+            "parts": [
+              {
+                "text": "</records>\n"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a1000000-0000-0000-0000-000000000002",
+      "name": "record",
+      "mode": "records",
+      "match": {
+        "json": {
+          "fields": [
+            "name",
+            "age",
+            "city",
+            "role",
+            "department"
+          ]
+        }
+      },
+      "body": [
+        {
+          "value-of": {
+            "parts": [
+              {
+                "text": "<record>"
+              },
+              {
+                "text": "<name>"
+              },
+              {
+                "capture": {
+                  "label": "name"
+                }
+              },
+              {
+                "text": "</name>"
+              },
+              {
+                "text": "<age>"
+              },
+              {
+                "capture": {
+                  "label": "age"
+                }
+              },
+              {
+                "text": "</age>"
+              },
+              {
+                "text": "<city>"
+              },
+              {
+                "capture": {
+                  "label": "city"
+                }
+              },
+              {
+                "text": "</city>"
+              },
+              {
+                "text": "<role>"
+              },
+              {
+                "capture": {
+                  "label": "role"
+                }
+              },
+              {
+                "text": "</role>"
+              },
+              {
+                "text": "<department>"
+              },
+              {
+                "capture": {
+                  "label": "department"
+                }
+              },
+              {
+                "text": "</department>"
+              },
+              {
+                "text": "</record>\n"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

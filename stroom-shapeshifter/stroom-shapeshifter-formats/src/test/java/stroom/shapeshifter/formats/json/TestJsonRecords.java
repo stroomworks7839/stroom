@@ -192,7 +192,8 @@ class TestJsonRecords {
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
         assertThat(records.problem()).isNull();
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
-        assertThat(records.problem()).startsWith("the JSON cannot be read at byte 23 (line 3, byte 6 of the line): ")
+        assertThat(records.problem())
+                .startsWith("the JSON cannot be read at byte 23 of its content (line 3, byte 6 of the line): ")
                 .contains("was expecting a colon")
                 .doesNotContain("Source");
         assertThat(records.start()).isEqualTo(23);
@@ -210,7 +211,8 @@ class TestJsonRecords {
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
-        assertThat(records.problem()).isEqualTo("the JSON cannot be read at byte 11 (line 1, byte 12 of the line): "
+        assertThat(records.problem()).isEqualTo("the JSON cannot be read at byte 11 of its content "
+                                                + "(line 1, byte 12 of the line): "
                                                 + "Unexpected end-of-input: expected close marker for Array");
         assertThat(records.next(groups)).isEqualTo(Records.END);
     }
@@ -221,7 +223,7 @@ class TestJsonRecords {
 
         // The x is the line's ninth character and its twelfth byte.
         assertThat(reads).extracting(Read::problem).singleElement().asString()
-                .startsWith("the JSON cannot be read at byte 11 (line 1, byte 12 of the line): ");
+                .startsWith("the JSON cannot be read at byte 11 of its content (line 1, byte 12 of the line): ");
     }
 
     @Test
@@ -261,7 +263,8 @@ class TestJsonRecords {
         final List<Read> paired = readAll("{\"s\": \"\\ud83d\\ude00\"}", Route.ROOT, List.of("s"), false);
 
         assertThat(value).extracting(Read::answer).containsExactly(Records.UNREADABLE);
-        assertThat(value.get(0).problem()).isEqualTo("the JSON cannot be read at byte 6 (line 1, byte 7 of the line): "
+        assertThat(value.get(0).problem()).isEqualTo("the JSON cannot be read at byte 6 of its content "
+                                                     + "(line 1, byte 7 of the line): "
                                                      + "the string holds an unpaired surrogate, \\uD800, which no "
                                                      + "UTF-8 holds");
         assertThat(key).extracting(Read::answer).containsExactly(Records.UNREADABLE);

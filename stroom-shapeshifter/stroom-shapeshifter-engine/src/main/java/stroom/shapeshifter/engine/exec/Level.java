@@ -674,7 +674,7 @@ final class Level {
                             + "; the level cannot make progress."));
                     break;
                 }
-                unreadable(candidate, records, ignoreErrors);
+                unreadable(candidate, records, inputBase, ignoreErrors);
                 stuckAt = start;
                 continue;
             }
@@ -705,9 +705,20 @@ final class Level {
 
     /// A record a reader could not read: an error, and the next record, under the level's gate or
     /// the template's; without either, a fatal error and the end of the run.
-    private void unreadable(final CompiledTemplate candidate, final Records records, final boolean ignoreErrors) {
+    ///
+    /// A reader places its problem in the content it was handed, which is the input only at its
+    /// start; content handed on from further in says where it starts, so that the place can be
+    /// found in the input.
+    private void unreadable(final CompiledTemplate candidate,
+                            final Records records,
+                            final long inputBase,
+                            final boolean ignoreErrors) {
         final Template template = candidate.template();
-        final String said = "Template '" + template.name() + "' could not read a record: " + records.problem();
+        final String where = inputBase > 0 && inputBase < Instrument.UNLOCATABLE
+                ? "; the content starts at input byte " + inputBase
+                : "";
+        final String said = "Template '" + template.name() + "' could not read a record: " + records.problem()
+                            + where;
         if (ignoreErrors || template.ignoreErrors()) {
             messages.add(new Message(Severity.ERROR, said));
             return;

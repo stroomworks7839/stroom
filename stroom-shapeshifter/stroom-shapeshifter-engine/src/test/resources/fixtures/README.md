@@ -22,8 +22,8 @@ so when a phase of the port makes one work the build breaks until the line is pr
   configurations; four (003, 007, 009, 019) are structured — element, attribute, namespace —
   because a text configuration cannot trim as DS3 does or wrap as Saxon does, and those four
   are the migration's output, which this family's bodies always were.
-- **`projects/`** — 33 end-to-end fixtures with their own inputs and expected output. Three
-  need Avro, Parquet or Protobuf and are skipped while those are deferred (D33).
+- **`projects/`** — 37 end-to-end fixtures with their own inputs and expected output. One,
+  `parquet_cities`, needs Parquet and is skipped while it is deferred (D33).
 
   Four more, `text_003…019`, are the text-output forms of the four structured natives, with
   the text path's own serialisation as their goldens: not Stroom's bytes, and not meant to be
@@ -51,6 +51,13 @@ so when a phase of the port makes one work the build breaks until the line is pr
   features against Saxon, but only over well-formed XML where no field is ever absent, and
   the first thing `log_sessions` did was find [E28](../../../../ISSUES.md) with an empty
   field.
+
+  Three are design 42's native records (phase 1, 2026-11-28), read by the JSON reader the
+  formats module registers: `json_to_xml_native`, `json_to_xml`'s job with its match a `json`
+  arm, over the same input and against the same golden, both copied and held identical by
+  `TestNativeFixtures`; `json_in_log_line`, JSON found in each log line by a regex and dispatched
+  to a `json` mode, one line of it malformed; and `xml_in_json_string`, XML held in a JSON string
+  field and read by the byte path. Their goldens were checked by hand.
 
 ## Two things beyond output parity
 

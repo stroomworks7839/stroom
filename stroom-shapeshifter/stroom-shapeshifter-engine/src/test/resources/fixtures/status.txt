@@ -59,6 +59,9 @@ projects/ausearch                             PASS
 projects/avro_users                           PASS      an Avro object container, parsed with no library (design 38)
 projects/identity_transform                   PASS
 projects/json_to_xml                          PASS
+projects/json_to_xml_native                   PASS      design 42 1e: json_to_xml's job with its match a json arm, against the same input and golden, the regex one kept
+projects/json_in_log_line                     PASS      design 42 1e: JSON inside a log line, found by a regex and dispatched to a json mode; a line that will not read is an error and the next line reads
+projects/xml_in_json_string                   PASS      design 42 1e: XML inside a JSON string field, dispatched to a byte mode and read by the byte path until phase 3
 projects/library_parts                        PASS      the text-steps line composed of parts the project defines once and refs (design 44 §3)
 projects/parquet_cities                       SKIPPED   Parquet decoding deferred (D33); its configuration names a match kind design 38 retired, so it is not read
 projects/progressive_embedded_codec           PASS

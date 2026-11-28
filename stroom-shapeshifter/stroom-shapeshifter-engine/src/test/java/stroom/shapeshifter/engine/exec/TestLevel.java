@@ -355,6 +355,24 @@ class TestLevel {
     }
 
     @Test
+    void aProblemInContentHandedOnSaysWhereTheContentStarts() {
+        // The reader places its problem in the line it was handed: the first line is the input
+        // from its start, and needs no more; the second starts at byte 3.
+        final Reader reader = new Reader(Reader.UNREADABLE_RECORD);
+        final String line = """
+                {"id": "%s", "name": "line", "mode": "lines",
+                 "match": {"regex": {"pattern": "[a-z]+\\n?"}},
+                 "body": [%s]}""".formatted(id("line"), dispatch("records", "{\"group\": 0}"));
+        final Ran ran = runWhole(rooted("lines", line, template("people", ROW, ", \"ignore_errors\": true")),
+                Map.of("people", reader), "ab\ncd\n");
+
+        assertThat(ran.messages()).containsExactly(
+                new Message(Severity.ERROR, "Template 'people' could not read a record: a broken record"),
+                new Message(Severity.ERROR, "Template 'people' could not read a record: a broken record; "
+                                            + "the content starts at input byte 3"));
+    }
+
+    @Test
     void aReadersListIsHandedToRecordsOneElementEach() {
         final TypedValue.List items = new TypedValue.List();
         items.append(item("a1", 1));

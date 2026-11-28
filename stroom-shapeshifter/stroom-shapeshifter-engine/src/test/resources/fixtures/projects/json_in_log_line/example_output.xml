@@ -1,0 +1,25 @@
+<events>
+   <event time="2026-11-28T09:00:01Z" level="INFO" source="auth">
+      <user>ann</user>
+      <action>login</action>
+      <ok>true</ok>
+   </event>
+   <event time="2026-11-28T09:00:05Z" level="WARN" source="auth">
+      <user>bob</user>
+      <action>login</action>
+      <ok>false</ok>
+      <attempts>3</attempts>
+   </event>
+   <event time="2026-11-28T09:00:09Z" level="INFO" source="files">
+      <user>cy</user>
+      <action>upload</action>
+      <ok>true</ok>
+      <note>café "menu" &amp; prices</note>
+   </event>
+   <event time="2026-11-28T09:00:12Z" level="ERROR" source="auth"/>
+   <event time="2026-11-28T09:00:15Z" level="INFO" source="auth">
+      <user>ann2</user>
+      <action>logout</action>
+      <ok>true</ok>
+   </event>
+</events>

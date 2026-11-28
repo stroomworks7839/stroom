@@ -1,0 +1,5 @@
+2026-11-28T09:00:01Z INFO auth {"user": "ann", "action": "login", "ok": true}
+2026-11-28T09:00:05Z WARN auth {"user":"bob","action":"login","ok":false,"attempts":3,"client":{"ip":"10.0.0.7"}}
+2026-11-28T09:00:09Z INFO files {"user": "cy", "action": "upload", "ok": true, "note": "caf\u00e9 \"menu\" & prices"}
+2026-11-28T09:00:12Z ERROR auth {"user": "dee", "action": "login", "ok": 
+2026-11-28T09:00:15Z INFO auth {"action": "logout", "user": "ann", "ok": true, "user": "ann2"}

@@ -18,8 +18,13 @@ package stroom.shapeshifter.engine.fixture;
 
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.formats.json.JsonFormat;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -37,6 +42,10 @@ import java.util.List;
  * {@code src/test/resources/fixtures/status.txt} records where it stands.
  */
 public final class EngineHarness {
+
+    /// The native formats a fixture may read (design 42 P5): the formats module's, as a pipeline
+    /// registers them.
+    private static final FormatRegistry FORMATS = JsonFormat.register(FormatRegistry.builder()).build();
 
     private EngineHarness() {
     }
@@ -61,7 +70,7 @@ public final class EngineHarness {
     public static Outcome runProject(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(
-                Shapeshifter.compile(ProjectReader.read(projectJson)),
+                compile(projectJson),
                 new ByteArrayInputStream(input),
                 new XmlByteSink(output));
         return outcome(output, messages);
@@ -75,7 +84,20 @@ public final class EngineHarness {
     public static Outcome runProjectWholeBuffer(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.runWhole(
-                Shapeshifter.compile(ProjectReader.read(projectJson)), input, new XmlByteSink(output));
+                compile(projectJson), input, new XmlByteSink(output));
+        return outcome(output, messages);
+    }
+
+    /// Run a `project.json` configuration over the whole input as a single buffer, watched as the
+    /// editor's preview is: a watched run places what it hands on in the input.
+    ///
+    /// @param projectJson the configuration
+    /// @param input       the input
+    /// @return the output and the messages
+    public static Outcome runProjectWatched(final String projectJson, final byte[] input) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.runWhole(
+                compile(projectJson), input, new XmlByteSink(output), new TraceRecorder());
         return outcome(output, messages);
     }
 
@@ -95,6 +117,11 @@ public final class EngineHarness {
      */
     public static void importDs3(final String ds3Xml) {
         Ds3Migration.importXml(ds3Xml);
+    }
+
+    /// A fixture's project, compiled with the native formats registered.
+    private static CompiledProject compile(final String projectJson) {
+        return Shapeshifter.compile(ProjectReader.read(projectJson), FunctionRegistry.EMPTY, FORMATS);
     }
 
     private static Outcome outcome(final ByteArrayOutputStream output,

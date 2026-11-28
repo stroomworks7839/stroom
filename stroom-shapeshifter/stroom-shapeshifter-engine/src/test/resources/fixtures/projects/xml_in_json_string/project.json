@@ -1,0 +1,172 @@
+{
+  "name": "xml_in_json_string",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a3000000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "element": {
+            "name": "records",
+            "body": [
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "group": 0
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "records"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a3000000-0000-0000-0000-000000000002",
+      "name": "record",
+      "mode": "records",
+      "match": {
+        "json": {
+          "fields": [
+            "id",
+            "host",
+            "payload"
+          ]
+        }
+      },
+      "body": [
+        {
+          "element": {
+            "name": "record",
+            "body": [
+              {
+                "attribute": {
+                  "name": "id",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "id"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "host",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "host"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "label": "payload"
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "payload"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a3000000-0000-0000-0000-000000000003",
+      "name": "field",
+      "mode": "payload",
+      "match": {
+        "regex": {
+          "pattern": "<(\\w+)>([^<]*)</\\w+>"
+        }
+      },
+      "body": [
+        {
+          "element": {
+            "name": "field",
+            "body": [
+              {
+                "attribute": {
+                  "name": "name",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "group": 1
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "group": 2
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a3000000-0000-0000-0000-000000000004",
+      "name": "wrapper",
+      "mode": "payload",
+      "consume": true,
+      "match": {
+        "regex": {
+          "pattern": "\\s+|</?event>"
+        }
+      },
+      "body": []
+    }
+  ]
+}
