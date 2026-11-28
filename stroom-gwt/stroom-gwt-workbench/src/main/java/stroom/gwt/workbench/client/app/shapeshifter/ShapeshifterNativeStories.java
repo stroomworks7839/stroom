@@ -31,13 +31,16 @@ import com.google.gwt.user.client.ui.Widget;
 /// A match a library's reader brings, in the editor (design 42 step 0d, and §9c's F1): a `json`
 /// template and a `record` one are shown for what they are, and both kinds are chosen in the
 /// workbench as any other is: offered for every template, arriving blank, and kept as a draft for
-/// the session when the author moves through them to another kind and back. Until the form exists
-/// (§9c's F2), a match holding a route or fields is not converted, since they could be lost with no
-/// way to type them back.
+/// the session when the author moves through them to another kind and back. Their form (§9c's F2)
+/// is a route typed and refused in place where it is no route, with its steps beneath it, and a
+/// list of fields added to, renamed and removed from.
 public final class ShapeshifterNativeStories {
 
     private static final String TITLE = "App/Shapeshifter/ShapeshifterNative";
     private static final String KIND = "Match kind";
+    private static final String ROUTE = "Route";
+    // What the fields list says when it lists none
+    private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
 
     // Lines of bytes, each handed to a JSON reader, whose records hand their items to records
     private static final String PROJECT = """
@@ -85,7 +88,13 @@ public final class ShapeshifterNativeStories {
                     openWorkbench(play);
                     play.expect(play.getByLabelText(KIND)).toHaveValue("json");
                     play.expect(play.getByLabelText(KIND)).toBeEnabled();
-                    play.expect(play.getByText(TextMatch.regex("the values its route selects"))).toBeVisible();
+                    // The form: the route as the parser spells it, its steps, and the fields in
+                    // group order
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    play.expect(play.getByText("each top-level value › people › every element")).toBeVisible();
+                    play.expect(play.getByRole("button", "name")).toBeVisible();
+                    play.expect(play.getByText("$2")).toBeVisible();
+                    play.expect(play.getByText(TextMatch.regex("the body may read no others"))).toBeVisible();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // A record template the same: named and said
@@ -95,6 +104,10 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.getByLabelText(KIND)).toHaveValue("record");
                     play.expect(play.getByLabelText(KIND)).toBeEnabled();
                     play.expect(play.getByText(TextMatch.regex("the maps handed to it as values"))).toBeVisible();
+                    // No route: a record is handed to it, not found
+                    play.expect(play.getByLabelText(ROUTE)).not().toBeVisible();
+                    play.expect(play.getByText(TextMatch.regex(NONE_LISTED)))
+                            .toBeVisible();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // A reader's kind chosen for a regex template arrives blank
@@ -116,19 +129,152 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
                             .toHaveTextContent(TextMatch.containing("[^\\n]*\\n"));
                 })
-                // A json match with a route and fields is not converted while no form here can
-                // write them back: the author is told, and the match is as it was
-                .story("AJsonMatchWithARouteIsNotConverted", ShapeshifterNativeStories::render)
+                // A json match moved to another kind and back keeps its route and fields for the
+                // session
+                .story("AJsonMatchIsKeptThroughAnotherKind", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    choose(play, "record");
+                    choose(play, "json");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    closeWorkbench(play);
+                    expectChip(play, "select people[*] · fields name, items");
+                })
+                // A route typed is read by the parser when the box is left, its steps shown
+                .story("ARouteIsTyped", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    typeRoute(play, "people[[*].orders[[*]");
+                    play.waitFor(() -> play.expect(play.getByText(
+                            "each top-level value › people › every element › orders › every element"))
+                            .toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "select people[*].orders[*] · fields name, items");
+                })
+                // A route the plain form can spell is shown as the parser spells it
+                .story("ARouteIsShownAsTheParserSpellsIt", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    typeRoute(play, "[[\"people\"][[*]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                })
+                // An empty route is each top-level value
+                .story("AnEmptyRouteIsEachTopLevelValue", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.clear(play.getByLabelText(ROUTE));
+                    play.keyboard("{Tab}");
+                    play.waitFor(() -> play.expect(play.getByText("each top-level value")).toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "select each top-level value · fields name, items");
+                })
+                // Text that is no route is refused in place with the parser's reason, and nothing
+                // is written: a filter, which is a query, never a route
+                .story("ARouteIsRefusedInPlace", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    typeRoute(play, "people[[?(@.age)]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    play.expect(play.getByText(TextMatch.regex("never by a test of a value"))).toBeVisible();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[?(@.age)]");
+                    closeWorkbench(play);
+                    expectChip(play, "select people[*] · fields name, items");
+                })
+                // Refused text the author is still putting right stays, reason and all, while an
+                // edit elsewhere in the match redraws the form
+                .story("ARefusedRouteSurvivesAnotherEdit", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    typeRoute(play, "people[[?(@.age)]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    play.click(play.getByRole("button", "+ field"));
+                    nameIt(play, "New Field", "id");
+                    play.waitFor(() -> play.expect(play.getByText("$3")).toBeVisible());
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[?(@.age)]");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true");
+                })
+                // Opened again, the form shows the match afresh, and says nothing of text it no
+                // longer holds
+                .story("ARefusedRouteIsGoneWhenReopened", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    typeRoute(play, "people[[?(@.age)]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    closeWorkbench(play);
+                    openWorkbench(play);
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    play.expect(play.getByLabelText(ROUTE)).not().toHaveAttribute("aria-invalid", "true");
+                    play.expect(play.queryByText(TextMatch.regex("never by a test of a value"))).toBeNull();
+                })
+                // A route typed and not yet read is taken when the workbench closes, as leaving
+                // its box would take it
+                .story("ARouteTypedIsTakenWhenTheWorkbenchCloses", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.clear(play.getByLabelText(ROUTE));
+                    play.type(play.getByLabelText(ROUTE), "people[[*].orders[[*]");
+                    play.keyboard("{Escape}");
+                    expectChip(play, "select people[*].orders[*] · fields name, items");
+                })
+                // A '$' is refused with its own word, since it reads as JSONPath
+                .story("ADollarIsRefusedWithItsOwnWord", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    typeRoute(play, "$.people[[*]");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.regex("a route has no '\\$'")))
+                            .toBeVisible());
+                })
+                // A field added through the name prompt goes to the end, the next group
+                .story("AFieldIsAdded", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.click(play.getByRole("button", "+ field"));
+                    nameIt(play, "New Field", "id");
+                    play.waitFor(() -> play.expect(play.getByText("$3")).toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "select people[*] · fields name, items, id");
+                })
+                // A name the match already lists is refused, and the prompt stays open
+                .story("AListedNameIsRefused", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     open(play, "person");
-                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(KIND), "record");
+                    play.click(play.getByRole("button", "+ field"));
+                    nameIt(play, "New Field", "items");
                     play.waitFor(() -> play.expect(screen.getByText(
-                            TextMatch.regex("route or fields are written in the Source tab"))).toBeVisible());
-                    play.click(screen.getByRole("button", StroomDom.button("Close")));
-                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue("json"));
+                            TextMatch.regex("There is already a field named 'items'"))).toBeVisible());
+                })
+                // A field is renamed by pressing it, and keeps its place
+                .story("AFieldIsRenamed", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.click(play.getByRole("button", "name"));
+                    nameIt(play, "Rename Field", "fullName");
+                    play.waitFor(() -> play.expect(play.getByRole("button", "fullName")).toBeVisible());
                     closeWorkbench(play);
-                    expectChip(play, "select people[*] · fields name, items");
+                    expectChip(play, "select people[*] · fields fullName, items");
+                })
+                // A field removed; the last removed leaves the fields as read
+                .story("AFieldIsRemoved", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.click(play.getByRole("button", "✕ remove field name"));
+                    play.waitFor(() -> play.expect(play.queryByRole("button", "name")).toBeNull());
+                    play.click(play.getByRole("button", "✕ remove field items"));
+                    play.waitFor(() -> play.expect(play.getByText(
+                            TextMatch.regex(NONE_LISTED))).toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "select people[*] · fields as read");
+                })
+                // A record's fields are listed the same way
+                .story("ARecordsFieldIsAdded", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "item");
+                    play.click(play.getByRole("button", "+ field"));
+                    nameIt(play, "New Field", "sku");
+                    play.waitFor(() -> play.expect(play.getByText("$1")).toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "fields sku");
                 })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))
@@ -136,11 +282,32 @@ public final class ShapeshifterNativeStories {
                     open(play, "person");
                     play.expect(play.getByLabelText(KIND)).toHaveValue("json");
                     play.expect(play.getByLabelText(KIND)).toBeDisabled();
+                    play.expect(play.getByLabelText(ROUTE)).toBeDisabled();
+                    play.expect(play.queryByRole("button", "+ field")).toBeNull();
                     closeWorkbench(play);
                     open(play, "item");
                     play.expect(play.getByLabelText(KIND)).toHaveValue("record");
                     play.expect(play.getByLabelText(KIND)).toBeDisabled();
+                    // Nothing can be listed here, so the note does not ask for it
+                    play.expect(play.getByText(TextMatch.regex(NONE_LISTED))).toBeVisible();
+                    play.expect(play.queryByText(TextMatch.regex("List them"))).toBeNull();
                 });
+    }
+
+    // The route box's text replaced and the box left, which is when it is read
+    private static void typeRoute(final Play play, final String text) {
+        play.clear(play.getByLabelText(ROUTE));
+        play.type(play.getByLabelText(ROUTE), text);
+        play.keyboard("{Tab}");
+    }
+
+    // The name prompt answered with a name, and OK pressed
+    private static void nameIt(final Play play, final String caption, final String name) {
+        final Play screen = play.screen();
+        final Play dialog = ShapeshifterEditorStories.dialogMatching(play, screen, caption);
+        dialog.clear(dialog.getByRole("textbox"));
+        dialog.type(dialog.getByRole("textbox"), name);
+        play.click(screen.getByRole("button", StroomDom.button("OK")));
     }
 
     // A kind chosen in the workbench's picker, and the picker showing it

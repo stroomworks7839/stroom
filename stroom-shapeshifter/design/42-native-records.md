@@ -770,7 +770,7 @@ holds only for a match with nothing written in it, so F1 keeps a narrower refusa
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | F1 | **The kinds become editable.** `editable()` goes, with the locks and refusals it fed: the picker offers json and record, a choice replaces the match outright with the kind's blank (`Templates.blank`), what it held kept as a draft. A json or record match holding a route or fields is still not converted (F-Q5). The sentences stay until F2 replaces them. **Built 2026-11-28** (below) | `MatchKind`, `MatchEditor`, `MatchEditorController`, `Templates` | client JVM tests; the `ShapeshifterNative` stories rewritten to what is now true |
-| F2 | **The forms.** F1's refusal of a match holding a route or fields goes. A json form: the route as a text box committed when left, parsed by `Route.parse` and refused in place with its character and reason, written back as `Route.text()` gives it, and beneath it the route's steps as a breadcrumb, `each top-level value` for the root; then the fields, a list added to, removed from and reordered, its empty state saying the fields are the labels the body reads. A record form: the fields alone, the same list. | two components and their controllers, one fields list shared | stories for each: default, read-only, a route refused in place, a `$` refused with its own word, fields added, moved and removed, under the leak check |
+| F2 | **The form.** F1's refusal of a match holding a route or fields goes. One form for both kinds (`ReaderMatch`): the route as a text box read when it is left or Enter is pressed, parsed by `Route.parse` and refused in place with its character and reason, written back as `Route.text()` gives it, and beneath it the route's steps as a breadcrumb, `each top-level value` for the root; then the fields, a list added to, renamed and removed from, its empty state saying the fields are the labels the body reads. A record's form is the same with the route hidden. Reordering the fields waits for an author to need it. **Built 2026-11-28** (below) | one component and its controller, the strip's `DefinitionList` for the fields | stories: each form shown, read-only, a route typed, refused in place, kept through another edit and taken when the workbench closes, a `$` refused with its own word, fields added, renamed and removed, under the leak check |
 | F3 | **The sample tries a json match.** A json template is tried as the others are, through `preview` with the trial project, and the sample marks each record where it lies. A record match still has nothing to try: no text is a record, which only a value handed to the template is. | `SampleController`, `Templates.experiment` | stories with the preview stubbed: records marked, a document Jackson cannot read showing its message |
 | F4 | **The walkthrough.** `json_to_xml_native` built from a blank project in the editor, a stage and a screenshot per step as design 46's rungs are, its project checked against the fixture's by containment. It is the evidence that the form makes the kind authorable, and the place a missing affordance shows. | a story file of its own, design 46's pattern | the stories; the screenshots read in order |
 
@@ -798,6 +798,51 @@ dispatches into, which reads bytes. The stories are `ShapeshifterNative`'s six:
 The strip's chip is read once the workbench is closed, since the workbench takes the strip's place
 while it is open, and closing it ends the session's drafts, so each round trip is made within one
 opening.
+
+**F2 as built, 2026-11-28.** One form serves both kinds, `ReaderMatch` and its controller: a
+record's is the json one with the route hidden, so there is one component, not the two the table
+planned. The route is a box in a form group checked by `Routes.refusal`, which is the config
+module's parser's own reason, so text that is no route is refused in place, named under the box,
+and Save refuses while it stands; nothing is written. A route is read when the box is left or
+Enter is pressed in it, not as it is typed: read on each change, every prefix of a route being
+typed was written as something else, `people` on the way to `people[*]`, which the first run of
+the stories found. A route the parser reads is shown back as `Route.text()` spells it, and an
+empty box is each top-level value. Beneath the box the steps are a breadcrumb from the parser's
+steps (`Routes.crumbs`): `each top-level value › people › every element`. The fields are the
+template strip's own `DefinitionList`, each row a name and the group it is (`$1`), added and
+renamed through the name prompt that refuses a blank or a name the match lists, and removed by
+the row's ✕. They are not reordered: a field's group number matters only to a body that reads it
+by number, which none in the corpus does, so moving one is a remove and an add, and a reorder
+waits for an author to need it. The sentence under an empty list says that the fields are the
+labels the body reads and, where they can be listed, that a trial shows none until they are
+(F-Q3). Review found four things the first build got wrong, each now a story that failed before its
+fix:
+- **Refused text survived nothing.** Any edit elsewhere in the match redrew the box, putting the
+  committed route back but leaving the refusal under it. Now refused text stays, reason and all,
+  until the author leaves the template or closes the workbench, and setting the box's text says
+  again whether it is a route.
+- **A route typed was lost on close.** Closing the workbench with Escape took no blur, so it now
+  flushes the route first, and an undo counts refused text as typing it must not take away.
+- **The read-only note asked for what can't be done.** It no longer tells the author to list
+  fields where none can be listed.
+- **A box of spaces was refused** as a name with a space at its end; it is now the root.
+
+A member whose name reads as a step, `every element` or `element 2`, is quoted in its crumb,
+and a field added or renamed is applied to the fields as they are when OK is pressed.
+
+F1's refusal of a match holding a route or fields is gone, as F-Q5 said. The stories are
+`ShapeshifterNative`'s nineteen, under the leak check:
+- each kind shown with its form;
+- a reader's kind chosen, and kept through another;
+- a route typed, one shown as the parser spells it, and an empty one;
+- one refused in place, kept through another edit, and gone when the workbench is opened again;
+- one taken when the workbench closes;
+- a `$` refused with its own word;
+- a field added, renamed and removed, and a listed name refused;
+- a record's field added;
+- both forms disabled in a read-only document, the note asking nothing there.
+
+`TestRoutes` pins the reading, the refusal, the spelling and the crumbs.
 
 **Rulings.**
 

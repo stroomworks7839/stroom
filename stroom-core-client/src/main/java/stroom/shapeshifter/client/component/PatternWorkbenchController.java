@@ -136,9 +136,11 @@ public class PatternWorkbenchController extends Controller {
         return !view.getSubject().isOpen() || part == null || readOnly || takeName();
     }
 
-    /// @return Whether the part's name is being typed, and is no longer what it was.
+    /// @return Whether the part's name is being typed, and is no longer what it was, or a
+    ///         reader's route holds text that is no route.
     public boolean isTyped() {
-        return part != null && view.getSubject().isOpen() && !view.getSubject().getText().trim().equals(part);
+        return part != null && view.getSubject().isOpen() && !view.getSubject().getText().trim().equals(part)
+               || matchEditor.isTyped();
     }
 
     /// Closed: the match editor's drafts of the kinds not chosen go with the session.

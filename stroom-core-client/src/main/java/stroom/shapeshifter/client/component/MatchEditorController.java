@@ -46,9 +46,8 @@ import java.util.function.IntConsumer;
 /// The match editor (design 44 §1): the match's **kind** as one choice, and beneath it the
 /// form that kind has — regex, pattern tree, parts, delimiter — or, for source, all and named,
 /// a sentence saying what the kind means, since they have nothing to set. A json or record match
-/// (design 42 §9c) is a kind like the others, chosen here and arriving blank; until its form
-/// exists (§9c's F2), one holding a route or fields is not converted, since they could be lost
-/// with no way to type them back. The body always shows
+/// (design 42 §9c) is a kind like the others, chosen here, arriving blank and edited in the
+/// reader's form. The body always shows
 /// the template's match as the model holds it; choosing another kind converts the match to that
 /// kind where the engine can say what it means — a regex explodes into the tree (`explode`),
 /// the tree prints back to a regex (`print`), either wraps into a one-part sequence, and
@@ -68,6 +67,7 @@ public class MatchEditorController extends Controller {
     private final PatternTreeController treeForm;
     private final PartsController partsForm;
     private final DelimiterController delimiterForm;
+    private final ReaderMatchController readerForm;
 
     private ProjectHost host;
     /// What each kind last held for this subject (design 44 §1): the picker is a choice among
@@ -87,7 +87,8 @@ public class MatchEditorController extends Controller {
                                 final RegexController regexForm,
                                 final PatternTreeController treeForm,
                                 final PartsController partsForm,
-                                final DelimiterController delimiterForm) {
+                                final DelimiterController delimiterForm,
+                                final ReaderMatchController readerForm) {
         super(eventBus);
         this.view = view;
         initWidget(view);
@@ -101,12 +102,20 @@ public class MatchEditorController extends Controller {
         this.treeForm = own(treeForm);
         this.partsForm = own(partsForm);
         this.delimiterForm = own(delimiterForm);
+        this.readerForm = own(readerForm);
         regexForm.setOnExplode(() -> convert(MatchKind.TREE));
     }
 
-    /// Takes what has been typed into the regex and not committed yet.
+    /// Takes what has been typed into the regex, or a reader's route, and not committed yet.
     public void flush() {
         regexForm.flush();
+        readerForm.flush();
+    }
+
+    /// @return Whether a reader's route box holds text that is no route, which nothing has
+    ///         written: typing an undo or a redo must not take away.
+    public boolean isTyped() {
+        return readerForm.isTyped();
     }
 
     /// Told the group the regex map isolates, [RegexController#NO_GROUP] for none.
@@ -179,6 +188,7 @@ public class MatchEditorController extends Controller {
         treeForm.setHost(host);
         partsForm.setHost(host);
         delimiterForm.setHost(host);
+        readerForm.setHost(host);
     }
 
     /// A part of the library as the subject (design 44 §3): a tree, so the tree form and no kind to choose.
@@ -233,6 +243,9 @@ public class MatchEditorController extends Controller {
                 return partsForm;
             case DELIMITER:
                 return delimiterForm;
+            case JSON:
+            case RECORD:
+                return readerForm;
             default:
                 return null;
         }
@@ -248,17 +261,6 @@ public class MatchEditorController extends Controller {
                 return "Everything handed to this template is the match, as group 0. Not valid at the root.";
             case NAMED:
                 return "Invoked by name only, with a call; never a candidate for apply-templates.";
-            case JSON:
-                return "Its records are the values its route selects, each top-level value where it has no "
-                       + "route; their fields are the ones it lists, or the labels its body reads where it lists "
-                       + "none. The route and fields are written in the Source tab. Every template in a mode "
-                       + "reads one kind, so a json template's mode holds json templates alone.";
-            case RECORD:
-                return "Its matches are the maps handed to it as values, a list's elements or the one map; their "
-                       + "fields are the ones it lists, or the members its body reads where it lists none, the "
-                       + "list written in the Source tab. Every template in a mode reads one kind, so a record "
-                       + "template's mode holds record templates alone, and is never the mode the document "
-                       + "dispatches into, which reads bytes.";
             default:
                 return "";
         }
@@ -296,10 +298,6 @@ public class MatchEditorController extends Controller {
             return;
         }
         final MatchExpression match = template.match();
-        if (holdsWhatNoFormWrites(match)) {
-            refuseUnwritable(match);
-            return;
-        }
         final PatternNode node = Templates.singlePattern(match);
         if (node == null && Templates.holdsPattern(match) && kind.holdsPattern()) {
             refuse(kind, match);
@@ -347,21 +345,6 @@ public class MatchEditorController extends Controller {
                                   + "pattern part first, or edit it in the Source tab.", null);
     }
 
-    /// Whether a match holds what no form here can write back (design 42 §9c, until F2): a json
-    /// match's route or fields, or a record's fields. Converting it would keep them only as the
-    /// session's draft, lost when the workbench closes or moves to another template.
-    private static boolean holdsWhatNoFormWrites(final MatchExpression match) {
-        final MatchKind kind = MatchKind.of(match);
-        return (kind == MatchKind.JSON || kind == MatchKind.RECORD) && !match.equals(Templates.blank(kind));
-    }
-
-    private void refuseUnwritable(final MatchExpression match) {
-        view.setKind(MatchKind.of(match));
-        AlertEvent.fireWarn(this, "This " + Templates.kind(match) + " match's route or fields are written in the "
-                                  + "Source tab, and the match editor has no form for them yet. Change its kind "
-                                  + "there, or clear them there first.", null);
-    }
-
     /// The engine would not convert: the match is as it was, so the picker says so again.
     private void failed(final MatchKind kind, final MatchExpression match, final RestError error) {
         view.setKind(MatchKind.of(match));
@@ -395,6 +378,9 @@ public class MatchEditorController extends Controller {
 
     /// The workbench closed: the drafts of the kinds not chosen go with it.
     public void forget() {
+        // A route typed and not yet read is taken first, as leaving its box would take it
+        readerForm.flush();
+        readerForm.forget();
         kept.clear();
     }
 

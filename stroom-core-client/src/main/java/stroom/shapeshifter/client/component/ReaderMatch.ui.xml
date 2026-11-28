@@ -1,0 +1,27 @@
+<!DOCTYPE ui:UiBinder SYSTEM "http://dl.google.com/gwt/DTD/xhtml.ent">
+<ui:UiBinder xmlns:ui="urn:ui:com.google.gwt.uibinder"
+             xmlns:form="urn:import:stroom.widget.form.client"
+             xmlns:t="urn:import:stroom.widget.text.client"
+             xmlns:g="urn:import:com.google.gwt.user.client.ui"
+             xmlns:ss="urn:import:stroom.shapeshifter.client.component">
+    <!-- A reader's match (design 42 §9c): a json match's route and fields, or a record's fields
+         alone. The route is typed and read by the parser, which says where it went wrong; beneath
+         it, the steps the parser found. -->
+    <g:FlowPanel styleName="workbench-form__right">
+        <g:FlowPanel ui:field="routeSection" styleName="workbench-form__section">
+            <form:FormGroup identity="shapeshifterReaderRoute" label="Route"
+                            helpText="Where each record is, from each top-level value: member names joined by '.', [*] for every element of an array, [n] for one, [&quot;a.b&quot;] for a name the plain form cannot spell. Empty for each top-level value itself.">
+                <form:TextBox ui:field="route" addStyleNames="w-100" ariaLabel="Route"
+                              placeholder="each top-level value"/>
+            </form:FormGroup>
+            <t:Label ui:field="steps" styleName="edit-form__hint"/>
+        </g:FlowPanel>
+        <g:FlowPanel styleName="workbench-form__section">
+            <ss:DefinitionList ui:field="fields" heading="Fields" kind="field"/>
+            <t:Label ui:field="fieldsNote" styleName="edit-form__description"/>
+        </g:FlowPanel>
+        <g:FlowPanel styleName="workbench-form__section">
+            <t:Label ui:field="description" styleName="edit-form__description"/>
+        </g:FlowPanel>
+    </g:FlowPanel>
+</ui:UiBinder>
