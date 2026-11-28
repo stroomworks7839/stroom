@@ -114,7 +114,8 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         }
         final String canonical = ProjectReader.writePretty(project);
         try {
-            final CompiledProject compiled = Shapeshifter.compile(project, functionLibraryProvider.get().registry());
+            final CompiledProject compiled = Shapeshifter.compile(project, functionLibraryProvider.get().registry(),
+                    ShapeshifterFormats.REGISTRY);
             for (final Message warning : compiled.warnings()) {
                 messages.add(message(warning.severity(), warning.text()));
             }
@@ -175,7 +176,8 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         try {
             project = ProjectReader.read(request.getProject());
             // The compile's warnings are the run's first messages: the run says them again.
-            compiled = Shapeshifter.compile(project, functionLibraryProvider.get().registry());
+            compiled = Shapeshifter.compile(project, functionLibraryProvider.get().registry(),
+                    ShapeshifterFormats.REGISTRY);
         } catch (final ConfigException e) {
             messages.add(message(Severity.FATAL, e.getMessage()));
         }

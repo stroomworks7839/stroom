@@ -25,6 +25,8 @@ dependencies {
     implementation project(':stroom-pipeline')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-config')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')
+    // The native formats' readers (design 42 §4), registered wherever a configuration compiles.
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-formats')
     // ErrorHandlerAdaptor's Severity and ElementId, and the hardened SAXParserFactory every
     // Stroom parser is built from.
     implementation project(':stroom-util')

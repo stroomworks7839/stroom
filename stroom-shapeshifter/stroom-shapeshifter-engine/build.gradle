@@ -46,6 +46,10 @@ dependencies {
     // Likewise protobuf-java (design 40 §6): the incumbent that reads the protobuf fixture's
     // messages generically from its descriptor, and the writer of the amplified corpus.
     testImplementation libs.protobuf.java
+    // The native readers (design 42 P5), so that the fixture corpus and the benchmark can hold
+    // native rows beside the byte ones. Test scope, so there is no cycle: the formats module
+    // depends on the engine's main code, and the engine's main code on nothing of it.
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-formats')
 
     testImplementation libs.bundles.common.test.implementation
     testRuntimeOnly libs.bundles.common.test.runtime

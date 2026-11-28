@@ -57,6 +57,13 @@ public final class Run {
     /** What a prologue or a tail works on: nothing. */
     private static final TypedValue NO_CONTENT = TypedValue.utf8(new byte[0]);
 
+    /// How much input a streamed run whose root reads records may hold whole: 256 MiB (design 42
+    /// §3, ruling 5). Streaming a native format through the window is phase 5; until then its
+    /// root reads the input whole, and this bounds that, so a feed too large to hold ends the run
+    /// with a fatal error rather than taking the node's memory. A whole-buffer run's input is its
+    /// caller's already, and is not bounded.
+    public static final int NATIVE_WHOLE_LIMIT = 256 * 1024 * 1024;
+
     private final MessageLog messages;
     /** The functions bound to this run, and what they may reach (design 26). */
     private final FunctionRuntime functions;
@@ -73,13 +80,17 @@ public final class Run {
     private final Encoding encoding;
     /** Whether the run is watched: a watched root slices its groups so the trace can place captures. */
     private final boolean watched;
+    /// The most a streamed run whose root reads records holds whole, [#NATIVE_WHOLE_LIMIT] but in tests.
+    private final int wholeLimit;
 
     private Run(final CompiledProject compiled,
                 final OutputSink sink,
                 final Instrument instrument,
                 final RunMode mode,
-                final Services services) {
+                final Services services,
+                final int wholeLimit) {
         this.compiled = compiled;
+        this.wholeLimit = wholeLimit;
         this.out = Output.of(sink);
         this.encoding = compiled.encoding();
         this.messages = new MessageLog(instrument);
@@ -105,7 +116,30 @@ public final class Run {
                                        final Instrument instrument,
                                        final RunMode mode,
                                        final Services services) {
-        return new Run(compiled, sink, instrument, mode, services).run(transcoded(compiled, input), false);
+        return stream(compiled, input, sink, instrument, mode, services, NATIVE_WHOLE_LIMIT);
+    }
+
+    /// [#stream(CompiledProject, InputStream, OutputSink, Instrument, RunMode, Services)] with the
+    /// bound on what a root that reads records holds whole set, so that a test can reach it.
+    ///
+    /// @param compiled   the configuration
+    /// @param input      the input
+    /// @param sink       where the output goes
+    /// @param instrument what watches the run
+    /// @param mode       normal, or a preview
+    /// @param services   what the functions bound to this run may reach
+    /// @param wholeLimit the most a root that reads records holds whole, in bytes; less than
+    ///                   [Integer#MAX_VALUE]
+    /// @return everything the engine had to say, in the order it said it
+    static List<Message> stream(final CompiledProject compiled,
+                                final InputStream input,
+                                final OutputSink sink,
+                                final Instrument instrument,
+                                final RunMode mode,
+                                final Services services,
+                                final int wholeLimit) {
+        return new Run(compiled, sink, instrument, mode, services, wholeLimit)
+                .run(transcoded(compiled, input), false);
     }
 
     /**
@@ -123,7 +157,8 @@ public final class Run {
                                       final Instrument instrument,
                                       final RunMode mode,
                                       final Services services) {
-        return new Run(compiled, sink, instrument, mode, services).run(transcoded(compiled, input), true);
+        return new Run(compiled, sink, instrument, mode, services, Integer.MAX_VALUE)
+                .run(transcoded(compiled, input), true);
     }
 
     /**
@@ -233,6 +268,8 @@ public final class Run {
         // native template says which.
         final boolean records = readsRecords(roots);
         final boolean whole = wholeBuffer || records;
+        // Held whole for its readers, not handed whole by its caller: what is held is bounded.
+        final boolean bounded = records && !wholeBuffer;
         final int bufferSize = whole
                 ? Integer.MAX_VALUE
                 : Math.max(1, compiled.project().source().bufferSize());
@@ -241,9 +278,9 @@ public final class Run {
         if (whole || chunked) {
             boolean first = true;
             long read = 0;
-            for (byte[] chunk = InputWindow.read(input, bufferSize);
+            for (byte[] chunk = next(input, bufferSize, bounded);
                  chunk != null;
-                 chunk = InputWindow.read(input, bufferSize)) {
+                 chunk = next(input, bufferSize, bounded)) {
                 int from = 0;
                 // A reader is handed the bytes as they are: what a byte-order mark means, or
                 // whether what looks like one is a length or a tag, is its format's to say.
@@ -282,6 +319,23 @@ public final class Run {
             }
             level.stream(roots, window, out, rootIgnoreErrors, rootDispatch, encoding);
         }
+    }
+
+    /// The next piece of an input read in pieces that never slide: a buffer, or the whole input, or
+    /// the whole input up to [#wholeLimit] where it is held for its readers, past which the run ends.
+    private byte[] next(final InputStream input, final int bufferSize, final boolean bounded) {
+        if (!bounded) {
+            return InputWindow.read(input, bufferSize);
+        }
+        final byte[] all = InputWindow.readUpTo(input, wholeLimit);
+        if (all != null && all.length > wholeLimit) {
+            messages.add(new Message(Severity.FATAL, "The input is larger than the " + wholeLimit
+                    + " bytes a native template at the root can read: until a native format streams "
+                    + "(design 42 phase 5), its root holds the input whole. A byte template at the root "
+                    + "that finds each record and dispatches it to the native mode reads any size."));
+            throw new AbortRun();
+        }
+        return all;
     }
 
     /**

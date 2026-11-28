@@ -68,6 +68,10 @@ public final class CompiledProjects {
     private final FunctionRegistry registry;
     private final Map<Encoding, CompiledProject> byEncoding = new ConcurrentHashMap<>();
 
+    /**
+     * A configuration to compile against the functions it may call and the native formats
+     * Stroom reads, which are always registered ({@link ShapeshifterFormats}).
+     */
     public CompiledProjects(final Project project, final FunctionRegistry registry) {
         this.project = Objects.requireNonNull(project, "project");
         this.registry = Objects.requireNonNull(registry, "registry");
@@ -87,7 +91,7 @@ public final class CompiledProjects {
      */
     public CompiledProject forEncoding(final Encoding encoding) {
         return byEncoding.computeIfAbsent(encoding,
-                reading -> Shapeshifter.compile(project, registry, reading));
+                reading -> Shapeshifter.compile(project, registry, ShapeshifterFormats.REGISTRY, reading));
     }
 
     /** How many readings have been needed, which is the number §8 says to instrument. */

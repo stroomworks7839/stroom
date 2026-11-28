@@ -65,7 +65,9 @@ import java.util.Objects;
  * of the innermost running match at the moment it was made ({@link InputLocations}), so stepping
  * and indicators point at the record that produced it.
  *
- * <p>The input is streamed through the engine's window (design 23), never read whole: the feed's
+ * <p>The input is streamed through the engine's window (design 23), never read whole — but for a
+ * native template at the root, which holds it whole up to {@code Run.NATIVE_WHOLE_LIMIT} until a
+ * native format streams (design 42 phase 5) — the feed's
  * bytes as they are when the pipeline hands the element a byte stream, so the configuration's
  * {@code source.encoding} is real; or, when a reader element upstream has already decoded it,
  * characters encoded to UTF-8 as they are read, which is then the only encoding the configuration
@@ -103,8 +105,9 @@ public class ShapeshifterReader extends AbstractParser {
 
     @Override
     public void parse(final InputSource input) throws IOException, SAXException {
-        // Design 23: the input is streamed through the engine's window, never read whole — a
-        // byte stream as it is, a reader encoded to UTF-8 as it is read.
+        // Design 23: the input is streamed through the engine's window, never read whole bar a
+        // native root, up to its limit — a byte stream as it is, a reader encoded to UTF-8 as it
+        // is read.
         final InputStream stream = streamOf(input);
         checkEncoding(input);
         final Chosen chosen = choose(stream);

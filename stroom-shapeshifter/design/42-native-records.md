@@ -586,7 +586,7 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 | 1a | **The route.** `select`'s grammar (ruling 8, and P1 below; ruled 2026-11-27 with P2–P5) parsed and checked when the model is read, in the config module so the editor can later render it as a breadcrumb from the parser's own facts; a malformed route refused there, with where. The tests and the 0d story that spelled `$.users[*]` and `$.people[*]` spell the grammar. **Built 2026-11-27** (below) | config (which GWT compiles too), engine tests | config and engine `check`, the GWT compile |
 | 1b | **Demand for group 0.** The compiler finds whether a native template reads group 0 — a capture or reference of it, an `apply-templates` that hands it on — and the reader factory is told, so an image that has to be serialised is made only where it is read (§3). The test reader honours it. **Built 2026-11-27** (below) | `MatchCompiler`, `FormatRegistry.ReaderFactory` | engine tests; javap and `PrintInlining` against the base |
 | 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). **Built 2026-11-27** (below) | the new module only | its tests, against the `Records` contract case by case |
-| 1d | **Registered where compiles happen.** The pipeline's Guice module builds a `FormatRegistry` with JSON in it and hands it to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
+| 1d | **Registered where compiles happen.** A `FormatRegistry` with JSON in it — built as a constant, not bound in Guice (below) — handed to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. **Built 2026-11-28** (below) | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
 | 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. | engine test resources, the fixture ledger | the corpus |
 | 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. | xmlbench, the engine's benchmark | parity; the full suite |
 
@@ -653,6 +653,27 @@ string the record's values would hold with an unpaired surrogate is refused rath
 `?` in the value while the image keeps the escape (Jackson refuses one in a name itself). Each is
 `UNREADABLE` and then `END`, as P3 has it. Group 0 is never the record's own bytes, so under §3's rule nothing a
 json record's body hands on is placed in the input.
+
+**1d as built, 2026-11-28.** The pipeline's formats are `ShapeshifterFormats.REGISTRY`, JSON
+registered once, which `CompiledProjects` (so every parser factory, a pipeline's and stepping's)
+and the resource's `validate` and `preview` compile against. It is a constant rather than the
+Guice binding the plan said: the functions are a multibinding because many modules contribute
+them, and the formats come from the formats module alone, so there is nothing to collect; a
+registry is immutable and makes a reader per compile, so one serves every compile at once.
+Binding it is the step for when a second source of formats exists. A parser factory made
+anywhere, the tests' included, reads JSON. The engine's tests take the formats module as a test
+dependency, ready for 1e's fixtures. `TestShapeshifterFormats` runs one json project through a
+pipeline's parser, `validate` and `preview`; with the registry emptied, all three fail.
+
+Registering JSON made reachable what §3's whole-buffer rule leaves open in production: a json root
+reads its stream whole, and nothing bounded that. A streamed run whose root reads records now holds
+its input whole up to `Run.NATIVE_WHOLE_LIMIT`, 256 MiB (ruled 2026-11-28), read as it arrives so a
+larger input costs the limit and no more, and past it the run ends with a fatal error that names
+phase 5 and the way round it: a byte template at the root that finds each record and dispatches it
+to the native mode, which streams. A whole-buffer run (`runWhole`, the editor's Run) is its
+caller's input and is not bounded. `TestRun` holds the limit at its edge, one byte either side.
+The cost is a branch per chunk in `dispatchInput`, once per run for a native root, and nothing on
+the level's path.
 
 **What is not in it.** A form for the json match (S1 holds until this phase's reader exists to
 design it against; it is the next thing the editor gets). Streaming (phase 5). A `record`
