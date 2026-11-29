@@ -165,6 +165,8 @@ class EveryVariantTest {
                 // which is written as the bare name
                 new MatchExpression.Native.Json(Route.parse("users[*]"), List.of("name", "age")),
                 new MatchExpression.Native.Json(Route.ROOT, List.of()),
+                new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of("sku", "qty")),
+                new MatchExpression.Native.Parquet(Route.ROOT, List.of()),
                 new MatchExpression.Record(List.of("sku", "qty")),
                 new MatchExpression.Record(List.of()),
                 // The pattern tree, every node once (design 38)

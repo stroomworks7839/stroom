@@ -53,7 +53,7 @@ public class MatchEditor extends Component {
         initWidget(BINDER.createAndBindUi(this));
         kind.addValueChangeHandler(event -> onKind(event));
         kind.setDisplayValueFunction(MatchKind::label);
-        kind.addItems(MatchKind.values());
+        kind.addItems(MatchKind.OFFERED);
     }
 
 

@@ -68,7 +68,8 @@ class TestMatchJson {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Expected an array for 'fields'");
         assertThatThrownBy(() -> read("{\"json\": {\"fields\": [1]}}"))
-                .isInstanceOf(ConfigException.class);
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("a json field");
     }
 
     @Test
@@ -105,5 +106,51 @@ class TestMatchJson {
         assertThatThrownBy(() -> read("{\"record\": {\"fields\": [\"a\", \"a\"]}}"))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("A record match names field 'a' twice");
+    }
+
+    @Test
+    void aParquetMatchIsARouteWithinEachRowAndItsColumns() {
+        // Design 42 §9d, PQ1: JSON's grammar and form, under its own name
+        assertThat(read("\"parquet\"")).isEqualTo(new MatchExpression.Native.Parquet(Route.ROOT, List.of()));
+        assertThat(write(new MatchExpression.Native.Parquet(null, List.of()))).isEqualTo("\"parquet\"");
+        final MatchExpression match =
+                read("{\"parquet\": {\"select\": \"orders[*]\", \"fields\": [\"sku\", \"qty\"]}}");
+        assertThat(match)
+                .isEqualTo(new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of("sku", "qty")));
+        assertThat(read(write(match))).isEqualTo(match);
+        assertThat(write(new MatchExpression.Native.Parquet(Route.ROOT, List.of("id"))))
+                .isEqualTo("{\"parquet\":{\"fields\":[\"id\"]}}");
+        // Not a json match that happens to say the same
+        assertThat(match)
+                .isNotEqualTo(new MatchExpression.Native.Json(Route.parse("orders[*]"), List.of("sku", "qty")));
+    }
+
+    @Test
+    void aParquetMatchRefusesWhatJsonsRefusesInItsOwnName() {
+        assertThatThrownBy(() -> read("{\"parquet\": {\"columns\": [\"a\"]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'columns' in parquet");
+        assertThatThrownBy(() -> read("{\"parquet\": {\"select\": \"$.orders\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Route '$.orders' cannot be read at character 1 of the route");
+        assertThatThrownBy(() -> read("{\"parquet\": {\"fields\": [\"a\", \"a\"]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("A parquet match names field 'a' twice");
+        assertThatThrownBy(() -> read("{\"parquet\": {\"fields\": [1]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("a parquet field");
+    }
+
+    @Test
+    void aParquetRouteStartsWithAColumnSinceNoRowIsAList() {
+        assertThatThrownBy(() -> read("{\"parquet\": {\"select\": \"[*]\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("A parquet route starts with a column's name, since a row is never a list: [*]");
+        assertThatThrownBy(() -> read("{\"parquet\": {\"select\": \"[0].a\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("A parquet route starts with a column's name");
+        // Json's top-level value may be an array, so its route may start at an element
+        assertThat(read("{\"json\": {\"select\": \"[*]\"}}"))
+                .isEqualTo(new MatchExpression.Native.Json(Route.parse("[*]"), List.of()));
     }
 }

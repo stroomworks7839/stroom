@@ -177,6 +177,39 @@ class TestMatchCompiler {
     }
 
     @Test
+    void aParquetTemplateGetsItsFormatsReaderToldTheFieldsItReads() {
+        // Design 42 §9d, 2b: the fields are members of what the route reaches, each order's sku
+        // and qty here, so the reader decodes the orders column and those members of it
+        final List<MatchExpression.Native.Parquet> parquet = new ArrayList<>();
+        final List<List<String>> parquetFields = new ArrayList<>();
+        final FormatRegistry both = FormatRegistry.builder()
+                .register(MatchExpression.Native.Json.class, (match, named, image) -> {
+                    matches.add(match);
+                    return (data, from, to) -> new NoRecords();
+                })
+                .register(MatchExpression.Native.Parquet.class, (match, named, image) -> {
+                    parquet.add(match);
+                    parquetFields.add(named);
+                    return (data, from, to) -> new NoRecords();
+                })
+                .build();
+
+        Shapeshifter.compile(ProjectReader.read(project("{\"parquet\": {\"select\": \"orders[*]\"}}",
+                ", \"body\": [" + label("sku") + ", " + label("qty") + "]")), FunctionRegistry.EMPTY, both);
+
+        assertThat(parquet).containsExactly(new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of()));
+        assertThat(parquetFields).containsExactly(List.of("sku", "qty"));
+        assertThat(matches).isEmpty();
+    }
+
+    @Test
+    void aParquetTemplateWithOnlyJsonRegisteredIsRefusedByName() {
+        assertThatThrownBy(() -> compile(project("\"parquet\"", "")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'people' reads parquet, and no parquet reader is registered with this compile");
+    }
+
+    @Test
     void theNextTemplatesLabelsAreItsOwn() {
         // A native template's open table must not stay open for the template after it.
         assertThatThrownBy(() -> compile("""

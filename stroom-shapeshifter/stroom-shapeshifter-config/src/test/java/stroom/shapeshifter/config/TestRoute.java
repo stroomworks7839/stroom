@@ -128,7 +128,7 @@ class TestRoute {
     void anEmptyRouteIsRefusedForLeavingSelectOut(final String text) {
         assertThatThrownBy(() -> Route.parse(text))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("An empty route is no route: leave select out to read the top-level value");
+                .hasMessage("An empty route is no route: leave select out to read the value a route starts at");
     }
 
     @Test

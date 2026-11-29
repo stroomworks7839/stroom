@@ -556,6 +556,23 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.getByText(TextMatch.regex("A record match is handed values, never text")))
                             .toBeVisible();
                 })
+                // A parquet match, written by hand before the editor has its form (design 42 2b):
+                // shown for what it is, its route and fields on the chip, and not offered by the
+                // picker, which is 2f's to do
+                .story("AParquetMatchIsShownButNotOffered", ShapeshifterNativeStories::renderParquet)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    expectChip(play, "select orders[*] · fields sku");
+                    play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("parquet");
+                    openWorkbench(play);
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("parquet");
+                    play.expect(play.getByText(TextMatch.regex("edited in the Source tab"))).toBeVisible();
+                    play.click(play.getByLabelText(KIND));
+                    play.expect(screen.findByRole("option", "json")).toBeInTheDocument();
+                    play.expect(screen.queryByRole("option", "parquet")).toBeNull();
+                    play.keyboard("{Escape}");
+                })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))
                 .withPlay(play -> {
@@ -673,6 +690,20 @@ public final class ShapeshifterNativeStories {
     // A pane of the workbench by its name, whose button carries its summary
     private static Query pane(final Play play, final String name) {
         return play.getByRole("button", TextMatch.regex("^" + name + "( |$)"));
+    }
+
+    // The document with the line template's regex replaced by a parquet match
+    private static Widget renderParquet(final StoryContext context) {
+        final String project = PROJECT.replaceFirst("\\{\"regex\": \\{[^}]*\\}\\}",
+                "{\"parquet\": {\"select\": \"orders[*]\", \"fields\": [\"sku\"]}}");
+        final String doc = "{\n"
+                           + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
+                           + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(project) + "\n"
+                           + "}";
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
+                .build());
     }
 
     private static Widget render(final StoryContext context, final boolean readOnly) {

@@ -21,6 +21,8 @@ import stroom.shapeshifter.client.component.Parts;
 import stroom.shapeshifter.client.component.Regex;
 import stroom.shapeshifter.config.MatchExpression;
 
+import java.util.List;
+
 /// The kinds a template's match can be, as the match editor offers them (design 44 §1): one
 /// choice, not four places to configure. [#spelling()] is the chip's word; [#label()]
 /// is the picker's.
@@ -36,7 +38,14 @@ public enum MatchKind {
     ALL("all", "all", "everything handed to this template"),
     NAMED("named", "named", "invoked by name only"),
     JSON("json", "json", "records a JSON reader selects by a route, each record's fields its labels"),
-    RECORD("record", "record", "a map handed to it as a value, its members the labels");
+    RECORD("record", "record", "a map handed to it as a value, its members the labels"),
+    PARQUET("parquet", "parquet", "records a Parquet reader selects by a route within each row, each "
+                                  + "record's fields its labels");
+
+    /// The kinds the match editor's picker offers: every one but parquet, which is shown for what
+    /// it is but not yet chosen there, its form being design 42's step 2f.
+    public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,
+            JSON, RECORD);
 
     private final String spelling;
     private final String label;
@@ -83,6 +92,8 @@ public enum MatchKind {
             return JSON;
         } else if (match instanceof MatchExpression.Record) {
             return RECORD;
+        } else if (match instanceof MatchExpression.Native.Parquet) {
+            return PARQUET;
         }
         return NAMED;
     }

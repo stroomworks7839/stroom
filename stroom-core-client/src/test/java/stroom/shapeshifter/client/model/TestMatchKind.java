@@ -26,6 +26,7 @@ import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -106,5 +107,27 @@ class TestMatchKind {
                 .isEqualTo("select each top-level value · fields as read");
         assertThat(Templates.describe(new MatchExpression.Record(List.of("sku")))).isEqualTo("fields sku");
         assertThat(Templates.describe(new MatchExpression.Record(List.of()))).isEqualTo("fields as read");
+    }
+
+    @Test
+    void aParquetMatchIsItsOwnKindAndNeverNamed() {
+        // Design 42 2b's review: taken for named, it was said never to be dispatched to, and a
+        // named draft kept for it brought the parquet match back
+        final MatchExpression parquet = new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of("sku"));
+        assertThat(MatchKind.of(parquet)).isEqualTo(MatchKind.PARQUET);
+        assertThat(Templates.kind(parquet)).isEqualTo("parquet");
+        assertThat(Templates.describe(parquet)).isEqualTo("select orders[*] · fields sku");
+        assertThat(Templates.describe(new MatchExpression.Native.Parquet(null, List.of())))
+                .isEqualTo("select each row · fields as read");
+        assertThat(Templates.holdsPattern(parquet)).isFalse();
+        assertThat(MatchLine.spells(parquet)).as("the workbench's, not the line's").isFalse();
+    }
+
+    @Test
+    void thePickerOffersEveryKindButParquetUntilItsForm() {
+        assertThat(MatchKind.OFFERED).doesNotContain(MatchKind.PARQUET);
+        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(Arrays.stream(MatchKind.values())
+                .filter(kind -> kind != MatchKind.PARQUET)
+                .toArray(MatchKind[]::new));
     }
 }

@@ -222,6 +222,33 @@ public sealed interface MatchExpression {
                 return "json";
             }
         }
+
+        /// Parquet, each record a row, or a value the route reaches within each row (design 42
+        /// §9d, ruling PQ1): a struct column is reached as a JSON object's member is, and a list
+        /// column's elements as an array's, so the route's grammar is JSON's. A row is always a
+        /// struct, so a route starts with a column's name. The fields are members of the value
+        /// selected: with no route, they are the row's columns; with one, they are members of
+        /// what it reaches, and the column the reader decodes is the route's first step.
+        ///
+        /// @param select the route within each row, or [Route#ROOT] (or null) for each row itself
+        /// @param fields the fields declared, or empty to take them from the labels read
+        /// @throws ConfigException where the route starts with an element, which no row has
+        record Parquet(Route select, List<String> fields) implements Native {
+
+            public Parquet {
+                select = select == null ? Route.ROOT : select;
+                if (!select.isRoot() && !(select.steps().get(0) instanceof Route.Step.Member)) {
+                    throw new ConfigException("A parquet route starts with a column's name, since a row is "
+                                              + "never a list: " + select.text());
+                }
+                fields = checkedFields("parquet", fields);
+            }
+
+            @Override
+            public String format() {
+                return "parquet";
+            }
+        }
     }
 
     /// A record: a map a reader filled or a configuration built, dispatched to the template as a

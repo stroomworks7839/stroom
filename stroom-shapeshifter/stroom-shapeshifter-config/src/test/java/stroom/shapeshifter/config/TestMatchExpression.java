@@ -33,5 +33,8 @@ class TestMatchExpression {
         assertThatThrownBy(() -> new MatchExpression.Native.Json(null, Arrays.asList(null, "b")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("A json match's field names cannot be empty");
+        assertThatThrownBy(() -> new MatchExpression.Native.Parquet(null, Arrays.asList("a", null)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("A parquet match's field names cannot be empty");
     }
 }

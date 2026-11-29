@@ -478,6 +478,8 @@ public final class Templates {
                 return new MatchExpression.Native.Json(Route.ROOT, List.of());
             case RECORD:
                 return new MatchExpression.Record(List.of());
+            case PARQUET:
+                return new MatchExpression.Native.Parquet(Route.ROOT, List.of());
             default:
                 return new MatchExpression.Named();
         }
@@ -536,6 +538,9 @@ public final class Templates {
             // The path and fields are what tell one json template from another (design 42 §2).
             return "select " + (json.select().isRoot() ? "each top-level value" : json.select().text()) + " · "
                    + describeFields(json.fields());
+        } else if (match instanceof MatchExpression.Native.Parquet parquet) {
+            return "select " + (parquet.select().isRoot() ? "each row" : parquet.select().text()) + " · "
+                   + describeFields(parquet.fields());
         } else if (match instanceof MatchExpression.Record record) {
             return describeFields(record.fields());
         }

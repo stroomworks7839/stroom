@@ -915,7 +915,7 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. **Built 2026-11-29** (below) | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
-| 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
+| 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses. **Built 2026-11-29** (below) | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
 | 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
 | 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
 | 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4 | test resources, the ledger, the README | the corpus |
@@ -948,6 +948,24 @@ and a test pins that, so what the codecs cost (parquet-hadoop declares snappy-ja
 aircompressor, zstd-jni and commons-pool) is 2c's to decide with the files that need them. Bytes
 that are no Parquet file are refused with parquet-java's own words, before any row. The first
 build fetched the POMs once, as foreseen; the box builds offline again since.
+
+**2b as built, 2026-11-29.** `Native.Parquet(Route select, List<String> fields)` sits beside
+`Json`, written `"parquet"` bare or `{"parquet": {"select": ..., "fields": [...]}}`, and read
+through the route parser and field checks json's goes through, now one pair of helpers in
+`MatchJson` for both, so a field refusal names the format it is in. A row is always a struct, so
+a parquet route starts with a column's name: one starting at an element (`[*]`, `[0]`) is
+refused when the model is read, where json's, whose top-level value may be an array, is not.
+The empty route's refusal no longer speaks of a top-level value, which parquet has none of. The
+fields are members of the value selected: with no route, the row's columns; with one, members
+of what it reaches, the column 2c decodes being the route's first step.
+
+The engine needed nothing: it handles a native match by its format, so a parquet template's
+reader is asked of the registry with the fields the template reads, listed or named; a test pins
+that, and that a compile with no parquet reader refuses the template by name. The editor, found
+by review, would have taken a parquet match for a named one, said it was never dispatched to,
+and brought it back as the named kind's draft; it now has the kind `PARQUET`, shown on the chip
+as its route and fields and in the match editor with a note that it is edited in the Source tab,
+and not offered by the picker (`MatchKind.OFFERED`) until 2f gives it its form.
 
 **Rulings, 2026-11-29**: each as proposed.
 
