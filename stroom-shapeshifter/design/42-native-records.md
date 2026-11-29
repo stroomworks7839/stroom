@@ -1172,7 +1172,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 3a | **The model.** `MatchExpression.Native.Xml(Route select, List<String> fields)`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}`, through `MatchJson`'s helpers as json's and parquet's are; the route grammar as X3 rules it; `binary()` as X6 rules it. `EveryVariantTest`, and the editor's sealed switches told of it as 2b told them of parquet (shown, not offered). **Built 2026-11-29** (below) | config (GWT compiles it), engine, `MatchKind` | config and engine `check`, the GWT compile, client tests |
-| 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
+| 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. **Built 2026-11-29** (below) | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
 | 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. | `stroom-shapeshifter-pipeline` | a xml project through the parser and through `preview` |
 | 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. | test resources, the ledger, the README | the corpus |
 | 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. | the engine's benchmark, xmlbench | the full suite, read against the base |
@@ -1217,6 +1217,55 @@ A review of the branch after 3a found three things in this design's steps, fixed
 - **An xml match could be lost from the kind picker (3a).** The picker does not offer xml until
   3f, so another kind chosen there could never be chosen back; it is disabled while the match is
   a kind it does not offer.
+
+**3b as built, 2026-11-29.** `XmlFormat.register` is the package's one public class; `XmlReader`,
+`XmlRecords` and `CharOffsets` are package-private. A reading decodes the region as UTF-8 through
+a decoder that refuses what is not (X6, D38), passing over a byte order mark, and hands Woodstox
+the characters, so the declaration's encoding is never obeyed; Woodstox places what it reads in
+characters, which `CharOffsets` counts forward into bytes. Woodstox is configured as Stroom's SAX
+factory is hardened: no document type is read, and one is refused where it is found, before
+anything it declares is expanded or fetched; an undeclared entity is Woodstox's own refusal. The
+documents of a region are read in turn (X4); a region with no element, or nothing after its last
+document but comments and whitespace, has no records, where a document cut short is unreadable.
+Depth is bounded at JSON's 500. 26 tests, against the `Records` contract case by case.
+
+Group 0 is always the record's own bytes, a slice of the array the reader was opened on (X5), so
+it costs nothing and the demand of 1b is not asked; what a body hands on from it is placed in the
+input. A record the route reaches at an attribute or `#text` is that text, placed at its element.
+
+Decisions the step made, not the plan:
+
+- **A name step over a repeated element goes into each of them.** X3 reads JSON's walk over X2's
+  value, under which `e.v` with two `e` children reaches the list, which has no member `v`, and
+  so nothing. The reading is a stream, and which of an element's children repeat is known only at
+  its end, so a step goes into each child of its name, an index after it picks one by its place
+  among them, and `[*]` after it is each, as X3 has it. Where a name is not repeated, which is
+  where X3 and this differ in nothing, the two are one.
+- **`[0]` over one element is that element, as `[*]` is**, and any other index nothing: one value
+  is a list of one to every step over a list, not to `[*]` alone.
+- **A byte that is no UTF-8 is found before Woodstox reads**, and Woodstox given the bytes before
+  it: the JDK's decoder refuses a whole chunk of about 8 KB at once, so read through it, the
+  records before the fault in its chunk were lost (458 of 500 came out) and the fault placed past
+  where it lies (3b's review). The check decodes into a buffer it reuses, holding nothing.
+- **Where an input ends is the end of the documents only between them**: in a prolog or epilog,
+  with nothing after the last markup but whitespace. Cut short in a start tag, a declaration, a
+  comment or an instruction, before its root element was whole, a document was taken for the end
+  of them and vanished (3b's review); it is unreadable, placed at the content's end, where
+  Woodstox placed it at the last character it read.
+- **Layout is XML's whitespace**, a space, tab, carriage return or line feed: Java's counts other
+  Unicode spaces, which in XML are text (3b's review). The line and character a problem names are
+  counted from the byte it is placed at, since Woodstox counts a column from 0 where its input ran
+  out and from 1 elsewhere.
+- **`#text` is X2's member**, so an element with neither children nor attributes, which is its
+  text, has none: `EventID.#text` reaches nothing, and `EventID` is the text.
+- **Woodstox is now the JVM's default StAX implementation in Stroom, accepted**, its jar
+  registering itself for `XMLInputFactory`, `XMLOutputFactory` and `XMLEventFactory`. The reader
+  makes its factory directly and asks for no default, and no Stroom code asks for one, but two
+  libraries Stroom ships do, and so parse with Woodstox where they parsed with the JDK's own: the
+  AWS SDK, reading S3's and STS's XML responses, and POI, through its `XMLHelper`, in the Excel
+  export. Woodstox is a mature StAX parser, the one Jackson's XML module and CXF ship with; S3
+  and the Excel export are worth a look in a full Stroom run. Keeping the JDK's as the default
+  would name its internal classes, which a Java release may move.
 
 ## 10. Possible future work
 
