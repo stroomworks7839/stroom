@@ -268,6 +268,9 @@ public class MatchEditorController extends Controller {
                 return "Everything handed to this template is the match, as group 0. Not valid at the root.";
             case NAMED:
                 return "Invoked by name only, with a call; never a candidate for apply-templates.";
+            case XML:
+                return "The root elements of XML documents, read in turn, or what a route reaches within "
+                       + "each. Its route and fields are edited in the Source tab for now.";
             default:
                 return "";
         }

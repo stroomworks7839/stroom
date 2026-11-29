@@ -77,6 +77,10 @@ public final class ShapeshifterNativeStories {
     private static final String PARQUET_PROJECT = PROJECT.replaceFirst("\\{\"regex\": \\{[^}]*\\}\\}",
             "{\"parquet\": {\"select\": \"orders[*]\", \"fields\": [\"sku\"]}}");
 
+    // The project with the line template's regex replaced by an xml match
+    private static final String XML_PROJECT = PROJECT.replaceFirst("\\{\"regex\": \\{[^}]*\\}\\}",
+            "{\"xml\": {\"select\": \"EventData.Data[*]\", \"fields\": [\"@Name\"]}}");
+
     private static final String DOC = "{\n"
                                       + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                                       + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
@@ -653,6 +657,23 @@ public final class ShapeshifterNativeStories {
                                                                + "is text")))
                             .toBeVisible();
                 })
+                // An xml match, written by hand before the editor has its form (design 42 3a):
+                // shown for what it is, its route and fields on the chip, not offered by the
+                // picker, which is 3f's to do, and not taken for another kind
+                .story("AnXmlMatchIsShownButNotOffered", context -> renderProject(context, XML_PROJECT))
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    expectChip(play, "select EventData.Data[*] · fields @Name");
+                    play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("xml");
+                    openWorkbench(play);
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("xml");
+                    play.expect(play.getByText(TextMatch.regex("edited in the Source tab"))).toBeVisible();
+                    play.click(play.getByLabelText(KIND));
+                    play.expect(screen.findByRole("option", "parquet")).toBeInTheDocument();
+                    play.expect(screen.queryByRole("option", "xml")).toBeNull();
+                    play.keyboard("{Escape}");
+                })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))
                 .withPlay(play -> {
@@ -779,10 +800,15 @@ public final class ShapeshifterNativeStories {
 
     // The document with the line template's regex replaced by a parquet match
     private static Widget renderParquet(final StoryContext context) {
+        return renderProject(context, PARQUET_PROJECT);
+    }
+
+    // The document holding this project, editable
+    private static Widget renderProject(final StoryContext context, final String project) {
         final String doc = "{\n"
                            + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                            + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
-                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(PARQUET_PROJECT) + "\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(project) + "\n"
                            + "}";
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))

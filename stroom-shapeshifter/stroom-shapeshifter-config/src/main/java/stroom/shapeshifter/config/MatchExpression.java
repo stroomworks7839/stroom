@@ -183,7 +183,7 @@ public sealed interface MatchExpression {
         boolean binary();
 
         /// The route to the records, from where the format starts: each top-level value of JSON,
-        /// each row of Parquet.
+        /// each row of Parquet, each document's root element of XML.
         ///
         /// @return the route, [Route#ROOT] for the records the format starts with
         Route select();
@@ -205,16 +205,31 @@ public sealed interface MatchExpression {
             // Checked before the copy, which would refuse a null with no word of which match.
             for (final String field : fields) {
                 if (field == null || field.isEmpty()) {
-                    throw new ConfigException("A " + kind + " match's field names cannot be empty");
+                    throw new ConfigException(capitalised(article(kind)) + " match's field names cannot be empty");
                 }
             }
             final List<String> checked = List.copyOf(fields);
             for (int i = 0; i < checked.size(); i++) {
                 if (checked.indexOf(checked.get(i)) != i) {
-                    throw new ConfigException("A " + kind + " match names field '" + checked.get(i) + "' twice");
+                    throw new ConfigException(capitalised(article(kind)) + " match names field '" + checked.get(i)
+                                              + "' twice");
                 }
             }
             return checked;
+        }
+
+        /// A kind's name with its article, as a message says it: "an xml", since its name is said
+        /// as its letters, and "a json", "a parquet", "a record".
+        ///
+        /// @param kind the kind's name, as a configuration spells it
+        /// @return the name after "a" or "an"
+        static String article(final String kind) {
+            return ("xml".equals(kind) ? "an " : "a ") + kind;
+        }
+
+        // The phrase starting a sentence
+        private static String capitalised(final String phrase) {
+            return Character.toUpperCase(phrase.charAt(0)) + phrase.substring(1);
         }
 
         /// JSON, each record a value the route reaches (design 42 §2, ruling 8: a route, never a
@@ -271,6 +286,54 @@ public sealed interface MatchExpression {
             public boolean binary() {
                 // Read from its footer, at the file's end (design 42 §9d step 2d)
                 return true;
+            }
+        }
+
+        /// XML, each record a value the route reaches within each document's root element, the
+        /// documents read in turn (design 42 §9e, rulings X2–X4). An element is a map: its
+        /// attributes members named `@` and their name, its child elements members by their name,
+        /// a list where the name repeats; so the route's grammar is JSON's, and `[*]` over a value
+        /// that is no list is that one value. A name is an element's or attribute's local name
+        /// (X7): one with a prefix is refused, in a field or a route, so that a later ruling can
+        /// give it a meaning.
+        ///
+        /// @param select the route within each root element, or [Route#ROOT] (or null) for each
+        ///               root element itself
+        /// @param fields the fields declared, or empty to take them from the labels read
+        /// @throws ConfigException where a field or a step of the route names a prefixed name
+        record Xml(Route select, List<String> fields) implements Native {
+
+            public Xml {
+                select = select == null ? Route.ROOT : select;
+                for (final Route.Step step : select.steps()) {
+                    if (step instanceof final Route.Step.Member member) {
+                        unprefixed(member.name(), "route " + select.text());
+                    }
+                }
+                fields = checkedFields("xml", fields);
+                for (final String field : fields) {
+                    unprefixed(field, "fields");
+                }
+            }
+
+            @Override
+            public String format() {
+                return "xml";
+            }
+
+            @Override
+            public boolean binary() {
+                // Text, decoded by the feed's encoding as every text format is (X6)
+                return false;
+            }
+
+            // A local name, which has no ':' (X7)
+            private static void unprefixed(final String name, final String where) {
+                if (name.indexOf(':') >= 0) {
+                    throw new ConfigException("An xml match names elements and attributes by their local name, "
+                                              + "without a prefix, so '" + name + "' in its " + where
+                                              + " names nothing: write it without the prefix");
+                }
             }
         }
     }

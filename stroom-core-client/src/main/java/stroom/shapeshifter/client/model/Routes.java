@@ -37,6 +37,9 @@ public final class Routes {
     /// The first crumb of a parquet route: where each one starts (ruling PQ1).
     public static final String ROWS = "each row";
 
+    /// The first crumb of an xml route: where each one starts (ruling X3).
+    public static final String ROOTS = "each root element";
+
     // The crumb of a [*] step
     private static final String EVERY = "every element";
     // The start of the crumb of an [n] step
@@ -59,20 +62,25 @@ public final class Routes {
 
     /// A reader's match, made by the model's own constructor, which says which routes it takes.
     ///
-    /// @param kind   [MatchKind#JSON] or [MatchKind#PARQUET].
+    /// @param kind   [MatchKind#JSON], [MatchKind#PARQUET] or [MatchKind#XML].
     /// @param select The route.
     /// @param fields The fields it lists.
     /// @return The match.
     /// @throws ConfigException where the format takes no such route, saying why.
     public static MatchExpression.Native match(final MatchKind kind, final Route select, final List<String> fields) {
-        return kind == MatchKind.PARQUET
-                ? new MatchExpression.Native.Parquet(select, fields)
-                : new MatchExpression.Native.Json(select, fields);
+        switch (kind) {
+            case PARQUET:
+                return new MatchExpression.Native.Parquet(select, fields);
+            case XML:
+                return new MatchExpression.Native.Xml(select, fields);
+            default:
+                return new MatchExpression.Native.Json(select, fields);
+        }
     }
 
     /// Why a form's text is no route for a kind, for the box to say under it.
     ///
-    /// @param kind [MatchKind#JSON] or [MatchKind#PARQUET].
+    /// @param kind [MatchKind#JSON], [MatchKind#PARQUET] or [MatchKind#XML].
     /// @param text The text as typed.
     /// @return The parser's reason, or the match's, or null where the text is a route the kind
     ///         takes.
@@ -87,12 +95,17 @@ public final class Routes {
 
     /// Where a kind's routes start, as the box's placeholder and the first crumb say it.
     ///
-    /// @param kind [MatchKind#JSON] or [MatchKind#PARQUET].
-    /// @return [#ROWS] for parquet, [#START] for json.
+    /// @param kind [MatchKind#JSON], [MatchKind#PARQUET] or [MatchKind#XML].
+    /// @return [#ROWS] for parquet, [#ROOTS] for xml, [#START] for json.
     public static String start(final MatchKind kind) {
-        return kind == MatchKind.PARQUET
-                ? ROWS
-                : START;
+        switch (kind) {
+            case PARQUET:
+                return ROWS;
+            case XML:
+                return ROOTS;
+            default:
+                return START;
+        }
     }
 
     /// The text a form shows for a route: what [Route#text()] writes, and empty for the root.
@@ -108,7 +121,8 @@ public final class Routes {
     /// The route as a breadcrumb: where it starts, then a crumb per step. A member's crumb is its
     /// name, quoted where it would read as a step's or the start's.
     ///
-    /// @param kind  [MatchKind#JSON] or [MatchKind#PARQUET], which says where it starts.
+    /// @param kind  [MatchKind#JSON], [MatchKind#PARQUET] or [MatchKind#XML], which says where it
+    ///              starts.
     /// @param route The route.
     /// @return The crumbs, in order, the first always the kind's [#start].
     public static List<String> crumbs(final MatchKind kind, final Route route) {

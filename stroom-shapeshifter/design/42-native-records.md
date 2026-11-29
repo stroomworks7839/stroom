@@ -1150,6 +1150,61 @@ The review found three things, all fixed:
 | PQ4 | Where do the Parquet fixtures run? | **In the pipeline module's tests**, beside `TestShapeshifterFormats`, which already has Hadoop on its classpath through `stroom-pipeline`. P5 put JSON's in the engine's corpus through a test dependency; doing that here would put Hadoop on the engine's test classpath, which ruling 3's own module exists to keep it off. `parquet_cities` stays in the corpus directory and the engine's ledger marks it as run elsewhere. |
 | PQ5 | How much of the editor does this phase owe? | **The kind and its form (2f), and no trial**: a sample is text pasted or read from a stream as text, and Parquet is a file with its footer at the end, so a trial would need a sample read as bytes from a stream, which is a sample page change of its own. Run on a stream's whole file shows the output. |
 
+## 9e. Phase 3, in steps — proposed and ruled 2026-11-29
+
+XML (§7 item 3), the correctness phase: what a regex configuration reads wrong and a parser reads
+right. One commit a step. Unlike Parquet, XML is text, so a sample can be tried and the editor
+owes a trial; and unlike Parquet, Stroom reads a great deal of it today, so the phase has a
+speed reading as phase 1 did.
+
+**The library is ruled (X1): Woodstox**, as §7 named it. It is not on Stroom's runtime classpath
+today: the catalogue has 7.1.0 for the xmlbench module's tests alone, so shipping it adds
+`woodstox-core` (1.6 MB) and `stax2-api` (0.2 MB). The JDK's own StAX parser costs nothing, but
+it reads one document and stops, and two of the corpus' inputs are many: `xml_to_json`'s is a
+document a line, as a JSON input is a value a line (P2). Woodstox reads a run of documents or
+fragments as one input (`P_INPUT_PARSING_MODE`), and its `stax2` location gives the byte
+offsets a record's place and group 0 need.
+
+Whichever parser, it is configured as Stroom's hardened SAX factory is: no DTD, no external
+entities, no entity expansion past the predefined five, so a document that declares one is
+`UNREADABLE` with the parser's reason (P3's rule), never fetched or expanded.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 3a | **The model.** `MatchExpression.Native.Xml(Route select, List<String> fields)`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}`, through `MatchJson`'s helpers as json's and parquet's are; the route grammar as X3 rules it; `binary()` as X6 rules it. `EveryVariantTest`, and the editor's sealed switches told of it as 2b told them of parquet (shown, not offered). **Built 2026-11-29** (below) | config (GWT compiles it), engine, `MatchKind` | config and engine `check`, the GWT compile, client tests |
+| 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
+| 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. | `stroom-shapeshifter-pipeline` | a xml project through the parser and through `preview` |
+| 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. | test resources, the ledger, the README | the corpus |
+| 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. | the engine's benchmark, xmlbench | the full suite, read against the base |
+| 3f | **The editor.** The xml kind offered in the match editor and on the match line, in `ReaderMatch`'s form (2f's shape: a route and fields); and, unlike parquet, **tried on a sample**, as json is, the sample being text. | `MatchKind`, `Routes`, `MatchLine`, `SampleTrial`, `SampleController` | client tests; stories, under the leak check |
+
+**Rulings, 2026-11-29**: each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| X1 | Which parser? | **Woodstox**, as §7 named it, shipped from the formats module: the run of documents (X4) and the byte offsets are what the reader needs, and 1.8 MB is the price. The JDK's StAX would need the documents found by hand first, which is a parser of its own. |
+| X2 | How does an element become a value? | **A map**: each attribute a member `@name`, its text; each child element a member by its name, a list when the name repeats among its siblings and the one value when it does not; an element with no children and no attributes its text, an empty one `""`; the text of an element that has children as well a member `#text`, its runs joined. This is the shape every XML-to-JSON mapping arrives at, and its known cost is that one `<item>` and two are differently shaped: X3's step meets that. |
+| X3 | What does a route mean in XML? | **JSON's grammar, read over X2's value**, starting at each document's root element: `Event[*]` is each `Event` child of the root. **One rule more**: `[*]` over a value that is not a list is that one value, so `Event[*]` reaches one `Event` or many alike, which is the case X2's shape makes common. A step may name an attribute (`@Name`). Nothing like XPath's predicates or descendants (ruling 8): a decision about a value is a guard's. |
+| X4 | What is an input? | **The documents in turn, as JSON's top-level values are (P2)**: a root element, then another, each with or without its own declaration, whitespace between them nothing. `xml_to_json`'s input is one a line. |
+| X5 | What is group 0? | **The record's bytes as they stand in the input** (ruling 2: XML is byte-framed, so it keeps its slice), not a serialisation. The cost is that a slice of an element inside a default namespace does not declare it; a body that hands group 0 to another reader gets the text the feed held, which is what Stroom's own XML steps would see. |
+| X6 | Bytes or text? | **Text, as JSON is**: the feed's encoding decodes it, as every text format's is, and the declaration's `encoding` is not obeyed; a declaration that names another encoding than the one the text was decoded by is not an error. The alternative, obeying the declaration, would make XML the one text format whose encoding a feed cannot set. |
+| X7 | What is a name? | **The local name; a prefix and the namespace are not part of it.** `win_sec_xml`'s events are in Microsoft's default namespace and no configuration in the corpus distinguishes two namespaces. A field `ns:name` is refused when the model is read, so that a later ruling can give it a meaning. |
+
+**3a as built, 2026-11-29.** `Native.Xml(Route select, List<String> fields)` sits beside `Json`
+and `Parquet`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}` through
+`MatchJson`'s shared helpers. The route grammar needed nothing: `@Name` and `#text` are plain
+names already, so an attribute is reached as `System.Provider.@Name`, and a route may start at
+`[*]`, since X3 makes `[*]` over one element that element. **A prefix is refused (X7)** in a
+field and in any step of the route, with the local name to write instead. `binary()` is false
+(X6). The messages that name a kind now say "an xml match", through `Native.article`, which
+"a json", "a parquet" and "a record" go through too.
+
+The engine needed nothing, as for parquet: a compile with no xml reader refuses the template by
+name, which a test pins. The editor has the kind `XML`, its chip the route and fields (an empty
+route "each root element", from `Routes.ROOTS`, so the chip and crumbs agree), a note in the match
+editor that it is edited in the Source tab for now, and not offered by the picker or the line
+until 3f. The sample page says an xml match has nothing to try until then. A story shows it.
+
 ## 10. Possible future work
 
 None of it is planned, and nothing in phases 0–5 waits for it. Each has a reading that would bring

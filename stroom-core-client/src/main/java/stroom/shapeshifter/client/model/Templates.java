@@ -480,6 +480,8 @@ public final class Templates {
                 return new MatchExpression.Record(List.of());
             case PARQUET:
                 return new MatchExpression.Native.Parquet(Route.ROOT, List.of());
+            case XML:
+                return new MatchExpression.Native.Xml(Route.ROOT, List.of());
             default:
                 return new MatchExpression.Named();
         }
@@ -535,7 +537,7 @@ public final class Templates {
             // question the chip is there to answer.
             return "split on " + quote(ControlEscapes.escape(delimiter.delimiter()));
         } else if (match instanceof MatchExpression.Native reader) {
-            // The route and fields are what tell one json or parquet template from another (design
+            // The route and fields are what tell one reader's template from another (design
             // 42 §2); an empty route is where the kind's records start.
             return "select " + (reader.select().isRoot()
                     ? Routes.start(MatchKind.of(match))

@@ -210,6 +210,14 @@ class TestMatchCompiler {
     }
 
     @Test
+    void anXmlTemplateWithOnlyJsonRegisteredIsRefusedByName() {
+        // Design 42 §9e, 3a: modelled before its reader, which 3b brings
+        assertThatThrownBy(() -> compile(project("\"xml\"", "")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'people' reads xml, and no xml reader is registered with this compile");
+    }
+
+    @Test
     void theNextTemplatesLabelsAreItsOwn() {
         // A native template's open table must not stay open for the template after it.
         assertThatThrownBy(() -> compile("""

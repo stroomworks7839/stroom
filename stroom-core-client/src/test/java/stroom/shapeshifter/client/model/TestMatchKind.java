@@ -26,6 +26,7 @@ import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -113,7 +114,8 @@ class TestMatchKind {
         // Design 42 2f's review: the chip wrote each kind's start out itself, beside the crumbs'
         for (final MatchExpression.Native reader : List.<MatchExpression.Native>of(
                 new MatchExpression.Native.Json(null, List.of()),
-                new MatchExpression.Native.Parquet(null, List.of()))) {
+                new MatchExpression.Native.Parquet(null, List.of()),
+                new MatchExpression.Native.Xml(null, List.of()))) {
             final MatchKind kind = MatchKind.of(reader);
             assertThat(Templates.describe(reader)).as(kind.name())
                     .isEqualTo("select " + Routes.crumbs(kind, reader.select()).get(0) + " · fields as read");
@@ -135,8 +137,26 @@ class TestMatchKind {
     }
 
     @Test
+    void anXmlMatchIsItsOwnKindShownAndNotYetOffered() {
+        // Design 42 3a: modelled before its form (3f), so shown for what it is, never taken for
+        // another kind, and kept out of the picker and off the line
+        final MatchExpression xml = new MatchExpression.Native.Xml(Route.parse("EventData.Data[*]"),
+                List.of("@Name"));
+        assertThat(MatchKind.of(xml)).isEqualTo(MatchKind.XML);
+        assertThat(Templates.kind(xml)).isEqualTo("xml");
+        assertThat(Templates.describe(xml)).isEqualTo("select EventData.Data[*] · fields @Name");
+        assertThat(Templates.describe(new MatchExpression.Native.Xml(null, List.of())))
+                .isEqualTo("select each root element · fields as read");
+        assertThat(Templates.holdsPattern(xml)).isFalse();
+        assertThat(MatchKind.OFFERED).doesNotContain(MatchKind.XML);
+        assertThat(MatchLine.spells(xml)).isFalse();
+    }
+
+    @Test
     void thePickerOffersEveryKindTheReadersTogether() {
-        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
+        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(Arrays.stream(MatchKind.values())
+                .filter(kind -> kind != MatchKind.XML)
+                .toArray(MatchKind[]::new));
         assertThat(MatchKind.OFFERED.subList(MatchKind.OFFERED.indexOf(MatchKind.JSON),
                 MatchKind.OFFERED.indexOf(MatchKind.JSON) + 3))
                 .containsExactly(MatchKind.JSON, MatchKind.PARQUET, MatchKind.RECORD);

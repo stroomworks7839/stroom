@@ -153,4 +153,63 @@ class TestMatchJson {
         assertThat(read("{\"json\": {\"select\": \"[*]\"}}"))
                 .isEqualTo(new MatchExpression.Native.Json(Route.parse("[*]"), List.of()));
     }
+
+    @Test
+    void anXmlMatchIsARouteWithinEachRootElementAndItsFields() {
+        // Design 42 §9e, X3: JSON's grammar and form, under its own name; an attribute is a
+        // member named with '@', which the plain form spells
+        assertThat(read("\"xml\"")).isEqualTo(new MatchExpression.Native.Xml(Route.ROOT, List.of()));
+        assertThat(write(new MatchExpression.Native.Xml(null, List.of()))).isEqualTo("\"xml\"");
+        final MatchExpression match =
+                read("{\"xml\": {\"select\": \"EventData.Data[*]\", \"fields\": [\"@Name\", \"#text\"]}}");
+        assertThat(match).isEqualTo(new MatchExpression.Native.Xml(Route.parse("EventData.Data[*]"),
+                List.of("@Name", "#text")));
+        assertThat(read(write(match))).isEqualTo(match);
+        assertThat(write(new MatchExpression.Native.Xml(Route.ROOT, List.of("EventID"))))
+                .isEqualTo("{\"xml\":{\"fields\":[\"EventID\"]}}");
+        assertThat(read("{\"xml\": {\"select\": \"System.Provider.@Name\"}}"))
+                .isEqualTo(new MatchExpression.Native.Xml(Route.parse("System.Provider.@Name"), List.of()));
+        // An element's children may be one or many, so a route may start at an element too
+        assertThat(read("{\"xml\": {\"select\": \"[*]\"}}"))
+                .isEqualTo(new MatchExpression.Native.Xml(Route.parse("[*]"), List.of()));
+        // Not a json match that happens to say the same
+        assertThat(match).isNotEqualTo(new MatchExpression.Native.Json(Route.parse("EventData.Data[*]"),
+                List.of("@Name", "#text")));
+    }
+
+    @Test
+    void anXmlMatchRefusesWhatJsonsRefusesInItsOwnName() {
+        assertThatThrownBy(() -> read("{\"xml\": {\"elements\": [\"a\"]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'elements' in xml");
+        assertThatThrownBy(() -> read("{\"xml\": {\"select\": \"$.Event\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Route '$.Event' cannot be read at character 1 of the route");
+        assertThatThrownBy(() -> read("{\"xml\": {\"fields\": [\"a\", \"a\"]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("An xml match names field 'a' twice");
+        assertThatThrownBy(() -> read("{\"xml\": {\"fields\": [1]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("an xml field");
+    }
+
+    @Test
+    void anXmlNameWithAPrefixIsRefusedForALaterRuling() {
+        // X7: a name is its local name; a prefix is kept free to mean something later
+        assertThatThrownBy(() -> read("{\"xml\": {\"fields\": [\"EventID\", \"ev:Level\"]}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("An xml match names elements and attributes by their local name, without a prefix, "
+                            + "so 'ev:Level' in its fields names nothing: write it without the prefix");
+        assertThatThrownBy(() -> read("{\"xml\": {\"select\": \"System.ev:Provider\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("An xml match names elements and attributes by their local name, without a prefix, "
+                            + "so 'ev:Provider' in its route System.ev:Provider names nothing: write it without "
+                            + "the prefix");
+        assertThatThrownBy(() -> read("{\"xml\": {\"select\": \"[\\\"xsi:type\\\"]\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("'xsi:type'");
+        // A json member may hold a ':', since JSON has no prefixes
+        assertThat(read("{\"json\": {\"fields\": [\"ev:Level\"]}}"))
+                .isEqualTo(new MatchExpression.Native.Json(Route.ROOT, List.of("ev:Level")));
+    }
 }

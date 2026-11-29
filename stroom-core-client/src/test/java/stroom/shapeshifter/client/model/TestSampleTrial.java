@@ -121,5 +121,8 @@ class TestSampleTrial {
                 .isEqualTo("A record match is handed values, never text: there is nothing in a sample to try it on.");
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.SOURCE)))
                 .isEqualTo("A source match has no pattern to try against a sample.");
+        // Said as its letters, until its trial (design 42 3f)
+        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.XML)))
+                .isEqualTo("An xml match has no pattern to try against a sample.");
     }
 }

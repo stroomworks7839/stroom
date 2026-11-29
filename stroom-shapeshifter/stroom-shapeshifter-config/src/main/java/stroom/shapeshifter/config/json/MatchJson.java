@@ -85,6 +85,7 @@ final class MatchJson {
             }
             case "json" -> readRouted(body, "json", MatchExpression.Native.Json::new);
             case "parquet" -> readRouted(body, "parquet", MatchExpression.Native.Parquet::new);
+            case "xml" -> readRouted(body, "xml", MatchExpression.Native.Xml::new);
             case "record" -> {
                 JsonFields.checkFields(body, "record", "fields");
                 yield new MatchExpression.Record(JsonFields.list(body.get("fields"), "fields",
@@ -122,6 +123,8 @@ final class MatchJson {
             return writeRouted("json", json.select(), json.fields());
         } else if (match instanceof MatchExpression.Native.Parquet parquet) {
             return writeRouted("parquet", parquet.select(), parquet.fields());
+        } else if (match instanceof MatchExpression.Native.Xml xml) {
+            return writeRouted("xml", xml.select(), xml.fields());
         } else if (match instanceof MatchExpression.Record record) {
             return record.fields().isEmpty()
                     ? new JsonString("record")
@@ -133,13 +136,13 @@ final class MatchJson {
 
     }
 
-    // A format whose records a route reaches, json's and parquet's alike: its route, read and
+    // A format whose records a route reaches, json's, parquet's and xml's alike: its route, read and
     // checked here, and its fields
     private static MatchExpression readRouted(final JsonValue body, final String format,
                                               final BiFunction<Route, List<String>, MatchExpression> make) {
         JsonFields.checkFields(body, format, "select", "fields");
         final String select = JsonFields.optionalText(body, "select");
-        final String what = "a " + format + " field";
+        final String what = MatchExpression.Native.article(format) + " field";
         return make.apply(select == null ? Route.ROOT : Route.parse(select),
                 JsonFields.list(body.get("fields"), "fields", field -> JsonFields.text(field, what)));
     }

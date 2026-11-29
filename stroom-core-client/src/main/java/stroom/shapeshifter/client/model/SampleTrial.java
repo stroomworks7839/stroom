@@ -44,7 +44,9 @@ public final class SampleTrial {
             return "A parquet match reads a Parquet file, and a sample is text: there is nothing in a sample to "
                    + "try it on. Run it over a stream's record instead.";
         }
-        return "A " + Templates.kind(match) + " match has no pattern to try against a sample.";
+        final String said = MatchExpression.Native.article(Templates.kind(match));
+        return Character.toUpperCase(said.charAt(0)) + said.substring(1)
+               + " match has no pattern to try against a sample.";
     }
 
     /// How many matches the trial found: every top-level frame, placed or not.

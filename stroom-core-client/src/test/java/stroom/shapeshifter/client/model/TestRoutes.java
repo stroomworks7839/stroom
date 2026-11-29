@@ -79,6 +79,20 @@ class TestRoutes {
     }
 
     @Test
+    void anXmlRouteStartsAtEachRootElementAndRefusesAPrefix() {
+        // X3: JSON's grammar from each root element, an attribute a member named with '@'; X7: a
+        // prefixed name is the model's to refuse, and its reason is the box's
+        assertThat(Routes.start(MatchKind.XML)).isEqualTo(Routes.ROOTS);
+        assertThat(Routes.crumbs(MatchKind.XML, Routes.read("System.Provider.@Name")))
+                .containsExactly(Routes.ROOTS, "System", "Provider", "@Name");
+        assertThat(Routes.refusal(MatchKind.XML, "[*]")).isNull();
+        assertThat(Routes.refusal(MatchKind.XML, "System.ev:Provider"))
+                .startsWith("An xml match names elements and attributes by their local name");
+        assertThat(Routes.match(MatchKind.XML, Routes.read("Event[*]"), List.of("@Name")))
+                .isEqualTo(new MatchExpression.Native.Xml(Route.parse("Event[*]"), List.of("@Name")));
+    }
+
+    @Test
     void theCrumbsStartAtEachTopLevelValueAndNameEveryStep() {
         assertThat(Routes.crumbs(MatchKind.JSON, Route.ROOT)).containsExactly(Routes.START);
         assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("people[*].orders[2]")))
