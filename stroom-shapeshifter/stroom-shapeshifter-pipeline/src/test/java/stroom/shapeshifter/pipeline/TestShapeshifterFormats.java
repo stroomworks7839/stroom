@@ -50,8 +50,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /// The native formats registered wherever a configuration compiles (design 42 §9b step 1d, §9d
-/// step 2d): a json or parquet template runs in a pipeline's parser, and validates and previews in
-/// the editor.
+/// step 2d, §9e step 3c): a json, parquet or xml template runs in a pipeline's parser, and
+/// validates and previews in the editor.
 class TestShapeshifterFormats {
 
     /// A document of people, each a `<person>` with its name and its age.
@@ -130,6 +130,29 @@ class TestShapeshifterFormats {
                                          {"capture": {"label": "population"}}]}}]}}]}
              ]}
             """;
+
+    /// Events, each an `<event>` with its id, its code and its user (design 42 §9e step 3c).
+    private static final String EVENTS = """
+            {"name": "events", "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
+               "body": [{"element": {"name": "events", "body": [
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "events"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
+               "match": {"xml": {"select": "Event[*]"}},
+               "body": [{"element": {"name": "event", "body": [
+                 {"value-of": {"parts": [{"capture": {"label": "@id"}}, {"text": " "},
+                                         {"capture": {"label": "EventID"}}, {"text": " by "},
+                                         {"capture": {"label": "User"}}]}}]}}]}
+             ]}
+            """;
+
+    private static final String EVENTS_INPUT = "<Events xmlns=\"urn:events\">\n"
+                                               + "<Event id=\"1\"><EventID>4624</EventID><User>bob</User></Event>\n"
+                                               + "<Other/>\n"
+                                               + "<Event id=\"2\"><EventID>4625</EventID><User>&amp;ann</User>"
+                                               + "</Event>\n</Events>\n";
 
     /// The engine's fixture projects, wherever the tests are run from.
     private static final Path PROJECTS = Path.of(System.getProperty("stroom.shapeshifter.fixtures"), "projects");
@@ -283,6 +306,49 @@ class TestShapeshifterFormats {
         parser.parse(input);
 
         assertThat(receiver.getIndicatorsMap()).isEmpty();
+    }
+
+    /// A parser from a factory made the ordinary way reads the xml template's records.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void anXmlTemplateRunsInAPipelinesParser() throws Exception {
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(EVENTS)).getParser();
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+
+        parser.parse(new InputSource(new ByteArrayInputStream(EVENTS_INPUT.getBytes(StandardCharsets.UTF_8))));
+
+        assertThat(String.join("", recorder.events()))
+                .isEqualTo("startDocument" + "startElement {}events []"
+                           + "startElement {}event []characters \"1 4624 by bob\"endElement {}event"
+                           + "startElement {}event []characters \"2 4625 by &ann\"endElement {}event"
+                           + "endElement {}events" + "endDocument");
+        assertThat(receiver.getIndicatorsMap()).isEmpty();
+    }
+
+    /// The editor's validate compiles an xml template, with nothing to say about it, and its Run
+    /// reads the sample's records, each a frame placed where it lies, since its group 0 is its own
+    /// bytes (X5).
+    @Test
+    void anXmlTemplateValidatesAndRunsInTheEditor() {
+        final ShapeshifterValidation validation = resource.validate(EVENTS);
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(EVENTS, EVENTS_INPUT));
+
+        assertThat(validation.isValid()).as(validation.getMessages().toString()).isTrue();
+        assertThat(validation.getMessages()).isEmpty();
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getMessages()).isEmpty();
+        assertThat(trace.getOutput()).contains("<event>1 4624 by bob</event>")
+                .contains("<event>2 4625 by &amp;ann</event>");
+        final String first = "<Event id=\"1\"><EventID>4624</EventID><User>bob</User></Event>";
+        final String second = "<Event id=\"2\"><EventID>4625</EventID><User>&amp;ann</User></Event>";
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getTemplateName,
+                        ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
+                .containsExactly(tuple("event", (long) EVENTS_INPUT.indexOf(first), first.length()),
+                        tuple("event", (long) EVENTS_INPUT.indexOf(second), second.length()));
     }
 
     /// A Parquet stream a reader element has decoded as text is no longer its bytes, and the

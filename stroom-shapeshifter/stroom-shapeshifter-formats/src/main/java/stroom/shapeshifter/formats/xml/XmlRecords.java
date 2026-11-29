@@ -123,6 +123,10 @@ final class XmlRecords implements Records {
     private int begin;
     private int valid;
 
+    /// Where the markup or entity the byte that is no UTF-8 cuts short starts, its `<` or `&`, or
+    /// the byte itself where it lies in text. A fault Woodstox finds from here on is that byte's.
+    private int cut;
+
     private boolean done;
     private int start = NOWHERE;
     private int end = NOWHERE;
@@ -171,28 +175,47 @@ final class XmlRecords implements Records {
             problem = null;
             return RECORD;
         } catch (final WstxEOFException e) {
-            if (notUtf8 >= 0) {
-                // Woodstox was given the bytes before the fault, and ran out there
-                return notUtf8();
-            }
-            if (!rooted && betweenDocuments(e)) {
-                // A region with no element, or nothing after the last document but what may lie
-                // between documents: no record, as an empty JSON region has none
-                finish();
-                return END;
-            }
-            ranOut(e);
-            return UNREADABLE;
+            return ranOut(e);
         } catch (final XMLStreamException e) {
-            unreadable(e, e.getLocation());
-            return UNREADABLE;
+            return fault(e);
         } catch (final WstxLazyException e) {
-            final XMLStreamException cause = e.getCause() instanceof final XMLStreamException original
+            // A fault in text Woodstox reads only when it is asked for: CDATA, or an entity in it
+            if (e.getCause() instanceof final WstxEOFException eof) {
+                return ranOut(eof);
+            }
+            return fault(e.getCause() instanceof final XMLStreamException original
                     ? original
-                    : new WstxException(e.getMessage());
-            unreadable(cause, cause.getLocation());
-            return UNREADABLE;
+                    : new WstxException(e.getMessage()));
         }
+    }
+
+    // Woodstox ran out of input: at the byte that is no UTF-8, which it was not given; between
+    // documents, which is the end of them; or in a document cut short
+    private int ranOut(final WstxEOFException e) {
+        if (notUtf8 >= 0) {
+            return notUtf8();
+        }
+        if (!rooted && betweenDocuments(e)) {
+            // A region with no element, or nothing after the last document but what may lie
+            // between documents: no record, as an empty JSON region has none
+            finish();
+            return END;
+        }
+        cutShort(e);
+        return UNREADABLE;
+    }
+
+    // A fault Woodstox found: the byte that is no UTF-8's, where it lies in the markup or text
+    // that byte cut short, which Woodstox may call a missing semicolon or a bad name; its own
+    // elsewhere
+    private int fault(final XMLStreamException e) {
+        final Location at = e.getLocation();
+        if (notUtf8 >= 0 && (at == null || at.getCharacterOffset() < 0
+                             || offsets.byteAt(at.getCharacterOffset()) >= cut)) {
+            return notUtf8();
+        }
+        unreadable(e, at);
+        return UNREADABLE;
     }
 
     @Override
@@ -227,6 +250,7 @@ final class XmlRecords implements Records {
                 : from;
         notUtf8 = firstNotUtf8(data, begin, to);
         valid = notUtf8 < 0 ? to : notUtf8;
+        cut = openAt(data, begin, valid);
         offsets = new CharOffsets(data, begin, valid);
         reader = (XMLStreamReader2) factory.createXMLStreamReader(new InputStreamReader(
                 new ByteArrayInputStream(data, begin, valid - begin), StandardCharsets.UTF_8));
@@ -250,6 +274,20 @@ final class XmlRecords implements Records {
             }
             out.clear();
         }
+    }
+
+    // Where markup or an entity still open at `at` starts: the last `<` or `&` before it with no
+    // `>` after it, or `at` where none is open
+    private static int openAt(final byte[] data, final int from, final int at) {
+        for (int i = at - 1; i >= from; i--) {
+            if (data[i] == '>') {
+                return at;
+            }
+            if (data[i] == '<' || data[i] == '&') {
+                return i;
+            }
+        }
+        return at;
     }
 
     // The byte that is no UTF-8, once the records before it are read
@@ -405,8 +443,7 @@ final class XmlRecords implements Records {
         if (TEXT.equals(name)) {
             value = value() instanceof final TypedValue.Map map ? map.get(TEXT_KEY) : null;
         } else {
-            final String attribute = reader.getAttributeValue(null, name.substring(1));
-            value = attribute == null ? null : TypedValue.of(attribute);
+            value = attribute(name.substring(1));
             reader.skipElement();
         }
         if (value == null) {
@@ -417,6 +454,18 @@ final class XmlRecords implements Records {
         start = at;
         end = endOf();
         return true;
+    }
+
+    // The attribute of a local name, the last where two in different namespaces share it, as a
+    // field and a member of the element's value read it; null where there is none
+    private TypedValue attribute(final String local) {
+        TypedValue value = null;
+        for (int i = 0; i < reader.getAttributeCount(); i++) {
+            if (local.equals(reader.getAttributeLocalName(i))) {
+                value = TypedValue.of(reader.getAttributeValue(i));
+            }
+        }
+        return value;
     }
 
     // The value of the element the parser starts (X2), built all the way down; the parser left at
@@ -507,7 +556,7 @@ final class XmlRecords implements Records {
     private void unreadable(final XMLStreamException e, final Location at) {
         final String why = PLACE.matcher(String.valueOf(e.getMessage())).replaceFirst("");
         if (at == null || at.getCharacterOffset() < 0) {
-            start = reader == null ? from : offsets.byteAt(lastPlace());
+            start = reader == null ? begin : offsets.byteAt(lastPlace());
             problem = "the XML cannot be read: " + why;
         } else {
             start = offsets.byteAt(at.getCharacterOffset());
@@ -520,7 +569,7 @@ final class XmlRecords implements Records {
 
     // A document cut short: placed where the input ran out, its content's end, where Woodstox
     // places it at the last character it read
-    private void ranOut(final WstxEOFException e) {
+    private void cutShort(final WstxEOFException e) {
         start = valid;
         end = start;
         problem = "the XML cannot be read at byte " + (start - from) + " of its content (" + place(start) + "): "

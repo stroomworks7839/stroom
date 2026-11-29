@@ -185,6 +185,15 @@ class TestXmlRecords {
     }
 
     @Test
+    void anAttributeTwoNamespacesShareALocalNameIsTheLastWhereverItIsRead() {
+        // 3c's review: reached by the route it was the first, read as a field the last
+        final String input = "<E xmlns:x=\"urn:x\" x:type=\"a\" type=\"b\"/>";
+
+        assertThat(readAll(input, Route.parse("@type"), List.of()).get(0).groups()[0]).isEqualTo(TypedValue.of("b"));
+        assertThat(readAll(input, Route.ROOT, List.of("@type")).get(0).groups()[1]).isEqualTo(TypedValue.of("b"));
+    }
+
+    @Test
     void cdataAndEntitiesAreTheTextTheyStandForAndCommentsAreNothing() {
         final Read read = readAll("<r><v><![CDATA[a<b]]> &amp; &#x41;<!-- not text --><?pi x?>!</v></r>",
                 Route.ROOT, List.of("v")).get(0);
@@ -303,6 +312,19 @@ class TestXmlRecords {
     }
 
     @Test
+    void aByteThatIsNoUtf8InCdataOrAnEntityIsThatByteNotWhatWoodstoxMakesOfTheCut() {
+        // 3c's review: cut at the byte, CDATA ran out lazily and an entity lost its semicolon
+        assertThat(notUtf8("<Events><Event><User><![CDATA[caf", "]]></User></Event></Events>", "Event", "User"))
+                .isEqualTo("the XML cannot be read at byte 33 of its content (line 1, character 34 of the line): "
+                           + "its bytes are not UTF-8, which XML is read as here");
+        assertThat(notUtf8("<r><v>&am", ";</v></r>", "v", "v")).contains("at byte 9 ").contains("not UTF-8");
+        assertThat(notUtf8("<r><v a=\"caf", "\"/></r>", "v", "@a")).contains("at byte 12 ").contains("not UTF-8");
+        assertThat(notUtf8("<r><v>caf", "</v></r>", "v", "v")).contains("at byte 9 ").contains("not UTF-8");
+        // A fault of its own before the byte's markup is still its own
+        assertThat(notUtf8("<r><e>1</f>", "</r>", "e", "e")).contains("Unexpected close tag </f>");
+    }
+
+    @Test
     void aDocumentCutShortAnywhereIsUnreadableNotTheEndOfTheDocuments() {
         // 3b's review: cut short before its root element's start tag was whole, it ended in silence
         assertThat(answers("<r><e>")).containsExactly(Records.UNREADABLE);
@@ -365,6 +387,18 @@ class TestXmlRecords {
         assertThat(reads).extracting(Read::start, Read::end).containsExactly(tuple(3, 3 + 3 + 4 + 4),
                 tuple(14, 22));
         assertThat(reads.get(1).groups()[0]).isEqualTo(TypedValue.of("<e>x</e>"));
+    }
+
+    // The last answer's problem, for the text before and after a byte that is no UTF-8
+    private static String notUtf8(final String before, final String after, final String route, final String field) {
+        final byte[] head = bytes(before);
+        final byte[] tail = bytes(after);
+        final byte[] data = new byte[head.length + 1 + tail.length];
+        System.arraycopy(head, 0, data, 0, head.length);
+        data[head.length] = (byte) 0xE9;
+        System.arraycopy(tail, 0, data, head.length + 1, tail.length);
+        final List<Read> reads = readAll(new XmlReader(Route.parse(route), List.of(field)), data, 0, data.length, 2);
+        return reads.get(reads.size() - 1).problem();
     }
 
     private static List<Integer> answers(final String xml) {

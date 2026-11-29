@@ -25,6 +25,7 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.formats.json.JsonFormat;
+import stroom.shapeshifter.formats.xml.XmlFormat;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -44,8 +45,9 @@ import java.util.List;
 public final class EngineHarness {
 
     /// The native formats a fixture may read (design 42 P5): the formats module's, as a pipeline
-    /// registers them.
-    private static final FormatRegistry FORMATS = JsonFormat.register(FormatRegistry.builder()).build();
+    /// registers them. Parquet's are run in the pipeline module instead (PQ4).
+    private static final FormatRegistry FORMATS = XmlFormat.register(JsonFormat.register(FormatRegistry.builder()))
+            .build();
 
     private EngineHarness() {
     }

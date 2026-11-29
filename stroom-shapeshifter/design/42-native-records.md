@@ -1173,7 +1173,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 |---|---|---|---|
 | 3a | **The model.** `MatchExpression.Native.Xml(Route select, List<String> fields)`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}`, through `MatchJson`'s helpers as json's and parquet's are; the route grammar as X3 rules it; `binary()` as X6 rules it. `EveryVariantTest`, and the editor's sealed switches told of it as 2b told them of parquet (shown, not offered). **Built 2026-11-29** (below) | config (GWT compiles it), engine, `MatchKind` | config and engine `check`, the GWT compile, client tests |
 | 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. **Built 2026-11-29** (below) | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
-| 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. | `stroom-shapeshifter-pipeline` | a xml project through the parser and through `preview` |
+| 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | an xml project through the parser and through `preview` |
 | 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. | test resources, the ledger, the README | the corpus |
 | 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. | the engine's benchmark, xmlbench | the full suite, read against the base |
 | 3f | **The editor.** The xml kind offered in the match editor and on the match line, in `ReaderMatch`'s form (2f's shape: a route and fields); and, unlike parquet, **tried on a sample**, as json is, the sample being text. | `MatchKind`, `Routes`, `MatchLine`, `SampleTrial`, `SampleController` | client tests; stories, under the leak check |
@@ -1266,6 +1266,34 @@ Decisions the step made, not the plan:
   export. Woodstox is a mature StAX parser, the one Jackson's XML module and CXF ship with; S3
   and the Excel export are worth a look in a full Stroom run. Keeping the JDK's as the default
   would name its internal classes, which a Java release may move.
+
+**3c as built, 2026-11-29.** `ShapeshifterFormats.REGISTRY` holds XML beside JSON and Parquet, so
+an xml template compiles and runs in a pipeline's parser, in stepping, and in the editor's
+validate and Run; the engine's fixture harness registers it beside JSON, so 3d's fixtures run in
+the corpus. Two tests take an xml project through the parser and through the editor: each record
+is a frame placed where it lies in the input, its group 0 being its own bytes (X5), and a
+default namespace and an entity in a value read as 3b reads them. The editor still offers no xml
+trial on a sample: that is 3f's.
+
+A review of 3c found two things in the reader and one in the engine, fixed with it:
+- **A byte that is no UTF-8 inside CDATA or an entity was reported as what Woodstox made of the
+  cut**: CDATA ran out lazily, through a path that did not ask for the byte, and an entity lost its
+  semicolon. Every fault is now the byte's where it lies in the markup or entity the byte left
+  open, and a fault of the document's own before that markup is still its own. An attribute two
+  namespaces share a local name is the last wherever it is read, as the value's map has it.
+- **A single-byte feed under a native text format was not decoded (X6).** The engine decodes
+  UTF-16 and the CJK encodings to UTF-8 before a run, and reads the single-byte ones as they are,
+  which a regex is compiled for; JSON's and XML's readers read UTF-8, so a windows-1252 feed was
+  refused at its first accented letter, JSON's since 1d. A configuration with a native text
+  template now has its single-byte source decoded to UTF-8 first, as UTF-16's is, its patterns
+  compiled for UTF-8, and with design 19's accepted trade: a run's offsets count the UTF-8 bytes.
+
+Found, not fixed: **the editor's Run of a large text stream cuts a native document short.** A
+stream's sample is its first 80,000 bytes, as the preview reads text, so one root element holding
+a feed's events is cut mid-element and the run's last word is a FATAL "Unexpected EOF", JSON's as
+XML's, where the sample page already says the sample is cut. Reading such a stream whole, as a
+Parquet record is, would read and trace up to 256 MiB in the editor; how a large native stream is
+previewed is a decision of its own.
 
 ## 10. Possible future work
 

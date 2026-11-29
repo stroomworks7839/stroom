@@ -157,7 +157,10 @@ public final class Compiler {
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
         // design 19 §4.0's accepted trade for the encodings that never preserved offsets anyway.
+        // So is a single-byte source a native text format reads (design 42 §9e, 3c's review): JSON's
+        // and XML's readers read UTF-8, and the feed's encoding is what decodes their text (X6).
         final Encoding transcodeFrom = RegexEncodings.needsTranscode(source)
+                                       || readsNativeText(project) && decodesToUtf8(source)
                 ? source
                 : null;
         final Encoding encoding = transcodeFrom != null
@@ -384,5 +387,22 @@ public final class Compiler {
                 clear.toArray(VarName[]::new),
                 declared.toArray(VarName[]::new),
                 initial.toArray(TypedValue[]::new));
+    }
+
+    // Whether any template reads a native format that is text, whose reader reads UTF-8
+    private static boolean readsNativeText(final Project project) {
+        for (final Template template : project.templates()) {
+            if (template.match() instanceof final MatchExpression.Native format && !format.binary()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether a source the regex library reads as it is, a single-byte one, can be decoded to
+    // UTF-8 first: not where it is UTF-8 already, nor RAW, which is bytes and no text
+    private static boolean decodesToUtf8(final Encoding source) {
+        return !source.isUtf8Compatible() && source != Encoding.RAW && source.isAvailable()
+               && source.charset() != null;
     }
 }

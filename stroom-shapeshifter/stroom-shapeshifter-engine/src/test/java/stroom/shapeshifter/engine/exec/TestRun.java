@@ -27,12 +27,14 @@ import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.formats.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -107,6 +109,26 @@ class TestRun {
         assertThat(whole).isEmpty();
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("12345");
         assertThat(Run.NATIVE_WHOLE_LIMIT).isEqualTo(256 * 1024 * 1024);
+    }
+
+    /// A native text format under a single-byte feed encoding reads its text as that encoding says
+    /// (design 42 X6, 3c's review): the source is decoded to UTF-8 first, as UTF-16's is, where it
+    /// was handed to a reader of UTF-8 as it stood and refused at its first accented letter.
+    @Test
+    void aNativeTextFormatUnderASingleByteEncodingReadsItsText() {
+        final String latin = NATIVE.replace("\"encoding\": \"utf-8\"", "\"encoding\": \"windows-1252\"");
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final byte[] input = "{\"n\":\"café\"}{\"n\":\"€1\"}".getBytes(Charset.forName("windows-1252"));
+
+        final List<Message> messages = Run.stream(compile(latin), new ByteArrayInputStream(input),
+                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, Services.NONE, Run.NATIVE_WHOLE_LIMIT);
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("café€1");
+        assertThat(compile(latin).transcodeFrom()).isEqualTo(Encoding.WINDOWS_1252);
+        // A byte configuration under the same encoding reads it as it is, as before
+        assertThat(compile(BYTES.replace("\"encoding\": \"utf-8\"", "\"encoding\": \"windows-1252\""))
+                .transcodeFrom()).isNull();
     }
 
     private static Ran stream(final String project, final String input, final int wholeLimit) {
