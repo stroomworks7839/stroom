@@ -1,0 +1,15 @@
+<entries>
+   <entry id="1" user="ann">
+      <action>read &lt;secret&gt; &amp; copy</action>
+      <note>café &amp; bar &lt;ok&gt;</note>
+   </entry>
+   <entry id="2" user="bob">
+      <action>write</action>
+      <note/>
+   </entry>
+   <entry id="4" user="cy">
+      <action>delete</action>
+      <note>line one
+line two</note>
+   </entry>
+</entries>

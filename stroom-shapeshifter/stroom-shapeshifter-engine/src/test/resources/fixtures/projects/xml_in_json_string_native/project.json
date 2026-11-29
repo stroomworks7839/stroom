@@ -1,0 +1,269 @@
+{
+  "name": "xml_in_json_string_native",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": true,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a6000000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "element": {
+            "name": "records",
+            "body": [
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "group": 0
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "records"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a6000000-0000-0000-0000-000000000002",
+      "name": "record",
+      "mode": "records",
+      "match": {
+        "json": {
+          "fields": [
+            "id",
+            "host",
+            "payload"
+          ]
+        }
+      },
+      "body": [
+        {
+          "element": {
+            "name": "record",
+            "body": [
+              {
+                "attribute": {
+                  "name": "id",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "id"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "host",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "host"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "label": "payload"
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "payload"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a6000000-0000-0000-0000-000000000003",
+      "name": "event",
+      "mode": "payload",
+      "match": {
+        "xml": {
+          "fields": [
+            "type",
+            "user",
+            "file"
+          ]
+        }
+      },
+      "body": [
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "type"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "element": {
+                  "name": "field",
+                  "body": [
+                    {
+                      "attribute": {
+                        "name": "name",
+                        "body": [
+                          {
+                            "text": "type"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "type"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "user"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "element": {
+                  "name": "field",
+                  "body": [
+                    {
+                      "attribute": {
+                        "name": "name",
+                        "body": [
+                          {
+                            "text": "user"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "user"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "file"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "element": {
+                  "name": "field",
+                  "body": [
+                    {
+                      "attribute": {
+                        "name": "name",
+                        "body": [
+                          {
+                            "text": "file"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "file"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

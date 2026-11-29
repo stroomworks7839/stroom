@@ -1174,7 +1174,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 | 3a | **The model.** `MatchExpression.Native.Xml(Route select, List<String> fields)`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}`, through `MatchJson`'s helpers as json's and parquet's are; the route grammar as X3 rules it; `binary()` as X6 rules it. `EveryVariantTest`, and the editor's sealed switches told of it as 2b told them of parquet (shown, not offered). **Built 2026-11-29** (below) | config (GWT compiles it), engine, `MatchKind` | config and engine `check`, the GWT compile, client tests |
 | 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. **Built 2026-11-29** (below) | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
 | 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | an xml project through the parser and through `preview` |
-| 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. | test resources, the ledger, the README | the corpus |
+| 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
 | 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. | the engine's benchmark, xmlbench | the full suite, read against the base |
 | 3f | **The editor.** The xml kind offered in the match editor and on the match line, in `ReaderMatch`'s form (2f's shape: a route and fields); and, unlike parquet, **tried on a sample**, as json is, the sample being text. | `MatchKind`, `Routes`, `MatchLine`, `SampleTrial`, `SampleController` | client tests; stories, under the leak check |
 
@@ -1294,6 +1294,40 @@ a feed's events is cut mid-element and the run's last word is a FATAL "Unexpecte
 XML's, where the sample page already says the sample is cut. Reading such a stream whole, as a
 Parquet record is, would read and trace up to 256 MiB in the editor; how a large native stream is
 previewed is a decision of its own.
+
+**3d as built, 2026-11-29.** Four fixtures, each configuration written by a script from its
+original or by hand, and each golden checked by hand where it is new:
+
+- **`xml_to_json_native`**, over `xml_to_json`'s input and against its golden, byte for byte. The
+  record template lists the fields a record may have, as `json_to_xml_native` does, and writes
+  each that is present in the list's order, a comma from a variable before all but the first
+  written; the original takes any name in document order, which a native template, reading its
+  fields by name, does not; a nested element is a map, which a `record` mode walks with `for-each`
+  and its key, recursing into what is a map itself. Whether a value is a map is `exists(keys(v))`:
+  the language has no test of a value's kind, and `keys` of what is no map is nothing.
+- **`win_sec_xml_native`**, over `win_sec_xml`'s input and against its golden, byte for byte:
+  62 templates are 7. Its 55 regex extractors are the event template's captures from `System`
+  (`get` through `Provider` to `@Name`, and so on) and a `record` mode whose one template puts
+  each `Data`'s `@Name` and `#text` into a map the event declares, from which each scalar the
+  original's 32 KB body reads is set where the event has it. The body is the original's, its first
+  instruction excepted.
+- **`xml_in_json_string_native`**, over `xml_in_json_string`'s input, its JSON string sent to an
+  `xml` mode where 1e left it to the byte path. *Not against the original's golden*: the second
+  payload's `a & b.txt` holds a bare `&`, which is no XML. The byte path read it; the reader
+  refuses it at the byte after the `&`, under `ignore_errors`, which the original runs without, and
+  the next record is read, so its
+  golden is the original's with that record's fields gone. The fixture was written as XML that
+  is not, which is what phase 3 is for.
+- **`xml_markup_in_values`**, the phase's reason: CDATA, a comment and character and predefined
+  entities inside the values, a namespace prefix beside a default namespace of another URI, so
+  that a name is its local name across both (X7), a single-quoted attribute, and an entry commented out, which a regex over the text would find and a reader
+  passes over.
+
+`TestNativeFixtures` holds the twins' inputs and goldens to their originals', and pins what each
+says: nothing, but for `xml_in_json_string_native`'s one error, its place and Woodstox's words.
+A review found the comma `xml_to_json_native` first wrote before every field but `name`, the
+namespace the prefix and the default shared, and template ids two fixtures shared with others;
+each new fixture's ids are now its own.
 
 ## 10. Possible future work
 

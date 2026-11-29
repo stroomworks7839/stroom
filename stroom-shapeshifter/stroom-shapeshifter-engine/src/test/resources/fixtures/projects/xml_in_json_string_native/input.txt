@@ -1,0 +1,3 @@
+{"id": 1, "host": "web1", "payload": "<event><type>login</type><user>ann</user></event>"}
+{"id": 2, "host": "web2", "payload": "<event><type>upload</type><user>o'brien</user><file>a & b.txt</file></event>"}
+{"host": "web3", "id": 18446744073709551615, "payload": "<event>\n  <type>logout</type>\n  <user>\"cy\"</user>\n</event>"}

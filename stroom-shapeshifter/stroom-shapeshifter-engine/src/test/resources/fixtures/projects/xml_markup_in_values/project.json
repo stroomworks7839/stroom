@@ -1,0 +1,136 @@
+{
+  "name": "xml_markup_in_values",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a4000000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "element": {
+            "name": "entries",
+            "body": [
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "group": 0
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "audit"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "a4000000-0000-0000-0000-000000000002",
+      "name": "entry",
+      "mode": "audit",
+      "match": {
+        "xml": {
+          "select": "Entry[*]",
+          "fields": [
+            "@id",
+            "User",
+            "Action",
+            "Note"
+          ]
+        }
+      },
+      "body": [
+        {
+          "element": {
+            "name": "entry",
+            "body": [
+              {
+                "attribute": {
+                  "name": "id",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "@id"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "user",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "User"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "element": {
+                  "name": "action",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "Action"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "element": {
+                  "name": "note",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "Note"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

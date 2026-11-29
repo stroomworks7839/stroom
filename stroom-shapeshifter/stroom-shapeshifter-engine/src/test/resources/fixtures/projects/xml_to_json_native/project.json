@@ -1,0 +1,1107 @@
+{
+  "name": "xml_to_json_native",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a5000000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "apply-templates": {
+            "select": {
+              "parts": [
+                {
+                  "capture": {
+                    "group": 0
+                  }
+                }
+              ]
+            },
+            "mode": "records"
+          }
+        }
+      ]
+    },
+    {
+      "id": "a5000000-0000-0000-0000-000000000002",
+      "name": "record",
+      "mode": "records",
+      "declarations": [
+        {
+          "name": "sep",
+          "type": "scalar"
+        }
+      ],
+      "match": {
+        "xml": {
+          "fields": [
+            "name",
+            "age",
+            "address",
+            "city",
+            "role",
+            "department",
+            "location",
+            "org"
+          ]
+        }
+      },
+      "body": [
+        {
+          "text": "{"
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "name"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"name\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "name"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "name"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "name"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "age"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"age\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "age"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "age"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "age"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "address"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"address\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "address"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "address"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "address"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "city"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"city\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "city"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "city"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "city"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "role"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"role\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "role"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "role"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "role"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "department"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"department\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "department"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "department"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "department"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "location"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"location\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "location"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "location"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "location"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "if": {
+            "test": {
+              "exists": {
+                "select": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "label": "org"
+                      }
+                    }
+                  ]
+                }
+              }
+            },
+            "then": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "sep",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\"org\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "label": "org"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "label": "org"
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "org"
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              },
+              {
+                "variable": {
+                  "name": "sep",
+                  "body": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "text": "}\n"
+        }
+      ]
+    },
+    {
+      "id": "a5000000-0000-0000-0000-000000000003",
+      "name": "object",
+      "mode": "object",
+      "match": "record",
+      "body": [
+        {
+          "for-each": {
+            "select": {
+              "parts": [
+                {
+                  "capture": {
+                    "group": 0
+                  }
+                }
+              ]
+            },
+            "as": "v",
+            "as_key": "k",
+            "body": [
+              {
+                "if": {
+                  "test": {
+                    "not": {
+                      "is-first": {}
+                    }
+                  },
+                  "then": [
+                    {
+                      "text": ","
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\""
+              },
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "capture": {
+                        "var_id": "k",
+                        "group": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "text": "\":"
+              },
+              {
+                "choose": {
+                  "when": [
+                    {
+                      "test": {
+                        "exists": {
+                          "select": {
+                            "parts": [
+                              {
+                                "keys": {
+                                  "of": {
+                                    "parts": [
+                                      {
+                                        "capture": {
+                                          "var_id": "v",
+                                          "group": 0
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "body": [
+                        {
+                          "text": "{"
+                        },
+                        {
+                          "apply-templates": {
+                            "select": {
+                              "parts": [
+                                {
+                                  "capture": {
+                                    "var_id": "v",
+                                    "group": 0
+                                  }
+                                }
+                              ]
+                            },
+                            "mode": "object"
+                          }
+                        },
+                        {
+                          "text": "}"
+                        }
+                      ]
+                    }
+                  ],
+                  "otherwise": [
+                    {
+                      "text": "\""
+                    },
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "var_id": "v",
+                              "group": 0
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "text": "\""
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

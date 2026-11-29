@@ -22,7 +22,7 @@ so when a phase of the port makes one work the build breaks until the line is pr
   configurations; four (003, 007, 009, 019) are structured — element, attribute, namespace —
   because a text configuration cannot trim as DS3 does or wrap as Saxon does, and those four
   are the migration's output, which this family's bodies always were.
-- **`projects/`** — 39 end-to-end fixtures with their own inputs and expected output. Three
+- **`projects/`** — 43 end-to-end fixtures with their own inputs and expected output. Three
   read Parquet and are marked `ELSEWHERE`: the pipeline module's `TestParquetFixtures` runs
   them, since it has Parquet's reader and the engine's tests are kept free of Hadoop (design 42
   PQ4). It reads this ledger for them, so one marked to run elsewhere is not forgotten.
@@ -60,6 +60,19 @@ so when a phase of the port makes one work the build breaks until the line is pr
   `TestNativeFixtures`; `json_in_log_line`, JSON found in each log line by a regex and dispatched
   to a `json` mode, one line of it malformed; and `xml_in_json_string`, XML held in a JSON string
   field and read by the byte path. Their goldens were checked by hand.
+
+  Four are phase 3's, XML read by the formats module's reader (2026-11-29). Two are native twins,
+  each over its original's input and against its golden, copies `TestNativeFixtures` holds
+  identical: `xml_to_json_native`, each record's fields listed by name, the native way, where the
+  original takes any name in document order, and each nested element walked as a map, and `win_sec_xml_native`, whose 55 regex extractors are reads of `System` and of each
+  `Data` by its name, its 32 KB body the original's. `xml_in_json_string_native` sends the JSON
+  string to an `xml` mode where 1e left it to the byte path, over the same input and under
+  `ignore_errors`, where the original is not: the second
+  payload's bare `&` is no XML, which the byte path read and the reader refuses, so that record
+  is an error and its golden the original's without its fields. And `xml_markup_in_values` is
+  the phase's reason: CDATA, a comment and entities in the values, a namespace prefix beside a
+  default namespace of another URI, so that a name is its local name across both (X7), and an entry commented out, which a regex would find. Their goldens were
+  checked by hand.
 
   The three Parquet ones are phase 2's (2026-11-29): `parquet_cities`, three rows of a file
   parquet-rs wrote, its input and golden as they have been since it was vendored;

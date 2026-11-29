@@ -69,7 +69,7 @@ class ProjectReaderTest {
                 tests.add(DynamicTest.dynamicTest(fixture.id(), () -> roundTrip(path)));
             }
         }
-        assertThat(tests).as("the corpus must contain configurations to check").hasSize(57);
+        assertThat(tests).as("the corpus must contain configurations to check").hasSize(61);
         return tests;
     }
 

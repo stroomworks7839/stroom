@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An audit feed: what a regex reads wrong and a parser reads right (design 42 §9e). -->
+<a:Audit xmlns:a="urn:example:audit" xmlns="urn:example:other">
+  <a:Entry id="1">
+    <a:User>ann</a:User>
+    <a:Action><![CDATA[read <secret> & copy]]></a:Action>
+    <a:Note>caf&#xE9; &amp; bar<!-- reviewed --> &lt;ok&gt;</a:Note>
+  </a:Entry>
+  <a:Entry id="2"><a:User>bob</a:User><a:Action>write</a:Action><a:Note/></a:Entry>
+  <!-- <a:Entry id="3"><a:User>mallory</a:User><a:Action>steal</a:Action></a:Entry> -->
+  <Entry id='4'>
+    <User>cy</User>
+    <Action><![CDATA[]]>delete</Action>
+    <Note>line one
+line two</Note>
+  </Entry>
+</a:Audit>

@@ -1,0 +1,11 @@
+<records>
+   <record id="1" host="web1">
+      <field name="type">login</field>
+      <field name="user">ann</field>
+   </record>
+   <record id="2" host="web2"/>
+   <record id="18446744073709551615" host="web3">
+      <field name="type">logout</field>
+      <field name="user">"cy"</field>
+   </record>
+</records>

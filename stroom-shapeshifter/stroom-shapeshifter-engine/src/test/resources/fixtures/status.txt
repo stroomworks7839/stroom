@@ -63,6 +63,8 @@ projects/json_to_xml                          PASS
 projects/json_to_xml_native                   PASS      design 42 1e: json_to_xml's job with its match a json arm, against the same input and golden, the regex one kept
 projects/json_in_log_line                     PASS      design 42 1e: JSON inside a log line, found by a regex and dispatched to a json mode; a line that will not read is an error and the next line reads
 projects/xml_in_json_string                   PASS      design 42 1e: XML inside a JSON string field, dispatched to a byte mode and read by the byte path until phase 3
+projects/xml_in_json_string_native            PASS      design 42 3d: xml_in_json_string with its string dispatched to an xml mode, under ignore_errors; the second payload's bare & is no XML, so that record is an error and its golden the original's without its fields
+projects/xml_markup_in_values                 PASS      design 42 3d: CDATA, a comment, entities and a namespace prefix in the values, and an entry commented out: what a regex reads wrong and the xml reader reads right
 projects/library_parts                        PASS      the text-steps line composed of parts the project defines once and refs (design 44 §3)
 projects/parquet_cities                       ELSEWHERE design 42 2e: three rows of a file parquet-rs wrote, read by the pipeline module's TestParquetFixtures (PQ4)
 projects/parquet_nested                       ELSEWHERE design 42 2e: a struct and a list of structs, each dispatched to a record mode, Snappy-compressed; run by TestParquetFixtures
@@ -91,6 +93,8 @@ projects/classify_alerts                      PASS      D36/E20: classify — ev
 projects/lexer_tokens                         PASS      D36/E20: lexer — maximal munch, => beats the first-listed =
 projects/log_sessions                         PASS      design/16 and /17 in log shape: iteration, grouping, keys, folds and value computation over delimited log lines rather than XML
 projects/win_sec_xml                          PASS      config anchored under E16/E17; golden regenerated and verified
+projects/win_sec_xml_native                   PASS      design 42 3d: win_sec_xml's job with its match an xml arm, its fields read from System and each Data by name, against the same input and golden
 projects/xml_to_json                          PASS      config fixed under E8: braces around nested objects
+projects/xml_to_json_native                   PASS      design 42 3d: xml_to_json's job with its match an xml arm, against the same input and golden; it lists the fields a record may have, where the original takes any name
 projects/xml_to_json_attrs                    PASS
 projects/xml_to_json_unified                  PASS
