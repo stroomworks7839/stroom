@@ -71,11 +71,14 @@ class StreamSamples {
     /// @return Its bytes, and whether there were more than the limit allowed.
     /// @throws UncheckedIOException When the record cannot be read.
     Sample read(final SourceLocation location, final boolean whole) {
+        final long fetched = sourceConfigProvider.get().getMaxCharactersPerFetch();
         final long limit = whole
                 ? Run.NATIVE_WHOLE_LIMIT
-                : sourceConfigProvider.get().getMaxCharactersPerFetch();
-        return securityContext.secureResult(AppPermission.VIEW_DATA_PERMISSION, () ->
+                : fetched;
+        final Sample read = securityContext.secureResult(AppPermission.VIEW_DATA_PERMISSION, () ->
                 securityContext.useAsReadResult(() -> readPermitted(location, limit)));
+        // Read whole to be run, but shown no further than the viewer would show it
+        return new Sample(read.bytes(), read.truncated(), (int) Math.min(read.bytes().length, fetched));
     }
 
     private Sample readPermitted(final SourceLocation location, final long limit) {
@@ -161,7 +164,16 @@ class StreamSamples {
     ///
     /// @param bytes The bytes.
     /// @param truncated Whether the record held more than were read.
-    record Sample(byte[] bytes, boolean truncated) {
+    /// @param shown How many of the bytes to show: all of them, but for a record read whole to be
+    ///        run, which is shown no further than the viewer would fetch.
+    record Sample(byte[] bytes, boolean truncated, int shown) {
 
+        /// A record's bytes, all of them shown.
+        ///
+        /// @param bytes The bytes.
+        /// @param truncated Whether the record held more than were read.
+        Sample(final byte[] bytes, final boolean truncated) {
+            this(bytes, truncated, bytes.length);
+        }
     }
 }

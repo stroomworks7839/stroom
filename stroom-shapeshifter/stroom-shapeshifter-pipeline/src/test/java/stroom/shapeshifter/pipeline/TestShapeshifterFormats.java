@@ -322,6 +322,22 @@ class TestShapeshifterFormats {
                 .containsOnly(tuple(-1L, 0));
     }
 
+    /// A Parquet project's declared encoding is never applied to the file: one that would be
+    /// transcoded, as UTF-16 is, still reads the rows.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetFileIsNeverTranscoded() throws Exception {
+        final String utf16 = CITIES.replace("\"encoding\": \"utf-8\"", "\"encoding\": \"utf-16le\"");
+        assertThat(utf16).isNotEqualTo(CITIES);
+
+        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false))
+                .preview(new ShapeshifterPreviewRequest(utf16, null, SourceLocation.builder(42L).build()));
+
+        assertThat(trace.getMessages()).isEmpty();
+        assertThat(trace.getOutput()).contains("<city>London 8900000</city>");
+    }
+
     /// The editor's Run asks for a Parquet stream's record whole, since it is read from its end,
     /// and a JSON one's no further than the viewer shows.
     ///
@@ -340,6 +356,24 @@ class TestShapeshifterFormats {
 
         verify(samples).read(location, true);
         verify(samples).read(location, false);
+    }
+
+    /// A Parquet record run whole is shown no further than the viewer fetches, and Run says so:
+    /// the rows are all read, and the browser is not sent the file.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetRecordRunWholeIsShownInPart() throws Exception {
+        final byte[] file = Files.readAllBytes(CITIES_INPUT);
+
+        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(file, false, 10))
+                .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
+
+        assertThat(trace.getInput()).hasSize(10);
+        assertThat(trace.getOutput()).contains("<city>London 8900000</city>", "<city>Berlin 3700000</city>");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity, ShapeshifterMessage::getText)
+                .containsExactly(tuple("INFO", "The input shown is the first 10 bytes of the " + file.length
+                                               + " the record was run over"));
     }
 
     /// A stream sample cut short, which a Parquet file read from its footer cannot be read from,

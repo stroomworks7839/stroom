@@ -1,0 +1,210 @@
+{
+  "name": "parquet_nested",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "b1a7c2d1-0001-4a10-9f02-cccccccccccc",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "element": {
+            "name": "orders",
+            "body": [
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "group": 0
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "rows"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b1a7c2d1-0002-4a10-9f02-cccccccccccc",
+      "name": "order",
+      "mode": "rows",
+      "match": {
+        "parquet": {
+          "fields": [
+            "id",
+            "customer",
+            "items"
+          ]
+        }
+      },
+      "body": [
+        {
+          "element": {
+            "name": "order",
+            "body": [
+              {
+                "attribute": {
+                  "name": "id",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "id"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "label": "customer"
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "customer"
+                }
+              },
+              {
+                "apply-templates": {
+                  "select": {
+                    "parts": [
+                      {
+                        "capture": {
+                          "label": "items"
+                        }
+                      }
+                    ]
+                  },
+                  "mode": "items"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b1a7c2d1-0003-4a10-9f02-cccccccccccc",
+      "name": "customer",
+      "mode": "customer",
+      "match": "record",
+      "body": [
+        {
+          "element": {
+            "name": "customer",
+            "body": [
+              {
+                "attribute": {
+                  "name": "name",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "name"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "email",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "email"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "b1a7c2d1-0004-4a10-9f02-cccccccccccc",
+      "name": "item",
+      "mode": "items",
+      "match": "record",
+      "body": [
+        {
+          "element": {
+            "name": "item",
+            "body": [
+              {
+                "attribute": {
+                  "name": "sku",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "sku"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              },
+              {
+                "attribute": {
+                  "name": "qty",
+                  "body": [
+                    {
+                      "value-of": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "label": "qty"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -918,7 +918,7 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 | 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses. **Built 2026-11-29** (below) | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
 | 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3). **Built 2026-11-29** (below) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
 | 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
-| 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4 | test resources, the ledger, the README | the corpus |
+| 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
 | 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
 
 **2a as built, 2026-11-29.** parquet-java reads `parquet_cities`, written by parquet-rs 54.3.1,
@@ -1042,15 +1042,16 @@ root reads one says so (`CompiledProject.readsBytes()`). Three things follow fro
   footer, at the end, so any larger file was unreadable in Run. The preview now compiles before it
   reads, and a binary root's record is read whole, up to `Run.NATIVE_WHOLE_LIMIT`, the limit a
   pipeline holds a native root to. A text record is still read no further than the viewer shows.
-  The cost is that the whole file comes back to the editor as the trace's input text. A row lies
-  nowhere in it, so the input pane could show less; that is 2f's to decide, with the editor's
-  form.
+  Only the run sees it whole: the trace's input text is cut at the viewer's fetch limit, with
+  an INFO that says how much was run over, since a row lies nowhere in it (2e's review).
 - **A reader element upstream is named.** A pipeline whose reader element decodes the stream
   before the parser hands it characters, which are encoded again as UTF-8 and are no longer the
   file. The parser now refuses them with a FATAL that says a reader element decoded them and
   should be taken out, where before the run said only that the content is no Parquet file.
-- **No encoding warning.** A feed's declared encoding is not compared with the configuration's
-  for a binary root, whose bytes no encoding reads.
+- **No encoding warning, and no transcoding.** A feed's declared encoding is not compared with
+  the configuration's for a binary root, whose bytes no encoding reads; nor does the engine
+  transcode them when the configuration declares an encoding it would (UTF-16, say), which
+  would make the file other bytes (2e's review).
 
 `TestShapeshifterFormats` pins each, and `TestStreamSamples` pins a record wanted whole being read
 past what the viewer fetches. The parser's two tests fail with the parser as it was.
@@ -1059,6 +1060,49 @@ past what the viewer fetches. The parser's two tests fail with the parser as it 
 segmented stream's record is the stream's header, the record and its footer, joined as the viewer
 shows them, and that is never a Parquet file. Parquet streams are not expected to be segmented, so
 this is recorded rather than fixed. If one is, its preview is the named segment's bytes alone.
+
+**2e as built, 2026-11-29.** Three fixtures in `projects/`, run by the pipeline module (PQ4).
+The ledger has a status for them, `ELSEWHERE`: in scope and required to pass, but never run by
+the engine's suite. The pipeline module's `TestParquetFixtures` reads the ledger for every
+fixture so marked and runs each one, reading its input whole as a native root does. Each must
+match its golden byte for byte and say nothing. A fixture marked `ELSEWHERE` is therefore run,
+not forgotten, and the test also pins which ones are marked.
+
+- **`parquet_cities`**: rewritten to today's model, version 5. It has a `source` root that
+  dispatches to a `parquet` template, which takes `id`, `city` and `population`. Its input and
+  golden are unchanged.
+- **`parquet_nested`**: a struct column (`customer`) and a list of structs (`items`), each
+  dispatched to a `record` mode and written as elements and attributes.
+  - Its rows include one whose customer has no email, one with an empty list, one with no list,
+    and a name that isn't ASCII.
+  - An absent field is written as an empty attribute, `email=""`, as any absent label is. A
+    project that wants it left out tests whether it exists.
+  - Snappy-compressed.
+- **`parquet_logical_types`**: each annotation PQ2 spells, in a row of ordinary values and a row
+  of edges, zstd-compressed.
+  - The annotations: a date; timestamps in milliseconds (UTC), microseconds (local) and
+    nanoseconds (UTC); a UTC time; decimals in an INT32 and in sixteen bytes; a UUID; an unsigned
+    INT64; a signed INT8; a float, a half and a double; a boolean; an INT96; and an enum.
+  - The edges, all in the second row: an unsigned count past a `long`'s range, an instant a
+    millisecond before 1970, a negative decimal of one unit in its last place, a nil UUID,
+    midnight, and a negative zero.
+  - Doubles are spelt as the engine spells any double: `1` for 1.0, `0` for -0.0, `2.5E-7`.
+
+The two new inputs are written by the Parquet module's `TestParquetFixtureInputs`, using
+parquet-java's writer and each codec's library. A committed input is never rewritten by a build:
+the test checks that it reads as its generator writes it, row for row, which holds whichever
+version of parquet-java wrote it. `-PregenerateFixtures` writes the inputs again. The fixtures
+are inputs of both modules' test tasks, so a changed golden, input or ledger line runs the tests
+that own it again, where a path passed as a string alone left them up to date.
+
+Review also found a TIME too large to count in nanoseconds wrapping into a day, where the reader's
+rule is that a time its annotation cannot spell is the integer the file holds; the
+multiplication is exact now, and its overflow is that integer.
+
+Writing the generator caught an error of mine, not the reader's: a half is stored
+little-endian, which the reader already reads. Each golden was checked by hand against what
+the generator wrote. The 54 configurations `ProjectReaderTest` round-trips are now 57, since the
+three Parquet projects are read now.
 
 **Rulings, 2026-11-29**: each as proposed.
 

@@ -130,6 +130,7 @@ class TestStreamSamples {
 
         assertThat(whole.bytes()).hasSize(large.length);
         assertThat(whole.truncated()).isFalse();
+        assertThat(whole.shown()).as("shown no further than the viewer fetches").isEqualTo(large.length - 1);
         assertThat(shown.truncated()).isTrue();
     }
 

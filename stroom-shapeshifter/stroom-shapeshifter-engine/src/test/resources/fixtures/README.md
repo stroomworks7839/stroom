@@ -22,8 +22,10 @@ so when a phase of the port makes one work the build breaks until the line is pr
   configurations; four (003, 007, 009, 019) are structured — element, attribute, namespace —
   because a text configuration cannot trim as DS3 does or wrap as Saxon does, and those four
   are the migration's output, which this family's bodies always were.
-- **`projects/`** — 37 end-to-end fixtures with their own inputs and expected output. One,
-  `parquet_cities`, needs Parquet and is skipped while it is deferred (D33).
+- **`projects/`** — 39 end-to-end fixtures with their own inputs and expected output. Three
+  read Parquet and are marked `ELSEWHERE`: the pipeline module's `TestParquetFixtures` runs
+  them, since it has Parquet's reader and the engine's tests are kept free of Hadoop (design 42
+  PQ4). It reads this ledger for them, so one marked to run elsewhere is not forgotten.
 
   Four more, `text_003…019`, are the text-output forms of the four structured natives, with
   the text path's own serialisation as their goldens: not Stroom's bytes, and not meant to be
@@ -58,6 +60,15 @@ so when a phase of the port makes one work the build breaks until the line is pr
   `TestNativeFixtures`; `json_in_log_line`, JSON found in each log line by a regex and dispatched
   to a `json` mode, one line of it malformed; and `xml_in_json_string`, XML held in a JSON string
   field and read by the byte path. Their goldens were checked by hand.
+
+  The three Parquet ones are phase 2's (2026-11-29): `parquet_cities`, three rows of a file
+  parquet-rs wrote, its input and golden as they have been since it was vendored;
+  `parquet_nested`, a struct column and a list of structs, each dispatched to a `record` mode, a
+  row with no list and one with an empty list among them, Snappy-compressed; and
+  `parquet_logical_types`, each annotation design 42's PQ2 spells, a row of ordinary values and
+  a row of edges, zstd-compressed. The two new inputs are written by the Parquet module's
+  `TestParquetFixtureInputs`, which checks that each reads as its generator writes it; their
+  goldens were checked by hand.
 
 ## Two things beyond output parity
 

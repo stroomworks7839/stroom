@@ -1,0 +1,13 @@
+<orders>
+   <order id="1001">
+      <customer name="Ann" email="ann@example.com"/>
+      <item sku="A-1" qty="2"/>
+      <item sku="B-7" qty="1"/>
+   </order>
+   <order id="1002">
+      <customer name="Bob" email=""/>
+   </order>
+   <order id="1003">
+      <customer name="Chloé" email="chloe@example.com"/>
+   </order>
+</orders>

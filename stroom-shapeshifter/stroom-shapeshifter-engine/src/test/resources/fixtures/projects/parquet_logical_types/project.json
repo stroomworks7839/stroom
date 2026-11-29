@@ -1,0 +1,198 @@
+{
+  "name": "parquet_logical_types",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "b1a7c2d2-0001-4a10-9f02-cccccccccccc",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "apply-templates": {
+            "select": {
+              "parts": [
+                {
+                  "capture": {
+                    "group": 0
+                  }
+                }
+              ]
+            },
+            "mode": "rows"
+          }
+        }
+      ]
+    },
+    {
+      "id": "b1a7c2d2-0002-4a10-9f02-cccccccccccc",
+      "name": "reading",
+      "mode": "rows",
+      "match": {
+        "parquet": {
+          "fields": [
+            "day",
+            "at",
+            "local_at",
+            "precise_at",
+            "time",
+            "price",
+            "total",
+            "id",
+            "count",
+            "level",
+            "ratio",
+            "half",
+            "reading",
+            "ok",
+            "legacy",
+            "tag"
+          ]
+        }
+      },
+      "body": [
+        {
+          "value-of": {
+            "parts": [
+              {
+                "text": "day="
+              },
+              {
+                "capture": {
+                  "label": "day"
+                }
+              },
+              {
+                "text": " at="
+              },
+              {
+                "capture": {
+                  "label": "at"
+                }
+              },
+              {
+                "text": " local_at="
+              },
+              {
+                "capture": {
+                  "label": "local_at"
+                }
+              },
+              {
+                "text": " precise_at="
+              },
+              {
+                "capture": {
+                  "label": "precise_at"
+                }
+              },
+              {
+                "text": " time="
+              },
+              {
+                "capture": {
+                  "label": "time"
+                }
+              },
+              {
+                "text": " price="
+              },
+              {
+                "capture": {
+                  "label": "price"
+                }
+              },
+              {
+                "text": " total="
+              },
+              {
+                "capture": {
+                  "label": "total"
+                }
+              },
+              {
+                "text": " id="
+              },
+              {
+                "capture": {
+                  "label": "id"
+                }
+              },
+              {
+                "text": " count="
+              },
+              {
+                "capture": {
+                  "label": "count"
+                }
+              },
+              {
+                "text": " level="
+              },
+              {
+                "capture": {
+                  "label": "level"
+                }
+              },
+              {
+                "text": " ratio="
+              },
+              {
+                "capture": {
+                  "label": "ratio"
+                }
+              },
+              {
+                "text": " half="
+              },
+              {
+                "capture": {
+                  "label": "half"
+                }
+              },
+              {
+                "text": " reading="
+              },
+              {
+                "capture": {
+                  "label": "reading"
+                }
+              },
+              {
+                "text": " ok="
+              },
+              {
+                "capture": {
+                  "label": "ok"
+                }
+              },
+              {
+                "text": " legacy="
+              },
+              {
+                "capture": {
+                  "label": "legacy"
+                }
+              },
+              {
+                "text": " tag="
+              },
+              {
+                "capture": {
+                  "label": "tag"
+                }
+              },
+              {
+                "text": "\n"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

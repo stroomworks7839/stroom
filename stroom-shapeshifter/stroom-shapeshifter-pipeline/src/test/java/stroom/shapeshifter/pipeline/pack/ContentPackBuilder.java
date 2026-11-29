@@ -187,9 +187,8 @@ public final class ContentPackBuilder {
     private int document(final String dir, final String path, final String name, final String project,
                          final String sample, final String description) throws IOException {
         // Parsed before it is packed. A fixture the reader cannot read is one the editor cannot
-        // open — parquet_cities names a match kind design 38 retired, and the ledger has it
-        // SKIPPED for exactly that reason — and shipping it would be shipping a document that
-        // fails the moment it is selected.
+        // open, and shipping it would be shipping a document that fails the moment it is
+        // selected. A binary input, as the Parquet fixtures' is, is packed with no sample.
         try {
             ProjectJson.readProject(JsonText.parse(project));
         } catch (final RuntimeException e) {

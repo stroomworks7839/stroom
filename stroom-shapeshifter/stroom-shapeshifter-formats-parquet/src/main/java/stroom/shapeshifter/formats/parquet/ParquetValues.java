@@ -59,9 +59,9 @@ import java.util.function.Consumer;
 /// - **A time** ISO-8601 at its unit's precision, `10:15:30.123`, ending `Z` where it is UTC's.
 /// - **A UUID** its canonical text.
 ///
-/// A value its annotation cannot spell, a time outside a day, a decimal of no bytes or an INT96
-/// not twelve, is what the file holds without it, the integer or the bytes: one bad value is not
-/// the rest of the file lost.
+/// A value its annotation cannot spell, a time outside a day or too large to count in
+/// nanoseconds, a decimal of no bytes or an INT96 not twelve, is what the file holds without it,
+/// the integer or the bytes: one bad value is not the rest of the file lost.
 final class ParquetValues {
 
     private static final DateTimeFormatter TO_SECOND = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss");
@@ -138,7 +138,7 @@ final class ParquetValues {
     static TypedValue int32(final int value, final LogicalTypeAnnotation logical) {
         try {
             return annotatedInt32(value, logical);
-        } catch (final DateTimeException e) {
+        } catch (final DateTimeException | ArithmeticException e) {
             // A date or time no calendar or clock holds: the integer the file holds
             return new TypedValue.Integer(value);
         }
@@ -168,8 +168,8 @@ final class ParquetValues {
     static TypedValue int64(final long value, final LogicalTypeAnnotation logical) {
         try {
             return annotatedInt64(value, logical);
-        } catch (final DateTimeException e) {
-            // A time no clock holds: the integer the file holds
+        } catch (final DateTimeException | ArithmeticException e) {
+            // A time no clock holds, or one too large to be nanoseconds: the integer the file holds
             return new TypedValue.Integer(value);
         }
     }
@@ -288,7 +288,8 @@ final class ParquetValues {
     }
 
     private static long nanos(final long value, final LogicalTypeAnnotation.TimeUnit unit) {
-        return value * (NANOS_PER_SECOND / perSecond(unit));
+        // Exact: a value too large to be nanoseconds would otherwise wrap into a day
+        return Math.multiplyExact(value, NANOS_PER_SECOND / perSecond(unit));
     }
 
     private static long perSecond(final LogicalTypeAnnotation.TimeUnit unit) {

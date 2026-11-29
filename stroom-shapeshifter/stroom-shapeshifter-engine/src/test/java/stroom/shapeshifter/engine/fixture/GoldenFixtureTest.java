@@ -40,10 +40,10 @@ import static org.assertj.core.api.Assertions.fail;
  * starts passing <b>fails</b>, with a message telling you to promote it. Every phase of the
  * work therefore has to move a number on purpose, and no phase can quietly lose one.
  *
- * <p>The legacy family's goldens are Stroom's own DS3 output (D41). Three fixtures are skipped
- * for deferred binary formats; four {@code projects} goldens found wrong when the corpus was
- * first audited have since been fixed at the configuration and re-frozen under review (E6–E8,
- * E16).
+ * <p>The legacy family's goldens are Stroom's own DS3 output (D41). The Parquet fixtures run in
+ * the pipeline module, which has Parquet's reader; four {@code projects} goldens found wrong when
+ * the corpus was first audited have since been fixed at the configuration and re-frozen under
+ * review (E6–E8, E16).
  */
 class GoldenFixtureTest {
 
@@ -74,6 +74,8 @@ class GoldenFixtureTest {
         switch (fixture.status()) {
             case SKIPPED -> org.junit.jupiter.api.Assumptions.abort(
                     fixture.id() + " skipped: " + fixture.note());
+            case ELSEWHERE -> org.junit.jupiter.api.Assumptions.abort(
+                    fixture.id() + " runs elsewhere: " + fixture.note());
             case QUARANTINED -> org.junit.jupiter.api.Assumptions.abort(
                     fixture.id() + " quarantined: " + fixture.note());
             case PASS -> {
@@ -121,9 +123,11 @@ class GoldenFixtureTest {
         final long pending = counts.getOrDefault(FixtureLedger.Status.PENDING, 0L);
 
         System.out.printf(
-                "Shapeshifter engine port: %d/%d fixtures passing, %d pending, %d skipped, %d quarantined%n",
+                "Shapeshifter engine port: %d/%d fixtures passing, %d pending, %d skipped, %d quarantined, "
+                + "%d run elsewhere%n",
                 passing, passing + pending, pending,
                 counts.getOrDefault(FixtureLedger.Status.SKIPPED, 0L),
-                counts.getOrDefault(FixtureLedger.Status.QUARANTINED, 0L));
+                counts.getOrDefault(FixtureLedger.Status.QUARANTINED, 0L),
+                counts.getOrDefault(FixtureLedger.Status.ELSEWHERE, 0L));
     }
 }

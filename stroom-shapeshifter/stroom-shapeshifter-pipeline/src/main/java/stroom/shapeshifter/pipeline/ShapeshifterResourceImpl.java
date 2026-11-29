@@ -55,6 +55,7 @@ import jakarta.inject.Provider;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -183,6 +184,10 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             messages.add(message(Severity.WARNING, "The sample is the first " + input.length
                                                    + " bytes of the record, which holds more"));
         }
+        if (sample.shown() < input.length) {
+            messages.add(message(Severity.INFO, "The input shown is the first " + sample.shown() + " bytes of the "
+                                                + input.length + " the record was run over"));
+        }
         messages.addAll(compiling);
         final ShownText shown = ShownText.input(input, project == null || project.source() == null
                 ? null
@@ -204,7 +209,12 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         }
         // The client holds strings: every offset crosses the wire in characters (TraceChars).
         final TraceChars chars = new TraceChars(recorder, input, shown, out.toByteArray());
-        return new ShapeshifterTrace(true, true, chars.input(), chars.output(),
+        // A binary record is run whole and shown in part: nothing in a row's frame is placed in
+        // it, so the client is not sent what it could never point at
+        final String inputText = sample.shown() < input.length
+                ? shown.text(Arrays.copyOf(input, sample.shown()))
+                : chars.input();
+        return new ShapeshifterTrace(true, true, inputText, chars.output(),
                 chars.frames(),
                 chars.captures(), chars.groups(), chars.outputs(), chars.attempts(), chars.guards(),
                 chars.instructions(),

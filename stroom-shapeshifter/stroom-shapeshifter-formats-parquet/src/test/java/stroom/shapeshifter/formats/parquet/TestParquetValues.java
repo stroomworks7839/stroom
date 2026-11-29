@@ -107,6 +107,13 @@ class TestParquetValues {
     }
 
     @Test
+    void aTimeTooLargeForNanosecondsIsItsInteger() {
+        // A thousand times it is 2^64 and 384: wrapped, it would be 384ns past midnight
+        assertThat(ParquetValues.int64(18_446_744_073_709_552L, LogicalTypeAnnotation.timeType(true, TimeUnit.MICROS)))
+                .isEqualTo(integer(18_446_744_073_709_552L));
+    }
+
+    @Test
     void textIsItsUtf8AndOtherBytesAreRaw() {
         final byte[] text = "é\n".getBytes(StandardCharsets.UTF_8);
         assertThat(ParquetValues.binary(text, LogicalTypeAnnotation.stringType())).isEqualTo(TypedValue.of("é\n"));

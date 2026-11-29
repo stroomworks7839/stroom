@@ -4,6 +4,7 @@
 #   PENDING  the fixture is not yet ported; the suite expects it to fail
 #   SKIPPED  out of scope, with the reason; never run
 #   QUARANTINED  in scope, but the golden itself is wrong — see ../../../../ISSUES.md
+#   ELSEWHERE  must pass, but is run by another module's tests, named in the reason; never run here
 #
 # The ledger is a ratchet. A PENDING fixture that starts passing fails the build until
 # it is promoted here, so every phase of the work has to move a number on purpose.
@@ -63,7 +64,9 @@ projects/json_to_xml_native                   PASS      design 42 1e: json_to_xm
 projects/json_in_log_line                     PASS      design 42 1e: JSON inside a log line, found by a regex and dispatched to a json mode; a line that will not read is an error and the next line reads
 projects/xml_in_json_string                   PASS      design 42 1e: XML inside a JSON string field, dispatched to a byte mode and read by the byte path until phase 3
 projects/library_parts                        PASS      the text-steps line composed of parts the project defines once and refs (design 44 §3)
-projects/parquet_cities                       SKIPPED   Parquet decoding deferred (D33); its configuration names a match kind design 38 retired, so it is not read
+projects/parquet_cities                       ELSEWHERE design 42 2e: three rows of a file parquet-rs wrote, read by the pipeline module's TestParquetFixtures (PQ4)
+projects/parquet_nested                       ELSEWHERE design 42 2e: a struct and a list of structs, each dispatched to a record mode, Snappy-compressed; run by TestParquetFixtures
+projects/parquet_logical_types                ELSEWHERE design 42 2e: each annotation PQ2 spells, ordinary values and edges, zstd-compressed; run by TestParquetFixtures
 projects/progressive_embedded_codec           PASS
 projects/progressive_len_records              PASS
 projects/progressive_mixed_endian             PASS

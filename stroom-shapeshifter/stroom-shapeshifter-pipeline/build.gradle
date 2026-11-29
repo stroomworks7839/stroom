@@ -79,10 +79,11 @@ dependencies {
 }
 
 // The engine's fixtures, which the format tests read, named from here so that the tests find
-// them wherever they are run from
+// them wherever they are run from, and inputs, so that a changed fixture runs them again
 tasks.withType(Test).configureEach {
-    systemProperty 'stroom.shapeshifter.fixtures',
-            project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures').absolutePath
+    final File fixtures = project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures')
+    systemProperty 'stroom.shapeshifter.fixtures', fixtures.absolutePath
+    inputs.dir(fixtures).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('fixtures')
 }
 
 // The DS3 head-to-head. Same discipline as the engine's jmh task (D21): every run writes its

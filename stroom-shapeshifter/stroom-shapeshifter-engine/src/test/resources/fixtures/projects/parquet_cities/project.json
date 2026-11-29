@@ -1,56 +1,42 @@
 {
   "name": "parquet_cities",
-  "version": 3,
+  "version": 5,
   "source": {
-    "buffer_size": 1000000,
-    "ignore_errors": true,
+    "buffer_size": 20000,
+    "ignore_errors": false,
     "encoding": "utf-8"
   },
   "templates": [
     {
+      "id": "b1a7c2d0-0001-4a10-9f02-bbbbbbbbbbbb",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "apply-templates": {
+            "select": {
+              "parts": [
+                {
+                  "capture": {
+                    "group": 0
+                  }
+                }
+              ]
+            },
+            "mode": "rows"
+          }
+        }
+      ]
+    },
+    {
       "id": "b1a7c2d0-0002-4a10-9f02-bbbbbbbbbbbb",
       "name": "parquet_row",
-      "declarations": [
-        {
-          "name": "cid",
-          "type": "scalar"
-        },
-        {
-          "name": "cname",
-          "type": "scalar"
-        },
-        {
-          "name": "cpop",
-          "type": "scalar"
-        }
-      ],
+      "mode": "rows",
       "match": {
-        "parquet": {}
-      },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
-      },
-      "captures": [
-        {
-          "name": "cid",
-          "select": {
-            "field": "id"
-          }
-        },
-        {
-          "name": "cname",
-          "select": {
-            "field": "city"
-          }
-        },
-        {
-          "name": "cpop",
-          "select": {
-            "field": "population"
-          }
+        "parquet": {
+          "fields": ["id", "city", "population"]
         }
-      ],
+      },
       "body": [
         {
           "value-of": {
@@ -60,9 +46,7 @@
               },
               {
                 "capture": {
-                  "var_id": "cid",
-                  "group": 0,
-                  "match_index": null
+                  "label": "id"
                 }
               },
               {
@@ -70,9 +54,7 @@
               },
               {
                 "capture": {
-                  "var_id": "cname",
-                  "group": 0,
-                  "match_index": null
+                  "label": "city"
                 }
               },
               {
@@ -80,9 +62,7 @@
               },
               {
                 "capture": {
-                  "var_id": "cpop",
-                  "group": 0,
-                  "match_index": null
+                  "label": "population"
                 }
               },
               {

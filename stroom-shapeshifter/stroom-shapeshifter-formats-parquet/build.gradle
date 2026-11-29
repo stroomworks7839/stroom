@@ -56,8 +56,14 @@ dependencies {
 }
 
 // The engine's fixtures, which the tests read Parquet from, named from here so that the tests
-// find them wherever they are run from
+// find them wherever they are run from, and inputs, so that a changed fixture runs them again
 tasks.withType(Test).configureEach {
-    systemProperty 'stroom.shapeshifter.fixtures',
-            project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures').absolutePath
+    final File fixtures = project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures')
+    systemProperty 'stroom.shapeshifter.fixtures', fixtures.absolutePath
+    inputs.dir(fixtures).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('fixtures')
+    // -PregenerateFixtures (or =true) writes the Parquet fixtures' inputs again
+    // (TestParquetFixtureInputs); =false does not
+    final boolean regenerate = providers.gradleProperty('regenerateFixtures').map { it != 'false' }.getOrElse(false)
+    systemProperty 'stroom.shapeshifter.regenerate', regenerate.toString()
+    outputs.upToDateWhen { !regenerate }
 }

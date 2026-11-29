@@ -163,10 +163,12 @@ public final class Run {
 
     /**
      * A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
-     * 19 phase 6): reported by default, replaced under {@code ignore_errors}.
+     * 19 phase 6): reported by default, replaced under {@code ignore_errors}. A root that reads a
+     * binary format reads the bytes as stored, which no encoding describes, so they are never
+     * transcoded: decoded and encoded again, a Parquet file would be other bytes.
      */
     private static InputStream transcoded(final CompiledProject compiled, final InputStream input) {
-        return compiled.transcodeFrom() != null
+        return compiled.transcodeFrom() != null && !compiled.readsBytes()
                 ? Transcode.wrap(input, compiled.transcodeFrom().charset(), compiled.project().source().ignoreErrors())
                 : input;
     }

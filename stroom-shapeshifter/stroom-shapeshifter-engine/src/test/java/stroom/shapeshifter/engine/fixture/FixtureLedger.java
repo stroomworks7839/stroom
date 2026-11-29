@@ -58,7 +58,11 @@ public final class FixtureLedger {
          * Never run, and never promoted until a corrected golden replaces it. Distinct from
          * {@code SKIPPED} because the fixture is in scope; it is the expectation that is broken.
          */
-        QUARANTINED
+        QUARANTINED,
+        /// In scope and passing, but run by another module's tests, which have what it needs and
+        /// this module does not: Parquet's reader, kept off the engine's classpath (design 42
+        /// PQ4). Never run here; the module that runs it reads this ledger, so it is not forgotten.
+        ELSEWHERE
     }
 
     /** Which corpus a fixture belongs to, which decides how it is loaded and run. */

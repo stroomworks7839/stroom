@@ -56,9 +56,7 @@ class ProjectReaderTest {
         final List<DynamicTest> tests = new ArrayList<>();
         for (final Fixture fixture : FixtureLedger.all()) {
             // A skipped fixture is never run, and its configuration may name a match the model
-            // no longer has: parquet_cities keeps its input and golden output for the day
-            // Parquet decoding exists, but its match kind was retired with the step
-            // interpreter (design 38 phase 4).
+            // no longer has.
             if (fixture.status() == FixtureLedger.Status.SKIPPED) {
                 continue;
             }
@@ -71,7 +69,7 @@ class ProjectReaderTest {
                 tests.add(DynamicTest.dynamicTest(fixture.id(), () -> roundTrip(path)));
             }
         }
-        assertThat(tests).as("the corpus must contain configurations to check").hasSize(54);
+        assertThat(tests).as("the corpus must contain configurations to check").hasSize(57);
         return tests;
     }
 
