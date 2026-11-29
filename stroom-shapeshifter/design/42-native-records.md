@@ -773,6 +773,7 @@ holds only for a match with nothing written in it, so F1 keeps a narrower refusa
 | F2 | **The form.** F1's refusal of a match holding a route or fields goes. One form for both kinds (`ReaderMatch`): the route as a text box read when it is left or Enter is pressed, parsed by `Route.parse` and refused in place with its character and reason, written back as `Route.text()` gives it, and beneath it the route's steps as a breadcrumb, `each top-level value` for the root; then the fields, a list added to, renamed and removed from, its empty state saying the fields are the labels the body reads. A record's form is the same with the route hidden. Reordering the fields waits for an author to need it. **Built 2026-11-28** (below) | one component and its controller, the strip's `DefinitionList` for the fields | stories: each form shown, read-only, a route typed, refused in place, kept through another edit and taken when the workbench closes, a `$` refused with its own word, fields added, renamed and removed, under the leak check |
 | F3 | **The sample tries a json match.** A json template is tried as the others are, through `preview` with the trial project, and the sample marks each record where it lies. A record match still has nothing to try: no text is a record, which only a value handed to the template is. **Built 2026-11-28** (below) | `SampleController`, `Templates.experiment` | stories with the preview stubbed: records marked, a document Jackson cannot read showing its message |
 | F4 | **The walkthrough.** `json_to_xml_native` built from a blank project in the editor, a stage and a screenshot per step as design 46's rungs are, its project checked against the fixture's by containment. It is the evidence that the form makes the kind authorable, and the place a missing affordance shows. **Built 2026-11-28** (below) | a story file of its own, design 46's pattern | the stories; the screenshots read in order |
+| F5 | **The match line offers the readers' kinds**, F4's one finding. The strip's line gains json, spelt as its route in a box of its own and refused in place with the parser's reason, and record, which is its kind alone and taken as it is chosen. The fields either lists stay the workbench's, and are kept when only the route changes. **Built 2026-11-29** (below) | `MatchLine`, `TemplateStrip`, `TemplateStripController` | client JVM tests; stories: json chosen on the line and asked about, opened as its route with its fields kept, a route refused with why, record chosen; rung 7's step 5 on the line |
 
 **F1 as built, 2026-11-28.** `MatchKind.editable()` is gone, and with it the locked picker and
 the filtered list of kinds: the picker lists every kind for every template. A json match arrives as
@@ -880,6 +881,17 @@ that the two write the same output. What the rung found is in design 46 §6.6a; 
 adds is that a json template is reached through the workbench, since the strip's match line
 offers regex and delimiter only. With F4, §9c is done.
 
+**F5 as built, 2026-11-29.** F4's finding, closed: `MatchLine.KINDS` holds json and record, the
+line's json field is the route (`Match route`, placeholder `each top-level value`, read by
+`Routes` as the workbench's form reads it), and what the line cannot take says why under it as a
+delimiter with nothing to split on does (`MatchLine.refusal()`). A json match keeps the fields it
+listed; one made from another kind lists none, and a record made from a json match with fields
+listed is asked about, since they go. Record is taken as Enter takes the other kinds, so the
+keyboard goes on into an empty body or back to the match, and a question about it is answered
+from the keyboard; refused there, the line closes on the match as it was, having nothing to put
+right. Rung 7's step 5 is now the line's, and the
+workbench is opened at step 6 for the fields alone.
+
 **Rulings.**
 
 | # | Question | Ruling — 2026-11-28, F-Q1, F-Q2 and F-Q4 as recommended; F-Q5 from review |
@@ -889,6 +901,35 @@ offers regex and delimiter only. With F4, §9c is done.
 | F-Q3 | Does a trial of a match with no fields listed show any? | **No, and the form says so**: its fields are the labels its body reads, and a trial runs the match without its body. Listing the fields is the way to see them, and the empty list's sentence says that. Follows from F-Q2: a trial shows where records lie, not what they hold. |
 | F-Q4 | Does the walkthrough (F4) belong to this work, or to design 46's rungs? | **To this work**: it is the test of this form, and the first native rung; design 46 gains it as a seventh. |
 | F-Q5 | Does S1 still hold once F1 is built? | **It is superseded by §9c**: a json or record match is chosen and converted in the match editor. Between F1 and F2 alone, a match holding a route or fields is not converted, which is S1's reason kept for the one case it still covers; F2 removes that last refusal. |
+
+## 9d. Phase 2, in steps — proposed and ruled 2026-11-29
+
+Parquet over parquet-java (§7 item 2). **The library is ruled (2026-11-29): parquet-java**,
+since the weight that left it open is mostly paid already: Stroom ships `hadoop-common` and
+`hadoop-hdfs` 3.5.0 in `stroom-hadoop`, non-transitive, and `stroom-pipeline` depends on it. The
+reader goes in a module of its own beside it (ruling 3's provision), so the JSON module and the
+engine stay free of Hadoop. parquet 1.18.1's jars are in the box's Gradle cache but not their
+POMs, so the first build that adds it needs the network once. One commit a step; no speed point,
+since nothing reads Parquet today to be compared with (§5): the phase's reading is correctness.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
+| 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
+| 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
+| 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
+| 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4 | test resources, the ledger, the README | the corpus |
+| 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
+
+**Rulings, 2026-11-29**: each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| PQ1 | Does a parquet match take a route? | **Yes, the same grammar as JSON's**: no `select` is each row, and `orders[*]` is each element of a row's `orders` list, so a nested column is reached the way a nested array is, and the editor's form serves both. Without one, a row's list is reached only by dispatching it to a `record` mode, which stays possible either way. |
+| PQ2 | How are the values a `long`, a `double` and a string cannot hold exactly spelt? | **As text, never rounded, P4's rule carried over**: a `DECIMAL` its exact decimal text; a `DATE` ISO-8601 (`2026-11-29`); a `TIMESTAMP` ISO-8601 in UTC at the precision its unit has, and `INT96` read as one; a `UUID` its canonical text; a `BINARY` with no string annotation its bytes. An `INT64` that is unsigned and above a `long`'s range is its text, as JSON's is. |
+| PQ3 | What follows a file it cannot read? | **`UNREADABLE` once with parquet-java's reason, then `END`**, as P3 has for JSON. A bad footer is found before any row; a bad page ends the reading where it is, the rows before it read. Parquet has no resynchronisation either. |
+| PQ4 | Where do the Parquet fixtures run? | **In the pipeline module's tests**, beside `TestShapeshifterFormats`, which already has Hadoop on its classpath through `stroom-pipeline`. P5 put JSON's in the engine's corpus through a test dependency; doing that here would put Hadoop on the engine's test classpath, which ruling 3's own module exists to keep it off. `parquet_cities` stays in the corpus directory and the engine's ledger marks it as run elsewhere. |
+| PQ5 | How much of the editor does this phase owe? | **The kind and its form (2f), and no trial**: a sample is text pasted or read from a stream as text, and Parquet is a file with its footer at the end, so a trial would need a sample read as bytes from a stream, which is a sample page change of its own. Run on a stream's whole file shows the output. |
 
 ## 10. Possible future work
 

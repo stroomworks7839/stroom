@@ -341,21 +341,32 @@ public final class ShapeshifterJsonNativeStories {
         play.keyboard("{Escape}");
     }
 
-    /// Step 5. The kind, chosen in the workbench (F1): json arrives as each top-level value, with
-    /// its fields as read, which for JSON lines is already the right route (F2).
+    /// Step 5. The kind, chosen on the match line (F5): json arrives as each top-level value, with
+    /// its fields as read, which for JSON lines is already the right route (F2). Enter takes it,
+    /// and replacing a regex no one had written is not asked about. The body being empty, Enter
+    /// goes on into it with a card open (design 47 B); the fields come first, so it is closed.
     private static void jsonKind(final Play play, final Play screen) {
+        play.click(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN));
+        play.waitFor(() -> play.expect(play.getByLabelText("Match pattern")).toHaveFocus());
+        ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText("Kind of match"), "json");
+        play.waitFor(() -> play.expect(play.getByLabelText("Match route")).toHaveFocus());
+        play.expect(play.getByLabelText("Match route")).toHaveValue("");
+        play.keyboard("{Enter}");
+        play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
+        play.keyboard("{Escape}");
+        play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
+                .toHaveTextContent("select each top-level value · fields as read"));
+        play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
+    }
+
+    /// Step 6. The five fields, in the fixture's order, each through the name prompt in the
+    /// workbench, where a reader's fields are listed (F2).
+    private static void fields(final Play play, final Play screen) {
         play.click(ShapeshifterEditorStories.workbenchButton(play));
-        play.waitFor(() -> play.expect(play.getByLabelText("Match kind")).toBeInTheDocument());
-        ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText("Match kind"), "json");
         play.waitFor(() -> play.expect(play.getByLabelText("Match kind")).toHaveValue("json"));
-        play.expect(play.getByLabelText("Route")).toHaveValue("");
         play.expect(play.getByText("each top-level value", ".edit-form__hint")).toBeVisible();
         play.expect(play.getByText(TextMatch.regex("None listed: the fields are the labels the body reads")))
                 .toBeVisible();
-    }
-
-    /// Step 6. The five fields, in the fixture's order, each through the name prompt (F2).
-    private static void fields(final Play play, final Play screen) {
         for (final String field : FIELDS) {
             play.click(play.getByRole("button", "+ field"));
             final Play dialog = ShapeshifterEditorStories.dialogMatching(play, screen, "New Field");

@@ -130,6 +130,8 @@ public class TemplateStrip extends Component {
     @UiField
     TextBox matchField;
     @UiField
+    TextBox routeField;
+    @UiField
     FlowPanel delimiterFields;
     @UiField
     TextBox delimiterField;
@@ -183,7 +185,8 @@ public class TemplateStrip extends Component {
         workbench.setOnClick(() -> openWorkbench());
         // Enter in any of the line's fields takes it, and Escape anywhere in it puts it back.
         // The kind box's own Enter opens its list, so it is not one of the fields.
-        for (final TextBox field : List.of(matchField, delimiterField, containerStartField, containerEndField)) {
+        for (final TextBox field : List.of(matchField, routeField, delimiterField, containerStartField,
+                containerEndField)) {
             field.addKeyDownHandler(event -> {
                 if (event.getNativeKeyCode() == KeyCodes.KEY_ENTER) {
                     event.preventDefault();
@@ -236,8 +239,8 @@ public class TemplateStrip extends Component {
         openMatch();
     }
 
-    // The match, opened: a regex or a delimiter that can be changed is its fields where it
-    // stands, and anything else is the workbench's.
+    // The match, opened: one the line spells ([MatchLine#KINDS]) that can be changed is its
+    // fields where it stands, and anything else is the workbench's.
     private void openMatch() {
         if (line == null) {
             openWorkbench();
@@ -246,14 +249,15 @@ public class TemplateStrip extends Component {
         }
     }
 
-    /// Opens the match where it stands, with the keyboard in it, if it is a regex or a delimiter
-    /// that can be changed; otherwise does nothing.
+    /// Opens the match where it stands, with the keyboard in it, if it is a kind the line spells
+    /// and can be changed; otherwise does nothing.
     public void editMatch() {
         if (line == null || matchOpen) {
             return;
         }
         matchOpen = true;
         matchField.setText(line.pattern());
+        routeField.setText(line.route());
         delimiterField.setText(line.delimiter());
         containerStartField.setText(line.containerStart());
         containerEndField.setText(line.containerEnd());
@@ -269,7 +273,10 @@ public class TemplateStrip extends Component {
 
     // Another kind chosen on the open line: its fields, with the keyboard in the first. A
     // delimiter's arrives selected, so typing replaces the newline it starts as. Put there once
-    // the list has closed, since closing it gives the keyboard back to the box.
+    // the list has closed, since closing it gives the keyboard back to the box. A record is its
+    // kind alone, so choosing it is taking it, as Enter takes the other kinds' fields, and the
+    // keyboard goes where Enter would send it: the box it would go back to is hidden by then,
+    // and a question about it takes the keyboard once shown.
     private void onLineKind(final MatchKind kind) {
         if (!matchOpen) {
             return;
@@ -281,6 +288,10 @@ public class TemplateStrip extends Component {
         }
         showLineKind(kind);
         setMatchError(null);
+        if (kind == MatchKind.RECORD) {
+            takeMatch(true);
+            return;
+        }
         Scheduler.get().scheduleDeferred(() -> {
             if (matchOpen) {
                 focusLine(kind);
@@ -293,6 +304,7 @@ public class TemplateStrip extends Component {
 
     private void showLineKind(final MatchKind kind) {
         matchField.setVisible(kind == MatchKind.REGEX);
+        routeField.setVisible(kind == MatchKind.JSON);
         delimiterFields.setVisible(kind == MatchKind.DELIMITER);
         focusLine(kind);
     }
@@ -301,6 +313,11 @@ public class TemplateStrip extends Component {
         if (kind == MatchKind.DELIMITER) {
             delimiterField.setFocus(true);
             delimiterField.selectAll();
+        } else if (kind == MatchKind.JSON) {
+            routeField.setFocus(true);
+        } else if (kind == MatchKind.RECORD) {
+            // No field: the keyboard stays on the kind
+            matchKindBox.focus();
         } else {
             matchField.setFocus(true);
         }
@@ -312,7 +329,8 @@ public class TemplateStrip extends Component {
                 ? MatchKind.REGEX
                 : line.kind();
         return new MatchLine(opened, matchField.getText(), delimiterField.getText(),
-                containerStartField.getText(), containerEndField.getText()).withKind(matchKindBox.getValue());
+                containerStartField.getText(), containerEndField.getText(), routeField.getText())
+                .withKind(matchKindBox.getValue());
     }
 
     // Told by the browser when the keyboard leaves anything in the line, once the move is
@@ -361,7 +379,8 @@ public class TemplateStrip extends Component {
     }
 
     /// Says what is wrong with the open line — a regex that does not compile, a delimiter with
-    /// nothing to split on — or that nothing is. The field of the kind shown is the one marked.
+    /// nothing to split on, a route that is no route — or that nothing is. The field of the kind
+    /// shown is the one marked.
     ///
     /// @param error The reason, or null when nothing is wrong or nothing is open.
     public void setMatchError(final String error) {
@@ -370,10 +389,13 @@ public class TemplateStrip extends Component {
                 ? error
                 : "");
         matchError.setVisible(invalid);
-        final TextBox marked = getMatchLine().kind() == MatchKind.DELIMITER
+        final MatchKind kind = getMatchLine().kind();
+        final TextBox marked = kind == MatchKind.DELIMITER
                 ? delimiterField
-                : matchField;
-        for (final TextBox field : List.of(matchField, delimiterField)) {
+                : kind == MatchKind.JSON
+                        ? routeField
+                        : matchField;
+        for (final TextBox field : List.of(matchField, routeField, delimiterField)) {
             if (invalid && field == marked) {
                 field.getElement().setAttribute("aria-invalid", "true");
             } else {
@@ -525,7 +547,7 @@ public class TemplateStrip extends Component {
     /// @param summary The match, described.
     /// @param guardAndLimits The guard and limits, described.
     /// @param guarded Whether there is a guard or a limit: the guard's line is shown only then.
-    /// @param line What the line opens on, when the match is a regex or a delimiter that can be
+    /// @param line What the line opens on, when the match is a kind the line spells and can be
     ///             changed here, in place; null when it is not, and the workbench is the way in.
     public void setMatch(final String kind, final String summary, final String guardAndLimits,
                          final boolean guarded, final MatchLine line) {
@@ -539,7 +561,7 @@ public class TemplateStrip extends Component {
                 : "Click to change the match");
         guardLimits.setText(guardAndLimits);
         if (line == null && matchOpen) {
-            // Read only now, or no longer a regex or a delimiter: there is nothing here to take
+            // Read only now, or no longer a kind the line spells: there is nothing here to take
             closeMatch();
         }
         layoutSections();

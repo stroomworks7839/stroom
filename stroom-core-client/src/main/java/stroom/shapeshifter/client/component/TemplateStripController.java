@@ -688,11 +688,13 @@ public class TemplateStripController extends Controller {
         view.editMatch();
     }
 
-    /// The match line taken (design 47 B, reassessed 2026-11-18, and G): a regex's pattern is
-    /// what was typed, and its flags and advance are as they were; a delimiter's character and
-    /// container are, and its escape is as it was — those are the workbench's. Another kind
+    /// The match line taken (design 47 B, reassessed 2026-11-18, and G; design 42 F5): a
+    /// regex's pattern is what was typed, and its flags and advance are as they were; a
+    /// delimiter's character and container are, and its escape is as it was; a json match's
+    /// route is, and its fields are as they were, or as read where it was another kind — those
+    /// are the workbench's. A record is its kind alone, taken as it is chosen. Another kind
     /// chosen on the line replaces the match, after asking where that throws away something the
-    /// author wrote.
+    /// author wrote; a record refused there closes the line, as it has nothing to put right.
     ///
     /// Taken with Enter in a template whose body is empty, the keyboard goes on into the body,
     /// with a new card open: a template just made is a name, a match and then what it writes,
@@ -715,7 +717,7 @@ public class TemplateStripController extends Controller {
         final MatchExpression match = line.toMatch(template.match());
         if (match == null) {
             // Refused where it is, with what was typed still there to be put right
-            view.setMatchError(MatchLine.NO_DELIMITER);
+            view.setMatchError(line.refusal());
             return;
         }
         final String id = template.id();
@@ -735,8 +737,13 @@ public class TemplateStripController extends Controller {
             final boolean shown = id.equals(templateId) && view.isMatchOpen();
             final Template now = host.template(id);
             if (!ok || now == null || readOnly || !now.match().equals(template.match())) {
-                // Left as it was: open, with the keyboard back in it
-                if (shown) {
+                // Left as it was: open, with the keyboard back in it. A record has no field to
+                // put right, and open on one it would be asked about again as the keyboard left
+                // it, so the line closes on the match as it was.
+                if (shown && line.kind() == MatchKind.RECORD) {
+                    view.closeMatch();
+                    view.focusMatch();
+                } else if (shown) {
                     view.focusOpenLine();
                 }
                 return;

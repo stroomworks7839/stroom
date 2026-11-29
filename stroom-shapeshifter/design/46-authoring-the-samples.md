@@ -1072,8 +1072,8 @@ on the sample (F3); until then no author could have been walked to it.
 | 2 | Data: types three of the fixture's lines | built |
 | 3 | Renames the root `source` | built |
 | 4 | Adds mode `records`, dispatches it from the document, adds `record` in it | built |
-| 5 | Opens the workbench and chooses the json kind: no route, the fields as read | built |
-| 6 | Adds the five fields, in the fixture's order, through the name prompt | built |
+| 5 | Chooses json on the match line, the route left empty, and Enter: no route, the fields as read (design 42 F5) | built |
+| 6 | Opens the workbench and adds the five fields, in the fixture's order, through the name prompt | built |
 | 7 | Sees the three records marked in the sample before writing any output | built |
 | 8 | Types the record's line, `<record><name>$name</name>…</record>\n`, eleven cards | built |
 | 9 | `<records>\n` in the root's body, moved above the dispatch | built |
@@ -1101,10 +1101,12 @@ no source template), and the rung's two traces are the server's own answers, the
 and the template's trial.
 
 **Findings.**
-- **A json template is reached through the workbench.** A template arrives as an empty regex,
-  and the strip's match line offers regex and delimiter only (`MatchLine.KINDS`), so step 4 ends
-  with Escape and step 5 opens the workbench to choose the kind. One step more than a regex
-  template costs, and the only one this rung adds.
+- **A json template was reached through the workbench.** A template arrives as an empty regex,
+  and the strip's match line offered regex and delimiter only (`MatchLine.KINDS`), so step 5
+  opened the workbench to choose the kind: one step more than a regex template costs, and the
+  only one this rung added. **Fixed 2026-11-29 by design 42 F5**: the line offers json, with its
+  route, and record, so step 5 is the line's and the workbench is opened for the fields alone,
+  which have no one-line spelling.
 - **The trial needs no action.** The sample is tried on every edit, so the records are marked
   from the moment the kind is json; step 7's screenshot is step 6's. It is an assertion stage,
   as rung 1's "runs" stages are.

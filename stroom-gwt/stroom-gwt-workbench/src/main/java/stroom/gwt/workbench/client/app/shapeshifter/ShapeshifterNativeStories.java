@@ -19,6 +19,7 @@ package stroom.gwt.workbench.client.app.shapeshifter;
 import stroom.gwt.workbench.client.app.rest.RecordedRequest;
 import stroom.gwt.workbench.client.app.rest.RestFixtures;
 import stroom.gwt.workbench.client.app.rest.RestReply;
+import stroom.gwt.workbench.client.app.screen.ScreenHarness;
 import stroom.gwt.workbench.client.app.screen.StroomDom;
 import stroom.gwt.workbench.framework.client.play.Play;
 import stroom.gwt.workbench.framework.client.play.Query;
@@ -41,6 +42,9 @@ public final class ShapeshifterNativeStories {
     private static final String TITLE = "App/Shapeshifter/ShapeshifterNative";
     private static final String KIND = "Match kind";
     private static final String ROUTE = "Route";
+    // The strip's match line: its kind, and a json match's route on it
+    private static final String LINE_KIND = "Kind of match";
+    private static final String LINE_ROUTE = "Match route";
     // A mark the sample page draws
     private static final String SAMPLE_MARK = ".sample__read .mark";
     // A place the sample page marks as tried with no match
@@ -221,6 +225,128 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
                     closeWorkbench(play);
                     expectChip(play, "select people[*] · fields name, items");
+                })
+                // Json chosen on the match line for a regex someone wrote (F5): asked about, since
+                // the regex goes, then the route typed there; the fields are the workbench's
+                .story("AJsonMatchIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "line", "Match pattern");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "json");
+                    play.waitFor(() -> play.expect(play.getByLabelText(LINE_ROUTE)).toHaveFocus());
+                    play.type(play.getByLabelText(LINE_ROUTE), "people[[*]");
+                    play.keyboard("{Enter}");
+                    play.click(confirmation(play, screen, "Make the match a json").getByRole("button",
+                            StroomDom.button("OK")));
+                    expectChip(play, "select people[*] · fields as read");
+                })
+                // A json match opens on the line as its route, and a route changed there keeps the
+                // fields the workbench listed
+                .story("AJsonMatchOpensOnTheLineAsItsRoute", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    openLine(play, "person", LINE_ROUTE);
+                    play.expect(play.getByLabelText(LINE_KIND)).toHaveValue("json");
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveValue("people[*]");
+                    play.clear(play.getByLabelText(LINE_ROUTE));
+                    play.type(play.getByLabelText(LINE_ROUTE), "people[[*].orders[[*]");
+                    play.keyboard("{Enter}");
+                    expectChip(play, "select people[*].orders[*] · fields name, items");
+                    play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
+                })
+                // Text on the line that is no route is refused where it is, with the parser's
+                // reason; Escape leaves the route as it was
+                .story("ARouteOnTheLineIsRefusedWithWhy", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    openLine(play, "person", LINE_ROUTE);
+                    play.clear(play.getByLabelText(LINE_ROUTE));
+                    play.type(play.getByLabelText(LINE_ROUTE), "people[[?(@.age)]");
+                    play.keyboard("{Enter}");
+                    play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-error"))
+                            .toHaveTextContent(TextMatch.regex("never by a test of a value")));
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveAttribute("aria-invalid", "true");
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveValue("people[?(@.age)]");
+                    play.keyboard("{Escape}");
+                    expectChip(play, "select people[*] · fields name, items");
+                })
+                // A record is its kind alone on the line, so choosing it takes it; the fields the
+                // json match listed would go, so it is asked about first
+                .story("ARecordIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "person", LINE_ROUTE);
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "record");
+                    play.click(confirmation(play, screen, "Make the match a record").getByRole("button",
+                            StroomDom.button("OK")));
+                    play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
+                            .toHaveTextContent("record"));
+                    expectChip(play, "fields as read");
+                })
+                // Record chosen from the keyboard: the question takes the keyboard from the list,
+                // on Cancel as a dialog puts it, so Enter answers it rather than reopening the list
+                // behind it. Refused, the line closes on the match as it was, with the keyboard on
+                // it.
+                .story("ARecordChosenByKeyboardIsAnsweredByKeyboard", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "person", LINE_ROUTE);
+                    recordByKeyboard(play, screen);
+                    final Play question = confirmation(play, screen, "Make the match a record");
+                    play.waitFor(() -> play.expect(question.getByRole("button", StroomDom.button("Cancel")))
+                            .toHaveFocus());
+                    play.keyboard("{Enter}");
+                    play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN))
+                            .toHaveFocus());
+                    expectChip(play, "select people[*] · fields name, items");
+                    play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).toHaveBeenCalledTimes(1);
+                })
+                // Record chosen from the keyboard where nothing is asked: taken as Enter takes the
+                // other kinds, so in a template whose body is empty the keyboard goes on into it
+                .story("ARecordChosenByKeyboardGoesOnIntoAnEmptyBody", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "item");
+                    Walkthrough.addMode(play, "parts");
+                    play.click(Walkthrough.modeAddLink(play));
+                    Walkthrough.named(play, "part");
+                    play.waitFor(() -> play.expect(play.getByLabelText("Match pattern")).toHaveFocus());
+                    recordByKeyboard(play, screen);
+                    play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
+                    play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
+                    play.keyboard("{Escape}");
+                    play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
+                            .toHaveTextContent("record"));
+                })
+                // Json refused at the question: the line stays open on what was typed, with the
+                // keyboard back in the route, and Escape leaves the regex as it was
+                .story("AJsonRefusedAtTheQuestionStaysOnTheLine", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "line", "Match pattern");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "json");
+                    play.waitFor(() -> play.expect(play.getByLabelText(LINE_ROUTE)).toHaveFocus());
+                    play.type(play.getByLabelText(LINE_ROUTE), "people[[*]");
+                    play.keyboard("{Enter}");
+                    play.click(confirmation(play, screen, "Make the match a json").getByRole("button",
+                            StroomDom.button("Cancel")));
+                    play.waitFor(() -> play.expect(play.getByLabelText(LINE_ROUTE)).toHaveFocus());
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveValue("people[*]");
+                    play.keyboard("{Escape}");
+                    play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
+                            .toHaveTextContent("regex"));
+                })
+                // Record refused at the question: with no field to put right, the line closes on
+                // the match as it was, and is not asked about again
+                .story("ARecordRefusedAtTheQuestionLeavesTheMatch", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "person", LINE_ROUTE);
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "record");
+                    play.click(confirmation(play, screen, "Make the match a record").getByRole("button",
+                            StroomDom.button("Cancel")));
+                    play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN))
+                            .toHaveFocus());
+                    expectChip(play, "select people[*] · fields name, items");
+                    play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).toHaveBeenCalledTimes(1);
                 })
                 // A route typed is read by the parser when the box is left, its steps shown
                 .story("ARouteIsTyped", ShapeshifterNativeStories::render)
@@ -474,6 +600,31 @@ public final class ShapeshifterNativeStories {
     private static void closeWorkbench(final Play play) {
         play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
         play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP)).not().toBeNull());
+    }
+
+    // The template selected and its match opened on the strip's line, the keyboard in the field
+    // its kind shows
+    private static void openLine(final Play play, final String name, final String field) {
+        select(play, name);
+        play.click(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN));
+        play.waitFor(() -> play.expect(play.getByLabelText(field)).toHaveFocus());
+    }
+
+    // Record chosen on the open line from the keyboard alone: back from the field to the kind
+    // box, its list opened at its last option, which is record, and Enter once the list has the
+    // keyboard
+    private static void recordByKeyboard(final Play play, final Play screen) {
+        play.keyboard("{Shift>}{Tab}{/Shift}");
+        play.waitFor(() -> play.expect(play.getByLabelText(LINE_KIND)).toHaveFocus());
+        play.keyboard("{End}");
+        play.waitFor(() -> play.expect(screen.getByRole("option", "record")).toBeInTheDocument());
+        play.waitFor(() -> play.expect(play.getByLabelText(LINE_KIND)).not().toHaveFocus());
+        play.keyboard("{Enter}");
+    }
+
+    // The question asked before a match is replaced by another kind on the line
+    private static Play confirmation(final Play play, final Play screen, final String question) {
+        return play.within(screen.findByText(TextMatch.containing(question)).closest(StroomDom.DIALOG));
     }
 
     // The strip's match chip reads the text
