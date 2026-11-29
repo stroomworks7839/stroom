@@ -18,6 +18,7 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.errorhandler.LoggingErrorReceiver;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
@@ -31,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 /// The native formats registered wherever a configuration compiles (design 42 §9b step 1d): a
 /// json template runs in a pipeline's parser, and validates and previews in the editor.
@@ -54,6 +56,17 @@ class TestShapeshifterFormats {
 
     private static final String INPUT = "{\"people\": [{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"},\n"
                                         + "            {\"name\": \"Bob\", \"age\": 7}]}";
+
+    /// The workbench's trial of the person template: its match alone at the root, with no body,
+    /// as `Templates.experiment` makes it.
+    private static final String TRIAL = """
+            {"name": "people", "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person",
+               "match": {"json": {"select": "people[*]"}}}
+             ]}
+            """;
 
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> {
@@ -98,5 +111,38 @@ class TestShapeshifterFormats {
         assertThat(trace.getOutput()).contains("<person>Ann is 41</person>").contains("<person>Bob is 7</person>");
         assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getTemplateName)
                 .containsExactly("person", "person");
+    }
+
+    /// The workbench's trial of a json match (design 42 §9c, F3): the match alone at the root,
+    /// with no body, as `Templates.experiment` makes it. Each record is a frame placed where it
+    /// lies in the sample, which is what the sample page marks.
+    @Test
+    void aJsonMatchTriedAloneIsPlacedWhereItsRecordsLie() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(TRIAL, INPUT));
+
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getMessages()).isEmpty();
+        final String ann = "{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"}";
+        final String bob = "{\"name\": \"Bob\", \"age\": 7}";
+        assertThat(trace.getFrames())
+                .extracting(ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
+                .containsExactly(tuple((long) INPUT.indexOf(ann), ann.length()),
+                        tuple((long) INPUT.indexOf(bob), bob.length()));
+    }
+
+    /// A sample the reader cannot read says so in the trial's messages, for the sample page to
+    /// show: the records before the fault are read, and none after it.
+    @Test
+    void aJsonTrialOfASampleThatIsNoJsonSaysWhy() {
+        final String broken = "{\"people\": [{\"name\": \"Ann\"}, {\"name\": ]}";
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(TRIAL, broken));
+
+        assertThat(trace.isCompiled()).isTrue();
+        assertThat(trace.getFrames()).hasSize(1);
+        // Fatal, as the trial's project does not ignore errors
+        assertThat(trace.getMessages()).singleElement().satisfies(message -> {
+            assertThat(message.getSeverity()).isEqualTo("FATAL");
+            assertThat(message.getText()).contains("the JSON cannot be read");
+        });
     }
 }

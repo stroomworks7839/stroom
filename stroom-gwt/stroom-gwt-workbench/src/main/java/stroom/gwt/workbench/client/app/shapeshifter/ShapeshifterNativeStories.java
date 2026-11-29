@@ -16,10 +16,12 @@
 
 package stroom.gwt.workbench.client.app.shapeshifter;
 
+import stroom.gwt.workbench.client.app.rest.RecordedRequest;
 import stroom.gwt.workbench.client.app.rest.RestFixtures;
 import stroom.gwt.workbench.client.app.rest.RestReply;
 import stroom.gwt.workbench.client.app.screen.StroomDom;
 import stroom.gwt.workbench.framework.client.play.Play;
+import stroom.gwt.workbench.framework.client.play.Query;
 import stroom.gwt.workbench.framework.client.play.TextMatch;
 import stroom.gwt.workbench.framework.client.story.StoryContext;
 import stroom.gwt.workbench.framework.client.story.StoryLayout;
@@ -39,6 +41,10 @@ public final class ShapeshifterNativeStories {
     private static final String TITLE = "App/Shapeshifter/ShapeshifterNative";
     private static final String KIND = "Match kind";
     private static final String ROUTE = "Route";
+    // A mark the sample page draws
+    private static final String SAMPLE_MARK = ".sample__read .mark";
+    // A place the sample page marks as tried with no match
+    private static final String SAMPLE_TRIED = ".sample__read .mark--tried";
     // What the fields list says when it lists none
     private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
 
@@ -68,6 +74,82 @@ public final class ShapeshifterNativeStories {
                                       + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
                                       + "  \"data\": " + ShapeshifterEditorStories.asJsonString(PROJECT) + "\n"
                                       + "}";
+
+    // A sample of people, each a record the person template's route reaches
+    private static final String PEOPLE = "{\"people\": [{\"name\": \"Ann\", \"items\": []},\n"
+                                         + "            {\"name\": \"Bob\"}]}";
+
+    // A sample the JSON reader cannot read past its first record
+    private static final String BROKEN = "{\"people\": [{\"name\": \"Ann\"}, {\"name\": ]}";
+
+    // ShapeshifterResource.preview() of the person template's trial over PEOPLE, as the server
+    // answers it: each record a frame placed where it lies in the input (inputOffset), its
+    // content the reader's image and so no slice of the sample (contentOffset -1), its fields
+    // groups with no place
+    private static final String PEOPLE_TRIAL = """
+            {
+              "compiled": true, "sampleRead": true,
+              "input": "{\\"people\\": [{\\"name\\": \\"Ann\\", \\"items\\": []},\\n\
+                        {\\"name\\": \\"Bob\\"}]}",
+              "output": "",
+              "frames": [
+                {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000003",
+                 "templateName": "person", "matchIndex": 1, "depth": 0,
+                 "inputOffset": 12, "inputLength": 28, "contentOffset": -1, "contentLength": 0, "content": ""},
+                {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000003",
+                 "templateName": "person", "matchIndex": 2, "depth": 0,
+                 "inputOffset": 54, "inputLength": 15, "contentOffset": -1, "contentLength": 0, "content": ""}
+              ],
+              "captures": [],
+              "groups": [
+                {"frameId": 1, "index": 0, "contentOffset": -1, "contentLength": 0},
+                {"frameId": 1, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 1, "index": 2, "name": "items", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 2, "index": 0, "contentOffset": -1, "contentLength": 0},
+                {"frameId": 2, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 2, "index": 2, "name": "items", "contentOffset": -1, "contentLength": 0}
+              ],
+              "attempts": [
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000003", "matched": true,
+                 "inputOffset": 12, "contentOffset": 12, "nanos": 0},
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000003", "matched": true,
+                 "inputOffset": 54, "contentOffset": 54, "nanos": 0}
+              ],
+              "guards": [], "instructions": [], "outputs": [], "messages": [], "timings": [],
+              "attemptsSeen": 2, "runNanos": 1000
+            }""";
+
+    // The same over BROKEN, as the server answers it: the first record read, then the reader's
+    // fault, fatal, tried where it stopped
+    private static final String BROKEN_TRIAL = """
+            {
+              "compiled": true, "sampleRead": true,
+              "input": "{\\"people\\": [{\\"name\\": \\"Ann\\"}, {\\"name\\": ]}",
+              "output": "",
+              "frames": [
+                {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000003",
+                 "templateName": "person", "matchIndex": 1, "depth": 0,
+                 "inputOffset": 12, "inputLength": 15, "contentOffset": -1, "contentLength": 0, "content": ""}
+              ],
+              "captures": [],
+              "groups": [
+                {"frameId": 1, "index": 0, "contentOffset": -1, "contentLength": 0},
+                {"frameId": 1, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 1, "index": 2, "name": "items", "contentOffset": -1, "contentLength": 0}
+              ],
+              "attempts": [
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000003", "matched": true,
+                 "inputOffset": 12, "contentOffset": 12, "nanos": 0},
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000003", "matched": false,
+                 "inputOffset": 38, "contentOffset": 38, "nanos": 0}
+              ],
+              "guards": [], "instructions": [], "outputs": [], "timings": [],
+              "messages": [{"severity": "FATAL", "frameId": 0,
+                "text": "Template 'person' could not read a record: the JSON cannot be read at byte 38 \
+            of its content (line 1, byte 38 of the line): Unexpected character (']' (code 93)): \
+            expected a valid value"}],
+              "attemptsSeen": 2, "runNanos": 1000
+            }""";
 
     private ShapeshifterNativeStories() {
         // Static utility
@@ -276,6 +358,34 @@ public final class ShapeshifterNativeStories {
                     closeWorkbench(play);
                     expectChip(play, "fields sku");
                 })
+                // A json match is tried on the sample, as a pattern is: each record the route
+                // reaches is marked where it lies, and the bar counts them (design 42 §9c, F3)
+                .story("AJsonMatchIsTriedOnTheSample", context -> renderWithSample(context, PEOPLE))
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.waitFor(() -> play.expect(play.querySelector(SAMPLE_MARK)).toBeVisible());
+                    play.expect(play.querySelector(SAMPLE_MARK))
+                            .toHaveTextContent("{\"name\": \"Ann\", \"items\": []}");
+                    play.expect(pane(play, "Sample")).toHaveTextContent(TextMatch.regex("^Sample 2 matches"));
+                })
+                // A sample the reader cannot read: the records before the fault are marked, the
+                // place it failed is marked as tried, and why is said under the sample
+                .story("ASampleThatIsNoJsonSaysWhy", context -> renderWithSample(context, BROKEN))
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.waitFor(() -> play.expect(pane(play, "Sample"))
+                            .toHaveTextContent(TextMatch.regex("^Sample 1 match · tried at 2 places")));
+                    play.expect(play.querySelector(SAMPLE_TRIED)).toBeInTheDocument();
+                    play.expect(play.getByText(TextMatch.regex("the JSON cannot be read at byte 38")))
+                            .toBeVisible();
+                })
+                // A record match has nothing in a sample to try: it is handed values
+                .story("ARecordMatchHasNothingToTry", context -> renderWithSample(context, PEOPLE))
+                .withPlay(play -> {
+                    open(play, "item");
+                    play.expect(play.getByText(TextMatch.regex("A record match is handed values, never text")))
+                            .toBeVisible();
+                })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))
                 .withPlay(play -> {
@@ -330,6 +440,34 @@ public final class ShapeshifterNativeStories {
 
     private static Widget render(final StoryContext context) {
         return render(context, false);
+    }
+
+    // The document with a sample pasted, the trial of the person template answered as the
+    // server answers it
+    private static Widget renderWithSample(final StoryContext context, final String sample) {
+        final String doc = "{\n"
+                           + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
+                           + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(PROJECT) + ",\n"
+                           + "  \"sampleText\": " + ShapeshifterEditorStories.asJsonString(sample) + ",\n"
+                           + "  \"sampleKind\": \"PASTED\"\n"
+                           + "}";
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
+                .post("/shapeshifter/v1/preview", ShapeshifterNativeStories::trial)
+                .build());
+    }
+
+    // The trial of the person template over whichever sample the request carries
+    private static RestReply trial(final RecordedRequest request) {
+        return request.getBody().contains("Bob")
+                ? RestReply.json(PEOPLE_TRIAL)
+                : RestReply.json(BROKEN_TRIAL);
+    }
+
+    // A pane of the workbench by its name, whose button carries its summary
+    private static Query pane(final Play play, final String name) {
+        return play.getByRole("button", TextMatch.regex("^" + name + "( |$)"));
     }
 
     private static Widget render(final StoryContext context, final boolean readOnly) {

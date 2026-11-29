@@ -21,6 +21,7 @@
             <g:FlowPanel styleName="max sample__input">
                 <g:FocusPanel ui:field="read" styleName="sample__read">
                     <g:FlowPanel>
+                        <t:Label ui:field="failure" styleName="sample__failure" visible="false"/>
                         <t:Html ui:field="matches" styleName="content-box mono"/>
                         <t:Label ui:field="nothing" styleName="placeholder sample__placeholder"/>
                     </g:FlowPanel>

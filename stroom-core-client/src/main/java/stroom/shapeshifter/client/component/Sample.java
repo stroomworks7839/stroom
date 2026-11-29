@@ -78,6 +78,8 @@ public class Sample extends Component {
     @UiField
     TextArea sample;
     @UiField
+    Label failure;
+    @UiField
     Html matches;
     @UiField
     Label nothing;
@@ -189,7 +191,10 @@ public class Sample extends Component {
     /// @param marks Where the matches and their groups are in it.
     /// @param rows  Each match's place and groups.
     /// @param line  How many matched and where it was tried, said on the matches' title bar.
-    public void showMatches(final String text, final List<Mark> marks, final List<Row> rows, final String line) {
+    /// @param failure Why the run stopped, said over the sample, as a reader's that cannot read it
+    ///                does, or null where it did not.
+    public void showMatches(final String text, final List<Mark> marks, final List<Row> rows, final String line,
+                            final String failure) {
         samplePane.setNote(line);
         final SafeHtml marked = Marks.render(text, marks);
         // Left alone when nothing in it moved: a group kept shown is a class on the marks, not
@@ -232,6 +237,10 @@ public class Sample extends Component {
         }
         table.setHTML(html.toSafeHtml());
         showUnmarked(text);
+        this.failure.setText(failure == null
+                ? ""
+                : failure);
+        this.failure.setVisible(failure != null);
         table.setVisible(!rows.isEmpty());
         noDetail.setText("Nothing matched.");
         noDetail.setVisible(rows.isEmpty());
@@ -242,6 +251,7 @@ public class Sample extends Component {
     /// @param why What to say under the sample, or nothing.
     public void showNothing(final String why) {
         samplePane.setNote(null);
+        failure.setVisible(false);
         shownMarks = Marks.render(sample.getText(), List.of());
         matches.setHTML(shownMarks);
         showUnmarked(sample.getText());

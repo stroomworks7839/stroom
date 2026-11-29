@@ -22,6 +22,7 @@ import stroom.shapeshifter.client.model.PatternNodes;
 import stroom.shapeshifter.client.model.Patterns;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.ProjectText;
+import stroom.shapeshifter.client.model.SampleTrial;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.MatchExpression;
@@ -333,11 +334,14 @@ public class SampleController extends Controller {
         }
         final MatchExpression match = template.match();
         if (!(match instanceof MatchExpression.Regex) && !(match instanceof MatchExpression.Pattern)
-            && !(match instanceof MatchExpression.Parts) && !(match instanceof MatchExpression.Delimiter)) {
+            && !(match instanceof MatchExpression.Parts) && !(match instanceof MatchExpression.Delimiter)
+            && !(match instanceof MatchExpression.Native.Json)) {
             trace = null;
             requested = null;
             onStopped.accept(null);
-            view.showNothing("A " + Templates.kind(match) + " match has no pattern to try against a sample.");
+            view.showNothing(match instanceof MatchExpression.Record
+                    ? "A record match is handed values, never text: there is nothing in a sample to try it on."
+                    : "A " + Templates.kind(match) + " match has no pattern to try against a sample.");
             return;
         }
         final String sample = view.getSample();
@@ -423,21 +427,28 @@ public class SampleController extends Controller {
                 }
             }
         }
-        int matches = 0;
+        // Every match is counted; one is marked where it has a place (SampleTrial.place). A record
+        // a reader found is placed where it lies, and what it holds is not shown (design 42 §9c,
+        // F-Q2): its fields have no place, nor has any group of a match that is no slice.
+        final int matches = SampleTrial.matches(trace.getFrames());
         for (final Frame frame : trace.getFrames()) {
-            if (frame.getParentId() != TraceModel.ROOT
-                || frame.getContentOffset() == ShapeshifterTrace.NOT_A_SLICE) {
+            if (frame.getParentId() != TraceModel.ROOT) {
                 continue;
             }
-            matches++;
-            final int from = frame.getContentOffset();
+            final SampleTrial.Place place = SampleTrial.place(frame);
+            if (place == null) {
+                continue;
+            }
+            final int from = place.from();
             // Ruled, as $0: the whole match is a group here, with its colour in the groups list
             // (ruled 2026-11-20), where the Design tab draws a match only when it is pointed at
             marks.add(new Mark(Mark.Kind.MATCH, frame.getId(), -1, frame.getTemplateId(), from,
-                    from + frame.getContentLength(), colour, "Match " + frame.getMatchIndex(), true));
+                    from + place.length(), colour, "Match " + frame.getMatchIndex(), true));
             final List<Sample.Cell> cells = new ArrayList<>();
-            addGroups(marks, cells, text, frame, groupsOf(frame.getId()));
-            rows.add(new Sample.Row(frame.getMatchIndex(), from, frame.getContentLength(), cells));
+            if (place.slice()) {
+                addGroups(marks, cells, text, frame, groupsOf(frame.getId()));
+            }
+            rows.add(new Sample.Row(frame.getMatchIndex(), from, place.length(), cells));
         }
         final String got = matches == 0
                 ? addProgress(marks, text)
@@ -449,20 +460,15 @@ public class SampleController extends Controller {
             onStopped.accept(null);
         }
         marks.sort(Mark.OUTER_FIRST);
-        // Where a tree stopped says more than where it was tried, and the bar has room for one
-        view.showMatches(text, marks, rows, got != null
-                ? "No matches · " + got
-                : matches == 0
-                ? "No matches · tried at " + tried + (tried == 1
-                        ? " place"
-                        : " places")
-                : matches + (matches == 1
-                        ? " match"
-                        : " matches") + " · tried at " + tried + (tried == 1
-                        ? " place"
-                        : " places"));
+        // Where a tree stopped says more than where it was tried, and the bar has room for one. A
+        // run that ended in an error, as a reader's that cannot read the sample does, says why
+        // over the sample, where the place it was tried and failed is marked: the trial's
+        // messages reach nowhere else
+        view.showMatches(text, marks, rows, SampleTrial.summary(matches, tried, got),
+                SampleTrial.failure(trace.getMessages()));
         light();
     }
+
 
     // A tree, with a sequence at its root, that compiled and matched nowhere: it can be asked how
     // far it got

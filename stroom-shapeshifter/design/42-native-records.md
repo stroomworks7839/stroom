@@ -771,7 +771,7 @@ holds only for a match with nothing written in it, so F1 keeps a narrower refusa
 |---|---|---|---|
 | F1 | **The kinds become editable.** `editable()` goes, with the locks and refusals it fed: the picker offers json and record, a choice replaces the match outright with the kind's blank (`Templates.blank`), what it held kept as a draft. A json or record match holding a route or fields is still not converted (F-Q5). The sentences stay until F2 replaces them. **Built 2026-11-28** (below) | `MatchKind`, `MatchEditor`, `MatchEditorController`, `Templates` | client JVM tests; the `ShapeshifterNative` stories rewritten to what is now true |
 | F2 | **The form.** F1's refusal of a match holding a route or fields goes. One form for both kinds (`ReaderMatch`): the route as a text box read when it is left or Enter is pressed, parsed by `Route.parse` and refused in place with its character and reason, written back as `Route.text()` gives it, and beneath it the route's steps as a breadcrumb, `each top-level value` for the root; then the fields, a list added to, renamed and removed from, its empty state saying the fields are the labels the body reads. A record's form is the same with the route hidden. Reordering the fields waits for an author to need it. **Built 2026-11-28** (below) | one component and its controller, the strip's `DefinitionList` for the fields | stories: each form shown, read-only, a route typed, refused in place, kept through another edit and taken when the workbench closes, a `$` refused with its own word, fields added, renamed and removed, under the leak check |
-| F3 | **The sample tries a json match.** A json template is tried as the others are, through `preview` with the trial project, and the sample marks each record where it lies. A record match still has nothing to try: no text is a record, which only a value handed to the template is. | `SampleController`, `Templates.experiment` | stories with the preview stubbed: records marked, a document Jackson cannot read showing its message |
+| F3 | **The sample tries a json match.** A json template is tried as the others are, through `preview` with the trial project, and the sample marks each record where it lies. A record match still has nothing to try: no text is a record, which only a value handed to the template is. **Built 2026-11-28** (below) | `SampleController`, `Templates.experiment` | stories with the preview stubbed: records marked, a document Jackson cannot read showing its message |
 | F4 | **The walkthrough.** `json_to_xml_native` built from a blank project in the editor, a stage and a screenshot per step as design 46's rungs are, its project checked against the fixture's by containment. It is the evidence that the form makes the kind authorable, and the place a missing affordance shows. | a story file of its own, design 46's pattern | the stories; the screenshots read in order |
 
 **F1 as built, 2026-11-28.** `MatchKind.editable()` is gone, and with it the locked picker and
@@ -843,6 +843,33 @@ F1's refusal of a match holding a route or fields is gone, as F-Q5 said. The sto
 - both forms disabled in a read-only document, the note asking nothing there.
 
 `TestRoutes` pins the reading, the refusal, the spelling and the crumbs.
+
+**F3 as built, 2026-11-28.** The sample page tries a json match as it tries a pattern: the
+match alone at the root, through `preview`, each record it finds marked. The work was the client's.
+A record's frame is no slice of the sample, since its content is the reader's image of it, so the
+trace gives it no content offset (`NOT_A_SLICE`, as the trace's contract says). The trace does give
+where it lies in the input, which at the root is the sample, already counted in characters by
+`TraceChars`. So a top-level frame that is no slice is marked by its input span, and its fields,
+groups with no place, are not shown (F-Q2). A sample the reader cannot read marks the records
+before the fault and the fault's place as tried, and says why over the sample, with any warning
+the run gave, such as that the sample was cut short, which is then why the reader failed: a
+trial's messages reach nowhere else, the workbench's messages pane being the document's Run's.
+The rules are `SampleTrial`'s, a plain class with its own tests:
+- every top-level frame is counted;
+- one is marked where it has a place;
+- a match that is no slice shows no groups.
+
+Review found four things the first build got wrong:
+- **The error ran past the pane.** It was in the sample's bar, where it ran past the pane's edge.
+- **The error was out of sight.** It moved under the sample, which on a long sample put it beyond
+  what was in view, so it is now over the sample.
+- **Unplaced matches went uncounted.** They were skipped before they were counted, which under an
+  `any` level, where a match after the first has no place, made the bar count one of several.
+- **A cut-short sample's warning was not shown.** A record match still has nothing to try, and its
+sentence now says so: it is handed values, never text. `TestShapeshifterFormats` pins the server's
+side, a json match tried alone placing each record where it lies and a broken sample's fatal
+message, and the stubs of the three new `ShapeshifterNative` stories are those traces as the
+server answered them.
 
 **Rulings.**
 

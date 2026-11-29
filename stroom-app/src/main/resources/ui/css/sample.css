@@ -44,6 +44,15 @@
     padding-top: 8px;
 }
 
+/* Why the trial's run stopped, as a reader's that cannot read the sample does: over the sample,
+   so it is seen with the marks however long the sample is. */
+.sample__failure {
+    color: var(--text-color--red);
+    font-size: var(--font-size-12);
+    padding: 8px 12px 0;
+    white-space: pre-wrap;
+}
+
 .sample__detail {
     padding: 4px 12px 8px;
 }
