@@ -77,8 +77,9 @@ class TestParquetBuffer {
     }
 
     @Test
-    void theCitiesAreUncompressedSoNoCodecIsOnTheClasspathYet() throws IOException {
-        // The module carries no codec: a compressed file is the reader's step (2c) to provide for
+    void theCitiesAreUncompressed() throws IOException {
+        // So a reading of them needs no codec; the codecs are TestParquetRecords' and
+        // TestParquetCodecs'
         final byte[] file = Files.readAllBytes(CITIES);
 
         try (final ParquetFileReader reader = new ParquetBuffer(file, 0, file.length).open()) {

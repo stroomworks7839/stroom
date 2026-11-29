@@ -19,10 +19,9 @@ ext.moduleName = 'stroom.shapeshifter.formats.parquet'
 dependencies {
 
     // Parquet's reader (design 42 §9d), in a module of its own so that Hadoop is never the
-    // engine's or the JSON reader's (ruling 3). Nothing of the engine is used yet: the reader
-    // that implements its interfaces is step 2b, and whether its registration puts engine types
-    // in this module's public signatures, and so needs `api`, is decided there.
-    implementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')
+    // engine's or the JSON reader's (ruling 3). `api`, since the module's one public class,
+    // ParquetFormat, registers with the engine's FormatRegistry.Builder, which its callers name.
+    api project(':stroom-shapeshifter:stroom-shapeshifter-engine')
 
     // The Hadoop Stroom already ships, non-transitive, which parquet-hadoop's reader classes
     // name in their signatures though the reading itself needs no FileSystem.
@@ -44,6 +43,13 @@ dependencies {
     // At parquet-column's version, for one class's loading: PrimitiveStringifier, which reading a
     // schema initialises, holds a stringifier for the geometry types, which names JTS (2a).
     implementation(libs.jts.core) { transitive = false }
+
+    // The codecs pages are decompressed with, each called directly rather than through Hadoop's
+    // (2c, ruled 2026-11-29): Snappy, zstd, which Stroom ships already, and LZ4_RAW; gzip is the
+    // JDK's. None has dependencies of its own.
+    implementation(libs.snappy.java) { transitive = false }
+    implementation(libs.zstd.jni) { transitive = false }
+    implementation(libs.aircompressor) { transitive = false }
 
     testImplementation libs.bundles.common.test.implementation
     testRuntimeOnly libs.bundles.common.test.runtime

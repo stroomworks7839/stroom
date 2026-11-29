@@ -916,7 +916,7 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 |---|---|---|---|
 | 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. **Built 2026-11-29** (below) | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
 | 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses. **Built 2026-11-29** (below) | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
-| 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
+| 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3). **Built 2026-11-29** (below) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
 | 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
 | 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4 | test resources, the ledger, the README | the corpus |
 | 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
@@ -966,6 +966,61 @@ by review, would have taken a parquet match for a named one, said it was never d
 and brought it back as the named kind's draft; it now has the kind `PARQUET`, shown on the chip
 as its route and fields and in the match editor with a note that it is edited in the Source tab,
 and not offered by the picker (`MatchKind.OFFERED`) until 2f gives it its form.
+
+**2c as built, 2026-11-29.** `ParquetFormat.register` is the package's one public class, as
+`JsonFormat`'s is; `ParquetReader`, `ParquetRecords`, `Rows`, `ParquetValues` and `ParquetCodecs`
+are package-private. A reading opens the region as `ParquetBuffer`'s file at its first `next`, asks
+parquet-java for the columns the template reads and no others, builds each row as an engine map
+through converters of its own (`Rows`), walks the route within it as JSON's reader does, and
+answers each value reached as a record, its fields that value's members. 55 tests, against files
+parquet-java writes in memory.
+
+**Codecs, ruled 2026-11-29: Snappy, gzip, zstd and LZ4_RAW**, what pyarrow, Spark and DuckDB
+write. Each is its library called directly through a `CompressionCodecFactory` of the package's,
+snappy-java, the JDK, zstd-jni and aircompressor, not through Hadoop's codecs, which load Hadoop's
+configuration from XML and need more of Hadoop than Stroom carries. New to Stroom: snappy-java,
+2.4 MB, and aircompressor, 0.25 MB, both in the catalogue; zstd-jni ships already. A page in any
+other codec (Brotli, LZO, the older LZ4 framing) is refused by name, and one that decompresses to
+other than the size its header gives is refused too. The tests' files are compressed by the same
+libraries' compressors, for the same reason; parquet-java writes everything else of them.
+
+**Projection.** With no route a record is a row and its fields columns, so the columns read are
+the fields the file has; with one, the fields are members of what it reaches, all within its first
+step's column, which is read whole. Where a template reads no column the file has, the rows are
+counted from the footer and not decoded, each a record with every field absent; a route whose
+column the file has not got reaches nothing. A test breaks one column's page header and reads
+round it, which is the projection seen.
+
+Decisions the step made, not the plan:
+
+- **A timestamp not adjusted to UTC has no `Z`.** PQ2 says "in UTC", which is what an adjusted
+  one is; a local one names no zone, and writing `Z` would invent one. A `TIME` is spelt as a
+  timestamp is, ISO-8601 at its unit's precision, and a half-precision float is a double.
+- **Null is absent where it is a field, and held where it is an element.** A null column or
+  struct member is not in its map; a list's null element and a map's null value are held as null,
+  as JSON's are. A null the route reaches is no record. A field repeated without a list's
+  annotation is a list, empty where it has no values; a list in any of the older forms the
+  format's rules read (a repeated primitive, a repeated group of several fields, one named
+  `array` or `<name>_tuple`) is read as one.
+- **A map whose keys are not primitive** makes the file unreadable when it is opened: a map's
+  keys are scalars.
+- **The problem reads** `the content cannot be read as Parquet: <parquet-java's reason>`, its
+  cause's words added where they say more; parquet-java names the file by what `ParquetBuffer`
+  says it is, `the content`. A codec's native library that will not load, a `LinkageError`, is
+  answered so too, never thrown through the level.
+- **A float is the double its shortest text reads as**, `0.1`, not the `0.10000000149011612`
+  widening gives: the float exactly, spelt as its writer spells it. A half-precision float is
+  the fewest figures that read back as the same half.
+- **Text that is not UTF-8 is its bytes, raw** (ruled 2026-11-29 at review), as a binary that
+  says nothing of text is: kept, and never taken for text (D38).
+- **A value its annotation cannot spell is what the file holds without it**: a time outside a
+  day the integer, a decimal of no bytes or an INT96 not twelve the bytes. PQ3's unreadability
+  is the file's and its pages', so one bad value does not lose the rows after it.
+- **No page is decompressed into more than it can hold.** Snappy's and zstd's own statement of
+  their size is checked against the page header before anything is made, a zstd frame that
+  states none is read as it grows, and an LZ4_RAW page claiming more than 255 bytes for each of
+  its own is refused: a few bytes of header cannot ask for gigabytes, and snappy-java's native
+  code is never handed an array smaller than its stream says.
 
 **Rulings, 2026-11-29**: each as proposed.
 
