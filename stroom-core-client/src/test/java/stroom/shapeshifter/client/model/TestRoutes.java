@@ -17,6 +17,7 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
@@ -26,14 +27,15 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A json match's route as its form reads and shows it (design 42 §9c, F-Q1).
+/// A reader's route as its form reads and shows it (design 42 §9c, F-Q1, step 2f).
 class TestRoutes {
 
     @Test
     void anEmptyBoxIsTheRootAndTheRootIsAnEmptyBox() {
         assertThat(Routes.read("")).isEqualTo(Route.ROOT);
         assertThat(Routes.read(null)).isEqualTo(Route.ROOT);
-        assertThat(Routes.refusal("")).isNull();
+        assertThat(Routes.refusal(MatchKind.JSON, "")).isNull();
+        assertThat(Routes.refusal(MatchKind.PARQUET, "")).isNull();
         assertThat(Routes.written(Route.ROOT)).isEmpty();
     }
 
@@ -42,7 +44,7 @@ class TestRoutes {
         // The parser would refuse it as a name with a space at its end, which is not what the
         // author did: they emptied the box
         assertThat(Routes.read("  ")).isEqualTo(Route.ROOT);
-        assertThat(Routes.refusal(" ")).isNull();
+        assertThat(Routes.refusal(MatchKind.JSON, " ")).isNull();
     }
 
     @Test
@@ -56,28 +58,56 @@ class TestRoutes {
 
     @Test
     void textThatIsNoRouteIsRefusedWithTheParsersReason() {
-        assertThat(Routes.refusal("$.people")).contains("a route has no '$'");
-        assertThat(Routes.refusal("people[?(@.age)]")).contains("character 8").contains("never by a test of a value");
+        assertThat(Routes.refusal(MatchKind.JSON, "$.people")).contains("a route has no '$'");
+        assertThat(Routes.refusal(MatchKind.JSON, "people[?(@.age)]")).contains("character 8")
+                .contains("never by a test of a value");
+        assertThat(Routes.refusal(MatchKind.PARQUET, "$.orders")).contains("a route has no '$'");
         assertThatThrownBy(() -> Routes.read("people..name")).isInstanceOf(ConfigException.class);
     }
 
     @Test
+    void aParquetRouteStartsWithAColumnAsItsMatchSays() {
+        // A row is never a list: the model's own constructor refuses the route, and its reason is
+        // the box's, where a json route may start anywhere
+        assertThat(Routes.refusal(MatchKind.PARQUET, "[*]")).startsWith("A parquet route starts with a column's name");
+        assertThat(Routes.refusal(MatchKind.JSON, "[*]")).isNull();
+        assertThat(Routes.refusal(MatchKind.PARQUET, "orders[*]")).isNull();
+        assertThat(Routes.match(MatchKind.PARQUET, Routes.read("orders[*]"), List.of("sku")))
+                .isEqualTo(new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of("sku")));
+        assertThat(Routes.match(MatchKind.JSON, Route.ROOT, List.of()))
+                .isEqualTo(new MatchExpression.Native.Json(Route.ROOT, List.of()));
+    }
+
+    @Test
     void theCrumbsStartAtEachTopLevelValueAndNameEveryStep() {
-        assertThat(Routes.crumbs(Route.ROOT)).containsExactly(Routes.START);
-        assertThat(Routes.crumbs(Routes.read("people[*].orders[2]")))
+        assertThat(Routes.crumbs(MatchKind.JSON, Route.ROOT)).containsExactly(Routes.START);
+        assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("people[*].orders[2]")))
                 .isEqualTo(List.of(Routes.START, "people", "every element", "orders", "element 2"));
-        assertThat(Routes.crumbs(Routes.read("[\"a.b\"]"))).containsExactly(Routes.START, "a.b");
+        assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("[\"a.b\"]"))).containsExactly(Routes.START, "a.b");
+    }
+
+    @Test
+    void aParquetRoutesCrumbsStartAtEachRow() {
+        assertThat(Routes.start(MatchKind.PARQUET)).isEqualTo(Routes.ROWS);
+        assertThat(Routes.crumbs(MatchKind.PARQUET, Routes.read("orders[*]")))
+                .containsExactly(Routes.ROWS, "orders", "every element");
+        // A column named as the start is quoted, and the other start is a name like any other
+        assertThat(Routes.crumbs(MatchKind.PARQUET, Routes.read("[\"each row\"]")))
+                .containsExactly(Routes.ROWS, "\"each row\"");
+        assertThat(Routes.crumbs(MatchKind.PARQUET, Routes.read("[\"each top-level value\"]")))
+                .containsExactly(Routes.ROWS, "each top-level value");
     }
 
     @Test
     void aMemberNamedLikeAStepIsQuotedInItsCrumb() {
         // Else ["every element"] and [*] would read the same
-        assertThat(Routes.crumbs(Routes.read("[\"every element\"]")))
+        assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("[\"every element\"]")))
                 .containsExactly(Routes.START, "\"every element\"");
-        assertThat(Routes.crumbs(Routes.read("[\"element 2\"]")))
+        assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("[\"element 2\"]")))
                 .containsExactly(Routes.START, "\"element 2\"");
-        assertThat(Routes.crumbs(Routes.read("[\"each top-level value\"]")))
+        assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("[\"each top-level value\"]")))
                 .containsExactly(Routes.START, "\"each top-level value\"");
-        assertThat(Routes.crumbs(Routes.read("[\"element\"]"))).containsExactly(Routes.START, "element");
+        assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("[\"element\"]")))
+                .containsExactly(Routes.START, "element");
     }
 }

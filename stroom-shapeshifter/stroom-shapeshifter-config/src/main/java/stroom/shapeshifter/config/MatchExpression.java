@@ -182,6 +182,12 @@ public sealed interface MatchExpression {
         /// @return true for a binary format
         boolean binary();
 
+        /// The route to the records, from where the format starts: each top-level value of JSON,
+        /// each row of Parquet.
+        ///
+        /// @return the route, [Route#ROOT] for the records the format starts with
+        Route select();
+
         /// The fields this template declares.
         ///
         /// @return the names in group order from 1, or empty to take them from the labels read

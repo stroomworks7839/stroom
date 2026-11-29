@@ -42,10 +42,9 @@ public enum MatchKind {
     PARQUET("parquet", "parquet", "records a Parquet reader selects by a route within each row, each "
                                   + "record's fields its labels");
 
-    /// The kinds the match editor's picker offers: every one but parquet, which is shown for what
-    /// it is but not yet chosen there, its form being design 42's step 2f.
+    /// The kinds the match editor's picker offers, in its order: every one, the readers' together.
     public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,
-            JSON, RECORD);
+            JSON, PARQUET, RECORD);
 
     private final String spelling;
     private final String label;

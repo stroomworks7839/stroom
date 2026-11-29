@@ -109,7 +109,7 @@ class TestMatchLine {
     }
 
     @Test
-    void theLineSpellsARegexADelimiterAJsonMatchAndARecordMatch() {
+    void theLineSpellsARegexADelimiterAJsonMatchAParquetMatchAndARecordMatch() {
         assertThat(MatchLine.spells(NEWLINE)).isTrue();
         assertThat(MatchLine.spells(new MatchExpression.Regex("a", null, 0))).isTrue();
         assertThat(MatchLine.spells(PEOPLE)).isTrue();
@@ -147,8 +147,36 @@ class TestMatchLine {
         final MatchLine line = new MatchLine(MatchKind.JSON, "", "\\n", "", "", "people[?(@.age)]");
 
         assertThat(line.toMatch(PEOPLE)).isNull();
-        assertThat(line.refusal()).isEqualTo(Routes.refusal("people[?(@.age)]")).isNotNull();
+        assertThat(line.refusal()).isEqualTo(Routes.refusal(MatchKind.JSON, "people[?(@.age)]")).isNotNull();
         assertThat(MatchLine.of(PEOPLE).refusal()).isNull();
+    }
+
+    @Test
+    void aParquetMatchIsWrittenFromItsRouteAsAJsonOneIs() {
+        final MatchExpression.Native.Parquet orders = new MatchExpression.Native.Parquet(Route.parse("orders[*]"),
+                List.of("sku"));
+        final MatchLine line = MatchLine.of(orders);
+
+        assertThat(MatchLine.spells(orders)).isTrue();
+        assertThat(line.kind()).isEqualTo(MatchKind.PARQUET);
+        assertThat(line.route()).isEqualTo("orders[*]");
+        assertThat(line.toMatch(orders)).isEqualTo(orders);
+        // Its fields are kept; a json match's are not a parquet match's to keep
+        assertThat(new MatchLine(MatchKind.PARQUET, "", "\\n", "", "", "items[*]").toMatch(orders))
+                .isEqualTo(new MatchExpression.Native.Parquet(Route.parse("items[*]"), List.of("sku")));
+        assertThat(line.toMatch(PEOPLE)).isEqualTo(new MatchExpression.Native.Parquet(Route.parse("orders[*]"),
+                List.of()));
+        assertThat(line.withKind(MatchKind.JSON).toMatch(orders))
+                .isEqualTo(new MatchExpression.Native.Json(Route.parse("orders[*]"), List.of()));
+    }
+
+    @Test
+    void aParquetRouteThatStartsWithAListIsNotAMatchAndSaysWhy() {
+        final MatchLine line = new MatchLine(MatchKind.PARQUET, "", "\\n", "", "", "[*]");
+
+        assertThat(line.toMatch(Templates.blank(MatchKind.PARQUET))).isNull();
+        assertThat(line.refusal()).startsWith("A parquet route starts with a column's name");
+        assertThat(line.withKind(MatchKind.JSON).refusal()).isNull();
     }
 
     @Test

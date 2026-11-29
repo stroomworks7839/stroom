@@ -4,13 +4,13 @@
              xmlns:t="urn:import:stroom.widget.text.client"
              xmlns:g="urn:import:com.google.gwt.user.client.ui"
              xmlns:ss="urn:import:stroom.shapeshifter.client.component">
-    <!-- A reader's match (design 42 §9c): a json match's route and fields, or a record's fields
+    <!-- A reader's match (design 42 §9c): a json or parquet match's route and fields, or a record's fields
          alone. The route is typed and read by the parser, which says where it went wrong; beneath
          it, the steps the parser found. -->
     <g:FlowPanel styleName="workbench-form__right">
         <g:FlowPanel ui:field="routeSection" styleName="workbench-form__section">
             <form:FormGroup identity="shapeshifterReaderRoute" label="Route"
-                            helpText="Where each record is, from each top-level value: member names joined by '.', [*] for every element of an array, [n] for one, [&quot;a.b&quot;] for a name the plain form cannot spell. Empty for each top-level value itself.">
+                            helpText="Where each record is, from where the format starts - each top-level value of JSON, each row of Parquet: member names joined by '.', [*] for every element of a list, [n] for one, [&quot;a.b&quot;] for a name the plain form cannot spell. A Parquet route starts with a column's name. Empty for those values or rows themselves.">
                 <form:TextBox ui:field="route" addStyleNames="w-100" ariaLabel="Route"
                               placeholder="each top-level value"/>
             </form:FormGroup>

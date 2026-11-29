@@ -85,7 +85,14 @@ public class ReaderMatch extends Component {
         fields.setEnabled(!readOnly);
     }
 
-    /// @param shown Whether the match has a route: a json match does, a record match does not.
+    /// @param start Where the kind's routes start, which an empty box means: each top-level value
+    ///        of JSON, each row of Parquet.
+    public void setRouteStart(final String start) {
+        route.setPlaceholder(start);
+    }
+
+    /// @param shown Whether the match has a route: a json or parquet match does, a record match
+    ///        does not.
     public void showRoute(final boolean shown) {
         routeSection.setVisible(shown);
     }
@@ -93,7 +100,7 @@ public class ReaderMatch extends Component {
     /// Puts a route in the box, and says again whether it is one: setting the text fires no
     /// change, so a reason the box showed for text it no longer holds would otherwise stay.
     ///
-    /// @param text The route as the box shows it, empty for each top-level value.
+    /// @param text The route as the box shows it, empty for where the kind's records start.
     public void setRoute(final String text) {
         route.setText(text);
         InvalidInputs.showReason(route);

@@ -26,7 +26,6 @@ import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,6 +109,18 @@ class TestMatchKind {
     }
 
     @Test
+    void aReadersChipStartsWhereItsCrumbsDo() {
+        // Design 42 2f's review: the chip wrote each kind's start out itself, beside the crumbs'
+        for (final MatchExpression.Native reader : List.<MatchExpression.Native>of(
+                new MatchExpression.Native.Json(null, List.of()),
+                new MatchExpression.Native.Parquet(null, List.of()))) {
+            final MatchKind kind = MatchKind.of(reader);
+            assertThat(Templates.describe(reader)).as(kind.name())
+                    .isEqualTo("select " + Routes.crumbs(kind, reader.select()).get(0) + " · fields as read");
+        }
+    }
+
+    @Test
     void aParquetMatchIsItsOwnKindAndNeverNamed() {
         // Design 42 2b's review: taken for named, it was said never to be dispatched to, and a
         // named draft kept for it brought the parquet match back
@@ -120,14 +131,14 @@ class TestMatchKind {
         assertThat(Templates.describe(new MatchExpression.Native.Parquet(null, List.of())))
                 .isEqualTo("select each row · fields as read");
         assertThat(Templates.holdsPattern(parquet)).isFalse();
-        assertThat(MatchLine.spells(parquet)).as("the workbench's, not the line's").isFalse();
+        assertThat(MatchLine.spells(parquet)).as("the line's, as json is (step 2f)").isTrue();
     }
 
     @Test
-    void thePickerOffersEveryKindButParquetUntilItsForm() {
-        assertThat(MatchKind.OFFERED).doesNotContain(MatchKind.PARQUET);
-        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(Arrays.stream(MatchKind.values())
-                .filter(kind -> kind != MatchKind.PARQUET)
-                .toArray(MatchKind[]::new));
+    void thePickerOffersEveryKindTheReadersTogether() {
+        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
+        assertThat(MatchKind.OFFERED.subList(MatchKind.OFFERED.indexOf(MatchKind.JSON),
+                MatchKind.OFFERED.indexOf(MatchKind.JSON) + 3))
+                .containsExactly(MatchKind.JSON, MatchKind.PARQUET, MatchKind.RECORD);
     }
 }

@@ -16,12 +16,12 @@
 
 package stroom.shapeshifter.client.component;
 
+import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.Routes;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.widget.component.client.Contexts;
 import stroom.widget.component.client.Controller;
@@ -33,11 +33,12 @@ import com.google.web.bindery.event.shared.EventBus;
 import java.util.ArrayList;
 import java.util.List;
 
-/// The form of a reader's match (design 42 §9c, F2): a json match's route and fields, a record
-/// match's fields. The route is read by the config module's parser when the box is left or Enter
-/// is pressed in it: text that
-/// is no route is refused in place with the parser's reason and nothing is written, and a route
-/// that is one is written, the box then showing it as the parser spells it. A field is added or
+/// The form of a reader's match (design 42 §9c, F2, step 2f): a json or parquet match's route and
+/// fields, a record match's fields. Which routes a kind takes is the model's to say: a parquet
+/// route that starts anywhere but a column is refused with its reason. The route is read by the
+/// config module's parser when the box is left or Enter is pressed in it: text that is no route
+/// is refused in place with the parser's reason and nothing is written, and a route that is one
+/// is written, the box then showing it as the parser spells it. A field is added or
 /// renamed through the name prompt, which refuses a blank or a name the match already lists.
 public class ReaderMatchController
         extends Controller
@@ -56,6 +57,8 @@ public class ReaderMatchController
 
     private ProjectHost host;
     private String templateId;
+    // The kind the form shows, whose routes the box's check reads
+    private MatchKind kind = MatchKind.JSON;
 
     /// Made by GIN.
     ///
@@ -78,7 +81,7 @@ public class ReaderMatchController
                 setTemplate(templateId);
             }
         });
-        view.setRouteRefusal(Routes::refusal);
+        view.setRouteRefusal(text -> Routes.refusal(kind, text));
         view.setOnRoute(this::onRoute);
         view.setOnAddField(this::onAddField);
         view.setOnRenameField(this::onRenameField);
@@ -92,9 +95,7 @@ public class ReaderMatchController
 
     @Override
     public void setTemplate(final String id) {
-        // Text the author is still putting right is theirs until they leave this template or
-        // close the workbench: an edit elsewhere in the match redraws the form, not the box.
-        final boolean keepTyped = id.equals(templateId) && view.holdsRefusedRoute();
+        final boolean sameTemplate = id.equals(templateId);
         this.templateId = id;
         final Template template = host.template(id);
         if (template == null) {
@@ -102,14 +103,28 @@ public class ReaderMatchController
         }
         applyReadOnly();
         final MatchExpression match = template.match();
-        if (match instanceof final MatchExpression.Native.Json json) {
+        if (match instanceof final MatchExpression.Native reader) {
+            // The kind first, since the box's text is checked against its routes: a route one kind
+            // refused may be one the kind now chosen takes
+            kind = MatchKind.of(match);
+            // Text the author is still putting right is theirs until they leave this template or
+            // close the workbench: an edit elsewhere in the match redraws the form, not the box.
+            // Text the new kind takes is not kept, so nothing the author never saw accepted is
+            // written when the workbench closes.
+            final boolean keepTyped = sameTemplate && view.holdsRefusedRoute();
             view.showRoute(true);
-            if (!keepTyped) {
-                view.setRoute(Routes.written(json.select()));
-            }
-            view.setSteps(Routes.crumbs(json.select()));
-            view.setDescription("Every template in a mode reads one kind, so a json template's mode holds "
-                                + "json templates alone.");
+            view.setRouteStart(Routes.start(kind));
+            // Set again even when kept, so the reason shown is the kind's own
+            view.setRoute(keepTyped
+                    ? view.getRoute()
+                    : Routes.written(reader.select()));
+            view.setSteps(Routes.crumbs(kind, reader.select()));
+            view.setDescription(kind == MatchKind.PARQUET
+                    ? "Its matches are a Parquet file's rows, or what the route reaches within each, read only "
+                      + "from a stream's record: a pasted sample is text, and holds none. Every template in a mode "
+                      + "reads one kind, so a parquet template's mode holds parquet templates alone."
+                    : "Every template in a mode reads one kind, so a json template's mode holds json templates "
+                      + "alone.");
         } else if (match instanceof MatchExpression.Record) {
             view.showRoute(false);
             view.setDescription("Its matches are the maps handed to it as values, a list's elements or the "
@@ -125,20 +140,21 @@ public class ReaderMatchController
             rows.add(new DefinitionList.Row(fields.get(i), "$" + (i + 1)));
         }
         view.setFields(rows);
-        view.setFieldsNote(fieldsNote(fields.isEmpty(), readOnly));
+        view.setFieldsNote(fieldsNote(MatchKind.of(match), fields.isEmpty(), readOnly));
     }
 
     /// What a fields list says under it: what the fields are when none are listed, and, where they
-    /// can be listed, why an author might.
+    /// can be listed and the match can be tried on a sample, why an author might.
     ///
+    /// @param kind     The match's kind: a parquet or record match is never tried on a sample.
     /// @param none     Whether none are listed.
     /// @param readOnly Whether the document may not be changed, so none can be.
     /// @return The note.
-    static String fieldsNote(final boolean none, final boolean readOnly) {
+    static String fieldsNote(final MatchKind kind, final boolean none, final boolean readOnly) {
         if (!none) {
             return "Each field is the group its number says, and the body may read no others.";
         }
-        return readOnly
+        return readOnly || kind != MatchKind.JSON
                 ? "None listed: the fields are the labels the body reads."
                 : "None listed: the fields are the labels the body reads. List them to see them in a trial, "
                   + "which runs the match without its body.";
@@ -169,22 +185,22 @@ public class ReaderMatchController
     private void onRoute(final String text) {
         final Template template = host.template(templateId);
         if (template == null || readOnly
-            || !(template.match() instanceof final MatchExpression.Native.Json json)) {
+            || !(template.match() instanceof final MatchExpression.Native reader)) {
             return;
         }
-        final Route route;
+        final MatchExpression.Native next;
         try {
-            route = Routes.read(text);
+            next = Routes.match(MatchKind.of(reader), Routes.read(text), reader.fields());
         } catch (final ConfigException e) {
             // Refused in place by the box's own check; what the document holds is unchanged
             return;
         }
-        if (route.equals(json.select())) {
+        if (next.equals(reader)) {
             // The same route spelt another way: shown as the parser spells it
-            view.setRoute(Routes.written(route));
+            view.setRoute(Routes.written(next.select()));
             return;
         }
-        replace(template, new MatchExpression.Native.Json(route, json.fields()));
+        replace(template, next);
     }
 
     private void onAddField() {
@@ -253,8 +269,8 @@ public class ReaderMatchController
             return;
         }
         final MatchExpression match = template.match();
-        if (match instanceof final MatchExpression.Native.Json json) {
-            replace(template, new MatchExpression.Native.Json(json.select(), next));
+        if (match instanceof final MatchExpression.Native reader) {
+            replace(template, Routes.match(MatchKind.of(reader), reader.select(), next));
         } else if (match instanceof MatchExpression.Record) {
             replace(template, new MatchExpression.Record(next));
         }
@@ -267,8 +283,8 @@ public class ReaderMatchController
     }
 
     private static List<String> fields(final MatchExpression match) {
-        if (match instanceof final MatchExpression.Native.Json json) {
-            return json.fields();
+        if (match instanceof final MatchExpression.Native reader) {
+            return reader.fields();
         } else if (match instanceof final MatchExpression.Record record) {
             return record.fields();
         }

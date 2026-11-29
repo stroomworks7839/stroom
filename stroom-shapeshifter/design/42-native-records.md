@@ -919,7 +919,7 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 | 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3). **Built 2026-11-29** (below) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
 | 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
 | 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
-| 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
+| 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5). **Built 2026-11-29** (below) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
 
 **2a as built, 2026-11-29.** parquet-java reads `parquet_cities`, written by parquet-rs 54.3.1,
 from the engine's buffer: `ParquetBuffer` is a region of it as parquet-java's `InputFile`, each
@@ -1103,6 +1103,42 @@ Writing the generator caught an error of mine, not the reader's: a half is store
 little-endian, which the reader already reads. Each golden was checked by hand against what
 the generator wrote. The 54 configurations `ProjectReaderTest` round-trips are now 57, since the
 three Parquet projects are read now.
+
+**2f as built, 2026-11-29.** Parquet is a kind like json in the editor. The match editor's
+picker offers it between json and record, and the match line offers it after json. Both edit
+it as they edit json: the line holds its route, and the reader's form holds its route and
+fields.
+
+- **The routes a kind takes are the model's to say.** `Routes.match` builds a reader's match
+  with the model's own constructor, and `Routes.refusal` returns that constructor's reason. A
+  parquet route that starts with a list is therefore refused in the form and on the line with
+  the model's words ("A parquet route starts with a column's name…"), and no client code
+  re-checks it. `MatchExpression.Native` gained `select()`, which both formats already had, so
+  the form and the line treat the two alike.
+- **Where a route starts is the kind's.** A parquet route's crumbs begin "each row", and so do
+  the placeholders in both boxes, where json's begin "each top-level value".
+- **The sample page says why it cannot try a parquet match:** "A parquet match reads a Parquet
+  file, and a sample is text: there is nothing in a sample to try it on. Run it over a stream's
+  record instead." This is PQ5, as a record match's note is. The note moved to
+  `SampleTrial.nothingToTry`, in the model, where the client's tests can reach it.
+
+Five stories replace 2b's "shown but not offered":
+- the form, with a refused route and then a route taken;
+- the picker, where the kind arrives blank;
+- the line, where it is chosen and asked about;
+- the line, where a route starting with a list is refused and Escape leaves the match;
+- the sample page's note.
+
+The review found three things, all fixed:
+- **A refused route is read again when the kind changes.** Switching a template from parquet to
+  json kept a route parquet had refused, with parquet's reason, even when json takes it; closing
+  the workbench then wrote it. The form now takes the new kind before checking the box, and keeps
+  the text only if the new kind refuses it too, with that kind's own reason. A story, which failed
+  before the fix, switches `[*]` from parquet to json.
+- **The fields' note gives no reason to list them for a trial** on a parquet or record match,
+  which is never tried on a sample.
+- **The chip's start is `Routes.start`'s**, so the chip, the crumbs and the placeholders say the
+  same.
 
 **Rulings, 2026-11-29**: each as proposed.
 

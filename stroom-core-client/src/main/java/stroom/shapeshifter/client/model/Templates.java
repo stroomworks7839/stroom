@@ -534,13 +534,12 @@ public final class Templates {
             // collapses to a space — which reads as "split on a space", the wrong answer to the
             // question the chip is there to answer.
             return "split on " + quote(ControlEscapes.escape(delimiter.delimiter()));
-        } else if (match instanceof MatchExpression.Native.Json json) {
-            // The path and fields are what tell one json template from another (design 42 §2).
-            return "select " + (json.select().isRoot() ? "each top-level value" : json.select().text()) + " · "
-                   + describeFields(json.fields());
-        } else if (match instanceof MatchExpression.Native.Parquet parquet) {
-            return "select " + (parquet.select().isRoot() ? "each row" : parquet.select().text()) + " · "
-                   + describeFields(parquet.fields());
+        } else if (match instanceof MatchExpression.Native reader) {
+            // The route and fields are what tell one json or parquet template from another (design
+            // 42 §2); an empty route is where the kind's records start.
+            return "select " + (reader.select().isRoot()
+                    ? Routes.start(MatchKind.of(match))
+                    : reader.select().text()) + " · " + describeFields(reader.fields());
         } else if (match instanceof MatchExpression.Record record) {
             return describeFields(record.fields());
         }

@@ -106,4 +106,20 @@ class TestSampleTrial {
         return new Frame(id, parentId, "t", "t", (int) id, 0, inputOffset, inputLength, contentOffset, contentLength,
                 null);
     }
+
+    @Test
+    void aParquetMatchHasNothingInASampleToTryItOn() {
+        // A sample is text (PQ5), and a Parquet file is not: it is run over a stream's record
+        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.PARQUET)))
+                .isEqualTo("A parquet match reads a Parquet file, and a sample is text: there is nothing in a "
+                           + "sample to try it on. Run it over a stream's record instead.");
+    }
+
+    @Test
+    void aRecordMatchIsHandedValuesAndTheOthersHaveNoPattern() {
+        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.RECORD)))
+                .isEqualTo("A record match is handed values, never text: there is nothing in a sample to try it on.");
+        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.SOURCE)))
+                .isEqualTo("A source match has no pattern to try against a sample.");
+    }
 }

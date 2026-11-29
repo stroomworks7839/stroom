@@ -17,19 +17,25 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Route.Step;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/// A json match's route as its form shows it (design 42 §9c, F-Q1): typed as text, read by the
+/// A reader's route as its form shows it (design 42 §9c, F-Q1, PQ1): typed as text, read by the
 /// config module's own parser, and shown back as the steps that parser found. Nothing here reads
-/// route text itself; an empty box is the root, which a configuration says by leaving `select` out.
+/// route text itself, nor says which routes a format takes: the match's own constructor does,
+/// which refuses a parquet route that starts anywhere but a column. An empty box is the root,
+/// which a configuration says by leaving `select` out.
 public final class Routes {
 
-    /// The first crumb of every route: where each one starts (ruling P2).
+    /// The first crumb of a json route: where each one starts (ruling P2).
     public static final String START = "each top-level value";
+
+    /// The first crumb of a parquet route: where each one starts (ruling PQ1).
+    public static final String ROWS = "each row";
 
     // The crumb of a [*] step
     private static final String EVERY = "every element";
@@ -51,17 +57,42 @@ public final class Routes {
                 : Route.parse(text);
     }
 
-    /// Why a form's text is no route, for the box to say under it.
+    /// A reader's match, made by the model's own constructor, which says which routes it takes.
     ///
+    /// @param kind   [MatchKind#JSON] or [MatchKind#PARQUET].
+    /// @param select The route.
+    /// @param fields The fields it lists.
+    /// @return The match.
+    /// @throws ConfigException where the format takes no such route, saying why.
+    public static MatchExpression.Native match(final MatchKind kind, final Route select, final List<String> fields) {
+        return kind == MatchKind.PARQUET
+                ? new MatchExpression.Native.Parquet(select, fields)
+                : new MatchExpression.Native.Json(select, fields);
+    }
+
+    /// Why a form's text is no route for a kind, for the box to say under it.
+    ///
+    /// @param kind [MatchKind#JSON] or [MatchKind#PARQUET].
     /// @param text The text as typed.
-    /// @return The parser's reason, or null where the text is a route.
-    public static String refusal(final String text) {
+    /// @return The parser's reason, or the match's, or null where the text is a route the kind
+    ///         takes.
+    public static String refusal(final MatchKind kind, final String text) {
         try {
-            read(text);
+            match(kind, read(text), List.of());
             return null;
         } catch (final ConfigException e) {
             return e.getMessage();
         }
+    }
+
+    /// Where a kind's routes start, as the box's placeholder and the first crumb say it.
+    ///
+    /// @param kind [MatchKind#JSON] or [MatchKind#PARQUET].
+    /// @return [#ROWS] for parquet, [#START] for json.
+    public static String start(final MatchKind kind) {
+        return kind == MatchKind.PARQUET
+                ? ROWS
+                : START;
     }
 
     /// The text a form shows for a route: what [Route#text()] writes, and empty for the root.
@@ -77,14 +108,16 @@ public final class Routes {
     /// The route as a breadcrumb: where it starts, then a crumb per step. A member's crumb is its
     /// name, quoted where it would read as a step's or the start's.
     ///
+    /// @param kind  [MatchKind#JSON] or [MatchKind#PARQUET], which says where it starts.
     /// @param route The route.
-    /// @return The crumbs, in order, the first always [#START].
-    public static List<String> crumbs(final Route route) {
+    /// @return The crumbs, in order, the first always the kind's [#start].
+    public static List<String> crumbs(final MatchKind kind, final Route route) {
+        final String start = start(kind);
         final List<String> crumbs = new ArrayList<>();
-        crumbs.add(START);
+        crumbs.add(start);
         for (final Step step : route.steps()) {
             if (step instanceof final Step.Member member) {
-                crumbs.add(readsAsAStep(member.name())
+                crumbs.add(readsAsAStep(member.name(), start)
                         ? "\"" + member.name() + "\""
                         : member.name());
             } else if (step instanceof Step.Each) {
@@ -97,8 +130,8 @@ public final class Routes {
     }
 
     // Whether a member's name is a crumb another step, or the start, is shown as
-    private static boolean readsAsAStep(final String name) {
-        if (name.equals(START) || name.equals(EVERY)) {
+    private static boolean readsAsAStep(final String name, final String start) {
+        if (name.equals(start) || name.equals(EVERY)) {
             return true;
         }
         if (!name.startsWith(ELEMENT) || name.length() == ELEMENT.length()) {

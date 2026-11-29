@@ -20,6 +20,7 @@ import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.MatchLine;
 import stroom.shapeshifter.client.model.MatchRole;
+import stroom.shapeshifter.client.model.Routes;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.component.client.Component;
@@ -304,7 +305,14 @@ public class TemplateStrip extends Component {
 
     private void showLineKind(final MatchKind kind) {
         matchField.setVisible(kind == MatchKind.REGEX);
-        routeField.setVisible(kind == MatchKind.JSON);
+        routeField.setVisible(MatchLine.reads(kind));
+        if (MatchLine.reads(kind)) {
+            // Where an empty route starts: each top-level value, or each row
+            routeField.setPlaceholder(Routes.start(kind));
+            routeField.setTitle(kind == MatchKind.PARQUET
+                    ? "Where the records are, from each row: orders[*] is each element of its orders column"
+                    : "Where the records are, from each top-level value: people[*] is each element of people");
+        }
         delimiterFields.setVisible(kind == MatchKind.DELIMITER);
         focusLine(kind);
     }
@@ -313,7 +321,7 @@ public class TemplateStrip extends Component {
         if (kind == MatchKind.DELIMITER) {
             delimiterField.setFocus(true);
             delimiterField.selectAll();
-        } else if (kind == MatchKind.JSON) {
+        } else if (MatchLine.reads(kind)) {
             routeField.setFocus(true);
         } else if (kind == MatchKind.RECORD) {
             // No field: the keyboard stays on the kind
@@ -392,7 +400,7 @@ public class TemplateStrip extends Component {
         final MatchKind kind = getMatchLine().kind();
         final TextBox marked = kind == MatchKind.DELIMITER
                 ? delimiterField
-                : kind == MatchKind.JSON
+                : MatchLine.reads(kind)
                         ? routeField
                         : matchField;
         for (final TextBox field : List.of(matchField, routeField, delimiterField)) {

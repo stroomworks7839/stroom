@@ -339,9 +339,7 @@ public class SampleController extends Controller {
             trace = null;
             requested = null;
             onStopped.accept(null);
-            view.showNothing(match instanceof MatchExpression.Record
-                    ? "A record match is handed values, never text: there is nothing in a sample to try it on."
-                    : "A " + Templates.kind(match) + " match has no pattern to try against a sample.");
+            view.showNothing(SampleTrial.nothingToTry(match));
             return;
         }
         final String sample = view.getSample();

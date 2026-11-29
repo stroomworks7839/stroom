@@ -73,6 +73,10 @@ public final class ShapeshifterNativeStories {
              ]
             }""";
 
+    // The project with the line template's regex replaced by a parquet match
+    private static final String PARQUET_PROJECT = PROJECT.replaceFirst("\\{\"regex\": \\{[^}]*\\}\\}",
+            "{\"parquet\": {\"select\": \"orders[*]\", \"fields\": [\"sku\"]}}");
+
     private static final String DOC = "{\n"
                                       + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                                       + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
@@ -556,22 +560,98 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.getByText(TextMatch.regex("A record match is handed values, never text")))
                             .toBeVisible();
                 })
-                // A parquet match, written by hand before the editor has its form (design 42 2b):
-                // shown for what it is, its route and fields on the chip, and not offered by the
-                // picker, which is 2f's to do
-                .story("AParquetMatchIsShownButNotOffered", ShapeshifterNativeStories::renderParquet)
+                // A parquet match is edited in the reader's form, as a json one is (design 42 2f):
+                // its route starts at each row, and one that starts with a list, which a row never
+                // is, is refused in place with the match's own reason
+                .story("AParquetMatchIsEditedInTheReadersForm", ShapeshifterNativeStories::renderParquet)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     select(play, "line");
                     expectChip(play, "select orders[*] · fields sku");
                     play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("parquet");
                     openWorkbench(play);
                     play.expect(play.getByLabelText(KIND)).toHaveValue("parquet");
-                    play.expect(play.getByText(TextMatch.regex("edited in the Source tab"))).toBeVisible();
-                    play.click(play.getByLabelText(KIND));
-                    play.expect(screen.findByRole("option", "json")).toBeInTheDocument();
-                    play.expect(screen.queryByRole("option", "parquet")).toBeNull();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("orders[*]");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("placeholder", "each row");
+                    play.expect(play.getByText("each row › orders › every element")).toBeVisible();
+                    play.expect(play.getByText("$1")).toBeVisible();
+                    typeRoute(play, "[[*]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    play.expect(play.getByText(TextMatch.regex("A parquet route starts with a column's name")))
+                            .toBeVisible();
+                    typeRoute(play, "items[[*]");
+                    play.waitFor(() -> play.expect(play.getByText("each row › items › every element")).toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "select items[*] · fields sku");
+                })
+                // A route parquet refused is read again when json is chosen: json takes `[*]`, so
+                // the box drops parquet's reason and shows json's own route, and closing the
+                // workbench writes nothing the author never saw accepted
+                .story("ARouteParquetRefusedIsReadAgainAsJson", ShapeshifterNativeStories::renderParquet)
+                .withPlay(play -> {
+                    select(play, "line");
+                    openWorkbench(play);
+                    typeRoute(play, "[[*]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    choose(play, "json");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveValue(""));
+                    play.expect(play.getByLabelText(ROUTE)).not().toHaveAttribute("aria-invalid", "true");
+                    play.expect(play.queryByText(TextMatch.regex("A parquet route starts with a column's name")))
+                            .toBeNull();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("placeholder", "each top-level value");
+                    closeWorkbench(play);
+                    expectChip(play, "select each top-level value · fields as read");
+                })
+                // Parquet is offered by the picker beside json, and chosen for a regex template
+                // arrives blank: each row, its fields as read. Its fields' note gives no reason to
+                // list them for a trial, since a parquet match is never tried on a sample
+                .story("AParquetMatchIsChosenHereAndArrivesBlank", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "line");
+                    choose(play, "parquet");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("");
+                    play.expect(play.getByText("each row")).toBeVisible();
+                    play.expect(play.getByText(TextMatch.regex(NONE_LISTED))).toBeVisible();
+                    play.expect(play.queryByText(TextMatch.regex("see them in a trial"))).toBeNull();
+                    closeWorkbench(play);
+                    expectChip(play, "select each row · fields as read");
+                })
+                // Parquet chosen on the match line, as json is: asked about, since the regex goes,
+                // the route typed there starting at each row
+                .story("AParquetMatchIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "line", "Match pattern");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "parquet");
+                    play.waitFor(() -> play.expect(play.getByLabelText(LINE_ROUTE)).toHaveFocus());
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveAttribute("placeholder", "each row");
+                    play.type(play.getByLabelText(LINE_ROUTE), "orders[[*]");
+                    play.keyboard("{Enter}");
+                    play.click(confirmation(play, screen, "Make the match a parquet").getByRole("button",
+                            StroomDom.button("OK")));
+                    expectChip(play, "select orders[*] · fields as read");
+                })
+                // A parquet route on the line that starts with a list is refused there, with the
+                // match's own reason; Escape leaves the route as it was
+                .story("AParquetRouteOnTheLineIsRefusedWithWhy", ShapeshifterNativeStories::renderParquet)
+                .withPlay(play -> {
+                    openLine(play, "line", LINE_ROUTE);
+                    play.expect(play.getByLabelText(LINE_KIND)).toHaveValue("parquet");
+                    play.clear(play.getByLabelText(LINE_ROUTE));
+                    play.type(play.getByLabelText(LINE_ROUTE), "[[*]");
+                    play.keyboard("{Enter}");
+                    play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-error"))
+                            .toHaveTextContent(TextMatch.regex("A parquet route starts with a column's name")));
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveAttribute("aria-invalid", "true");
                     play.keyboard("{Escape}");
+                    expectChip(play, "select orders[*] · fields sku");
+                })
+                // A parquet match has nothing in a pasted sample to try: a sample is text (PQ5)
+                .story("AParquetMatchHasNothingToTry", context -> renderWithSample(context, PARQUET_PROJECT, PEOPLE))
+                .withPlay(play -> {
+                    open(play, "line");
+                    play.expect(play.getByText(TextMatch.regex("A parquet match reads a Parquet file, and a sample "
+                                                               + "is text")))
+                            .toBeVisible();
                 })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))
@@ -657,10 +737,15 @@ public final class ShapeshifterNativeStories {
     // The document with a sample pasted, the trial of the person template answered as the
     // server answers it
     private static Widget renderWithSample(final StoryContext context, final String sample) {
+        return renderWithSample(context, PROJECT, sample);
+    }
+
+    // A project, with a sample pasted
+    private static Widget renderWithSample(final StoryContext context, final String project, final String sample) {
         final String doc = "{\n"
                            + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                            + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
-                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(PROJECT) + ",\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(project) + ",\n"
                            + "  \"sampleText\": " + ShapeshifterEditorStories.asJsonString(sample) + ",\n"
                            + "  \"sampleKind\": \"PASTED\"\n"
                            + "}";
@@ -694,12 +779,10 @@ public final class ShapeshifterNativeStories {
 
     // The document with the line template's regex replaced by a parquet match
     private static Widget renderParquet(final StoryContext context) {
-        final String project = PROJECT.replaceFirst("\\{\"regex\": \\{[^}]*\\}\\}",
-                "{\"parquet\": {\"select\": \"orders[*]\", \"fields\": [\"sku\"]}}");
         final String doc = "{\n"
                            + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                            + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
-                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(project) + "\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(PARQUET_PROJECT) + "\n"
                            + "}";
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
