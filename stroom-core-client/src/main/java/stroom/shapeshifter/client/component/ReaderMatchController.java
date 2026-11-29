@@ -152,14 +152,18 @@ public class ReaderMatchController
         }
     }
 
-    /// @return Whether the route box holds text that is no route, which nothing has written.
+    /// @return Whether the route box holds text that is no route, which nothing has written, for
+    ///         the template the form shows.
     public boolean isTyped() {
-        return view.holdsRefusedRoute();
+        return templateId != null && view.holdsRefusedRoute();
     }
 
-    /// The workbench closed: opened again, the form shows the match afresh, not text left in it.
+    /// The form no longer shows its template, the workbench having closed or moved to another
+    /// subject: what was left in the box goes with it, so it is neither written into a template
+    /// that is not shown nor kept as typing nothing is open on.
     public void forget() {
         templateId = null;
+        view.setRoute("");
     }
 
     private void onRoute(final String text) {

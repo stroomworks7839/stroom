@@ -298,6 +298,50 @@ public final class ShapeshifterNativeStories {
                     play.keyboard("{Escape}");
                     expectChip(play, "select people[*].orders[*] · fields name, items");
                 })
+                // Refused text left behind when the workbench closes is gone with it: nothing is
+                // open to take or cancel, so a redo that changes the template is made
+                .story("ARefusedRouteLeftBehindHoldsUpNoRedo", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    play.click(play.getByRole("button", "+ field"));
+                    nameIt(play, "New Field", "id");
+                    play.waitFor(() -> play.expect(play.getByText("$3")).toBeVisible());
+                    play.click(undo(play));
+                    play.waitFor(() -> play.expect(play.queryByText("$3")).toBeNull());
+                    typeRoute(play, "people[[");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    closeWorkbench(play);
+                    play.click(redo(play));
+                    expectChip(play, "select people[*] · fields name, items, id");
+                })
+                // The route of a template the workbench has moved off is not written by an undo:
+                // the person's route changed in the Source tab while the workbench is on another
+                // template, an undo takes that change away, and nothing else
+                .story("AnUndoWritesNoRouteLeftBehind", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "person");
+                    ShapeshifterEditorStories.selectTemplate(play, "line");
+                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue("regex"));
+                    play.click(play.getByText("Source", StroomDom.LINK_TAB_LABEL));
+                    play.waitFor(() -> play.expect(play.querySelector(".ace_content")).toBeVisible());
+                    play.click(play.querySelector(".ace_content"));
+                    // Found with the editor's own search, which leaves the route selected
+                    play.keyboard("{Control>}f{/Control}");
+                    play.waitFor(() -> play.expect(play.querySelector(".ace_search_field")).toBeVisible());
+                    play.type(play.querySelector(".ace_search_field"), "people[[*]");
+                    play.keyboard("{Enter}{Escape}");
+                    play.keyboard("folk[[*]");
+                    // The text is parsed a moment after it is typed
+                    play.waitFor(() -> play.expect(play.getByRole("button", "Save"))
+                            .not().toHaveAttribute("aria-disabled", "true"));
+                    play.click(play.getByText("Design", StroomDom.LINK_TAB_LABEL));
+                    play.waitFor(() -> play.expect(undo(play)).not().toHaveAttribute("aria-disabled", "true"));
+                    play.click(undo(play));
+                    play.waitFor(() -> play.expect(undo(play)).toHaveAttribute("aria-disabled", "true"));
+                    closeWorkbench(play);
+                    select(play, "person");
+                    expectChip(play, "select people[*] · fields name, items");
+                })
                 // A '$' is refused with its own word, since it reads as JSONPath
                 .story("ADollarIsRefusedWithItsOwnWord", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
@@ -463,6 +507,16 @@ public final class ShapeshifterNativeStories {
         return request.getBody().contains("Bob")
                 ? RestReply.json(PEOPLE_TRIAL)
                 : RestReply.json(BROKEN_TRIAL);
+    }
+
+    // The editor's undo button
+    private static Query undo(final Play play) {
+        return play.getByRole("button", "Undo (Ctrl+Z)");
+    }
+
+    // The editor's redo button
+    private static Query redo(final Play play) {
+        return play.getByRole("button", "Redo (Ctrl+Shift+Z)");
     }
 
     // A pane of the workbench by its name, whose button carries its summary

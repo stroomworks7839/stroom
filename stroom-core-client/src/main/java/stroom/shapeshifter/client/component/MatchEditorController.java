@@ -193,6 +193,7 @@ public class MatchEditorController extends Controller {
 
     /// A part of the library as the subject (design 44 §3): a tree, so the tree form and no kind to choose.
     public void setPattern(final String name) {
+        readerForm.forget();
         this.templateId = null;
         shown = null;
         kept.clear();
@@ -202,7 +203,8 @@ public class MatchEditorController extends Controller {
     }
 
     public void setTemplate(final String id) {
-        if (!id.equals(templateId)) {
+        final boolean moved = !id.equals(templateId);
+        if (moved) {
             kept.clear();
         }
         this.templateId = id;
@@ -211,6 +213,10 @@ public class MatchEditorController extends Controller {
             return;
         }
         final MatchKind kind = MatchKind.of(template.match());
+        if (moved || form(kind) != readerForm) {
+            // A reader's form not shown for this subject holds nothing of it
+            readerForm.forget();
+        }
         // Every reading of the subject refreshes the draft of the kind it is in, so what a
         // kind holds is what it last held here, edits and all.
         kept.put(kind, template.match());

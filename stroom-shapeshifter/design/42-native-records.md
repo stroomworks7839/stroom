@@ -772,7 +772,7 @@ holds only for a match with nothing written in it, so F1 keeps a narrower refusa
 | F1 | **The kinds become editable.** `editable()` goes, with the locks and refusals it fed: the picker offers json and record, a choice replaces the match outright with the kind's blank (`Templates.blank`), what it held kept as a draft. A json or record match holding a route or fields is still not converted (F-Q5). The sentences stay until F2 replaces them. **Built 2026-11-28** (below) | `MatchKind`, `MatchEditor`, `MatchEditorController`, `Templates` | client JVM tests; the `ShapeshifterNative` stories rewritten to what is now true |
 | F2 | **The form.** F1's refusal of a match holding a route or fields goes. One form for both kinds (`ReaderMatch`): the route as a text box read when it is left or Enter is pressed, parsed by `Route.parse` and refused in place with its character and reason, written back as `Route.text()` gives it, and beneath it the route's steps as a breadcrumb, `each top-level value` for the root; then the fields, a list added to, renamed and removed from, its empty state saying the fields are the labels the body reads. A record's form is the same with the route hidden. Reordering the fields waits for an author to need it. **Built 2026-11-28** (below) | one component and its controller, the strip's `DefinitionList` for the fields | stories: each form shown, read-only, a route typed, refused in place, kept through another edit and taken when the workbench closes, a `$` refused with its own word, fields added, renamed and removed, under the leak check |
 | F3 | **The sample tries a json match.** A json template is tried as the others are, through `preview` with the trial project, and the sample marks each record where it lies. A record match still has nothing to try: no text is a record, which only a value handed to the template is. **Built 2026-11-28** (below) | `SampleController`, `Templates.experiment` | stories with the preview stubbed: records marked, a document Jackson cannot read showing its message |
-| F4 | **The walkthrough.** `json_to_xml_native` built from a blank project in the editor, a stage and a screenshot per step as design 46's rungs are, its project checked against the fixture's by containment. It is the evidence that the form makes the kind authorable, and the place a missing affordance shows. | a story file of its own, design 46's pattern | the stories; the screenshots read in order |
+| F4 | **The walkthrough.** `json_to_xml_native` built from a blank project in the editor, a stage and a screenshot per step as design 46's rungs are, its project checked against the fixture's by containment. It is the evidence that the form makes the kind authorable, and the place a missing affordance shows. **Built 2026-11-28** (below) | a story file of its own, design 46's pattern | the stories; the screenshots read in order |
 
 **F1 as built, 2026-11-28.** `MatchKind.editable()` is gone, and with it the locked picker and
 the filtered list of kinds: the picker lists every kind for every template. A json match arrives as
@@ -870,6 +870,15 @@ sentence now says so: it is handed values, never text. `TestShapeshifterFormats`
 side, a json match tried alone placing each record where it lies and a broken sample's fatal
 message, and the stubs of the three new `ShapeshifterNative` stories are those traces as the
 server answered them.
+
+**F4 as built, 2026-11-28.** `ShapeshifterJsonNativeStories`, design 46's seventh rung (§6.6):
+twelve stories from a blank project to the fixture's output, a screenshot each. The kind is chosen
+in the workbench, the five fields listed through the name prompt, the records seen marked on the
+sample before any output is written, and the run writes the fixture's output. The keystone is the
+fixture as the editor writes it, since a typed line is stored as its cards; a pipeline test pins
+that the two write the same output. What the rung found is in design 46 §6.6a; the one cost it
+adds is that a json template is reached through the workbench, since the strip's match line
+offers regex and delimiter only. With F4, §9c is done.
 
 **Rulings.**
 

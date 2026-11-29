@@ -117,13 +117,28 @@ final class Walkthrough {
     /// @param trace The preview reply, which says how far the build has got.
     /// @return The routes.
     static RestFixtures routes(final String trace) {
+        return routes(trace, trace);
+    }
+
+    /// The routes a rung is served, its workbench's trials answered apart from the document's
+    /// runs: a trial is the subject's match alone (`Templates.experiment`), and a rung whose
+    /// sample page is part of the walk serves it what the server answers for that.
+    ///
+    /// @param trace The preview reply for a run of the document, which says how far the build
+    ///              has got.
+    /// @param trial The preview reply for a trial of a template's match on the sample.
+    /// @return The routes.
+    static RestFixtures routes(final String trace, final String trial) {
         return TreeFixtures.explorerRoutes(
                         new ExplorerFixture(ExplorerFixture.folder("System",
                                 ExplorerFixture.doc("New Project", ShapeshifterDoc.TYPE))))
                 .get("/shapeshifter/v1/ss-blank", RestReply.json(BLANK_DOC))
                 .post(ShapeshifterEditorStories.VALIDATE_PATH,
                         RestReply.json(ShapeshifterEditorStories.VALIDATION))
-                .post(PREVIEW_PATH, request -> RestReply.json(withWalkedIds(trace, request)))
+                .post(PREVIEW_PATH, request -> RestReply.json(withWalkedIds(isExperiment(
+                        String.valueOf(projectOf(request.getBody())))
+                        ? trial
+                        : trace, request)))
                 .post("/shapeshifter/v1/print", RestReply.json(ShapeshifterEditorStories.PRINTED))
                 .post("/shapeshifter/v1/explode", RestReply.json(EXPLODED_BLANK))
                 .post("/shapeshifter/v1/patternInfo",
@@ -474,6 +489,14 @@ final class Walkthrough {
                 collectTemplateNames(child, names);
             }
         }
+    }
+
+    // The project a preview request carries, as it was sent
+    private static Object projectOf(final String previewBody) {
+        final Object body = JsonValues.parse(previewBody);
+        return body instanceof Map
+                ? ((Map<?, ?>) body).get("project")
+                : null;
     }
 
     private static boolean isExperiment(final String project) {

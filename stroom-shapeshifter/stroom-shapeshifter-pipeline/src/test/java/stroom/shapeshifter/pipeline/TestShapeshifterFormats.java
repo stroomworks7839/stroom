@@ -29,6 +29,9 @@ import org.xml.sax.XMLReader;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -67,6 +70,38 @@ class TestShapeshifterFormats {
                "match": {"json": {"select": "people[*]"}}}
              ]}
             """;
+
+    /// `json_to_xml_native` as the editor writes it (design 46's seventh rung): `text` cards for the
+    /// envelope, and the record's line as the cards a typed line splits into. The twin of
+    /// `ShapeshifterJsonNativeStories.PROJECT`, which the walkthrough builds: the client module
+    /// cannot be read from here, so a change to either is made to both.
+    private static final String AS_THE_EDITOR_WRITES_IT = """
+            {
+             "name": "json_to_xml_native",
+             "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [
+                {"text": "<records>\\n"},
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "records"}},
+                {"text": "</records>\\n"}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
+               "match": {"json": {"fields": ["name", "age", "city", "role", "department"]}},
+               "body": [
+                {"text": "<record><name>"},
+                {"value-of": {"parts": [{"capture": {"label": "name"}}]}},
+                {"text": "</name><age>"},
+                {"value-of": {"parts": [{"capture": {"label": "age"}}]}},
+                {"text": "</age><city>"},
+                {"value-of": {"parts": [{"capture": {"label": "city"}}]}},
+                {"text": "</city><role>"},
+                {"value-of": {"parts": [{"capture": {"label": "role"}}]}},
+                {"text": "</role><department>"},
+                {"value-of": {"parts": [{"capture": {"label": "department"}}]}},
+                {"text": "</department></record>\\n"}]}
+             ]
+            }""";
 
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> {
@@ -144,5 +179,26 @@ class TestShapeshifterFormats {
             assertThat(message.getSeverity()).isEqualTo("FATAL");
             assertThat(message.getText()).contains("the JSON cannot be read");
         });
+    }
+
+    /// `json_to_xml_native` as the editor writes it (design 46's seventh rung, design 42 §9c F4):
+    /// `text` cards for the envelope, and the record's line as the eleven cards a typed line
+    /// splits into, where the fixture writes one `value-of` of seventeen parts. The workbench's
+    /// walkthrough builds its twin, `ShapeshifterJsonNativeStories.PROJECT`, so this pins that
+    /// the twin writes what the fixture writes for as long as the two are kept the same.
+    @Test
+    void theNativeFixtureAsTheEditorWritesItWritesTheFixturesOutput() throws Exception {
+        final Path fixture = Paths.get("..", "stroom-shapeshifter-engine", "src", "test", "resources",
+                "fixtures", "projects", "json_to_xml_native");
+        final String input = Files.readString(fixture.resolve("input.txt"), StandardCharsets.UTF_8);
+
+        final ShapeshifterTrace asWritten = resource.preview(new ShapeshifterPreviewRequest(
+                Files.readString(fixture.resolve("project.json"), StandardCharsets.UTF_8), input));
+        final ShapeshifterTrace asBuilt = resource.preview(new ShapeshifterPreviewRequest(AS_THE_EDITOR_WRITES_IT,
+                input));
+
+        assertThat(asBuilt.getMessages()).isEmpty();
+        assertThat(asBuilt.getOutput()).isEqualTo(asWritten.getOutput())
+                .isEqualTo(Files.readString(fixture.resolve("example_output.xml"), StandardCharsets.UTF_8));
     }
 }

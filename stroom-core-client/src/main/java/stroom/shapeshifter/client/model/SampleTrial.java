@@ -85,7 +85,7 @@ public final class SampleTrial {
 
     /// What the sample page says went wrong: the first error the run reported, as a reader's that
     /// cannot read the sample is, followed by the warnings, such as that the sample was cut short,
-    /// which can be why.
+    /// which can be why. Each is on a line of its own, since how a message ends is its own.
     ///
     /// @param messages The trace's messages, or null for none.
     /// @return The failure, or null where the run reported no error.
@@ -100,7 +100,7 @@ public final class SampleTrial {
             if (error == null && ("ERROR".equals(severity) || "FATAL".equals(severity))) {
                 error = message.getText();
             } else if ("WARNING".equals(severity)) {
-                warnings.append(". ").append(message.getText());
+                warnings.append("\n").append(message.getText());
             }
         }
         return error == null

@@ -343,6 +343,7 @@ teaching the author, and that only shows when one unfamiliar thing arrives at a 
 | 4 | `library_parts` | the top-level pattern library: `ref`, `tag`, `take_while`, `take_until`, `take_through`, and labels in place of group numbers |
 | 5 | `text_019_single_line_split` | delimiters with containers, declarations, capturing into a list, `variable` with a nested body, `if`/`exists`, and `[matchCount()]` to read one list against another |
 | 6 | `progressive_len_records` | a parts match that reads binary — `read as varint`, `take length=len` — and `encoding: raw` |
+| 7 | `json_to_xml_native` | a match a library's reader brings: the json kind, its route and its fields, and the records tried on the sample (design 42 §9c) |
 
 Rungs 2 and 3 are small deltas from rung 1 and might have collapsed into one walkthrough about
 dispatch strategies. Stepping them (§6.1, §6.2) says keep them apart: `lexer` demotes the
@@ -1056,6 +1057,62 @@ byte shows as a box before the name it measures. And `Length`'s label `len` is t
 offers the labels an earlier part of the same match defined. The field's two controls also
 shared one label, so neither a screen reader nor the walk could tell them apart; they are
 `Length from` and `Length value` now.
+
+### 6.6 Rung 7 — `json_to_xml_native` (design 42 §9c, F4)
+
+The sample: JSON lines, a record each, in; a `<record>` per line with its five fields as
+elements out. Two templates: the root, wrapping the records, and `record` in mode `records`, a
+json match with no route, since each line is a top-level value (design 42 ruling P2), listing
+the five fields. Added on 2026-11-28 when design 42 gave the json match a form (F2) and a trial
+on the sample (F3); until then no author could have been walked to it.
+
+| # | The author does | Status |
+|---|---|---|
+| 1 | Settings: name `json_to_xml_native`, encoding `utf-8` | built |
+| 2 | Data: types three of the fixture's lines | built |
+| 3 | Renames the root `source` | built |
+| 4 | Adds mode `records`, dispatches it from the document, adds `record` in it | built |
+| 5 | Opens the workbench and chooses the json kind: no route, the fields as read | built |
+| 6 | Adds the five fields, in the fixture's order, through the name prompt | built |
+| 7 | Sees the three records marked in the sample before writing any output | built |
+| 8 | Types the record's line, `<record><name>$name</name>…</record>\n`, eleven cards | built |
+| 9 | `<records>\n` in the root's body, moved above the dispatch | built |
+| 10 | Sees the dispatch card say `in mode records` | built |
+| 11 | `</records>\n` after it | built |
+| 12 | Runs: the fixture's output, `record` matched three times | built |
+
+### 6.6a Driven 2026-11-28 — twelve stories
+
+`ShapeshifterJsonNativeStories`, on `Walkthrough`, a story and a screenshot per stage. All
+green.
+
+**The keystone is the fixture in the editor's shape.** The fixture, written by hand, has the
+record's line as one `value-of` of seventeen parts and its envelope as `value-of` text; the
+editor writes a typed line as the cards it describes (design 47 A), eleven of them, and its
+envelope as `text` cards. Containment cannot see past that, so the keystone compares with the
+fixture as the editor writes it, and `TestShapeshifterFormats` pins against the server that this
+project writes the fixture's output, byte for byte, on its whole input. The first rung whose
+keystone is not the fixture's own text, and for a reason that is no fault: the two are the same
+configuration spelt two ways.
+
+**The trial is served what the server answers.** This is the first rung whose walk goes through
+the workbench's sample, so `Walkthrough.routes` gained a second trace for trials (a project with
+no source template), and the rung's two traces are the server's own answers, the document's run
+and the template's trial.
+
+**Findings.**
+- **A json template is reached through the workbench.** A template arrives as an empty regex,
+  and the strip's match line offers regex and delimiter only (`MatchLine.KINDS`), so step 4 ends
+  with Escape and step 5 opens the workbench to choose the kind. One step more than a regex
+  template costs, and the only one this rung adds.
+- **The trial needs no action.** The sample is tried on every edit, so the records are marked
+  from the moment the kind is json; step 7's screenshot is step 6's. It is an assertion stage,
+  as rung 1's "runs" stages are.
+- **A route was not needed.** JSON lines are top-level values, so the empty route, which the
+  form shows as `each top-level value`, is the right one, and the walk never types in the box.
+  The route's form is driven by `ShapeshifterNative`'s stories, not by a rung.
+- **W2 again.** The record's line is eleven cards for one line of output, the same shape the
+  other rungs count.
 
 ## 7. The large samples: a probe, not a test — run 2026-11-12
 

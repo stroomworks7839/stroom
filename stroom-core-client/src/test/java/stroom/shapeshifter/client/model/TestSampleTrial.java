@@ -81,7 +81,17 @@ class TestSampleTrial {
                 new ShapeshifterMessage("FATAL", "the JSON cannot be read at byte 20000"),
                 new ShapeshifterMessage("ERROR", "a second"));
 
-        assertThat(SampleTrial.failure(messages)).isEqualTo("the JSON cannot be read at byte 20000. " + cut);
+        assertThat(SampleTrial.failure(messages)).isEqualTo("the JSON cannot be read at byte 20000\n" + cut);
+    }
+
+    @Test
+    void aFailureEndingInAFullStopIsNotGivenAnother() {
+        final List<ShapeshifterMessage> messages = List.of(
+                new ShapeshifterMessage("ERROR", "The record could not be read."),
+                new ShapeshifterMessage("WARNING", "The sample was cut short."));
+
+        assertThat(SampleTrial.failure(messages))
+                .isEqualTo("The record could not be read.\nThe sample was cut short.");
     }
 
     @Test
