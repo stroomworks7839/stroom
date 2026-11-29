@@ -11,6 +11,7 @@ elasticsearch = "9.5.5"
 flyway = "12.0.0"
 guice = "7.0.0"
 gwt = "2.13.1"
+hadoop = "3.5.0"
 jgit = "7.8.0.202609011348-r"
 jmh = "1.37"
 jooq = "3.21.9"
@@ -28,6 +29,7 @@ swagger = "2.2.55"
 # --------------------------------------------------------------------------------
 
 
+parquet = "1.18.1"
 protobuf = "4.31.1"
 woodstox = "7.1.0"
 
@@ -92,9 +94,14 @@ guice-extension = { module = "name.falgout.jeffrey.testing.junit5:guice-extensio
 guice-grapher = { module = "com.google.inject.extensions:guice-grapher", version.ref = "guice" }
 gwt-dev = { module = "org.gwtproject:gwt-dev", version.ref = "gwt" }
 gwt-user = { module = "org.gwtproject:gwt-user", version.ref = "gwt" }
+hadoop-common = { module = "org.apache.hadoop:hadoop-common", version.ref = "hadoop" }
+hadoop-hdfs = { module = "org.apache.hadoop:hadoop-hdfs", version.ref = "hadoop" }
+hadoop-hdfs-client = { module = "org.apache.hadoop:hadoop-hdfs-client", version.ref = "hadoop" }
+hadoop-mapreduce-client-core = { module = "org.apache.hadoop:hadoop-mapreduce-client-core", version.ref = "hadoop" }
 hikari = { module = "com.zaxxer:HikariCP", version = "7.0.2" }
 http-client = { module = "org.apache.httpcomponents.client5:httpclient5" } # version controlled by dropwizard-dependencies
 jspecify = { module = "org.jspecify:jspecify", version = "1.0.0" }
+jts-core = { module = "org.locationtech.jts:jts-core", version = "1.20.0" } # at parquet-column's version
 
 # Dropwiz 5.0.1 still pulls in jackson 2 but they have different manven coords
 # and package names so can be used together.
@@ -201,6 +208,12 @@ wiremock = { module = "org.wiremock:wiremock-jetty12", version = "3.13.2" }
 ws-rs-api = { module = "jakarta.ws.rs:jakarta.ws.rs-api" } # version controlled by dropwizard-dependencies
 ws-rs-api-gwt = { module = "javax.ws.rs:javax.ws.rs-api", version = "2.1.1" } # For GWT compilation
 xerces = { module = "xerces:xercesImpl", version = "2.12.2" }
+parquet-column = { module = "org.apache.parquet:parquet-column", version.ref = "parquet" }
+parquet-common = { module = "org.apache.parquet:parquet-common", version.ref = "parquet" }
+parquet-encoding = { module = "org.apache.parquet:parquet-encoding", version.ref = "parquet" }
+parquet-format-structures = { module = "org.apache.parquet:parquet-format-structures", version.ref = "parquet" }
+parquet-hadoop = { module = "org.apache.parquet:parquet-hadoop", version.ref = "parquet" }
+parquet-jackson = { module = "org.apache.parquet:parquet-jackson", version.ref = "parquet" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
 woodstox-core = { module = "com.fasterxml.woodstox:woodstox-core", version.ref = "woodstox" }
 zero-allocation-hashing = { module = "net.openhft:zero-allocation-hashing", version = "2026.0" }

@@ -914,12 +914,40 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
-| 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
+| 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. **Built 2026-11-29** (below) | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
 | 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
 | 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
 | 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
 | 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4 | test resources, the ledger, the README | the corpus |
 | 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
+
+**2a as built, 2026-11-29.** parquet-java reads `parquet_cities`, written by parquet-rs 54.3.1,
+from the engine's buffer: `ParquetBuffer` is a region of it as parquet-java's `InputFile`, each
+stream a place of its own in the region, and `open()` reads the footer. The library stands.
+What the reading needed beyond `stroom-hadoop`, each named in the module's build with why,
+every one non-transitive:
+
+- **Parquet's plain configuration, not Hadoop's.** The default read options build a Hadoop
+  `Configuration`, which loads its defaults as XML through Woodstox; `PlainParquetConfiguration`
+  (parquet 1.14 on) needs none of it.
+- **`hadoop-mapreduce-client-core`**, 1.8 MB, for one class's loading: the read options' builder,
+  the only way to them since their constructor is package-private, asks `ParquetInputFormat` for
+  its filter, and that extends MapReduce's `FileInputFormat`. Nothing of MapReduce runs.
+- **`jts-core`**, 1.2 MB, at parquet-column's version: `PrimitiveStringifier`, initialised by
+  reading a schema, holds the geometry types' stringifier, which names JTS.
+- **`parquet-jackson`**, parquet-java's shaded Jackson, a runtime dependency it declares:
+  `ParquetMetadata` holds a mapper of it from its loading.
+
+Hadoop's version is the catalogue's, `stroom-hadoop`'s and MapReduce's alike, and JTS's is there
+too. A region outside the buffer is refused when the file is made, as the caller's fault, not
+read as a file that cannot be read.
+
+The weight new to Stroom is about 11.7 MB, Parquet's own jars 9 MB of it; Hadoop's common and
+HDFS jars, 16 MB, ship already. **No codec is on the classpath**: the cities are uncompressed,
+and a test pins that, so what the codecs cost (parquet-hadoop declares snappy-java,
+aircompressor, zstd-jni and commons-pool) is 2c's to decide with the files that need them. Bytes
+that are no Parquet file are refused with parquet-java's own words, before any row. The first
+build fetched the POMs once, as foreseen; the box builds offline again since.
 
 **Rulings, 2026-11-29**: each as proposed.
 
