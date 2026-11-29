@@ -18,20 +18,22 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.formats.json.JsonFormat;
+import stroom.shapeshifter.formats.parquet.ParquetFormat;
 
-/// The native formats a configuration may read under Stroom (design 42 §4, §9b step 1d): every
-/// reader the formats module has, registered once, and compiled against wherever a configuration
-/// is: a pipeline's parser, stepping, and the editor's validate and Run.
+/// The native formats a configuration may read under Stroom (design 42 §4, §9b step 1d, §9d step
+/// 2d): every reader the formats modules have, registered once, and compiled against wherever a
+/// configuration is: a pipeline's parser, stepping, and the editor's validate and Run.
 ///
 /// A constant, where the functions are a Guice multibinding ([StroomFunctionLibrary]): functions
-/// come from every module that contributes one, and formats from the formats module alone, so
-/// there is nothing to collect. A registry is immutable and makes a fresh reader for each compile,
-/// so one serves every compile at once. Binding it is the step to take when a second source of
-/// formats exists.
+/// come from every module that contributes one, and formats from the formats modules alone, each
+/// registered here by name, so there is nothing to collect. A registry is immutable and makes a
+/// fresh reader for each compile, so one serves every compile at once. Binding it is the step to
+/// take when formats come from modules this one does not name.
 final class ShapeshifterFormats {
 
-    /// JSON, the formats module's one reader so far.
-    static final FormatRegistry REGISTRY = JsonFormat.register(FormatRegistry.builder()).build();
+    /// JSON, and Parquet.
+    static final FormatRegistry REGISTRY = ParquetFormat.register(JsonFormat.register(FormatRegistry.builder()))
+            .build();
 
     private ShapeshifterFormats() {
     }

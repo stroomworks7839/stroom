@@ -917,7 +917,7 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 | 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. **Built 2026-11-29** (below) | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
 | 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses. **Built 2026-11-29** (below) | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
 | 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3). **Built 2026-11-29** (below) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
-| 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
+| 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
 | 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4 | test resources, the ledger, the README | the corpus |
 | 2f | **The editor.** The parquet kind in the match editor and on the match line, with `ReaderMatch`'s form, whose shape (a route and fields) it shares. The sample page says a parquet match has nothing in a pasted sample to try, as a record match does: a sample is text (PQ5) | `MatchKind`, `Templates`, `MatchLine`, `SampleController` | client tests; stories, under the leak check |
 
@@ -978,8 +978,9 @@ parquet-java writes in memory.
 **Codecs, ruled 2026-11-29: Snappy, gzip, zstd and LZ4_RAW**, what pyarrow, Spark and DuckDB
 write. Each is its library called directly through a `CompressionCodecFactory` of the package's,
 snappy-java, the JDK, zstd-jni and aircompressor, not through Hadoop's codecs, which load Hadoop's
-configuration from XML and need more of Hadoop than Stroom carries. New to Stroom: snappy-java,
-2.4 MB, and aircompressor, 0.25 MB, both in the catalogue; zstd-jni ships already. A page in any
+configuration from XML and need more of Hadoop than Stroom carries. New to Stroom: aircompressor,
+0.25 MB; snappy-java and zstd-jni ship already, through kafka-clients, which 2d found: the
+catalogue's snappy-java, 1.1.10.8, is a patch past kafka-clients' 1.1.10.5, and resolves for both. A page in any
 other codec (Brotli, LZO, the older LZ4 framing) is refused by name, and one that decompresses to
 other than the size its header gives is refused too. The tests' files are compressed by the same
 libraries' compressors, for the same reason; parquet-java writes everything else of them.
@@ -1021,6 +1022,43 @@ Decisions the step made, not the plan:
   states none is read as it grows, and an LZ4_RAW page claiming more than 255 bytes for each of
   its own is refused: a few bytes of header cannot ask for gigabytes, and snappy-java's native
   code is never handed an array smaller than its stream says.
+
+**2d as built, 2026-11-29.** `ShapeshifterFormats.REGISTRY` registers Parquet beside JSON, so
+`CompiledProjects`, and with it every parser factory, a pipeline's and stepping's, and the
+resource's `validate` and `preview` compile parquet templates. The pipeline module depends on the
+Parquet module; Hadoop's jars were on its classpath already, through `stroom-pipeline`, and the
+app's runtime classpath resolves the new jars with no conflict. `TestShapeshifterFormats` runs a
+cities project through a pipeline's parser, `validate`, and `preview` of a stream's record, which
+reaches it as its bytes (PQ5), each row a frame placed nowhere (offset -1, length 0); a stream
+sample cut short says it is, and that the content cannot be read as Parquet, its footer being in
+the part not sent. With Parquet left out of the registry, all four fail.
+
+**Review, 2026-11-29: a binary format's bytes are kept as stored.** A format now says whether it is
+binary (`MatchExpression.Native.binary()`: Parquet is, JSON is not), and a compiled project whose
+root reads one says so (`CompiledProject.readsBytes()`). Three things follow from it:
+
+- **Run reads such a record whole.** The editor's sample of a stream was its first
+  `maxCharactersPerFetch` bytes, 80,000 by default (`SourceConfig`). Parquet is read from its
+  footer, at the end, so any larger file was unreadable in Run. The preview now compiles before it
+  reads, and a binary root's record is read whole, up to `Run.NATIVE_WHOLE_LIMIT`, the limit a
+  pipeline holds a native root to. A text record is still read no further than the viewer shows.
+  The cost is that the whole file comes back to the editor as the trace's input text. A row lies
+  nowhere in it, so the input pane could show less; that is 2f's to decide, with the editor's
+  form.
+- **A reader element upstream is named.** A pipeline whose reader element decodes the stream
+  before the parser hands it characters, which are encoded again as UTF-8 and are no longer the
+  file. The parser now refuses them with a FATAL that says a reader element decoded them and
+  should be taken out, where before the run said only that the content is no Parquet file.
+- **No encoding warning.** A feed's declared encoding is not compared with the configuration's
+  for a binary root, whose bytes no encoding reads.
+
+`TestShapeshifterFormats` pins each, and `TestStreamSamples` pins a record wanted whole being read
+past what the viewer fetches. The parser's two tests fail with the parser as it was.
+
+**Found, not fixed: a record of a segmented Parquet stream cannot be previewed.** The sample of a
+segmented stream's record is the stream's header, the record and its footer, joined as the viewer
+shows them, and that is never a Parquet file. Parquet streams are not expected to be segmented, so
+this is recorded rather than fixed. If one is, its preview is the named segment's bytes alone.
 
 **Rulings, 2026-11-29**: each as proposed.
 

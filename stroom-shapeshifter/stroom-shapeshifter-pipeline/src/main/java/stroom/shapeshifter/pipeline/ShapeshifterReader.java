@@ -109,8 +109,18 @@ public class ShapeshifterReader extends AbstractParser {
         // native root, up to its limit — a byte stream as it is, a reader encoded to UTF-8 as it
         // is read.
         final InputStream stream = streamOf(input);
-        checkEncoding(input);
         final Chosen chosen = choose(stream);
+        if (!chosen.project().readsBytes()) {
+            checkEncoding(input);
+        } else if (input.getByteStream() == null) {
+            // A binary file decoded as text and encoded again is other bytes, which would be
+            // reported as no file of its format at all, with nothing to say why
+            report(new Message(stroom.shapeshifter.config.Severity.FATAL,
+                    "The configuration reads a binary format, which only the feed's bytes as stored hold, "
+                    + "but a reader element before this parser has decoded them as text: take the reader "
+                    + "element out of the pipeline"));
+            return;
+        }
         parseLive(chosen);
     }
 
@@ -244,7 +254,8 @@ public class ShapeshifterReader extends AbstractParser {
      * A byte stream arrives with the feed's declared encoding, and the configuration declares
      * the encoding it reads bytes by. When both are known and differ, the bytes will be read
      * wrongly and nothing downstream will say why — so this does, once, as a warning: the
-     * configuration is the authority, and the operator is told what it disagrees with.
+     * configuration is the authority, and the operator is told what it disagrees with. A binary
+     * format's bytes are read by no encoding, so it is never asked.
      */
     private void checkEncoding(final InputSource input) throws SAXException {
         if (input.getByteStream() == null || input.getEncoding() == null) {

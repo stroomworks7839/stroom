@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.errorhandler.LoggingErrorReceiver;
+import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
@@ -28,17 +29,24 @@ import org.xml.sax.InputSource;
 import org.xml.sax.XMLReader;
 
 import java.io.ByteArrayInputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
+import java.util.Arrays;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
-/// The native formats registered wherever a configuration compiles (design 42 §9b step 1d): a
-/// json template runs in a pipeline's parser, and validates and previews in the editor.
+/// The native formats registered wherever a configuration compiles (design 42 §9b step 1d, §9d
+/// step 2d): a json or parquet template runs in a pipeline's parser, and validates and previews in
+/// the editor.
 class TestShapeshifterFormats {
 
     /// A document of people, each a `<person>` with its name and its age.
@@ -102,6 +110,27 @@ class TestShapeshifterFormats {
                 {"text": "</department></record>\\n"}]}
              ]
             }""";
+
+    /// The cities, each row a `<city>` with its name and population (design 42 §9d step 2d).
+    private static final String CITIES = """
+            {"name": "cities", "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
+               "body": [{"element": {"name": "cities", "body": [
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "parquet",
+               "body": [{"element": {"name": "city", "body": [
+                 {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
+                                         {"capture": {"label": "population"}}]}}]}}]}
+             ]}
+            """;
+
+    /// The engine's fixture projects, wherever the tests are run from.
+    private static final Path PROJECTS = Path.of(System.getProperty("stroom.shapeshifter.fixtures"), "projects");
+
+    /// parquet_cities' input, written by parquet-rs: three rows of id, city and population.
+    private static final Path CITIES_INPUT = PROJECTS.resolve("parquet_cities").resolve("input.bin");
 
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> {
@@ -188,8 +217,7 @@ class TestShapeshifterFormats {
     /// the twin writes what the fixture writes for as long as the two are kept the same.
     @Test
     void theNativeFixtureAsTheEditorWritesItWritesTheFixturesOutput() throws Exception {
-        final Path fixture = Paths.get("..", "stroom-shapeshifter-engine", "src", "test", "resources",
-                "fixtures", "projects", "json_to_xml_native");
+        final Path fixture = PROJECTS.resolve("json_to_xml_native");
         final String input = Files.readString(fixture.resolve("input.txt"), StandardCharsets.UTF_8);
 
         final ShapeshifterTrace asWritten = resource.preview(new ShapeshifterPreviewRequest(
@@ -200,5 +228,147 @@ class TestShapeshifterFormats {
         assertThat(asBuilt.getMessages()).isEmpty();
         assertThat(asBuilt.getOutput()).isEqualTo(asWritten.getOutput())
                 .isEqualTo(Files.readString(fixture.resolve("example_output.xml"), StandardCharsets.UTF_8));
+    }
+
+    /// Parquet registered beside JSON (design 42 §9d step 2d): a pipeline's parser reads a
+    /// stream's rows, each a record.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetTemplateRunsInAPipelinesParser() throws Exception {
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(CITIES)).getParser();
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+
+        parser.parse(new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT))));
+
+        assertThat(String.join("", recorder.events()))
+                .isEqualTo("startDocument" + "startElement {}cities []"
+                           + "startElement {}city []characters \"London 8900000\"endElement {}city"
+                           + "startElement {}city []characters \"Paris 2100000\"endElement {}city"
+                           + "startElement {}city []characters \"Berlin 3700000\"endElement {}city"
+                           + "endElement {}cities" + "endDocument");
+        assertThat(receiver.getIndicatorsMap()).isEmpty();
+    }
+
+    /// The editor's validate compiles a parquet template, with nothing to say about it.
+    @Test
+    void aParquetTemplateValidatesInTheEditor() {
+        final ShapeshifterValidation validation = resource.validate(CITIES);
+
+        assertThat(validation.isValid()).as(validation.getMessages().toString()).isTrue();
+        assertThat(validation.getMessages()).isEmpty();
+    }
+
+    /// A Parquet stream reaches the parser as its bytes, whatever encoding the feed declares,
+    /// which means nothing to them: nothing is said about it.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetStreamIsNotAskedItsEncoding() throws Exception {
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(CITIES)).getParser();
+        parser.setContentHandler(new EventRecorder());
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+        final InputSource input = new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT)));
+        input.setEncoding("windows-1252");
+
+        parser.parse(input);
+
+        assertThat(receiver.getIndicatorsMap()).isEmpty();
+    }
+
+    /// A Parquet stream a reader element has decoded as text is no longer its bytes, and the
+    /// parser says so, naming the reader element, rather than that it is no Parquet file.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetStreamDecodedUpstreamNamesTheReaderElement() throws Exception {
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(CITIES)).getParser();
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+        final String decoded = new String(Files.readAllBytes(CITIES_INPUT), StandardCharsets.UTF_8);
+
+        parser.parse(new InputSource(new StringReader(decoded)));
+
+        assertThat(recorder.events()).isEmpty();
+        assertThat(receiver.toString())
+                .contains("a reader element before this parser has decoded them as text")
+                .doesNotContain("not a Parquet file");
+    }
+
+    /// The editor's Run over a stream's record, which reaches it as its bytes (PQ5): a frame for
+    /// each row, which lies nowhere in the input.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetTemplateRunsInTheEditorsPreviewOfAStream() throws Exception {
+        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false))
+                .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
+
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getMessages()).isEmpty();
+        assertThat(trace.getOutput()).contains("<city>London 8900000</city>", "<city>Paris 2100000</city>",
+                "<city>Berlin 3700000</city>");
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getTemplateName)
+                .containsExactly("city", "city", "city");
+        assertThat(trace.getFrames())
+                .extracting(ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
+                .as("no bytes are a row's own (ruling 2)")
+                .containsOnly(tuple(-1L, 0));
+    }
+
+    /// The editor's Run asks for a Parquet stream's record whole, since it is read from its end,
+    /// and a JSON one's no further than the viewer shows.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void theEditorsRunReadsAParquetRecordWhole() throws Exception {
+        final StreamSamples samples = mock(StreamSamples.class);
+        when(samples.read(any(), anyBoolean())).thenReturn(
+                new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false));
+        final ShapeshifterResourceImpl streaming = new ShapeshifterResourceImpl(null, null,
+                () -> new StroomFunctionLibrary(Set.of()), () -> samples);
+        final SourceLocation location = SourceLocation.builder(42L).build();
+
+        streaming.preview(new ShapeshifterPreviewRequest(CITIES, null, location));
+        streaming.preview(new ShapeshifterPreviewRequest(PEOPLE, null, location));
+
+        verify(samples).read(location, true);
+        verify(samples).read(location, false);
+    }
+
+    /// A stream sample cut short, which a Parquet file read from its footer cannot be read from,
+    /// says both: that it is cut short, and why it cannot be read.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetStreamSampleCutShortSaysWhy() throws Exception {
+        final byte[] file = Files.readAllBytes(CITIES_INPUT);
+        final byte[] first = Arrays.copyOf(file, file.length / 2);
+
+        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(first, true))
+                .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
+
+        assertThat(trace.isCompiled()).isTrue();
+        assertThat(trace.getFrames()).isEmpty();
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity)
+                .containsExactly("WARNING", "FATAL");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
+                .satisfiesExactly(
+                        warning -> assertThat(warning).isEqualTo("The sample is the first " + first.length
+                                                                 + " bytes of the record, which holds more"),
+                        fatal -> assertThat(fatal).contains(
+                                "the content cannot be read as Parquet: the content is not a Parquet file"));
+    }
+
+    private static ShapeshifterResourceImpl streaming(final StreamSamples.Sample sample) {
+        final StreamSamples samples = mock(StreamSamples.class);
+        when(samples.read(any(), anyBoolean())).thenReturn(sample);
+        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()), () -> samples);
     }
 }

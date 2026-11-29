@@ -153,24 +153,10 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
     @AutoLogged(OperationType.UNLOGGED)
     @Override
     public ShapeshifterTrace preview(final ShapeshifterPreviewRequest request) {
-        final List<ShapeshifterMessage> messages = new ArrayList<>();
-        final StreamSamples.Sample sample;
-        try {
-            sample = sampleOf(request);
-        } catch (final RuntimeException e) {
-            // The record could not be read - gone, or not this caller's to see. The editor shows
-            // it as a message rather than an error page, since the project may still be sound.
-            return new ShapeshifterTrace(false, false, "", null, List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), List.of(), 0, List.of(),
-                    List.of(message(Severity.FATAL, "The sample could not be read: " + e.getMessage())), 0);
-        }
-        final byte[] input = sample.bytes();
-        if (sample.truncated()) {
-            messages.add(message(Severity.WARNING, "The sample is the first " + input.length
-                                                   + " bytes of the record, which holds more"));
-        }
-        // Read first, so the input can be shown in the encoding the project declares for it
-        // whether or not it then compiles
+        // Compiled first, since what the configuration reads says how much of a stream's record
+        // to read: a binary format's whole, a text's as much as the viewer shows. Its messages
+        // follow the sample's own, which say what the input is.
+        final List<ShapeshifterMessage> compiling = new ArrayList<>();
         Project project = null;
         CompiledProject compiled = null;
         try {
@@ -179,8 +165,25 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             compiled = Shapeshifter.compile(project, functionLibraryProvider.get().registry(),
                     ShapeshifterFormats.REGISTRY);
         } catch (final ConfigException e) {
-            messages.add(message(Severity.FATAL, e.getMessage()));
+            compiling.add(message(Severity.FATAL, e.getMessage()));
         }
+        final StreamSamples.Sample sample;
+        try {
+            sample = sampleOf(request, compiled != null && compiled.readsBytes());
+        } catch (final RuntimeException e) {
+            // The record could not be read - gone, or not this caller's to see. The editor shows
+            // it as a message rather than an error page, since the project may still be sound.
+            return new ShapeshifterTrace(false, false, "", null, List.of(), List.of(), List.of(), List.of(), List.of(),
+                    List.of(), List.of(), 0, List.of(),
+                    List.of(message(Severity.FATAL, "The sample could not be read: " + e.getMessage())), 0);
+        }
+        final byte[] input = sample.bytes();
+        final List<ShapeshifterMessage> messages = new ArrayList<>();
+        if (sample.truncated()) {
+            messages.add(message(Severity.WARNING, "The sample is the first " + input.length
+                                                   + " bytes of the record, which holds more"));
+        }
+        messages.addAll(compiling);
         final ShownText shown = ShownText.input(input, project == null || project.source() == null
                 ? null
                 : project.source().encoding());
@@ -213,9 +216,10 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
      * The bytes to run over: the text the caller sent, as UTF-8, or the record it named, read as
      * it is stored, under the caller's own permissions (design 18 Q2 - the document never holds
      * data, so the editor asks for it by location every run; design 46 §6.5 - a binary record
-     * reaches the engine as its bytes, not as text decoded and re-encoded).
+     * reaches the engine as its bytes, not as text decoded and re-encoded), whole when the
+     * configuration reads a binary format.
      */
-    private StreamSamples.Sample sampleOf(final ShapeshifterPreviewRequest request) {
+    private StreamSamples.Sample sampleOf(final ShapeshifterPreviewRequest request, final boolean whole) {
         if (request.getSample() != null) {
             // In the charset it was shown in, where it came from a trace: a binary record's text
             // is its bytes a byte to a character, and encoded as UTF-8 would be other bytes
@@ -226,7 +230,7 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         if (request.getSourceLocation() == null) {
             return new StreamSamples.Sample(new byte[0], false);
         }
-        return streamSamplesProvider.get().read(request.getSourceLocation());
+        return streamSamplesProvider.get().read(request.getSourceLocation(), whole);
     }
 
     private static List<ShapeshifterTrace.Timing> timings(final TraceRecorder recorder) {

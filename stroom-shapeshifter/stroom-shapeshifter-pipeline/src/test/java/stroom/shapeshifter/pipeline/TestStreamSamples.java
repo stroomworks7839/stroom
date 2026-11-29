@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -55,7 +56,7 @@ class TestStreamSamples {
     void aRecordIsItsBytesAsStored() throws IOException {
         final Fixture fixture = new Fixture(new Segments(BINARY, 1));
 
-        final StreamSamples.Sample sample = fixture.samples().read(SourceLocation.builder(42L).build());
+        final StreamSamples.Sample sample = fixture.samples().read(SourceLocation.builder(42L).build(), false);
 
         assertThat(sample.bytes()).containsExactly(BINARY);
         assertThat(sample.truncated()).isFalse();
@@ -73,7 +74,7 @@ class TestStreamSamples {
         when(fixture.security.secureResult(eq(AppPermission.VIEW_DATA_PERMISSION), any()))
                 .thenThrow(new PermissionException(null, "You do not have permission to view data"));
 
-        assertThatThrownBy(() -> fixture.samples().read(SourceLocation.builder(42L).build()))
+        assertThatThrownBy(() -> fixture.samples().read(SourceLocation.builder(42L).build(), false))
                 .isInstanceOf(PermissionException.class);
         verify(fixture.store, never()).openSource(anyLong(), anyBoolean());
     }
@@ -82,16 +83,16 @@ class TestStreamSamples {
     void aRecordPastTheLastIsTheLastAndNoneYetIsNothing() throws IOException {
         // As the viewer holds it: header, three records, footer, and record 7 asked for
         final Segments segments = new Segments(BINARY, 5);
-        new Fixture(segments).samples().read(SourceLocation.builder(42L).withRecordIndex(7L).build());
+        new Fixture(segments).samples().read(SourceLocation.builder(42L).withRecordIndex(7L).build(), false);
         assertThat(segments.included).containsExactly(0L, 3L, 4L);
 
         final StreamSamples.Sample none = new Fixture(new Segments(BINARY, 5)).samples()
-                .read(SourceLocation.builder(42L).withRecordIndex(-1L).build());
+                .read(SourceLocation.builder(42L).withRecordIndex(-1L).build(), false);
         assertThat(none.bytes()).isEmpty();
 
         // A header and a footer with no record between them is those two
         final Segments empty = new Segments(BINARY, 2);
-        new Fixture(empty).samples().read(SourceLocation.builder(42L).build());
+        new Fixture(empty).samples().read(SourceLocation.builder(42L).build(), false);
         assertThat(empty.included).containsExactly(0L, 1L);
     }
 
@@ -111,9 +112,25 @@ class TestStreamSamples {
         final Segments segments = new Segments(BINARY, 5);
         final Fixture fixture = new Fixture(segments);
 
-        fixture.samples().read(SourceLocation.builder(42L).withRecordIndex(1L).build());
+        fixture.samples().read(SourceLocation.builder(42L).withRecordIndex(1L).build(), false);
 
         assertThat(segments.included).containsExactly(0L, 2L, 4L);
+    }
+
+    @Test
+    void aRecordWantedWholeIsReadPastWhatTheViewerWouldFetch() throws IOException {
+        // A binary format read from its end (Parquet) is none of it cut short
+        final byte[] large = new byte[(int) new SourceConfig().getMaxCharactersPerFetch() + 1];
+        Arrays.fill(large, (byte) 0x80);
+
+        final StreamSamples.Sample whole = new Fixture(new Segments(large, 1)).samples()
+                .read(SourceLocation.builder(42L).build(), true);
+        final StreamSamples.Sample shown = new Fixture(new Segments(large, 1)).samples()
+                .read(SourceLocation.builder(42L).build(), false);
+
+        assertThat(whole.bytes()).hasSize(large.length);
+        assertThat(whole.truncated()).isFalse();
+        assertThat(shown.truncated()).isTrue();
     }
 
     @Test

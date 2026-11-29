@@ -36,6 +36,7 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -250,7 +251,7 @@ class ShapeshifterResourceEndpointsTest {
     // The resource with a record store that answers every location with one sample
     private static ShapeshifterResourceImpl streaming(final StreamSamples.Sample sample) {
         final StreamSamples samples = mock(StreamSamples.class);
-        when(samples.read(any())).thenReturn(sample);
+        when(samples.read(any(), anyBoolean())).thenReturn(sample);
         return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()), () -> samples);
     }
 

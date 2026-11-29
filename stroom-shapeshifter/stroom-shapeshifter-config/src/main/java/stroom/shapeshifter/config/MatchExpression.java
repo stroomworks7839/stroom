@@ -175,6 +175,13 @@ public sealed interface MatchExpression {
         /// @return the name, which is the JSON key the variant is written under
         String format();
 
+        /// Whether the format's records are read from bytes as they are stored, never as text: a
+        /// binary file has no encoding, and only its bytes whole are one, since a reader may
+        /// start from its end.
+        ///
+        /// @return true for a binary format
+        boolean binary();
+
         /// The fields this template declares.
         ///
         /// @return the names in group order from 1, or empty to take them from the labels read
@@ -221,6 +228,11 @@ public sealed interface MatchExpression {
             public String format() {
                 return "json";
             }
+
+            @Override
+            public boolean binary() {
+                return false;
+            }
         }
 
         /// Parquet, each record a row, or a value the route reaches within each row (design 42
@@ -247,6 +259,12 @@ public sealed interface MatchExpression {
             @Override
             public String format() {
                 return "parquet";
+            }
+
+            @Override
+            public boolean binary() {
+                // Read from its footer, at the file's end (design 42 §9d step 2d)
+                return true;
             }
         }
     }

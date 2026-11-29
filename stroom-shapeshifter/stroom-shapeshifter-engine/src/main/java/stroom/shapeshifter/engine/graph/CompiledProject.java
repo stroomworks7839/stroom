@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.graph;
 
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
@@ -138,6 +139,19 @@ public final class CompiledProject {
     /** The encoding the input is matched in: the declared one, or UTF-8 when the source is transcoded first. */
     public Encoding encoding() {
         return encoding;
+    }
+
+    /// Whether the root reads a binary format's records, such as Parquet's: then the input is
+    /// its bytes as stored, whole, which no encoding describes and no decoding may touch.
+    ///
+    /// @return true when any of the root's templates reads a binary format
+    public boolean readsBytes() {
+        for (final CompiledTemplate root : rootPlan.roots()) {
+            if (root.template().match() instanceof final MatchExpression.Native format && format.binary()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Compilation's messages, reported at the start of every run. */

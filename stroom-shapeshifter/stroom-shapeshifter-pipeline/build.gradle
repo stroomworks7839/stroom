@@ -25,8 +25,11 @@ dependencies {
     implementation project(':stroom-pipeline')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-config')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')
-    // The native formats' readers (design 42 §4), registered wherever a configuration compiles.
+    // The native formats' readers (design 42 §4), registered wherever a configuration compiles:
+    // JSON, and Parquet in a module of its own, which brings Hadoop's jars this module already
+    // has through stroom-pipeline (ruling 3, §9d).
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-formats')
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-formats-parquet')
     // ErrorHandlerAdaptor's Severity and ElementId, and the hardened SAXParserFactory every
     // Stroom parser is built from.
     implementation project(':stroom-util')
@@ -73,6 +76,13 @@ dependencies {
     testAnnotationProcessor libs.jmh.generator.annprocess
     testImplementation libs.bundles.common.test.implementation
     testRuntimeOnly libs.bundles.common.test.runtime
+}
+
+// The engine's fixtures, which the format tests read, named from here so that the tests find
+// them wherever they are run from
+tasks.withType(Test).configureEach {
+    systemProperty 'stroom.shapeshifter.fixtures',
+            project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures').absolutePath
 }
 
 // The DS3 head-to-head. Same discipline as the engine's jmh task (D21): every run writes its

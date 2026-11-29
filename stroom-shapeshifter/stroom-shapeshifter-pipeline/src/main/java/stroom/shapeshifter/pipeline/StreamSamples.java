@@ -23,6 +23,7 @@ import stroom.data.store.api.Store;
 import stroom.pipeline.shared.SourceLocation;
 import stroom.security.api.SecurityContext;
 import stroom.security.shared.AppPermission;
+import stroom.shapeshifter.engine.exec.Run;
 import stroom.ui.config.shared.SourceConfig;
 
 import jakarta.inject.Inject;
@@ -64,10 +65,15 @@ class StreamSamples {
     /// The bytes of the record a location names.
     ///
     /// @param location The record.
+    /// @param whole Whether the record is wanted whole, up to the limit a run holds a native root
+    ///        to ([Run#NATIVE_WHOLE_LIMIT]), as a binary format's is: Parquet is read from its
+    ///        end, so the first of it is none of it. Otherwise no more than the viewer fetches.
     /// @return Its bytes, and whether there were more than the limit allowed.
     /// @throws UncheckedIOException When the record cannot be read.
-    Sample read(final SourceLocation location) {
-        final long limit = sourceConfigProvider.get().getMaxCharactersPerFetch();
+    Sample read(final SourceLocation location, final boolean whole) {
+        final long limit = whole
+                ? Run.NATIVE_WHOLE_LIMIT
+                : sourceConfigProvider.get().getMaxCharactersPerFetch();
         return securityContext.secureResult(AppPermission.VIEW_DATA_PERMISSION, () ->
                 securityContext.useAsReadResult(() -> readPermitted(location, limit)));
     }
