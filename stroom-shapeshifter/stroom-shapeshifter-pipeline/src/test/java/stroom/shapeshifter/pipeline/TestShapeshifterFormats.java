@@ -25,6 +25,7 @@ import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
 
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import org.xml.sax.InputSource;
 import org.xml.sax.XMLReader;
 
@@ -40,7 +41,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -295,7 +300,9 @@ class TestShapeshifterFormats {
 
         parser.parse(new InputSource(new StringReader(decoded)));
 
-        assertThat(recorder.events()).isEmpty();
+        // A document still, empty, as a run that fails says it in: what follows the parser is
+        // never left waiting for one (design 42 2d's review)
+        assertThat(recorder.events()).containsExactly("startDocument", "endDocument");
         assertThat(receiver.toString())
                 .contains("a reader element before this parser has decoded them as text")
                 .doesNotContain("not a Parquet file");
@@ -374,6 +381,25 @@ class TestShapeshifterFormats {
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity, ShapeshifterMessage::getText)
                 .containsExactly(tuple("INFO", "The input shown is the first 10 bytes of the " + file.length
                                                + " the record was run over"));
+    }
+
+    /// A Parquet record run whole is decoded and indexed for the client only as far as it is shown:
+    /// a record read whole may be hundreds of megabytes, and its index four bytes to each of its
+    /// own, all for the first megabyte to be sent (design 42 2e's review).
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetRecordRunWholeIsDecodedOnlyAsFarAsItIsShown() throws Exception {
+        final byte[] file = Files.readAllBytes(CITIES_INPUT);
+
+        try (MockedStatic<ShownText> shownText = mockStatic(ShownText.class, CALLS_REAL_METHODS)) {
+            streaming(new StreamSamples.Sample(file, false, 10))
+                    .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
+
+            shownText.verify(() -> ShownText.input(argThat(bytes -> bytes.length == 10), any()));
+            shownText.verify(() -> ShownText.input(argThat(bytes -> bytes.length == file.length), any()),
+                    never());
+        }
     }
 
     /// A stream sample cut short, which a Parquet file read from its footer cannot be read from,

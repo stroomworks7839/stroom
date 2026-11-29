@@ -189,11 +189,18 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
                                                 + input.length + " the record was run over"));
         }
         messages.addAll(compiling);
-        final ShownText shown = ShownText.input(input, project == null || project.source() == null
+        // A binary record is run whole and shown in part: only the part shown is decoded and
+        // indexed for the client, since a record read whole may be hundreds of megabytes and an
+        // index of it four bytes to each of its own. Nothing in a row's frame lies in the input,
+        // so no frame points past it.
+        final byte[] shownInput = sample.shown() < input.length
+                ? Arrays.copyOf(input, sample.shown())
+                : input;
+        final ShownText shown = ShownText.input(shownInput, project == null || project.source() == null
                 ? null
                 : project.source().encoding());
         if (compiled == null) {
-            return new ShapeshifterTrace(false, true, shown.text(input), null, List.of(), List.of(), List.of(),
+            return new ShapeshifterTrace(false, true, shown.text(shownInput), null, List.of(), List.of(), List.of(),
                     List.of(), List.of(), List.of(), List.of(), 0, List.of(), messages, 0,
                     shown.charset().name());
         }
@@ -208,13 +215,8 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
                     said.frameId()));
         }
         // The client holds strings: every offset crosses the wire in characters (TraceChars).
-        final TraceChars chars = new TraceChars(recorder, input, shown, out.toByteArray());
-        // A binary record is run whole and shown in part: nothing in a row's frame is placed in
-        // it, so the client is not sent what it could never point at
-        final String inputText = sample.shown() < input.length
-                ? shown.text(Arrays.copyOf(input, sample.shown()))
-                : chars.input();
-        return new ShapeshifterTrace(true, true, inputText, chars.output(),
+        final TraceChars chars = new TraceChars(recorder, shownInput, shown, out.toByteArray());
+        return new ShapeshifterTrace(true, true, chars.input(), chars.output(),
                 chars.frames(),
                 chars.captures(), chars.groups(), chars.outputs(), chars.attempts(), chars.guards(),
                 chars.instructions(),

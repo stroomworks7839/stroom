@@ -658,21 +658,24 @@ public final class ShapeshifterNativeStories {
                             .toBeVisible();
                 })
                 // An xml match, written by hand before the editor has its form (design 42 3a):
-                // shown for what it is, its route and fields on the chip, not offered by the
-                // picker, which is 3f's to do, and not taken for another kind
+                // shown for what it is, its route and fields on the chip, and not taken for another
+                // kind. The picker, which does not offer xml until 3f, is disabled on it: another
+                // kind chosen there could never be chosen back from it (3a's review)
                 .story("AnXmlMatchIsShownButNotOffered", context -> renderProject(context, XML_PROJECT))
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     select(play, "line");
                     expectChip(play, "select EventData.Data[*] · fields @Name");
                     play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("xml");
                     openWorkbench(play);
                     play.expect(play.getByLabelText(KIND)).toHaveValue("xml");
+                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
                     play.expect(play.getByText(TextMatch.regex("edited in the Source tab"))).toBeVisible();
-                    play.click(play.getByLabelText(KIND));
-                    play.expect(screen.findByRole("option", "parquet")).toBeInTheDocument();
-                    play.expect(screen.queryByRole("option", "xml")).toBeNull();
-                    play.keyboard("{Escape}");
+                    // A kind the picker offers leaves it enabled, as before
+                    closeWorkbench(play);
+                    select(play, "person");
+                    openWorkbench(play);
+                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue("json"));
+                    play.expect(play.getByLabelText(KIND)).toBeEnabled();
                 })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))

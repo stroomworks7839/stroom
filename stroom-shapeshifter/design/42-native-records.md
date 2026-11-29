@@ -1205,6 +1205,19 @@ route "each root element", from `Routes.ROOTS`, so the chip and crumbs agree), a
 editor that it is edited in the Source tab for now, and not offered by the picker or the line
 until 3f. The sample page says an xml match has nothing to try until then. A story shows it.
 
+A review of the branch after 3a found three things in this design's steps, fixed together:
+- **The editor's Run decoded a Parquet record whole to show its first megabyte (2e).** The record
+  is read whole, up to `Run.NATIVE_WHOLE_LIMIT`, and the input's text and its character index,
+  four bytes to each byte, were made of all of it before the part shown was cut. They are now made
+  of the part shown alone; no row's frame lies in the input, so none points past it. A test pins
+  that the text is decoded from the bytes shown and never from the record whole.
+- **A Parquet configuration refused a decoded stream with no document after it (2d).** The FATAL
+  that names the reader element is now followed by an empty document, as a run that fails is, so
+  that what follows the parser is not left waiting for one.
+- **An xml match could be lost from the kind picker (3a).** The picker does not offer xml until
+  3f, so another kind chosen there could never be chosen back; it is disabled while the match is
+  a kind it does not offer.
+
 ## 10. Possible future work
 
 None of it is planned, and nothing in phases 0–5 waits for it. Each has a reading that would bring

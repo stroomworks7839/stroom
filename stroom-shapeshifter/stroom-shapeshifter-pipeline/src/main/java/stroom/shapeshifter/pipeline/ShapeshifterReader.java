@@ -119,6 +119,13 @@ public class ShapeshifterReader extends AbstractParser {
                     "The configuration reads a binary format, which only the feed's bytes as stored hold, "
                     + "but a reader element before this parser has decoded them as text: take the reader "
                     + "element out of the pipeline"));
+            // An empty document, as a run that fails still writes one, so that what follows the
+            // parser is not left waiting for one, and says nothing to hide why
+            final ContentHandler handler = getContentHandler();
+            if (handler != null) {
+                handler.startDocument();
+                handler.endDocument();
+            }
             return;
         }
         parseLive(chosen);
