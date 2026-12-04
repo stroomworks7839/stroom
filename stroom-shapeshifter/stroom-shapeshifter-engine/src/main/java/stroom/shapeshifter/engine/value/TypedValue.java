@@ -831,9 +831,11 @@ public sealed interface TypedValue {
         private final StreamSource source;
         private final long start;
         private final long length;
+        private final Encoding encoding;
 
-        private Stream(final StreamSource source, final long start, final long length) {
+        private Stream(final StreamSource source, final long start, final long length, final Encoding encoding) {
             this.source = java.util.Objects.requireNonNull(source, "source");
+            this.encoding = java.util.Objects.requireNonNull(encoding, "encoding");
             if (start < 0 || length < StreamSource.UNKNOWN) {
                 throw new IllegalArgumentException("A stream starts at a place and has a length or none: "
                                                    + start + ", " + length);
@@ -847,7 +849,7 @@ public sealed interface TypedValue {
         /// @param source the source
         /// @return a stream over all of it, its length the source's where known
         public static Stream over(final StreamSource source) {
-            return new Stream(source, 0, source.length());
+            return new Stream(source, 0, source.length(), Encoding.UTF_8);
         }
 
         /// The bytes of a region of an array, as a stream over memory.
@@ -858,6 +860,20 @@ public sealed interface TypedValue {
         /// @return the stream
         public static Stream of(final byte[] array, final int from, final int to) {
             return over(StreamSource.memory(array, from, to));
+        }
+
+        /// The same window, its bytes read as text in another encoding: what a capture's bytes were
+        /// in, so that reading them back with `bytes` gives the text they were.
+        ///
+        /// @param text the encoding the bytes are text in
+        /// @return the stream so read
+        public Stream in(final Encoding text) {
+            return new Stream(source, start, length, text);
+        }
+
+        /// @return the encoding the stream's bytes are text in, when they are read as bytes
+        public Encoding encoding() {
+            return encoding;
         }
 
         /// @return what the stream reads
@@ -898,7 +914,7 @@ public sealed interface TypedValue {
                                                    + " from byte " + from);
             }
             final long rest = length == StreamSource.UNKNOWN ? StreamSource.UNKNOWN : length - from;
-            return new Stream(source, start + from, count == StreamSource.UNKNOWN ? rest : count);
+            return new Stream(source, start + from, count == StreamSource.UNKNOWN ? rest : count, encoding);
         }
 
         /// A reader of the stream's bytes, from its start to its end, which the caller closes.
@@ -974,12 +990,12 @@ public sealed interface TypedValue {
         @Override
         public boolean equals(final Object other) {
             return other instanceof final Stream stream && stream.source.equals(source) && stream.start == start
-                   && stream.length == length;
+                   && stream.length == length && stream.encoding == encoding;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(source, start, length);
+            return java.util.Objects.hash(source, start, length, encoding);
         }
 
         @Override

@@ -190,6 +190,10 @@ public final class Run {
             // The same rule as above: a misplaced write is the run's last message, not an
             // exception through the caller.
             messages.add(new Message(Severity.FATAL, "Output structure: " + e.getMessage()));
+        } catch (final StreamRefused e) {
+            // A stream's read the configuration asked for and cannot have (design 50 S10): the
+            // run's last word, as a misplaced write is.
+            messages.add(new Message(Severity.FATAL, "Reading a stream: " + e.getMessage()));
         }
         return List.copyOf(messages);
     }

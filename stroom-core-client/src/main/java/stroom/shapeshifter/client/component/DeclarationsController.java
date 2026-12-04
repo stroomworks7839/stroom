@@ -34,7 +34,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/// A template's declarations (design 35): scalar, list, map or set, declared once, bound into by
+/// A template's declarations (design 35, design 50): scalar, list, map, set or stream, declared once, bound into by
 /// captures and read by the body; scope flows to child templates. Listed as a section of the
 /// template, each a row that is clicked to edit; add, edit and remove through
 /// [DeclarationEditController].

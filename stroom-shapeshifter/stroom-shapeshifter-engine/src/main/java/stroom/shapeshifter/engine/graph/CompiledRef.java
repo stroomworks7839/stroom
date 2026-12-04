@@ -82,15 +82,20 @@ public sealed interface CompiledRef {
     }
 
     /**
-     * A function over a collection (design 35 §5): the kind decided at authoring, the
-     * collection and its argument resolved at run time — a nested collection is a run-time
-     * fact, typed one level deep.
+     * A function over a collection (design 35 §5), or a stream (design 50 S11): the kind decided
+     * at authoring, the collection and its argument resolved at run time — a nested collection is
+     * a run-time fact, typed one level deep.
+     *
+     * @param length {@code slice}'s length, or null for the rest of the stream
+     * @param limit  {@code bytes}' limit, or -1 for an accessor that has none
      */
     record Accessor(RefExpression.RefPart.Accessor.Kind kind,
                     CompiledRef of,
                     CompiledRef key,
                     CompiledRef orElse,
-                    Cast as) implements CompiledRef {
+                    Cast as,
+                    CompiledRef length,
+                    int limit) implements CompiledRef {
 
     }
 

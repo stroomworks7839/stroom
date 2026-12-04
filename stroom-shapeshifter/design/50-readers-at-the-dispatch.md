@@ -307,7 +307,7 @@ reason to allow.
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 0a | **The value.** `TypedValue.Stream` in the sealed set: a `StreamSource` (memory over an array; forward over an `InputStream`; each saying its access and, where it knows, its length), a start and a length. Slicing, its length, a forward reader from its start. Every switch over values says what a stream is to it: asked for text, bytes or a number it refuses, as a list or a map does, the compile having refused the use first (0b, S3). **Built 2026-12-04** (below) | `TypedValue`, the ten classes that switch over it | engine tests; javap of `Body`, `Level` and `CompiledRefs` against the base, no hot method across an inlining limit |
-| 0b | **The declared type.** `stream` beside scalar, list, map and set: read and written, `EveryVariantTest`; a capture into one makes a stream over the bytes captured; `ReferenceCheck` refuses at compile time what S3 refuses, naming the use; the accessors of Q-S11. The editor's declaration form offers the type (Q-S13). | config (GWT compiles it), engine compile, client | config and engine `check`, client tests, the declarations stories |
+| 0b | **The declared type.** `stream` beside scalar, list, map and set: read and written, `EveryVariantTest`; a capture into one makes a stream over the bytes captured; `ReferenceCheck` refuses at compile time what S3 refuses, naming the use; the accessors of Q-S11. The editor's declaration form offers the type (Q-S13). **Built 2026-12-04** (below) | config (GWT compiles it), engine compile, client | config and engine `check`, client tests, the declarations stories |
 | 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). | `Body`'s apply, `Level.stream`, `Run.dispatchInput` | engine tests; a memory test handing a stream larger than the heap to a byte mode |
 | 0d | **The gate.** The full suite at the base and the head, interleaved where it reads a difference (design/benchmarks' rule); the byte rows within their 99.9% intervals. A row outside is the step that cost it, found before going on. | design/benchmarks | the full suite |
 
@@ -349,6 +349,54 @@ JIT's limits): `Body.put`, which now refuses a stream as a key after a collectio
 `Collection.scalar`, which every map put and set add calls, grew past the 35 bytes that inline
 anywhere until its refusal moved to a cold method of its own, leaving it at 22. 0d's suite is
 where `log_sessions`, the row that puts on every record, says whether anything moved.
+
+**0b as built, 2026-12-04.** `stream` is the fifth declared type, read and written as the others,
+and `EveryVariantTest` round-trips it with the three accessors. The accessors are the existing
+`Accessor`'s kinds, `SLICE` and `BYTES` beside `SIZE`, so every layer that walks an accessor walks
+them: `{"slice": {"of": "payload", "from": 2, "length": 3}}`, its length left out for the rest of
+the stream, the start in the accessor's key; and `{"bytes": {"of": "payload", "limit": 1048576}}`,
+the limit required and a count of bytes (S10). `size` of a stream is its length, absent where its
+source has not said.
+
+**At run time.** A capture into a stream holds a stream: a stream or a slice it is handed as the
+window it is, unread; bytes as a stream over them, held already and so read from memory; anything
+else as its UTF-8 bytes. **A stream carries the encoding its bytes are text in**, a capture's being
+the capture's, so `bytes` gives back the text they were: a windows-1252 feed, matched as it is,
+reads back `café €1` as written, where tagging the bytes UTF-8 would have garbled them. A read past
+its limit, a slice outside its stream, or a source ending short of a length it knew is a
+`StreamRefused`, which the run reports FATAL and ends on, as a misplaced write does: what the
+configuration asked for cannot be given, and writing on without it would leave a hole.
+
+**At compile time** (S3), each refusal naming the template and the name: a stream, or a slice of
+one, where text is wanted (`value-of`, a comparison, a scalar's capture, `exists`, as a
+collection is refused there); as a value a list, a map, a call or an `apply-templates` holds (the
+last lifted for dispatch in 0c); a collection's accessor of one (`get`, `for-each`); a `variable`
+writing a body into one; a cast on a capture into one, which has nothing to convert. A stream goes
+where a stream is wanted: into a capture into a stream, and as the stream `size`, `slice` and
+`bytes` read. A capture's select is judged once every declaration is known, since its target may be
+declared by a template compiled after it.
+
+**The editor** offers `stream` in the declaration form's picker, which lists every type, its help
+now saying what a stream is; a story declares one. 6 engine tests (`TestStreamReferences`), the
+config's round trip, and the story.
+
+**Review fixes, 2026-12-04.** A review found eight things; seven were real, and are fixed with
+tests that failed before them.
+- `slice` and `bytes` read nothing but a stream's name or a slice of one, refused when the
+  configuration compiles where they would have read a match's group as nothing.
+- An accessor's stream is the whole of its reference: `size` of a stream beside text is refused as
+  a stream where text is wanted, where it had thrown at run time.
+- A slice's length written as −1 is refused at run time; it was `StreamSource.UNKNOWN`, read as
+  the rest of the stream.
+- A slice whose start or length reads as no whole number ends the run naming it, where it had cut
+  nothing and left a hole for `bytes` to write.
+- A source failing under `bytes` is the stream's refusal, not the input's.
+- The trace is handed a capture into a stream as the stream, not the text it never reads.
+- The editor's text form spells a slice's length and bytes' limit, `slice(payload, 2, 3)` and
+  `bytes(payload, 1048576)`, and reads them back; it had dropped both.
+
+The eighth, an indexed stream read said to crash the run, was already refused at compile time,
+since an index is a list's; a test now pins it.
 
 **Rulings, 2026-12-04**: each as proposed.
 

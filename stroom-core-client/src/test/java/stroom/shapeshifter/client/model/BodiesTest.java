@@ -320,6 +320,31 @@ class BodiesTest {
     }
 
     @Test
+    void aSlicesLengthAndBytesLimitAreSpeltAndReadBack() {
+        // Design 50 0b's review: both were left off, so a slice read back as one to the end and
+        // bytes, its limit required, read back as no accessor at all
+        final RefExpression payload = ProjectJson.readRefOrName("payload");
+        final RefExpression slice = new RefExpression(List.of(new RefPart.Accessor(Kind.SLICE, payload,
+                RefExpression.text("2"), null, null, RefExpression.text("3"), null)));
+        assertThat(Instructions.read(Instructions.spell(slice))).isEqualTo(slice);
+        final RefExpression rest = new RefExpression(List.of(new RefPart.Accessor(Kind.SLICE, payload,
+                RefExpression.text("2"), null, null, null, null)));
+        assertThat(Instructions.read(Instructions.spell(rest))).isEqualTo(rest);
+        assertThat(Instructions.spell(rest)).isNotEqualTo(Instructions.spell(slice));
+
+        final RefExpression bytes = new RefExpression(List.of(new RefPart.Accessor(Kind.BYTES, payload, null, null,
+                null, null, 1048576)));
+        assertThat(Instructions.spell(bytes)).isEqualTo("bytes(payload, 1048576)");
+        assertThat(Instructions.read("bytes(payload, 1048576)")).isEqualTo(bytes);
+
+        // bytes without its limit, or with one that is no count, is not quietly made into something else
+        assertThat(Instructions.read("bytes(payload)")).isEqualTo(ProjectJson.readRefOrName("bytes(payload)"));
+        assertThat(Instructions.read("bytes(payload, n)")).isEqualTo(ProjectJson.readRefOrName("bytes(payload, n)"));
+        assertThat(Instructions.read("size(payload, 2, 3)"))
+                .isEqualTo(ProjectJson.readRefOrName("size(payload, 2, 3)"));
+    }
+
+    @Test
     void theDefaultAndTheCastComeAfterTheCall() {
         // A call of two arguments has no room for them, so they bind to it from outside
         // (design 44 §5ab).

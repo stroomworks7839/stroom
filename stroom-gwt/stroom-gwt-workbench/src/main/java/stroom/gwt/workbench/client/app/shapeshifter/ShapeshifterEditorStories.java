@@ -644,6 +644,22 @@ public final class ShapeshifterEditorStories {
                     play.expect(play.getByRole("button", "Save")).not().toHaveAttribute("aria-disabled");
                     expectNoProblems(play);
                 })
+                // A stream is declared as every type is, and listed by its type (design 50 S13)
+                .story("AStreamIsDeclaredFromTheDialog", context -> render(context, false))
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    selectTemplate(play, "pair");
+                    play.click(play.findByRole("button", "+ declaration"));
+                    final Play dialog = play.within(
+                            screen.findByText("New Declaration", StroomDom.DIALOG_TITLE)
+                                    .closest(StroomDom.DIALOG));
+                    dialog.type(dialog.getByRole("textbox").first(), "payload");
+                    pickFromBox(play, screen, dialog.getByLabelText("Type"), "stream");
+                    play.click(screen.getByRole("button", StroomDom.button("OK")));
+                    play.waitFor(() -> play.expect(play.getByText("payload")).toBeInTheDocument());
+                    play.expect(play.getByText("stream")).toBeInTheDocument();
+                    expectNoProblems(play);
+                })
                 // Cancel leaves the template's declarations alone
                 .story("DeclarationDialogCancel", context -> render(context, false))
                 .withPlay(play -> {

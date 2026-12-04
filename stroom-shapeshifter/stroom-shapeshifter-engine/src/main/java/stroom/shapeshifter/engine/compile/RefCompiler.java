@@ -82,7 +82,9 @@ final class RefCompiler {
                     compile(accessor.of(), names),
                     accessor.key() == null ? null : compile(accessor.key(), names),
                     accessor.orElse() == null ? null : compile(accessor.orElse(), names),
-                    accessor.as());
+                    accessor.as(),
+                    accessor.length() == null ? null : compile(accessor.length(), names),
+                    accessor.limit() == null ? -1 : accessor.limit());
             // A function is a compile-time pointer to the frame that answers it (design 35 §6).
             case final RefPart.Counter counter ->
                 new CompiledRef.Context(counter.counter(), index(counter.matchIndex(), names));

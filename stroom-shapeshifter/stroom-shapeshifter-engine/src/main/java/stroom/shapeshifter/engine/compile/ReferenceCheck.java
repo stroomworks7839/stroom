@@ -55,7 +55,16 @@ import java.util.Set;
  */
 final class ReferenceCheck {
 
-    private record Read(String templateName, RefExpression ref, boolean asText) {
+    /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
+    /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
+    /// judged once every declaration is known.
+    private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
+                        String streamTarget) {
+
+    }
+
+    /// A capture with a cast: refused at report where its name is declared a stream.
+    private record CastCapture(String templateName, String name) {
 
     }
 
@@ -121,8 +130,20 @@ final class ReferenceCheck {
 
     private final List<TypedUse> typedUses = new ArrayList<>();
 
+    /// What a stream may be used for, said where a use is refused (design 50 S3, S11).
+    private static final String STREAM_USES = ": a stream is captured into another stream, measured with size, cut"
+                                              + " with slice, or read with bytes and a limit (design 50 S3).";
+
     /** Whether the reference being read must produce text — a collection there is refused. */
     private boolean asText = true;
+
+    /// Whether the reference being read is a stream accessor's stream, which a stream may be.
+    private boolean streamOk;
+
+    /// The capture whose select is being read, where a stream may be what it captures.
+    private String streamTarget;
+
+    private final List<CastCapture> castCaptures = new ArrayList<>();
 
     /** How many {@code for-each} bodies enclose the node being visited. */
     private int iterationDepth;
@@ -191,6 +212,9 @@ final class ReferenceCheck {
             if (capture.as() != null && capture.as() != Cast.STRING) {
                 ownCasts.put(capture.name(), capture.as());
             }
+            if (capture.as() != null) {
+                castCaptures.add(new CastCapture(template.name(), capture.name()));
+            }
         }
         if (template.guard() != null) {
             condition(template.guard());
@@ -201,10 +225,15 @@ final class ReferenceCheck {
                 // A capture assigns a scalar or appends to a list (design 35 §4): into a map or a
                 // set it would overwrite the collection with one value.
                 typedUses.add(new TypedUse(templateName, capture.name(), "captures into",
-                        Set.of(Declaration.Type.SCALAR, Declaration.Type.LIST)));
+                        Set.of(Declaration.Type.SCALAR, Declaration.Type.LIST, Declaration.Type.STREAM)));
             }
             switch (capture.select()) {
-                case CaptureBinding.CaptureSource.Select select -> read(select.select());
+                case CaptureBinding.CaptureSource.Select select -> {
+                    // A capture into a stream may capture a stream: judged at report
+                    streamTarget = capture.name();
+                    read(select.select());
+                    streamTarget = null;
+                }
                 case CaptureBinding.CaptureSource.KeyValue keyValue -> {
                     // The pairs go into the map the capture names (design 35 §5), so every read
                     // of one is a get on a name the configuration knows, and nothing arrives
@@ -273,6 +302,11 @@ final class ReferenceCheck {
             }
             case OutputNode.Variable value -> {
                 bind(value.name());
+                // A variable's body writes text, or captures into a list, a map or a set: a
+                // stream is bytes unread, which no body writes (design 50 S3)
+                typedUses.add(new TypedUse(templateName, value.name(), "writes a body into",
+                        Set.of(Declaration.Type.SCALAR, Declaration.Type.LIST, Declaration.Type.MAP,
+                                Declaration.Type.SET)));
                 body(value.body());
             }
             case OutputNode.Element value -> body(value.body());
@@ -438,12 +472,40 @@ final class ReferenceCheck {
         asText = was;
     }
 
-    /** What each accessor reads (design 35 §5's table). */
+    /// Slice and bytes read nothing but a stream (design 50 S11): a stream's name, judged as a
+    /// typed use, or a slice of one. Anything else is no stream, and would read as nothing.
+    private void streamOnly(final RefExpression.RefPart.Accessor accessor) {
+        final RefExpression.RefPart.Accessor.Kind kind = accessor.kind();
+        if (kind != RefExpression.RefPart.Accessor.Kind.SLICE && kind != RefExpression.RefPart.Accessor.Kind.BYTES) {
+            return;
+        }
+        final RefExpression of = accessor.of();
+        final boolean aStream = of.bareName() != null
+                                || (of.parts().size() == 1
+                                    && of.parts().getFirst() instanceof final RefExpression.RefPart.Accessor inner
+                                    && inner.kind() == RefExpression.RefPart.Accessor.Kind.SLICE);
+        if (!aStream) {
+            throw new ConfigException("Template '" + templateName + "' "
+                    + (kind == RefExpression.RefPart.Accessor.Kind.SLICE ? "slices" : "reads bytes of")
+                    + " what is not a stream: it reads a stream's name or a slice of one" + STREAM_USES);
+        }
+    }
+
+    /// Whether an accessor reads a stream: size, slice and bytes (design 50 S11).
+    private static boolean readsAStream(final RefExpression.RefPart.Accessor.Kind kind) {
+        return kind == RefExpression.RefPart.Accessor.Kind.SIZE || kind == RefExpression.RefPart.Accessor.Kind.SLICE
+               || kind == RefExpression.RefPart.Accessor.Kind.BYTES;
+    }
+
+    /** What each accessor reads (design 35 §5's table, design 50 S11's). */
     private static Declaration.Type[] accepts(final RefExpression.RefPart.Accessor.Kind kind) {
         return switch (kind) {
             case GET -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP};
-            case SIZE, CONTAINS -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
+            case SIZE -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
+                    Declaration.Type.SET, Declaration.Type.STREAM};
+            case CONTAINS -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
                     Declaration.Type.SET};
+            case SLICE, BYTES -> new Declaration.Type[]{Declaration.Type.STREAM};
             case LAST, HEAD -> new Declaration.Type[]{Declaration.Type.LIST};
             case KEYS -> new Declaration.Type[]{Declaration.Type.MAP};
             case VALUES -> new Declaration.Type[]{Declaration.Type.MAP, Declaration.Type.SET};
@@ -568,12 +630,19 @@ final class ReferenceCheck {
         if (ref == null) {
             return;
         }
-        reads.add(new Read(templateName, ref, asText));
+        reads.add(new Read(templateName, ref, asText, streamOk, streamTarget));
         // An accessor's collection and arguments are references of their own: the collection
         // read as one, the arguments as values.
+        final boolean wasStreamOk = streamOk;
+        final String wasTarget = streamTarget;
+        streamTarget = null;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Accessor accessor) {
+                streamOnly(accessor);
+                // What size, slice and bytes read may be a stream (design 50 S11)
+                streamOk = readsAStream(accessor.kind());
                 target(accessor.of(), accessor.kind().spelling() + " reads", accepts(accessor.kind()));
+                streamOk = false;
                 if (accessor.key() != null) {
                     // A key or position is a scalar, so it is read as text is: a collection
                     // there is refused where it is written.
@@ -582,8 +651,13 @@ final class ReferenceCheck {
                 if (accessor.orElse() != null) {
                     value(accessor.orElse());
                 }
+                if (accessor.length() != null) {
+                    read(accessor.length());
+                }
             }
         }
+        streamOk = wasStreamOk;
+        streamTarget = wasTarget;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Capture capture
                 && (capture.varId() == null || ownCaptures.contains(capture.varId()))) {
@@ -691,6 +765,15 @@ final class ReferenceCheck {
             for (final Read read : reads) {
                 checkRead(read);
             }
+            for (final CastCapture cast : castCaptures) {
+                final Declaration declaration = declarations.get(cast.name());
+                if (declaration != null && declaration.type() == Declaration.Type.STREAM) {
+                    // A stream holds bytes it has not read: there is nothing for a cast to convert
+                    throw new ConfigException("Template '" + cast.templateName() + "' casts its capture into '"
+                            + cast.name() + "', which is declared as a stream: a stream is bytes unread, with"
+                            + " nothing for a cast to convert (design 50 S3).");
+                }
+            }
             // An operation that disagrees with the declared type (design 35 §5): every
             // collection operation on a bare name, judged against what the name holds.
             for (final TypedUse use : typedUses) {
@@ -758,14 +841,29 @@ final class ReferenceCheck {
      */
     private void checkRead(final Read read) {
         for (final RefExpression.RefPart part : read.ref().parts()) {
+            if (part instanceof final RefExpression.RefPart.Accessor accessor
+                && accessor.kind() == RefExpression.RefPart.Accessor.Kind.SLICE
+                && !streamWanted(read)) {
+                // A slice is a stream, which goes only where one is wanted (design 50 S3)
+                throw new ConfigException("Template '" + read.templateName() + "' slices a stream "
+                        + (read.asText() ? "where text is wanted" : "as a value") + STREAM_USES);
+            }
             if (part instanceof RefExpression.RefPart.Capture capture) {
                 if (capture.varId() != null) {
                     declaredAndWritten(read.templateName(), capture.varId(), "reads");
                     final Declaration declaration = declarations.get(capture.varId());
                     // A name bound in place — a loop's as, a parameter — shadows a declaration
                     // of the same name and holds a scalar, whatever the declaration says.
+                    final boolean implicit = implicitIn(read.templateName(), capture.varId());
+                    if (declaration != null && declaration.type() == Declaration.Type.STREAM && !implicit
+                        && capture.matchIndex() == null && !streamWanted(read)) {
+                        // A stream is never text, nor a value a list, a map or a call holds (S3)
+                        throw new ConfigException("Template '" + read.templateName() + "' reads '"
+                                + capture.varId() + "', which is declared as a stream, "
+                                + (read.asText() ? "where text is wanted" : "as a value") + STREAM_USES);
+                    }
                     final boolean collection = declaration != null && declaration.type() != Declaration.Type.SCALAR
-                                               && !implicitIn(read.templateName(), capture.varId());
+                                               && declaration.type() != Declaration.Type.STREAM && !implicit;
                     if (collection && capture.matchIndex() == null && read.asText()) {
                         // A collection has no text form, so a reference to the whole of one
                         // where text is wanted could only fail at run time. Where a value is
@@ -785,6 +883,17 @@ final class ReferenceCheck {
                 }
             }
         }
+    }
+
+    /// Whether a read may produce a stream: an accessor's stream, or the whole select of a
+    /// capture into a name declared a stream.
+    private boolean streamWanted(final Read read) {
+        if (read.streamOk() && read.ref().parts().size() == 1) {
+            // An accessor's stream is the whole of its reference: beside other parts, it is text
+            return true;
+        }
+        final Declaration target = read.streamTarget() == null ? null : declarations.get(read.streamTarget());
+        return target != null && target.type() == Declaration.Type.STREAM && read.ref().parts().size() == 1;
     }
 
     /**

@@ -1354,13 +1354,22 @@ final class Level {
             final TypedValue read = switch (capture.source()) {
                 case final CompiledCapture.Source.Group group -> match.group(group.group());
                 case final CompiledCapture.Source.Select select -> {
+                    if (capture.target() == Declaration.Type.STREAM) {
+                        // A stream or a slice of one is taken as the window it is, never read
+                        // (design 50 S3); anything else is made a stream below
+                        yield CompiledRefs.resolveValue(select.ref(), match, matchCount, vars);
+                    }
                     final byte[] bytes = CompiledRefs.resolve(select.ref(), match, matchCount, vars);
                     yield bytes == null ? null : TypedValue.utf8(bytes);
                 }
                 case final CompiledCapture.Source.KeyValue ignored ->
                         throw new IllegalStateException("key-value bound above");
             };
-            final TypedValue value = cast(read, capture.as());
+            // A stream is made before a trace sees it, so the trace shows the stream held, not text
+            // it never reads (S3); a cast into a stream is refused when the configuration compiles
+            final TypedValue value = capture.target() == Declaration.Type.STREAM
+                    ? streamed(read)
+                    : cast(read, capture.as());
             if (value != null && instrument != Instrument.NONE) {
                 // Placed when the group and the content are ranges of one array - a slice's
                 // array is the level's, a copy's is its own - and the group lies within the
@@ -1390,6 +1399,21 @@ final class Level {
         }
     }
 
+
+    /// What a capture into a stream holds (design 50 §3.2): a stream it was handed, as it is; bytes
+    /// as a stream over them, held already and so read from memory, in the encoding they are text
+    /// in; anything else as its UTF-8 bytes. Absence stays absence.
+    private static TypedValue streamed(final TypedValue value) {
+        if (value == null || value instanceof TypedValue.Stream) {
+            return value;
+        }
+        if (value instanceof final TypedValue.Bytes bytes) {
+            return TypedValue.Stream.of(bytes.readArray(), bytes.readOffset(), bytes.readOffset() + bytes.readLength())
+                    .in(bytes.encoding());
+        }
+        final byte[] text = value.asUtf8();
+        return TypedValue.Stream.of(text, 0, text.length);
+    }
 
     /** A watched match's groups, each placed in the frame's content the way a capture is. */
     private void reportGroups(final CompiledTemplate candidate,

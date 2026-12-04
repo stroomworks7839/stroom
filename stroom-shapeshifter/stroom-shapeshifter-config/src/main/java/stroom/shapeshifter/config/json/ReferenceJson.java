@@ -196,6 +196,22 @@ final class ReferenceJson {
                         function(JsonFields.text(body, "name", "function")),
                         matchIndex == null ? null : readMatchIndex(matchIndex));
             }
+            case "slice" -> {
+                // A stream's window (design 50 S11): from where, and how long, or to its end
+                JsonFields.checkFields(body, "slice", "of", "from", "length");
+                final JsonValue length = JsonFields.optional(body, "length");
+                yield new RefPart.Accessor(RefPart.Accessor.Kind.SLICE,
+                        readRefOrName(JsonFields.required(body, "of", "slice")),
+                        readRefOrText(JsonFields.required(body, "from", "slice")), null, null,
+                        length == null ? null : readRefOrText(length), null);
+            }
+            case "bytes" -> {
+                // A stream's bytes, read within a limit the configuration states (S10)
+                JsonFields.checkFields(body, "bytes", "of", "limit");
+                yield new RefPart.Accessor(RefPart.Accessor.Kind.BYTES,
+                        readRefOrName(JsonFields.required(body, "of", "bytes")), null, null, null, null,
+                        JsonFields.integer(body, "limit", "bytes"));
+            }
             default -> throw new ConfigException("Unknown reference part: " + tagged.name());
         };
     }
@@ -219,8 +235,17 @@ final class ReferenceJson {
             final JsonObject body = new JsonObject();
             body.put("of", writeRefOrName(accessor.of()));
             if (accessor.key() != null) {
-                body.put(accessor.kind() == RefPart.Accessor.Kind.CONTAINS ? "value" : "key",
-                        writeRefOrText(accessor.key()));
+                body.put(switch (accessor.kind()) {
+                    case CONTAINS -> "value";
+                    case SLICE -> "from";
+                    default -> "key";
+                }, writeRefOrText(accessor.key()));
+            }
+            if (accessor.length() != null) {
+                body.put("length", writeRefOrText(accessor.length()));
+            }
+            if (accessor.limit() != null) {
+                body.put("limit", accessor.limit());
             }
             if (accessor.orElse() != null) {
                 body.put("default", writeRefOrText(accessor.orElse()));

@@ -8,7 +8,7 @@
             <form:TextBox ui:field="name" addStyleNames="w-100"/>
         </form:FormGroup>
         <form:FormGroup identity="shapeshifterDeclarationType" label="Type"
-                        helpText="scalar holds one value; list, map and set hold many and are read through the collection functions.">
+                        helpText="scalar holds one value; list, map and set hold many and are read through the collection functions; stream is a window onto bytes, held unread, measured with size, cut with slice and read with bytes and a limit.">
             <l:SelectionBox ui:field="type" addStyleNames="w-100"/>
         </form:FormGroup>
         <form:FormGroup identity="shapeshifterDeclarationEntries" label="Entries"

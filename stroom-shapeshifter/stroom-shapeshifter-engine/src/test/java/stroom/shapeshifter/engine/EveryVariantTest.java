@@ -224,6 +224,7 @@ class EveryVariantTest {
                 List.of(new Declaration("declared", Declaration.Type.LIST),
                         new Declaration("total", Declaration.Type.SCALAR),
                         new Declaration("seq", Declaration.Type.LIST),
+                        new Declaration("payload", Declaration.Type.STREAM),
                         new Declaration("lookup", Declaration.Type.MAP,
                                 List.of(new Declaration.Entry("1", "one"), new Declaration.Entry("2", "two")))),
                 new MatchExpression.Pattern(nodes),
@@ -329,7 +330,13 @@ class EveryVariantTest {
                         new Accessor(Accessor.Kind.SUM, name("seq"), null, null, null),
                         new Accessor(Accessor.Kind.AVG, name("seq"), null, null, null),
                         new Accessor(Accessor.Kind.MIN, name("seq"), null, null, Cast.NUMBER),
-                        new Accessor(Accessor.Kind.MAX, name("seq"), null, null, null))))));
+                        new Accessor(Accessor.Kind.MAX, name("seq"), null, null, null),
+                        // A stream's (design 50 S11): a slice with a length and to its end, its bytes
+                        new Accessor(Accessor.Kind.SIZE, name("payload"), null, null, null),
+                        new Accessor(Accessor.Kind.SLICE, name("payload"), RefExpression.text("4"), null, null,
+                                RefExpression.text("10"), null),
+                        new Accessor(Accessor.Kind.SLICE, name("payload"), ref(), null, null, null, null),
+                        new Accessor(Accessor.Kind.BYTES, name("payload"), null, null, null, null, 1024))))));
 
         // The remaining conditions, each inside its own guard-shaped instruction so that the
         // walker sees them all.

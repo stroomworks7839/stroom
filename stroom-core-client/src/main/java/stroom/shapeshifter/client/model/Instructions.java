@@ -316,9 +316,21 @@ public final class Instructions {
             if (accessor.key() != null && key == null) {
                 return null;
             }
+            // A slice's length and bytes' limit are arguments after the rest (design 50 S11): a
+            // reference shown without them would read back as another one
+            final String length = accessor.length() == null
+                    ? null
+                    : spell(accessor.length());
+            if (accessor.length() != null && length == null) {
+                return null;
+            }
             final String call = accessor.kind().spelling() + "(" + of + (key == null
                     ? ""
-                    : ", " + key) + ")";
+                    : ", " + key) + (length == null
+                    ? ""
+                    : ", " + length) + (accessor.limit() == null
+                    ? ""
+                    : ", " + accessor.limit()) + ")";
             if (accessor.as() != null) {
                 return call + " " + CAST_KEYWORD + " " + castName(accessor.as());
             }
@@ -882,17 +894,33 @@ public final class Instructions {
             return null;
         }
         final List<String> args = arguments(token.substring(open + 1, token.length() - 1));
-        if (args == null || args.isEmpty() || args.size() > 2 || args.contains("")) {
+        // A slice alone takes a third argument, its length
+        final int most = kind == RefPart.Accessor.Kind.SLICE
+                ? 3
+                : 2;
+        if (args == null || args.isEmpty() || args.size() > most || args.contains("")) {
             // An argument left blank is half-written: get(, "k") is not a call over a variable
             // with no name, and saving it as one would put the author's text beyond the form.
             return null;
         }
         final RefExpression of = read(args.get(0));
+        if (kind == RefPart.Accessor.Kind.BYTES) {
+            // bytes(payload, 1048576): its second argument is the limit, a count written as one
+            final Integer limit = args.size() == 2 && isDigits(args.get(1)) && args.get(1).length() <= 9
+                    ? Integer.valueOf(args.get(1))
+                    : null;
+            return limit == null || of == null
+                    ? null
+                    : new RefPart.Accessor(kind, of, null, null, null, null, limit);
+        }
         final RefExpression key = args.size() > 1
                 ? read(args.get(1))
                 : null;
+        final RefExpression length = args.size() > 2
+                ? read(args.get(2))
+                : null;
         try {
-            return new RefPart.Accessor(kind, of, key, null, null);
+            return new RefPart.Accessor(kind, of, key, null, null, length, null);
         } catch (final RuntimeException e) {
             // get and contains need a key and the rest take none; a spelling that disagrees is
             // not an accessor, and the wire form says so rather than the form inventing one.

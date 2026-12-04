@@ -108,25 +108,41 @@ public record RefExpression(List<RefPart> parts) {
          * A function over a collection, in an expression (design 35 §5's accessors and folds,
          * named after XPath 3.1's {@code array:} and {@code map:} libraries): {@code get},
          * {@code size}, {@code contains}, {@code last}, {@code head}, {@code keys},
-         * {@code values}, {@code sum}, {@code avg}, {@code min}, {@code max}. Nothing here
-         * mutates; a mutation is a statement in a body.
+         * {@code values}, {@code sum}, {@code avg}, {@code min}, {@code max}; and over a stream
+         * (design 50 S11), {@code size} its length, {@code slice} a window onto part of it and
+         * {@code bytes} its bytes, read within a limit. Nothing here mutates; a mutation is a
+         * statement in a body.
          *
-         * @param of     the collection, as a reference — a declared name, or another accessor,
-         *               which is how nesting is read one level at a time
-         * @param key    {@code get}'s position or key and {@code contains}'s value, else null
+         * @param of     the collection or stream, as a reference — a declared name, or another
+         *               accessor, which is how nesting is read one level at a time
+         * @param key    {@code get}'s position or key, {@code contains}'s value and {@code slice}'s
+         *               start, else null
          * @param orElse {@code get}'s default when there is no such entry, or null
          * @param as     {@code min} and {@code max}'s ordering cast, or null for string form
+         * @param length {@code slice}'s length, or null for the rest of the stream
+         * @param limit  {@code bytes}' limit, the most bytes it reads (S10), else null
          */
-        record Accessor(Kind kind, RefExpression of, RefExpression key, RefExpression orElse, Cast as)
+        record Accessor(Kind kind, RefExpression of, RefExpression key, RefExpression orElse, Cast as,
+                        RefExpression length, java.lang.Integer limit)
                 implements RefPart {
 
             public Accessor {
                 if (kind == null || of == null || of.parts().isEmpty()) {
                     throw new ConfigException("An accessor needs a kind and a collection to read");
                 }
-                if ((kind == Kind.GET || kind == Kind.CONTAINS) == (key == null)) {
+                if ((kind == Kind.GET || kind == Kind.CONTAINS || kind == Kind.SLICE) == (key == null)) {
                     throw new ConfigException(kind.spelling() + (key == null
-                            ? " needs a key" : " takes no key"));
+                            ? kind == Kind.SLICE ? " needs a from" : " needs a key"
+                            : " takes no key"));
+                }
+                if (length != null && kind != Kind.SLICE) {
+                    throw new ConfigException(kind.spelling() + " takes no length");
+                }
+                if ((kind == Kind.BYTES) == (limit == null)) {
+                    throw new ConfigException(kind.spelling() + (limit == null ? " needs a limit" : " takes no limit"));
+                }
+                if (limit != null && limit < 0) {
+                    throw new ConfigException("bytes' limit is a count of bytes, not " + limit);
                 }
                 if (orElse != null && kind != Kind.GET) {
                     throw new ConfigException(kind.spelling() + " takes no default");
@@ -136,9 +152,21 @@ public record RefExpression(List<RefPart> parts) {
                 }
             }
 
+            /// An accessor of a collection, with nothing of a stream's.
+            ///
+            /// @param kind   what it asks
+            /// @param of     the collection
+            /// @param key    `get`'s position or key and `contains`'s value, else null
+            /// @param orElse `get`'s default, or null
+            /// @param as     `min` and `max`'s ordering cast, or null
+            public Accessor(final Kind kind, final RefExpression of, final RefExpression key,
+                            final RefExpression orElse, final Cast as) {
+                this(kind, of, key, orElse, as, null, null);
+            }
+
             /** The accessors and folds, each with the spelling a configuration uses. */
             public enum Kind {
-                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, SUM, AVG, MIN, MAX;
+                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, SUM, AVG, MIN, MAX, SLICE, BYTES;
 
                 public String spelling() {
                     return name().toLowerCase(java.util.Locale.ROOT);

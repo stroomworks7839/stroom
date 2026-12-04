@@ -790,13 +790,13 @@ final class Body {
         }
     }
 
-    /** A declared collection, the slot's own, made on first use; null for a scalar. */
+    /** A declared collection, the slot's own, made on first use; null for a scalar or a stream. */
     private TypedValue declaredCollection(final VarName name) {
         return switch (vars.typeOf(name)) {
             case LIST -> vars.list(name);
             case MAP -> vars.map(name);
             case SET -> vars.setOf(name);
-            case SCALAR -> null;
+            case SCALAR, STREAM -> null;
         };
     }
 

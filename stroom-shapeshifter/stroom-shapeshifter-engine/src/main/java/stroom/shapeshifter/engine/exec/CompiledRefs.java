@@ -19,9 +19,11 @@ package stroom.shapeshifter.engine.exec;
 import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.match.MatchResult;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -323,6 +325,9 @@ final class CompiledRefs {
                                        final int matchCount,
                                        final VarRegistry vars) {
         final TypedValue of = resolveValue(accessor.of(), match, matchCount, vars);
+        if (of instanceof final TypedValue.Stream stream) {
+            return stream(accessor, stream, match, matchCount, vars);
+        }
         final TypedValue.Collection collection = of instanceof final TypedValue.Collection reached
                 ? reached
                 : emptyDeclared(accessor.of(), vars);
@@ -370,7 +375,75 @@ final class CompiledRefs {
                 case final TypedValue.List ignored -> null;
             };
             case SUM, AVG, MIN, MAX -> Folds.fold(accessor.kind(), members(collection), accessor.as());
+            // A stream's: a collection has neither
+            case SLICE, BYTES -> null;
         };
+    }
+
+    /// What a configuration asks of a stream (design 50 S11): its length, a window onto part of
+    /// it, or its bytes within a limit, which past the limit is no value but the run's end (S10).
+    /// A collection's questions have no answer of a stream.
+    private static TypedValue stream(final CompiledRef.Accessor accessor,
+                                     final TypedValue.Stream stream,
+                                     final MatchResult match,
+                                     final int matchCount,
+                                     final VarRegistry vars) {
+        return switch (accessor.kind()) {
+            case SIZE -> stream.length() == StreamSource.UNKNOWN ? null : new TypedValue.Integer(stream.length());
+            case SLICE -> {
+                final long from = whole(accessor.key(), "starts at", match, matchCount, vars);
+                // No length is the rest of the stream; a length written is one, never the rest
+                final long count = accessor.length() == null
+                        ? StreamSource.UNKNOWN
+                        : whole(accessor.length(), "has a length of", match, matchCount, vars);
+                if (accessor.length() != null && count < 0) {
+                    throw new StreamRefused("slice has a length of " + count + ", and a length is a whole number "
+                                            + "of bytes, none fewer than 0");
+                }
+                try {
+                    yield stream.slice(from, count);
+                } catch (final IllegalArgumentException e) {
+                    throw new StreamRefused(e.getMessage());
+                }
+            }
+            case BYTES -> {
+                final byte[] bytes;
+                try {
+                    bytes = stream.read(accessor.limit());
+                } catch (final IllegalStateException e) {
+                    throw new StreamRefused(e.getMessage());
+                } catch (final UncheckedIOException e) {
+                    // The stream's source failing, not the run's input: said as the stream's
+                    throw new StreamRefused(e.getCause().getMessage());
+                }
+                if (bytes == null) {
+                    throw new StreamRefused("bytes reads at most " + accessor.limit() + " bytes of a stream, and this "
+                                            + "one holds " + (stream.length() == StreamSource.UNKNOWN
+                            ? "more"
+                            : stream.length()));
+                }
+                yield TypedValue.of(bytes, stream.encoding());
+            }
+            default -> null;
+        };
+    }
+
+    // The whole number a slice's argument reads as; anything else would cut nowhere, and what
+    // read the slice would write a hole (S10)
+    private static long whole(final CompiledRef ref,
+                              final String says,
+                              final MatchResult match,
+                              final int matchCount,
+                              final VarRegistry vars) {
+        final TypedValue value = resolveValue(ref, match, matchCount, vars);
+        final Long whole = value == null ? null : value.asInteger();
+        if (whole == null) {
+            throw new StreamRefused("slice " + says + " " + (value == null
+                    ? "nothing"
+                    : "'" + new String(value.asUtf8(), StandardCharsets.UTF_8) + "'")
+                                    + ", which is no whole number of bytes");
+        }
+        return whole;
     }
 
     /**
@@ -384,7 +457,7 @@ final class CompiledRefs {
                 case LIST -> new TypedValue.List();
                 case MAP -> new TypedValue.Map();
                 case SET -> new TypedValue.Set();
-                case SCALAR -> null;
+                case SCALAR, STREAM -> null;
             };
         }
         return null;
