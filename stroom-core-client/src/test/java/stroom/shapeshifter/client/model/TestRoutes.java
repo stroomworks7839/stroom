@@ -93,6 +93,17 @@ class TestRoutes {
     }
 
     @Test
+    void aFieldTheModelRefusesIsRefusedWithItsReason() {
+        // 3f's review: the name prompt took ev:Name, and the model's refusal then threw past it
+        assertThat(Routes.fieldRefusal(MatchKind.XML, "ev:Name"))
+                .startsWith("An xml match names elements and attributes by their local name");
+        assertThat(Routes.fieldRefusal(MatchKind.XML, "@Name")).isNull();
+        assertThat(Routes.fieldRefusal(MatchKind.XML, "#text")).isNull();
+        assertThat(Routes.fieldRefusal(MatchKind.JSON, "ev:Name")).isNull();
+        assertThat(Routes.fieldRefusal(MatchKind.PARQUET, "ev:Name")).isNull();
+    }
+
+    @Test
     void theCrumbsStartAtEachTopLevelValueAndNameEveryStep() {
         assertThat(Routes.crumbs(MatchKind.JSON, Route.ROOT)).containsExactly(Routes.START);
         assertThat(Routes.crumbs(MatchKind.JSON, Routes.read("people[*].orders[2]")))

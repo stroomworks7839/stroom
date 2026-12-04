@@ -34,7 +34,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 
-/// A reader's match (design 42 §9c): a json match's route and its fields, or a record match's
+/// A reader's match (design 42 §9c): a json, parquet or xml match's route and its fields, or a record match's
 /// fields alone. The route is a box read when it is left or Enter is pressed, refused in place while its text is
 /// no route; beneath it, its steps as a breadcrumb. The fields are a list added to, renamed and
 /// removed from, each with the group it is.
@@ -91,8 +91,7 @@ public class ReaderMatch extends Component {
         route.setPlaceholder(start);
     }
 
-    /// @param shown Whether the match has a route: a json or parquet match does, a record match
-    ///        does not.
+    /// @param shown Whether the match has a route: a reader's match does, a record match does not.
     public void showRoute(final boolean shown) {
         routeSection.setVisible(shown);
     }

@@ -31,6 +31,18 @@ public final class SampleTrial {
     private SampleTrial() {
     }
 
+    /// Whether a match can be tried on a sample, which is text: a pattern's kinds, a delimiter, and
+    /// the readers of text, json and xml (design 42 step 3f). Not a parquet match, which reads a
+    /// binary file (PQ5), nor a record, which is handed values, nor a kind with no pattern.
+    ///
+    /// @param match The match.
+    /// @return Whether the sample page runs it.
+    public static boolean tries(final MatchExpression match) {
+        return match instanceof MatchExpression.Regex || match instanceof MatchExpression.Pattern
+               || match instanceof MatchExpression.Parts || match instanceof MatchExpression.Delimiter
+               || match instanceof final MatchExpression.Native reader && !reader.binary();
+    }
+
     /// Why a match cannot be tried on a sample: a record is handed values, a parquet match reads a
     /// binary file (PQ5: a sample is text), and the kinds with no pattern have nothing to try.
     ///

@@ -24,7 +24,7 @@ import java.util.List;
 /// A template's match as the strip's Match line holds it, open (design 47 G): its kind, and that
 /// kind's fields as they are spelt there. A regex is its pattern. A delimiter is its character
 /// and the container that makes it literal, spelt as [ControlEscapes] spells them, so the
-/// newline a delimiter starts as is a text box's `\n`. A json or parquet match is its route, as
+/// newline a delimiter starts as is a text box's `\n`. A reader's match, json, parquet or xml, is its route, as
 /// its form in the workbench spells it ([Routes]), and a record match is its kind alone (design
 /// 42 §9c, F5, step 2f): the fields any of them lists are the workbench's. Every other kind of match has no one-line
 /// spelling, and is the workbench's.
@@ -37,7 +37,7 @@ import java.util.List;
 /// @param delimiter      The delimiter, escaped.
 /// @param containerStart What opens a container, escaped, or empty for none.
 /// @param containerEnd   What closes it, escaped, or empty for none.
-/// @param route          The json or parquet match's route, empty for where its records start.
+/// @param route          A reader's match's route, empty for where its records start.
 public record MatchLine(MatchKind kind,
                         String pattern,
                         String delimiter,
@@ -47,7 +47,7 @@ public record MatchLine(MatchKind kind,
 
     /// The kinds the line offers, in the order its kind box lists them.
     public static final List<MatchKind> KINDS = List.of(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.JSON,
-            MatchKind.PARQUET, MatchKind.RECORD);
+            MatchKind.PARQUET, MatchKind.XML, MatchKind.RECORD);
 
     /// Why a delimiter with no separator is refused, wherever it is typed.
     public static final String NO_DELIMITER = "A delimiter match needs its delimiter";
@@ -110,7 +110,7 @@ public record MatchLine(MatchKind kind,
     }
 
     /// The match the line makes of what was there. A regex keeps the flags and advance it had, a
-    /// delimiter the escape it had, and a json, parquet or record match the fields it listed:
+    /// delimiter the escape it had, and a reader's or record match the fields it listed:
     /// those are the workbench's to change.
     ///
     /// @param was The template's match before.
@@ -185,9 +185,9 @@ public record MatchLine(MatchKind kind,
     /// Whether a kind is a reader's, which the line gives a route.
     ///
     /// @param kind The kind.
-    /// @return Whether it is json or parquet.
+    /// @return Whether it is json, parquet or xml.
     public static boolean reads(final MatchKind kind) {
-        return kind == MatchKind.JSON || kind == MatchKind.PARQUET;
+        return kind == MatchKind.JSON || kind == MatchKind.PARQUET || kind == MatchKind.XML;
     }
 
     private static String blankToNull(final String text) {

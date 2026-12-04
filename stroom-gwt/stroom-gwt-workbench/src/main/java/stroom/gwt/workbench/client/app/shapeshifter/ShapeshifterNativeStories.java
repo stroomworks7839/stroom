@@ -81,6 +81,96 @@ public final class ShapeshifterNativeStories {
     private static final String XML_PROJECT = PROJECT.replaceFirst("\\{\"regex\": \\{[^}]*\\}\\}",
             "{\"xml\": {\"select\": \"EventData.Data[*]\", \"fields\": [\"@Name\"]}}");
 
+    // Two Windows events, three Data elements, each a record the line template's xml route reaches
+    private static final String XML_SAMPLE = "<Event><EventData><Data Name=\"User\">ann</Data>"
+                                             + "<Data Name=\"Host\">web1</Data></EventData></Event>\n"
+                                             + "<Event><EventData><Data Name=\"User\">bob</Data></EventData></Event>\n";
+
+    // A sample the XML reader cannot read past its second record: an EventData not closed
+    private static final String XML_BROKEN = "<Event><EventData><Data Name=\"User\">ann</Data></EventData></Event>\n"
+                                             + "<Event><EventData><Data Name=\"User\">bob</Data></Event>\n";
+
+    private static final String XML_BROKEN_SAID = "Template 'line' could not read a record: the XML cannot be read "
+                                                  + "at byte 119 of its content (line 2, character 53 of the line): "
+                                                  + "Unexpected close tag </Event>; expected </EventData>.";
+
+    // ShapeshifterResource.preview() of the line template's xml trial over XML_SAMPLE, as the
+    // server answers it (design 42 3f): each record a frame placed where it lies, its content its
+    // own bytes and so a slice of the sample, its @Name a group with no place
+    private static final String XML_TRIAL = """
+            {
+              "compiled": true, "sampleRead": true,
+              "input": INPUT,
+              "output": "",
+              "frames": [
+                {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002",
+                 "templateName": "line", "matchIndex": 1, "depth": 0,
+                 "inputOffset": 18, "inputLength": 28, "contentOffset": 18, "contentLength": 28},
+                {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002",
+                 "templateName": "line", "matchIndex": 2, "depth": 0,
+                 "inputOffset": 46, "inputLength": 29, "contentOffset": 46, "contentLength": 29},
+                {"id": 3, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002",
+                 "templateName": "line", "matchIndex": 3, "depth": 0,
+                 "inputOffset": 114, "inputLength": 28, "contentOffset": 114, "contentLength": 28}
+              ],
+              "captures": [],
+              "groups": [
+                {"frameId": 1, "index": 0, "contentOffset": 0, "contentLength": 28},
+                {"frameId": 1, "index": 1, "name": "@Name", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 2, "index": 0, "contentOffset": 0, "contentLength": 29},
+                {"frameId": 2, "index": 1, "name": "@Name", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 3, "index": 0, "contentOffset": 0, "contentLength": 28},
+                {"frameId": 3, "index": 1, "name": "@Name", "contentOffset": -1, "contentLength": 0}
+              ],
+              "attempts": [
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true,
+                 "inputOffset": 18, "contentOffset": 18, "nanos": 0},
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true,
+                 "inputOffset": 46, "contentOffset": 46, "nanos": 0},
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true,
+                 "inputOffset": 114, "contentOffset": 114, "nanos": 0}
+              ],
+              "messages": [],
+              "guards": [], "instructions": [], "outputs": [], "timings": [],
+              "attemptsSeen": 3, "runNanos": 1000
+            }""".replace("INPUT", ShapeshifterEditorStories.asJsonString(XML_SAMPLE));
+
+    // The same over XML_BROKEN, as the server answers it: two records read, then the reader's
+    // fault, fatal, tried where it stopped
+    private static final String XML_BROKEN_TRIAL = """
+            {
+              "compiled": true, "sampleRead": true,
+              "input": INPUT,
+              "output": "",
+              "frames": [
+                {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002",
+                 "templateName": "line", "matchIndex": 1, "depth": 0,
+                 "inputOffset": 18, "inputLength": 28, "contentOffset": 18, "contentLength": 28},
+                {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002",
+                 "templateName": "line", "matchIndex": 2, "depth": 0,
+                 "inputOffset": 85, "inputLength": 28, "contentOffset": 85, "contentLength": 28}
+              ],
+              "captures": [],
+              "groups": [
+                {"frameId": 1, "index": 0, "contentOffset": 0, "contentLength": 28},
+                {"frameId": 1, "index": 1, "name": "@Name", "contentOffset": -1, "contentLength": 0},
+                {"frameId": 2, "index": 0, "contentOffset": 0, "contentLength": 28},
+                {"frameId": 2, "index": 1, "name": "@Name", "contentOffset": -1, "contentLength": 0}
+              ],
+              "attempts": [
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true,
+                 "inputOffset": 18, "contentOffset": 18, "nanos": 0},
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true,
+                 "inputOffset": 85, "contentOffset": 85, "nanos": 0},
+                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": false,
+                 "inputOffset": 119, "contentOffset": 119, "nanos": 0}
+              ],
+              "messages": [{"severity": "FATAL", "text": MESSAGE, "frameId": 0}],
+              "guards": [], "instructions": [], "outputs": [], "timings": [],
+              "attemptsSeen": 3, "runNanos": 1000
+            }""".replace("INPUT", ShapeshifterEditorStories.asJsonString(XML_BROKEN))
+            .replace("MESSAGE", ShapeshifterEditorStories.asJsonString(XML_BROKEN_SAID));
+
     private static final String DOC = "{\n"
                                       + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                                       + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
@@ -657,25 +747,90 @@ public final class ShapeshifterNativeStories {
                                                                + "is text")))
                             .toBeVisible();
                 })
-                // An xml match, written by hand before the editor has its form (design 42 3a):
-                // shown for what it is, its route and fields on the chip, and not taken for another
-                // kind. The picker, which does not offer xml until 3f, is disabled on it: another
-                // kind chosen there could never be chosen back from it (3a's review)
-                .story("AnXmlMatchIsShownButNotOffered", context -> renderProject(context, XML_PROJECT))
+                // An xml match is edited in the reader's form, as json and parquet are (design 42
+                // 3f): its route starts at each root element, and one the model refuses, with a
+                // prefix or a step past an attribute, is refused in place with the model's reason
+                .story("AnXmlMatchIsEditedInTheReadersForm", context -> renderProject(context, XML_PROJECT))
                 .withPlay(play -> {
                     select(play, "line");
                     expectChip(play, "select EventData.Data[*] · fields @Name");
                     play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("xml");
                     openWorkbench(play);
                     play.expect(play.getByLabelText(KIND)).toHaveValue("xml");
-                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
-                    play.expect(play.getByText(TextMatch.regex("edited in the Source tab"))).toBeVisible();
-                    // A kind the picker offers leaves it enabled, as before
-                    closeWorkbench(play);
-                    select(play, "person");
-                    openWorkbench(play);
-                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue("json"));
                     play.expect(play.getByLabelText(KIND)).toBeEnabled();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("EventData.Data[*]");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("placeholder", "each root element");
+                    play.expect(play.getByText("each root element › EventData › Data › every element"))
+                            .toBeVisible();
+                    typeRoute(play, "ev:Event[[*]");
+                    play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveAttribute("aria-invalid", "true"));
+                    play.expect(play.getByText(TextMatch.regex("by their local name, without a prefix"))).toBeVisible();
+                    typeRoute(play, "Event.@id.x");
+                    play.waitFor(() -> play.expect(play.getByText(
+                            TextMatch.regex("An xml route reaches nothing past an attribute"))).toBeVisible());
+                    typeRoute(play, "Event[[*]");
+                    play.waitFor(() -> play.expect(play.getByText("each root element › Event › every element"))
+                            .toBeVisible());
+                    closeWorkbench(play);
+                    expectChip(play, "select Event[*] · fields @Name");
+                })
+                // A field the xml match's model refuses, a name with a prefix, is refused by the
+                // prompt with the model's reason, where it threw past the prompt (3f's review)
+                .story("AnXmlFieldWithAPrefixIsRefusedWithWhy", context -> renderProject(context, XML_PROJECT))
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    open(play, "line");
+                    play.click(play.getByRole("button", "+ field"));
+                    nameIt(play, "New Field", "ev:Name");
+                    play.waitFor(() -> play.expect(screen.getByText(
+                            TextMatch.regex("by their local name, without a prefix"))).toBeVisible());
+                })
+                // Xml is offered by the picker with the other readers, and chosen for a regex
+                // template arrives blank: each root element, its fields as read. Unlike parquet it
+                // is tried on a sample, so its fields' note says why to list them
+                .story("AnXmlMatchIsChosenHereAndArrivesBlank", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "line");
+                    choose(play, "xml");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("");
+                    play.expect(play.getByText("each root element")).toBeVisible();
+                    play.expect(play.getByText(TextMatch.regex("see them in a trial"))).toBeVisible();
+                    closeWorkbench(play);
+                    expectChip(play, "select each root element · fields as read");
+                })
+                // Xml chosen on the match line, as the other readers are: asked about, since the
+                // regex goes, in words that say "an xml"
+                .story("AnXmlMatchIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    openLine(play, "line", "Match pattern");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "xml");
+                    play.waitFor(() -> play.expect(play.getByLabelText(LINE_ROUTE)).toHaveFocus());
+                    play.expect(play.getByLabelText(LINE_ROUTE)).toHaveAttribute("placeholder", "each root element");
+                    play.type(play.getByLabelText(LINE_ROUTE), "Event[[*]");
+                    play.keyboard("{Enter}");
+                    play.click(confirmation(play, screen, "Make the match an xml").getByRole("button",
+                            StroomDom.button("OK")));
+                    expectChip(play, "select Event[*] · fields as read");
+                })
+                // An xml match is tried on the sample, as a json one is, a sample being text: each
+                // element the route reaches is marked where it lies, its own bytes (X5)
+                .story("AnXmlMatchIsTriedOnTheSample", context -> renderWithSample(context, XML_PROJECT, XML_SAMPLE))
+                .withPlay(play -> {
+                    open(play, "line");
+                    play.waitFor(() -> play.expect(play.querySelector(SAMPLE_MARK)).toBeVisible());
+                    play.expect(play.querySelector(SAMPLE_MARK)).toHaveTextContent("<Data Name=\"User\">ann</Data>");
+                    play.expect(pane(play, "Sample")).toHaveTextContent(TextMatch.regex("^Sample 3 matches"));
+                })
+                // A sample that is no XML past its first document: the records before the fault
+                // are marked, the place it failed is tried, and why is said under the sample
+                .story("AnXmlSampleThatIsNoXmlSaysWhy", context -> renderWithSample(context, XML_PROJECT, XML_BROKEN))
+                .withPlay(play -> {
+                    open(play, "line");
+                    play.waitFor(() -> play.expect(pane(play, "Sample"))
+                            .toHaveTextContent(TextMatch.regex("^Sample 2 matches · tried at 3 places")));
+                    play.expect(play.querySelector(SAMPLE_TRIED)).toBeInTheDocument();
+                    play.expect(play.getByText(TextMatch.regex("Unexpected close tag </Event>"))).toBeVisible();
                 })
                 // Read-only, neither kind can be changed: read-only is what keeps the match
                 .story("ReadOnly", context -> render(context, true))
@@ -779,8 +934,15 @@ public final class ShapeshifterNativeStories {
                 .build());
     }
 
-    // The trial of the person template over whichever sample the request carries
+    // The trial over whichever sample the request carries: the person template's over the people,
+    // the line template's over the events
     private static RestReply trial(final RecordedRequest request) {
+        if (request.getBody().contains("web1")) {
+            return RestReply.json(XML_TRIAL);
+        }
+        if (request.getBody().contains("bob")) {
+            return RestReply.json(XML_BROKEN_TRIAL);
+        }
         return request.getBody().contains("Bob")
                 ? RestReply.json(PEOPLE_TRIAL)
                 : RestReply.json(BROKEN_TRIAL);

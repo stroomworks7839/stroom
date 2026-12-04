@@ -307,14 +307,24 @@ public class TemplateStrip extends Component {
         matchField.setVisible(kind == MatchKind.REGEX);
         routeField.setVisible(MatchLine.reads(kind));
         if (MatchLine.reads(kind)) {
-            // Where an empty route starts: each top-level value, or each row
+            // Where an empty route starts: each top-level value, each row, or each root element
             routeField.setPlaceholder(Routes.start(kind));
-            routeField.setTitle(kind == MatchKind.PARQUET
-                    ? "Where the records are, from each row: orders[*] is each element of its orders column"
-                    : "Where the records are, from each top-level value: people[*] is each element of people");
+            routeField.setTitle(routeTitle(kind));
         }
         delimiterFields.setVisible(kind == MatchKind.DELIMITER);
         focusLine(kind);
+    }
+
+    // What the line's route box says it holds, for the kind it reads
+    private static String routeTitle(final MatchKind kind) {
+        switch (kind) {
+            case PARQUET:
+                return "Where the records are, from each row: orders[*] is each element of its orders column";
+            case XML:
+                return "Where the records are, from each root element: Event[*] is each of its Event children";
+            default:
+                return "Where the records are, from each top-level value: people[*] is each element of people";
+        }
     }
 
     private void focusLine(final MatchKind kind) {

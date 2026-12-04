@@ -19,6 +19,7 @@ package stroom.shapeshifter.client.component;
 import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.Routes;
+import stroom.shapeshifter.client.model.SampleTrial;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
@@ -33,9 +34,10 @@ import com.google.web.bindery.event.shared.EventBus;
 import java.util.ArrayList;
 import java.util.List;
 
-/// The form of a reader's match (design 42 §9c, F2, step 2f): a json or parquet match's route and
-/// fields, a record match's fields. Which routes a kind takes is the model's to say: a parquet
-/// route that starts anywhere but a column is refused with its reason. The route is read by the
+/// The form of a reader's match (design 42 §9c, F2, steps 2f and 3f): a json, parquet or xml
+/// match's route and fields, a record match's fields. Which routes a kind takes is the model's to
+/// say: a parquet route that starts anywhere but a column is refused with its reason, as is an xml
+/// route with a prefix or a step past an attribute. The route is read by the
 /// config module's parser when the box is left or Enter is pressed in it: text that is no route
 /// is refused in place with the parser's reason and nothing is written, and a route that is one
 /// is written, the box then showing it as the parser spells it. A field is added or
@@ -47,6 +49,11 @@ public class ReaderMatchController
     private static final String FIELD_HELP = "A field is a member of each record, read as the label of "
                                              + "that name. Listing them fixes their group numbers, in order, "
                                              + "and the body may read no others.";
+
+    // What else an xml match's field is: X2's members, by local name (X7)
+    private static final String XML_FIELD_HELP = FIELD_HELP + " Of an xml element, a child is its local name, "
+                                                 + "an attribute @ and its name, and the text beside its children "
+                                                 + "or attributes #text; a name has no prefix.";
 
     // From Contexts.READ_ONLY: true until the document says otherwise, so a
     // controller with no owner fails closed rather than editable.
@@ -119,12 +126,7 @@ public class ReaderMatchController
                     ? view.getRoute()
                     : Routes.written(reader.select()));
             view.setSteps(Routes.crumbs(kind, reader.select()));
-            view.setDescription(kind == MatchKind.PARQUET
-                    ? "Its matches are a Parquet file's rows, or what the route reaches within each, read only "
-                      + "from a stream's record: a pasted sample is text, and holds none. Every template in a mode "
-                      + "reads one kind, so a parquet template's mode holds parquet templates alone."
-                    : "Every template in a mode reads one kind, so a json template's mode holds json templates "
-                      + "alone.");
+            view.setDescription(description(kind));
         } else if (match instanceof MatchExpression.Record) {
             view.showRoute(false);
             view.setDescription("Its matches are the maps handed to it as values, a list's elements or the "
@@ -140,24 +142,43 @@ public class ReaderMatchController
             rows.add(new DefinitionList.Row(fields.get(i), "$" + (i + 1)));
         }
         view.setFields(rows);
-        view.setFieldsNote(fieldsNote(MatchKind.of(match), fields.isEmpty(), readOnly));
+        view.setFieldsNote(fieldsNote(match, fields.isEmpty(), readOnly));
     }
 
     /// What a fields list says under it: what the fields are when none are listed, and, where they
     /// can be listed and the match can be tried on a sample, why an author might.
     ///
-    /// @param kind     The match's kind: a parquet or record match is never tried on a sample.
+    /// @param match    The match: a parquet or record match is never tried on a sample.
     /// @param none     Whether none are listed.
     /// @param readOnly Whether the document may not be changed, so none can be.
     /// @return The note.
-    static String fieldsNote(final MatchKind kind, final boolean none, final boolean readOnly) {
+    static String fieldsNote(final MatchExpression match, final boolean none, final boolean readOnly) {
         if (!none) {
             return "Each field is the group its number says, and the body may read no others.";
         }
-        return readOnly || kind != MatchKind.JSON
+        return readOnly || !SampleTrial.tries(match)
                 ? "None listed: the fields are the labels the body reads."
                 : "None listed: the fields are the labels the body reads. List them to see them in a trial, "
                   + "which runs the match without its body.";
+    }
+
+    // What a reader's form says of its kind
+    private static String description(final MatchKind kind) {
+        switch (kind) {
+            case PARQUET:
+                return "Its matches are a Parquet file's rows, or what the route reaches within each, read only "
+                       + "from a stream's record: a pasted sample is text, and holds none. Every template in a "
+                       + "mode reads one kind, so a parquet template's mode holds parquet templates alone.";
+            case XML:
+                return "Its matches are each document's root element, or what the route reaches within it: a "
+                       + "child element by its local name, each of a repeated name, an attribute as @name, and "
+                       + "the text beside an element's children or attributes as #text, where an element of "
+                       + "text alone is reached by its name. Every template in a mode reads one kind, so an xml "
+                       + "template's mode holds xml templates alone.";
+            default:
+                return "Every template in a mode reads one kind, so a json template's mode holds json templates "
+                       + "alone.";
+        }
     }
 
     /// Takes a route typed and not yet read, as leaving the box would: the workbench is closing,
@@ -209,13 +230,14 @@ public class ReaderMatchController
             return;
         }
         final List<String> fields = fields(template.match());
-        namePromptProvider.get().prompt(this, "New Field", "field", FIELD_HELP, "", fields, name -> {
-            final List<String> next = currentFields();
-            if (next != null && !next.contains(name)) {
-                next.add(name);
-                replaceFields(next);
-            }
-        });
+        namePromptProvider.get().prompt(this, "New Field", "field", fieldHelp(), "", fields, this::fieldRefusal,
+                name -> {
+                    final List<String> next = currentFields();
+                    if (next != null && !next.contains(name)) {
+                        next.add(name);
+                        replaceFields(next);
+                    }
+                });
     }
 
     private void onRenameField(final int index) {
@@ -228,8 +250,8 @@ public class ReaderMatchController
             return;
         }
         final String old = fields.get(index);
-        namePromptProvider.get().prompt(this, "Rename Field", "field", FIELD_HELP, old, fields,
-                name -> {
+        namePromptProvider.get().prompt(this, "Rename Field", "field", fieldHelp(), old, fields,
+                this::fieldRefusal, name -> {
                     // By name, in the fields as they are when OK is pressed
                     final List<String> next = currentFields();
                     if (next != null && next.contains(old) && !next.contains(name)) {
@@ -250,6 +272,23 @@ public class ReaderMatchController
         }
         next.remove(index);
         replaceFields(next);
+    }
+
+    // What a field is, for the match the form shows
+    private String fieldHelp() {
+        final Template template = host.template(templateId);
+        return template != null && template.match() instanceof MatchExpression.Native.Xml
+                ? XML_FIELD_HELP
+                : FIELD_HELP;
+    }
+
+    // Why a name is no field of the match the form shows, in its model's words; a record match
+    // takes any name
+    private String fieldRefusal(final String name) {
+        final Template template = host.template(templateId);
+        return template != null && template.match() instanceof final MatchExpression.Native reader
+                ? Routes.fieldRefusal(MatchKind.of(reader), name)
+                : null;
     }
 
     // The template's fields as they are now, to change: a prompt is answered later than it opened.

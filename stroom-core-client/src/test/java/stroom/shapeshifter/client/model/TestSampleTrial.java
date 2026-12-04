@@ -121,8 +121,18 @@ class TestSampleTrial {
                 .isEqualTo("A record match is handed values, never text: there is nothing in a sample to try it on.");
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.SOURCE)))
                 .isEqualTo("A source match has no pattern to try against a sample.");
-        // Said as its letters, until its trial (design 42 3f)
-        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.XML)))
-                .isEqualTo("An xml match has no pattern to try against a sample.");
+    }
+
+    @Test
+    void aSampleTriesThePatternsADelimiterAndTheReadersOfText() {
+        // Design 42 3f: xml is text, as json is; parquet is a binary file (PQ5)
+        for (final MatchKind kind : new MatchKind[]{MatchKind.REGEX, MatchKind.TREE, MatchKind.PARTS,
+                MatchKind.DELIMITER, MatchKind.JSON, MatchKind.XML}) {
+            assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isTrue();
+        }
+        for (final MatchKind kind : new MatchKind[]{MatchKind.PARQUET, MatchKind.RECORD, MatchKind.SOURCE,
+                MatchKind.ALL, MatchKind.NAMED}) {
+            assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isFalse();
+        }
     }
 }

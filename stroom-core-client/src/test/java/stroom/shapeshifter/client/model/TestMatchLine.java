@@ -180,6 +180,36 @@ class TestMatchLine {
     }
 
     @Test
+    void anXmlMatchIsWrittenFromItsRouteAsTheOtherReadersAre() {
+        // Design 42 3f
+        final MatchExpression.Native.Xml events = new MatchExpression.Native.Xml(Route.parse("Event[*]"),
+                List.of("@id"));
+        final MatchLine line = MatchLine.of(events);
+
+        assertThat(MatchLine.spells(events)).isTrue();
+        assertThat(MatchLine.reads(MatchKind.XML)).isTrue();
+        assertThat(line.kind()).isEqualTo(MatchKind.XML);
+        assertThat(line.route()).isEqualTo("Event[*]");
+        assertThat(line.toMatch(events)).isEqualTo(events);
+        // Its fields are kept; a json match's are not an xml match's to keep
+        assertThat(new MatchLine(MatchKind.XML, "", "\\n", "", "", "Entry[*]").toMatch(events))
+                .isEqualTo(new MatchExpression.Native.Xml(Route.parse("Entry[*]"), List.of("@id")));
+        assertThat(line.toMatch(PEOPLE)).isEqualTo(new MatchExpression.Native.Xml(Route.parse("Event[*]"),
+                List.of()));
+    }
+
+    @Test
+    void anXmlRouteTheModelRefusesIsNotAMatchAndSaysWhy() {
+        final MatchLine prefixed = new MatchLine(MatchKind.XML, "", "\\n", "", "", "ev:Event[*]");
+        final MatchLine pastText = new MatchLine(MatchKind.XML, "", "\\n", "", "", "Event.@id.x");
+
+        assertThat(prefixed.toMatch(Templates.blank(MatchKind.XML))).isNull();
+        assertThat(prefixed.refusal()).startsWith("An xml match names elements and attributes by their local name");
+        assertThat(pastText.refusal()).startsWith("An xml route reaches nothing past an attribute");
+        assertThat(pastText.withKind(MatchKind.JSON).refusal()).isNull();
+    }
+
+    @Test
     void aDelimiterWithNothingToSplitOnSaysSo() {
         assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "", "").refusal()).isEqualTo(MatchLine.NO_DELIMITER);
         assertThat(MatchLine.of(NEWLINE).refusal()).isNull();

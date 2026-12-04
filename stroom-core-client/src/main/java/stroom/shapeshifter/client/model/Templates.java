@@ -457,8 +457,9 @@ public final class Templates {
 
     /// The match a kind starts as when there is nothing to carry into it (design 44 §1): the
     /// picker says what kind this match *is*, so choosing one always arrives at that kind —
-    /// an empty pattern, a newline delimiter, a json match of each top-level value and a record
-    /// with its fields as read, or the kinds that hold nothing at all.
+    /// an empty pattern, a newline delimiter, a reader's match where its records start (each
+    /// top-level value, row or root element), a record with its fields as read, or the kinds that
+    /// hold nothing at all.
     public static MatchExpression blank(final MatchKind kind) {
         switch (kind) {
             case REGEX:

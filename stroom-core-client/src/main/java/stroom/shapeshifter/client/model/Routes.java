@@ -93,6 +93,22 @@ public final class Routes {
         }
     }
 
+    /// Why a field's name is no field of a reader's match, for the name prompt to say: the model's
+    /// own reason, as a route's is the box's (design 42 3f's review). An xml match takes no name
+    /// with a prefix.
+    ///
+    /// @param kind [MatchKind#JSON], [MatchKind#PARQUET] or [MatchKind#XML].
+    /// @param name The name as typed.
+    /// @return The match's reason, or null where the kind takes the name.
+    public static String fieldRefusal(final MatchKind kind, final String name) {
+        try {
+            match(kind, Route.ROOT, List.of(name));
+            return null;
+        } catch (final ConfigException e) {
+            return e.getMessage();
+        }
+    }
+
     /// Where a kind's routes start, as the box's placeholder and the first crumb say it.
     ///
     /// @param kind [MatchKind#JSON], [MatchKind#PARQUET] or [MatchKind#XML].

@@ -44,11 +44,9 @@ public enum MatchKind {
     XML("xml", "xml", "records an XML reader selects by a route within each document's root element, each "
                       + "record's fields its labels");
 
-    /// The kinds the match editor's picker offers, in its order: every one, the readers' together,
-    /// but xml, which is shown for what it is and edited in the Source tab until its form (design
-    /// 42 step 3f).
+    /// The kinds the match editor's picker offers, in its order: every one, the readers' together.
     public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,
-            JSON, PARQUET, RECORD);
+            JSON, PARQUET, XML, RECORD);
 
     private final String spelling;
     private final String label;

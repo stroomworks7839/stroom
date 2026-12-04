@@ -26,7 +26,6 @@ import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -137,9 +136,9 @@ class TestMatchKind {
     }
 
     @Test
-    void anXmlMatchIsItsOwnKindShownAndNotYetOffered() {
-        // Design 42 3a: modelled before its form (3f), so shown for what it is, never taken for
-        // another kind, and kept out of the picker and off the line
+    void anXmlMatchIsItsOwnKindAndOfferedAsTheOtherReadersAre() {
+        // Design 42 3a modelled it, never taken for another kind; 3f offers it in the picker and on
+        // the line
         final MatchExpression xml = new MatchExpression.Native.Xml(Route.parse("EventData.Data[*]"),
                 List.of("@Name"));
         assertThat(MatchKind.of(xml)).isEqualTo(MatchKind.XML);
@@ -148,17 +147,15 @@ class TestMatchKind {
         assertThat(Templates.describe(new MatchExpression.Native.Xml(null, List.of())))
                 .isEqualTo("select each root element · fields as read");
         assertThat(Templates.holdsPattern(xml)).isFalse();
-        assertThat(MatchKind.OFFERED).doesNotContain(MatchKind.XML);
-        assertThat(MatchLine.spells(xml)).isFalse();
+        assertThat(MatchKind.OFFERED).contains(MatchKind.XML);
+        assertThat(MatchLine.spells(xml)).isTrue();
     }
 
     @Test
     void thePickerOffersEveryKindTheReadersTogether() {
-        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(Arrays.stream(MatchKind.values())
-                .filter(kind -> kind != MatchKind.XML)
-                .toArray(MatchKind[]::new));
+        assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
         assertThat(MatchKind.OFFERED.subList(MatchKind.OFFERED.indexOf(MatchKind.JSON),
-                MatchKind.OFFERED.indexOf(MatchKind.JSON) + 3))
-                .containsExactly(MatchKind.JSON, MatchKind.PARQUET, MatchKind.RECORD);
+                MatchKind.OFFERED.indexOf(MatchKind.JSON) + 4))
+                .containsExactly(MatchKind.JSON, MatchKind.PARQUET, MatchKind.XML, MatchKind.RECORD);
     }
 }

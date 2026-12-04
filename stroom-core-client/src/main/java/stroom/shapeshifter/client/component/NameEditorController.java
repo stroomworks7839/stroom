@@ -28,6 +28,7 @@ import com.google.web.bindery.event.shared.EventBus;
 
 import java.util.Collection;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /// Asks for a name ([NameEditor]): a mode's or a pattern part's, new or renamed. A mode is
 /// created the moment it is needed (design 18 §5.6) — from the template dialog's mode field or
@@ -65,6 +66,28 @@ public class NameEditorController extends Controller {
                        final String initial,
                        final Collection<String> existing,
                        final Consumer<String> onNamed) {
+        prompt(opener, caption, what, help, initial, existing, name -> null, onNamed);
+    }
+
+    /// Asks for a name, refusing one the caller's rule refuses, with the rule's reason, as a name
+    /// already taken is refused.
+    ///
+    /// @param opener   What the dialog opens over.
+    /// @param caption  The dialog's caption.
+    /// @param what     What is being named, for the warnings.
+    /// @param help     What the name is.
+    /// @param initial  The name the box starts with.
+    /// @param existing The names already taken.
+    /// @param refusal  Given a name, why it is no name here, or null where it is one.
+    /// @param onNamed  Told the name, once it is taken.
+    public void prompt(final HasControllerNode opener,
+                       final String caption,
+                       final String what,
+                       final String help,
+                       final String initial,
+                       final Collection<String> existing,
+                       final Function<String, String> refusal,
+                       final Consumer<String> onNamed) {
         view.setName(initial);
         view.setHelp(help);
         ControllerDialog.showOnce(opener, this)
@@ -85,6 +108,8 @@ public class NameEditorController extends Controller {
                     } else if (existing.contains(name)) {
                         AlertEvent.fireWarn(this,
                                 "There is already a " + what + " named '" + name + "'", e::reset);
+                    } else if (refusal.apply(name) != null) {
+                        AlertEvent.fireWarn(this, refusal.apply(name), e::reset);
                     } else {
                         onNamed.accept(name);
                         e.hide();

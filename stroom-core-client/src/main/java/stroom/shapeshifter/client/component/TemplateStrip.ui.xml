@@ -64,7 +64,7 @@
                         <g:FlowPanel ui:field="matchEditor" styleName="template-strip__match-editor" visible="false">
                             <l:SelectionBox ui:field="matchKindBox" ariaLabel="Kind of match"
                                             addStyleNames="template-strip__match-kind-box"
-                                            title="A regex, a delimiter, a json route or a record is written here; every other kind, and a reader's fields, in the workbench"/>
+                                            title="A regex, a delimiter, a reader's route (json, parquet or xml) or a record is written here; every other kind, and a reader's fields, in the workbench"/>
                             <form:TextBox ui:field="matchField" addStyleNames="template-strip__match-field"
                                           ariaLabel="Match pattern"/>
                             <form:TextBox ui:field="routeField" addStyleNames="template-strip__match-field"

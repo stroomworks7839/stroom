@@ -333,9 +333,7 @@ public class SampleController extends Controller {
             return;
         }
         final MatchExpression match = template.match();
-        if (!(match instanceof MatchExpression.Regex) && !(match instanceof MatchExpression.Pattern)
-            && !(match instanceof MatchExpression.Parts) && !(match instanceof MatchExpression.Delimiter)
-            && !(match instanceof MatchExpression.Native.Json)) {
+        if (!SampleTrial.tries(match)) {
             trace = null;
             requested = null;
             onStopped.accept(null);

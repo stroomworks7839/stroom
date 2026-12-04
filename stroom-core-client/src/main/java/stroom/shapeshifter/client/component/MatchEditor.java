@@ -65,11 +65,10 @@ public class MatchEditor extends Component {
 
     @Override
     protected void onReadOnlyChange(final boolean readOnly) {
-        applyKindEnabled();
+        kind.setEnabled(!readOnly);
     }
 
-    /// Shows the match's kind. A kind the picker does not offer, which xml is until its form
-    /// (design 42 step 3f), leaves the picker disabled: what it held could not be chosen back.
+    /// Shows the match's kind.
     ///
     /// @param value The kind, or null for none.
     public void setKind(final MatchKind value) {
@@ -77,13 +76,6 @@ public class MatchEditor extends Component {
         note.setText(value == null
                 ? ""
                 : value.note());
-        applyKindEnabled();
-    }
-
-    // Enabled where the document may change and the kind shown is one the picker can return to
-    private void applyKindEnabled() {
-        final MatchKind value = kind.getValue();
-        kind.setEnabled(!isReadOnly() && (value == null || MatchKind.OFFERED.contains(value)));
     }
 
     public void showKind(final boolean shown) {

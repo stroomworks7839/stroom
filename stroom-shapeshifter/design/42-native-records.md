@@ -1176,7 +1176,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 | 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | an xml project through the parser and through `preview` |
 | 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
 | 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. **Built 2026-12-04** (below) | the engine's benchmark, xmlbench | the full suite, read against the base |
-| 3f | **The editor.** The xml kind offered in the match editor and on the match line, in `ReaderMatch`'s form (2f's shape: a route and fields); and, unlike parquet, **tried on a sample**, as json is, the sample being text. | `MatchKind`, `Routes`, `MatchLine`, `SampleTrial`, `SampleController` | client tests; stories, under the leak check |
+| 3f | **The editor.** The xml kind offered in the match editor and on the match line, in `ReaderMatch`'s form (2f's shape: a route and fields); and, unlike parquet, **tried on a sample**, as json is, the sample being text. **Built 2026-12-04** (below) | `MatchKind`, `Routes`, `MatchLine`, `SampleTrial`, `SampleController` | client tests; stories, under the leak check |
 
 **Rulings, 2026-11-29**: each as proposed.
 
@@ -1381,6 +1381,36 @@ element's own text and skips its children unbuilt, as a record's `#text` field d
 model took an xml route that goes on past an attribute or `#text`, which are text and hold no
 members, and the reader then matched nothing in silence; such a route is refused when the model is
 read, where `[*]` and `[0]`, which over one value are that value, may still follow.
+
+**3f as built, 2026-12-04.** Xml is a kind like json and parquet in the editor: the match
+editor's picker offers it between parquet and record, the match line after parquet, and both
+edit it as they edit the others, the line its route and the reader's form its route and fields,
+its crumbs and placeholders starting "each root element". The routes it takes are the model's to
+say, as 2f made them: a prefixed name and a step past an attribute or `#text` are refused in the
+form and on the line with the model's words. The form's description says what an xml route
+reaches, and the line's question says "an xml".
+
+**And it is tried on a sample**, where parquet is not: which kinds a sample tries is now
+`SampleTrial.tries`, one fact the sample page and the reader form's note both read, a pattern's
+kinds, a delimiter and the readers of text, so a sample tries json and xml and not parquet, a
+record or a kind with no pattern. An xml trial marks each record where it lies, its group 0
+being its own bytes (X5), and a sample that is no XML past a point says why under it, the records
+before the fault marked and the place it stopped tried. The stories' answers to the trial are the
+server's own, made by the resource's `preview` over the stories' samples.
+
+Five stories replace 3a's "shown but not offered": the form, with a prefixed route and one past an
+attribute refused and then a route taken; the picker, where xml arrives blank and its fields' note
+gives the trial's reason; the line, where it is chosen and asked about; and a trial over a sample,
+and over one that is no XML.
+
+A review found a field's name the prompt took and the model refused: `ev:Name`, added to an xml
+match, threw past the prompt, which never closed. The prompt now asks the model first,
+`Routes.fieldRefusal`, and refuses such a name with the model's words, as it refuses one already
+taken; a sixth story, which failed before, adds one. The field help says what an xml field is,
+and the form's help and description that `#text` is the text beside an element's children or
+attributes, where an element of text alone is reached by its name. The picker's guard for a kind
+it does not offer, which only xml ever was, is gone, every kind being offered. **Phase 3 is
+done.**
 
 ## 10. Possible future work
 
