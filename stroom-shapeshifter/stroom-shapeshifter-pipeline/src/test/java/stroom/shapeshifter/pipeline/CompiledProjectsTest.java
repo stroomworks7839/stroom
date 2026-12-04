@@ -18,6 +18,7 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 
@@ -50,13 +51,15 @@ class CompiledProjectsTest {
     void nothingIsCompiledUntilAReadingIsAskedFor() {
         // The factory used to compile in its constructor, so a configuration that was never
         // parsed with still paid for compiling.
-        final CompiledProjects pool = new CompiledProjects(project("auto"), FunctionRegistry.EMPTY);
+        final CompiledProjects pool = new CompiledProjects(project("auto"), FunctionRegistry.EMPTY,
+                FormatRegistry.EMPTY);
         assertThat(pool.size()).isZero();
     }
 
     @Test
     void oneModelPerReading() {
-        final CompiledProjects pool = new CompiledProjects(project("auto"), FunctionRegistry.EMPTY);
+        final CompiledProjects pool = new CompiledProjects(project("auto"), FunctionRegistry.EMPTY,
+                FormatRegistry.EMPTY);
         assertThat(pool.forEncoding(Encoding.UTF_8)).isSameAs(pool.forEncoding(Encoding.UTF_8));
         assertThat(pool.size()).isEqualTo(1);
 

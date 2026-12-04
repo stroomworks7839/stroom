@@ -35,6 +35,11 @@ dependencies {
     implementation project(':stroom-node:stroom-node-api')
     implementation project(':stroom-pipeline')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-pipeline')
+    // The formats a Shapeshifter configuration may read (design 50 §5, S7), each installed by its
+    // Guice module
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-json')
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-parquet')
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-xml')
     implementation project(':stroom-processor:stroom-processor-impl')
     implementation project(':stroom-meta:stroom-meta-mock')
     implementation project(':stroom-security:stroom-security-api')

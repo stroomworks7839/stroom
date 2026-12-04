@@ -25,12 +25,6 @@ dependencies {
     implementation project(':stroom-pipeline')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-config')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')
-    // The formats (design 42 §4, design 50 §5a), registered wherever a configuration compiles,
-    // each a module of its own: Parquet's brings Hadoop's jars, which this module already has
-    // through stroom-pipeline (ruling 3, §9d).
-    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-json')
-    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-parquet')
-    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-xml')
     // ErrorHandlerAdaptor's Severity and ElementId, and the hardened SAXParserFactory every
     // Stroom parser is built from.
     implementation project(':stroom-util')
@@ -68,6 +62,12 @@ dependencies {
     // The full-pipeline tests build real pipelines through PipelineFactory, whose task context
     // is the task API's.
     testImplementation project(':stroom-task:stroom-task-api')
+    // The formats (design 50 §5a), which Stroom installs and this module names nowhere but in
+    // its tests: the fixtures that read one, and the test that each module's binding reaches a
+    // compile (S7)
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-json')
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-parquet')
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-xml')
     // The lookup tests build a FastInfoset value the way the reference data loader does.
     testImplementation libs.fast.infoset
     // The head-to-head against DS3 (design 45) lives here because this is the only module that

@@ -17,8 +17,8 @@
 /// XML as a format, over Woodstox (design 42 §9e step 3b; design 50 §5a): a module and a package of
 /// its own.
 ///
-/// [XmlFormat] is the one class anything outside can name; the reader and its reading are the
-/// package's own (ruling 3), and reach the engine through its seam alone, which the engine's
-/// `TestFormatSeam` holds it to.
+/// [XmlFormat] and its Guice module, [XmlFormatModule], are the classes anything outside can name;
+/// the reader and its reading are the package's own (ruling 3), and reach the engine through its
+/// seam alone, which the engine's `TestFormatSeam` holds it to.
 
 package stroom.shapeshifter.format.xml;

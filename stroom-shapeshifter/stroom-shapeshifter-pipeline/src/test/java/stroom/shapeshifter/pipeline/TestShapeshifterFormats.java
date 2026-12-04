@@ -19,6 +19,7 @@ package stroom.shapeshifter.pipeline;
 import stroom.pipeline.errorhandler.LoggingErrorReceiver;
 import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
@@ -161,7 +162,7 @@ class TestShapeshifterFormats {
     private static final Path CITIES_INPUT = PROJECTS.resolve("parquet_cities").resolve("input.bin");
 
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
-            null, null, () -> new StroomFunctionLibrary(Set.of()), () -> {
+            null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
     });
 
@@ -170,7 +171,7 @@ class TestShapeshifterFormats {
     void aJsonTemplateRunsInAPipelinesParser() throws Exception {
         final EventRecorder recorder = new EventRecorder();
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(PEOPLE)).getParser();
+        final XMLReader parser = parser(PEOPLE);
         parser.setContentHandler(recorder);
         parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
 
@@ -266,7 +267,7 @@ class TestShapeshifterFormats {
     void aParquetTemplateRunsInAPipelinesParser() throws Exception {
         final EventRecorder recorder = new EventRecorder();
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(CITIES)).getParser();
+        final XMLReader parser = parser(CITIES);
         parser.setContentHandler(recorder);
         parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
 
@@ -297,7 +298,7 @@ class TestShapeshifterFormats {
     @Test
     void aParquetStreamIsNotAskedItsEncoding() throws Exception {
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(CITIES)).getParser();
+        final XMLReader parser = parser(CITIES);
         parser.setContentHandler(new EventRecorder());
         parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
         final InputSource input = new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT)));
@@ -315,7 +316,7 @@ class TestShapeshifterFormats {
     void anXmlTemplateRunsInAPipelinesParser() throws Exception {
         final EventRecorder recorder = new EventRecorder();
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(EVENTS)).getParser();
+        final XMLReader parser = parser(EVENTS);
         parser.setContentHandler(recorder);
         parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
 
@@ -359,7 +360,7 @@ class TestShapeshifterFormats {
     void aParquetStreamDecodedUpstreamNamesTheReaderElement() throws Exception {
         final EventRecorder recorder = new EventRecorder();
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read(CITIES)).getParser();
+        final XMLReader parser = parser(CITIES);
         parser.setContentHandler(recorder);
         parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
         final String decoded = new String(Files.readAllBytes(CITIES_INPUT), StandardCharsets.UTF_8);
@@ -421,7 +422,7 @@ class TestShapeshifterFormats {
         when(samples.read(any(), anyBoolean())).thenReturn(
                 new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false));
         final ShapeshifterResourceImpl streaming = new ShapeshifterResourceImpl(null, null,
-                () -> new StroomFunctionLibrary(Set.of()), () -> samples);
+                () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> samples);
         final SourceLocation location = SourceLocation.builder(42L).build();
 
         streaming.preview(new ShapeshifterPreviewRequest(CITIES, null, location));
@@ -492,9 +493,16 @@ class TestShapeshifterFormats {
                                 "the content cannot be read as Parquet: the content is not a Parquet file"));
     }
 
+    /// A pipeline's parser over a configuration, compiled against the formats Stroom installs.
+    private static XMLReader parser(final String project) {
+        return new ShapeshifterParserFactory(ProjectReader.read(project), FunctionRegistry.EMPTY,
+                InstalledFormats.REGISTRY).getParser();
+    }
+
     private static ShapeshifterResourceImpl streaming(final StreamSamples.Sample sample) {
         final StreamSamples samples = mock(StreamSamples.class);
         when(samples.read(any(), anyBoolean())).thenReturn(sample);
-        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()), () -> samples);
+        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
+                () -> InstalledFormats.STROOM, () -> samples);
     }
 }

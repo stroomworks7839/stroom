@@ -61,6 +61,7 @@ import stroom.pipeline.xmlschema.XmlSchemaStore;
 import stroom.security.api.SecurityContext;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.pipeline.InstalledFormats;
 import stroom.shapeshifter.pipeline.ShapeshifterFilter;
 import stroom.shapeshifter.pipeline.ShapeshifterFunctionModule;
 import stroom.shapeshifter.pipeline.ShapeshifterParser;
@@ -144,7 +145,8 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         public PoolItem<StoredParserFactory> borrowObject(final ShapeshifterDoc doc, final boolean usePool) {
             return new PoolItem<>(new PoolKey<>(doc.getUuid()), new StoredParserFactory(
                     new ShapeshifterParserFactory(ProjectReader.read(doc.getData()),
-                            FunctionRegistry.of(ShapeshifterFunctionModule.all())), new StoredErrorReceiver()));
+                            FunctionRegistry.of(ShapeshifterFunctionModule.all()), InstalledFormats.REGISTRY),
+                    new StoredErrorReceiver()));
         }
 
         @Override

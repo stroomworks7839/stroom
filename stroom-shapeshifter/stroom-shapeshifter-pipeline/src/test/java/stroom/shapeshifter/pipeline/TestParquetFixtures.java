@@ -68,7 +68,7 @@ class TestParquetFixtures {
         final Path dir = FIXTURES.resolve("projects").resolve(name);
         final CompiledProject compiled = Shapeshifter.compile(
                 ProjectReader.read(Files.readString(dir.resolve("project.json"), StandardCharsets.UTF_8)),
-                FunctionRegistry.EMPTY, ShapeshifterFormats.REGISTRY);
+                FunctionRegistry.EMPTY, InstalledFormats.REGISTRY);
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         final List<Message> messages = Shapeshifter.runWhole(compiled, Files.readAllBytes(dir.resolve("input.bin")),

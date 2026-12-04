@@ -18,6 +18,7 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.text.Encoding;
@@ -64,16 +65,18 @@ public final class CompiledProjects {
 
     private final Project project;
     private final FunctionRegistry registry;
+    private final FormatRegistry formats;
     private final Map<Encoding, CompiledProject> byEncoding = new ConcurrentHashMap<>();
 
-    /// A configuration to compile against the functions it may call and the native formats
-    /// Stroom reads, which are always registered ([ShapeshifterFormats]).
+    /// A configuration to compile against the functions it may call and the formats it may read.
     ///
     /// @param project  the configuration
     /// @param registry the functions it may call
-    public CompiledProjects(final Project project, final FunctionRegistry registry) {
+    /// @param formats  the formats it may read, [StroomFormats]' under Stroom
+    public CompiledProjects(final Project project, final FunctionRegistry registry, final FormatRegistry formats) {
         this.project = Objects.requireNonNull(project, "project");
         this.registry = Objects.requireNonNull(registry, "registry");
+        this.formats = Objects.requireNonNull(formats, "formats");
     }
 
     /// The configuration as authored, for whatever needs to read it without running.
@@ -88,7 +91,7 @@ public final class CompiledProjects {
     /// before any byte of the input has been matched.
     public CompiledProject forEncoding(final Encoding encoding) {
         return byEncoding.computeIfAbsent(encoding,
-                reading -> Shapeshifter.compile(project, registry, ShapeshifterFormats.REGISTRY, reading));
+                reading -> Shapeshifter.compile(project, registry, formats, reading));
     }
 
     /// How many readings have been needed, which is the number §8 says to instrument.

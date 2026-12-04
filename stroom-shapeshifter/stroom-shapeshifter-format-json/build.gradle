@@ -27,6 +27,9 @@ dependencies {
     // module and no dependency.
     implementation libs.jackson.core
 
+    // The format's Guice module (design 50 S7), which Stroom installs to register it
+    implementation libs.guice
+
     testImplementation libs.bundles.common.test.implementation
     testRuntimeOnly libs.bundles.common.test.runtime
 }

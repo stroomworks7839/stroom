@@ -19,6 +19,7 @@ package stroom.shapeshifter.pipeline;
 import stroom.pipeline.xml.converter.ParserFactory;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 
 import org.xml.sax.XMLReader;
@@ -33,17 +34,23 @@ public class ShapeshifterParserFactory implements ParserFactory {
 
     private final CompiledProjects compiled;
 
+    /// A factory for a configuration that calls no function and reads no format.
+    ///
+    /// @param project the configuration
     public ShapeshifterParserFactory(final Project project) {
-        this(project, FunctionRegistry.EMPTY);
+        this(project, FunctionRegistry.EMPTY, FormatRegistry.EMPTY);
     }
 
-    /// Compile against the functions the configuration may call (design 26), and the native
-    /// formats Stroom reads, which are always registered ([ShapeshifterFormats]).
+    /// Compile against the functions the configuration may call (design 26) and the formats it
+    /// may read (design 50 §5), [StroomFormats]' under Stroom.
     ///
     /// @param project  the configuration
     /// @param registry the functions it may call
-    public ShapeshifterParserFactory(final Project project, final FunctionRegistry registry) {
-        this.compiled = new CompiledProjects(project, registry);
+    /// @param formats  the formats it may read
+    public ShapeshifterParserFactory(final Project project,
+                                     final FunctionRegistry registry,
+                                     final FormatRegistry formats) {
+        this.compiled = new CompiledProjects(project, registry, formats);
     }
 
     /// Whether the configuration writes text rather than XML events (design 24): asked as

@@ -50,13 +50,15 @@ class ShapeshifterParserFactoryPoolImpl
     private static final ElementId ELEMENT_ID = new ElementId(ShapeshifterParserFactoryPool.class.getSimpleName());
 
     private final StroomFunctionLibrary functions;
+    private final StroomFormats formats;
 
     @Inject
     ShapeshifterParserFactoryPoolImpl(final CacheManager cacheManager,
                                       final Provider<ParserConfig> parserConfigProvider,
                                       final DocumentPermissionCache documentPermissionCache,
                                       final SecurityContext securityContext,
-                                      final StroomFunctionLibrary functions) {
+                                      final StroomFunctionLibrary functions,
+                                      final StroomFormats formats) {
         // The same cache configuration as DS3's parser factories: one knob for all parser pools.
         super(cacheManager,
                 "Shapeshifter Parser Factory Pool",
@@ -64,6 +66,7 @@ class ShapeshifterParserFactoryPoolImpl
                 documentPermissionCache,
                 securityContext);
         this.functions = functions;
+        this.formats = formats;
     }
 
     @Override
@@ -73,7 +76,7 @@ class ShapeshifterParserFactoryPoolImpl
         ShapeshifterParserFactory factory = null;
         try {
             final Project project = ProjectReader.read(doc.getData() == null ? "" : doc.getData());
-            factory = new ShapeshifterParserFactory(project, functions.registry());
+            factory = new ShapeshifterParserFactory(project, functions.registry(), formats.registry());
         } catch (final RuntimeException e) {
             // A configuration that will not read or compile is a fatal error against the document,
             // reported once here and replayed by every element that borrows it.

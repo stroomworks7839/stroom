@@ -24,9 +24,10 @@ import stroom.shapeshifter.engine.value.StreamSource;
 import java.util.List;
 import java.util.Map;
 
-/// JSON as a format (design 42 §9b step 1c, design 50 §5): the one class of the package anything
-/// outside it can name. The reader is Jackson's streaming parser, and it and everything it does are
-/// the package's own (ruling 3). It reads in order, holding a stream whole until phase 3 (P1).
+/// JSON as a format (design 42 §9b step 1c, design 50 §5): one of the two classes of the package
+/// anything outside it can name, the other its Guice module, [JsonFormatModule]. The reader is
+/// Jackson's streaming parser, and it and everything it does are the package's own (ruling 3). It
+/// reads in order, holding a stream whole until phase 3 (P1).
 public final class JsonFormat implements RecordFormat {
 
     /// The format, as Stroom's Guice or a test's registry makes it: it holds nothing, so one serves

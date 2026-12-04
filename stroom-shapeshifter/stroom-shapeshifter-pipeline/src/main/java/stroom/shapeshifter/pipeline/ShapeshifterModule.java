@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.docstore.api.DocumentStoreBinder;
+import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 import stroom.util.entityevent.EntityEvent;
 import stroom.util.guice.GuiceUtil;
@@ -24,6 +25,7 @@ import stroom.util.guice.RestResourcesBinder;
 import stroom.util.shared.Clearable;
 
 import com.google.inject.AbstractModule;
+import com.google.inject.multibindings.Multibinder;
 
 /// The document type, its REST resource and the compiled-configuration pool. The pipeline element
 /// itself is bound by [ShapeshifterPipelineElementModule], because element modules are
@@ -40,6 +42,12 @@ public class ShapeshifterModule extends AbstractModule {
         bind(ShapeshifterParserFactoryPool.class).to(ShapeshifterParserFactoryPoolImpl.class);
         // Design 26: Stroom's functions as Shapeshifter functions, one multibinder like the XSLT ones.
         install(new ShapeshifterFunctionModule());
+        // Design 50 S7: the formats, each added by its own module, which Stroom installs beside
+        // this one. Declared here so that a Stroom that installs none has none
+        Multibinder.newSetBinder(binder(), RecordFormat.class);
+        // Built as Stroom starts, so that two formats of one name stop it there rather than at
+        // the first compile
+        bind(StroomFormats.class).asEagerSingleton();
         GuiceUtil.buildMultiBinder(binder(), Clearable.class)
                 .addBinding(ShapeshifterParserFactoryPoolImpl.class);
         GuiceUtil.buildMultiBinder(binder(), EntityEvent.Handler.class)

@@ -58,7 +58,7 @@ class ShapeshifterResourceEndpointsTest {
 
     /// The record store the preview reads a SourceLocation from; these tests all send text.
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
-            null, null, () -> new StroomFunctionLibrary(Set.of()), () -> {
+            null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
     });
 
@@ -250,7 +250,8 @@ class ShapeshifterResourceEndpointsTest {
     private static ShapeshifterResourceImpl streaming(final StreamSamples.Sample sample) {
         final StreamSamples samples = mock(StreamSamples.class);
         when(samples.read(any(), anyBoolean())).thenReturn(sample);
-        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()), () -> samples);
+        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
+                () -> InstalledFormats.STROOM, () -> samples);
     }
 
     @Test
