@@ -906,8 +906,8 @@ public final class Instructions {
         final RefExpression of = read(args.get(0));
         if (kind == RefPart.Accessor.Kind.BYTES) {
             // bytes(payload, 1048576): its second argument is the limit, a count written as one
-            final Integer limit = args.size() == 2 && isDigits(args.get(1)) && args.get(1).length() <= 9
-                    ? Integer.valueOf(args.get(1))
+            final Integer limit = args.size() == 2
+                    ? Templates.count(args.get(1))
                     : null;
             return limit == null || of == null
                     ? null

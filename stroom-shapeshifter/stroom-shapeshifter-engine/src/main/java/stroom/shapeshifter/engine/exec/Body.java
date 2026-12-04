@@ -1195,6 +1195,10 @@ final class Body {
                        final boolean inheritedIgnoreErrors,
                        final int depth) {
         final ApplyDirective directive = op.directive();
+        if (depth >= directive.maxDepth()) {
+            tooDeep(op, match, matchCount, parentContent, inheritedIgnoreErrors, false);
+            return;
+        }
 
         // "Group 0" means the content this template is working on, which is not always group 0
         // of its match: a delimiter template's content is the field, and its group 0 carries the
@@ -1205,10 +1209,6 @@ final class Body {
         final TypedValue selected = op.wholeParentContent()
                 ? parentContent
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
-        if (depth >= directive.maxDepth()) {
-            tooDeep(op, selected, inheritedIgnoreErrors);
-            return;
-        }
         if (selected == null || selected.isEmpty()) {
             return;
         }
@@ -1331,11 +1331,11 @@ final class Body {
                               final boolean inheritedIgnoreErrors,
                               final int depth) {
         final ApplyDirective directive = op.directive();
-        final TypedValue selected = handed(op, match, matchCount, parentContent);
         if (depth >= directive.maxDepth()) {
-            tooDeep(op, selected, inheritedIgnoreErrors);
+            tooDeep(op, match, matchCount, parentContent, inheritedIgnoreErrors, true);
             return;
         }
+        final TypedValue selected = handed(op, match, matchCount, parentContent);
         // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
         // says so by having no records or no fields.
         if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
@@ -1360,11 +1360,11 @@ final class Body {
                              final boolean inheritedIgnoreErrors,
                              final int depth) {
         final ApplyDirective directive = op.directive();
-        final TypedValue selected = handed(op, match, matchCount, parentContent);
         if (depth >= directive.maxDepth()) {
-            tooDeep(op, selected, inheritedIgnoreErrors);
+            tooDeep(op, match, matchCount, parentContent, inheritedIgnoreErrors, true);
             return;
         }
+        final TypedValue selected = handed(op, match, matchCount, parentContent);
         final boolean gated = inheritedIgnoreErrors || directive.ignoreErrors();
         if (selected instanceof final TypedValue.Collection collection) {
             // A collection has no bytes, empty or not: said as a record a reader cannot read is,
@@ -1418,8 +1418,35 @@ final class Body {
     /// gate as a record nothing matched is, and like one only where there is something left: a
     /// chain that ends at the limit, nothing or only whitespace to hand on, ends as it would have.
     /// Said once for each dispatch that reaches it.
-    private void tooDeep(final CompiledOp.Apply op, final TypedValue selected, final boolean inheritedIgnoreErrors) {
-        if (inheritedIgnoreErrors || op.directive().ignoreErrors() || !handsOn(selected)) {
+    ///
+    /// The limit is tested before the select, as it always was, and the select is worked out here,
+    /// only where a message may be owed. A select that refuses, a stream longer than its `bytes`
+    /// limit, has something it would have handed on: said as the limit, not as the refusal, which
+    /// would end the run (0d's review).
+    private void tooDeep(final CompiledOp.Apply op,
+                         final MatchResult match,
+                         final int matchCount,
+                         final TypedValue parentContent,
+                         final boolean inheritedIgnoreErrors,
+                         final boolean toReaders) {
+        if (inheritedIgnoreErrors || op.directive().ignoreErrors()) {
+            return;
+        }
+        boolean handsOn;
+        try {
+            final TypedValue selected;
+            if (toReaders) {
+                selected = handed(op, match, matchCount, parentContent);
+            } else {
+                selected = op.wholeParentContent()
+                        ? parentContent
+                        : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
+            }
+            handsOn = handsOn(selected);
+        } catch (final StreamRefused e) {
+            handsOn = true;
+        }
+        if (!handsOn) {
             return;
         }
         messages.add(new Message(Severity.ERROR, "Template '" + op.template() + "' reached apply-templates' "
@@ -1454,13 +1481,15 @@ final class Body {
     /// refused, not as the run's input failing, which is what an input read under a window says. A
     /// stream that knows its length and whose source ends before it is refused, as `bytes` refuses
     /// one, rather than read as if what came were all of it.
-    private static final class Refusing extends FilterInputStream {
+    static final class Refusing extends FilterInputStream {
 
         /// How long the stream says it is, or [StreamSource#UNKNOWN].
         private final long length;
         private long read;
 
-        private Refusing(final InputStream reader, final long length) {
+        /// @param reader the stream's reader
+        /// @param length how long the stream says it is, or [StreamSource#UNKNOWN]
+        Refusing(final InputStream reader, final long length) {
             super(reader);
             this.length = length;
         }
@@ -1481,6 +1510,19 @@ final class Body {
         public int read(final byte[] buffer, final int offset, final int count) {
             try {
                 return counted(super.read(buffer, offset, count));
+            } catch (final IOException e) {
+                throw new StreamRefused(e.getMessage());
+            }
+        }
+
+        // Bytes passed over are bytes of the stream: uncounted, a whole stream read past a skip
+        // would be refused as short (0d's review)
+        @Override
+        public long skip(final long count) {
+            try {
+                final long skipped = super.skip(count);
+                read += Math.max(0, skipped);
+                return skipped;
             } catch (final IOException e) {
                 throw new StreamRefused(e.getMessage());
             }

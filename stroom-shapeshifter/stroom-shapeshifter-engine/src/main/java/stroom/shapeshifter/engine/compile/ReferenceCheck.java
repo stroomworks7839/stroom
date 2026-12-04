@@ -53,26 +53,6 @@ import java.util.Set;
 /// one walk saves are incidental.
 final class ReferenceCheck {
 
-    /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
-    /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
-    /// judged once every declaration is known.
-    /// A stream handed to a reader's mode (`handedTo`, its name) is refused, as a reader is handed
-    /// one in phase 2.
-    private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
-                        String streamTarget, String handedTo) {
-
-    }
-
-    /// A capture with a cast: refused at report where its name is declared a stream.
-    private record CastCapture(String templateName, String name) {
-
-    }
-
-    /// A use of a name, by a template.
-    private record NamedUse(String templateName, String name) {
-
-    }
-
     private final Project project;
     private final List<Message> warnings;
     private final Set<String> writable = new HashSet<>();
@@ -112,13 +92,6 @@ final class ReferenceCheck {
     private final Map<String, Set<String>> callsByTemplate = new HashMap<>();
     /// The first match read in each template, for the message that names it.
     private final Map<String, String> matchReadByTemplate = new HashMap<>();
-
-    /// An operation on a collection named by a bare reference, with the types it accepts
-    /// (design 35 §5): judged against the declaration in [#report()]. A collection
-    /// reached through an accessor is a run-time fact and is not here.
-    private record TypedUse(String templateName, String name, String verb, Set<Declaration.Type> accepts) {
-
-    }
 
     private final List<TypedUse> typedUses = new ArrayList<>();
 
@@ -927,5 +900,32 @@ final class ReferenceCheck {
                     + ", but it is declared as a "
                     + declaration.type().name().toLowerCase(Locale.ROOT) + ".");
         }
+    }
+
+    /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
+    /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
+    /// judged once every declaration is known.
+    /// A stream handed to a reader's mode (`handedTo`, its name) is refused, as a reader is handed
+    /// one in phase 2.
+    private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
+                        String streamTarget, String handedTo) {
+
+    }
+
+    /// A capture with a cast: refused at report where its name is declared a stream.
+    private record CastCapture(String templateName, String name) {
+
+    }
+
+    /// A use of a name, by a template.
+    private record NamedUse(String templateName, String name) {
+
+    }
+
+    /// An operation on a collection named by a bare reference, with the types it accepts
+    /// (design 35 §5): judged against the declaration in [#report()]. A collection
+    /// reached through an accessor is a run-time fact and is not here.
+    private record TypedUse(String templateName, String name, String verb, Set<Declaration.Type> accepts) {
+
     }
 }

@@ -140,6 +140,26 @@ class TestStreamDispatch {
     }
 
     @Test
+    void aSelectThatWouldRefuseAtTheDepthLimitIsSaidAsTheLimit() {
+        // 0d's review: the limit came after the select, so a select that refuses, payload longer
+        // than its bytes limit, ended the run FATAL where the chain had only reached its limit
+        final String body = "[{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 1}}]}, "
+                            + "\"mode\": \"hops\"}}]";
+        final String hop = """
+                {"id": "00000000-0000-0000-0000-000000000010", "name": "hop", "mode": "hops",
+                 "match": {"regex": {"pattern": "(?s).+"}},
+                 "body": [{"apply-templates": {"select": {"parts": [{"bytes": {"of": "payload", "limit": 2}}]},
+                           "mode": "letters", "max_depth": 1}}]},
+                """ + LETTER;
+
+        final Outcome outcome = run(project(4096, body, hop), "<p>abcdef</p>\n");
+
+        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
+                "Error\tTemplate 'hop' reached apply-templates' max_depth of 1 dispatching to mode 'letters': "
+                + "what it would have dispatched is not read");
+    }
+
+    @Test
     void aStreamThatReachesAReadersModeAtRunTimeEndsTheRunSayingSo() {
         // 0c's review: the compile refuses a declared stream, but a function's value bound to a
         // scalar reached the reader and threw out of the run

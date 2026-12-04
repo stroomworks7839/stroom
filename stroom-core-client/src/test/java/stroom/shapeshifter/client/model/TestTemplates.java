@@ -308,6 +308,18 @@ class TestTemplates {
     }
 
     @Test
+    void aLengthTakingAwayMoreThanNineDigitsReadsBack() {
+        // 0d's review: a minus of ten digits was read back as part of the name
+        assertThat(Templates.namedLength(Templates.lengthText("len", 1000000000), true))
+                .isEqualTo(new Length.Label("len", 1000000000));
+        assertThat(Templates.namedLength(Templates.lengthText("len", Integer.MAX_VALUE), false))
+                .isEqualTo(new Length.Var("len", Integer.MAX_VALUE));
+        // Past what an int holds it is no count, so the text is a name, as any other non-count is
+        assertThat(Templates.namedLength("len - 2147483648", true))
+                .isEqualTo(new Length.Label("len - 2147483648", 0));
+    }
+
+    @Test
     void aLengthThatCountsItsOwnHeaderIsSpeltWithWhatItTakesAway() {
         // Design 50 S16: a JPEG segment's length counts its own two bytes, and the part form
         // keeps what a length takes away, as finding 2 of 0b's review found it must

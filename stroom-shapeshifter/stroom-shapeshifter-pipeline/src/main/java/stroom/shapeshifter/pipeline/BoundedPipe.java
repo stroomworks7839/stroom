@@ -148,6 +148,11 @@ final class BoundedPipe {
     }
 
     private synchronized int take(final byte[] into, final int offset, final int length) throws IOException {
+        // A read of nothing is answered at once, as InputStream's contract asks, not after a wait
+        // for bytes it does not want
+        if (length == 0) {
+            return 0;
+        }
         while (size == 0 && !writerClosed && failure == null) {
             await();
         }

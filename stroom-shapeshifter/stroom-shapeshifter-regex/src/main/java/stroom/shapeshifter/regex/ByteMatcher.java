@@ -353,7 +353,7 @@ public final class ByteMatcher {
     /// The scan plan's unanchored search: the leftmost start whose attempt succeeds.
     private boolean searchPlan(final int from) {
         final byte[] firstBytes = plan.firstBytes();
-        final var leadingAnchor = plan.leadingAnchor();
+        final Hir.Kind leadingAnchor = plan.leadingAnchor();
         // The minimum-length gate earns its keep on short unanchored searches — per-match
         // datetime fell 43% the day it was removed on buffer-CSV evidence alone, a lesson in
         // guarding both suites — and since the dispatcher split it no longer costs CSV its

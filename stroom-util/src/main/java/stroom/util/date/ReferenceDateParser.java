@@ -30,18 +30,16 @@ import java.util.Locale;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * Parses a date by a pattern, filling in what the pattern does not say from a reference time:
- * a pattern with no year takes the reference year, and a parsed date that lands after the
- * reference is pulled back a year, a month or a week, so that "01/04" seen in March is last
- * April. Week-based patterns (week of year, day of week) default the same way through
- * {@link WeekFields}.
- *
- * <p>This is the parser behind the {@code format-date} and {@code parse-dateTime} XSLT
- * functions, extracted so that anything else Stroom parses dates with — the Shapeshifter
- * variants of those functions — runs the one implementation rather than a copy. Their tests
- * are its tests.
- */
+/// Parses a date by a pattern, filling in what the pattern does not say from a reference time:
+/// a pattern with no year takes the reference year, and a parsed date that lands after the
+/// reference is pulled back a year, a month or a week, so that "01/04" seen in March is last
+/// April. Week-based patterns (week of year, day of week) default the same way through
+/// [WeekFields].
+///
+/// This is the parser behind the `format-date` and `parse-dateTime` XSLT functions, extracted so
+/// that anything else Stroom parses dates with — the Shapeshifter variants of those functions —
+/// runs the one implementation rather than a copy. Their tests cover it through the functions,
+/// and `TestReferenceDateParser` covers it directly.
 public final class ReferenceDateParser {
 
     private static final Locale LOCALE = Locale.ENGLISH;
@@ -59,14 +57,13 @@ public final class ReferenceDateParser {
     private ReferenceDateParser() {
     }
 
-    /**
-     * A parser for a pattern in a zone. The reference time is asked for only when the pattern
-     * needs it, and then once.
-     *
-     * @param pattern  a {@link DateTimeFormatter} pattern
-     * @param zoneId   the zone a value with no zone of its own is in
-     * @param baseTime the reference time — the stream's creation time in a pipeline, now otherwise
-     */
+    /// A parser for a pattern in a zone. The reference time is asked for only when the pattern
+    /// needs it, and then once.
+    ///
+    /// @param pattern  a [DateTimeFormatter] pattern
+    /// @param zoneId   the zone a value with no zone of its own is in
+    /// @param baseTime the reference time — the stream's creation time in a pipeline, now otherwise
+    /// @return the parser, from a value in the pattern to the instant it names
     public static Function<String, Instant> create(final String pattern,
                                                    final ZoneId zoneId,
                                                    final Supplier<Instant> baseTime) {

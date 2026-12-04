@@ -337,6 +337,17 @@ class BodiesTest {
         assertThat(Instructions.spell(bytes)).isEqualTo("bytes(payload, 1048576)");
         assertThat(Instructions.read("bytes(payload, 1048576)")).isEqualTo(bytes);
 
+        // 0d's review: a limit of ten digits, a gibibyte, did not read back from its own spelling,
+        // nor does one past what an int holds now, which the model could not hold either
+        final RefExpression gibibyte = new RefExpression(List.of(new RefPart.Accessor(Kind.BYTES, payload, null,
+                null, null, null, 1073741824)));
+        assertThat(Instructions.read(Instructions.spell(gibibyte))).isEqualTo(gibibyte);
+        final RefExpression most = new RefExpression(List.of(new RefPart.Accessor(Kind.BYTES, payload, null,
+                null, null, null, Integer.MAX_VALUE)));
+        assertThat(Instructions.read(Instructions.spell(most))).isEqualTo(most);
+        assertThat(Instructions.read("bytes(payload, 2147483648)"))
+                .isEqualTo(ProjectJson.readRefOrName("bytes(payload, 2147483648)"));
+
         // bytes without its limit, or with one that is no count, is not quietly made into something else
         assertThat(Instructions.read("bytes(payload)")).isEqualTo(ProjectJson.readRefOrName("bytes(payload)"));
         assertThat(Instructions.read("bytes(payload, n)")).isEqualTo(ProjectJson.readRefOrName("bytes(payload, n)"));

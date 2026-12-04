@@ -31,10 +31,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// What a body's `apply-templates` does at its directive's `max_depth` (design 50 S19): the chain
 /// stops there and says so, an error under the directive's gate as a record nothing matched is.
@@ -162,6 +165,26 @@ class TestBody {
     }
 
     // The project, its line handing its text to the peel's mode
+    @Test
+    void aStreamReadPastASkipIsWhole() throws IOException {
+        // 0d's review: a skip went uncounted, so a whole stream read past one was refused as short
+        try (InputStream reader = new Body.Refusing(new ByteArrayInputStream(new byte[100]), 100)) {
+            assertThat(reader.skip(10)).isEqualTo(10);
+            assertThat(reader.readAllBytes()).hasSize(90);
+        }
+    }
+
+    @Test
+    void aStreamWhoseSourceEndsShortIsRefusedPastASkipToo() {
+        final InputStream reader = new Body.Refusing(new ByteArrayInputStream(new byte[60]), 100);
+
+        assertThatThrownBy(() -> {
+            reader.skip(10);
+            reader.readAllBytes();
+        }).isInstanceOf(StreamRefused.class)
+                .hasMessage("The stream's source ended 60 bytes into it, short of its 100");
+    }
+
     private static String project(final String mode, final String outer, final String inner) {
         return project(mode, mode, outer, inner, "");
     }

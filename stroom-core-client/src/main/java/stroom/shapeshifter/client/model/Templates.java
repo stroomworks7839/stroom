@@ -613,28 +613,41 @@ public final class Templates {
         final String count = sign < 0
                 ? ""
                 : text.substring(sign + 3).trim();
-        final boolean takesAway = !count.isEmpty() && count.length() <= 9 && digits(count);
+        final Integer minus = count(count);
+        final boolean takesAway = minus != null;
         final String name = takesAway
                 ? text.substring(0, sign).trim()
                 : text;
         if (name.isEmpty()) {
             throw new ConfigException("A length needs a count, a label or a variable");
         }
-        final int minus = takesAway
-                ? Integer.parseInt(count)
+        final int taken = takesAway
+                ? minus
                 : 0;
         return label
-                ? new Length.Label(name, minus)
-                : new Length.Var(name, minus);
+                ? new Length.Label(name, taken)
+                : new Length.Var(name, taken);
     }
 
-    private static boolean digits(final String text) {
+    /// A count as the form spells one: digits only, as large as the model's `int` holds, which
+    /// the JSON form does too. Nine digits was a cap of its own, and a count past it, a gibibyte's
+    /// `bytes` limit, did not read back from the text the form wrote (design 50 0d's review).
+    ///
+    /// @param text the text
+    /// @return the count, or null where the text is not one
+    public static Integer count(final String text) {
+        if (text.isEmpty() || text.length() > 10) {
+            return null;
+        }
         for (int i = 0; i < text.length(); i++) {
             if (text.charAt(i) < '0' || text.charAt(i) > '9') {
-                return false;
+                return null;
             }
         }
-        return true;
+        final long value = Long.parseLong(text);
+        return value > Integer.MAX_VALUE
+                ? null
+                : (int) value;
     }
 
     /// A pattern node in one line, the design 38 vocabulary spelt as the wire format names it.
