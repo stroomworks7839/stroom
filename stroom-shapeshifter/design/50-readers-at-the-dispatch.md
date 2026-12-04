@@ -308,7 +308,7 @@ reason to allow.
 |---|---|---|---|
 | 0a | **The value.** `TypedValue.Stream` in the sealed set: a `StreamSource` (memory over an array; forward over an `InputStream`; each saying its access and, where it knows, its length), a start and a length. Slicing, its length, a forward reader from its start. Every switch over values says what a stream is to it: asked for text, bytes or a number it refuses, as a list or a map does, the compile having refused the use first (0b, S3). **Built 2026-12-04** (below) | `TypedValue`, the ten classes that switch over it | engine tests; javap of `Body`, `Level` and `CompiledRefs` against the base, no hot method across an inlining limit |
 | 0b | **The declared type.** `stream` beside scalar, list, map and set: read and written, `EveryVariantTest`; a capture into one makes a stream over the bytes captured; `ReferenceCheck` refuses at compile time what S3 refuses, naming the use; the accessors of Q-S11. The editor's declaration form offers the type (Q-S13). **Built 2026-12-04** (below) | config (GWT compiles it), engine compile, client | config and engine `check`, client tests, the declarations stories |
-| 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). | `Body`'s apply, `Level.stream`, `Run.dispatchInput` | engine tests; a memory test handing a stream larger than the heap to a byte mode |
+| 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). A length adjusted for its own header, `{"label": "len", "minus": 2}` (S16). | `Body`'s apply, `Level.stream`, `Run.dispatchInput`; the match model's `Length`, `MatchCompiler`, `Level`'s lengths | engine tests; a memory test handing a stream larger than the heap to a byte mode; §13's E1, E3, E4, E5 and E7 (S17) |
 | 0d | **The gate.** The full suite at the base and the head, interleaved where it reads a difference (design/benchmarks' rule); the byte rows within their 99.9% intervals. A row outside is the step that cost it, found before going on. | design/benchmarks | the full suite |
 
 **0a as built, 2026-12-04.** `StreamSource` is the engine's, in its value package, with its two
@@ -428,6 +428,96 @@ D37: the library matches complete views, and what crosses a refill is the engine
 |---|---|---|
 | S14 | Does a regex ever match across a refill? | **No: D37 holds.** The library matches complete views; the engine carries delimiters, take-untils and seeks across refills (6c), whose ends are literals or bounded patterns it can search for piece by piece. A general regex whose match outruns the window fails as DS3's does. Reopening D37 for a resumable matcher (the Pike VM, held in escrow) is the alternative, and would put state back on the signatures that measured −8.6%. |
 | S15 | Where does phase 6 sit? | **After phase 5**: markers pay off over a seekable input, and phase 5 is where Stroom's seekable sources arrive; phases 0 to 4 do not need them. |
+
+## 13. Formats read from the end — proposed and ruled 2026-12-04
+
+Many binary formats are not read front to back. A trailer at the end of the file says where the
+index or the data dictionary is, and that says where the records are. Parquet's footer, a ZIP's
+central directory and a JPEG's EXIF block, with its offsets into itself, all work this way. These
+are the scenarios that show whether streams make such formats readable by configuration, not only
+by a native reader.
+
+### 13.1 How a configuration does it
+
+No new primitive is needed. Each move is one this design already has:
+
+| The move | How it is spelt |
+|---|---|
+| **Find the end** | `size` of the stream (S11) |
+| **Work out a position**, such as the last 8 bytes | `subtract` (design 17 §5) into a variable: `size` minus 8 |
+| **Jump there** | `slice` from that position, for a length: another stream, nothing read |
+| **Read the long there** | `apply-templates` over the slice into a byte mode (0c), whose sequence `read`s an `int64le` (design 39) and captures it |
+| **Jump back** to where it points | `slice` again from the captured offset, and dispatch that |
+| **Follow a chain of offsets** | the same, recursively, `apply-templates` within the dispatched template; the directive's `maxDepth` ends a chain that loops |
+
+**A slice is the jump, and a match never moves backwards.** Inside a match, `seek` stays
+forward-only, from the cursor or the match's start (`Level.seek`). Moving backwards means making
+another slice and dispatching it, so every part of a match still reads one complete view (D37).
+Offsets that are relative to a header, as EXIF's are to the TIFF header, become offsets from 0
+once the header is sliced out, so an absolute `seek` inside the slice lands where the format
+means.
+
+**It needs a source that can be read out of order.** A memory source can, so the scenarios run
+over a captured payload as soon as 0c lands. The run's input is reachable as a stream from phase 2
+(S12). Over a forward input, S4 spills to a temporary file and says so. Stroom's stream store is
+seekable from phase 5, and that is where reading only the end of a large file starts to pay.
+
+### 13.2 The scenarios
+
+The inputs are made once by a generator in the test tree and checked in as fixtures. After that,
+inputs and goldens are fixed, as the corpus's are.
+
+| # | Scenario | What the file holds | What the configuration does | Proves |
+|---|---|---|---|---|
+| E1 | **A trailer long** | records, then a dictionary, then an 8-byte `int64le` holding the dictionary's offset | `size`, then minus 8, then slice and `read` the long, then slice the dictionary and dispatch it | the core move: end of file, back 8, read, jump |
+| E2 | **A data dictionary at the end** | fixed-width records at the start, whose field names and widths are only in the trailing dictionary | reads the dictionary first into a declared map, then dispatches the records, each field named and sized from the map | a result read at the end steering the decoding of the start (§13.3, G2) |
+| E3 | **JPEG EXIF, little-endian** | SOI, an APP0, an APP1 holding `Exif\0\0` and a TIFF header `II`, IFD0 with Make, Model and an EXIF IFD pointer (tag 0x8769), and that IFD's DateTimeOriginal | walks the segments by their `uint16be` lengths to APP1, slices the TIFF header out, reads IFD0's offset, then reads its 12-byte entries; a value longer than 4 bytes is fetched by its offset; follows 0x8769 to the EXIF IFD | offsets relative to a header, chained IFDs, values out of line |
+| E4 | **JPEG EXIF, big-endian** | E3's content with `MM` | the same, the byte order chosen by a guard on the header's first two bytes, one mode per order | one configuration for both byte orders |
+| E5 | **A ZIP's central directory** | three stored entries, then the central directory, then the end-of-central-directory record with a 20-byte comment | slices the last 65,557 bytes at most, finds the `PK\5\6` signature in them, the last one winning, then reads the directory's offset and count, then each entry and the local header it points to | searching backwards: the end record's place depends on the comment's length |
+| E6 | **Parquet's footer, by configuration** | a fixture from design 42's corpus | reads `PAR1` and the footer's length at size − 8, then slices the footer | the configuration's arithmetic agrees with the native reader's, on a real file |
+| E7 | **Hostile offsets** | E3 with its next-IFD offset pointing at itself; E1 with an offset past the end; E5 with an entry count larger than the directory | runs E3 to E5's configurations | the loop ends with `maxDepth`'s FATAL, not a stack overflow; a slice past the end ends with the stream refusal naming it (0b); nothing is read past a stream's end |
+| E8 | **Only the end is read** | E1's layout, 1 GiB, generated by a test `StreamSource` that holds nothing and counts the bytes asked of it | runs E1's configuration over it as the input | bytes read are the header, the trailer and the dictionary, under 64 KiB; heap stays flat |
+| E9 | **The end of a forward input** | E1 over a forward source | runs E1's configuration | S4: spilled, with its INFO; past the spill bound, the error naming it |
+
+### 13.3 What the scenarios find missing
+
+Writing E1 to E5 against the vocabulary found three gaps. Each is proposed with the change it
+would need, and none is built until it is ruled.
+
+- **G1, lengths that count their own header.** A JPEG segment's `uint16be` length includes its
+  own two bytes, as do many tag-length-value formats. A `take`'s length is a literal, a label or
+  a variable, with no arithmetic, so "the label minus 2" cannot be said inside a match.
+  *Proposed:* a length gains an optional adjustment, `{"label": "len", "minus": 2}`, judged at
+  compile time to be a literal.
+- **G2, a result coming back from a dispatch.** E2 reads the dictionary in one dispatch and
+  decodes the records in the next. The dictionary has to reach the second: a `variable` whose body
+  dispatches, its templates capturing into the declared map, is the mechanism the vocabulary
+  suggests (a collection promoted out of the variable's scope, `Body` 1149). Whether a capture in
+  a dispatched template reaches the caller's declaration is to be proved by E2 first. If it does
+  not, the change is a ruling of its own.
+- **G3, the arithmetic is wordy.** "size minus 8" is a `subtract` into a variable before the
+  slice that reads it. It works. *Proposed:* nothing now; a negative `from` counting from the end
+  would be the sugar, and is left out, because S10's spirit is that a read says plainly what it
+  reads.
+
+Searching backwards, E5, needs nothing new: the tail is sliced, every signature in it is matched,
+and a scalar capture keeps the last.
+
+### 13.4 Where each lands
+
+| Phase | Scenarios | Gate |
+|---|---|---|
+| 0c | G1's adjustment (S16); then E1, E3, E4, E5 and E7, over a stream captured from a small document holding the binary as its payload, a memory source | engine tests, the fixtures' goldens |
+| 2 | E1 to E7 over the input as a stream (`read` on the document's dispatch), E2 once G2 is answered, E9's spill; E6 against the native Parquet reader | the corpus, the fixtures |
+| 5 | E8 over a seekable test source, then over Stroom's stream store | the bytes-read count, a heap bound; an `EngineBenchmark` row, `trailer_seek`, at 1 MiB, 100 MiB and 1 GiB, whose time is flat across the three, filed in `design/benchmarks` |
+
+**Rulings, 2026-12-04**: each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| S16 | How does a configuration say a length that counts its own header (G1)? | **An adjustment on the length**, `{"label": "len", "minus": 2}`, a literal judged at compile time; a length adjusted below zero fails the match, as a negative one does now. It lands in 0c, so E3 and E4 walk a JPEG's segments as the format spells them. General arithmetic in a length was declined, because it would turn the match vocabulary into an expression language. |
+| S17 | When are the scenarios written? | **Each with its phase** (§13.4): E1, E3, E4, E5 and E7 in 0c's tests, E2, E6 and E9 in phase 2, E8 and `trailer_seek` in phase 5, each part of that phase's gate. |
+| S18 | Does `slice` take a negative `from`, counting from the end (G3)? | **No**: `size`, `subtract`, then `slice`. A read says plainly where it reads (S10's spirit), and a negative offset out of bad data is refused rather than silently reading the end. |
 
 ## 10. Possible future work
 
