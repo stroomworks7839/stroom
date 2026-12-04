@@ -111,10 +111,21 @@ read first. A **forward** source can be read once: a stream over it is valid onl
 reading passes its end, and a reader that needs to seek cannot be given one as it is. §9 asks
 what happens then (S4); the proposal is to spill it to a temporary file, bounded, and say so.
 
-The byte path keeps copying its groups out of the window (design 37 §5) until a ruling says
-otherwise (S6): markers into a seekable input are what make a huge embedded payload cheap to
-hand on, but they change what a group is in every byte template, the hottest code the engine
-has, and that is a reading of its own.
+The byte path keeps copying its groups out of the window (design 37 §5) until phase 6 measures
+otherwise (S6, amended): markers into a seekable input are what make a huge embedded payload
+cheap to hand on, but they change what a group is in every byte template, the hottest code the
+engine has, and that is a reading of its own.
+
+**Streams between stages, arrays within them.** The architecture this makes is not stream-oriented
+all through, and is not meant to be. Data moves *between* stages as streams: the input to the
+root, what a reader pulls, and a payload one stage hands to the next, sliced by position and
+length and never held whole. *Within* a stage that matches bytes, it is an array: the regex library
+matches complete views (D37), looking back and forward within a bounded buffer, so a byte mode
+handed a stream reads it through a window, an array that fills, slides and refills, as the input
+is read now (design 23). The values a body actually uses, a field, a member, a capture it writes,
+are small and held. That is DS3's shape and Stroom's parsers': a stream fed through a buffer. The
+step that would carry streams into the stage as well is markers (phase 6), where a capture over a
+seekable input is a window onto the source rather than a copy out of the buffer.
 
 ## 4. The reader at the dispatch
 
@@ -243,6 +254,7 @@ Ruled (S9):
 | 3 | **Streaming.** JSON and XML read forward from a stream in bounded memory; the 256 MiB limit gone; the parse rows at 1M records, which design 42 3e could not run. | a memory test over an input larger than the heap; the 1M rows |
 | 4 | **The editor.** The read on the `apply-templates` card, its form the plug-in's options; the reader kinds out of the picker and the line; the trial of a read. | client tests; stories under the leak check |
 | 5 | **Stroom's sources.** The stream store's parts and child streams as seekable streams; the editor's Run over a large native stream, read as a stream and shown in part (design 42 3c's finding). | pipeline tests; a story |
+| 6 | **Markers, and matches that outrun the window** (S6 amended, S14, S15). A byte template's captures over a seekable input are windows onto the source, not copies; a delimiter, a take-until or a seek whose end lies past the window is carried across refills by the engine, and the region it spans handed on as a stream; the regex library still sees complete views (D37). §12 holds its steps and their gates. | §12's gates: the cheap check first, then the regex rows, the full suite interleaved, a memory test |
 
 Avro and protobuf, design 42's phase 4, come after as plug-ins, the first a module adds without
 touching the model.
@@ -269,7 +281,7 @@ touching the model.
 | S3 | How does a stream become text or bytes? | **Only explicitly, and bounded**: `value-of`, a comparison or a scalar capture of a stream is refused at compile time; a `bytes` reference reads it, up to a limit that is an error past it. Never implicitly materialised. |
 | S4 | A reader that must seek, over a source that cannot? | **Spill to a temporary file**, bounded by a configured size, with an INFO saying so; past the bound, an error. The alternatives are to refuse (a Parquet file behind a Reader element could not be read) or to hold it in memory (today's limit, again). |
 | S5 | What does a mode do with a record? | **Its dispatch strategy, as for bytes**: the first template whose guard takes it, in order; a strict mode says a record none took, a lax one does not. Today's "every template reads every record" stays as what a mode of one template does, and is otherwise gone. |
-| S6 | Are a byte template's captures over a seekable input markers, not copies? | **Not yet**: groups stay copies (design 37 §5) until a reading shows the byte rows lose nothing; a stream is sliced by explicit position and length meanwhile. Markers are what would let a regex hand a huge payload on without holding it, and are §10's. |
+| S6 | Are a byte template's captures over a seekable input markers, not copies? | **Not yet**: groups stay copies (design 37 §5) until a reading shows the byte rows lose nothing; a stream is sliced by explicit position and length meanwhile. Markers are what would let a regex hand a huge payload on without holding it, and are §10's. *Amended 2026-12-04 by the owner, "we ought to plan for regex and markers to handle streams with all of the usual performance and benchmark testing": markers are planned, as phase 6 (§12), gated as the byte path always is; until it lands, groups stay copies.* |
 | S7 | What does a format publish? | **Its name, its access, whether it takes a route, its options as name, type and help, and a check**; registered by Guice multibinding under Stroom; the client is told them by the resource and renders the form from them. |
 | S8 | What becomes of design 42's open work? | **Its phase 5 is this design's phase 3; its phase 4, Avro and protobuf, comes after as plug-ins; the native arms are removed outright**, nothing kept for compatibility, the fixtures rewritten with their inputs and goldens fixed. |
 
@@ -279,11 +291,100 @@ touching the model.
 |---|---|---|
 | S9 | How is a plug-in packaged and kept apart? | **A module per format and a package per format** (§5a), the package's only public classes its `RecordFormat` and Guice module; the seam one engine package, **held by an architecture test** rather than a module of its own; **no classloader isolation yet**, §10's when a library clash cannot be accepted. |
 
+## 11. Phase 0, in steps — proposed and ruled 2026-12-04
+
+The stream, and nothing reading it but the byte loop. One commit a step.
+
+**What the input is, in this phase.** The input is no value today: the document template's
+`apply-templates` over group 0 is where the run puts the root loop over the input stream
+(`Run.dispatchInput`, design 29 §3.5), and its prologue's group 0 is empty. Phase 0 makes that
+loop read a stream source, memory or forward, where it reads an `InputStream` now; it gives a
+configuration no new way to reach the input. The root becomes a stream a configuration can hand
+on in phase 2, where `read` on the document's dispatch is how a native root is spelt (§4.4). A
+forward input read by a prologue as well as the loop would be read twice, which phase 0 has no
+reason to allow.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 0a | **The value.** `TypedValue.Stream` in the sealed set: a `StreamSource` (memory over an array; forward over an `InputStream`; each saying its access and, where it knows, its length), a start and a length. Slicing, its length, a forward reader from its start. Every switch over values says what a stream is to it: asked for text, bytes or a number it refuses, as a list or a map does, the compile having refused the use first (0b, S3). **Built 2026-12-04** (below) | `TypedValue`, the ten classes that switch over it | engine tests; javap of `Body`, `Level` and `CompiledRefs` against the base, no hot method across an inlining limit |
+| 0b | **The declared type.** `stream` beside scalar, list, map and set: read and written, `EveryVariantTest`; a capture into one makes a stream over the bytes captured; `ReferenceCheck` refuses at compile time what S3 refuses, naming the use; the accessors of Q-S11. The editor's declaration form offers the type (Q-S13). | config (GWT compiles it), engine compile, client | config and engine `check`, client tests, the declarations stories |
+| 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). | `Body`'s apply, `Level.stream`, `Run.dispatchInput` | engine tests; a memory test handing a stream larger than the heap to a byte mode |
+| 0d | **The gate.** The full suite at the base and the head, interleaved where it reads a difference (design/benchmarks' rule); the byte rows within their 99.9% intervals. A row outside is the step that cost it, found before going on. | design/benchmarks | the full suite |
+
+**0a as built, 2026-12-04.** `StreamSource` is the engine's, in its value package, with its two
+sources: `memory`, a region of an array, seekable and of known length, opened as often as asked;
+and `forward`, an input read once in order, of unknown length, which passes over the bytes before
+a place it is opened at and refuses a place it has read past, saying which. `TypedValue.Stream` is
+a final class in the sealed set, a source, a start and a length or none: `over` a source, `of` an
+array's region, `slice` without reading or copying, refused outside a stream of known length;
+`open` a reader bounded to its window; and `read(limit)`, its bytes whole where they are no more
+than the limit and null where they are, the caller to say why (S10). Two streams are equal as the
+same window onto the same source, an array being the same only as itself. Asked for text or bytes
+it refuses as a collection does, naming the bounded read; for a number or a truth it is nothing.
+
+Every switch over values compiled unchanged: each has a default, and a stream takes it. What keeps
+one from a default that would read it is 0b's refusals at compile time, and storing a variable
+keeps an immutable value as it is. The one place a stream could reach unguarded is the trace,
+which renders every capture's value for the editor: it shows a stream by what it is a window onto,
+"stream of 10 bytes from byte 10 of memory of 20 bytes", typed `stream`, and never reads it.
+`Level` and `CompiledRefs` are untouched, and a variant of a sealed type changes no switch that
+does not name it, so no hot method moved; `Body` took one refusal in review, below.
+
+A review found five things that would bite once 0b makes streams, and five smaller, fixed with it
+and each pinned by a test that failed before: a slice's bound summed and so wrapped round for a
+count near a long's range, and is now counted from what is left; the bounded reader passed `mark`
+and `reset` through without restoring its count, and now has no mark; a second reader opened on an
+input read in order read the first's bytes in silence, and now supersedes it, the first refusing
+its next read; a memory source made by its record's constructor skipped the range check, which a
+backwards region read as unknown length; a slice of known length whose source ends early read
+short in silence, and is now an error saying where it ended; a negative limit is refused by name;
+a read of no bytes at the window's end is no bytes, not the end; and a stream is refused as a map
+key, a set member and a cast, where a collection is. A read past its limit of a forward stream of
+unknown length uses the stream up, the bytes it took to know being the read's: S10 makes past the
+limit an error, so nothing is given back, and a test says so. 20 tests.
+
+The refusals put code where 0a had put none, so the cheap check ran on each (javap, against the
+JIT's limits): `Body.put`, which now refuses a stream as a key after a collection, is 669 bytes and
+`Comparisons.cast` 436, both past the 325 a hot method is inlined within, as they were before; and
+`Collection.scalar`, which every map put and set add calls, grew past the 35 bytes that inline
+anywhere until its refusal moved to a cold method of its own, leaving it at 22. 0d's suite is
+where `log_sessions`, the row that puts on every record, says whether anything moved.
+
+**Rulings, 2026-12-04**: each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| S10 | How is the bound on an explicit read spelt? | **On the read itself**: `{"bytes": {"of": "payload", "limit": 1048576}}`, the limit required, an error past it naming the stream's length. A project-wide default would make the bound something an author never sees until it bites. |
+| S11 | What can a configuration ask of a stream in phase 0? | **Three accessors**: `size` its length in bytes where known (absent where the source has not said), as `size` is a collection's; `slice`, `{"slice": {"of": ..., "from": n, "length": m}}`, another stream; and `bytes`, the bounded read. Its position in the source stays the engine's until a reader needs it. |
+| S12 | Is the input a stream a configuration can reach in phase 0? | **No**: the root loop reads a stream source inside the run, and a configuration reaches the input as a stream in phase 2, through `read` on the document's dispatch. A forward input read by a prologue would be read twice. |
+| S13 | Does the editor offer `stream` in phase 0? | **Yes, in the declaration form's type picker**: a declared type the editor cannot show is a configuration it cannot open. The rest of the editor's part waits for phase 4. |
+
+## 12. Phase 6, markers and matches that outrun the window — proposed and ruled 2026-12-04
+
+The byte path meets streams in two ways phases 0 to 5 leave alone. **A capture is a copy**: a regex
+that finds a payload copies it out of the window, so handing a large one on costs its size twice
+and a window's worth of memory at least. **A match must fit the window**: a payload longer than the
+buffer cannot be matched at all (design 23's contract, DS3's). Phase 6 is about both, and keeps
+D37: the library matches complete views, and what crosses a refill is the engine's.
+
+| Step | What | Gate |
+|---|---|---|
+| 6a | **The cheap check.** Before any code: what a group is in `Level` and `Body` (design 37 §5's `ByteSource`, copying or slicing), which methods a marker would widen, and `PrintInlining` on the regex rows and the byte rows at the base, so the benchmark is asked only what the compiler cannot answer. A design note of what a marker costs where, or a stop if the compiler refutes it (the standing rule). | a note in this section |
+| 6b | **Markers.** A capture over a seekable input is a `TypedValue.Stream` onto the source, its start and length the match's, read from the source when a body reads it; over a forward input, or where the template's body reads the group as text at once, it stays a copy. `ByteSource` gains the marking source beside copying and slicing. | `PrintInlining` of the hot methods against the base; the full suite at the base and the head, five forks, interleaved by round with the order alternated; the regex rows unchanged; every byte row within its 99.9% interval |
+| 6c | **Matches that outrun the window.** A delimiter, a take-until or a seek whose end lies past the buffer is carried across refills by the engine: what it spans is not held, only where it started and what of its end delimiter has been seen, and the span is handed on as a stream over the source, a marker where it is seekable and a forward slice where it is not. A regex whose match outruns the window still fails as DS3's does; S14 asks whether that stays. | a memory test, a payload larger than the heap between two delimiters, handed to a reader; the byte rows as 6b; a new row, a payload of a gigabyte found and handed on |
+| 6d | **The reading.** What markers and spans save, measured: a row that hands a large payload to a reader, against itself at the base, where it copies; the whole suite once more in an evening, filed in `design/benchmarks`. | the full suite; the new rows |
+
+**Rulings, 2026-12-04**: each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| S14 | Does a regex ever match across a refill? | **No: D37 holds.** The library matches complete views; the engine carries delimiters, take-untils and seeks across refills (6c), whose ends are literals or bounded patterns it can search for piece by piece. A general regex whose match outruns the window fails as DS3's does. Reopening D37 for a resumable matcher (the Pike VM, held in escrow) is the alternative, and would put state back on the signatures that measured −8.6%. |
+| S15 | Where does phase 6 sit? | **After phase 5**: markers pay off over a seekable input, and phase 5 is where Stroom's seekable sources arrive; phases 0 to 4 do not need them. |
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |
 |---|---|---|
-| **Captures as markers** over a seekable input (S6) | a copy of every group; and handing a payload larger than the window to a reader | a configuration that finds a large payload with a regex and hands it on |
 | **Formats that write**, a plug-in's other half | the structure path's own serialisers | a configuration that writes JSON or Parquet, not XML events |
 | **A stream from elsewhere**: another part of the stream, a context stream, a dictionary | the pipeline's own lookups | design 26's context functions wanting bytes, not text |
 | **A classloader per plug-in**, or its libraries shaded (S9) | one plug-in's library changing another's, or Stroom's, behaviour, as Woodstox's StAX registration did | a clash between two plug-ins' libraries, or with Stroom's, that cannot be accepted |

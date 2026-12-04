@@ -55,6 +55,10 @@ public final class Comparisons {
             throw new IllegalStateException("A " + collection.kind() + " cannot be cast to " + as
                     + "; a cast converts a scalar's variant (design 35 §5)");
         }
+        if (value instanceof TypedValue.Stream) {
+            throw new IllegalStateException("A stream cannot be cast to " + as + "; read it with bytes and a "
+                                            + "limit (design 50 S3)");
+        }
         return switch (as) {
             case STRING -> value instanceof TypedValue.Bytes ? value : TypedValue.of(value.asString());
             case NUMBER -> {

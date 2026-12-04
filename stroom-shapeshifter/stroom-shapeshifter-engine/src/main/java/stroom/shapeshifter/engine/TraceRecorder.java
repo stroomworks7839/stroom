@@ -135,8 +135,9 @@ public final class TraceRecorder implements Instrument {
     public void onCapture(final long frameId, final String templateId, final String name,
                           final TypedValue value, final int matchIndex, final int contentOffset,
                           final int contentLength) {
-        captures.add(new Capture(frameId, name, value.asString(), typeOf(value), matchIndex, contentOffset,
-                contentLength));
+        // A stream is shown by what it is a window onto, never read for its text (design 50 S3)
+        final String shown = value instanceof final TypedValue.Stream stream ? stream.toString() : value.asString();
+        captures.add(new Capture(frameId, name, shown, typeOf(value), matchIndex, contentOffset, contentLength));
     }
 
     @Override
@@ -213,6 +214,8 @@ public final class TraceRecorder implements Instrument {
             return "map";
         } else if (value instanceof TypedValue.Set) {
             return "set";
+        } else if (value instanceof TypedValue.Stream) {
+            return "stream";
         }
         return "value";
     }

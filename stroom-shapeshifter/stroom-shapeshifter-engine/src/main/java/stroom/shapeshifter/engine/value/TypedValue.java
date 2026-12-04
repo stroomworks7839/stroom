@@ -819,6 +819,243 @@ public sealed interface TypedValue {
     }
 
     // -----------------------------------------------------------------------------------
+    // Streams: a window onto a source, holding no bytes (design 50 §3)
+    // -----------------------------------------------------------------------------------
+
+    /// A stream: a window onto a [StreamSource] by its start and length, holding none of its
+    /// bytes. Slicing one is another window onto the same source, and copies nothing; reading one
+    /// asks the source. It is never text or bytes by itself, as a collection is not (S3): asked
+    /// for either it refuses, and its bytes are read explicitly and bounded, by [#read].
+    final class Stream implements TypedValue {
+
+        private final StreamSource source;
+        private final long start;
+        private final long length;
+
+        private Stream(final StreamSource source, final long start, final long length) {
+            this.source = java.util.Objects.requireNonNull(source, "source");
+            if (start < 0 || length < StreamSource.UNKNOWN) {
+                throw new IllegalArgumentException("A stream starts at a place and has a length or none: "
+                                                   + start + ", " + length);
+            }
+            this.start = start;
+            this.length = length;
+        }
+
+        /// The whole of a source.
+        ///
+        /// @param source the source
+        /// @return a stream over all of it, its length the source's where known
+        public static Stream over(final StreamSource source) {
+            return new Stream(source, 0, source.length());
+        }
+
+        /// The bytes of a region of an array, as a stream over memory.
+        ///
+        /// @param array the bytes, which nothing may change while the stream is reachable
+        /// @param from  where the region starts
+        /// @param to    where it ends, exclusive
+        /// @return the stream
+        public static Stream of(final byte[] array, final int from, final int to) {
+            return over(StreamSource.memory(array, from, to));
+        }
+
+        /// @return what the stream reads
+        public StreamSource source() {
+            return source;
+        }
+
+        /// @return where the stream starts in its source
+        public long start() {
+            return start;
+        }
+
+        /// How many bytes the stream holds.
+        ///
+        /// @return its length, or [StreamSource#UNKNOWN] where it runs to the end of a source that
+        ///         has not said how long it is
+        public long length() {
+            return length;
+        }
+
+        /// A window onto part of this one, over the same source: nothing is read or copied.
+        ///
+        /// @param from  where the slice starts, from this stream's start
+        /// @param count how many bytes it holds, or [StreamSource#UNKNOWN] for the rest of this one
+        /// @return the slice
+        /// @throws IllegalArgumentException where the slice is not within this stream, where its
+        ///                                  length is known
+        public Stream slice(final long from, final long count) {
+            if (from < 0 || count < StreamSource.UNKNOWN) {
+                throw new IllegalArgumentException("A slice starts at a place and has a length or none: "
+                                                   + from + ", " + count);
+            }
+            // Counted from what is left, not summed, which a count near a long's range would wrap
+            if (length != StreamSource.UNKNOWN && (from > length || count != StreamSource.UNKNOWN
+                                                                    && count > length - from)) {
+                throw new IllegalArgumentException("A stream of " + length + " bytes has no slice of "
+                                                   + (count == StreamSource.UNKNOWN ? "the rest" : count + " bytes")
+                                                   + " from byte " + from);
+            }
+            final long rest = length == StreamSource.UNKNOWN ? StreamSource.UNKNOWN : length - from;
+            return new Stream(source, start + from, count == StreamSource.UNKNOWN ? rest : count);
+        }
+
+        /// A reader of the stream's bytes, from its start to its end, which the caller closes.
+        ///
+        /// @return the reader
+        /// @throws IllegalStateException where the source is read once and has passed the start
+        public java.io.InputStream open() {
+            final java.io.InputStream from = source.open(start);
+            return length == StreamSource.UNKNOWN ? from : new Bounded(from, length);
+        }
+
+        /// The stream's bytes, read whole where there are no more than a limit (S10). Where the
+        /// length is known, one past the limit is known without reading; where it is not, the read
+        /// takes up to one byte past the limit to know, so a stream over an input read in order is
+        /// used up by a read it refuses. Past the limit is an error (S10), so nothing is given back.
+        ///
+        /// @param limit the most bytes to read
+        /// @return the bytes, or null where the stream holds more than `limit`
+        /// @throws IllegalArgumentException where the limit is negative
+        /// @throws IllegalStateException    where the source ends short of a length the stream knows
+        /// @throws java.io.UncheckedIOException where the source cannot be read
+        public byte[] read(final int limit) {
+            if (limit < 0) {
+                throw new IllegalArgumentException("A read's limit is a count of bytes, not " + limit);
+            }
+            if (length != StreamSource.UNKNOWN && length > limit) {
+                return null;
+            }
+            final byte[] bytes;
+            try (java.io.InputStream in = open()) {
+                bytes = in.readNBytes(limit == java.lang.Integer.MAX_VALUE ? limit : limit + 1);
+            } catch (final java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+            if (length != StreamSource.UNKNOWN && bytes.length < length) {
+                throw new IllegalStateException("The stream's source ended " + bytes.length + " bytes into it, short "
+                                                + "of its " + length);
+            }
+            return bytes.length > limit ? null : bytes;
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return length == 0;
+        }
+
+        @Override
+        public byte[] asBytes() {
+            throw new IllegalStateException("A stream has no byte form by itself; read it with bytes and a limit");
+        }
+
+        @Override
+        public String asString() {
+            throw new IllegalStateException("A stream has no text form by itself; read it with bytes and a limit");
+        }
+
+        @Override
+        public java.lang.Double asNumber() {
+            return null;
+        }
+
+        @Override
+        public Long asInteger() {
+            return null;
+        }
+
+        @Override
+        public Boolean asBoolean() {
+            return null;
+        }
+
+        // The same window onto the same source
+        @Override
+        public boolean equals(final Object other) {
+            return other instanceof final Stream stream && stream.source.equals(source) && stream.start == start
+                   && stream.length == length;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(source, start, length);
+        }
+
+        @Override
+        public String toString() {
+            return "stream of " + (length == StreamSource.UNKNOWN ? "unknown length" : length + " bytes")
+                   + " from byte " + start + " of " + source;
+        }
+
+        // A reader that stops at a stream's end, short of its source's
+        private static final class Bounded extends java.io.FilterInputStream {
+
+            private long left;
+
+            private Bounded(final java.io.InputStream in, final long left) {
+                super(in);
+                this.left = left;
+            }
+
+            @Override
+            public int read() throws java.io.IOException {
+                if (left <= 0) {
+                    return -1;
+                }
+                final int b = super.read();
+                if (b >= 0) {
+                    left--;
+                }
+                return b;
+            }
+
+            @Override
+            public int read(final byte[] buffer, final int offset, final int count) throws java.io.IOException {
+                if (count == 0) {
+                    return 0;
+                }
+                if (left <= 0) {
+                    return -1;
+                }
+                final int n = super.read(buffer, offset, (int) Math.min(count, left));
+                if (n > 0) {
+                    left -= n;
+                }
+                return n;
+            }
+
+            @Override
+            public long skip(final long n) throws java.io.IOException {
+                final long skipped = super.skip(Math.min(n, left));
+                left -= skipped;
+                return skipped;
+            }
+
+            @Override
+            public int available() throws java.io.IOException {
+                return (int) Math.min(super.available(), left);
+            }
+
+            // No mark: a reset would give back bytes the window has counted as read
+            @Override
+            public boolean markSupported() {
+                return false;
+            }
+
+            @Override
+            public synchronized void mark(final int readLimit) {
+                // Not supported, as markSupported says
+            }
+
+            @Override
+            public synchronized void reset() throws java.io.IOException {
+                throw new java.io.IOException("A stream's reader has no mark to go back to");
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------
     // Collections: values that hold values (design 35 §5)
     // -----------------------------------------------------------------------------------
 
@@ -891,13 +1128,19 @@ public sealed interface TypedValue {
             return value instanceof final Collection collection ? collection.copy() : value;
         }
 
-        /** Refuse a collection where a scalar key or member is required. */
+        /** Refuse a collection, or a stream (design 50 S3), where a scalar key or member is required. */
         static TypedValue scalar(final TypedValue value, final String role) {
-            if (value instanceof Collection collection) {
-                throw new IllegalArgumentException(
-                        "A " + collection.kind() + " cannot be a " + role + "; only a scalar can");
+            // Two type tests and a cold call: small enough to inline at every put and add, as
+            // the one test it replaced was
+            if (value instanceof Collection || value instanceof Stream) {
+                throw notScalar(value, role);
             }
             return value;
+        }
+
+        private static IllegalArgumentException notScalar(final TypedValue value, final String role) {
+            final String kind = value instanceof final Collection collection ? collection.kind() : "stream";
+            return new IllegalArgumentException("A " + kind + " cannot be a " + role + "; only a scalar can");
         }
     }
 

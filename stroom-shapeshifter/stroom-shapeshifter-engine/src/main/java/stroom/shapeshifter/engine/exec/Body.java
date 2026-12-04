@@ -763,6 +763,10 @@ final class Body {
                     fatal("put into '" + describe(op.target()) + "' under a " + collectionKey.kind()
                           + " as the key: a map key must be a scalar");
                 }
+                if (key instanceof TypedValue.Stream) {
+                    fatal("put into '" + describe(op.target()) + "' under a stream as the key: a map key must be "
+                          + "a scalar");
+                }
                 final TypedValue stored = TypedValue.Collection.stored(value);
                 final TypedValue before = map.put(key, stored);
                 vars.grew((before == null ? 1 : -TypedValue.Collection.elementsOf(before))
