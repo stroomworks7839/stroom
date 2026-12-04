@@ -178,8 +178,14 @@ class TestFormatsReadFromTheEnd {
                 jpeg(ByteOrder.LITTLE_ENDIAN, IFD0_AT, MAKE_AT));
 
         // Each turn of the loop is two levels, the IFD and its next, from four levels down: 30
-        // turns reach the default depth of 64, and the chain stops there, saying nothing
-        assertThat(outcome.messages()).isEmpty();
+        // turns reach the default depth of 64, and the chain stops there, saying so (S19). Two IFDs
+        // stand at the limit, the looping IFD0 and the EXIF IFD its pointer entry leads to, and
+        // each says so for both its dispatches
+        final String said = "Error\tTemplate 'ifd_le' reached apply-templates' max_depth of 64 dispatching to "
+                            + "mode '%s': what it would have dispatched is not read";
+        assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
+                said.formatted("entries_le"), said.formatted("next_le"),
+                said.formatted("entries_le"), said.formatted("next_le"));
         assertThat(text(outcome).split("Make Canon", -1).length - 1).isEqualTo(30);
         assertThat(text(outcome)).startsWith("""
                 Make Canon

@@ -309,6 +309,7 @@ reason to allow.
 | 0a | **The value.** `TypedValue.Stream` in the sealed set: a `StreamSource` (memory over an array; forward over an `InputStream`; each saying its access and, where it knows, its length), a start and a length. Slicing, its length, a forward reader from its start. Every switch over values says what a stream is to it: asked for text, bytes or a number it refuses, as a list or a map does, the compile having refused the use first (0b, S3). **Built 2026-12-04** (below) | `TypedValue`, the ten classes that switch over it | engine tests; javap of `Body`, `Level` and `CompiledRefs` against the base, no hot method across an inlining limit |
 | 0b | **The declared type.** `stream` beside scalar, list, map and set: read and written, `EveryVariantTest`; a capture into one makes a stream over the bytes captured; `ReferenceCheck` refuses at compile time what S3 refuses, naming the use; the accessors of Q-S11. The editor's declaration form offers the type (Q-S13). **Built 2026-12-04** (below) | config (GWT compiles it), engine compile, client | config and engine `check`, client tests, the declarations stories |
 | 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). A length adjusted for its own header, `{"label": "len", "minus": 2}` (S16). **Built 2026-12-04** (below) | `Body`'s apply, `Level.stream`, `Run.dispatchInput`; the match model's `Length`, `MatchCompiler`, `Level`'s lengths | engine tests; a memory test handing a stream larger than the heap to a byte mode; §13's E1, E3, E4, E5 and E7 (S17) |
+| 0c+ | **The depth limit says so** (S19). An `apply-templates` that would go past its `max_depth` is an ERROR naming the template that holds it, the limit and the mode, once for each dispatch that reaches it with something to hand on, under the directive's `ignore_errors` gate, inherited, as a record nothing matched is: a chain that ends at the limit, nothing or only whitespace left, says nothing. **Built 2026-12-04** (§13.5) | `Body`'s three applies; `CompiledOp.Apply` carries its template's name | engine tests; the corpus, which no fixture's chain reaches |
 | 0d | **The gate.** The full suite at the base and the head, interleaved where it reads a difference (design/benchmarks' rule); the byte rows within their 99.9% intervals. A row outside is the step that cost it, found before going on. | design/benchmarks | the full suite |
 
 **0a as built, 2026-12-04.** `StreamSource` is the engine's, in its value package, with its two
@@ -428,7 +429,7 @@ it. Two findings:
 - **A chain of offsets that loops ends silently.** `apply-templates` stops at its depth limit, 64
   by default, without a word, though the model's own javadoc calls passing it "an error". E7a
   pins what happens, 30 turns of the loop, and §13.2's "`maxDepth`'s FATAL" is not what the
-  engine does. Reaching it is to be an ERROR, a step of its own after 0c (§13.5, S19).
+  engine does. Reaching it is now an ERROR, in a step of its own after 0c (§13.5, S19).
 - **G2 is answered for scalars and streams.** A template a dispatch reaches reads and captures
   into names its caller declared, since a declaration's scope is its template's execution and the
   dispatch runs inside it: E1's trailer reads the caller's `file` and `at`, and E5's end record
@@ -579,6 +580,17 @@ record's is; the corpus is run first to show whether any fixture reaches it.
 
 **Ruling S19, 2026-12-04**: as proposed, as **a step of its own after 0c**, so 0c stays as it was
 reviewed. E7a's assertion becomes the ERROR when it lands.
+
+**Built 2026-12-04.** The message is *Template 'peel' reached apply-templates' max_depth of 6
+dispatching to mode 'chain': what it would have dispatched is not read*. The template is the one
+whose body holds the apply, which `CompiledOp.Apply` now carries from the compile, since a body does
+not know which template runs it. The corpus passed unchanged: no fixture's chain reaches its limit.
+E7a now expects four: at the limit stand two IFDs, the looping IFD0 and the EXIF IFD its pointer
+entry leads to, and each says so for both its dispatches, entries and next. "Once for each dispatch
+that reaches it" is that literally, so a tree that reaches the limit along many branches says so
+for each; a run's messages are bounded already by what it can reach. Its review moved the test
+after the select: tested first, it called a chain that ended exactly at the limit, with nothing
+left to hand on, one that had left something unread.
 
 ## 10. Possible future work
 

@@ -110,6 +110,7 @@ public sealed interface CompiledOp {
         private final boolean wholeParentContent;
         private final boolean locatable;
         private final Dispatch dispatch;
+        private final String template;
         private CompiledTemplate[] candidates = EMPTY_CANDIDATES;
 
         /// Match templates against some content.
@@ -122,16 +123,20 @@ public sealed interface CompiledOp {
         ///                           can therefore be pointed at
         /// @param dispatch           how the dispatched level runs — the directive's word, the
         ///                           source default, or the version default, resolved once (D36)
+        /// @param template           the name of the template whose body holds the apply, which a
+        ///                           chain that reaches the depth limit is said by (design 50 S19)
         public Apply(final ApplyDirective directive,
               final CompiledRef select,
               final boolean wholeParentContent,
               final boolean locatable,
-              final Dispatch dispatch) {
+              final Dispatch dispatch,
+              final String template) {
             this.directive = directive;
             this.select = select;
             this.wholeParentContent = wholeParentContent;
             this.locatable = locatable;
             this.dispatch = dispatch;
+            this.template = template;
         }
 
         /// Bind the templates this apply dispatches to, once the whole project has compiled.
@@ -168,6 +173,13 @@ public sealed interface CompiledOp {
         /// How the dispatched level runs — the directive's word, or a default, resolved once (D36).
         public Dispatch dispatch() {
             return dispatch;
+        }
+
+        /// The name of the template whose body holds the apply.
+        ///
+        /// @return the template's name
+        public String template() {
+            return template;
         }
 
         /// The templates answering this apply's mode, in authored order.

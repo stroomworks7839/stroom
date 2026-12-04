@@ -181,7 +181,7 @@ public final class Compiler {
             final Encoding declared = declaredEncoding(template, transcodeFrom);
             final Encoding matchEncoding = declared == null ? encoding : declared;
             final CompiledMatch match = matches.compile(template, matchEncoding, names);
-            final CompiledOp[] body = bodies.compile(template.body());
+            final CompiledOp[] body = bodies.compile(template.name(), template.body());
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
             // The guard's patterns were interned by the match compile above. What it reads of
             // group 0 is not a reason for a reader to make an image: it is decided before a record is.

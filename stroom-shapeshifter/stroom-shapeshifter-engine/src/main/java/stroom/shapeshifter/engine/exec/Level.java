@@ -1049,8 +1049,14 @@ final class Level {
         instrument.stopTiming(parentFrame(depth), templateId, timing, matched, inputOffset, contentOffset);
     }
 
-    /// True if a region holds anything but whitespace. Blank remainders are not worth a message.
-    private static boolean hasContent(final byte[] data, final int from, final int to) {
+    /// True if a region holds anything but whitespace. Blank remainders are not worth a message,
+    /// here or where an apply reaches its depth limit.
+    ///
+    /// @param data the bytes
+    /// @param from where the region starts
+    /// @param to   where it ends, exclusive
+    /// @return whether any byte in it is not whitespace
+    static boolean hasContent(final byte[] data, final int from, final int to) {
         for (int i = from; i < to; i++) {
             final byte b = data[i];
             if (b != ' ' && b != '\t' && b != '\n' && b != '\r' && b != '\f' && b != 0x0B) {

@@ -1195,9 +1195,6 @@ final class Body {
                        final boolean inheritedIgnoreErrors,
                        final int depth) {
         final ApplyDirective directive = op.directive();
-        if (depth >= directive.maxDepth()) {
-            return;
-        }
 
         // "Group 0" means the content this template is working on, which is not always group 0
         // of its match: a delimiter template's content is the field, and its group 0 carries the
@@ -1208,6 +1205,10 @@ final class Body {
         final TypedValue selected = op.wholeParentContent()
                 ? parentContent
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
+        if (depth >= directive.maxDepth()) {
+            tooDeep(op, selected, inheritedIgnoreErrors);
+            return;
+        }
         if (selected == null || selected.isEmpty()) {
             return;
         }
@@ -1330,10 +1331,11 @@ final class Body {
                               final boolean inheritedIgnoreErrors,
                               final int depth) {
         final ApplyDirective directive = op.directive();
+        final TypedValue selected = handed(op, match, matchCount, parentContent);
         if (depth >= directive.maxDepth()) {
+            tooDeep(op, selected, inheritedIgnoreErrors);
             return;
         }
-        final TypedValue selected = handed(op, match, matchCount, parentContent);
         // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
         // says so by having no records or no fields.
         if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
@@ -1358,10 +1360,11 @@ final class Body {
                              final boolean inheritedIgnoreErrors,
                              final int depth) {
         final ApplyDirective directive = op.directive();
+        final TypedValue selected = handed(op, match, matchCount, parentContent);
         if (depth >= directive.maxDepth()) {
+            tooDeep(op, selected, inheritedIgnoreErrors);
             return;
         }
-        final TypedValue selected = handed(op, match, matchCount, parentContent);
         final boolean gated = inheritedIgnoreErrors || directive.ignoreErrors();
         if (selected instanceof final TypedValue.Collection collection) {
             // A collection has no bytes, empty or not: said as a record a reader cannot read is,
@@ -1409,8 +1412,42 @@ final class Body {
                                  + stream + ", which a reader is handed from design 50's phase 2");
     }
 
+    /// An apply that would go deeper than its directive's `max_depth`: the chain stops here, and
+    /// says so (design 50 S19), since a chain that loops, a format's offsets pointing back at
+    /// themselves, would otherwise leave output that looks whole. An error under the directive's
+    /// gate as a record nothing matched is, and like one only where there is something left: a
+    /// chain that ends at the limit, nothing or only whitespace to hand on, ends as it would have.
+    /// Said once for each dispatch that reaches it.
+    private void tooDeep(final CompiledOp.Apply op, final TypedValue selected, final boolean inheritedIgnoreErrors) {
+        if (inheritedIgnoreErrors || op.directive().ignoreErrors() || !handsOn(selected)) {
+            return;
+        }
+        messages.add(new Message(Severity.ERROR, "Template '" + op.template() + "' reached apply-templates' "
+                                                 + "max_depth of " + op.directive().maxDepth() + " dispatching to "
+                                                 + modeName(op.directive().mode(), false)
+                                                 + ": what it would have dispatched is not read"));
+    }
+
+    // Whether an apply has anything to hand on: bytes other than whitespace, as a record nothing
+    // matched is judged, or any other value that is not empty
+    private static boolean handsOn(final TypedValue selected) {
+        if (selected instanceof final TypedValue.Bytes bytes) {
+            final int from = bytes.readOffset();
+            return Level.hasContent(bytes.readArray(), from, from + bytes.readLength());
+        }
+        return selected != null && !selected.isEmpty();
+    }
+
     private static String modeName(final String mode) {
-        return mode == null ? "The default mode" : "Mode '" + mode + "'";
+        return modeName(mode, true);
+    }
+
+    // A mode as a message names it, at the start of a sentence or within one
+    private static String modeName(final String mode, final boolean opening) {
+        if (mode == null) {
+            return opening ? "The default mode" : "the default mode";
+        }
+        return (opening ? "Mode '" : "mode '") + mode + "'";
     }
 
     /// A stream's reader whose failures are the stream's (design 50 S10): said as a stream

@@ -94,6 +94,9 @@ final class BodyCompiler {
         this.modeKinds = modeKinds(project);
     }
 
+    // The template whose body is compiling
+    private String template;
+
     /// Give every collected op the template or templates it names, now that all of them exist.
     ///
     /// An apply whose mode answers to nothing gets an empty list and matches nothing, and a
@@ -149,8 +152,18 @@ final class BodyCompiler {
     /// How an arithmetic instruction's select count is checked.
     private enum Arity { EXACTLY, AT_LEAST }
 
+    /// Compile a template's body.
+    ///
+    /// @param template the template's name, which each apply in the body carries
+    /// @param body     the body
+    /// @return the body compiled
+    CompiledOp[] compile(final String template, final List<OutputNode> body) {
+        this.template = template;
+        return compile(body);
+    }
+
     /// Compile a body: one arm per instruction, so the method is as long as the vocabulary.
-    CompiledOp[] compile(final List<OutputNode> body) {
+    private CompiledOp[] compile(final List<OutputNode> body) {
         final List<CompiledOp> ops = new ArrayList<>(body.size());
         for (final OutputNode node : body) {
             final CompiledOp op = switch (node) {
@@ -179,7 +192,8 @@ final class BodyCompiler {
                             RefCompiler.compile(select, names),
                             isWholeParentContent(select),
                             isLocalGroup(select),
-                            Dispatch.effective(apply.directive().dispatch(), project));
+                            Dispatch.effective(apply.directive().dispatch(), project),
+                            template);
                     applies.add(applyOp);
                     // The mode's kind chooses the instruction, once, here: a level of readers or
                     // of records is entered by an instruction of its own, so the byte apply
