@@ -1,0 +1,72 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.config.json;
+
+import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.MatchExpression.Length;
+import stroom.shapeshifter.config.MatchExpression.MatchPart;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/// A match sequence's lengths as JSON spells them, a length that counts its own header with what
+/// it takes away (design 50 S16).
+class TestPatternJson {
+
+    private static MatchExpression read(final String json) {
+        return MatchJson.readMatch(JsonText.parse(json));
+    }
+
+    private static String write(final MatchExpression match) {
+        return JsonText.print(MatchJson.writeMatch(match));
+    }
+
+    @Test
+    void aLengthTakesAwayWhatItsHeaderCounts() {
+        final MatchExpression match = read("""
+                {"parts": [{"take": {"label": "len", "minus": 2}},
+                  {"take": {"length": {"var": "n", "minus": 1}, "label": "body"}}]}""");
+
+        assertThat(match).isEqualTo(new MatchExpression.Parts(List.of(
+                new MatchPart.Take(new Length.Label("len", 2), null),
+                new MatchPart.Take(new Length.Var("n", 1), "body"))));
+        assertThat(read(write(match))).isEqualTo(match);
+    }
+
+    @Test
+    void aLengthTakingNothingAwayIsWrittenAsItWasBefore() {
+        assertThat(write(new MatchExpression.Parts(List.of(new MatchPart.Take(new Length.Label("len"), null)))))
+                .isEqualTo("{\"parts\":[{\"take\":{\"label\":\"len\"}}]}");
+    }
+
+    @Test
+    void aLengthTakesAwayNoneFewerThanNothingAndOnlyFromAName() {
+        assertThatThrownBy(() -> read("{\"parts\": [{\"take\": {\"label\": \"len\", \"minus\": -2}}]}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("A length's minus is the bytes it takes away, not -2");
+        assertThatThrownBy(() -> read("{\"parts\": [{\"take\": {\"minus\": 2}}]}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("A take length is a number, {\"label\": name} or {\"var\": name}");
+        assertThatThrownBy(() -> read("{\"parts\": [{\"take\": {\"label\": \"len\", \"minus\": 2, \"plus\": 1}}]}"))
+                .isInstanceOf(ConfigException.class);
+    }
+}

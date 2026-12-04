@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Severity;
@@ -37,12 +38,18 @@ import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.MatchResult;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.engine.value.ByteSource;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.Transforms;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -1259,9 +1266,16 @@ final class Body {
         // template's patterns are compiled for the bytes as they are, not a UTF-8 transcoding
         // of them (design 38). Anything that is not bytes (a number, a composite) is made whole
         // once, as UTF-8.
-        final TypedValue.Bytes content = selected instanceof final TypedValue.Bytes bytes
-                ? bytes
-                : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
+        final TypedValue.Bytes content;
+        if (selected instanceof final TypedValue.Bytes bytes) {
+            content = bytes;
+        } else if (selected instanceof final TypedValue.Stream stream) {
+            // Tested after bytes, so the usual content pays nothing for it (design 50 0c)
+            applyStream(op, stream, out, inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1);
+            return;
+        } else {
+            content = (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
+        }
 
         // Content taken straight from the parent, or from one of its groups, is still part of
         // the input and can be pointed at, where it lies. Content built from a variable cannot
@@ -1283,6 +1297,49 @@ final class Body {
         level.dispatch(candidates, content.readArray(), from, from + content.readLength(), out, childBase,
                 inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1, op.dispatch(), encoding,
                 content.source());
+    }
+
+    /// Hand a stream to a byte mode (design 50 0c). A stream over bytes already held is
+    /// dispatched where they lie, as a value's bytes are, its groups slices of them; any other is
+    /// read through a window of the source's buffer size, as the input is (design 23), so memory is
+    /// the window however long the stream. Neither is the input, so nothing beneath is placed in it.
+    private void applyStream(final CompiledOp.Apply op,
+                             final TypedValue.Stream stream,
+                             final Output out,
+                             final boolean ignoreErrors,
+                             final int depth) {
+        if (stream.source() instanceof final StreamSource.Memory memory
+            && stream.length() != StreamSource.UNKNOWN) {
+            final int from = memory.from() + (int) stream.start();
+            level.dispatch(op.candidates(), memory.array(), from, from + (int) stream.length(), out,
+                    Instrument.UNLOCATABLE, ignoreErrors, depth, op.dispatch(), encoding,
+                    new ByteSource.Slicing(memory.array()));
+            return;
+        }
+        if (op.dispatch() == Dispatch.CLASSIFY || op.dispatch() == Dispatch.ANY) {
+            // Both read their content whole, which a stream not held is not
+            throw new StreamRefused(modeName(op.directive().mode()) + " dispatches by "
+                                    + op.dispatch().name().toLowerCase(java.util.Locale.ROOT)
+                                    + ", which reads its content whole, and was handed " + stream
+                                    + ", which is read through a window");
+        }
+        final InputStream reader;
+        try {
+            reader = new Refusing(stream.open(), stream.length());
+        } catch (final IllegalStateException e) {
+            // A source read once, in order, and already read past the stream's start
+            throw new StreamRefused(e.getMessage());
+        } catch (final UncheckedIOException e) {
+            // A source failing on its way to the stream's start: the stream's failure, not the input's
+            throw new StreamRefused(e.getCause().getMessage());
+        }
+        try (reader) {
+            final InputWindow window = InputWindow.handed(reader,
+                    Math.max(1, compiled.project().source().bufferSize()));
+            level.stream(op.candidates(), window, out, ignoreErrors, op.dispatch(), encoding, depth, false);
+        } catch (final IOException e) {
+            throw new StreamRefused(e.getMessage());
+        }
     }
 
     /// Where handed-on content lies in the input, for the level it opens: `parentBase` plus the
@@ -1332,6 +1389,9 @@ final class Body {
         if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
             return;
         }
+        if (selected instanceof final TypedValue.Stream stream) {
+            throw readerHandedA(directive, stream);
+        }
         level.values(op.candidates(), selected, out, inheritedIgnoreErrors || directive.ignoreErrors(),
                 depth + 1, encoding);
     }
@@ -1367,6 +1427,9 @@ final class Body {
         if (selected == null || selected.isEmpty()) {
             return;
         }
+        if (selected instanceof final TypedValue.Stream stream) {
+            throw readerHandedA(directive, stream);
+        }
         final TypedValue.Bytes content = selected instanceof final TypedValue.Bytes bytes
                 ? bytes
                 : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
@@ -1388,7 +1451,63 @@ final class Body {
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
     }
 
+    /// A stream that reached a mode of records or a format at run time, as a function's value bound
+    /// to a scalar can, where the compile refuses a declared one: a reader is handed a stream from
+    /// design 50's phase 2.
+    private static StreamRefused readerHandedA(final ApplyDirective directive, final TypedValue.Stream stream) {
+        return new StreamRefused(modeName(directive.mode()) + " reads records or a format, and was handed "
+                                 + stream + ", which a reader is handed from design 50's phase 2");
+    }
+
     private static String modeName(final String mode) {
         return mode == null ? "The default mode" : "Mode '" + mode + "'";
+    }
+
+    /// A stream's reader whose failures are the stream's (design 50 S10): said as a stream
+    /// refused, not as the run's input failing, which is what an input read under a window says. A
+    /// stream that knows its length and whose source ends before it is refused, as `bytes` refuses
+    /// one, rather than read as if what came were all of it.
+    private static final class Refusing extends FilterInputStream {
+
+        /// How long the stream says it is, or [StreamSource#UNKNOWN].
+        private final long length;
+        private long read;
+
+        private Refusing(final InputStream reader, final long length) {
+            super(reader);
+            this.length = length;
+        }
+
+        @Override
+        public int read() {
+            final int b;
+            try {
+                b = super.read();
+            } catch (final IOException e) {
+                throw new StreamRefused(e.getMessage());
+            }
+            counted(b < 0 ? -1 : 1);
+            return b;
+        }
+
+        @Override
+        public int read(final byte[] buffer, final int offset, final int count) {
+            try {
+                return counted(super.read(buffer, offset, count));
+            } catch (final IOException e) {
+                throw new StreamRefused(e.getMessage());
+            }
+        }
+
+        // Counts what a read gave, and at the end checks it was all the stream said it held
+        private int counted(final int n) {
+            if (n > 0) {
+                read += n;
+            } else if (n < 0 && length != StreamSource.UNKNOWN && read < length) {
+                throw new StreamRefused("The stream's source ended " + read + " bytes into it, short of its "
+                                        + length);
+            }
+            return n;
+        }
     }
 }

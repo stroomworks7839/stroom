@@ -22,6 +22,7 @@ import stroom.shapeshifter.client.component.Regex;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.Condition;
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.MatchExpression;
@@ -580,11 +581,60 @@ public final class Templates {
         if (length instanceof Length.Literal literal) {
             return String.valueOf(literal.count());
         } else if (length instanceof Length.Label label) {
-            return "$" + label.label();
+            return "$" + lengthText(label.label(), label.minus());
         } else if (length instanceof Length.Var var) {
-            return "$" + var.name();
+            return "$" + lengthText(var.name(), var.minus());
         }
         return "?";
+    }
+
+    /// A label's or a variable's length as the part form spells it: its name, less what it takes
+    /// away where it counts its own header (design 50 S16), `len - 2`.
+    ///
+    /// @param name  the label or the variable
+    /// @param minus what the length takes away
+    /// @return the spelling
+    public static String lengthText(final String name, final int minus) {
+        return minus == 0
+                ? name
+                : name + " - " + minus;
+    }
+
+    /// A label's or a variable's length read from the part form: `len`, or `len - 2` (design 50
+    /// S16), as [#lengthText] spells it. A name may hold a minus sign and digits itself, `field-1`,
+    /// so only a whole number after a minus sign with a space either side is taken away.
+    ///
+    /// @param text  what the form holds, trimmed
+    /// @param label whether the name is a label, not a variable
+    /// @return the length
+    /// @throws ConfigException where there is no name
+    public static Length namedLength(final String text, final boolean label) {
+        final int sign = text.lastIndexOf(" - ");
+        final String count = sign < 0
+                ? ""
+                : text.substring(sign + 3).trim();
+        final boolean takesAway = !count.isEmpty() && count.length() <= 9 && digits(count);
+        final String name = takesAway
+                ? text.substring(0, sign).trim()
+                : text;
+        if (name.isEmpty()) {
+            throw new ConfigException("A length needs a count, a label or a variable");
+        }
+        final int minus = takesAway
+                ? Integer.parseInt(count)
+                : 0;
+        return label
+                ? new Length.Label(name, minus)
+                : new Length.Var(name, minus);
+    }
+
+    private static boolean digits(final String text) {
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) < '0' || text.charAt(i) > '9') {
+                return false;
+            }
+        }
+        return true;
     }
 
     /// A pattern node in one line, the design 38 vocabulary spelt as the wire format names it.

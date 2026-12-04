@@ -310,19 +310,24 @@ final class Level {
      *
      * @param window   the input window, opened and its byte-order mark already applied by the run
      * @param encoding the run's encoding in force, as for {@link #dispatch}
+     * @param depth    the level's depth: the root's 0, a stream's handed on deeper (design 50 0c)
+     * @param placed   whether the window's offsets are the input's, as the root's are; a stream's
+     *                 handed on are its own, and its frames are not placed
      */
     void stream(final CompiledTemplate[] templates,
                 final InputWindow window,
                 final Output out,
                 final boolean ignoreErrors,
                 final Dispatch dispatch,
-                final Encoding encoding) {
+                final Encoding encoding,
+                final int depth,
+                final boolean placed) {
         this.encoding = encoding;
         final boolean atCursor = dispatch == Dispatch.STRICT || dispatch == Dispatch.LEXER;
 
         final int[] counts = new int[templates.length];
-        final boolean[] allowed = guards(templates, 0);
-        enterLevel(0, window.consumed());
+        final boolean[] allowed = guards(templates, depth);
+        enterLevel(depth, placed ? window.consumed() : Instrument.UNLOCATABLE);
 
         while (!window.isEmpty()) {
             final int start = window.start();
@@ -341,7 +346,8 @@ final class Level {
                 final long timing = instrument.startTiming();
                 final MatchResult attempt = match(candidate, window.bytes(), start, filled, atCursor,
                         window.source());
-                attempted(0, candidate.template().id(), timing, attempt != null, window.offsetOf(start), start);
+                attempted(depth, candidate.template().id(), timing, attempt != null,
+                        placed ? window.offsetOf(start) : Instrument.UNLOCATABLE, start);
                 if (attempt == null) {
                     continue;
                 }
@@ -379,7 +385,7 @@ final class Level {
             final Template template = candidate.template();
 
             if (match.advance() == 0) {
-                noProgress(template, "input", window.offsetOf(start + match.matchStart()));
+                noProgress(template, placed ? "input" : "stream", window.offsetOf(start + match.matchStart()));
                 break;
             }
 
@@ -397,7 +403,9 @@ final class Level {
                 if (!window.probeExhausted()) {
                     messages.add(new Message(Severity.FATAL,
                             "Template '" + template.name() + "' consumed the entire buffer ("
-                            + match.advance() + " bytes) with input still unread: the record is "
+                            + match.advance() + " bytes) with " + (placed
+                                    ? "input"
+                                    : "the stream handed to it") + " still unread: the record is "
                             + "larger than source buffer_size (currently " + window.capacity()
                             + "). Increase buffer_size."));
                     throw new AbortRun();
@@ -405,14 +413,15 @@ final class Level {
             }
 
             if (candidate.consume()) {
-                processEater(candidate, match, out, window.consumed(), ignoreErrors, 0);
+                processEater(candidate, match, out, placed ? window.consumed() : Instrument.UNLOCATABLE,
+                        ignoreErrors, depth);
                 window.consume(match.advance());
                 continue;
             }
 
             counts[winner]++;
             processMatch(candidate, match, counts[winner], window.bytes(), start,
-                    window.consumed(), out, ignoreErrors, 0, true);
+                    placed ? window.consumed() : Instrument.UNLOCATABLE, out, ignoreErrors, depth, true);
             window.consume(match.advance());
         }
 
@@ -1311,7 +1320,8 @@ final class Level {
                 if (!(groups[group.group()] instanceof final TypedValue.Integer integer)) {
                     return -1;
                 }
-                count = integer.value();
+                // A length that counts its own header has it taken away; below none, it fails
+                count = integer.value() - group.minus();
             }
             case final CompiledMatch.CompiledLength.Var var -> {
                 final TypedValue value = vars.get(var.name());
@@ -1319,7 +1329,7 @@ final class Level {
                 if (read == null) {
                     return -1;
                 }
-                count = read;
+                count = read - var.minus();
             }
         }
         return count < 0 || count > Integer.MAX_VALUE ? -1 : (int) count;

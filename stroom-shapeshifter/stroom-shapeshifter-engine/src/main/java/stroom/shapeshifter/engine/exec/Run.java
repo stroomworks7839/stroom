@@ -33,6 +33,7 @@ import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.engine.text.Transcode;
 import stroom.shapeshifter.engine.value.ByteSource;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.io.InputStream;
@@ -173,11 +174,13 @@ public final class Run {
                 : input;
     }
 
-    /** Run to the end, an abort included, and return everything the engine had to say. */
+    /// Run to the end, an abort included, and return everything the engine had to say. The input is
+    /// a stream over a source read once, in order (design 50 0c): the root reads it so, and phase
+    /// 2 hands it to a configuration as a stream.
     private List<Message> run(final InputStream input, final boolean wholeBuffer) {
         try {
             functions.bind();
-            document(input, wholeBuffer);
+            document(TypedValue.Stream.over(StreamSource.forward(input)), wholeBuffer);
         } catch (final AbortRun ignored) {
             // The fatal message is the last thing the run has to say.
         } catch (final UncheckedIOException e) {
@@ -200,7 +203,7 @@ public final class Run {
 
     /** The document template: its prologue, the loop over the input where its apply-templates was,
      * its tail. */
-    private void document(final InputStream input, final boolean wholeBuffer) {
+    private void document(final TypedValue.Stream input, final boolean wholeBuffer) {
         // Which template is the document, where its apply-templates sits, what the loop
         // dispatches to and under which dispatch: all settled when the project compiled, because
         // none of it depends on the input. It was re-derived per run, which is per stream in a
@@ -266,8 +269,9 @@ public final class Run {
     private void dispatchInput(final CompiledTemplate[] roots,
                                final Dispatch rootDispatch,
                                final boolean rootIgnoreErrors,
-                               final InputStream input,
+                               final TypedValue.Stream stream,
                                final boolean wholeBuffer) {
+        final InputStream input = stream.open();
         // A level of readers reads the input whole, whatever the run asked for: streaming a
         // native format through the window is design 42's phase 5. A mode is all native or none
         // of it, a named template aside, which may sit in any mode and be listed first, so any
@@ -323,7 +327,7 @@ public final class Run {
             if (window.mark() != null) {
                 applyMark(window.mark());
             }
-            level.stream(roots, window, out, rootIgnoreErrors, rootDispatch, encoding);
+            level.stream(roots, window, out, rootIgnoreErrors, rootDispatch, encoding, 0, true);
         }
     }
 

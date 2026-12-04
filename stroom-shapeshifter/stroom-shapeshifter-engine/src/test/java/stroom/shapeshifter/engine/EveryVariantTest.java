@@ -193,7 +193,10 @@ class EveryVariantTest {
                                 new PatternNode.Labelled(new PatternNode.Take(2), "len", BinaryCast.UINT16LE)),
                         new MatchExpression.MatchPart.Take(new MatchExpression.Length.Label("len"), "body"),
                         new MatchExpression.MatchPart.Take(new MatchExpression.Length.Literal(4), null),
+                        // A length that counts its own header (design 50 S16)
+                        new MatchExpression.MatchPart.Take(new MatchExpression.Length.Label("len", 2), null),
                         new MatchExpression.MatchPart.Seek(new MatchExpression.Length.Var("skip"), false),
+                        new MatchExpression.MatchPart.Seek(new MatchExpression.Length.Var("skip", 1), false),
                         new MatchExpression.MatchPart.Seek(new MatchExpression.Length.Literal(8), true),
                         new MatchExpression.MatchPart.Read(BinaryCast.ZIGZAG, "count"),
                         new MatchExpression.MatchPart.Read(BinaryCast.UINT8, null))))) {

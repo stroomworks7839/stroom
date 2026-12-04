@@ -19,6 +19,7 @@ package stroom.shapeshifter.client.component;
 import stroom.alert.client.event.AlertEvent;
 import stroom.shapeshifter.client.model.PartLabels;
 import stroom.shapeshifter.client.model.ProjectText;
+import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression.Length;
@@ -168,10 +169,10 @@ public class PartEditController extends Controller {
             view.setLength(String.valueOf(literal.count()));
         } else if (length instanceof Length.Label label) {
             view.setLengthKind(LengthKind.LABEL);
-            view.setLength(label.label());
+            view.setLength(Templates.lengthText(label.label(), label.minus()));
         } else if (length instanceof Length.Var var) {
             view.setLengthKind(LengthKind.VAR);
-            view.setLength(var.name());
+            view.setLength(Templates.lengthText(var.name(), var.minus()));
         }
     }
 
@@ -208,9 +209,9 @@ public class PartEditController extends Controller {
         }
         switch (view.getLengthKind()) {
             case LABEL:
-                return new Length.Label(text);
+                return Templates.namedLength(text, true);
             case VAR:
-                return new Length.Var(text);
+                return Templates.namedLength(text, false);
             default:
                 try {
                     return new Length.Literal(Integer.parseInt(text));

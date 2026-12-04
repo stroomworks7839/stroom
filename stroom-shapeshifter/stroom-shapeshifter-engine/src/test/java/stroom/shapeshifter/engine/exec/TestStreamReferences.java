@@ -135,8 +135,8 @@ class TestStreamReferences {
         // S3, refused when the configuration compiles, each naming the template and the name
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}}]"))
                 .isEqualTo("Template 'line' reads 'payload', which is declared as a stream, where text is wanted: "
-                           + "a stream is captured into another stream, measured with size, cut with slice, or "
-                           + "read with bytes and a limit (design 50 S3).");
+                           + "a stream is captured into another stream, handed to a byte mode by apply-templates, "
+                           + "measured with size, cut with slice, or read with bytes and a limit (design 50 S3).");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"slice\": {\"of\": \"payload\", \"from\": 1}}]}}]"))
                 .startsWith("Template 'line' slices a stream where text is wanted");
         assertThat(refusal(PAYLOAD, "[{\"append\": {\"name\": \"seen\", \"select\": {\"parts\": "

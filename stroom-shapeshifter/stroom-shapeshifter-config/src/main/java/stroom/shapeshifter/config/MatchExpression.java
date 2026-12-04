@@ -114,14 +114,47 @@ public sealed interface MatchExpression {
 
         }
 
-        /** A label matched by an earlier part, read as an integer. */
-        record Label(String label) implements Length {
+        /// A label matched by an earlier part, read as an integer, less `minus`: a length that
+        /// counts its own header, as a JPEG segment's counts its two bytes (design 50 S16).
+        ///
+        /// @param label the label
+        /// @param minus what to take from it, none fewer than 0
+        record Label(String label, int minus) implements Length {
 
+            /// @throws ConfigException where `minus` is negative
+            public Label {
+                if (minus < 0) {
+                    throw new ConfigException("A length's minus is the bytes it takes away, not " + minus);
+                }
+            }
+
+            /// A label read as it is.
+            ///
+            /// @param label the label
+            public Label(final String label) {
+                this(label, 0);
+            }
         }
 
-        /** A variable, read as an integer. */
-        record Var(String name) implements Length {
+        /// A variable, read as an integer, less `minus` (design 50 S16).
+        ///
+        /// @param name  the variable
+        /// @param minus what to take from it, none fewer than 0
+        record Var(String name, int minus) implements Length {
 
+            /// @throws ConfigException where `minus` is negative
+            public Var {
+                if (minus < 0) {
+                    throw new ConfigException("A length's minus is the bytes it takes away, not " + minus);
+                }
+            }
+
+            /// A variable read as it is.
+            ///
+            /// @param name the variable
+            public Var(final String name) {
+                this(name, 0);
+            }
         }
     }
 

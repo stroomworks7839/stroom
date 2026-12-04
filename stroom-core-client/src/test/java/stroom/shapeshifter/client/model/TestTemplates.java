@@ -16,9 +16,11 @@
 
 package stroom.shapeshifter.client.model;
 
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Declaration.Type;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.MatchExpression.Length;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
@@ -33,6 +35,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TestTemplates {
 
@@ -302,5 +305,24 @@ class TestTemplates {
     private static Template limited(final MatchLimits limits) {
         return new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
                 new MatchExpression.Regex("a", null, 0), limits, null, List.of(), null, false);
+    }
+
+    @Test
+    void aLengthThatCountsItsOwnHeaderIsSpeltWithWhatItTakesAway() {
+        // Design 50 S16: a JPEG segment's length counts its own two bytes, and the part form
+        // keeps what a length takes away, as finding 2 of 0b's review found it must
+        assertThat(Templates.describe(new Length.Label("len", 2))).isEqualTo("$len - 2");
+        assertThat(Templates.describe(new Length.Var("size"))).isEqualTo("$size");
+        assertThat(Templates.namedLength(Templates.lengthText("len", 2), true)).isEqualTo(new Length.Label("len", 2));
+        assertThat(Templates.namedLength("size", false)).isEqualTo(new Length.Var("size", 0));
+        // A name may hold a minus sign and digits: only " - N", as the form spells it, is taken away.
+        // 0c's review: `field-1` was read back as `field` less 1, and saved so
+        assertThat(Templates.namedLength(Templates.lengthText("field-1", 0), true))
+                .isEqualTo(new Length.Label("field-1", 0));
+        assertThat(Templates.namedLength("my-len", true)).isEqualTo(new Length.Label("my-len", 0));
+        assertThat(Templates.namedLength(Templates.lengthText("seg-2", 4), true))
+                .isEqualTo(new Length.Label("seg-2", 4));
+        assertThatThrownBy(() -> Templates.namedLength(" - 2", true)).isInstanceOf(ConfigException.class)
+                .hasMessage("A length needs a count, a label or a variable");
     }
 }

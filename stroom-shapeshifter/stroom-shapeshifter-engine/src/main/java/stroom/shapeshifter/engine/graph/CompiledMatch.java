@@ -132,12 +132,19 @@ public sealed interface CompiledMatch {
 
         }
 
-        /** A sequence group matched by an earlier part, read as an integer. */
-        record Group(int group) implements CompiledLength {
+        /// A sequence group matched by an earlier part, read as an integer, less `minus` (design 50 S16).
+        ///
+        /// @param group the group
+        /// @param minus what to take from it
+        record Group(int group, int minus) implements CompiledLength {
 
         }
 
-        record Var(VarName name) implements CompiledLength {
+        /// A variable read as an integer, less `minus` (design 50 S16).
+        ///
+        /// @param name  the variable
+        /// @param minus what to take from it
+        record Var(VarName name, int minus) implements CompiledLength {
 
         }
     }

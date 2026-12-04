@@ -208,15 +208,20 @@ final class PatternJson {
         if (node.isNumber()) {
             return new Length.Literal(node.asInt());
         }
-        if (node.isObject() && node.size() == 1) {
-            if (node.has("label")) {
-                return new Length.Label(JsonFields.text(node, "label", what));
-            }
-            if (node.has("var")) {
-                return new Length.Var(JsonFields.text(node, "var", what));
+        if (node.isObject()) {
+            // A length that counts its own header takes it away (design 50 S16)
+            final int minus = node.has("minus") ? JsonFields.integer(node, "minus", what, 0) : 0;
+            if (node.size() == (node.has("minus") ? 2 : 1)) {
+                if (node.has("label")) {
+                    return new Length.Label(JsonFields.text(node, "label", what), minus);
+                }
+                if (node.has("var")) {
+                    return new Length.Var(JsonFields.text(node, "var", what), minus);
+                }
             }
         }
-        throw new ConfigException("A " + what + " length is a number, {\"label\": name} or {\"var\": name}");
+        throw new ConfigException("A " + what + " length is a number, {\"label\": name} or {\"var\": name}, "
+                                  + "either with a \"minus\"");
     }
 
     private static BinaryCast readCast(final String label) {
@@ -264,12 +269,20 @@ final class PatternJson {
         if (length instanceof Length.Literal literal) {
             return JsonNumber.of(literal.count());
         } else if (length instanceof Length.Label label) {
-            return new JsonObject().put("label", label.label());
+            return minus(new JsonObject().put("label", label.label()), label.minus());
         } else if (length instanceof Length.Var var) {
-            return new JsonObject().put("var", var.name());
+            return minus(new JsonObject().put("var", var.name()), var.minus());
         } else {
             throw new IllegalStateException("Unknown variant: " + length);
         }
 
+    }
+
+    // A minus of none is not written, so a length read as it is reads back as it was written
+    private static JsonObject minus(final JsonObject length, final int minus) {
+        if (minus != 0) {
+            length.put("minus", minus);
+        }
+        return length;
     }
 }

@@ -308,7 +308,7 @@ reason to allow.
 |---|---|---|---|
 | 0a | **The value.** `TypedValue.Stream` in the sealed set: a `StreamSource` (memory over an array; forward over an `InputStream`; each saying its access and, where it knows, its length), a start and a length. Slicing, its length, a forward reader from its start. Every switch over values says what a stream is to it: asked for text, bytes or a number it refuses, as a list or a map does, the compile having refused the use first (0b, S3). **Built 2026-12-04** (below) | `TypedValue`, the ten classes that switch over it | engine tests; javap of `Body`, `Level` and `CompiledRefs` against the base, no hot method across an inlining limit |
 | 0b | **The declared type.** `stream` beside scalar, list, map and set: read and written, `EveryVariantTest`; a capture into one makes a stream over the bytes captured; `ReferenceCheck` refuses at compile time what S3 refuses, naming the use; the accessors of Q-S11. The editor's declaration form offers the type (Q-S13). **Built 2026-12-04** (below) | config (GWT compiles it), engine compile, client | config and engine `check`, client tests, the declarations stories |
-| 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). A length adjusted for its own header, `{"label": "len", "minus": 2}` (S16). | `Body`'s apply, `Level.stream`, `Run.dispatchInput`; the match model's `Length`, `MatchCompiler`, `Level`'s lengths | engine tests; a memory test handing a stream larger than the heap to a byte mode; §13's E1, E3, E4, E5 and E7 (S17) |
+| 0c | **A stream handed to bytes.** `apply-templates` over a stream into a byte mode runs the byte loop through a window over it (design 23's contract): memory is the window, however long the stream. The root loop reads its input as a stream source (above). A length adjusted for its own header, `{"label": "len", "minus": 2}` (S16). **Built 2026-12-04** (below) | `Body`'s apply, `Level.stream`, `Run.dispatchInput`; the match model's `Length`, `MatchCompiler`, `Level`'s lengths | engine tests; a memory test handing a stream larger than the heap to a byte mode; §13's E1, E3, E4, E5 and E7 (S17) |
 | 0d | **The gate.** The full suite at the base and the head, interleaved where it reads a difference (design/benchmarks' rule); the byte rows within their 99.9% intervals. A row outside is the step that cost it, found before going on. | design/benchmarks | the full suite |
 
 **0a as built, 2026-12-04.** `StreamSource` is the engine's, in its value package, with its two
@@ -398,6 +398,55 @@ tests that failed before them.
 The eighth, an indexed stream read said to crash the run, was already refused at compile time,
 since an index is a list's; a test now pins it.
 
+**0c as built, 2026-12-04.** `apply-templates` hands a stream to a byte mode. `Body.apply` tests
+for one after bytes, so the usual content pays nothing for it, and goes one of two ways:
+- **A stream over bytes held**, every stream a configuration can make in phase 0, is dispatched
+  where its bytes lie, as a value's are: its groups are slices of them, nothing is copied, and the
+  level is the one bytes get.
+- **Any other stream** is read through a window of the source's buffer size (`InputWindow.handed`,
+  which reads no byte-order mark, the payload's front being its format's to say), by
+  `Level.stream`, which now takes the level's depth and whether its offsets are the input's. Memory
+  is the window however long the stream: a test hands a byte mode a gibibyte in records of 64 KiB
+  through a window of 128 KiB, in a second, the source never asked for more than the window holds. `classify` and `any` read their content
+  whole, so a stream not held is refused them by name; the source's failures are the stream's
+  refusal, not the input's.
+
+The compile lets a stream, a bare name or a slice, be an apply's select into a byte mode. Into a
+mode of records or a format it is refused, naming the mode and phase 2. The root reads its input
+through a forward `StreamSource`, which phase 2 hands to a configuration.
+
+**S16** is a length's `minus`, on a label or a variable, none fewer than 0, written only where it
+is not 0; `Level.length` takes it away, and a length below none fails the match as a negative one
+did. The editor's part form spells it `len - 2` and reads it back, a name holding a minus sign of
+its own staying a name.
+
+**§13's scenarios**, E1, E3, E4, E5 and E7 (`TestFormatsReadFromTheEnd`), run over the file
+captured whole into a stream. Their inputs are built in the test, byte by byte as each format
+spells them, where §13.2 said a generator would make them once and check them in: the builder is
+the generator, and is as fixed as a file would be, with no binary in the tree to keep in step with
+it. Two findings:
+- **A chain of offsets that loops ends silently.** `apply-templates` stops at its depth limit, 64
+  by default, without a word, though the model's own javadoc calls passing it "an error". E7a
+  pins what happens, 30 turns of the loop, and §13.2's "`maxDepth`'s FATAL" is not what the
+  engine does. Reaching it is to be an ERROR, a step of its own after 0c (§13.5, S19).
+- **G2 is answered for scalars and streams.** A template a dispatch reaches reads and captures
+  into names its caller declared, since a declaration's scope is its template's execution and the
+  dispatch runs inside it: E1's trailer reads the caller's `file` and `at`, and E5's end record
+  captures the directory's place into the caller's names. E2's map is phase 2's.
+
+**0c's review fixes, 2026-12-04.** Seven, each a bug with a test that failed before it.
+- The part form read a name ending in a minus and digits, `field-1`, as `field` less 1, and
+  saved it so: only ` - N`, spaced as the form writes it, is taken away now.
+- A stream that reached a mode of records or a format at run time, as a function's value bound to
+  a scalar can, threw out of the run; it is the stream refusal now, naming the mode and phase 2.
+- A source failing as it opens, or ending short of the length its stream knows, is the stream's
+  refusal; the first had been said as the input failing, the second read as if it were all.
+- A record larger than the window of a handed stream says it is the stream's, not the input's.
+- The window's test reads a fixed gibibyte, and checks the source is never asked for more than a
+  window holds, so its cost no longer follows the heap the build gives it; that, not the heap's
+  size, is what shows memory is the window.
+- `CompiledLength`'s javadoc is `///`, its components named.
+
 **Rulings, 2026-12-04**: each as proposed.
 
 | # | Question | Ruling |
@@ -464,8 +513,8 @@ seekable from phase 5, and that is where reading only the end of a large file st
 
 ### 13.2 The scenarios
 
-The inputs are made once by a generator in the test tree and checked in as fixtures. After that,
-inputs and goldens are fixed, as the corpus's are.
+The inputs are built byte by byte in the test, as each format spells them (0c as built), and are
+as fixed as the corpus's.
 
 | # | Scenario | What the file holds | What the configuration does | Proves |
 |---|---|---|---|---|
@@ -473,9 +522,9 @@ inputs and goldens are fixed, as the corpus's are.
 | E2 | **A data dictionary at the end** | fixed-width records at the start, whose field names and widths are only in the trailing dictionary | reads the dictionary first into a declared map, then dispatches the records, each field named and sized from the map | a result read at the end steering the decoding of the start (§13.3, G2) |
 | E3 | **JPEG EXIF, little-endian** | SOI, an APP0, an APP1 holding `Exif\0\0` and a TIFF header `II`, IFD0 with Make, Model and an EXIF IFD pointer (tag 0x8769), and that IFD's DateTimeOriginal | walks the segments by their `uint16be` lengths to APP1, slices the TIFF header out, reads IFD0's offset, then reads its 12-byte entries; a value longer than 4 bytes is fetched by its offset; follows 0x8769 to the EXIF IFD | offsets relative to a header, chained IFDs, values out of line |
 | E4 | **JPEG EXIF, big-endian** | E3's content with `MM` | the same, the byte order chosen by a guard on the header's first two bytes, one mode per order | one configuration for both byte orders |
-| E5 | **A ZIP's central directory** | three stored entries, then the central directory, then the end-of-central-directory record with a 20-byte comment | slices the last 65,557 bytes at most, finds the `PK\5\6` signature in them, the last one winning, then reads the directory's offset and count, then each entry and the local header it points to | searching backwards: the end record's place depends on the comment's length |
+| E5 | **A ZIP's central directory** | three stored entries, then the central directory, then the end-of-central-directory record with a 20-byte comment | slices the last 65,557 bytes at most, finds the `PK\5\6` signature in them, the last one winning, then reads the directory's offset and size, then each entry and the local header it points to | searching backwards: the end record's place depends on the comment's length |
 | E6 | **Parquet's footer, by configuration** | a fixture from design 42's corpus | reads `PAR1` and the footer's length at size − 8, then slices the footer | the configuration's arithmetic agrees with the native reader's, on a real file |
-| E7 | **Hostile offsets** | E3 with its next-IFD offset pointing at itself; E1 with an offset past the end; E5 with an entry count larger than the directory | runs E3 to E5's configurations | the loop ends with `maxDepth`'s FATAL, not a stack overflow; a slice past the end ends with the stream refusal naming it (0b); nothing is read past a stream's end |
+| E7 | **Hostile offsets** | E3 with its next-IFD offset pointing at itself; E3 with a value's offset past the end; E5 with a directory larger than the file | runs E3 and E5's configurations | the loop ends at the depth limit, not in a stack overflow (silently, as built: §13.5); a slice past the end ends the run with the stream refusal naming it (0b); nothing is read past a stream's end |
 | E8 | **Only the end is read** | E1's layout, 1 GiB, generated by a test `StreamSource` that holds nothing and counts the bytes asked of it | runs E1's configuration over it as the input | bytes read are the header, the trailer and the dictionary, under 64 KiB; heap stays flat |
 | E9 | **The end of a forward input** | E1 over a forward source | runs E1's configuration | S4: spilled, with its INFO; past the spill bound, the error naming it |
 
@@ -518,6 +567,18 @@ and a scalar capture keeps the last.
 | S16 | How does a configuration say a length that counts its own header (G1)? | **An adjustment on the length**, `{"label": "len", "minus": 2}`, a literal judged at compile time; a length adjusted below zero fails the match, as a negative one does now. It lands in 0c, so E3 and E4 walk a JPEG's segments as the format spells them. General arithmetic in a length was declined, because it would turn the match vocabulary into an expression language. |
 | S17 | When are the scenarios written? | **Each with its phase** (§13.4): E1, E3, E4, E5 and E7 in 0c's tests, E2, E6 and E9 in phase 2, E8 and `trailer_seek` in phase 5, each part of that phase's gate. |
 | S18 | Does `slice` take a negative `from`, counting from the end (G3)? | **No**: `size`, `subtract`, then `slice`. A read says plainly where it reads (S10's spirit), and a negative offset out of bad data is refused rather than silently reading the end. |
+
+### 13.5 A chain that reaches the depth limit — proposed and ruled 2026-12-04
+
+`apply-templates` returns without a word at its `max_depth`, 64 by default (`Body.apply`), though
+`ApplyDirective`'s javadoc says passing it "is an error". For a format read by its offsets, a chain
+that loops is hostile or corrupt input, and a run that stops following it silently writes output
+that looks whole. *Proposed:* reaching the limit is an ERROR naming the template and the depth,
+once per dispatch that reaches it, under the directive's `ignore_errors` gate as an unmatched
+record's is; the corpus is run first to show whether any fixture reaches it.
+
+**Ruling S19, 2026-12-04**: as proposed, as **a step of its own after 0c**, so 0c stays as it was
+reviewed. E7a's assertion becomes the ERROR when it lands.
 
 ## 10. Possible future work
 

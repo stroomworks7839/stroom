@@ -58,8 +58,10 @@ final class ReferenceCheck {
     /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
     /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
     /// judged once every declaration is known.
+    /// A stream handed to a reader's mode (`handedTo`, its name) is refused, as a reader is handed
+    /// one in phase 2.
     private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
-                        String streamTarget) {
+                        String streamTarget, String handedTo) {
 
     }
 
@@ -131,14 +133,21 @@ final class ReferenceCheck {
     private final List<TypedUse> typedUses = new ArrayList<>();
 
     /// What a stream may be used for, said where a use is refused (design 50 S3, S11).
-    private static final String STREAM_USES = ": a stream is captured into another stream, measured with size, cut"
-                                              + " with slice, or read with bytes and a limit (design 50 S3).";
+    private static final String STREAM_USES = ": a stream is captured into another stream, handed to a byte mode"
+                                              + " by apply-templates, measured with size, cut with slice, or read with"
+                                              + " bytes and a limit (design 50 S3).";
 
     /** Whether the reference being read must produce text — a collection there is refused. */
     private boolean asText = true;
 
     /// Whether the reference being read is a stream accessor's stream, which a stream may be.
     private boolean streamOk;
+
+    /// The mode of records or a format an apply's select is handed to, where a stream may not go yet.
+    private String handedTo;
+
+    /// Each mode that is not bytes, with what its templates read (`BodyCompiler.modeKinds`).
+    private final Map<String, String> modeKinds;
 
     /// The capture whose select is being read, where a stream may be what it captures.
     private String streamTarget;
@@ -156,6 +165,7 @@ final class ReferenceCheck {
 
     ReferenceCheck(final Project project, final List<Message> warnings) {
         this.project = project;
+        this.modeKinds = BodyCompiler.modeKinds(project);
         this.warnings = warnings;
     }
 
@@ -286,7 +296,14 @@ final class ReferenceCheck {
             }
             case OutputNode.ApplyTemplates value -> {
                 inApplySelect = true;
+                // A byte mode is handed a stream and reads it through a window (design 50 0c); a
+                // reader's mode is handed one in phase 2, and is refused it until then
+                final String mode = value.directive().mode();
+                streamOk = !modeKinds.containsKey(mode);
+                handedTo = streamOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
                 read(value.directive().select());
+                streamOk = false;
+                handedTo = null;
                 inApplySelect = false;
                 for (final OutputNode.Param param : value.directive().withParam()) {
                     writable.add(param.name());
@@ -630,12 +647,14 @@ final class ReferenceCheck {
         if (ref == null) {
             return;
         }
-        reads.add(new Read(templateName, ref, asText, streamOk, streamTarget));
+        reads.add(new Read(templateName, ref, asText, streamOk, streamTarget, handedTo));
         // An accessor's collection and arguments are references of their own: the collection
         // read as one, the arguments as values.
         final boolean wasStreamOk = streamOk;
         final String wasTarget = streamTarget;
+        final String wasHandedTo = handedTo;
         streamTarget = null;
+        handedTo = null;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Accessor accessor) {
                 streamOnly(accessor);
@@ -658,6 +677,7 @@ final class ReferenceCheck {
         }
         streamOk = wasStreamOk;
         streamTarget = wasTarget;
+        handedTo = wasHandedTo;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Capture capture
                 && (capture.varId() == null || ownCaptures.contains(capture.varId()))) {
@@ -846,7 +866,7 @@ final class ReferenceCheck {
                 && !streamWanted(read)) {
                 // A slice is a stream, which goes only where one is wanted (design 50 S3)
                 throw new ConfigException("Template '" + read.templateName() + "' slices a stream "
-                        + (read.asText() ? "where text is wanted" : "as a value") + STREAM_USES);
+                        + where(read) + STREAM_USES);
             }
             if (part instanceof RefExpression.RefPart.Capture capture) {
                 if (capture.varId() != null) {
@@ -860,7 +880,7 @@ final class ReferenceCheck {
                         // A stream is never text, nor a value a list, a map or a call holds (S3)
                         throw new ConfigException("Template '" + read.templateName() + "' reads '"
                                 + capture.varId() + "', which is declared as a stream, "
-                                + (read.asText() ? "where text is wanted" : "as a value") + STREAM_USES);
+                                + where(read) + STREAM_USES);
                     }
                     final boolean collection = declaration != null && declaration.type() != Declaration.Type.SCALAR
                                                && declaration.type() != Declaration.Type.STREAM && !implicit;
@@ -883,6 +903,15 @@ final class ReferenceCheck {
                 }
             }
         }
+    }
+
+    /// Where a stream was read that it may not go, as a refusal says it.
+    private static String where(final Read read) {
+        if (read.handedTo() != null) {
+            return "to hand to " + read.handedTo() + ", which reads records or a format and is handed a"
+                   + " stream from design 50's phase 2";
+        }
+        return read.asText() ? "where text is wanted" : "as a value";
     }
 
     /// Whether a read may produce a stream: an accessor's stream, or the whole select of a

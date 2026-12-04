@@ -359,9 +359,10 @@ final class MatchCompiler {
                     throw new ConfigException("Template '" + template.name() + "' takes a length from label '"
                                               + label.label() + "', which no earlier part of its match binds");
                 }
-                yield new CompiledMatch.CompiledLength.Group(group);
+                yield new CompiledMatch.CompiledLength.Group(group, label.minus());
             }
-            case final MatchExpression.Length.Var var -> new CompiledMatch.CompiledLength.Var(names.intern(var.name()));
+            case final MatchExpression.Length.Var var ->
+                new CompiledMatch.CompiledLength.Var(names.intern(var.name()), var.minus());
         };
     }
 

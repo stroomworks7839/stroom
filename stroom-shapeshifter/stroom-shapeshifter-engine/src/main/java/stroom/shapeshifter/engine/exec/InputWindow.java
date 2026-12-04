@@ -55,7 +55,7 @@ final class InputWindow {
     private long consumedTotal;
     private final Encoding.ByteOrderMark mark;
 
-    private InputWindow(final InputStream input, final int capacity) {
+    private InputWindow(final InputStream input, final int capacity, final boolean readsMark) {
         // One byte of pushback: "the window is full" and "the stream is exhausted" can
         // coincide, and a refusal must not fire on the first when only the second is true.
         this.source = new PushbackInputStream(input, 1);
@@ -63,7 +63,7 @@ final class InputWindow {
         this.groups = new ByteSource.Copying(window);
         this.filled = fillAndBlankTail(source, window, 0);
         this.eof = filled < capacity;
-        this.mark = byteOrderMark(window, filled);
+        this.mark = readsMark ? byteOrderMark(window, filled) : null;
         if (mark != null) {
             start = Math.min(mark.length(), filled);
             consumedTotal = start;
@@ -72,7 +72,17 @@ final class InputWindow {
 
     /** Open a window of the given capacity over the input, filled once, its mark read. */
     static InputWindow open(final InputStream input, final int capacity) {
-        return new InputWindow(input, capacity);
+        return new InputWindow(input, capacity, true);
+    }
+
+    /// Open a window over a stream a template handed on (design 50 0c), filled once: its bytes are
+    /// a payload's, and what looks like a byte-order mark at its front is its format's to say.
+    ///
+    /// @param input    the stream's reader
+    /// @param capacity the window's capacity, which a record must fit
+    /// @return the window
+    static InputWindow handed(final InputStream input, final int capacity) {
+        return new InputWindow(input, capacity, false);
     }
 
     /** The window's capacity: the configuration's buffer size, which a record must fit. */
