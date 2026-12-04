@@ -249,7 +249,7 @@ Ruled (S9):
 | Phase | What | Gate |
 |---|---|---|
 | 0 | **The stream.** `TypedValue.Stream`, the `stream` declared type, a source with its access, slicing, length and position, an explicit bounded read; the input as a stream at the root; a byte value as a stream over memory. Nothing reads one yet but the byte loop, which reads the input as it does now. | engine tests; the full suite against the base, the byte rows within their intervals |
-| 1 | **The plug-in.** `RecordFormat`, its registry, the Guice multibinding; JSON, XML and Parquet as formats opening streams, each a module and package of its own and the seam held by a test (S9), Parquet spilling a forward source (S4). The native arms still compile, through the new formats. | the corpus; each reader's tests against a stream |
+| 1 | **The plug-in.** `RecordFormat`, its registry, the Guice multibinding; JSON, XML and Parquet as formats opening streams, each a module and package of its own and the seam held by a test (S9), Parquet spilling a forward source (S4). The native arms still compile, through the new formats. §14 holds its steps. | the corpus; each reader's tests against a stream |
 | 2 | **The read on the dispatch.** The model's `read`, record modes choosing as S5 rules, the union of fields told to the reader; the native arms and the one-format rule gone; the fixtures rewritten. | the corpus byte for byte; `json_native`, `xml_native` and the parse rows against design 42's readings |
 | 3 | **Streaming.** JSON and XML read forward from a stream in bounded memory; the 256 MiB limit gone; the parse rows at 1M records, which design 42 3e could not run. | a memory test over an input larger than the heap; the 1M rows |
 | 4 | **The editor.** The read on the `apply-templates` card, its form the plug-in's options; the reader kinds out of the picker and the line; the trial of a read. | client tests; stories under the leak check |
@@ -591,6 +591,37 @@ that reaches it" is that literally, so a tree that reaches the limit along many 
 for each; a run's messages are bounded already by what it can reach. Its review moved the test
 after the select: tested first, it called a chain that ended exactly at the limit, with nothing
 left to hand on, one that had left something unread.
+
+## 14. Phase 1, in steps — proposed and ruled 2026-12-04
+
+The plug-in, and the native arms compiling through it. One commit a step. Nothing a configuration
+says changes: the `json`, `xml` and `parquet` arms stay in the model until phase 2, each compiling
+to the registered format of its name, so the corpus holds byte for byte throughout.
+
+**What a reader is handed, in this phase.** `RecordReader.open` takes a `TypedValue.Stream`, so the
+contract is phase 3's from the start. What a reader does with it is not yet: the level still holds
+the region it reads (a capture, a value, or the root's input up to `Run.NATIVE_WHOLE_LIMIT`), and
+hands a stream over memory onto it. A reader that reads whole asks the seam for the stream's bytes
+held (P1), which for a stream over memory is the array it is over, not a copy, so the readers'
+rows pay nothing for the new contract. Parquet, which seeks, holds the stream whole too until 1d,
+where a stream that cannot seek is spilled to a file for it and it reads that file as it seeks.
+Records' offsets, `start` and `end`, are from the stream's start.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 1a | **The seam.** An engine package, `engine.format`, holding `RecordFormat` (a name, its access, whether it takes a route, its options, a check, and a reader for a template), `FormatOption` (a name, a type, help), `RecordReader` (one template's reader, made once at compile, opening a stream), `Records`, and `FormatRegistry` keyed by name, built from formats rather than factories. A format checks the options it is given at compile time, and none takes one yet; the route checks stay on the model's arms, where the editor shows them as the route is typed, until phase 2 takes the arms away and they move into their formats. `MatchCompiler` finds a native arm's format by its name. JSON, XML and Parquet become `RecordFormat`s opening streams, where they are today. **Built 2026-12-04**: a reader that reads whole opens through `WholeStream`, which hands a stream over memory on as the region of the array it is over and reads any other up to 256 MiB, a stream it cannot read being one record that cannot be read (`Records.unreadable`); records are placed from the stream's start, and the level adds the region's. Registering two formats of one name is refused where it replaced. | engine `match` and `compile`, `Level.records`; the three formats' entry classes and readers | engine and formats `check`; the corpus; each reader's tests against a stream over memory, a slice of one included |
+| 1b | **A module and a package per format** (S9). `stroom-shapeshifter-format-json`, `-format-xml` and `-format-parquet`, packages `stroom.shapeshifter.format.<name>`, each public in its `RecordFormat` and its Guice module (1c) alone; the shared formats module goes. **The seam held by a test** (P2) in each. | settings.gradle, the three modules, their dependants (pipeline, engine tests, xmlbench) | each module's `check`; the seam test seen failing on an import planted outside the seam |
+| 1c | **The multibinding** (S7). Each format's module contributes it to a `Multibinder<RecordFormat>`; the pipeline's `FormatRegistry` is built from the set, injected where `ShapeshifterFormats.REGISTRY` is read now (`CompiledProjects`, the resource's validate and Run); the constant goes. Stroom's three module lists install the three formats. | pipeline; `CoreModule`, `CliModule`, `MockServiceModule` | pipeline tests; a test that a format bound by a module of its own reaches a compile |
+| 1d | **Spilling** (S4, P3). Where a format that seeks is handed a forward stream, the engine copies it to a temporary file, up to a bound, with an INFO saying how much and why, and hands the format a stream over the file; past the bound, an ERROR naming it, and the reading does not start. Nothing hands one yet, the root holding its input whole until phase 3, so it is tested directly and wired where phase 3 opens a stream on the input. | engine `format`, a file source beside memory and forward; the run's services for the directory and the bound; Stroom's temporary directory and a config property | engine tests: spilled and read, the bound met and passed, the file gone after the reading, a run ended by an error included |
+| 1e | **The gate.** The parse rows that read a format (`json_native`, `xml_native`, the Parquet rows) and `json_in_log_line`, interleaved against the base; each within its interval. | design/benchmarks | those rows |
+
+**Ruled 2026-12-04, each as proposed:**
+
+| # | Question | Ruling |
+|---|---|---|
+| P1 | Does a reader read its stream whole in phase 1? | **Yes, JSON and XML until phase 3**: they ask the seam for the stream's bytes held, the array itself for a stream over memory, so the parse rows pay nothing; streaming is phase 3's, with its memory test and the 1M rows. |
+| P2 | What may a format import? | **The seam package and a named few**: `engine.format`, and `TypedValue`, `StreamSource`, `Encoding` and the model's `Route`, nothing moved; the test scans each format's sources for imports, no new dependency. |
+| P3 | When is the spill built? | **In phase 1, wired in phase 3**: 1d builds it as S4 rules, tested directly, and phase 3 wires it where the root becomes a stream. |
 
 ## 10. Possible future work
 

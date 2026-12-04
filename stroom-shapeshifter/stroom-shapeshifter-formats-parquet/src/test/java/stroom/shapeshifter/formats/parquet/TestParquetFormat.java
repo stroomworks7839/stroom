@@ -16,44 +16,87 @@
 
 package stroom.shapeshifter.formats.parquet;
 
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.FormatRegistry;
-import stroom.shapeshifter.engine.match.RecordReader;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Parquet's registration: a parquet match finds its reader, configured from the match and the
-/// compile, and a json match is not its.
+/// Parquet as a format (design 50 §5): what it says of itself, and its reader opened on a
+/// stream, whole, a slice of one, or one not over memory.
 class TestParquetFormat {
 
     private static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"),
             "projects", "parquet_cities", "input.bin");
 
     @Test
-    void aParquetMatchFindsTheReaderItsRouteAndFieldsConfigure() throws IOException {
-        final FormatRegistry formats = ParquetFormat.register(FormatRegistry.builder()).build();
-        final MatchExpression.Native.Parquet match = new MatchExpression.Native.Parquet(Route.ROOT, List.of());
+    void itIsNamedParquetSeeksAndTakesARoute() {
+        final ParquetFormat parquet = new ParquetFormat();
 
-        // Group 0 asked for, and still never made: no bytes are a row's own
-        final RecordReader reader = formats.reader(match, List.of("city"), true);
+        assertThat(parquet.name()).isEqualTo("parquet");
+        assertThat(parquet.access()).isEqualTo(StreamSource.Access.SEEKABLE);
+        assertThat(parquet.takesRoute()).isTrue();
+        assertThat(parquet.options()).isEmpty();
+        assertThat(parquet.check(Route.ROOT, Map.of("schema", "x")))
+                .isEqualTo("The parquet format takes no option 'schema'");
+        assertThat(FormatRegistry.builder().register(parquet).build().format("parquet")).isSameAs(parquet);
+    }
+
+    @Test
+    void itsReaderReadsAStreamNeverMakingAnImage() throws IOException {
         final byte[] data = Files.readAllBytes(CITIES);
         final TypedValue[] groups = new TypedValue[2];
 
-        assertThat(reader).isInstanceOf(ParquetReader.class);
-        assertThat(formats.reader(new MatchExpression.Native.Json(Route.ROOT, List.of()), List.of(), false)).isNull();
-        try (Records records = reader.open(data, 0, data.length)) {
+        // Group 0 asked for, and still never made: no bytes are a row's own
+        try (Records records = reader().open(TypedValue.Stream.of(data, 0, data.length))) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
             assertThat(groups).containsExactly(null, TypedValue.of("London"));
+            assertThat(records.start()).isEqualTo(Records.NOWHERE);
         }
+    }
+
+    @Test
+    void aSliceOfAStreamIsAFileOfItsOwn() throws IOException {
+        // A file read from its end finds its footer at the slice's end, not the array's
+        final byte[] file = Files.readAllBytes(CITIES);
+        final byte[] data = new byte[file.length + 8];
+        Arrays.fill(data, (byte) 'x');
+        System.arraycopy(file, 0, data, 4, file.length);
+        final TypedValue.Stream slice = TypedValue.Stream.of(data, 0, data.length).slice(4, file.length);
+        final TypedValue[] groups = new TypedValue[2];
+
+        try (Records records = reader().open(slice)) {
+            assertThat(records.next(groups)).isEqualTo(Records.RECORD);
+            assertThat(groups[1]).isEqualTo(TypedValue.of("London"));
+        }
+    }
+
+    @Test
+    void aStreamNotOverMemoryIsReadWhole() throws IOException {
+        final TypedValue.Stream stream = TypedValue.Stream.over(StreamSource.forward(
+                new ByteArrayInputStream(Files.readAllBytes(CITIES))));
+        final TypedValue[] groups = new TypedValue[2];
+
+        try (Records records = reader().open(stream)) {
+            assertThat(records.next(groups)).isEqualTo(Records.RECORD);
+            assertThat(groups[1]).isEqualTo(TypedValue.of("London"));
+        }
+    }
+
+    private static RecordReader reader() {
+        return new ParquetFormat().reader(Route.ROOT, Map.of(), List.of("city"), true);
     }
 }

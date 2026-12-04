@@ -17,21 +17,25 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.fixture.FakeFormat;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,17 +45,17 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TestMatchCompiler {
 
     /// What each reader was made with, in the order the templates compiled.
-    private final List<MatchExpression.Native.Json> matches = new ArrayList<>();
+    private final List<Route> matches = new ArrayList<>();
     private final List<List<String>> fields = new ArrayList<>();
     private final List<Boolean> images = new ArrayList<>();
 
     private final FormatRegistry formats = FormatRegistry.builder()
-            .register(MatchExpression.Native.Json.class, (match, named, image) -> {
-                matches.add(match);
+            .register(new FakeFormat("json", (route, named, image) -> {
+                matches.add(route);
                 fields.add(named);
                 images.add(image);
-                return (data, from, to) -> new NoRecords();
-            })
+                return stream -> new NoRecords();
+            }))
             .build();
 
     /// One `json` template at the root, its match and the rest of its object as given.
@@ -86,7 +90,7 @@ class TestMatchCompiler {
                 + " \"captures\": [{\"name\": \"c\", \"select\": {\"label\": \"c\"}}]"));
 
         assertThat(fields).containsExactly(List.of("b", "a", "c"));
-        assertThat(matches).containsExactly(new MatchExpression.Native.Json(Route.parse("users[*]"), List.of()));
+        assertThat(matches).containsExactly(Route.parse("users[*]"));
         assertThat(compiled.rootPlan().roots()[0].match()).isInstanceOfSatisfying(CompiledMatch.Native.class,
                 match -> assertThat(match.groupNames()).containsExactly(null, "b", "a", "c"));
     }
@@ -180,26 +184,62 @@ class TestMatchCompiler {
     void aParquetTemplateGetsItsFormatsReaderToldTheFieldsItReads() {
         // Design 42 §9d, 2b: the fields are members of what the route reaches, each order's sku
         // and qty here, so the reader decodes the orders column and those members of it
-        final List<MatchExpression.Native.Parquet> parquet = new ArrayList<>();
+        final List<Route> parquet = new ArrayList<>();
         final List<List<String>> parquetFields = new ArrayList<>();
         final FormatRegistry both = FormatRegistry.builder()
-                .register(MatchExpression.Native.Json.class, (match, named, image) -> {
-                    matches.add(match);
-                    return (data, from, to) -> new NoRecords();
-                })
-                .register(MatchExpression.Native.Parquet.class, (match, named, image) -> {
-                    parquet.add(match);
+                .register(new FakeFormat("json", (route, named, image) -> {
+                    matches.add(route);
+                    return stream -> new NoRecords();
+                }))
+                .register(new FakeFormat("parquet", (route, named, image) -> {
+                    parquet.add(route);
                     parquetFields.add(named);
-                    return (data, from, to) -> new NoRecords();
-                })
+                    return stream -> new NoRecords();
+                }))
                 .build();
 
         Shapeshifter.compile(ProjectReader.read(project("{\"parquet\": {\"select\": \"orders[*]\"}}",
                 ", \"body\": [" + label("sku") + ", " + label("qty") + "]")), FunctionRegistry.EMPTY, both);
 
-        assertThat(parquet).containsExactly(new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of()));
+        assertThat(parquet).containsExactly(Route.parse("orders[*]"));
         assertThat(parquetFields).containsExactly(List.of("sku", "qty"));
         assertThat(matches).isEmpty();
+    }
+
+    @Test
+    void whatTheFormatsCheckRefusesIsRefusedAtCompileNamingTheTemplate() {
+        // Design 50 §14, 1a: a format checks what it is given; a format that takes no route here
+        final FormatRegistry routeless = FormatRegistry.builder()
+                .register(new RecordFormat() {
+                    @Override
+                    public String name() {
+                        return "json";
+                    }
+
+                    @Override
+                    public StreamSource.Access access() {
+                        return StreamSource.Access.FORWARD;
+                    }
+
+                    @Override
+                    public boolean takesRoute() {
+                        return false;
+                    }
+
+                    @Override
+                    public RecordReader reader(final Route route,
+                                               final Map<String, String> options,
+                                               final List<String> fields,
+                                               final boolean image) {
+                        throw new AssertionError("a refused template was given a reader");
+                    }
+                })
+                .build();
+
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project(
+                "{\"json\": {\"select\": \"users[*]\"}}", "")), FunctionRegistry.EMPTY, routeless))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'people': The json format takes no route, and was given users[*]");
     }
 
     @Test

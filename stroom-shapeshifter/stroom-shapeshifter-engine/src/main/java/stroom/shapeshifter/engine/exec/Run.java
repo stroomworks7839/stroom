@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
@@ -61,7 +62,7 @@ public final class Run {
     /// root reads the input whole, and this bounds that, so a feed too large to hold ends the run
     /// with a fatal error rather than taking the node's memory. A whole-buffer run's input is its
     /// caller's already, and is not bounded.
-    public static final int NATIVE_WHOLE_LIMIT = 256 * 1024 * 1024;
+    public static final int NATIVE_WHOLE_LIMIT = WholeStream.LIMIT;
 
     private final MessageLog messages;
     /// The functions bound to this run, and what they may reach (design 26).

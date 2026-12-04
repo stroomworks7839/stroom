@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.engine.format;
+
+import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.value.StreamSource;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/// A format a configuration can read records from, as a plug-in (design 50 §5, S7): registered by
+/// name, it says what it needs of a stream and what it takes, checks what it is given, and makes
+/// each template that reads it a [RecordReader].
+///
+/// The engine holds this and names no format: formats live with the libraries they wrap, each in
+/// a module of its own, and reach the engine through this package and a few value classes alone
+/// (S9, P2). A format is shared by every compile that registers it, at once, so it holds nothing a
+/// compile or a reading changes.
+public interface RecordFormat {
+
+    /// The format's name, as a configuration says it: `json`, `xml`, `parquet`.
+    ///
+    /// @return the name, unique in a registry
+    String name();
+
+    /// How the format reads a stream: [StreamSource.Access#FORWARD] where it reads in order,
+    /// buffering what it must; [StreamSource.Access#SEEKABLE] where it must seek, as Parquet does
+    /// to read its footer first.
+    ///
+    /// @return the access it needs
+    StreamSource.Access access();
+
+    /// Whether a route means anything to the format: where its records are within each value it
+    /// reads. A format whose records are its values has none.
+    ///
+    /// @return true where it takes a route
+    boolean takesRoute();
+
+    /// The options the format takes, which the editor renders as its form.
+    ///
+    /// @return the options, none by default
+    default List<FormatOption> options() {
+        return List.of();
+    }
+
+    /// Why a route or options are no good for the format, said at compile time and in the editor.
+    /// By default an option the format does not take, and a route where it takes none, are
+    /// refused; a format that checks more says so and asks this too.
+    ///
+    /// @param route   where the records are, as the template says
+    /// @param options the options the template gives, by name
+    /// @return why they are refused, in words for the person who wrote them; null where they will do
+    default String check(final Route route, final Map<String, String> options) {
+        if (!takesRoute() && !route.isRoot()) {
+            return "The " + name() + " format takes no route, and was given " + route.text();
+        }
+        final Set<String> taken = new HashSet<>();
+        for (final FormatOption option : options()) {
+            taken.add(option.name());
+        }
+        for (final String given : options.keySet()) {
+            if (!taken.contains(given)) {
+                return "The " + name() + " format takes no option '" + given + "'";
+            }
+        }
+        return null;
+    }
+
+    /// A reader for one template, made once when the template compiles and given only what
+    /// [#check] took.
+    ///
+    /// @param route   where the records are within each value read
+    /// @param options the options the template gives, by name
+    /// @param fields  the fields the template reads, in group order from 1; only these are to be
+    ///                read, and every other member skipped
+    /// @param image   whether the template reads group 0. An image that has to be made, a
+    ///                serialisation of what was read, is made only where it is; one that costs
+    ///                nothing, the record's own bytes in the stream, is given either way, since it
+    ///                is what places the record and what its body hands on (design 42 §3)
+    /// @return the reader
+    RecordReader reader(Route route, Map<String, String> options, List<String> fields, boolean image);
+}

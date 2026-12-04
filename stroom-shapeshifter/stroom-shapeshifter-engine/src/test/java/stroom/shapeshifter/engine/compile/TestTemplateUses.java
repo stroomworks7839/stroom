@@ -17,11 +17,11 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.fixture.FakeFormat;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 
 import org.junit.jupiter.api.Test;
 
@@ -75,9 +75,9 @@ class TestTemplateUses {
     // ---- native modes (design 42 §3) ----
 
     private static final FormatRegistry JSON = FormatRegistry.builder()
-            .register(MatchExpression.Native.Json.class, (match, fields, image) -> (data, from, to) -> {
+            .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {
                 throw new AssertionError("not run");
-            })
+            }))
             .build();
 
     /// The document dispatches to mode `records`, whose templates are those given; `words` is a

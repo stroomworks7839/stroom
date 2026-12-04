@@ -22,8 +22,8 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.fixture.EngineHarness;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
 import org.junit.jupiter.api.Test;

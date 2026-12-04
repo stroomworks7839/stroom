@@ -20,11 +20,11 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.compile.Compiler;
 import stroom.shapeshifter.engine.exec.Run;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 
 import java.io.ByteArrayInputStream;

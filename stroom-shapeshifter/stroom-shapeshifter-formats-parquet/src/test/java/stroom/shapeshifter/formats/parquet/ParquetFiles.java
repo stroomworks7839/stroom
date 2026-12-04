@@ -17,7 +17,7 @@
 package stroom.shapeshifter.formats.parquet;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import com.github.luben.zstd.Zstd;

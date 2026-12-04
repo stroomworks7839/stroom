@@ -14,17 +14,18 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine.match;
+package stroom.shapeshifter.engine.format;
 
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/// One region's records, as a [RecordReader] opened it, read one at a time (design 42 §3).
+/// One stream's records, as a [RecordReader] opened it, read one at a time (design 42 §3, design 50
+/// §5).
 ///
 /// Each record fills the groups it is handed: the fields the template uses at the group numbers
 /// the template was compiled with, as plain values (a scalar as the reader read it, a structured
 /// member as an engine map or list, filled all the way down), and group 0 the record's image or
 /// absent: absent where the format has none, or where the image would have to be made and the
-/// template does not read it ([FormatRegistry.ReaderFactory] says which). An image that is the
+/// template does not read it ([RecordFormat#reader] says which). An image that is the
 /// record's own bytes is always given, since it is what places the record. A field the record has
 /// not got is an absent group. The array is the level's and is reused from one record to the next,
 /// so the reader clears what it does not fill.
@@ -64,20 +65,30 @@ public interface Records extends AutoCloseable {
 
     /// Where the record last read begins, an unreadable one included.
     ///
-    /// @return its offset in the array the reader was opened on, or [#NOWHERE]. An unreadable
-    /// record answered twice at the same offset is a reader that has stopped moving, and the
-    /// level stops reading it
+    /// @return its offset from the start of the stream the reader was opened on, or [#NOWHERE]. An
+    ///         unreadable record answered twice at the same offset is a reader that has stopped
+    ///         moving, and the level stops reading it
     int start();
 
     /// Where the record last read ends.
     ///
-    /// @return its end in the array the reader was opened on, exclusive, or [#NOWHERE]
+    /// @return its end, from the start of the stream the reader was opened on, exclusive, or
+    ///         [#NOWHERE]
     int end();
 
     /// Why the last record could not be read.
     ///
     /// @return the reason, in words for the run's messages; null if it could be read
     String problem();
+
+    /// Records that are one record that cannot be read, and then no more: what a reader opens on a
+    /// stream it cannot read at all, a stream too long to hold or a source that cannot be read.
+    ///
+    /// @param problem why, in words for the run's messages
+    /// @return the records
+    static Records unreadable(final String problem) {
+        return new Unreadable(problem);
+    }
 
     /// Let go of what was held for the region. Called once, and nothing is asked after it.
     @Override

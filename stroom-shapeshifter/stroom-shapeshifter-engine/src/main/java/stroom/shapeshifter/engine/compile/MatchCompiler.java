@@ -22,10 +22,10 @@ import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.match.PatternKey;
-import stroom.shapeshifter.engine.match.RecordReader;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -214,12 +214,19 @@ final class MatchCompiler {
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
         if (template.match() instanceof final MatchExpression.Native match) {
             final List<String> fields = fields(match.fields(), names);
-            final RecordReader reader = formats.reader(match, fields, names.wholeRead());
-            if (reader == null) {
+            final RecordFormat format = formats.format(match.format());
+            if (format == null) {
                 throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
                                           + ", and no " + match.format() + " reader is registered with this compile");
             }
-            return new CompiledMatch.Native(reader, groupNames(fields));
+            // The arms take no options; phase 2's read on the dispatch brings them
+            final Map<String, String> options = Map.of();
+            final String refused = format.check(match.select(), options);
+            if (refused != null) {
+                throw new ConfigException("Template '" + template.name() + "': " + refused);
+            }
+            return new CompiledMatch.Native(format.reader(match.select(), options, fields, names.wholeRead()),
+                    groupNames(fields));
         }
         if (template.match() instanceof final MatchExpression.Record match) {
             final List<String> fields = fields(match.fields(), names);

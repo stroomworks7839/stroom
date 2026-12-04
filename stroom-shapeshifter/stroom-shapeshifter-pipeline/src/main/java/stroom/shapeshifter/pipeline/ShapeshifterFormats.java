@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.match.FormatRegistry;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.formats.json.JsonFormat;
 import stroom.shapeshifter.formats.parquet.ParquetFormat;
 import stroom.shapeshifter.formats.xml.XmlFormat;
@@ -33,8 +33,11 @@ import stroom.shapeshifter.formats.xml.XmlFormat;
 final class ShapeshifterFormats {
 
     /// JSON, Parquet and XML.
-    static final FormatRegistry REGISTRY = XmlFormat.register(ParquetFormat.register(JsonFormat.register(
-            FormatRegistry.builder()))).build();
+    static final FormatRegistry REGISTRY = FormatRegistry.builder()
+            .register(new JsonFormat())
+            .register(new ParquetFormat())
+            .register(new XmlFormat())
+            .build();
 
     private ShapeshifterFormats() {
     }

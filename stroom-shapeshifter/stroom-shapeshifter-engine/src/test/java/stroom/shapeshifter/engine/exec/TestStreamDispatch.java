@@ -17,11 +17,12 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.fixture.FakeFormat;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
@@ -30,7 +31,6 @@ import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -375,9 +375,9 @@ class TestStreamDispatch {
 
     // The formats the engine registers none of: json, whose reader no test here reaches
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
-            .register(MatchExpression.Native.Json.class, (match, fields, image) -> (data, from, to) -> {
+            .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {
                 throw new AssertionError("a stream reached the json reader");
-            })
+            }))
             .build();
 
     private static String project(final int buffer, final String body, final String templates) {

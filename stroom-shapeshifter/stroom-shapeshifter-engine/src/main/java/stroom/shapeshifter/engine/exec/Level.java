@@ -24,12 +24,12 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.graph.CompiledCapture;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.MatchResult;
-import stroom.shapeshifter.engine.match.Records;
 import stroom.shapeshifter.engine.match.Splitter;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.ByteSource;
@@ -585,7 +585,7 @@ final class Level {
                 final CompiledTemplate candidate = templates[i];
                 // Closed however the reading ends: at its last record, at max_match, or by a
                 // fatal error ending the run.
-                try (Records records = compiled.reader().open(data, from, to)) {
+                try (Records records = compiled.reader().open(TypedValue.Stream.of(data, from, to))) {
                     counts[i] = read(candidate, compiled.groupNames().length, records, data, from, out, inputBase,
                             ignoreErrors, depth);
                 }
@@ -656,7 +656,9 @@ final class Level {
             if (read == Records.END) {
                 break;
             }
-            final int start = records.start();
+            // The reader counts from the stream's start, which is the region's
+            final int at = records.start();
+            final int start = at == Records.NOWHERE ? Records.NOWHERE : from + at;
             final long inputOffset = start == Records.NOWHERE
                     ? Instrument.UNLOCATABLE
                     : locate(inputBase, start - from);

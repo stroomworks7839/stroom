@@ -20,7 +20,7 @@ dependencies {
 
     // Parquet's reader (design 42 §9d), in a module of its own so that Hadoop is never the
     // engine's or the JSON reader's (ruling 3). `api`, since the module's one public class,
-    // ParquetFormat, registers with the engine's FormatRegistry.Builder, which its callers name.
+    // ParquetFormat, implements the engine's RecordFormat, which its callers name.
     api project(':stroom-shapeshifter:stroom-shapeshifter-engine')
 
     // The Hadoop Stroom already ships, non-transitive, which parquet-hadoop's reader classes

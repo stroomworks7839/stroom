@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 /// The records a mode of records is handed (design 42 §3): a list's elements, or the one value,

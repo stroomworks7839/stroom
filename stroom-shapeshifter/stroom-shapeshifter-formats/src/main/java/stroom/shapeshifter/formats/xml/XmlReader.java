@@ -18,8 +18,10 @@
 package stroom.shapeshifter.formats.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.RecordReader;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.value.TypedValue;
 
 import com.ctc.wstx.api.WstxInputProperties;
 import com.ctc.wstx.stax.WstxInputFactory;
@@ -36,7 +38,7 @@ import javax.xml.stream.XMLInputFactory;
 /// makes it safe to share: what a reading is in the middle of, its parser and its place on the
 /// route, is the reading's. Group 0 is always the record's own bytes (X5), which cost nothing to
 /// give, so whether the template reads it is not asked.
-final class XmlReader implements RecordReader {
+final class XmlReader implements RecordReader, WholeStream.Opener {
 
     /// How deep a document may nest before it is unreadable: JSON's bound, so that building a
     /// record, which recurses, can never go deeper than this.
@@ -62,6 +64,11 @@ final class XmlReader implements RecordReader {
         for (int i = 0; i < fields.size(); i++) {
             this.groups.putIfAbsent(fields.get(i), i + 1);
         }
+    }
+
+    @Override
+    public Records open(final TypedValue.Stream stream) {
+        return WholeStream.open(stream, this);
     }
 
     @Override

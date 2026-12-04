@@ -14,32 +14,31 @@
  * limitations under the License.
  */
 
-package stroom.shapeshifter.engine.match;
+package stroom.shapeshifter.engine.format;
 
-/// A library that reads a format, as a source of records (design 42 §3).
+import stroom.shapeshifter.engine.value.TypedValue;
+
+/// One template's reader of a format, as a source of records (design 42 §3, design 50 §5): made
+/// once when the template compiles, by its [RecordFormat], with the records it selects and the
+/// fields the template uses, and then opened once for each stream dispatched to it.
 ///
 /// A native template does not try a pattern at a cursor: it asks its reader for records, and
-/// each record is one match. The reader is configured when the template compiles, with the
-/// records it selects and the fields the template uses, and is then opened once for each region
-/// dispatched to it.
-///
-/// The engine holds the seam and no reader. Readers live with the libraries they wrap, outside
-/// the engine, and implement this and [Records] and nothing else the engine owns.
+/// each record is one match.
 ///
 /// A reader belongs to a compiled graph, which runs one execution at a time, but within it a
-/// reader can be opened again before an earlier region is done: a record's body may hand a field
+/// reader can be opened again before an earlier stream is done: a record's body may hand a field
 /// to a mode the same reader reads (JSON in a JSON string, design 42 §2), and that reading opens
 /// and closes inside the record's. So each [Records] [#open] returns must be a reading of its own,
 /// holding its own place: what a reader keeps for itself, a parser factory or a schema, must not
-/// be what a reading is in the middle of. Nor may it keep anything a region's records hold once
-/// that region is done.
+/// be what a reading is in the middle of. Nor may it keep anything a stream's records hold once
+/// that stream is done.
+@FunctionalInterface
 public interface RecordReader {
 
-    /// Open a region of bytes for reading.
+    /// Open a stream for reading. A reader never throws through the level: a stream it cannot
+    /// read at all is [Records#unreadable].
     ///
-    /// @param data the bytes, which the reader must not change
-    /// @param from where the region starts in `data`
-    /// @param to   where it ends, exclusive
-    /// @return the region's records, read one at a time
-    Records open(byte[] data, int from, int to);
+    /// @param stream the bytes to read, which the reader must not change where they are held
+    /// @return the stream's records, read one at a time
+    Records open(TypedValue.Stream stream);
 }

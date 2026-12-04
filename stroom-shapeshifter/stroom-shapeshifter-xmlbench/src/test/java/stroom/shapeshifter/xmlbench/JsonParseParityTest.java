@@ -18,9 +18,9 @@ package stroom.shapeshifter.xmlbench;
 
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.formats.json.JsonFormat;
 
@@ -91,7 +91,7 @@ class JsonParseParityTest {
             return Shapeshifter.compile(
                     ProjectReader.read(new String(config.readAllBytes(), StandardCharsets.UTF_8)),
                     FunctionRegistry.EMPTY,
-                    JsonFormat.register(FormatRegistry.builder()).build());
+                    FormatRegistry.builder().register(new JsonFormat()).build());
         }
     }
 

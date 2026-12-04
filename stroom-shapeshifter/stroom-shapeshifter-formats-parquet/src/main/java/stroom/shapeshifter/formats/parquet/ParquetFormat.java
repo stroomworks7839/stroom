@@ -16,24 +16,46 @@
 
 package stroom.shapeshifter.formats.parquet;
 
-import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.engine.match.FormatRegistry;
+import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.value.StreamSource;
 
-/// Parquet as a native format (design 42 §9d step 2c): the one class of the package anything
-/// outside it can name. The reader is parquet-java's, over a file held in memory, and it and
-/// everything it does are the package's own (ruling 3).
-public final class ParquetFormat {
+import java.util.List;
+import java.util.Map;
 
-    private ParquetFormat() {
+/// Parquet as a format (design 42 §9d step 2c, design 50 §5): the one class of the package anything
+/// outside it can name. The reader is parquet-java's, and it and everything it does are the
+/// package's own (ruling 3). It seeks, reading its footer first; until a stream that cannot seek is
+/// spilled to a file for it (S4, step 1d), it holds a stream whole as JSON and XML do.
+public final class ParquetFormat implements RecordFormat {
+
+    /// The format, as Stroom's Guice or a test's registry makes it: it holds nothing, so one serves
+    /// every compile at once.
+    public ParquetFormat() {
     }
 
-    /// Register the Parquet reader, for the `parquet` match.
-    ///
-    /// @param formats the registry being built
-    /// @return the same builder, for the next format
-    public static FormatRegistry.Builder register(final FormatRegistry.Builder formats) {
+    @Override
+    public String name() {
+        return "parquet";
+    }
+
+    @Override
+    public StreamSource.Access access() {
+        return StreamSource.Access.SEEKABLE;
+    }
+
+    @Override
+    public boolean takesRoute() {
+        return true;
+    }
+
+    @Override
+    public RecordReader reader(final Route route,
+                               final Map<String, String> options,
+                               final List<String> fields,
+                               final boolean image) {
         // Group 0 is never made, so whether the template reads it does not matter (ruling 2)
-        return formats.register(MatchExpression.Native.Parquet.class,
-                (match, fields, image) -> new ParquetReader(match.select(), fields));
+        return new ParquetReader(route, fields);
     }
 }

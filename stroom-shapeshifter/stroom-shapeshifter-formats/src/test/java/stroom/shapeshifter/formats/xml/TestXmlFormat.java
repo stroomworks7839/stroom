@@ -14,41 +14,86 @@
  * limitations under the License.
  */
 
-
 package stroom.shapeshifter.formats.xml;
 
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.FormatRegistry;
-import stroom.shapeshifter.engine.match.RecordReader;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// XML's registration: an xml match finds its reader, configured from the match and the compile.
+/// XML as a format (design 50 §5): what it says of itself, and its reader opened on a stream,
+/// whole, a slice of one, or one not over memory.
 class TestXmlFormat {
 
-    @Test
-    void anXmlMatchFindsTheReaderItsRouteAndFieldsConfigure() {
-        final FormatRegistry formats = XmlFormat.register(FormatRegistry.builder()).build();
-        final MatchExpression.Native.Xml match = new MatchExpression.Native.Xml(Route.parse("u[*]"), List.of());
+    private static final String USERS = "<r><u name=\"ann\"/><x/></r>";
 
-        final RecordReader reader = formats.reader(match, List.of("@name"), false);
-        final byte[] data = "<r><u name=\"ann\"/><x/></r>".getBytes(StandardCharsets.UTF_8);
+    @Test
+    void itIsNamedXmlReadsInOrderAndTakesARoute() {
+        final XmlFormat xml = new XmlFormat();
+
+        assertThat(xml.name()).isEqualTo("xml");
+        assertThat(xml.access()).isEqualTo(StreamSource.Access.FORWARD);
+        assertThat(xml.takesRoute()).isTrue();
+        assertThat(xml.options()).isEmpty();
+        assertThat(xml.check(Route.ROOT, Map.of("dtd", "true"))).isEqualTo("The xml format takes no option 'dtd'");
+        assertThat(FormatRegistry.builder().register(xml).build().format("xml")).isSameAs(xml);
+    }
+
+    @Test
+    void itsReaderReadsAStreamItsRouteAndFieldsSay() {
+        final byte[] data = USERS.getBytes(StandardCharsets.UTF_8);
         final TypedValue[] groups = new TypedValue[2];
 
-        assertThat(reader).isInstanceOf(XmlReader.class);
-        assertThat(FormatRegistry.EMPTY.reader(match, List.of("@name"), false)).isNull();
-        try (Records records = reader.open(data, 0, data.length)) {
+        try (Records records = reader().open(TypedValue.Stream.of(data, 0, data.length))) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
             assertThat(groups).containsExactly(TypedValue.of("<u name=\"ann\"/>"), TypedValue.of("ann"));
             assertThat(records.next(groups)).isEqualTo(Records.END);
         }
+    }
+
+    @Test
+    void aSliceOfAStreamOverMemoryIsReadInPlaceItsRecordsPlacedFromItsStart() {
+        final byte[] data = ("<a/>" + USERS + "<b/>").getBytes(StandardCharsets.UTF_8);
+        final TypedValue.Stream slice = TypedValue.Stream.of(data, 0, data.length).slice(4, USERS.length());
+        final TypedValue[] groups = new TypedValue[2];
+
+        try (Records records = reader().open(slice)) {
+            assertThat(records.next(groups)).isEqualTo(Records.RECORD);
+            assertThat(records.start()).isEqualTo(USERS.indexOf("<u"));
+            assertThat(records.end()).isEqualTo(USERS.indexOf("<x"));
+            // The image is the record's own bytes in the array the stream is over: not copied (P1)
+            final TypedValue.Bytes image = (TypedValue.Bytes) groups[0];
+            assertThat(image.readArray()).isSameAs(data);
+            assertThat(image.readOffset()).isEqualTo(4 + USERS.indexOf("<u"));
+            assertThat(records.next(groups)).isEqualTo(Records.END);
+        }
+    }
+
+    @Test
+    void aStreamNotOverMemoryIsReadWhole() {
+        final TypedValue.Stream stream = TypedValue.Stream.over(StreamSource.forward(
+                new ByteArrayInputStream(USERS.getBytes(StandardCharsets.UTF_8))));
+        final TypedValue[] groups = new TypedValue[2];
+
+        try (Records records = reader().open(stream)) {
+            assertThat(records.next(groups)).isEqualTo(Records.RECORD);
+            assertThat(groups[1]).isEqualTo(TypedValue.of("ann"));
+            assertThat(records.next(groups)).isEqualTo(Records.END);
+        }
+    }
+
+    private static RecordReader reader() {
+        return new XmlFormat().reader(Route.parse("u[*]"), Map.of(), List.of("@name"), false);
     }
 }

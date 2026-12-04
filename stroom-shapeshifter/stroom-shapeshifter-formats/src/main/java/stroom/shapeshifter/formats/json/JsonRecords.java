@@ -17,7 +17,7 @@
 package stroom.shapeshifter.formats.json;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import tools.jackson.core.JacksonException;
@@ -146,14 +146,15 @@ final class JsonRecords implements Records {
         }
     }
 
+    // Held in the array's terms, and said from the stream's start, which is the region's
     @Override
     public int start() {
-        return start;
+        return start == NOWHERE ? NOWHERE : start - from;
     }
 
     @Override
     public int end() {
-        return end;
+        return end == NOWHERE ? NOWHERE : end - from;
     }
 
     @Override

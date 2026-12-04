@@ -16,18 +16,19 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.fixture.FakeFormat;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
-import stroom.shapeshifter.engine.match.RecordReader;
-import stroom.shapeshifter.engine.match.Records;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -730,12 +731,12 @@ class TestLevel {
     /// by its `select`, told whether the template reads group 0.
     private static CompiledProject compile(final String json, final Map<String, RecordReader> readers) {
         final FormatRegistry formats = FormatRegistry.builder()
-                .register(MatchExpression.Native.Json.class, (match, fields, image) -> {
-                    final RecordReader reader = readers.get(match.select().text());
+                .register(new FakeFormat("json", (route, fields, image) -> {
+                    final RecordReader reader = readers.get(route.text());
                     return reader instanceof final Reader fixed && !image
-                            ? (data, from, to) -> fixed.open(data, from, to, false)
+                            ? stream -> WholeStream.open(stream, (data, from, to) -> fixed.open(data, from, to, false))
                             : reader;
-                })
+                }))
                 .build();
         return Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, formats);
     }
@@ -793,12 +794,13 @@ class TestLevel {
         }
 
         @Override
-        public Records open(final byte[] data, final int from, final int to) {
-            return open(data, from, to, true);
+        public Records open(final TypedValue.Stream stream) {
+            return WholeStream.open(stream, (data, from, to) -> open(data, from, to, true));
         }
 
         /// A reading of a region, making each record's image only where it is wanted, as a reader
         /// is told to: an image that is the record's bytes costs nothing, and is given either way.
+        /// A record's place is fixed in the array's terms, and said from the region's start.
         ///
         /// @param data  the bytes
         /// @param from  where the region starts
@@ -846,12 +848,12 @@ class TestLevel {
 
                 @Override
                 public int start() {
-                    return last.start();
+                    return last.start() == NOWHERE ? NOWHERE : last.start() - from;
                 }
 
                 @Override
                 public int end() {
-                    return last.end();
+                    return last.end() == NOWHERE ? NOWHERE : last.end() - from;
                 }
 
                 @Override

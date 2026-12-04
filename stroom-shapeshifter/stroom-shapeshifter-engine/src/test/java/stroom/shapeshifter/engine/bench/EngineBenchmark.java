@@ -23,9 +23,9 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.AvroContainers;
 import stroom.shapeshifter.engine.fixture.FixtureLedger;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.formats.json.JsonFormat;
 import stroom.shapeshifter.formats.xml.XmlFormat;
@@ -190,7 +190,7 @@ public class EngineBenchmark {
             // JSON lines read by the native reader, and the same job by regex, on request: the
             // twins write the same output from the same input (design 42 step 1e).
             case "json_native" -> {
-                formats = JsonFormat.register(FormatRegistry.builder()).build();
+                formats = FormatRegistry.builder().register(new JsonFormat()).build();
                 streamed("projects/json_to_xml_native/project.json",
                         FixtureLedger.bytes("projects/json_to_xml_native/input.txt"));
             }
@@ -198,7 +198,7 @@ public class EngineBenchmark {
             // stands as win_sec_xml: the twins write the same output from the same input (design
             // 42 step 3d).
             case "xml_native" -> {
-                formats = XmlFormat.register(FormatRegistry.builder()).build();
+                formats = FormatRegistry.builder().register(new XmlFormat()).build();
                 streamed("projects/win_sec_xml_native/project.json",
                         FixtureLedger.bytes("projects/win_sec_xml_native/input.xml"));
             }

@@ -20,9 +20,9 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.formats.json.JsonFormat;
 import stroom.shapeshifter.formats.xml.XmlFormat;
@@ -44,7 +44,9 @@ public final class EngineHarness {
 
     /// The native formats a fixture may read (design 42 P5): the formats module's, as a pipeline
     /// registers them. Parquet's are run in the pipeline module instead (PQ4).
-    private static final FormatRegistry FORMATS = XmlFormat.register(JsonFormat.register(FormatRegistry.builder()))
+    private static final FormatRegistry FORMATS = FormatRegistry.builder()
+            .register(new JsonFormat())
+            .register(new XmlFormat())
             .build();
 
     private EngineHarness() {

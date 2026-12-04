@@ -21,11 +21,11 @@ import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.formats.json.JsonFormat;
@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// A run's reading of its input, where the engine's tests reach what its callers cannot.
 class TestRun {
 
-    private static final FormatRegistry JSON = JsonFormat.register(FormatRegistry.builder()).build();
+    private static final FormatRegistry JSON = FormatRegistry.builder().register(new JsonFormat()).build();
 
     /// Each top-level value a record, its `n` written out.
     private static final String NATIVE = """

@@ -18,7 +18,7 @@
 package stroom.shapeshifter.formats.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -218,14 +218,15 @@ final class XmlRecords implements Records {
         return UNREADABLE;
     }
 
+    // Held in the array's terms, and said from the stream's start, which is the region's
     @Override
     public int start() {
-        return start;
+        return start == NOWHERE ? NOWHERE : start - from;
     }
 
     @Override
     public int end() {
-        return end;
+        return end == NOWHERE ? NOWHERE : end - from;
     }
 
     @Override

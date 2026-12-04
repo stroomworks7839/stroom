@@ -18,7 +18,7 @@
 package stroom.shapeshifter.formats.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
@@ -54,8 +54,9 @@ class TestXmlRecords {
 
         try (Records records = new XmlReader(Route.parse("e[*]"), List.of()).open(data, 2, data.length - 2)) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
-            assertThat(records.start()).isEqualTo(5);
-            assertThat(records.end()).isEqualTo(5 + "<e id=\"1\">é</e>".getBytes(StandardCharsets.UTF_8).length);
+            // Placed from the region's start, 2; the image is where it lies in the array
+            assertThat(records.start()).isEqualTo(3);
+            assertThat(records.end()).isEqualTo(3 + "<e id=\"1\">é</e>".getBytes(StandardCharsets.UTF_8).length);
             assertThat(groups[0]).isEqualTo(TypedValue.of("<e id=\"1\">é</e>"));
             assertThat(((TypedValue.Bytes) groups[0]).readArray()).isSameAs(data);
             assertThat(((TypedValue.Bytes) groups[0]).readOffset()).isEqualTo(5);

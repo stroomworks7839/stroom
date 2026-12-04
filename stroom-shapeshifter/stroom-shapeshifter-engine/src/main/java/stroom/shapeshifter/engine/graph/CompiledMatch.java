@@ -17,7 +17,7 @@
 package stroom.shapeshifter.engine.graph;
 
 import stroom.shapeshifter.config.BinaryCast;
-import stroom.shapeshifter.engine.match.RecordReader;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.Anchoring;
 import stroom.shapeshifter.regex.ByteMatcher;

@@ -16,15 +16,15 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.fixture.FakeFormat;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
-import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
 import org.junit.jupiter.api.Test;
@@ -79,9 +79,9 @@ class TestBody {
                        "max_depth": 1}}]}""";
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
-            .register(MatchExpression.Native.Json.class, (match, fields, image) -> (data, from, to) -> {
+            .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {
                 throw new AssertionError("an apply past its depth opened a reader");
-            })
+            }))
             .build();
 
     @Test

@@ -17,7 +17,7 @@
 package stroom.shapeshifter.formats.json;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
@@ -43,16 +43,17 @@ class TestJsonRecords {
     }
 
     @Test
-    void whereARecordLiesIsCountedInTheArrayTheReaderWasOpenedOn() {
+    void whereARecordLiesIsCountedFromTheStartOfTheRegionItWasOpenedOn() {
         final byte[] data = "log: {\"a\": \"é\"} {\"a\": 2} trailing".getBytes(StandardCharsets.UTF_8);
         final int from = 5;
         final int to = data.length - " trailing".length();
 
         final List<Read> reads = readAll(reader(Route.ROOT, List.of("a"), false), data, from, to, 2);
 
-        // The é is two bytes, so the first record's ten characters are eleven bytes.
+        // The é is two bytes, so the first record's ten characters are eleven bytes. The region
+        // starts at 5, which is the stream's start (design 50 §14, 1a).
         assertThat(reads).extracting(Read::start, Read::end)
-                .containsExactly(tuple(5, 16), tuple(17, 25));
+                .containsExactly(tuple(0, 11), tuple(12, 20));
         assertThat(new String(data, 5, 11, StandardCharsets.UTF_8)).isEqualTo("{\"a\": \"é\"}");
     }
 
@@ -254,7 +255,7 @@ class TestJsonRecords {
                 2);
 
         assertThat(reads).extracting(Read::answer, Read::start, Read::end, Read::problem)
-                .containsExactly(tuple(Records.UNREADABLE, 2, 2, utf16));
+                .containsExactly(tuple(Records.UNREADABLE, 0, 0, utf16));
         assertThat(nul).extracting(Read::answer, Read::problem).containsExactly(tuple(Records.UNREADABLE, utf16));
     }
 
@@ -266,7 +267,7 @@ class TestJsonRecords {
 
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
         assertThat(records.problem()).startsWith("the JSON cannot be read").contains("UCS-4");
-        assertThat(records.start()).isEqualTo(1);
+        assertThat(records.start()).isEqualTo(0);
         assertThat(records.next(groups)).isEqualTo(Records.END);
         records.close();
     }

@@ -17,8 +17,10 @@
 package stroom.shapeshifter.formats.json;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.match.RecordReader;
-import stroom.shapeshifter.engine.match.Records;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.value.TypedValue;
 
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
@@ -32,7 +34,7 @@ import java.util.Map;
 ///
 /// The Jackson factory is the one thing shared, and it is immutable: what a reading is in the
 /// middle of, its parser and its place on the route, is the reading's.
-final class JsonReader implements RecordReader {
+final class JsonReader implements RecordReader, WholeStream.Opener {
 
     /// How deep a document may nest before it is unreadable: Jackson's own default, named here so
     /// that it is a decision rather than an inheritance, and so that filling a record, which
@@ -69,6 +71,11 @@ final class JsonReader implements RecordReader {
             this.groups.putIfAbsent(fields.get(i), i + 1);
         }
         this.image = image;
+    }
+
+    @Override
+    public Records open(final TypedValue.Stream stream) {
+        return WholeStream.open(stream, this);
     }
 
     @Override
