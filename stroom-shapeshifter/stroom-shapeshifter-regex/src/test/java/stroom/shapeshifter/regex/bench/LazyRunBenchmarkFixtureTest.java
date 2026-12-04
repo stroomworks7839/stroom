@@ -31,22 +31,20 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Every lazy-run shape must hit or miss exactly as its name claims, on all three forced
- * engines and on the JDK — a shape that quietly stopped matching would still produce a score,
- * of scanning and failing, which is a different measurement wearing the same name.
- *
- * <p>One check here is not boilerplate and is the reason the benchmark can be believed at
- * all: the {@code *_DOTALL} and {@code *_LINE} forms of a shape must capture <b>the same
- * bytes</b>. They are two spellings of one question, and the whole claim — that the gap
- * between them is the engine's to close — collapses if they are quietly asking different
- * ones.
- */
+/// Every lazy-run shape must hit or miss exactly as its name claims, on all three forced
+/// engines and on the JDK — a shape that quietly stopped matching would still produce a score,
+/// of scanning and failing, which is a different measurement wearing the same name.
+///
+/// One check here is not boilerplate and is the reason the benchmark can be believed at
+/// all: the `*_DOTALL` and `*_LINE` forms of a shape must capture **the same
+/// bytes**. They are two spellings of one question, and the whole claim — that the gap
+/// between them is the engine's to close — collapses if they are quietly asking different
+/// ones.
 class LazyRunBenchmarkFixtureTest {
 
-    /** The engines the benchmark measures: the one naturally selected for these patterns,
-     * and the second tier that can also take every shape. The other three cannot run all
-     * eight — the benchmark's javadoc records which and why. */
+    /// The engines the benchmark measures: the one naturally selected for these patterns,
+    /// and the second tier that can also take every shape. The other three cannot run all
+    /// eight — the benchmark's javadoc records which and why.
     private static final Engine[] ENGINES = {Engine.SIMULATE, Engine.FANCY};
 
     @Test
@@ -69,11 +67,9 @@ class LazyRunBenchmarkFixtureTest {
         }
     }
 
-    /**
-     * The two forms of each shape must agree byte for byte on what they captured. Without
-     * this the benchmark could report the line form as cheaper simply because it was doing
-     * less, and the gap it measures would be an artefact rather than a target.
-     */
+    /// The two forms of each shape must agree byte for byte on what they captured. Without
+    /// this the benchmark could report the line form as cheaper simply because it was doing
+    /// less, and the gap it measures would be an artefact rather than a target.
     @Test
     void theDotallAndLineFormsCaptureTheSameBytes() {
         for (final String prefix : new String[]{"ENTRY", "BATCH", "FAR"}) {
@@ -92,7 +88,7 @@ class LazyRunBenchmarkFixtureTest {
         }
     }
 
-    /** What group 2 — the lazy run itself — captured, as text. */
+    /// What group 2 — the lazy run itself — captured, as text.
     private static String captured(final Engine engine, final LazyRunBenchmark.Shape shape) {
         final byte[] data = shape.data();
         final ByteMatcher matcher = BytePattern

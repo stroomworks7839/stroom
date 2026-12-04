@@ -38,11 +38,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 35 §12 phase 2: a name is declared once, with a type, and every binding and reference
- * is judged against the declarations. The refusals name the template and the name, because a
- * misspelt name would otherwise read as absent for ever.
- */
+/// Design 35 §12 phase 2: a name is declared once, with a type, and every binding and reference
+/// is judged against the declarations. The refusals name the template and the name, because a
+/// misspelt name would otherwise read as absent for ever.
 class DeclarationCheckTest {
 
     private static RefExpression ref(final String var) {
@@ -53,7 +51,7 @@ class DeclarationCheckTest {
         return new Declaration(name, Declaration.Type.SCALAR);
     }
 
-    /** A source dispatching to one line template, whose declarations and body are the test's. */
+    /// A source dispatching to one line template, whose declarations and body are the test's.
     private static Project project(final List<Declaration> onSource,
                                    final List<Declaration> onLine,
                                    final List<OutputNode> body) {
@@ -83,7 +81,7 @@ class DeclarationCheckTest {
                 .doesNotThrowAnyException();
     }
 
-    /** Resolution is dynamic (design 35 §3): a declaration on the source covers the line. */
+    /// Resolution is dynamic (design 35 §3): a declaration on the source covers the line.
     @Test
     void declaredOnTheSourceIsFine() {
         assertThatCode(() -> Shapeshifter.compile(project(List.of(scalar("seed")), List.of(),
@@ -109,7 +107,7 @@ class DeclarationCheckTest {
                 .hasMessageContaining("no declaration names");
     }
 
-    /** Declared, but nothing writes it: the older refusal still stands behind the new one. */
+    /// Declared, but nothing writes it: the older refusal still stands behind the new one.
     @Test
     void readOfADeclaredNameNothingWritesIsRefused() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(scalar("never")),
@@ -130,7 +128,7 @@ class DeclarationCheckTest {
                 .hasMessageContaining("template 'source' already declares");
     }
 
-    /** A loop's {@code as} and a parameter are declarations in place; they owe no other. */
+    /// A loop's `as` and a parameter are declarations in place; they owe no other.
     @Test
     void parameterIsADeclarationInPlace() {
         final Template.ParamDecl depth = new Template.ParamDecl("depth", "0");
@@ -147,10 +145,8 @@ class DeclarationCheckTest {
         assertThatCode(() -> Shapeshifter.compile(withParam)).doesNotThrowAnyException();
     }
 
-    /**
-     * The phase's gate, pinned: a native fixture compiles as shipped, and the same fixture with
-     * its declarations removed fails at compile time with a message naming the reference.
-     */
+    /// The phase's gate, pinned: a native fixture compiles as shipped, and the same fixture with
+    /// its declarations removed fails at compile time with a message naming the reference.
     @Test
     void fixtureWithItsDeclarationsRemovedFailsNamingTheReference() throws IOException {
         final String json = Files.readString(
@@ -163,7 +159,7 @@ class DeclarationCheckTest {
                 .hasMessageMatching("(?s)Template '\\w+' (binds|reads) '\\w+'.*");
     }
 
-    /** A map is read by key: a reference to the whole of one could only fail when written. */
+    /// A map is read by key: a reference to the whole of one could only fail when written.
     @Test
     void readingAMapWholeIsRefused() {
         final CaptureBinding pairs = new CaptureBinding("pairs", new CaptureBinding.CaptureSource.KeyValue(

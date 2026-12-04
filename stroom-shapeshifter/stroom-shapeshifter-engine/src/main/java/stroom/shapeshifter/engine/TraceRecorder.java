@@ -24,19 +24,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * An {@link Instrument} that keeps everything it is told, which is what an editor wants
- * (design 18 §4, §5.8): every frame with its parent and its content's place, every capture
- * with its typed value, every output span, every attempt with where it was tried, and the
- * per-template timing that every run carries because profiling is not a separate request.
- *
- * <p>Attempts are the one thing that can grow without bound — every position times every
- * candidate — so they are kept up to a cap and counted beyond it; the timing totals count
- * them all.
- */
+/// An [Instrument] that keeps everything it is told, which is what an editor wants
+/// (design 18 §4, §5.8): every frame with its parent and its content's place, every capture
+/// with its typed value, every output span, every attempt with where it was tried, and the
+/// per-template timing that every run carries because profiling is not a separate request.
+///
+/// Attempts are the one thing that can grow without bound — every position times every
+/// candidate — so they are kept up to a cap and counted beyond it; the timing totals count
+/// them all.
 public final class TraceRecorder implements Instrument {
 
-    /** How many attempts are kept in full; the totals in {@link Timing} count every one. */
+    /// How many attempts are kept in full; the totals in [Timing] count every one.
     public static final int ATTEMPT_CAP = 20_000;
 
     private final List<Frame> frames = new ArrayList<>();
@@ -51,7 +49,7 @@ public final class TraceRecorder implements Instrument {
     private final Map<Long, byte[]> contents = new LinkedHashMap<>();
     private long attemptsSeen;
 
-    /** A frame: a match, with where it sits in the input and in its parent's content. */
+    /// A frame: a match, with where it sits in the input and in its parent's content.
     public record Frame(long id,
                         long parentId,
                         String templateId,
@@ -65,13 +63,13 @@ public final class TraceRecorder implements Instrument {
 
     }
 
-    /** A capture bound in a frame, with its value's doc-17 type as the variable pane badges it. */
+    /// A capture bound in a frame, with its value's doc-17 type as the variable pane badges it.
     public record Capture(long frameId, String name, String value, String type, int matchIndex,
                           int contentOffset, int contentLength) {
 
     }
 
-    /** One group of a match, placed in its frame's content, named where the match names it. */
+    /// One group of a match, placed in its frame's content, named where the match names it.
     public record Group(long frameId, int index, String name, int contentOffset, int contentLength) {
 
     }
@@ -81,28 +79,28 @@ public final class TraceRecorder implements Instrument {
 
     }
 
-    /** Something the engine said, in the frame it was in. */
+    /// Something the engine said, in the frame it was in.
     public record Said(long frameId, Message message) {
 
     }
 
-    /** A guard's verdict for a template, as a frame's body began dispatching. */
+    /// A guard's verdict for a template, as a frame's body began dispatching.
     public record Guard(long parentFrameId, String templateId, boolean allowed) {
 
     }
 
-    /** What the top-level instruction at an index of a frame's body wrote. */
+    /// What the top-level instruction at an index of a frame's body wrote.
     public record Instruction(long frameId, int index, long offset, long length, OutputSink.Unit unit) {
 
     }
 
-    /** An attempt to match a template at a place, and whether it did. */
+    /// An attempt to match a template at a place, and whether it did.
     public record Attempt(long parentFrameId, String templateId, boolean matched, long inputOffset,
                           int contentOffset, long nanos) {
 
     }
 
-    /** A template's totals over the run: attempts, matches, time. */
+    /// A template's totals over the run: attempts, matches, time.
     public static final class Timing {
 
         private long attempts;
@@ -196,7 +194,7 @@ public final class TraceRecorder implements Instrument {
         outputs.add(new OutputSpan(frameId, templateId, matchIndex, outputOffset, outputLength, unit));
     }
 
-    /** The doc-17 type of a value, as the variable panes badge it. */
+    /// The doc-17 type of a value, as the variable panes badge it.
     static String typeOf(final TypedValue value) {
         if (value instanceof TypedValue.Bytes) {
             return "string";
@@ -236,7 +234,7 @@ public final class TraceRecorder implements Instrument {
         return Collections.unmodifiableList(outputs);
     }
 
-    /** The attempts kept, up to the cap; {@link #attemptsSeen()} is how many there were. */
+    /// The attempts kept, up to the cap; [#attemptsSeen()] is how many there were.
     public List<Attempt> attempts() {
         return Collections.unmodifiableList(attempts);
     }
@@ -245,7 +243,7 @@ public final class TraceRecorder implements Instrument {
         return attemptsSeen;
     }
 
-    /** Every message of the run in order, each with its frame. */
+    /// Every message of the run in order, each with its frame.
     public List<Said> said() {
         return Collections.unmodifiableList(said);
     }
@@ -262,7 +260,7 @@ public final class TraceRecorder implements Instrument {
         return Collections.unmodifiableMap(timings);
     }
 
-    /** The content of each frame that is not a slice of its parent's, by frame id. */
+    /// The content of each frame that is not a slice of its parent's, by frame id.
     public Map<Long, byte[]> contents() {
         return Collections.unmodifiableMap(contents);
     }

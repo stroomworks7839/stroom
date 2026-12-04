@@ -23,12 +23,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * What an element makes reachable to a document's functions (design 26 §5): the holders and
- * services Stroom's own XSLT functions are injected with, looked up by type, gathered by
- * {@link ShapeshifterServices#forElement}. A service the element does not have — a provider
- * that is null, outside a pipeline — is simply absent, and a function that needs it says so.
- */
+/// What an element makes reachable to a document's functions (design 26 §5): the holders and
+/// services Stroom's own XSLT functions are injected with, looked up by type, gathered by
+/// [ShapeshifterServices#forElement]. A service the element does not have — a provider
+/// that is null, outside a pipeline — is simply absent, and a function that needs it says so.
 public final class ElementServices implements Services {
 
     private final Map<Class<?>, Object> byType = new HashMap<>();
@@ -47,7 +45,7 @@ public final class ElementServices implements Services {
         return byType.get(type);
     }
 
-    /** The element's {@code pipelineReference} properties, for the lookups (design 26 phase 4). */
+    /// The element's `pipelineReference` properties, for the lookups (design 26 phase 4).
     public record PipelineReferences(List<PipelineReference> references) {
 
     }

@@ -28,34 +28,30 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * A pattern tree written back as the regex it means — {@link PatternExplode}'s inverse, so the
- * editor can show a tree as a regex while it is edited, and a configuration can leave as text
- * (design 43 §5). Meaning, not text: an exploded regex printed and compiled has the plan the
- * regex had ({@code PatternPrintTest} over the fixture corpus), but its spelling is the
- * tree's — every literal escaped, every group spelt out.
- *
- * <p>Each node prints as the form {@code PatternCompiler} lowers it to, so print and compile
- * agree by construction: a take is {@code [\s\S]{n}}, a multi-character exclusive until is a
- * lazy run and a lookahead, a reference is the standard library entry it names, written out.
- * A cast on a labelled node has no regex form and is dropped — the regex has the bytes, the
- * cast is what the match makes of them.
- */
+/// A pattern tree written back as the regex it means — [PatternExplode]'s inverse, so the
+/// editor can show a tree as a regex while it is edited, and a configuration can leave as text
+/// (design 43 §5). Meaning, not text: an exploded regex printed and compiled has the plan the
+/// regex had (`PatternPrintTest` over the fixture corpus), but its spelling is the
+/// tree's — every literal escaped, every group spelt out.
+///
+/// Each node prints as the form `PatternCompiler` lowers it to, so print and compile
+/// agree by construction: a take is `[\s\S]{n}`, a multi-character exclusive until is a
+/// lazy run and a lookahead, a reference is the standard library entry it names, written out.
+/// A cast on a labelled node has no regex form and is dropped — the regex has the bytes, the
+/// cast is what the match makes of them.
 public final class PatternPrint {
 
     private PatternPrint() {
     }
 
-    /** The regex, under the flags the template compiles it with, naming nothing of a project's. */
+    /// The regex, under the flags the template compiles it with, naming nothing of a project's.
     public static String print(final PatternNode node, final RegexFlags flags) {
         return print(node, flags, Map.of());
     }
 
-    /**
-     * The regex, under the flags the template compiles it with; a {@code ref} prints as its
-     * definition — the project's (design 44 §3) before the standard library's — and so loses
-     * its name, which is why the rendering is a view and the tree the store.
-     */
+    /// The regex, under the flags the template compiles it with; a `ref` prints as its
+    /// definition — the project's (design 44 §3) before the standard library's — and so loses
+    /// its name, which is why the rendering is a view and the tree the store.
     public static String print(final PatternNode node,
                                final RegexFlags flags,
                                final Map<String, PatternNode> patterns) {
@@ -64,10 +60,8 @@ public final class PatternPrint {
         return out.toString();
     }
 
-    /**
-     * The standard library as the editor lists it: each name with the regex its definition
-     * means, in definition order. What a {@code ref} node can name, and nothing else can.
-     */
+    /// The standard library as the editor lists it: each name with the regex its definition
+    /// means, in definition order. What a `ref` node can name, and nothing else can.
     public static Map<String, String> library() {
         final Map<String, String> entries = new LinkedHashMap<>();
         final MatcherLibrary library = Matchers.standardLibrary();
@@ -77,13 +71,13 @@ public final class PatternPrint {
         return entries;
     }
 
-    /** Where a node is printed, which decides whether it needs a group around it. */
+    /// Where a node is printed, which decides whether it needs a group around it.
     private enum Context {
-        /** The whole pattern, or a group's body: a choice needs no group. */
+        /// The whole pattern, or a group's body: a choice needs no group.
         TOP,
-        /** An item of a sequence: a choice needs a group. */
+        /// An item of a sequence: a choice needs a group.
         SEQUENCE,
-        /** The body of a quantifier: anything but an atom needs a group. */
+        /// The body of a quantifier: anything but an atom needs a group.
         QUANTIFIED
     }
 
@@ -251,7 +245,7 @@ public final class PatternPrint {
                && label.chars().skip(1).allMatch(c -> c >= '0' && c <= '9');
     }
 
-    /** Whether a regex leaf has a {@code |} outside any group or class, and so needs a group in a sequence. */
+    /// Whether a regex leaf has a `|` outside any group or class, and so needs a group in a sequence.
     private static boolean hasTopLevelAlternation(final String pattern) {
         int depth = 0;
         boolean inClass = false;
@@ -274,7 +268,7 @@ public final class PatternPrint {
         return false;
     }
 
-    /** Literal text as a regex: metacharacters escaped one by one, control characters by name. */
+    /// Literal text as a regex: metacharacters escaped one by one, control characters by name.
     static String quote(final String text) {
         final StringBuilder sb = new StringBuilder(text.length() + 8);
         text.codePoints().forEach(cp -> {
@@ -296,7 +290,7 @@ public final class PatternPrint {
         return sb.toString();
     }
 
-    /** A code point as a member of a character class, escaped where the class reads it as syntax. */
+    /// A code point as a member of a character class, escaped where the class reads it as syntax.
     private static String classMember(final int cp) {
         return switch (cp) {
             case '\n' -> "\\n";

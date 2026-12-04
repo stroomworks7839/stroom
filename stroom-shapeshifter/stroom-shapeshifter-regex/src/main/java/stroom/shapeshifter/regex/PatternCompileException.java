@@ -16,21 +16,17 @@
 
 package stroom.shapeshifter.regex;
 
-/**
- * Thrown when a pattern cannot be compiled, carrying the reason so a caller can tell a syntax
- * error from a pattern that is merely outside what this engine supports.
- */
+/// Thrown when a pattern cannot be compiled, carrying the reason so a caller can tell a syntax
+/// error from a pattern that is merely outside what this engine supports.
 public final class PatternCompileException extends RuntimeException {
 
-    /**
-     * Why a pattern was rejected. The distinction matters: {@link #SYNTAX} is the author's
-     * mistake, while {@link #UNSUPPORTED} is a statement about engine capability with a
-     * documented route forward.
-     */
+    /// Why a pattern was rejected. The distinction matters: [#SYNTAX] is the author's
+    /// mistake, while [#UNSUPPORTED] is a statement about engine capability with a
+    /// documented route forward.
     public enum Reason {
-        /** The pattern is not valid regex syntax. */
+        /// The pattern is not valid regex syntax.
         SYNTAX,
-        /** Valid syntax, but uses something this engine does not yet implement. */
+        /// Valid syntax, but uses something this engine does not yet implement.
         UNSUPPORTED
     }
 
@@ -56,7 +52,7 @@ public final class PatternCompileException extends RuntimeException {
         return pattern;
     }
 
-    /** Offset within the pattern, or -1 if the problem is not localised. */
+    /// Offset within the pattern, or -1 if the problem is not localised.
     public int position() {
         return position;
     }

@@ -29,12 +29,10 @@ import org.xml.sax.helpers.AttributesImpl;
 
 import java.net.URI;
 
-/**
- * {@code parse-uri}: as {@code stroom.pipeline.xsltfunctions.ParseUri}: the URI's parts as
- * elements in the {@code uri} namespace, as indented text (design 26 ruling 4). The Saxon class
- * returns the nine part elements as siblings with no parent; text needs one document, so here
- * they sit inside a {@code uri} element.
- */
+/// `parse-uri`: as `stroom.pipeline.xsltfunctions.ParseUri`: the URI's parts as
+/// elements in the `uri` namespace, as indented text (design 26 ruling 4). The Saxon class
+/// returns the nine part elements as siblings with no parent; text needs one document, so here
+/// they sit inside a `uri` element.
 public final class ParseUriFunction extends StroomFunction {
 
     private static final String NAMESPACE = "uri";

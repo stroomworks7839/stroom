@@ -27,17 +27,15 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The registry after design 35 phase 3: a slot holds a value, a declaration is an entry in the
- * undo log, and one run-wide counter says how many elements the collections in the slots hold.
- */
+/// The registry after design 35 phase 3: a slot holds a value, a declaration is an entry in the
+/// undo log, and one run-wide counter says how many elements the collections in the slots hold.
 class VarRegistryTest {
 
     private static final VarName X = new VarName("x", 0);
     private static final VarName L = new VarName("l", 1);
     private static final VarName M = new VarName("m", 2);
 
-    /** A name table as the compiler builds one: the author's names, dense from zero. */
+    /// A name table as the compiler builds one: the author's names, dense from zero.
     private static Names names() {
         return new Names(Map.of(X.name(), X, L.name(), L, M.name(), M), Map.of(L.name(),
                 Declaration.Type.LIST, M.name(), Declaration.Type.MAP));
@@ -54,7 +52,7 @@ class VarRegistryTest {
         assertThat(vars.get(X)).isEqualTo(TypedValue.of("outer"));
     }
 
-    /** Recursion: the same name declared twice on the way down unwinds to the binding outside both. */
+    /// Recursion: the same name declared twice on the way down unwinds to the binding outside both.
     @Test
     void nameDeclaredTwiceOnTheWayDownUnwindsInReverse() {
         final VarRegistry vars = new VarRegistry(names());
@@ -69,7 +67,7 @@ class VarRegistryTest {
         assertThat(vars.get(X)).isEqualTo(TypedValue.of("a"));
     }
 
-    /** A collection comes into being on first use, in the slot its declaration owns, and goes with it. */
+    /// A collection comes into being on first use, in the slot its declaration owns, and goes with it.
     @Test
     void listMadeInsideADeclaringScopeGoesWithIt() {
         final VarRegistry vars = new VarRegistry(names());
@@ -96,7 +94,7 @@ class VarRegistryTest {
         assertThat(vars.map(M).size()).isZero();
     }
 
-    /** Replacing a collection by a bind leaves the count as a scope exit would. */
+    /// Replacing a collection by a bind leaves the count as a scope exit would.
     @Test
     void replacedCollectionLeavesTheCount() {
         final VarRegistry vars = new VarRegistry(names());
@@ -111,7 +109,7 @@ class VarRegistryTest {
         assertThat(vars.live()).isZero();
     }
 
-    /** Declaring a name the current scope already holds is a no-op, not another log entry. */
+    /// Declaring a name the current scope already holds is a no-op, not another log entry.
     @Test
     void redeclaringInTheSameScopeKeepsTheValue() {
         final VarRegistry vars = new VarRegistry(names());
@@ -134,7 +132,7 @@ class VarRegistryTest {
     // Design 37 phase 2: a collection a scope discards is parked, cleared, and refilled
     // -----------------------------------------------------------------------------------
 
-    /** The list the first execution made is the list the second execution gets, empty. */
+    /// The list the first execution made is the list the second execution gets, empty.
     @Test
     void discardedListIsParkedAndTheNextScopeReusesIt() {
         final VarRegistry vars = new VarRegistry(names());
@@ -154,7 +152,7 @@ class VarRegistryTest {
         assertThat(vars.live()).isZero();
     }
 
-    /** A map declared with entries refills the parked map from its table rather than copying into a new one. */
+    /// A map declared with entries refills the parked map from its table rather than copying into a new one.
     @Test
     void initialTableRefillsTheParkedMap() {
         final VarRegistry vars = new VarRegistry(names());
@@ -179,7 +177,7 @@ class VarRegistryTest {
         assertThat(table.size()).as("the table itself is untouched").isEqualTo(1);
     }
 
-    /** Storing a value that is reachable through the collection it replaces copies first and discards after. */
+    /// Storing a value that is reachable through the collection it replaces copies first and discards after.
     @Test
     void storingANestedCollectionOverItsOwnerCopiesBeforeDiscarding() {
         final VarRegistry vars = new VarRegistry(names());
@@ -200,7 +198,7 @@ class VarRegistryTest {
         assertThat(vars.live()).isEqualTo(2);
     }
 
-    /** A name set to what it already holds is a no-op: no copy, no clear, no change to the count. */
+    /// A name set to what it already holds is a no-op: no copy, no clear, no change to the count.
     @Test
     void settingANameToItsOwnCollectionChangesNothing() {
         final VarRegistry vars = new VarRegistry(names());
@@ -212,7 +210,7 @@ class VarRegistryTest {
         assertThat(vars.live()).isEqualTo(1);
     }
 
-    /** The one move out of a scope: detached before the exit, the collection survives it whole and counted. */
+    /// The one move out of a scope: detached before the exit, the collection survives it whole and counted.
     @Test
     void detachedCollectionCrossesTheExitAndIsAdoptedOutside() {
         final VarRegistry vars = new VarRegistry(names());

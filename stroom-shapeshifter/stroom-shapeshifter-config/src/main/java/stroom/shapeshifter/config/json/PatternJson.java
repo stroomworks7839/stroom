@@ -25,17 +25,15 @@ import stroom.shapeshifter.config.PatternNode;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The pattern tree and the match sequence as JSON (design 38 §4). A node is an object with
- * exactly one node key — {@code tag}, {@code take_while}, {@code take_until}, {@code
- * take_through}, {@code take}, {@code any}, {@code regex}, {@code ref}, {@code sequence},
- * {@code choice}, {@code optional}, {@code repeat}, {@code peek}, {@code not} — beside the
- * optional {@code label} and {@code as}, and {@code repeat} also takes {@code min}, {@code max}
- * and {@code greedy}. A part is {@code {"pattern": node}}, {@code {"take": length}} or
- * {@code {"seek": length}}, where a take may be {@code {"length": …, "label": name}} and a
- * seek {@code {"length": …, "absolute": true}} for a seek to an offset; a length is a number,
- * {@code {"label": name}} or {@code {"var": name}}.
- */
+/// The pattern tree and the match sequence as JSON (design 38 §4). A node is an object with
+/// exactly one node key — `tag`, `take_while`, `take_until`,
+/// `take_through`, `take`, `any`, `regex`, `ref`, `sequence`,
+/// `choice`, `optional`, `repeat`, `peek`, `not` — beside the
+/// optional `label` and `as`, and `repeat` also takes `min`, `max`
+/// and `greedy`. A part is `{"pattern": node}`, `{"take": length}` or
+/// `{"seek": length}`, where a take may be `{"length": …, "label": name}` and a
+/// seek `{"length": …, "absolute": true}` for a seek to an offset; a length is a number,
+/// `{"label": name}` or `{"var": name}`.
 final class PatternJson {
 
     private static final Set<String> NODE_KEYS = Set.of("tag", "take_while", "take_until", "take_through", "take",

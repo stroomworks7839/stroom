@@ -23,13 +23,11 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 
-/**
- * A sink for a target that is not UTF-8 (design 25 §4): it declares its encoding, writes what
- * it is given and carries no structure. Every value written through it is transcoded from the
- * value's own encoding to the declared one at the write, so a {@code raw} capture written to a
- * {@code raw} sink is the bytes it matched. An element name has no bytes in {@code raw}, which
- * is why the structural calls keep the interface's refusals.
- */
+/// A sink for a target that is not UTF-8 (design 25 §4): it declares its encoding, writes what
+/// it is given and carries no structure. Every value written through it is transcoded from the
+/// value's own encoding to the declared one at the write, so a `raw` capture written to a
+/// `raw` sink is the bytes it matched. An element name has no bytes in `raw`, which
+/// is why the structural calls keep the interface's refusals.
 public final class ByteSink implements OutputSink {
 
     private final OutputStream out;

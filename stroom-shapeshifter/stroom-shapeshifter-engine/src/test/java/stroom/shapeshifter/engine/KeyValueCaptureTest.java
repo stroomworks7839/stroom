@@ -27,35 +27,31 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Key-value captures, which had no unit test at all (design 35 §12, phase 0).
- *
- * <p>The pairs go into the map the capture names (design 35 §5), read back by key. Two of these
- * were pinned before phase 3 with the opposite expectation — a name a record did not write read
- * the previous record's value, and a later token of an earlier record beat this record's own
- * binding — and were flipped by it, deliberately: a map declared on the record template dies
- * with the record, and a map has keys, not positions. E49 records the defect.
- */
+/// Key-value captures, which had no unit test at all (design 35 §12, phase 0).
+///
+/// The pairs go into the map the capture names (design 35 §5), read back by key. Two of these
+/// were pinned before phase 3 with the opposite expectation — a name a record did not write read
+/// the previous record's value, and a later token of an earlier record beat this record's own
+/// binding — and were flipped by it, deliberately: a map declared on the record template dies
+/// with the record, and a map has keys, not positions. E49 records the defect.
 class KeyValueCaptureTest {
 
-    /** The plain case: a record's pairs are readable by name in the template that dispatched them. */
+    /// The plain case: a record's pairs are readable by name in the template that dispatched them.
     @Test
     void pairsAreReadableByNameInTheParent() {
         assertThat(run(CONFIG, "a=1 b=2\n")).isEqualTo("[a=1,b=2,k=]");
     }
 
-    /** E49's second demonstration, flipped: the middle record has no {@code k=}, and reads nothing. */
+    /// E49's second demonstration, flipped: the middle record has no `k=`, and reads nothing.
     @Test
     void nameNotWrittenThisRecordReadsNothing() {
         assertThat(run(CONFIG, "k=one\nother=two\nk=three\n"))
                 .isEqualTo("[a=,b=,k=one][a=,b=,k=][a=,b=,k=three]");
     }
 
-    /**
-     * E49's third demonstration, flipped: the second record binds {@code key} and reads what it
-     * bound. The store used to be indexed by token position, so {@code old} at token 3 outranked
-     * {@code new} at token 1; a map has keys, not positions.
-     */
+    /// E49's third demonstration, flipped: the second record binds `key` and reads what it
+    /// bound. The store used to be indexed by token position, so `old` at token 3 outranked
+    /// `new` at token 1; a map has keys, not positions.
     @Test
     void thisRecordsBindingIsWhatThisRecordReads() {
         assertThat(run(KEY_CONFIG, "a=1 b=2 key=old\nkey=new\n"))

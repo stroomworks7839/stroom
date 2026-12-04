@@ -16,16 +16,14 @@
 
 package stroom.shapeshifter.regex.bench;
 
-/**
- * A {@link CharSequence} over a {@code char[]} window, standing in for the buffer that
- * Stroom's existing DS3 parser hands to {@link java.util.regex.Matcher}.
- * <p>
- * DS3's {@code stroom.pipeline.xml.converter.ds3.Buffer} is a {@code CharSequence} backed by
- * a char array, so every character the regex engine inspects costs an interface-dispatched
- * {@code charAt} rather than a direct array read into a {@code String}'s private storage.
- * This class exists to measure that difference; it is deliberately minimal rather than a
- * faithful copy of DS3's buffer.
- */
+/// A [CharSequence] over a `char[]` window, standing in for the buffer that
+/// Stroom's existing DS3 parser hands to [java.util.regex.Matcher].
+///
+/// DS3's `stroom.pipeline.xml.converter.ds3.Buffer` is a `CharSequence` backed by
+/// a char array, so every character the regex engine inspects costs an interface-dispatched
+/// `charAt` rather than a direct array read into a `String`'s private storage.
+/// This class exists to measure that difference; it is deliberately minimal rather than a
+/// faithful copy of DS3's buffer.
 final class CharArrayCharSequence implements CharSequence {
 
     private final char[] chars;

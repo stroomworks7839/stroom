@@ -54,12 +54,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * The pipeline element: a Shapeshifter configuration standing where a DS3 parser stands. Design 21
- * phase 1b, on the pattern of {@code DSParser} — the document is loaded fresh per stream so a
- * cached pipeline never holds a stale configuration, the compiled factory comes from a pool keyed
- * on the document, and stepping's code injection bypasses the pool.
- */
+/// The pipeline element: a Shapeshifter configuration standing where a DS3 parser stands. Design 21
+/// phase 1b, on the pattern of `DSParser` — the document is loaded fresh per stream so a
+/// cached pipeline never holds a stale configuration, the compiled factory comes from a pool keyed
+/// on the document, and stepping's code injection bypasses the pool.
 @ConfigurableElement(
         type = PipelineElementType.TYPE_SHAPESHIFTER_PARSER,
         category = Category.PARSER,
@@ -145,20 +143,18 @@ public class ShapeshifterParser extends AbstractParser implements SupportsCodeIn
         throw ProcessException.create("Unable to create parser");
     }
 
-    /**
-     * The pipeline hands a parser the raw feed ({@code setInputStream}) unless a reader element
-     * sits in front of it, and {@code AbstractParser.getInputSource} would decode that feed into
-     * a {@code BufferedReader} before the reader saw it. A byte engine is given bytes: a byte
-     * stream passes through with its declared encoding, and only a character stream — already
-     * decoded upstream — is taken as such (design 23 §5.3).
-     */
+    /// The pipeline hands a parser the raw feed (`setInputStream`) unless a reader element
+    /// sits in front of it, and `AbstractParser.getInputSource` would decode that feed into
+    /// a `BufferedReader` before the reader saw it. A byte engine is given bytes: a byte
+    /// stream passes through with its declared encoding, and only a character stream — already
+    /// decoded upstream — is taken as such (design 23 §5.3).
     @Override
     protected InputSource getInputSource(final InputSource inputSource) throws IOException {
         final InputSource raw = rawBytes(inputSource);
         return raw != null ? raw : super.getInputSource(inputSource);
     }
 
-    /** The source unchanged if it carries a byte stream, else null. */
+    /// The source unchanged if it carries a byte stream, else null.
     static InputSource rawBytes(final InputSource inputSource) {
         if (inputSource == null || inputSource.getByteStream() == null) {
             return null;

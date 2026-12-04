@@ -46,15 +46,13 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 26 phase 2: group A, each variant on the cases Stroom's own test of the Saxon class
- * uses — {@code TestHexToDec}, {@code TestFormatDate} and the rest in stroom-pipeline — and,
- * where a function has no test there, on cases read from the class. The comparison against
- * the Saxon classes themselves is {@code StroomFunctionsVersusSaxonTest}.
- */
+/// Design 26 phase 2: group A, each variant on the cases Stroom's own test of the Saxon class
+/// uses — `TestHexToDec`, `TestFormatDate` and the rest in stroom-pipeline — and,
+/// where a function has no test there, on cases read from the class. The comparison against
+/// the Saxon classes themselves is `StroomFunctionsVersusSaxonTest`.
 class StroomFunctionsTest {
 
-    /** A recording context: what a function said, what it may reach. */
+    /// A recording context: what a function said, what it may reach.
     static final class Recording implements FunctionContext {
 
         final List<String> warnings = new ArrayList<>();
@@ -97,7 +95,7 @@ class StroomFunctionsTest {
 
     private final Recording context = new Recording();
 
-    /** Arguments from plain values: a String, Number, Boolean, Instant, List (a sequence) or null. */
+    /// Arguments from plain values: a String, Number, Boolean, Instant, List (a sequence) or null.
     static Arguments args(final Object... values) {
         final List<TypedValue> cast = new ArrayList<>();
         final List<List<TypedValue>> sequences = new ArrayList<>();
@@ -154,10 +152,8 @@ class StroomFunctionsTest {
                 .containsExactly(Kind.SEQUENCE, Kind.SEQUENCE);
     }
 
-    /**
-     * Phase 2 audit: the Guice module binds classes and {@code groupA()} lists instances, and
-     * nothing but this keeps the two the same.
-     */
+    /// Phase 2 audit: the Guice module binds classes and `groupA()` lists instances, and
+    /// nothing but this keeps the two the same.
     @Test
     void theGuiceModuleBindsExactlyGroupA() {
         final Set<FunctionDefinition> bound = Guice.createInjector(new ShapeshifterFunctionModule())

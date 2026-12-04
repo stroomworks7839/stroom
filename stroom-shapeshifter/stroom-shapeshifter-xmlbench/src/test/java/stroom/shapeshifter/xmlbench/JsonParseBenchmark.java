@@ -45,19 +45,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * JSON lines parsed to a token stream with nothing transformed (design 40 §5): the same
- * records as the XML head-to-head, through Jackson's streaming parser and through the engine,
- * each from bytes and from a {@link String}, into a count of objects, fields and value
- * characters. The engine runs a configuration that tokenises <em>this corpus's shape</em> —
- * one object per line, string and bare values, two escapes decoded — into field events; it
- * is a comparison for this shape, not a claim that the engine is a JSON parser. Its native
- * rows read each line with the engine's JSON reader (design 42 step 1f), which is one: the
- * same events, written by a body over the reader's fields. {@link JsonParseParityTest} holds
- * all six rows to the same records.
- *
- * <p>As in the XML row, the engine's string row encodes to UTF-8 inside the measured region.
- */
+/// JSON lines parsed to a token stream with nothing transformed (design 40 §5): the same
+/// records as the XML head-to-head, through Jackson's streaming parser and through the engine,
+/// each from bytes and from a [String], into a count of objects, fields and value
+/// characters. The engine runs a configuration that tokenises *this corpus's shape* —
+/// one object per line, string and bare values, two escapes decoded — into field events; it
+/// is a comparison for this shape, not a claim that the engine is a JSON parser. Its native
+/// rows read each line with the engine's JSON reader (design 42 step 1f), which is one: the
+/// same events, written by a body over the reader's fields. [JsonParseParityTest] holds
+/// all six rows to the same records.
+///
+/// As in the XML row, the engine's string row encodes to UTF-8 inside the measured region.
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3)
@@ -108,7 +106,7 @@ public class JsonParseBenchmark {
         return handler.total();
     }
 
-    /** The encode is measured: it is what a string costs a byte-native engine. */
+    /// The encode is measured: it is what a string costs a byte-native engine.
     @Benchmark
     public long shapeshifterString() {
         final Counting handler = new Counting();
@@ -165,7 +163,7 @@ public class JsonParseBenchmark {
         return objects * 1_000_000_000L + fields * 1_000L + characters;
     }
 
-    /** Counts the engine's record and field events the way {@link #tokens} counts Jackson's. */
+    /// Counts the engine's record and field events the way [#tokens] counts Jackson's.
     private static final class Counting extends DefaultHandler {
 
         private long objects;

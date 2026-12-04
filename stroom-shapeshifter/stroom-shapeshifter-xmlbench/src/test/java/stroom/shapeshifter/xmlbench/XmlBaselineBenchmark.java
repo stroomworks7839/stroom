@@ -49,22 +49,16 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
-/**
- * The incumbent, decomposed (design/13, Phase 2). Three rows so the eventual comparison
- * teaches where time goes, not just who won:
- *
- * <ol>
- *   <li>{@link #saxParse} — a namespace-aware SAX parse into a counting handler: the floor,
- *       what the XML machinery alone costs;</li>
- *   <li>{@link #identityTransform} — Saxon identity: parse plus tree plus re-serialise, no
- *       real transform;</li>
- *   <li>{@link #eventsTransform} — the adapted EVENTS stylesheet: the incumbent proper.</li>
- * </ol>
- *
- * <p>Both stylesheets are compiled to {@link Templates} in setup — outside the measured
- * region, per the fair-test ruling. Whole-file operations, single-shot mode; MiB/s is
- * {@code bytes ÷ ms ÷ 1048.576}.
- */
+/// The incumbent, decomposed (design/13, Phase 2). Three rows so the eventual comparison
+/// teaches where time goes, not just who won:
+/// - [#saxParse] — a namespace-aware SAX parse into a counting handler: the floor,
+///       what the XML machinery alone costs;
+/// - [#identityTransform] — Saxon identity: parse plus tree plus re-serialise, no
+///       real transform;
+/// - [#eventsTransform] — the adapted EVENTS stylesheet: the incumbent proper.
+/// Both stylesheets are compiled to [Templates] in setup — outside the measured
+/// region, per the fair-test ruling. Whole-file operations, single-shot mode; MiB/s is
+/// `bytes ÷ ms ÷ 1048.576`.
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3)
@@ -106,7 +100,7 @@ public class XmlBaselineBenchmark {
         }
     }
 
-    /** Counts elements so the parse cannot be optimised away. */
+    /// Counts elements so the parse cannot be optimised away.
     private static final class Counting extends DefaultHandler {
 
         private int elements;
@@ -135,11 +129,9 @@ public class XmlBaselineBenchmark {
         return transform(events);
     }
 
-    /**
-     * The challenger (design/13, Phase 3): the same job through the shapeshifter engine,
-     * compiled in setup exactly as the stylesheets are, parity-gated byte-identical by
-     * {@code ChallengerParityTest} before it was allowed here.
-     */
+    /// The challenger (design/13, Phase 3): the same job through the shapeshifter engine,
+    /// compiled in setup exactly as the stylesheets are, parity-gated byte-identical by
+    /// `ChallengerParityTest` before it was allowed here.
     @Benchmark
     public int shapeshifterTransform() {
         final ByteArrayOutputStream out = new ByteArrayOutputStream(input.length * 2);

@@ -31,14 +31,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Engine behaviour the fixtures cannot reach, ported from the Rust crate's suite.
- *
- * <p>Every fixture fits in one buffer, so nothing in the corpus exercises chunking — the one
- * limitation this port deliberately kept (D33). No fixture uses {@code call-template} either, and
- * only DS3 import produces a guard. Those are exactly the places where a port can be wrong and
- * still show 48 of 48.
- */
+/// Engine behaviour the fixtures cannot reach, ported from the Rust crate's suite.
+///
+/// Every fixture fits in one buffer, so nothing in the corpus exercises chunking — the one
+/// limitation this port deliberately kept (D33). No fixture uses `call-template` either, and
+/// only DS3 import produces a guard. Those are exactly the places where a port can be wrong and
+/// still show 48 of 48.
 class EngineBehaviourTest {
 
     private record Run(String output, List<Message> messages) {
@@ -54,11 +52,9 @@ class EngineBehaviourTest {
         return new Run(output.toString(StandardCharsets.UTF_8), messages);
     }
 
-    /**
-     * Design 27 ruling 9: a regex node's flags are part of the pattern it compiles
-     * to, so a case-insensitive regex node matches upper case — they were read, written back
-     * and silently ignored because the interned key was text and encoding alone.
-     */
+    /// Design 27 ruling 9: a regex node's flags are part of the pattern it compiles
+    /// to, so a case-insensitive regex node matches upper case — they were read, written back
+    /// and silently ignored because the interned key was text and encoding alone.
     @Test
     void regexNodeHonoursItsFlags() {
         final Run result = run("""
@@ -84,12 +80,10 @@ class EngineBehaviourTest {
         assertThat(result.output()).as(result.messages().toString()).isEqualTo("def;ABC;");
     }
 
-    /**
-     * Design 27 phase 2: a UTF-16 byte-order mark reaching the window means the source was
-     * declared as something else — a UTF-16 source is transcoded whole before the window sees
-     * it — so the run is refused by name rather than matching UTF-8 machines against UTF-16
-     * bytes, streamed and whole-buffer alike.
-     */
+    /// Design 27 phase 2: a UTF-16 byte-order mark reaching the window means the source was
+    /// declared as something else — a UTF-16 source is transcoded whole before the window sees
+    /// it — so the run is refused by name rather than matching UTF-8 machines against UTF-16
+    /// bytes, streamed and whole-buffer alike.
     @Test
     void utf16ByteOrderMarkOnAUtf8SourceIsRefusedByName() {
         final byte[] input = {(byte) 0xFF, (byte) 0xFE, 'a', 0, '\n', 0};
@@ -108,11 +102,9 @@ class EngineBehaviourTest {
         }
     }
 
-    /**
-     * The recursive form is a mode spelt with the {@code __rec_} prefix (design 16 §1; D48): a
-     * template applying that mode to part of its match hands it back to itself, and
-     * {@code max_depth} cuts the recursion.
-     */
+    /// The recursive form is a mode spelt with the `__rec_` prefix (design 16 §1; D48): a
+    /// template applying that mode to part of its match hands it back to itself, and
+    /// `max_depth` cuts the recursion.
     @Test
     void recursiveModeHandsTheMatchBackToItselfUntilMaxDepth() {
         assertThat(run(recursion(64), "abc\n").output()).isEqualTo("<a><b><c>;");
@@ -121,7 +113,7 @@ class EngineBehaviourTest {
                 .isEqualTo("<a><b>;");
     }
 
-    /** A template that writes its first character and hands the rest back to its own mode. */
+    /// A template that writes its first character and hands the rest back to its own mode.
     private static String recursion(final int maxDepth) {
         return """
                 {
@@ -146,10 +138,8 @@ class EngineBehaviourTest {
                 """.formatted(maxDepth, maxDepth);
     }
 
-    /**
-     * E41, ruled 2026-09-06: a variable's text is the bytes its body wrote — a body that writes
-     * elements leaves no serialiser newlines or indent inside the value.
-     */
+    /// E41, ruled 2026-09-06: a variable's text is the bytes its body wrote — a body that writes
+    /// elements leaves no serialiser newlines or indent inside the value.
     @Test
     void variableHoldsWhatItsBodyWroteWithoutLayout() {
         final Run result = run("""
@@ -176,7 +166,7 @@ class EngineBehaviourTest {
                 .contains("<out>&lt;a&gt;&lt;b&gt;x&lt;/b&gt;&lt;/a&gt;</out>");
     }
 
-    /** A configuration that writes each line of its input in brackets. */
+    /// A configuration that writes each line of its input in brackets.
     private static String lines(final int bufferSize) {
         return """
                 {
@@ -756,7 +746,7 @@ class EngineBehaviourTest {
     // Capture lifecycle (E19)
     // -----------------------------------------------------------------------------------
 
-    /** Records of x= items; each record prints its most recent captured value afterwards. */
+    /// Records of x= items; each record prints its most recent captured value afterwards.
     private static final String STALE_CONFIG = """
             {
               "name": "stale", "version": 3,
@@ -782,12 +772,10 @@ class EngineBehaviourTest {
             }
             """;
 
-    /**
-     * The same rule on a list declared for the run, which is where it is load-bearing under
-     * design 35: a capture's list restarts at the template's first match of a sequence (DS3's
-     * {@code parentMatchCount == 0} clear), so a record with fewer matches than the last does
-     * not read the last one's tail. Restore-on-exit cannot replace this for a run-lifetime list.
-     */
+    /// The same rule on a list declared for the run, which is where it is load-bearing under
+    /// design 35: a capture's list restarts at the template's first match of a sequence (DS3's
+    /// `parentMatchCount == 0` clear), so a record with fewer matches than the last does
+    /// not read the last one's tail. Restore-on-exit cannot replace this for a run-lifetime list.
     @Test
     void newMatchSequenceRestartsTheCapturesList() {
         final String listed = STALE_CONFIG
@@ -872,10 +860,8 @@ class EngineBehaviourTest {
                 .hasMessageContaining("does not exist");
     }
 
-    /**
-     * The closing-quote trim belongs to fields that opened with a quote. A field that merely
-     * ends in the container byte is text, and used to lose that byte.
-     */
+    /// The closing-quote trim belongs to fields that opened with a quote. A field that merely
+    /// ends in the container byte is text, and used to lose that byte.
     @Test
     void trimsAClosingContainerOnlyForAFieldThatOpenedWithOne() {
         final String config = """

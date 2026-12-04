@@ -24,12 +24,10 @@ import stroom.util.date.DateUtil;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * {@code bitmap-lookup}: as {@code stroom.pipeline.xsltfunctions.BitmapLookup}: the key is a
- * number, decimal or {@code 0x} hex, and each set bit's position is looked up as a key of its
- * own; the values found, in bit order, joined with a comma (design 26 ruling 4) where the Saxon
- * class returns them as a sequence.
- */
+/// `bitmap-lookup`: as `stroom.pipeline.xsltfunctions.BitmapLookup`: the key is a
+/// number, decimal or `0x` hex, and each set bit's position is looked up as a key of its
+/// own; the values found, in bit order, joined with a comma (design 26 ruling 4) where the Saxon
+/// class returns them as a sequence.
 public final class BitmapLookupFunction extends AbstractLookupFunction {
 
     public BitmapLookupFunction() {
@@ -66,7 +64,7 @@ public final class BitmapLookupFunction extends AbstractLookupFunction {
         return values.isEmpty() ? null : String.join(",", values);
     }
 
-    /** The positions of the set bits, lowest first, as {@code Bitmap.getBits} does. */
+    /// The positions of the set bits, lowest first, as `Bitmap.getBits` does.
     static int[] bits(final String key) {
         final int value;
         try {

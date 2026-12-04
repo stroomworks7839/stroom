@@ -39,20 +39,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * One walk over a configuration's bodies for every check that reads what they reference.
- *
- * <p>Some decide as they go — the comparison lint and the substring count need nothing but
- * the node in front of them. The rest cannot: a read in the first template may name
- * something the last one writes, a call chain may reach a template not yet seen, so reads,
- * names, collection operations and calls are collected and judged against the finished
- * configuration in {@link #report()}.
- *
- * <p>{@link #visit} is deliberately <b>exhaustive</b> — no {@code default} arm. An
- * instruction added to the vocabulary without being considered here is a compile error
- * rather than a check that silently ignores it; that is the point, and the microseconds
- * one walk saves are incidental.
- */
+/// One walk over a configuration's bodies for every check that reads what they reference.
+///
+/// Some decide as they go — the comparison lint and the substring count need nothing but
+/// the node in front of them. The rest cannot: a read in the first template may name
+/// something the last one writes, a call chain may reach a template not yet seen, so reads,
+/// names, collection operations and calls are collected and judged against the finished
+/// configuration in [#report()].
+///
+/// [#visit] is deliberately **exhaustive** — no `default` arm. An
+/// instruction added to the vocabulary without being considered here is a compile error
+/// rather than a check that silently ignores it; that is the point, and the microseconds
+/// one walk saves are incidental.
 final class ReferenceCheck {
 
     /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
@@ -70,7 +68,7 @@ final class ReferenceCheck {
 
     }
 
-    /** A use of a name, by a template. */
+    /// A use of a name, by a template.
     private record NamedUse(String templateName, String name) {
 
     }
@@ -80,52 +78,44 @@ final class ReferenceCheck {
     private final Set<String> writable = new HashSet<>();
     private final List<Read> reads = new ArrayList<>();
 
-    /**
-     * Design 35: every name a configuration binds or reads is declared once, with a type.
-     * Declarations are collected first and judged in {@link #report()}, because a name is
-     * declared on the template whose executions it lives for, which may be far from where
-     * it is bound.
-     */
+    /// Design 35: every name a configuration binds or reads is declared once, with a type.
+    /// Declarations are collected first and judged in [#report()], because a name is
+    /// declared on the template whose executions it lives for, which may be far from where
+    /// it is bound.
     private final Map<String, Declaration> declarations = new HashMap<>();
     private final Map<String, String> declaredIn = new HashMap<>();
-    /**
-     * Names a block declares in place — a parameter, a loop's {@code as} — which are
-     * declarations already, scoped to that block (design 35 §4), so no separate one is owed.
-     * Held per template, because the scope is the block: a parameter of one template says
-     * nothing about a name in another.
-     */
+    /// Names a block declares in place — a parameter, a loop's `as` — which are
+    /// declarations already, scoped to that block (design 35 §4), so no separate one is owed.
+    /// Held per template, because the scope is the block: a parameter of one template says
+    /// nothing about a name in another.
     private final Set<NamedUse> implicit = new HashSet<>();
     private final List<NamedUse> binds = new ArrayList<>();
-    /** Names a key-value capture puts its pairs into: they must be declared as maps. */
+    /// Names a key-value capture puts its pairs into: they must be declared as maps.
     private final List<NamedUse> mapNames = new ArrayList<>();
 
     private int explicitSubstringStarts;
     private String templateName;
 
-    /**
-     * E37: the document template's body runs against no match — under design 23 the input
-     * is the windows, and the body is split around its apply-templates — so a capture read
-     * there is empty forever. The compiler can see it, so it refuses it by name, as it
-     * refuses captures on an eater; the apply-templates select is the one place a group
-     * may be named, because it is the idiom that hands the input to a mode and is not read.
-     * A named template the document template calls runs over the same no-match, so the
-     * refusal follows call-template edges from the document template (E37).
-     */
+    /// E37: the document template's body runs against no match — under design 23 the input
+    /// is the windows, and the body is split around its apply-templates — so a capture read
+    /// there is empty forever. The compiler can see it, so it refuses it by name, as it
+    /// refuses captures on an eater; the apply-templates select is the one place a group
+    /// may be named, because it is the idiom that hands the input to a mode and is not read.
+    /// A named template the document template calls runs over the same no-match, so the
+    /// refusal follows call-template edges from the document template (E37).
     private boolean inDocumentTemplate;
     private boolean inApplySelect;
     private final Set<String> ownCaptures = new HashSet<>();
-    /** This template's captures that declare a kind (design 25 §9), by name. */
+    /// This template's captures that declare a kind (design 25 §9), by name.
     private final Map<String, Cast> ownCasts = new HashMap<>();
     private final List<String> documentTemplates = new ArrayList<>();
     private final Map<String, Set<String>> callsByTemplate = new HashMap<>();
-    /** The first match read in each template, for the message that names it. */
+    /// The first match read in each template, for the message that names it.
     private final Map<String, String> matchReadByTemplate = new HashMap<>();
 
-    /**
-     * An operation on a collection named by a bare reference, with the types it accepts
-     * (design 35 §5): judged against the declaration in {@link #report()}. A collection
-     * reached through an accessor is a run-time fact and is not here.
-     */
+    /// An operation on a collection named by a bare reference, with the types it accepts
+    /// (design 35 §5): judged against the declaration in [#report()]. A collection
+    /// reached through an accessor is a run-time fact and is not here.
     private record TypedUse(String templateName, String name, String verb, Set<Declaration.Type> accepts) {
 
     }
@@ -137,7 +127,7 @@ final class ReferenceCheck {
                                               + " by apply-templates, measured with size, cut with slice, or read with"
                                               + " bytes and a limit (design 50 S3).";
 
-    /** Whether the reference being read must produce text — a collection there is refused. */
+    /// Whether the reference being read must produce text — a collection there is refused.
     private boolean asText = true;
 
     /// Whether the reference being read is a stream accessor's stream, which a stream may be.
@@ -154,13 +144,13 @@ final class ReferenceCheck {
 
     private final List<CastCapture> castCaptures = new ArrayList<>();
 
-    /** How many {@code for-each} bodies enclose the node being visited. */
+    /// How many `for-each` bodies enclose the node being visited.
     private int iterationDepth;
 
-    /** Whether the reference being read belongs to a sort key rather than to a body. */
+    /// Whether the reference being read belongs to a sort key rather than to a body.
     private boolean inSortKey;
 
-    /** How many {@code for-each-group} bodies enclose the node being visited. */
+    /// How many `for-each-group` bodies enclose the node being visited.
     private int groupDepth;
 
     ReferenceCheck(final Project project, final List<Message> warnings) {
@@ -169,35 +159,29 @@ final class ReferenceCheck {
         this.warnings = warnings;
     }
 
-    /**
-     * Note that a name is bound: a capture, a variable, a transform's target, a put into a
-     * scalar. Every such site comes through here, so the rule that a bound name is a declared
-     * name is judged once, in {@link #report()}, against every declaration in the configuration.
-     */
+    /// Note that a name is bound: a capture, a variable, a transform's target, a put into a
+    /// scalar. Every such site comes through here, so the rule that a bound name is a declared
+    /// name is judged once, in [#report()], against every declaration in the configuration.
     private void bind(final String name) {
         writable.add(name);
         binds.add(new NamedUse(templateName, name));
     }
 
-    /**
-     * A block's own declaration — a parameter, an argument, a loop's {@code as} — which is a
-     * declaration in place, scoped to the block (design 35 §4), so it owes no other.
-     */
+    /// A block's own declaration — a parameter, an argument, a loop's `as` — which is a
+    /// declaration in place, scoped to the block (design 35 §4), so it owes no other.
     private void bindImplicit(final String name) {
         writable.add(name);
         implicit.add(new NamedUse(templateName, name));
     }
 
-    /** Whether the template declares the name in place — see {@link #bindImplicit}. */
+    /// Whether the template declares the name in place — see [#bindImplicit].
     private boolean implicitIn(final String template, final String name) {
         return implicit.contains(new NamedUse(template, name));
     }
 
-    /**
-     * Walk one template, once, in authored order, before {@link #report()}: guard, then
-     * captures, then body, which is the order that decides which of two unknown names a
-     * template reports.
-     */
+    /// Walk one template, once, in authored order, before [#report()]: guard, then
+    /// captures, then body, which is the order that decides which of two unknown names a
+    /// template reports.
     void template(final Template template) {
         templateName = template.name();
         inDocumentTemplate = template.match() instanceof MatchExpression.Source;
@@ -431,11 +415,9 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * A collection an operation acts on, as a reference: read as a collection rather than as
-     * text, and — when it is a bare declared name — judged against the types the operation
-     * accepts. Reached through an accessor, its type is a run-time fact (design 35 §5).
-     */
+    /// A collection an operation acts on, as a reference: read as a collection rather than as
+    /// text, and — when it is a bare declared name — judged against the types the operation
+    /// accepts. Reached through an accessor, its type is a run-time fact (design 35 §5).
     private void target(final RefExpression ref, final String verb, final Declaration.Type... accepts) {
         if (ref.parts().size() == 1 && ref.parts().getFirst() instanceof RefExpression.RefPart.Counter counter
             && mutation(verb)) {
@@ -475,13 +457,13 @@ final class ReferenceCheck {
         };
     }
 
-    /** Whether a target verb changes its collection, as opposed to walking or reading it. */
+    /// Whether a target verb changes its collection, as opposed to walking or reading it.
     private static boolean mutation(final String verb) {
         return verb.startsWith("appends") || verb.startsWith("inserts") || verb.startsWith("puts")
                || verb.startsWith("removes") || verb.startsWith("clears");
     }
 
-    /** A reference read for its value, which may be a collection. */
+    /// A reference read for its value, which may be a collection.
     private void value(final RefExpression ref) {
         final boolean was = asText;
         asText = false;
@@ -514,7 +496,7 @@ final class ReferenceCheck {
                || kind == RefExpression.RefPart.Accessor.Kind.BYTES;
     }
 
-    /** What each accessor reads (design 35 §5's table, design 50 S11's). */
+    /// What each accessor reads (design 35 §5's table, design 50 S11's).
     private static Declaration.Type[] accepts(final RefExpression.RefPart.Accessor.Kind kind) {
         return switch (kind) {
             case GET -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP};
@@ -531,11 +513,9 @@ final class ReferenceCheck {
     }
 
 
-    /**
-     * A binder that produces one value may not name a list (design 35 §5: plain assignment to a
-     * list is a compile error). A list is filled by {@code append}, by a capture, or by a
-     * {@code variable} whose body captures into it; one value has no position to go to.
-     */
+    /// A binder that produces one value may not name a list (design 35 §5: plain assignment to a
+    /// list is a compile error). A list is filled by `append`, by a capture, or by a
+    /// `variable` whose body captures into it; one value has no position to go to.
     private void oneValue(final String name) {
         if (name != null) {
             typedUses.add(new TypedUse(templateName, name, "binds one value to",
@@ -543,7 +523,7 @@ final class ReferenceCheck {
         }
     }
 
-    /** The shape almost every instruction has: some selects read, an optional name bound. */
+    /// The shape almost every instruction has: some selects read, an optional name bound.
     private void transform(final List<RefExpression> select, final String name) {
         select.forEach(this::read);
         if (name != null) {
@@ -551,15 +531,13 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * Design/17 §8's lint, decided in place: a typed literal compared against an uncast
-     * reference is the strict rule's one foot-gun — a capture is text unless it declares a
-     * kind (design 25 §9), so the comparison is false on every record, silently — and it is
-     * statically visible, so it draws a warning (D36's tier: warnings until a lint can prove
-     * confusion rather than suspect it). The mirror image since D50 — a text literal against a
-     * capture that declares a kind — is the same foot-gun the other way round. Conditions
-     * also carry reads, which are collected on the same visit.
-     */
+    /// Design/17 §8's lint, decided in place: a typed literal compared against an uncast
+    /// reference is the strict rule's one foot-gun — a capture is text unless it declares a
+    /// kind (design 25 §9), so the comparison is false on every record, silently — and it is
+    /// statically visible, so it draws a warning (D36's tier: warnings until a lint can prove
+    /// confusion rather than suspect it). The mirror image since D50 — a text literal against a
+    /// capture that declares a kind — is the same foot-gun the other way round. Conditions
+    /// also carry reads, which are collected on the same visit.
     private void condition(final Condition condition) {
         switch (condition) {
             case Condition.Compare value -> {
@@ -599,10 +577,8 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * E21's hazard, caught rather than rediscovered: outside an iteration nothing sets
-     * {@code position()}, so these read false on every record. Inside one they are exact.
-     */
+    /// E21's hazard, caught rather than rediscovered: outside an iteration nothing sets
+    /// `position()`, so these read false on every record. Inside one they are exact.
     private void positional(final String spelling) {
         if (iterationDepth == 0) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
@@ -611,7 +587,7 @@ final class ReferenceCheck {
         }
     }
 
-    /** A typed literal on one side, an uncast reference to no declared kind on the other. */
+    /// A typed literal on one side, an uncast reference to no declared kind on the other.
     private boolean mismatch(final Condition.Operand literalSide,
                              final Condition.Operand refSide) {
         return literalSide.literal() != null
@@ -622,7 +598,7 @@ final class ReferenceCheck {
                && declaredKind(refSide.ref()) == null;
     }
 
-    /** A text literal against an uncast reference to a capture that declares a kind: the kind. */
+    /// A text literal against an uncast reference to a capture that declares a kind: the kind.
     private Cast textAgainstDeclared(final Condition.Operand literalSide,
                                      final Condition.Operand refSide) {
         return literalSide.literal() instanceof Condition.Literal.Text
@@ -633,7 +609,7 @@ final class ReferenceCheck {
                 : null;
     }
 
-    /** The kind a single-part reference to one of this template's captures declares, or null. */
+    /// The kind a single-part reference to one of this template's captures declares, or null.
     private Cast declaredKind(final RefExpression ref) {
         if (ref.parts().size() == 1
             && ref.parts().getFirst() instanceof RefExpression.RefPart.Capture capture
@@ -715,7 +691,7 @@ final class ReferenceCheck {
         }
     }
 
-    /** One function read, wherever it sits: the hazards are about where, not about what. */
+    /// One function read, wherever it sits: the hazards are about where, not about what.
     private void function(final EngineVars function) {
         if (inSortKey) {
             sortKeyPositional(function);
@@ -728,11 +704,9 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * A sort key decides the order, so it cannot ask where an entry will land: nothing
-     * has a position until the keys have been compared. {@code index()} is fine there —
-     * it names the record, which is known — and is how a key reaches a parallel list.
-     */
+    /// A sort key decides the order, so it cannot ask where an entry will land: nothing
+    /// has a position until the keys have been compared. `index()` is fine there —
+    /// it names the record, which is known — and is how a key reaches a parallel list.
     private void sortKeyPositional(final EngineVars function) {
         if (function == EngineVars.POSITION || function == EngineVars.LAST) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
@@ -742,7 +716,7 @@ final class ReferenceCheck {
         }
     }
 
-    /** The grouping names carry the iteration names' hazard, outside a grouping. */
+    /// The grouping names carry the iteration names' hazard, outside a grouping.
     private void groupOnly(final EngineVars function) {
         if (EngineVars.GROUP_ONLY.contains(function)) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
@@ -751,12 +725,10 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * The same hazard the positional conditions carry, on the variables that carry it
-     * too: outside an iteration nothing sets these, and absence here is
-     * quiet — {@code position()} writes nothing, and an index reference falls back to
-     * the first entry, which is a wrong value rather than no value.
-     */
+    /// The same hazard the positional conditions carry, on the variables that carry it
+    /// too: outside an iteration nothing sets these, and absence here is
+    /// quiet — `position()` writes nothing, and an index reference falls back to
+    /// the first entry, which is a wrong value rather than no value.
     private void iterationOnly(final EngineVars function) {
         if (EngineVars.ITERATION_ONLY.contains(function)) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
@@ -764,11 +736,9 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * What could only be decided once the whole configuration had been seen. The order is
-     * a contract, because it decides which error a doubly faulty configuration reports:
-     * the refusals first, the substring warning last.
-     */
+    /// What could only be decided once the whole configuration had been seen. The order is
+    /// a contract, because it decides which error a doubly faulty configuration reports:
+    /// the refusals first, the substring warning last.
     void report() {
         for (final String document : documentTemplates) {
             refuseMatchReadsCalledFrom(document, document, new HashSet<>(), new StringBuilder());
@@ -826,13 +796,11 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * E37 through call-template: a named template the document template calls, directly or
-     * through other calls, runs its body over the caller's no-match, so a match read in it is
-     * as empty as one in the document template's own body, and is refused with the chain of
-     * calls that reaches it. A template a matching template also calls is still refused —
-     * the call from the document template is empty whoever else makes it.
-     */
+    /// E37 through call-template: a named template the document template calls, directly or
+    /// through other calls, runs its body over the caller's no-match, so a match read in it is
+    /// as empty as one in the document template's own body, and is refused with the chain of
+    /// calls that reaches it. A template a matching template also calls is still refused —
+    /// the call from the document template is empty whoever else makes it.
     private void refuseMatchReadsCalledFrom(final String document, final String caller,
                                             final Set<String> visited, final StringBuilder chain) {
         for (final String called : callsByTemplate.getOrDefault(caller, Set.of())) {
@@ -852,13 +820,11 @@ final class ReferenceCheck {
         }
     }
 
-    /**
-     * Design/17 §10's unknown-reference refusal: a read of a name that nothing writes — no
-     * capture, no {@code variable}, no transform bind, no parameter — is a compile-time
-     * error naming the reference and its template. This is where typos actually are, and
-     * it costs nothing at run time; the alternative is a configuration that appears to
-     * work and quietly reads absence forever.
-     */
+    /// Design/17 §10's unknown-reference refusal: a read of a name that nothing writes — no
+    /// capture, no `variable`, no transform bind, no parameter — is a compile-time
+    /// error naming the reference and its template. This is where typos actually are, and
+    /// it costs nothing at run time; the alternative is a configuration that appears to
+    /// work and quietly reads absence forever.
     private void checkRead(final Read read) {
         for (final RefExpression.RefPart part : read.ref().parts()) {
             if (part instanceof final RefExpression.RefPart.Accessor accessor
@@ -925,11 +891,9 @@ final class ReferenceCheck {
         return target != null && target.type() == Declaration.Type.STREAM && read.ref().parts().size() == 1;
     }
 
-    /**
-     * Design 35's two halves of an unknown reference: no declaration names it; nothing writes
-     * it. The second half is for scalars — a declared collection nothing fills is legitimately
-     * empty, and is walked zero times or sized at nothing.
-     */
+    /// Design 35's two halves of an unknown reference: no declaration names it; nothing writes
+    /// it. The second half is for scalars — a declared collection nothing fills is legitimately
+    /// empty, and is walked zero times or sized at nothing.
     private void declaredAndWritten(final String template, final String name, final String verb) {
         declared(template, name, verb);
         final Declaration declaration = declarations.get(name);
@@ -944,7 +908,7 @@ final class ReferenceCheck {
         }
     }
 
-    /** The first half on its own: a mutation's target owes a declaration, and is itself the writer. */
+    /// The first half on its own: a mutation's target owes a declaration, and is itself the writer.
     private void declared(final String template, final String name, final String verb) {
         if (!declarations.containsKey(name) && !implicitIn(template, name)) {
             throw new ConfigException("Template '" + template + "' " + verb + " '" + name
@@ -954,7 +918,7 @@ final class ReferenceCheck {
         }
     }
 
-    /** The declared type must be the one the operation needs; an undeclared name was refused already. */
+    /// The declared type must be the one the operation needs; an undeclared name was refused already.
     private void requireType(final NamedUse use, final Declaration.Type type, final String verb) {
         final Declaration declaration = declarations.get(use.name());
         if (declaration != null && declaration.type() != type) {

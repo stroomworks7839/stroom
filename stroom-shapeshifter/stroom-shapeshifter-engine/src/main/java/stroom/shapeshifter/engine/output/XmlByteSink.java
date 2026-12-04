@@ -25,48 +25,44 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/**
- * An {@link OutputSink} that serialises structure the way Stroom's own serialiser does.
- *
- * <p>Design 21 phase 2a. The structural calls — {@link #startElement}, {@link #namespace},
- * {@link #startAttribute}/{@link #endAttribute}, {@link #endElement} — tell the sink where it is,
- * and {@link #write} means what design 20 §4B says it means by the innermost open container: raw
- * bytes at document level, content inside an element, the value inside an attribute. Nothing
- * else in the engine changes meaning; a configuration that never opens a container gets the
- * byte-transparent sink it always had.
- *
- * <p>The bytes are Saxon's, because Stroom's DS3 goldens are Saxon's (D41, E35): XML declaration
- * left to the caller as document-level text; indent three per level; an element with element
- * children closes on its own line, one with text closes inline, one with nothing self-closes;
- * and the start tag wraps by Saxon's {@code XMLIndenter} rule, read from its bytecode — sum
- * {@code 9 + uri} for a default namespace declaration, {@code prefix + 10 + uri} for a prefixed
- * one, {@code name + value + 8} for an attribute ({@code + 9} with a prefix, raw value lengths),
- * and if the sum exceeds 80 every attribute after the first goes on its own line, aligned under
- * the first. Entities are Saxon's too: {@code &#34;} for a quote, {@code &#xA;}, {@code &#xD;}
- * and {@code &#x9;} for the whitespace controls in attribute values, {@code &#xD;} in content.
- *
- * <p>The ordering rule of design 20 §4B is enforced here for what the compiler cannot see: a
- * namespace or attribute arriving after content is refused by name. Prefixes are the author's:
- * an element whose namespace is given and whose prefix is not already bound to it declares the
- * binding itself (S3's element-declared form); one whose prefix is unbound is written as told,
- * since bytes cannot be wrong about a URI they do not carry — the event sink is where that is
- * refused.
- */
+/// An [OutputSink] that serialises structure the way Stroom's own serialiser does.
+///
+/// Design 21 phase 2a. The structural calls — [#startElement], [#namespace],
+/// [#startAttribute]/[#endAttribute], [#endElement] — tell the sink where it is,
+/// and [#write] means what design 20 §4B says it means by the innermost open container: raw
+/// bytes at document level, content inside an element, the value inside an attribute. Nothing
+/// else in the engine changes meaning; a configuration that never opens a container gets the
+/// byte-transparent sink it always had.
+///
+/// The bytes are Saxon's, because Stroom's DS3 goldens are Saxon's (D41, E35): XML declaration
+/// left to the caller as document-level text; indent three per level; an element with element
+/// children closes on its own line, one with text closes inline, one with nothing self-closes;
+/// and the start tag wraps by Saxon's `XMLIndenter` rule, read from its bytecode — sum
+/// `9 + uri` for a default namespace declaration, `prefix + 10 + uri` for a prefixed
+/// one, `name + value + 8` for an attribute (`+ 9` with a prefix, raw value lengths),
+/// and if the sum exceeds 80 every attribute after the first goes on its own line, aligned under
+/// the first. Entities are Saxon's too: `&#34;` for a quote, `&#xA;`, `&#xD;`
+/// and `&#x9;` for the whitespace controls in attribute values, `&#xD;` in content.
+///
+/// The ordering rule of design 20 §4B is enforced here for what the compiler cannot see: a
+/// namespace or attribute arriving after content is refused by name. Prefixes are the author's:
+/// an element whose namespace is given and whose prefix is not already bound to it declares the
+/// binding itself (S3's element-declared form); one whose prefix is unbound is written as told,
+/// since bytes cannot be wrong about a URI they do not carry — the event sink is where that is
+/// refused.
 public final class XmlByteSink implements OutputSink {
 
     private static final int LINE_LENGTH = 80;
     private static final int INDENT = 3;
 
-    /** Indents for every depth a document is likely to reach; see {@link #spaces(int)}. */
+    /// Indents for every depth a document is likely to reach; see [#spaces(int)].
     private static final String[] INDENTS = indents();
 
-    /**
-     * How the bytes are laid out. {@link #INDENTED} is Saxon's: children on their own lines at
-     * three per level, long start tags wrapped, whitespace between elements the indenter's.
-     * {@link #FAITHFUL} adds nothing and drops nothing: every character written is written,
-     * no line is broken, which is the image a whitespace-significant document needs (design 22
-     * phase 3, {@code preserveWhitespace}).
-     */
+    /// How the bytes are laid out. [#INDENTED] is Saxon's: children on their own lines at
+    /// three per level, long start tags wrapped, whitespace between elements the indenter's.
+    /// [#FAITHFUL] adds nothing and drops nothing: every character written is written,
+    /// no line is broken, which is the image a whitespace-significant document needs (design 22
+    /// phase 3, `preserveWhitespace`).
     public enum Layout {
         INDENTED,
         FAITHFUL
@@ -74,25 +70,23 @@ public final class XmlByteSink implements OutputSink {
 
     private final OutputStream out;
     private final Layout layout;
-    /**
-     * The element being written, or null at document level.
-     *
-     * <p>This was an {@code ArrayDeque<Element>}, which an element pushed and popped as it opened
-     * and closed. It was redundant: an {@link Element} already holds its parent and its level, so
-     * the stack is the chain, and popping is following one field.
-     */
+    /// The element being written, or null at document level.
+    ///
+    /// This was an `ArrayDeque<Element>`, which an element pushed and popped as it opened
+    /// and closed. It was redundant: an [Element] already holds its parent and its level, so
+    /// the stack is the chain, and popping is following one field.
     private Element innermost;
     private long position;
     private Attribute attribute;
-    /** The bytes between writes that did not finish a UTF-8 sequence; see {@link #write}. */
+    /// The bytes between writes that did not finish a UTF-8 sequence; see [#write].
     private final Utf8.Carry carry = new Utf8.Carry();
 
-    /** A sink writing Saxon's indented layout. */
+    /// A sink writing Saxon's indented layout.
     public XmlByteSink(final OutputStream out) {
         this(out, Layout.INDENTED);
     }
 
-    /** A sink writing the given layout. */
+    /// A sink writing the given layout.
     public XmlByteSink(final OutputStream out, final Layout layout) {
         this.out = out;
         this.layout = layout;
@@ -137,11 +131,9 @@ public final class XmlByteSink implements OutputSink {
         element.declarationCount += 2;
     }
 
-    /**
-     * A prefix's binding here, or null — walked up the open elements rather than held as a map.
-     *
-     * <p>The innermost declaration wins, which is what a copied-down map said by overwriting.
-     */
+    /// A prefix's binding here, or null — walked up the open elements rather than held as a map.
+    ///
+    /// The innermost declaration wins, which is what a copied-down map said by overwriting.
     private static String inScope(final Element from, final String prefix) {
         for (Element e = from; e != null; e = e.parent) {
             for (int i = 0; i < e.declarationCount; i += 2) {
@@ -153,7 +145,7 @@ public final class XmlByteSink implements OutputSink {
         return null;
     }
 
-    /** Add a name and value to a flat pair array, growing it — null until the first pair. */
+    /// Add a name and value to a flat pair array, growing it — null until the first pair.
     private static String[] append(final String[] pairs, final int count,
                                    final String name, final String value) {
         String[] grown = pairs;
@@ -254,11 +246,9 @@ public final class XmlByteSink implements OutputSink {
         emit(escapeContent(text));
     }
 
-    /**
-     * Pending whitespace at a boundary — a child starting, the element closing. In an element that
-     * has text it is text, and is written (a parser splits one text node at line ends, so the last
-     * line of a {@code <pre>} arrives alone); in element-only content it is the indenter's, and goes.
-     */
+    /// Pending whitespace at a boundary — a child starting, the element closing. In an element that
+    /// has text it is text, and is written (a parser splits one text node at line ends, so the last
+    /// line of a `<pre>` arrives alone); in element-only content it is the indenter's, and goes.
     private void settleWhitespace(final Element element) {
         if (element.pendingWhitespace.isEmpty()) {
             return;
@@ -335,7 +325,7 @@ public final class XmlByteSink implements OutputSink {
         element.started = true;
     }
 
-    /** Saxon's {@code XMLIndenter.startContent} sum, on raw lengths, which decides wrapping. */
+    /// Saxon's `XMLIndenter.startContent` sum, on raw lengths, which decides wrapping.
     private static int saxonAttributeLength(final Element element) {
         int total = 0;
         for (int i = 0; i < element.declarationCount; i += 2) {
@@ -406,7 +396,7 @@ public final class XmlByteSink implements OutputSink {
         return element;
     }
 
-    /** The same, for the one call that names no subject. */
+    /// The same, for the one call that names no subject.
     private Element current(final String call) {
         final Element element = innermost;
         if (element == null) {
@@ -440,14 +430,12 @@ public final class XmlByteSink implements OutputSink {
         return layout == Layout.INDENTED;
     }
 
-    /**
-     * An indent of {@code n} spaces.
-     *
-     * <p>Held rather than built. Every indented start tag and every indented end tag asks for
-     * one, the depths a document reaches are few and small, and {@code " ".repeat(n)} allocated
-     * a fresh string for each. Depths past the table are still built, because a document deep
-     * enough to reach it has larger problems than this allocation.
-     */
+    /// An indent of `n` spaces.
+    ///
+    /// Held rather than built. Every indented start tag and every indented end tag asks for
+    /// one, the depths a document reaches are few and small, and `" ".repeat(n)` allocated
+    /// a fresh string for each. Depths past the table are still built, because a document deep
+    /// enough to reach it has larger problems than this allocation.
     private static String spaces(final int n) {
         return n < INDENTS.length ? INDENTS[n] : " ".repeat(n);
     }
@@ -466,20 +454,18 @@ public final class XmlByteSink implements OutputSink {
         private final int level;
         private final Element parent;
         private final boolean omitIfEmpty;
-        /**
-         * This element's own declarations and attributes, as flat {@code prefix, uri, …} and
-         * {@code qName, value, …} pairs, null until there is one.
-         *
-         * <p>A {@code List<String[]>} allocated a list <i>and</i> a two-element array per entry,
-         * per element written — 40,260 elements and 36,600 attributes per operation on the
-         * element-heavy row. Most elements declare no namespace at all, so the common case is now
-         * two null fields rather than two empty lists.
-         *
-         * <p><b>There is no scope map.</b> A prefix's binding used to be a
-         * {@code Map<String, String>} shared with the parent and copied on first declaration.
-         * Looking it up walks the parent chain instead: the chain is short, the declarations are
-         * few, and a document with no namespaces touches nothing.
-         */
+        /// This element's own declarations and attributes, as flat `prefix, uri, …` and
+        /// `qName, value, …` pairs, null until there is one.
+        ///
+        /// A `List<String[]>` allocated a list *and* a two-element array per entry,
+        /// per element written — 40,260 elements and 36,600 attributes per operation on the
+        /// element-heavy row. Most elements declare no namespace at all, so the common case is now
+        /// two null fields rather than two empty lists.
+        ///
+        /// **There is no scope map.** A prefix's binding used to be a
+        /// `Map<String, String>` shared with the parent and copied on first declaration.
+        /// Looking it up walks the parent chain instead: the chain is short, the declarations are
+        /// few, and a document with no namespaces touches nothing.
         private String[] declarations;
         private int declarationCount;
         private String[] attributes;

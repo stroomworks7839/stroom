@@ -26,15 +26,13 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pins for the reverse start-finder (§6 Phase 4). The two-pass design makes a wrong
- * proposal harmless — the forward attempt refuses it and the search falls back — but a
- * finder that <em>misses</em> a start is a silent wrong NO_MATCH, so the warrant here is
- * differential: every reverse-qualified shape is run against the JDK on adversarial and
- * randomised inputs, misses included. Selection is pinned too: {@code explain()} names the
- * strategy, and the patterns v1 refuses (non-ASCII classes outside the byte-safe licence)
- * fall back and still answer correctly.
- */
+/// Pins for the reverse start-finder (§6 Phase 4). The two-pass design makes a wrong
+/// proposal harmless — the forward attempt refuses it and the search falls back — but a
+/// finder that *misses* a start is a silent wrong NO_MATCH, so the warrant here is
+/// differential: every reverse-qualified shape is run against the JDK on adversarial and
+/// randomised inputs, misses included. Selection is pinned too: `explain()` names the
+/// strategy, and the patterns v1 refuses (non-ASCII classes outside the byte-safe licence)
+/// fall back and still answer correctly.
 class ReverseTest {
 
     private static final String[] QUALIFIED = {
@@ -123,12 +121,10 @@ class ReverseTest {
         }
     }
 
-    /**
-     * The audit's catch, pinned forever: the first cut compiled byte-safe repeats as
-     * character tries, the backwards walk died at the first continuation byte, and non-ASCII
-     * input turned trusted misses into wrong answers and starts into too-late ones. Every
-     * case here failed before {@code NfaCompiler.compileByteLevel}.
-     */
+    /// The audit's catch, pinned forever: the first cut compiled byte-safe repeats as
+    /// character tries, the backwards walk died at the first continuation byte, and non-ASCII
+    /// input turned trusted misses into wrong answers and starts into too-late ones. Every
+    /// case here failed before `NfaCompiler.compileByteLevel`.
     @Test
     void nonAsciiInputAgreesWithTheJdk() {
         final String[][] cases = {
@@ -166,9 +162,9 @@ class ReverseTest {
         }
     }
 
-    /** {@code \G} anchors to the search start; neither acceleration may touch it. The
-     * forced-TREE case pinned the audit's crash: a reverse program containing {@code \G}
-     * reached the finder, whose assertion evaluator throws on it. */
+    /// `\G` anchors to the search start; neither acceleration may touch it. The
+    /// forced-TREE case pinned the audit's crash: a reverse program containing `\G`
+    /// reached the finder, whose assertion evaluator throws on it.
     @Test
     void searchStartAnchorsAreExcludedAndStillAnswer() {
         assertThat(BytePattern.compile("\\Gabc$").explain())
@@ -184,8 +180,8 @@ class ReverseTest {
         assertThat(forcedTree.match(abc, 0, abc.length, Anchoring.UNANCHORED)).isTrue();
     }
 
-    /** Tree-carrying patterns report the strategy too — the audit caught the accel line
-     * sitting below the tree early-return, which also weakened this class's exclusion pins. */
+    /// Tree-carrying patterns report the strategy too — the audit caught the accel line
+    /// sitting below the tree early-return, which also weakened this class's exclusion pins.
     @Test
     void treeCarryingQualifiedPatternsNameTheStrategy() {
         assertThat(BytePattern

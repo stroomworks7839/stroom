@@ -32,7 +32,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The sample's experiment is the subject's match alone, at the root, under the document's source settings. */
+/// The sample's experiment is the subject's match alone, at the root, under the document's source settings.
 class SampleExperimentTest {
 
     @Test

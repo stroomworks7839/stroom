@@ -28,6 +28,12 @@
     <!-- Legacy code so best left alone -->
     <suppress files="[\\/]stroom[\\/]legacy[\\/]" checks=".*"/>
 
+    <!-- Markdown doc comments are required of Shapeshifter's sources only: its modules, the -->
+    <!-- stroom.shapeshifter packages elsewhere and the workbench's Shapeshifter stories     -->
+    <suppress id="markdownDocComments"
+              files="^(?!.*([\\/]stroom-shapeshifter[\\/]stroom-shapeshifter-[a-z-]+[\\/]src[\\/]|[\\/]stroom[\\/]shapeshifter[\\/]|[\\/]app[\\/]shapeshifter[\\/]))"/>
+    <suppress id="markdownDocComments" files="[\\/]package-info\.java$"/>
+
     <!-- Suppress var warnings for DaoImpl classes as use with jooq is justified -->
 <!--    <suppress files="[\\/]stroom[\\/].*[\\/]impl[\\/]db[\\/].*DaoImpl.java" checks="IllegalType"/>-->
 </suppressions>

@@ -30,77 +30,69 @@ import stroom.shapeshifter.regex.internal.Utf8;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/**
- * Matches a {@link BytePattern} against byte data.
- * <p>
- * Holds the mutable match state, so it is <b>not thread safe</b>; allocate one per thread and
- * reuse it across matches, as with {@link java.util.regex.Matcher}.
- * <p>
- * Groups are returned as offsets into the caller's array — no copying. Call
- * {@link #groupBytes(int)} only when a copy is genuinely needed.
- */
+/// Matches a [BytePattern] against byte data.
+///
+/// Holds the mutable match state, so it is **not thread safe**; allocate one per thread and
+/// reuse it across matches, as with [java.util.regex.Matcher].
+///
+/// Groups are returned as offsets into the caller's array — no copying. Call
+/// [#groupBytes(int)] only when a copy is genuinely needed.
 public final class ByteMatcher {
 
-    /**
-     * How much the backtracker's (instruction, position) bitset may occupy before a search is
-     * refused. The bounded backtracker runs only when pinned (D32), so there is no automatic
-     * fall-through to another engine: a pinned search that exceeds the budget throws
-     * {@link IllegalStateException}. 128 KB covers a 2,000-instruction program over a 500-byte
-     * record, which is the shape this engine is built for; beyond it the simulation's fixed cost
-     * per position is the better trade.
-     */
+    /// How much the backtracker's (instruction, position) bitset may occupy before a search is
+    /// refused. The bounded backtracker runs only when pinned (D32), so there is no automatic
+    /// fall-through to another engine: a pinned search that exceeds the budget throws
+    /// [IllegalStateException]. 128 KB covers a 2,000-instruction program over a 500-byte
+    /// record, which is the shape this engine is built for; beyond it the simulation's fixed cost
+    /// per position is the better trade.
     private static final int BACKTRACK_BUDGET_BYTES = 128 * 1024;
 
     private final BytePattern pattern;
-    /** {@code pattern.form().singleByte()}, hoisted out of the search loop — see
-     * {@link #splitsCharacter}. */
+    /// `pattern.form().singleByte()`, hoisted out of the search loop — see
+    /// [#splitsCharacter].
     private final boolean singleByteForm;
-    /** The array's end, bound once per {@link #match} for the search loops' gate. D39 deleted the
-     * engines' copies of this bound and this one with them; the overnight chain showed this one
-     * is load-bearing for the JIT (see {@code Utf8#splitsCharacter(byte[], int, int)}), so it
-     * stays — a field, not a local, because a local measured a third of the way short. */
+    /// The array's end, bound once per [#match] for the search loops' gate. D39 deleted the
+    /// engines' copies of this bound and this one with them; the overnight chain showed this one
+    /// is load-bearing for the JIT (see `Utf8#splitsCharacter(byte[], int, int)`), so it
+    /// stays — a field, not a local, because a local measured a third of the way short.
     private int contextEnd;
     private final Plan plan;
     private final PikeVm vm;
     private final Backtracker backtracker;
 
-    /**
-     * The unbounded backtracker, present when the pattern needs it — its constructs run on no
-     * other engine — or when a test pinned it. Never chosen by cost: the pattern's syntax is
-     * the only way in.
-     */
+    /// The unbounded backtracker, present when the pattern needs it — its constructs run on no
+    /// other engine — or when a test pinned it. Never chosen by cost: the pattern's syntax is
+    /// the only way in.
     private final FancyBacktracker fancy;
 
-    /**
-     * The tree-walking engine, present for every fancy and every ambiguous pattern — it runs
-     * first on both since D31/D32 — and when {@link Engine#TREE} was pinned. Null when the
-     * pattern compiled to a scan plan, or when another engine was pinned.
-     */
+    /// The tree-walking engine, present for every fancy and every ambiguous pattern — it runs
+    /// first on both since D31/D32 — and when [Engine#TREE] was pinned. Null when the
+    /// pattern compiled to a scan plan, or when another engine was pinned.
     private final NodeTree.Machine tree;
 
     private final int groupCount;
     private final int[] slots;
 
-    /** The tail-window span: for an END_INPUT-anchored pattern of finite maximum length,
-     * the most bytes a match can span — so no unanchored candidate start exists before
-     * {@code regionTo - tailSpan} ({@code Analysis.byteLength}'s theorem, the same one that
-     * makes bounded lookbehind implementable). -1 when the pattern earns no jump
-     * ({@code design/06-performance-plan.md} §6 Phase 2). */
+    /// The tail-window span: for an END_INPUT-anchored pattern of finite maximum length,
+    /// the most bytes a match can span — so no unanchored candidate start exists before
+    /// `regionTo - tailSpan` (`Analysis.byteLength`'s theorem, the same one that
+    /// makes bounded lookbehind implementable). -1 when the pattern earns no jump
+    /// (`design/06-performance-plan.md` §6 Phase 2).
     private final int tailSpan;
 
-    /** The reverse start-finder (§6 Phase 4), for the unbounded end-anchored patterns the
-     * tail window cannot serve — or null. */
+    /// The reverse start-finder (§6 Phase 4), for the unbounded end-anchored patterns the
+    /// tail window cannot serve — or null.
     private final ReverseScanner reverse;
 
-    /** Whether either end-anchored acceleration applies — the one branch every other
-     * pattern pays for both ({@code ISSUES.md}, accepted costs). */
+    /// Whether either end-anchored acceleration applies — the one branch every other
+    /// pattern pays for both (`ISSUES.md`, accepted costs).
     private final boolean endgame;
 
     private byte[] data;
     private int regionFrom;
     private int regionTo;
-    /** One past the last byte that may be consulted as context — the array's end, bound
-     * into the engine before each search. */
+    /// One past the last byte that may be consulted as context — the array's end, bound
+    /// into the engine before each search.
     private boolean matched;
 
     ByteMatcher(final BytePattern pattern) {
@@ -154,30 +146,28 @@ public final class ByteMatcher {
         this.endgame = tailSpan >= 0 || reverse != null;
     }
 
-    /** The pattern this matcher was created from. */
+    /// The pattern this matcher was created from.
     public BytePattern pattern() {
         return pattern;
     }
 
-    /** Matches against the whole array, searching forward for the leftmost match. */
+    /// Matches against the whole array, searching forward for the leftmost match.
     public boolean find(final byte[] data) {
         return match(data, 0, data.length, Anchoring.UNANCHORED);
     }
 
-    /**
-     * Matches within {@code [regionFrom, to)}, searching from {@code from} — the find-next
-     * spelling: the region stays fixed while the search position advances, so a zero-width
-     * assertion at {@code from} still sees the byte before it. Collapsing the two (passing
-     * {@code from} as the region start) would make every iteration look like a fresh input,
-     * and {@code \b} would report a boundary that is not there.
-     *
-     * <p>The binding block repeats the four-argument entry's on purpose: that entry's call
-     * shape is a measured quantity ({@code ISSUES.md}, the class-shape item), so neither
-     * entry delegates to the other.
-     *
-     * @param anchoring whether the match must begin at {@code from} or may be searched for.
-     * @return true if a match was found; group accessors are then valid until the next call.
-     */
+    /// Matches within `[regionFrom, to)`, searching from `from` — the find-next
+    /// spelling: the region stays fixed while the search position advances, so a zero-width
+    /// assertion at `from` still sees the byte before it. Collapsing the two (passing
+    /// `from` as the region start) would make every iteration look like a fresh input,
+    /// and `\b` would report a boundary that is not there.
+    ///
+    /// The binding block repeats the four-argument entry's on purpose: that entry's call
+    /// shape is a measured quantity (`ISSUES.md`, the class-shape item), so neither
+    /// entry delegates to the other.
+    ///
+    /// @param anchoring whether the match must begin at `from` or may be searched for.
+    /// @return true if a match was found; group accessors are then valid until the next call.
     public boolean match(final byte[] data,
                          final int regionFrom,
                          final int from,
@@ -199,25 +189,23 @@ public final class ByteMatcher {
                 : run(from, anchoring);
     }
 
-    /** Matches at exactly {@code from}. */
+    /// Matches at exactly `from`.
     public boolean matchesAt(final byte[] data, final int from) {
         return match(data, from, data.length, Anchoring.ANCHORED);
     }
 
-    /**
-     * Matches within {@code [from, to)}.
-     *
-     * <p><b>The array must hold the caller's data up to its length.</b> A region may end
-     * mid-character, so deciding whether a match can begin at {@code to} means reading the
-     * byte after it — right for a slice of a fully populated array, wrong for a buffer reused
-     * across reads, where the bytes past the data are the previous read's. A caller reusing a
-     * buffer must blank the tail (as the engine's {@code InputWindow.fillAndBlankTail} does) or
-     * pass an array that ends where its data ends; leaving it stale makes a legal empty match
-     * at the region end fail, silently and according to what was there before.
-     *
-     * @param anchoring whether the match must begin at {@code from} or may be searched for.
-     * @return true if a match was found; group accessors are then valid until the next call.
-     */
+    /// Matches within `[from, to)`.
+    ///
+    /// **The array must hold the caller's data up to its length.** A region may end
+    /// mid-character, so deciding whether a match can begin at `to` means reading the
+    /// byte after it — right for a slice of a fully populated array, wrong for a buffer reused
+    /// across reads, where the bytes past the data are the previous read's. A caller reusing a
+    /// buffer must blank the tail (as the engine's `InputWindow.fillAndBlankTail` does) or
+    /// pass an array that ends where its data ends; leaving it stale makes a legal empty match
+    /// at the region end fail, silently and according to what was there before.
+    ///
+    /// @param anchoring whether the match must begin at `from` or may be searched for.
+    /// @return true if a match was found; group accessors are then valid until the next call.
     public boolean match(final byte[] data,
                          final int from,
                          final int to,
@@ -236,22 +224,20 @@ public final class ByteMatcher {
                 : run(from, anchoring);
     }
 
-    /**
-     * The end-anchored accelerations (§6 Phases 2 and 4), one site ahead of the dispatcher
-     * so the five search loops stay byte-identical. A bounded pattern's unanchored search
-     * starts at {@code regionTo - tailSpan}: no earlier candidate can produce a match
-     * ending at the region end, so leftmost within the window is leftmost overall and
-     * captures are untouched. An unbounded one asks the reverse finder for the leftmost
-     * start and verifies it with a forward anchored attempt — the proven machinery gives
-     * the authoritative match and captures; a refused proposal is never trusted as
-     * NO_MATCH, only a finder miss is.
-     *
-     * <p>This body lives out of line deliberately: both entry points test the one
-     * {@code endgame} flag inline and call this only when it holds, so the
-     * match() -> run() -> searchPlan() inline chain keeps the size the dispatcher split
-     * bought — Phase 4's first cut routed every match through a grown dispatch method and
-     * the scan-plan rows paid up to -46% to the documented cliff.
-     */
+    /// The end-anchored accelerations (§6 Phases 2 and 4), one site ahead of the dispatcher
+    /// so the five search loops stay byte-identical. A bounded pattern's unanchored search
+    /// starts at `regionTo - tailSpan`: no earlier candidate can produce a match
+    /// ending at the region end, so leftmost within the window is leftmost overall and
+    /// captures are untouched. An unbounded one asks the reverse finder for the leftmost
+    /// start and verifies it with a forward anchored attempt — the proven machinery gives
+    /// the authoritative match and captures; a refused proposal is never trusted as
+    /// NO_MATCH, only a finder miss is.
+    ///
+    /// This body lives out of line deliberately: both entry points test the one
+    /// `endgame` flag inline and call this only when it holds, so the
+    /// match() -> run() -> searchPlan() inline chain keeps the size the dispatcher split
+    /// bought — Phase 4's first cut routed every match through a grown dispatch method and
+    /// the scan-plan rows paid up to -46% to the documented cliff.
     private boolean endgameSearch(final int from, final Anchoring anchoring) {
         if (tailSpan >= 0) {
             return run(regionTo - from > tailSpan
@@ -292,7 +278,7 @@ public final class ByteMatcher {
         return searchPlan(from);
     }
 
-    /** Pinned to the tree engine: a structural bailout is contained, not fallen from. */
+    /// Pinned to the tree engine: a structural bailout is contained, not fallen from.
     private boolean runPinnedTree(final int from, final boolean anchored) {
         Arrays.fill(slots, -1);
         try {
@@ -307,11 +293,9 @@ public final class ByteMatcher {
         }
     }
 
-    /**
-     * A fancy pattern: the tree engine first — it measured at or ahead of the JDK on every
-     * fancy workload — with the flat backtracker as the structural fallback when recursion
-     * depth gives out (D31). Both share the step budget's contract.
-     */
+    /// A fancy pattern: the tree engine first — it measured at or ahead of the JDK on every
+    /// fancy workload — with the flat backtracker as the structural fallback when recursion
+    /// depth gives out (D31). Both share the step budget's contract.
     private boolean runFancy(final int from, final boolean anchored) {
         Arrays.fill(slots, -1);
         if (tree != null) {
@@ -330,13 +314,11 @@ public final class ByteMatcher {
         return matched;
     }
 
-    /**
-     * An ambiguous pattern. The tree engine first at every region size — it measured faster
-     * than every flat engine on all 36 automaton corpus patterns (D32) — and the simulation
-     * remains both fallback and guarantee: whatever the engines give up on, one machine
-     * finishes in linear time. A pinned bounded backtracker still runs here, which is what
-     * keeps it under differential test.
-     */
+    /// An ambiguous pattern. The tree engine first at every region size — it measured faster
+    /// than every flat engine on all 36 automaton corpus patterns (D32) — and the simulation
+    /// remains both fallback and guarantee: whatever the engines give up on, one machine
+    /// finishes in linear time. A pinned bounded backtracker still runs here, which is what
+    /// keeps it under differential test.
     private boolean runLinear(final int from, final boolean anchored) {
         Arrays.fill(slots, -1);
         if (backtracker != null) {
@@ -368,7 +350,7 @@ public final class ByteMatcher {
         return matched;
     }
 
-    /** The scan plan's unanchored search: the leftmost start whose attempt succeeds. */
+    /// The scan plan's unanchored search: the leftmost start whose attempt succeeds.
     private boolean searchPlan(final int from) {
         final byte[] firstBytes = plan.firstBytes();
         final var leadingAnchor = plan.leadingAnchor();
@@ -416,25 +398,25 @@ public final class ByteMatcher {
                && data[start - 1] == '\n';
     }
 
-    /**
-     * Whether a match starting at {@code at} would begin inside a character instead of on one.
-     * The contract lives on the UTF-8 spelling in {@link Utf8#splitsCharacter}.
-     * <p>The phase-4 audit's correctness fix is preserved rather than reverted: a single-byte
-     * form has no interior to split, so under RAW or a table a match may still start at bytes
-     * 0x80–0xBF, which is the silent unseeding that audit found. What changed is only the
-     * spelling — a guarded static call rather than {@code pattern.form().splitsCharacter(...)}.
-     * It is the same answer by the sealed set: of the three forms
-     * {@link stroom.shapeshifter.regex.internal.ByteForm} permits, the two single-byte ones
-     * answer {@code false} unconditionally and the only multi-byte one is UTF-8. A fourth form
-     * would break that equivalence, which is why {@code ByteFormInvariantTest} pins it.
-     * <p>The spelling matters because this gate runs once per candidate start position — for a
-     * {@code (?m)} miss it <em>is</em> the search loop — and the interface call does not inline
-     * there. Measured on the encoding plan's before/after pair, 2026-09-03: the polymorphic form
-     * cost 5.5× on {@code AnchoredSearchBenchmark} line_miss, 14% on
-     * {@code EndAnchoredSearchBenchmark} BOUNDED_HIT and 3% on per-match weblog. Caching the form
-     * in a field recovers none of the first and a third of the second; only devirtualising the
-     * call recovers all three (design 06 §1).
-     */
+    /// Whether a match starting at `at` would begin inside a character instead of on one.
+    /// The contract lives on the UTF-8 spelling in [Utf8#splitsCharacter].
+    ///
+    /// The phase-4 audit's correctness fix is preserved rather than reverted: a single-byte
+    /// form has no interior to split, so under RAW or a table a match may still start at bytes
+    /// 0x80–0xBF, which is the silent unseeding that audit found. What changed is only the
+    /// spelling — a guarded static call rather than `pattern.form().splitsCharacter(...)`.
+    /// It is the same answer by the sealed set: of the three forms
+    /// [stroom.shapeshifter.regex.internal.ByteForm] permits, the two single-byte ones
+    /// answer `false` unconditionally and the only multi-byte one is UTF-8. A fourth form
+    /// would break that equivalence, which is why `ByteFormInvariantTest` pins it.
+    ///
+    /// The spelling matters because this gate runs once per candidate start position — for a
+    /// `(?m)` miss it *is* the search loop — and the interface call does not inline
+    /// there. Measured on the encoding plan's before/after pair, 2026-09-03: the polymorphic form
+    /// cost 5.5× on `AnchoredSearchBenchmark` line_miss, 14% on
+    /// `EndAnchoredSearchBenchmark` BOUNDED_HIT and 3% on per-match weblog. Caching the form
+    /// in a field recovers none of the first and a third of the second; only devirtualising the
+    /// call recovers all three (design 06 §1).
     private boolean splitsCharacter(final int at) {
         return !singleByteForm && Utf8.splitsCharacter(data, at, contextEnd);
     }
@@ -455,45 +437,45 @@ public final class ByteMatcher {
     // Results
     // -----------------------------------------------------------------------------------
 
-    /** The buffer offset where the match starts. */
+    /// The buffer offset where the match starts.
     public int start() {
         return start(0);
     }
 
-    /** The buffer offset one past the last byte of the match. */
+    /// The buffer offset one past the last byte of the match.
     public int end() {
         return end(0);
     }
 
-    /** The buffer offset where a group starts, or -1 if the group did not take part. */
+    /// The buffer offset where a group starts, or -1 if the group did not take part.
     public int start(final int group) {
         checkMatched();
         checkGroup(group);
         return slots[2 * group];
     }
 
-    /** The buffer offset one past a group's last byte, or -1 if the group did not take part. */
+    /// The buffer offset one past a group's last byte, or -1 if the group did not take part.
     public int end(final int group) {
         checkMatched();
         checkGroup(group);
         return slots[2 * group + 1];
     }
 
-    /** True if the group took part in the match — distinct from having matched empty. */
+    /// True if the group took part in the match — distinct from having matched empty.
     public boolean matchedGroup(final int group) {
         checkMatched();
         checkGroup(group);
         return slots[2 * group] >= 0 && slots[2 * group + 1] >= 0;
     }
 
-    /** The span of a group, or null if it did not take part. No bytes are copied. */
+    /// The span of a group, or null if it did not take part. No bytes are copied.
     public ByteSpan group(final int group) {
         return matchedGroup(group)
                 ? new ByteSpan(data, start(group), end(group))
                 : null;
     }
 
-    /** The span of a named group, or null if it did not take part; the name must exist. */
+    /// The span of a named group, or null if it did not take part; the name must exist.
     public ByteSpan group(final String name) {
         final int index = pattern.groupIndex(name);
         if (index < 0) {
@@ -502,14 +484,14 @@ public final class ByteMatcher {
         return group(index);
     }
 
-    /** A copy of a group's bytes, or null if it did not take part. */
+    /// A copy of a group's bytes, or null if it did not take part.
     public byte[] groupBytes(final int group) {
         return matchedGroup(group)
                 ? Arrays.copyOfRange(data, start(group), end(group))
                 : null;
     }
 
-    /** A group decoded as UTF-8, or null if it did not take part. */
+    /// A group decoded as UTF-8, or null if it did not take part.
     public String groupString(final int group) {
         return matchedGroup(group)
                 ? new String(data, start(group), end(group) - start(group), StandardCharsets.UTF_8)

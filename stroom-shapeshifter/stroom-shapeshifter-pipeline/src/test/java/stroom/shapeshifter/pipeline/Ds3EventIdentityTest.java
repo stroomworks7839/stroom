@@ -41,32 +41,26 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-/**
- * Design 21 phase 1's oracle: for every legacy fixture, the events the shapeshifter parser
- * forwards for the migrated configuration are the events Stroom's own DS3 emits for the original,
- * under the three normalisations {@link EventRecorder} names.
- *
- * <p>The fixture ledger is honoured the way the engine's golden suite honours it: a {@code PASS}
- * fixture must agree, a {@code PENDING} one must still disagree — that is the ratchet — and the
- * one config the ledger says must be rejected must be rejected by the migration.
- */
+/// Design 21 phase 1's oracle: for every legacy fixture, the events the shapeshifter parser
+/// forwards for the migrated configuration are the events Stroom's own DS3 emits for the original,
+/// under the three normalisations [EventRecorder] names.
+///
+/// The fixture ledger is honoured the way the engine's golden suite honours it: a `PASS`
+/// fixture must agree, a `PENDING` one must still disagree — that is the ratchet — and the
+/// one config the ledger says must be rejected must be rejected by the migration.
 class Ds3EventIdentityTest {
 
     private static final Path LEGACY = Paths.get(
             "..", "stroom-shapeshifter-engine", "src", "test", "resources", "fixtures", "legacy");
     private static final Path LEDGER = LEGACY.resolveSibling("status.txt");
 
-    /**
-     * Fixtures the byte ledger holds as {@code PENDING} whose remaining difference is invisible to
-     * events, and so must still agree here. Empty since design 21 phase 3 closed E33, E34 and
-     * E35; kept because the ratchet's two directions are the point of it.
-     */
+    /// Fixtures the byte ledger holds as `PENDING` whose remaining difference is invisible to
+    /// events, and so must still agree here. Empty since design 21 phase 3 closed E33, E34 and
+    /// E35; kept because the ratchet's two directions are the point of it.
     private static final Map<String, String> EVENT_IDENTICAL_WHILE_BYTE_PENDING = Map.of();
 
-    /**
-     * The reverse: fixtures the byte ledger holds as {@code PASS} whose events nonetheless
-     * differ from live DS3's. Empty since phase 3; each entry must keep differing while listed.
-     */
+    /// The reverse: fixtures the byte ledger holds as `PASS` whose events nonetheless
+    /// differ from live DS3's. Empty since phase 3; each entry must keep differing while listed.
     private static final Map<String, String> EVENT_DIFFERS_WHILE_BYTE_PASS = Map.of();
 
     @TestFactory
@@ -118,10 +112,8 @@ class Ds3EventIdentityTest {
         }
     }
 
-    /**
-     * The first event at which the two streams part, with two of context either side, or null if
-     * they do not. A whole-list assertion on a hundred events says nothing a reader can use.
-     */
+    /// The first event at which the two streams part, with two of context either side, or null if
+    /// they do not. A whole-list assertion on a hundred events says nothing a reader can use.
     private static String firstDifference(final List<String> ours, final List<String> theirs) {
         final int n = Math.max(ours.size(), theirs.size());
         for (int i = 0; i < n; i++) {
@@ -159,7 +151,7 @@ class Ds3EventIdentityTest {
         return recorder.events();
     }
 
-    /** {@code legacy/<stem>  <STATUS>  note} lines of the engine's fixture ledger. */
+    /// `legacy/<stem>  <STATUS>  note` lines of the engine's fixture ledger.
     private static Map<String, String> ledger() throws IOException {
         return Files.readAllLines(LEDGER).stream()
                 .filter(line -> line.startsWith("legacy/"))

@@ -18,44 +18,40 @@ package stroom.shapeshifter.config;
 
 import java.util.List;
 
-/**
- * A value built from captures and literal text — the configuration's expression language.
- *
- * <p>An expression is a sequence of parts, concatenated. A part is either literal text or a
- * reference to a capture: a group of the match being processed, or a group of some named
- * variable captured earlier and possibly further up the tree.
- *
- * <p>In modern configurations these are built structurally, by an editor, and never parsed from
- * text. The {@code $0}, {@code $var$1} syntax survives only in DS3 XML, and is parsed during
- * import — see the {@code ds3} package.
- *
- * @param parts the parts, concatenated in order
- */
+/// A value built from captures and literal text — the configuration's expression language.
+///
+/// An expression is a sequence of parts, concatenated. A part is either literal text or a
+/// reference to a capture: a group of the match being processed, or a group of some named
+/// variable captured earlier and possibly further up the tree.
+///
+/// In modern configurations these are built structurally, by an editor, and never parsed from
+/// text. The `$0`, `$var$1` syntax survives only in DS3 XML, and is parsed during
+/// import — see the `ds3` package.
+///
+/// @param parts the parts, concatenated in order
 public record RefExpression(List<RefPart> parts) {
 
     public RefExpression {
         parts = parts == null ? List.of() : List.copyOf(parts);
     }
 
-    /** An expression that is nothing but literal text. */
+    /// An expression that is nothing but literal text.
     public static RefExpression text(final String text) {
         return new RefExpression(List.of(new RefPart.Text(text)));
     }
 
-    /** An expression that is one group of the current match. */
+    /// An expression that is one group of the current match.
     public static RefExpression group(final int group) {
         return new RefExpression(List.of(new RefPart.Capture(null, group, null)));
     }
 
-    /** True if this expression is a single literal. */
+    /// True if this expression is a single literal.
     public boolean isText() {
         return parts.size() == 1 && parts.get(0) instanceof RefPart.Text;
     }
 
-    /**
-     * The name this is, when it is exactly a bare read of one — no index, no other part — else
-     * null. A bare name is what a collection site means by its target (design 35 §5).
-     */
+    /// The name this is, when it is exactly a bare read of one — no index, no other part — else
+    /// null. A bare name is what a collection site means by its target (design 35 §5).
     public String bareName() {
         // The group and the label matter: a bare name reads back as group 0 of the name
         // (ReferenceJson.nameRef), so spelling "v" for group 1 of v would lose the 1 — a
@@ -70,17 +66,15 @@ public record RefExpression(List<RefPart> parts) {
                 : null;
     }
 
-    /** One part of a {@link RefExpression}. */
+    /// One part of a [RefExpression].
     public sealed interface RefPart permits RefPart.Capture, RefPart.Text, RefPart.Accessor, RefPart.Counter {
 
-        /**
-         * A reference to a captured value.
-         *
-         * @param varId      the named variable to read from, or null for the current match
-         * @param group      the capture group; 0 is the whole match
-         * @param matchIndex which of a multi-valued variable's entries to read, or null for the
-         *                   most recent
-         */
+        /// A reference to a captured value.
+        ///
+        /// @param varId      the named variable to read from, or null for the current match
+        /// @param group      the capture group; 0 is the whole match
+        /// @param matchIndex which of a multi-valued variable's entries to read, or null for the
+        ///                   most recent
         record Capture(String varId, int group, MatchIndex matchIndex, String label) implements RefPart {
 
             // Spelt out because GWT 2.13 loses the body of an implicit canonical constructor that
@@ -88,40 +82,38 @@ public record RefExpression(List<RefPart> parts) {
             public Capture {
             }
 
-            /** A group by number, or a variable. */
+            /// A group by number, or a variable.
             public Capture(final String varId, final int group, final MatchIndex matchIndex) {
                 this(varId, group, matchIndex, null);
             }
 
-            /** A labelled group of the current match, by name (design 38 §4). */
+            /// A labelled group of the current match, by name (design 38 §4).
             public static Capture label(final String label) {
                 return new Capture(null, 0, null, label);
             }
         }
 
-        /** Literal text. */
+        /// Literal text.
         record Text(String value) implements RefPart {
 
         }
 
-        /**
-         * A function over a collection, in an expression (design 35 §5's accessors and folds,
-         * named after XPath 3.1's {@code array:} and {@code map:} libraries): {@code get},
-         * {@code size}, {@code contains}, {@code last}, {@code head}, {@code keys},
-         * {@code values}, {@code sum}, {@code avg}, {@code min}, {@code max}; and over a stream
-         * (design 50 S11), {@code size} its length, {@code slice} a window onto part of it and
-         * {@code bytes} its bytes, read within a limit. Nothing here mutates; a mutation is a
-         * statement in a body.
-         *
-         * @param of     the collection or stream, as a reference — a declared name, or another
-         *               accessor, which is how nesting is read one level at a time
-         * @param key    {@code get}'s position or key, {@code contains}'s value and {@code slice}'s
-         *               start, else null
-         * @param orElse {@code get}'s default when there is no such entry, or null
-         * @param as     {@code min} and {@code max}'s ordering cast, or null for string form
-         * @param length {@code slice}'s length, or null for the rest of the stream
-         * @param limit  {@code bytes}' limit, the most bytes it reads (S10), else null
-         */
+        /// A function over a collection, in an expression (design 35 §5's accessors and folds,
+        /// named after XPath 3.1's `array:` and `map:` libraries): `get`,
+        /// `size`, `contains`, `last`, `head`, `keys`,
+        /// `values`, `sum`, `avg`, `min`, `max`; and over a stream
+        /// (design 50 S11), `size` its length, `slice` a window onto part of it and
+        /// `bytes` its bytes, read within a limit. Nothing here mutates; a mutation is a
+        /// statement in a body.
+        ///
+        /// @param of     the collection or stream, as a reference — a declared name, or another
+        ///               accessor, which is how nesting is read one level at a time
+        /// @param key    `get`'s position or key, `contains`'s value and `slice`'s
+        ///               start, else null
+        /// @param orElse `get`'s default when there is no such entry, or null
+        /// @param as     `min` and `max`'s ordering cast, or null for string form
+        /// @param length `slice`'s length, or null for the rest of the stream
+        /// @param limit  `bytes`' limit, the most bytes it reads (S10), else null
         record Accessor(Kind kind, RefExpression of, RefExpression key, RefExpression orElse, Cast as,
                         RefExpression length, java.lang.Integer limit)
                 implements RefPart {
@@ -164,7 +156,7 @@ public record RefExpression(List<RefPart> parts) {
                 this(kind, of, key, orElse, as, null, null);
             }
 
-            /** The accessors and folds, each with the spelling a configuration uses. */
+            /// The accessors and folds, each with the spelling a configuration uses.
             public enum Kind {
                 GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, SUM, AVG, MIN, MAX, SLICE, BYTES;
 
@@ -174,10 +166,8 @@ public record RefExpression(List<RefPart> parts) {
             }
         }
 
-        /**
-         * One of the engine's functions — {@code matchCount()}, {@code index()} and the rest
-         * (design 35 §6) — with an index rule for the one that answers a sequence.
-         */
+        /// One of the engine's functions — `matchCount()`, `index()` and the rest
+        /// (design 35 §6) — with an index rule for the one that answers a sequence.
         record Counter(EngineVars counter, MatchIndex matchIndex) implements RefPart {
 
             public Counter {
@@ -188,22 +178,20 @@ public record RefExpression(List<RefPart> parts) {
         }
     }
 
-    /**
-     * Which entry of a multi-valued variable a reference means.
-     *
-     * <p>A variable captured inside a repeating match accumulates one value per match, so a
-     * reference to it has to say which. Absolute ({@code [3]}), relative to the current match
-     * ({@code [+1]}), the last populated entry, or an index read from another variable at
-     * runtime — which is how the engine's own {@code matchCount()} threads a parent's position
-     * into a child's lookup.
-     *
-     * @param index    the index, ignored when {@code varRef} is set
-     * @param isOffset whether {@code index} is relative to the current match rather than absolute
-     * @param isLast   whether this means the last populated entry, ignoring {@code index}
-     * @param varRef   a variable whose value is the index, or null
-     * @param counter  one of the engine's functions whose value is the index, or null; at most
-     *                 one of {@code varRef} and {@code counter} is set
-     */
+    /// Which entry of a multi-valued variable a reference means.
+    ///
+    /// A variable captured inside a repeating match accumulates one value per match, so a
+    /// reference to it has to say which. Absolute (`[3]`), relative to the current match
+    /// (`[+1]`), the last populated entry, or an index read from another variable at
+    /// runtime — which is how the engine's own `matchCount()` threads a parent's position
+    /// into a child's lookup.
+    ///
+    /// @param index    the index, ignored when `varRef` is set
+    /// @param isOffset whether `index` is relative to the current match rather than absolute
+    /// @param isLast   whether this means the last populated entry, ignoring `index`
+    /// @param varRef   a variable whose value is the index, or null
+    /// @param counter  one of the engine's functions whose value is the index, or null; at most
+    ///                 one of `varRef` and `counter` is set
     public record MatchIndex(int index, boolean isOffset, boolean isLast, String varRef,
                              EngineVars counter) {
 

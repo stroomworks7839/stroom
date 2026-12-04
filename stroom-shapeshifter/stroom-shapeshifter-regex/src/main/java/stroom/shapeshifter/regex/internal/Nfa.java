@@ -16,17 +16,15 @@
 
 package stroom.shapeshifter.regex.internal;
 
-/**
- * A Thompson NFA program over bytes — the shared representation for every pattern that cannot
- * compile to a scan plan.
- * <p>
- * One program, several executors: the {@link PikeVm} simulates it in linear time, which is the
- * guarantee everything else stands on; the {@link Backtracker} and {@link FancyBacktracker}
- * walk it depth-first. That sharing is a correctness instrument — engines from different
- * algorithm families agreeing on the same program is what the differential argument rests on —
- * which is also why fancy-only instructions ({@code BACKREF}, {@code LOOK}, {@code ATOMIC},
- * {@code CLASS_STAR}) are emitted only into programs the simulation never receives.
- */
+/// A Thompson NFA program over bytes — the shared representation for every pattern that cannot
+/// compile to a scan plan.
+///
+/// One program, several executors: the [PikeVm] simulates it in linear time, which is the
+/// guarantee everything else stands on; the [Backtracker] and [FancyBacktracker]
+/// walk it depth-first. That sharing is a correctness instrument — engines from different
+/// algorithm families agreeing on the same program is what the differential argument rests on —
+/// which is also why fancy-only instructions (`BACKREF`, `LOOK`, `ATOMIC`,
+/// `CLASS_STAR`) are emitted only into programs the simulation never receives.
 public final class Nfa {
 
     public static final int BYTE_RANGE = 0; // a = lo, b = hi; continues at next[pc] on success
@@ -35,102 +33,84 @@ public final class Nfa {
     public static final int SAVE = 3;       // a = slot; falls through
     public static final int ASSERT = 4;     // a = Hir.Kind ordinal; falls through
     public static final int MATCH = 5;
-    /** a = class table index — consumes one byte present in a 256-entry table. */
+    /// a = class table index — consumes one byte present in a 256-entry table.
     public static final int BYTE_CLASS = 6;  // a = table index; continues at next[pc] on success
 
-    /**
-     * Marks the start of a repetition iteration; {@code a} is the mark's id. Consumes nothing and
-     * has no run-time effect at all — it exists so that {@link Closures} can see, while walking an
-     * epsilon path, whether the iteration it is in began at this same input position.
-     */
+    /// Marks the start of a repetition iteration; `a` is the mark's id. Consumes nothing and
+    /// has no run-time effect at all — it exists so that [Closures] can see, while walking an
+    /// epsilon path, whether the iteration it is in began at this same input position.
     public static final int MARK = 7;
 
-    /**
-     * The loop-back edge of a repetition whose body can match empty. Falls through to the next
-     * instruction when the iteration made progress, and jumps to {@code b} — the loop exit — when
-     * it did not, which is how an empty iteration ends the loop instead of repeating forever.
-     */
+    /// The loop-back edge of a repetition whose body can match empty. Falls through to the next
+    /// instruction when the iteration made progress, and jumps to `b` — the loop exit — when
+    /// it did not, which is how an empty iteration ends the loop instead of repeating forever.
     public static final int PROGRESS = 8;
 
-    /**
-     * A whole dispatch in one instruction: {@code a} indexes a 256-entry table of successors, or
-     * -1 where the byte matches nothing.
-     * <p>
-     * This is what a character class costs when its branches are disjoint, which is nearly always.
-     * The alternative — one branch per byte range — puts every branch in the epsilon closure, so a
-     * Unicode {@code \w} added 31 threads at every input position when at most one of them could
-     * survive the next byte. Measurement put the simulation's cost on that width rather than on
-     * program size, so collapsing it is worth more than any amount of shrinking.
-     */
+    /// A whole dispatch in one instruction: `a` indexes a 256-entry table of successors, or -1
+    /// where the byte matches nothing.
+    ///
+    /// This is what a character class costs when its branches are disjoint, which is nearly always.
+    /// The alternative — one branch per byte range — puts every branch in the epsilon closure, so a
+    /// Unicode `\w` added 31 threads at every input position when at most one of them could
+    /// survive the next byte. Measurement put the simulation's cost on that width rather than on
+    /// program size, so collapsing it is worth more than any amount of shrinking.
     public static final int BYTE_DISPATCH = 9;
 
-    /**
-     * Match again whatever group {@code a} captured; {@code b} carries the case-comparison bits
-     * ({@link #BACKREF_FOLD} and {@link #BACKREF_UNICODE}). Run by the unbounded backtracker
-     * only: whether it matches depends on capture state, which is precisely what a simulation's
-     * (instruction, position) state cannot carry, and what breaks the bounded backtracker's
-     * visited-set argument.
-     */
+    /// Match again whatever group `a` captured; `b` carries the case-comparison bits
+    /// ([#BACKREF_FOLD] and [#BACKREF_UNICODE]). Run by the unbounded backtracker
+    /// only: whether it matches depends on capture state, which is precisely what a simulation's
+    /// (instruction, position) state cannot carry, and what breaks the bounded backtracker's
+    /// visited-set argument.
     public static final int BACKREF = 10;
 
-    /**
-     * Lookaround: run sub-program {@code a} as a nested match at (or, looking behind, ending at)
-     * the current position, consuming nothing. {@code b} carries {@link #LOOK_NEGATED} and
-     * {@link #LOOK_BEHIND}.
-     */
+    /// Lookaround: run sub-program `a` as a nested match at (or, looking behind, ending at)
+    /// the current position, consuming nothing. `b` carries [#LOOK_NEGATED] and
+    /// [#LOOK_BEHIND].
     public static final int LOOK = 11;
 
-    /**
-     * Atomic group: run sub-program {@code a} as a nested match at the current position, keep
-     * what it consumed and captured, and never revisit its choices.
-     */
+    /// Atomic group: run sub-program `a` as a nested match at the current position, keep
+    /// what it consumed and captured, and never revisit its choices.
     public static final int ATOMIC = 12;
 
-    /** {@link #BACKREF} b-bits: compare case-folded, and fold across Unicode rather than ASCII. */
+    /// [#BACKREF] b-bits: compare case-folded, and fold across Unicode rather than ASCII.
     public static final int BACKREF_FOLD = 1;
     public static final int BACKREF_UNICODE = 2;
 
-    /** {@link #LOOK} b-bits. */
+    /// [#LOOK] b-bits.
     public static final int LOOK_NEGATED = 1;
     public static final int LOOK_BEHIND = 2;
 
-    /**
-     * An unbounded repetition of a byte-safe class in one instruction: {@code a} indexes the
-     * byte table, {@code b} is 1 for lazy. Greedy execution scans the whole run in a tight
-     * loop and keeps one O(1) backoff frame, instead of a choice point per byte — the same
-     * structural trick as the JDK's {@code Curly} node, and worth the same kind of factor.
-     * <p>
-     * Only emitted into fancy programs, which no other engine runs: the Pike VM's closures
-     * cannot see through it. A class is byte-safe when it is ASCII-only or contains every
-     * non-ASCII code point (as {@code .} and negated ASCII classes do), so the run can be
-     * measured in bytes while backoff steps whole characters and spans never split one.
-     */
+    /// An unbounded repetition of a byte-safe class in one instruction: `a` indexes the
+    /// byte table, `b` is 1 for lazy. Greedy execution scans the whole run in a tight
+    /// loop and keeps one O(1) backoff frame, instead of a choice point per byte — the same
+    /// structural trick as the JDK's `Curly` node, and worth the same kind of factor.
+    ///
+    /// Only emitted into fancy programs, which no other engine runs: the Pike VM's closures
+    /// cannot see through it. A class is byte-safe when it is ASCII-only or contains every
+    /// non-ASCII code point (as `.` and negated ASCII classes do), so the run can be
+    /// measured in bytes while backoff steps whole characters and spans never split one.
     public static final int CLASS_STAR = 13;
 
     final int[] op;
     final int[] a;
     final int[] b;
 
-    /**
-     * Where a byte-consuming instruction continues, which is {@code pc + 1} everywhere except
-     * inside a compiled character class. Classes are compiled as a trie over byte ranges with
-     * shared tails, and sharing a tail means several instructions continue to the same place —
-     * which fall-through cannot express. Every other instruction leaves this at {@code pc + 1}.
-     */
+    /// Where a byte-consuming instruction continues, which is `pc + 1` everywhere except
+    /// inside a compiled character class. Classes are compiled as a trie over byte ranges with
+    /// shared tails, and sharing a tail means several instructions continue to the same place —
+    /// which fall-through cannot express. Every other instruction leaves this at `pc + 1`.
     final int[] next;
     final byte[][] classes;
 
-    /** Successor tables for {@link #BYTE_DISPATCH}, 256 entries each. */
+    /// Successor tables for [#BYTE_DISPATCH], 256 entries each.
     final int[][] dispatch;
 
-    /** Sub-programs for {@link #LOOK} and {@link #ATOMIC}, sharing this program's slot space. */
+    /// Sub-programs for [#LOOK] and [#ATOMIC], sharing this program's slot space.
     final Nfa[] subs;
 
-    /**
-     * For a lookbehind sub-program, the fewest and most bytes it can span — which bounds the
-     * candidate start positions for a match ending at the cursor. Parallel to {@link #subs};
-     * zero for anything else.
-     */
+    /// For a lookbehind sub-program, the fewest and most bytes it can span — which bounds the
+    /// candidate start positions for a match ending at the cursor. Parallel to [#subs];
+    /// zero for anything else.
     final int[] subMin;
     final int[] subMax;
 
@@ -138,43 +118,37 @@ public final class Nfa {
     final int groupCount;
     final boolean multiline;
 
-    /** The fewest bytes any match spans; no attempt can succeed with fewer remaining. */
+    /// The fewest bytes any match spans; no attempt can succeed with fewer remaining.
     final int minLength;
 
-    /**
-     * Whether this program contains an instruction only the unbounded backtracker can run.
-     * Settled here, from the instructions, so the engine choice and the program can never
-     * disagree about it.
-     */
+    /// Whether this program contains an instruction only the unbounded backtracker can run.
+    /// Settled here, from the instructions, so the engine choice and the program can never
+    /// disagree about it.
     private final boolean fancy;
 
-    /** Built once with the program, since it is a pure function of it. */
+    /// Built once with the program, since it is a pure function of it.
     private final Closures closures;
 
-    /** No start-position constraint: a match could begin anywhere. */
+    /// No start-position constraint: a match could begin anywhere.
     public static final int ANCHOR_NONE = 0;
-    /** Every match begins at a line start — the region start, or just after a newline. */
+    /// Every match begins at a line start — the region start, or just after a newline.
     public static final int ANCHOR_LINE = 1;
-    /** Every match begins at the region start. */
+    /// Every match begins at the region start.
     public static final int ANCHOR_INPUT = 2;
 
-    /**
-     * The strongest start-position constraint every entry path agrees on. The same idea as
-     * {@link #firstBytes}, for assertions instead of bytes: a pattern anchored with {@code ^}
-     * can only match at a line start, so a search that attempts everywhere pays a full
-     * attempt's setup per input byte to discover what one byte compare already knew. The JDK
-     * skips to line starts for such patterns, and this is what lets these engines do the same.
-     */
+    /// The strongest start-position constraint every entry path agrees on. The same idea as
+    /// [#firstBytes], for assertions instead of bytes: a pattern anchored with `^`
+    /// can only match at a line start, so a search that attempts everywhere pays a full
+    /// attempt's setup per input byte to discover what one byte compare already knew. The JDK
+    /// skips to line starts for such patterns, and this is what lets these engines do the same.
     private final int startAnchor;
 
-    /**
-     * Bytes a match can begin with, or null if it can match empty. Lets an unanchored search skip
-     * seeding a thread at a position where nothing could possibly start — which is most positions
-     * for a typical anchored pattern, and was otherwise the bulk of the work per input byte.
-     */
+    /// Bytes a match can begin with, or null if it can match empty. Lets an unanchored search skip
+    /// seeding a thread at a position where nothing could possibly start — which is most positions
+    /// for a typical anchored pattern, and was otherwise the bulk of the work per input byte.
     private final byte[] firstBytes;
 
-    /** The pattern's encoding, as byte facts, for the runtime questions (design 19 phase 3). */
+    /// The pattern's encoding, as byte facts, for the runtime questions (design 19 phase 3).
     final ByteForm form;
 
     Nfa(final int[] op,
@@ -236,13 +210,13 @@ public final class Nfa {
         return anchor;
     }
 
-    /** The leading anchor, as one of the {@code ANCHOR_} constants. Published to callers
-     * through {@link stroom.shapeshifter.regex.BytePattern#leadingAnchor()}. */
+    /// The leading anchor, as one of the `ANCHOR_` constants. Published to callers
+    /// through [stroom.shapeshifter.regex.BytePattern#leadingAnchor()].
     public int startAnchor() {
         return startAnchor;
     }
 
-    /** Whether only the unbounded backtracker can run this program. */
+    /// Whether only the unbounded backtracker can run this program.
     public boolean fancy() {
         return fancy;
     }

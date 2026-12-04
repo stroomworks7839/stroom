@@ -23,11 +23,9 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.pipeline.PipelineState;
 
-/**
- * {@code get}: as {@code stroom.pipeline.xsltfunctions.Get}: a value {@code put} earlier, from the
- * pipeline's state — across streams, as Stroom's pipeline-scoped map is — or, outside a
- * pipeline, from the run's own.
- */
+/// `get`: as `stroom.pipeline.xsltfunctions.Get`: a value `put` earlier, from the
+/// pipeline's state — across streams, as Stroom's pipeline-scoped map is — or, outside a
+/// pipeline, from the run's own.
 public final class GetFunction extends StroomFunction {
 
     public GetFunction() {

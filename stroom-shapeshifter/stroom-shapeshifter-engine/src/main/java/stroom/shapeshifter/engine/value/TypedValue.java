@@ -24,86 +24,74 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
 
-/**
- * A value captured during matching.
- *
- * <p>Bytes are the default and the common case: a capture is a slice of the input, in the
- * encoding it was read under, never transcoded until a consumer asks for text (design 25, D43).
- * Most captures never need that — they are written straight back out. The numeric variants
- * exist so that a binary cast, which has already done the work of decoding an integer, does
- * not have to render it to a string and parse it again at the other end. Formatting is
- * deferred to the output boundary in every case.
- *
- * <p><b>Each variant answers for itself</b> (E43): the conversions are declared here and
- * answered by the variant, rather than switched over in one place, which is the shape the model
- * took at D47 and the shape Stroom's own {@code Val} family has. Where an answer is the same
- * for every variant it is a {@code default} here, and where it is the same for both byte
- * variants it is a {@code default} on {@link Bytes} — sharing an implementation is not the same
- * as enumerating the variants, and no switch over the hierarchy remains.
- *
- * <p>That shape is what lets {@link Bytes} split by encoding: {@link Utf8Bytes} needs neither a
- * tag nor a memo, because its UTF-8 form is its own array and its encoding is its class, and
- * that is every fixture in the corpus and very nearly every real feed.
- */
+/// A value captured during matching.
+///
+/// Bytes are the default and the common case: a capture is a slice of the input, in the
+/// encoding it was read under, never transcoded until a consumer asks for text (design 25, D43).
+/// Most captures never need that — they are written straight back out. The numeric variants
+/// exist so that a binary cast, which has already done the work of decoding an integer, does
+/// not have to render it to a string and parse it again at the other end. Formatting is
+/// deferred to the output boundary in every case.
+///
+/// **Each variant answers for itself** (E43): the conversions are declared here and
+/// answered by the variant, rather than switched over in one place, which is the shape the model
+/// took at D47 and the shape Stroom's own `Val` family has. Where an answer is the same
+/// for every variant it is a `default` here, and where it is the same for both byte
+/// variants it is a `default` on [Bytes] — sharing an implementation is not the same
+/// as enumerating the variants, and no switch over the hierarchy remains.
+///
+/// That shape is what lets [Bytes] split by encoding: [Utf8Bytes] needs neither a
+/// tag nor a memo, because its UTF-8 form is its own array and its encoding is its class, and
+/// that is every fixture in the corpus and very nearly every real feed.
 public sealed interface TypedValue {
 
     // -----------------------------------------------------------------------------------
     // What a value can be asked
     // -----------------------------------------------------------------------------------
 
-    /** True if this value has no content. Empty captures are treated as absent by references. */
+    /// True if this value has no content. Empty captures are treated as absent by references.
     boolean isEmpty();
 
-    /**
-     * The value as bytes: captured bytes as they are, in their own encoding.
-     *
-     * <p>Numbers render as ASCII, which is safe in every encoding the engine supports.
-     */
+    /// The value as bytes: captured bytes as they are, in their own encoding.
+    ///
+    /// Numbers render as ASCII, which is safe in every encoding the engine supports.
     byte[] asBytes();
 
-    /** The value as text, decoding bytes by their encoding. */
+    /// The value as text, decoding bytes by their encoding.
     String asString();
 
-    /** The value as a number, parsing bytes if that is what it holds. */
+    /// The value as a number, parsing bytes if that is what it holds.
     java.lang.Double asNumber();
 
-    /**
-     * The value as a whole number, or null when it is not one (design/17 §3.1).
-     *
-     * <p>A {@code Double} with a fraction is <b>absent, not truncated</b> — silent truncation is
-     * how a total of 9.99 becomes 9. An author who wants a whole number says which one:
-     * {@code round}, {@code floor} or {@code ceiling}.
-     */
+    /// The value as a whole number, or null when it is not one (design/17 §3.1).
+    ///
+    /// A `Double` with a fraction is **absent, not truncated** — silent truncation is
+    /// how a total of 9.99 becomes 9. An author who wants a whole number says which one:
+    /// `round`, `floor` or `ceiling`.
     Long asInteger();
 
-    /**
-     * The value as a boolean, or null when it is not one (design/17 §3.1).
-     *
-     * <p>Text follows XPath's <i>constructor</i> rule — {@code true}/{@code 1} and
-     * {@code false}/{@code 0}, anything else absent — not its effective-boolean-value rule
-     * (non-emptiness, under which the string {@code "false"} would be true). The engine's
-     * only consumer of this cast is an explicit {@code as: "boolean"} read, and a cast is
-     * what {@code as} says; non-emptiness has no call site here at all.
-     */
+    /// The value as a boolean, or null when it is not one (design/17 §3.1).
+    ///
+    /// Text follows XPath's *constructor* rule — `true`/`1` and
+    /// `false`/`0`, anything else absent — not its effective-boolean-value rule
+    /// (non-emptiness, under which the string `"false"` would be true). The engine's
+    /// only consumer of this cast is an explicit `as: "boolean"` read, and a cast is
+    /// what `as` says; non-emptiness has no call site here at all.
     Boolean asBoolean();
 
-    /**
-     * Whether an object is one of the byte variants — the three classes that share text
-     * equality. Three tests on final classes rather than one {@code instanceof Bytes}: on a
-     * final class the test is one klass-word compare, the same instruction as a class compare
-     * (measured, design 37 §7), but {@code Bytes} and {@link Collection} are <i>interfaces</i>,
-     * and an interface test is a secondary-supers search — half as slow again under a mixed
-     * stream, doubled when followed by a class test. The equalities below test the final classes
-     * they accept, never the interface, commonest first.
-     */
+    /// Whether an object is one of the byte variants — the three classes that share text
+    /// equality. Three tests on final classes rather than one `instanceof Bytes`: on a
+    /// final class the test is one klass-word compare, the same instruction as a class compare
+    /// (measured, design 37 §7), but `Bytes` and [Collection] are *interfaces*,
+    /// and an interface test is a secondary-supers search — half as slow again under a mixed
+    /// stream, doubled when followed by a class test. The equalities below test the final classes
+    /// they accept, never the interface, commonest first.
     private static boolean isBytes(final Object other) {
         return other instanceof Utf8Bytes || other instanceof EncodedBytes || other instanceof ByteSlice;
     }
 
-    /**
-     * Whether two byte values hold the same text, compared over their UTF-8 ranges without
-     * materialising either — the one equality every byte variant answers with (design 37 §5).
-     */
+    /// Whether two byte values hold the same text, compared over their UTF-8 ranges without
+    /// materialising either — the one equality every byte variant answers with (design 37 §5).
     private static boolean sameText(final Bytes a, final Bytes b) {
         final int aFrom = a.utf8Offset();
         final int bFrom = b.utf8Offset();
@@ -111,7 +99,7 @@ public sealed interface TypedValue {
                 b.utf8Array(), bFrom, bFrom + b.utf8Length());
     }
 
-    /** Two byte values ordered by their UTF-8 ranges, unsigned, without materialising either. */
+    /// Two byte values ordered by their UTF-8 ranges, unsigned, without materialising either.
     static int compareText(final Bytes a, final Bytes b) {
         final int aFrom = a.utf8Offset();
         final int bFrom = b.utf8Offset();
@@ -119,7 +107,7 @@ public sealed interface TypedValue {
                 b.utf8Array(), bFrom, bFrom + b.utf8Length());
     }
 
-    /** {@link Arrays#hashCode(byte[])} over a range: what every byte variant's hash must equal. */
+    /// [Arrays#hashCode(byte\[\])] over a range: what every byte variant's hash must equal.
     private static int hashText(final byte[] array, final int from, final int length) {
         int hash = 1;
         for (int i = from, end = from + length; i < end; i++) {
@@ -128,32 +116,26 @@ public sealed interface TypedValue {
         return hash;
     }
 
-    /**
-     * The value as UTF-8 bytes: captured bytes decoded by their encoding, once; the rest ASCII,
-     * which is already UTF-8.
-     */
+    /// The value as UTF-8 bytes: captured bytes decoded by their encoding, once; the rest ASCII,
+    /// which is already UTF-8.
     default byte[] asUtf8() {
         return asBytes();
     }
 
-    /**
-     * The value as bytes in an encoding — what a sink that declares one receives (design 25 §4).
-     * The UTF-8-compatible class is one encoding for this purpose, and {@code isUtf8Compatible}
-     * tests UTF-8 first, which is the compare every write to a UTF-8 sink pays. Anything else is
-     * transcoded through text, where a character the target cannot express becomes {@code ?}
-     * ({@link Encoding#encode}).
-     */
+    /// The value as bytes in an encoding — what a sink that declares one receives (design 25 §4).
+    /// The UTF-8-compatible class is one encoding for this purpose, and `isUtf8Compatible`
+    /// tests UTF-8 first, which is the compare every write to a UTF-8 sink pays. Anything else is
+    /// transcoded through text, where a character the target cannot express becomes `?`
+    /// ([Encoding#encode]).
     default byte[] bytes(final Encoding target) {
         return target.isUtf8Compatible() ? asUtf8() : target.encode(asString());
     }
 
-    /**
-     * Write the value to a sink in the sink's encoding. Each variant answers for itself (E43):
-     * here, by asking for its bytes in that encoding; {@link Bytes} overrides to write its
-     * UTF-8 <i>range</i> to a UTF-8 sink, so a slice goes out without a copy (design 37 §5).
-     * The method is small on purpose — it is the body of {@code Output.write}, and that must
-     * stay under the JIT's inline size at every one of its call sites.
-     */
+    /// Write the value to a sink in the sink's encoding. Each variant answers for itself (E43):
+    /// here, by asking for its bytes in that encoding; [Bytes] overrides to write its
+    /// UTF-8 *range* to a UTF-8 sink, so a slice goes out without a copy (design 37 §5).
+    /// The method is small on purpose — it is the body of `Output.write`, and that must
+    /// stay under the JIT's inline size at every one of its call sites.
     default void writeTo(final OutputSink sink, final Encoding target) {
         sink.write(bytes(target));
     }
@@ -162,32 +144,28 @@ public sealed interface TypedValue {
     // Bytes: what a capture holds
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Bytes as they were read, and the encoding they are in (design 25, D43). Nothing is
-     * transcoded when a value is captured, stored, bound or passed; a consumer that needs text
-     * asks for {@link #asUtf8()}. Two values are equal when their text is.
-     *
-     * <p>Three variants. The common one needs less (E43): a UTF-8-compatible feed's bytes are
-     * already their own UTF-8 form, so {@link Utf8Bytes} holds the array alone. {@link ByteSlice}
-     * holds a range of an array it does not own (design 37 §5) — a group of a match below the
-     * root, over the array the root copied — and materialises a whole array only when asked.
-     *
-     * <p><b>The UTF-8 form is a range</b>: {@link #utf8Array()}, {@link #utf8Offset()},
-     * {@link #utf8Length()}. A whole value's range is its array from zero; a slice's is the
-     * slice. The consumers that matter — the output write, comparison, equality, hashing — read
-     * the range and never ask for the array, so a slice written out or looked up costs no copy.
-     */
+    /// Bytes as they were read, and the encoding they are in (design 25, D43). Nothing is
+    /// transcoded when a value is captured, stored, bound or passed; a consumer that needs text
+    /// asks for [#asUtf8()]. Two values are equal when their text is.
+    ///
+    /// Three variants. The common one needs less (E43): a UTF-8-compatible feed's bytes are
+    /// already their own UTF-8 form, so [Utf8Bytes] holds the array alone. [ByteSlice]
+    /// holds a range of an array it does not own (design 37 §5) — a group of a match below the
+    /// root, over the array the root copied — and materialises a whole array only when asked.
+    ///
+    /// **The UTF-8 form is a range**: [#utf8Array()], [#utf8Offset()],
+    /// [#utf8Length()]. A whole value's range is its array from zero; a slice's is the
+    /// slice. The consumers that matter — the output write, comparison, equality, hashing — read
+    /// the range and never ask for the array, so a slice written out or looked up costs no copy.
     sealed interface Bytes extends TypedValue permits Utf8Bytes, EncodedBytes, ByteSlice {
 
-        /** The bytes as read, in {@link #encoding()}; a slice answers a copy of its range. */
+        /// The bytes as read, in [#encoding()]; a slice answers a copy of its range.
         byte[] value();
 
-        /**
-         * The bytes as read, as a range: array, offset, length. A whole value's is its array
-         * from zero; a slice's is the slice. This — not the UTF-8 form — is what a nested match
-         * runs over (design 38): a binary template's patterns are compiled for the bytes as
-         * they are, and a byte above 0x7F transcoded to UTF-8 would be two.
-         */
+        /// The bytes as read, as a range: array, offset, length. A whole value's is its array
+        /// from zero; a slice's is the slice. This — not the UTF-8 form — is what a nested match
+        /// runs over (design 38): a binary template's patterns are compiled for the bytes as
+        /// they are, and a byte above 0x7F transcoded to UTF-8 would be two.
         default byte[] readArray() {
             return value();
         }
@@ -200,39 +178,35 @@ public sealed interface TypedValue {
             return value().length;
         }
 
-        /**
-         * These bytes as what a nested match runs over (design 37 §5): the bytes as read, which
-         * never move, answering a group with a slice of itself — where the input window, whose
-         * bytes do move, answers with a copy. Positions a match reports are in
-         * {@link #readArray()}, so that is the array the source is over.
-         */
+        /// These bytes as what a nested match runs over (design 37 §5): the bytes as read, which
+        /// never move, answering a group with a slice of itself — where the input window, whose
+        /// bytes do move, answers with a copy. Positions a match reports are in
+        /// [#readArray()], so that is the array the source is over.
         default ByteSource source() {
             return new ByteSource.Slicing(readArray());
         }
 
-        /**
-         * A part of these bytes as a value: positions relative to this value, in the bytes as
-         * read, the same encoding (design 37 §5, phase 3d). This is how a match's groups are
-         * made — the match makes one value, its span, and every group is a range of that.
-         */
+        /// A part of these bytes as a value: positions relative to this value, in the bytes as
+        /// read, the same encoding (design 37 §5, phase 3d). This is how a match's groups are
+        /// made — the match makes one value, its span, and every group is a range of that.
         Bytes range(int from, int to);
 
-        /** The array the UTF-8 form lives in; read it with {@link #utf8Offset()} and {@link #utf8Length()}. */
+        /// The array the UTF-8 form lives in; read it with [#utf8Offset()] and [#utf8Length()].
         default byte[] utf8Array() {
             return asUtf8();
         }
 
-        /** Where the UTF-8 form starts in {@link #utf8Array()}. */
+        /// Where the UTF-8 form starts in [#utf8Array()].
         default int utf8Offset() {
             return 0;
         }
 
-        /** How long the UTF-8 form is. */
+        /// How long the UTF-8 form is.
         default int utf8Length() {
             return asUtf8().length;
         }
 
-        /** The UTF-8 range to a UTF-8 sink, uncopied; anything else transcodes as the interface does. */
+        /// The UTF-8 range to a UTF-8 sink, uncopied; anything else transcodes as the interface does.
         @Override
         default void writeTo(final OutputSink sink, final Encoding target) {
             if (target.isUtf8Compatible()) {
@@ -242,13 +216,11 @@ public sealed interface TypedValue {
             }
         }
 
-        /**
-         * The transcoding class these bytes are in, not the label the author wrote: the
-         * UTF-8-compatible three collapse to {@link Encoding#UTF_8} on {@link Utf8Bytes}
-         * (design 25 §2, E43). Nothing in the engine reads it — the tag's work is done by
-         * {@link #asUtf8()} and {@link #bytes(Encoding)} — so it is here for an
-         * {@code Instrument} and for a reader of a heap dump.
-         */
+        /// The transcoding class these bytes are in, not the label the author wrote: the
+        /// UTF-8-compatible three collapse to [Encoding#UTF_8] on [Utf8Bytes]
+        /// (design 25 §2, E43). Nothing in the engine reads it — the tag's work is done by
+        /// [#asUtf8()] and [#bytes(Encoding)] — so it is here for an
+        /// `Instrument` and for a reader of a heap dump.
         Encoding encoding();
 
         @Override
@@ -283,19 +255,17 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * Bytes already in the engine's text form: a UTF-8, ASCII or auto feed's capture, a literal,
-     * a composite, a function's result. One field, because its UTF-8 form is itself and its
-     * encoding is its class — sixteen bytes against the tagged value's twenty-four, which is
-     * what E43 is for.
-     *
-     * <p>The three UTF-8-compatible encodings collapse to one here, as design 25 §2 says they do
-     * for transcoding: a byte above 0x7F on an ASCII-declared feed passes through unchanged
-     * either way. What is lost is which of the three the author wrote, and nothing reads it.
-     *
-     * <p>Having no mutable field, an instance is safe to share across runs, which the values
-     * held by compiled literals are.
-     */
+    /// Bytes already in the engine's text form: a UTF-8, ASCII or auto feed's capture, a literal,
+    /// a composite, a function's result. One field, because its UTF-8 form is itself and its
+    /// encoding is its class — sixteen bytes against the tagged value's twenty-four, which is
+    /// what E43 is for.
+    ///
+    /// The three UTF-8-compatible encodings collapse to one here, as design 25 §2 says they do
+    /// for transcoding: a byte above 0x7F on an ASCII-declared feed passes through unchanged
+    /// either way. What is lost is which of the three the author wrote, and nothing reads it.
+    ///
+    /// Having no mutable field, an instance is safe to share across runs, which the values
+    /// held by compiled literals are.
     final class Utf8Bytes implements Bytes {
 
         private final byte[] value;
@@ -319,7 +289,7 @@ public sealed interface TypedValue {
             return new ByteSlice(value, from, to, Encoding.UTF_8);
         }
 
-        /** The array itself: one hop on the accessor every read and every write goes through. */
+        /// The array itself: one hop on the accessor every read and every write goes through.
         @Override
         public byte[] asUtf8() {
             return value;
@@ -340,7 +310,7 @@ public sealed interface TypedValue {
             return equalsOtherText(other);
         }
 
-        /** The other two byte variants, reached through their UTF-8 range. */
+        /// The other two byte variants, reached through their UTF-8 range.
         private boolean equalsOtherText(final Object other) {
             return isBytes(other) && sameText(this, (Bytes) other);
         }
@@ -359,15 +329,13 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * Bytes in an encoding that is not the engine's text form: a Windows-1252 or Latin-1 feed's
-     * capture, a {@code raw} payload. Carries the encoding, and the UTF-8 form once a consumer
-     * asks for it — the run is single-threaded, so the memo needs no volatile, and only a value
-     * of this variant can be mid-decode.
-     *
-     * <p>The factory never makes one with a UTF-8-compatible encoding, which is what lets
-     * {@link Utf8Bytes} answer for that class alone.
-     */
+    /// Bytes in an encoding that is not the engine's text form: a Windows-1252 or Latin-1 feed's
+    /// capture, a `raw` payload. Carries the encoding, and the UTF-8 form once a consumer
+    /// asks for it — the run is single-threaded, so the memo needs no volatile, and only a value
+    /// of this variant can be mid-decode.
+    ///
+    /// The factory never makes one with a UTF-8-compatible encoding, which is what lets
+    /// [Utf8Bytes] answer for that class alone.
     final class EncodedBytes implements Bytes {
 
         private final byte[] value;
@@ -402,7 +370,7 @@ public sealed interface TypedValue {
             return utf8;
         }
 
-        /** As the interface, plus the one case it cannot know: bytes already in the target. */
+        /// As the interface, plus the one case it cannot know: bytes already in the target.
         @Override
         public byte[] bytes(final Encoding target) {
             if (target.isUtf8Compatible()) {
@@ -435,22 +403,20 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * A range of an array the value does not own (design 37 §5): a group of a match made below
-     * the root, over the array the root copied out of the input window. Nothing is copied to
-     * make one, and nothing is copied to write one out, compare it, look it up or hash it —
-     * those read the range. A whole array is made only when a consumer asks for one
-     * ({@link #value()}, {@link #asUtf8()}), and then once, memoised, since the run is
-     * single-threaded.
-     *
-     * <p>The array is stable for as long as the value is reachable: the root copies what the
-     * window presents, and every match below it runs over that copy or a range of it. A slice
-     * therefore keeps its whole parent array alive, which is bounded by one root match; a store
-     * that outlives the root match compacts it (phase 3d).
-     *
-     * <p>Thirty-two bytes with compressed references against {@code Utf8Bytes}' sixteen, and
-     * no {@code byte[]} beside it — the trade the whole phase is about.
-     */
+    /// A range of an array the value does not own (design 37 §5): a group of a match made below
+    /// the root, over the array the root copied out of the input window. Nothing is copied to
+    /// make one, and nothing is copied to write one out, compare it, look it up or hash it —
+    /// those read the range. A whole array is made only when a consumer asks for one
+    /// ([#value()], [#asUtf8()]), and then once, memoised, since the run is
+    /// single-threaded.
+    ///
+    /// The array is stable for as long as the value is reachable: the root copies what the
+    /// window presents, and every match below it runs over that copy or a range of it. A slice
+    /// therefore keeps its whole parent array alive, which is bounded by one root match; a store
+    /// that outlives the root match compacts it (phase 3d).
+    ///
+    /// Thirty-two bytes with compressed references against `Utf8Bytes`' sixteen, and
+    /// no `byte[]` beside it — the trade the whole phase is about.
     final class ByteSlice implements Bytes {
 
         private final byte[] array;
@@ -458,7 +424,7 @@ public sealed interface TypedValue {
         private final int to;
         private final Encoding encoding;
 
-        /** The whole-array form, made on the first ask and kept. */
+        /// The whole-array form, made on the first ask and kept.
         private byte[] whole;
 
         private ByteSlice(final byte[] array, final int from, final int to, final Encoding encoding) {
@@ -468,7 +434,7 @@ public sealed interface TypedValue {
             this.encoding = encoding;
         }
 
-        /** The array this is a range of, and the range: what a match over the slice reads. */
+        /// The array this is a range of, and the range: what a match over the slice reads.
         public byte[] array() {
             return array;
         }
@@ -507,7 +473,7 @@ public sealed interface TypedValue {
             return encoding;
         }
 
-        /** A range of this range: the same array, positions rebased — a slice never nests. */
+        /// A range of this range: the same array, positions rebased — a slice never nests.
         @Override
         public Bytes range(final int rangeFrom, final int rangeTo) {
             return new ByteSlice(array, from + rangeFrom, from + rangeTo, encoding);
@@ -581,14 +547,12 @@ public sealed interface TypedValue {
     // The kinds a cast produces
     // -----------------------------------------------------------------------------------
 
-    /** A whole number, as XSLT 2.0's {@code xs:integer}; held in a {@code long} (D49). */
+    /// A whole number, as XSLT 2.0's `xs:integer`; held in a `long` (D49).
     record Integer(long value) implements TypedValue {
 
-        /**
-         * Numbers compare numerically (design 35 §5): a whole {@code Double} equals the
-         * {@code Integer} of the same value, and the hash codes agree because a whole double
-         * hashes as its long.
-         */
+        /// Numbers compare numerically (design 35 §5): a whole `Double` equals the
+        /// `Integer` of the same value, and the hash codes agree because a whole double
+        /// hashes as its long.
         @Override
         public boolean equals(final Object other) {
             if (this == other) {
@@ -640,13 +604,11 @@ public sealed interface TypedValue {
         }
     }
 
-    /** A number with a fractional part, as XSLT 2.0's {@code xs:double} (D49). */
+    /// A number with a fractional part, as XSLT 2.0's `xs:double` (D49).
     record Double(double value) implements TypedValue {
 
-        /**
-         * As {@link Integer#equals}: a whole double is the integer of the same value. Exactness is
-         * {@link #asInteger()}'s, so a long that a double would round is not equal to that double.
-         */
+        /// As [Integer#equals]: a whole double is the integer of the same value. Exactness is
+        /// [#asInteger()]'s, so a long that a double would round is not equal to that double.
         @Override
         public boolean equals(final Object other) {
             if (this == other) {
@@ -703,7 +665,7 @@ public sealed interface TypedValue {
         }
     }
 
-    /** True or false. */
+    /// True or false.
     record Bool(boolean value) implements TypedValue {
 
         @Override
@@ -737,22 +699,18 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * A point on the timeline (design/17 §§3, 9): epoch second and nanosecond, plus the
-     * offset the value arrived with — carried as formatting provenance and <b>inert in
-     * comparison and arithmetic</b>. Two parses of one moment through different offsets are
-     * equal, sort together and subtract to zero; the offset's sole job is being
-     * {@code format-date}'s default rendering zone. A null offset means none was parsed and
-     * none is claimed.
-     */
+    /// A point on the timeline (design/17 §§3, 9): epoch second and nanosecond, plus the
+    /// offset the value arrived with — carried as formatting provenance and **inert in
+    /// comparison and arithmetic**. Two parses of one moment through different offsets are
+    /// equal, sort together and subtract to zero; the offset's sole job is being
+    /// `format-date`'s default rendering zone. A null offset means none was parsed and
+    /// none is claimed.
     record Instant(long epochSecond,
                    int nano,
                    java.lang.Integer offsetSeconds) implements TypedValue {
 
-        /**
-         * The timeline point alone: the offset is inert in comparison, as this class's javadoc
-         * says, and the record's generated equality was contradicting it (design 35 §5).
-         */
+        /// The timeline point alone: the offset is inert in comparison, as this class's javadoc
+        /// says, and the record's generated equality was contradicting it (design 35 §5).
         @Override
         public boolean equals(final Object other) {
             if (this == other) {
@@ -773,7 +731,7 @@ public sealed interface TypedValue {
             }
         }
 
-        /** The timeline point, for the {@code java.time} boundary. */
+        /// The timeline point, for the `java.time` boundary.
         public java.time.Instant toJavaInstant() {
             return java.time.Instant.ofEpochSecond(epochSecond, nano);
         }
@@ -811,7 +769,7 @@ public sealed interface TypedValue {
             return millis(this);
         }
 
-        /** A timestamp has no boolean reading; absent beats a meaningless true. */
+        /// A timestamp has no boolean reading; absent beats a meaningless true.
         @Override
         public Boolean asBoolean() {
             return null;
@@ -1075,23 +1033,21 @@ public sealed interface TypedValue {
     // Collections: values that hold values (design 35 §5)
     // -----------------------------------------------------------------------------------
 
-    /**
-     * A value that holds other values. A collection is a {@code TypedValue} so that it can sit in
-     * a slot, be appended to another collection, and be passed where a value is passed. It is
-     * <b>mutable</b>, deliberately: a parser accumulates, and an immutable append is quadratic
-     * (design 35 §5). It has no text or numeric reading — asking is a programming error the
-     * compiler is meant to have refused by the declared type — and it is refused as a map key and
-     * a set member, so that membership stays a hash rather than a walk.
-     */
+    /// A value that holds other values. A collection is a `TypedValue` so that it can sit in
+    /// a slot, be appended to another collection, and be passed where a value is passed. It is
+    /// **mutable**, deliberately: a parser accumulates, and an immutable append is quadratic
+    /// (design 35 §5). It has no text or numeric reading — asking is a programming error the
+    /// compiler is meant to have refused by the declared type — and it is refused as a map key and
+    /// a set member, so that membership stays a hash rather than a walk.
     sealed interface Collection extends TypedValue permits List, Map, Set {
 
-        /** How many entries. */
+        /// How many entries.
         int size();
 
-        /** Drop every entry. */
+        /// Drop every entry.
         void clear();
 
-        /** The word for this collection in a message. */
+        /// The word for this collection in a message.
         String kind();
 
         @Override
@@ -1124,27 +1080,25 @@ public sealed interface TypedValue {
             return null;
         }
 
-        /** A deep copy: what a store makes of a collection, so that every one has one owner (design 35 §11). */
+        /// A deep copy: what a store makes of a collection, so that every one has one owner (design 35 §11).
         TypedValue copy();
 
-        /**
-         * How many elements this holds, nested collections' elements included: what the live
-         * count counts. A loop over what is held, allocating nothing, because it runs on every
-         * store of a collection and on every scope exit that discards one.
-         */
+        /// How many elements this holds, nested collections' elements included: what the live
+        /// count counts. A loop over what is held, allocating nothing, because it runs on every
+        /// store of a collection and on every scope exit that discards one.
         long elements();
 
-        /** The elements a stored value brings with it: none for a scalar, all of them for a collection. */
+        /// The elements a stored value brings with it: none for a scalar, all of them for a collection.
         static long elementsOf(final TypedValue value) {
             return value instanceof final Collection collection ? collection.elements() : 0;
         }
 
-        /** The value a store keeps: a scalar as it is, a collection copied. */
+        /// The value a store keeps: a scalar as it is, a collection copied.
         static TypedValue stored(final TypedValue value) {
             return value instanceof final Collection collection ? collection.copy() : value;
         }
 
-        /** Refuse a collection, or a stream (design 50 S3), where a scalar key or member is required. */
+        /// Refuse a collection, or a stream (design 50 S3), where a scalar key or member is required.
         static TypedValue scalar(final TypedValue value, final String role) {
             // Two type tests and a cold call: small enough to inline at every put and add, as
             // the one test it replaced was
@@ -1160,13 +1114,11 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * Values in order, addressed by position. An array and a count — the shape design 33 moved
-     * the run state to — and it may hold <b>absence</b> as an entry, because a failed capture
-     * appends one to keep positions aligned (design 35 §8). Positions here are 0-based as any
-     * Java array is; the configuration surface counts from 1, as XPath does, and translates at
-     * the operation.
-     */
+    /// Values in order, addressed by position. An array and a count — the shape design 33 moved
+    /// the run state to — and it may hold **absence** as an entry, because a failed capture
+    /// appends one to keep positions aligned (design 35 §8). Positions here are 0-based as any
+    /// Java array is; the configuration surface counts from 1, as XPath does, and translates at
+    /// the operation.
     final class List implements Collection {
 
         private static final int INITIAL = 4;
@@ -1179,23 +1131,23 @@ public sealed interface TypedValue {
             return size;
         }
 
-        /** The entry at a position, absent included, or null past the end. */
+        /// The entry at a position, absent included, or null past the end.
         public TypedValue get(final int position) {
             return position >= 0 && position < size ? values[position] : null;
         }
 
-        /** The last entry, absent included — it does not skip (design 35 §8). */
+        /// The last entry, absent included — it does not skip (design 35 §8).
         public TypedValue last() {
             return size == 0 ? null : values[size - 1];
         }
 
-        /** Add at the end; null is absence and is kept. */
+        /// Add at the end; null is absence and is kept.
         public void append(final TypedValue value) {
             grow(size + 1);
             values[size++] = value;
         }
 
-        /** Add before a position, shifting what follows. */
+        /// Add before a position, shifting what follows.
         public void insert(final int position, final TypedValue value) {
             if (position < 0 || position > size) {
                 throw new IndexOutOfBoundsException(position + " of " + size);
@@ -1206,7 +1158,7 @@ public sealed interface TypedValue {
             size++;
         }
 
-        /** Replace at a position, which must exist. */
+        /// Replace at a position, which must exist.
         public void put(final int position, final TypedValue value) {
             if (position < 0 || position >= size) {
                 throw new IndexOutOfBoundsException(position + " of " + size);
@@ -1214,11 +1166,9 @@ public sealed interface TypedValue {
             values[position] = value;
         }
 
-        /**
-         * Put a value at a position, growing the list to reach it with absence in between — the
-         * match-indexed write a capture makes (design 35 §8: a failed capture appends absence, so
-         * positions stay aligned with match numbers). Returns how many elements that added.
-         */
+        /// Put a value at a position, growing the list to reach it with absence in between — the
+        /// match-indexed write a capture makes (design 35 §8: a failed capture appends absence, so
+        /// positions stay aligned with match numbers). Returns how many elements that added.
         public int set(final int position, final TypedValue value) {
             if (position < 0) {
                 throw new IndexOutOfBoundsException(position + " of " + size);
@@ -1232,7 +1182,7 @@ public sealed interface TypedValue {
             return size - before;
         }
 
-        /** Drop a position, shifting what follows. */
+        /// Drop a position, shifting what follows.
         public void remove(final int position) {
             if (position < 0 || position >= size) {
                 throw new IndexOutOfBoundsException(position + " of " + size);
@@ -1241,7 +1191,7 @@ public sealed interface TypedValue {
             values[--size] = null;
         }
 
-        /** Whether an entry equal to the value is present, canonically. */
+        /// Whether an entry equal to the value is present, canonically.
         public boolean contains(final TypedValue value) {
             for (int i = 0; i < size; i++) {
                 if (java.util.Objects.equals(values[i], value)) {
@@ -1273,10 +1223,8 @@ public sealed interface TypedValue {
             return made;
         }
 
-        /**
-         * Become a deep copy of another list, in place: what a parked list is refilled with
-         * (design 37 phase 2), so the store that used to allocate a copy reuses this one.
-         */
+        /// Become a deep copy of another list, in place: what a parked list is refilled with
+        /// (design 37 phase 2), so the store that used to allocate a copy reuses this one.
         public void copyFrom(final List source) {
             clear();
             grow(source.size);
@@ -1297,7 +1245,7 @@ public sealed interface TypedValue {
             }
         }
 
-        /** Entry by entry, canonically. */
+        /// Entry by entry, canonically.
         @Override
         public boolean equals(final Object other) {
             if (this == other) {
@@ -1329,14 +1277,12 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * Scalar keys to values, in insertion order — so that a walk over one produces the same bytes
-     * every run. Keys compare canonically (design 35 §5), which is what the variants' {@code equals}
-     * and {@code hashCode} now are; a collection is refused as a key.
-     *
-     * <p>Backed by {@code LinkedHashMap} for now. Whether that survives design 35 phase 3's
-     * run-time work is that phase's measurement to make, not a decision taken here.
-     */
+    /// Scalar keys to values, in insertion order — so that a walk over one produces the same bytes
+    /// every run. Keys compare canonically (design 35 §5), which is what the variants' `equals`
+    /// and `hashCode` now are; a collection is refused as a key.
+    ///
+    /// Backed by `LinkedHashMap` for now. Whether that survives design 35 phase 3's
+    /// run-time work is that phase's measurement to make, not a decision taken here.
     final class Map implements Collection {
 
         private final java.util.Map<TypedValue, TypedValue> entries = new java.util.LinkedHashMap<>();
@@ -1346,36 +1292,36 @@ public sealed interface TypedValue {
             return entries.size();
         }
 
-        /** Bind a key, replacing what it held and answering it — null for a new key. The key must be a scalar. */
+        /// Bind a key, replacing what it held and answering it — null for a new key. The key must be a scalar.
         public TypedValue put(final TypedValue key, final TypedValue value) {
             return entries.put(Collection.scalar(key, "map key"), value);
         }
 
-        /** The value at a key, or null when unbound. */
+        /// The value at a key, or null when unbound.
         public TypedValue get(final TypedValue key) {
             return key == null ? null : entries.get(key);
         }
 
-        /** Whether a key is bound. */
+        /// Whether a key is bound.
         public boolean contains(final TypedValue key) {
             return key != null && entries.containsKey(key);
         }
 
-        /** Unbind a key. */
+        /// Unbind a key.
         public void remove(final TypedValue key) {
             if (key != null) {
                 entries.remove(key);
             }
         }
 
-        /** The keys, in insertion order, as a list. */
+        /// The keys, in insertion order, as a list.
         public List keys() {
             final List keys = new List();
             entries.keySet().forEach(keys::append);
             return keys;
         }
 
-        /** The values, in insertion order, as a list. */
+        /// The values, in insertion order, as a list.
         public List values() {
             final List values = new List();
             entries.values().forEach(values::append);
@@ -1403,7 +1349,7 @@ public sealed interface TypedValue {
             return made;
         }
 
-        /** Become a deep copy of another map, in place — see {@link List#copyFrom}. */
+        /// Become a deep copy of another map, in place — see [List#copyFrom].
         public void copyFrom(final Map source) {
             entries.clear();
             source.entries.forEach((key, value) -> entries.put(key, Collection.stored(value)));
@@ -1433,11 +1379,9 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * Distinct scalar values, in insertion order. Membership is canonical equality (design 35 §5),
-     * which is what makes {@code DistinctValues} a set built by {@code add}. A collection is
-     * refused as a member, so that membership stays O(1).
-     */
+    /// Distinct scalar values, in insertion order. Membership is canonical equality (design 35 §5),
+    /// which is what makes `DistinctValues` a set built by `add`. A collection is
+    /// refused as a member, so that membership stays O(1).
     final class Set implements Collection {
 
         private final java.util.Set<TypedValue> members = new java.util.LinkedHashSet<>();
@@ -1447,24 +1391,24 @@ public sealed interface TypedValue {
             return members.size();
         }
 
-        /** Add if absent; a no-op if present. The member must be a scalar. */
+        /// Add if absent; a no-op if present. The member must be a scalar.
         public void add(final TypedValue value) {
             members.add(Collection.scalar(value, "set member"));
         }
 
-        /** Whether an equal member is present. */
+        /// Whether an equal member is present.
         public boolean contains(final TypedValue value) {
             return value != null && members.contains(value);
         }
 
-        /** Drop a member. */
+        /// Drop a member.
         public void remove(final TypedValue value) {
             if (value != null) {
                 members.remove(value);
             }
         }
 
-        /** The members, in insertion order, as a list. */
+        /// The members, in insertion order, as a list.
         public List values() {
             final List values = new List();
             members.forEach(values::append);
@@ -1488,7 +1432,7 @@ public sealed interface TypedValue {
             return made;
         }
 
-        /** Become a copy of another set, in place — see {@link List#copyFrom}. */
+        /// Become a copy of another set, in place — see [List#copyFrom].
         public void copyFrom(final Set source) {
             members.clear();
             members.addAll(source.members);
@@ -1522,32 +1466,28 @@ public sealed interface TypedValue {
     // Making one
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Wrap bytes, saying what they are in: {@link Utf8Bytes} when that is the engine's text
-     * form already, else {@link EncodedBytes}. The only place either is constructed, which is
-     * what keeps a UTF-8-compatible tag off {@code EncodedBytes}.
-     */
+    /// Wrap bytes, saying what they are in: [Utf8Bytes] when that is the engine's text
+    /// form already, else [EncodedBytes]. The only place either is constructed, which is
+    /// what keeps a UTF-8-compatible tag off `EncodedBytes`.
     static TypedValue of(final byte[] value, final Encoding encoding) {
         return encoding.isUtf8Compatible()
                 ? new Utf8Bytes(value)
                 : new EncodedBytes(value, encoding);
     }
 
-    /**
-     * A range of an array, as a value, without copying (design 37 §5). The caller vouches that
-     * the array is stable for as long as the value is reachable — it is a root match's copy or
-     * a range of one, never the input window itself.
-     */
+    /// A range of an array, as a value, without copying (design 37 §5). The caller vouches that
+    /// the array is stable for as long as the value is reachable — it is a root match's copy or
+    /// a range of one, never the input window itself.
     static TypedValue slice(final byte[] array, final int from, final int to, final Encoding encoding) {
         return new ByteSlice(array, from, to, encoding);
     }
 
-    /** Wrap bytes that are UTF-8 already: a literal, a composite, a function's result. */
+    /// Wrap bytes that are UTF-8 already: a literal, a composite, a function's result.
     static TypedValue utf8(final byte[] value) {
         return new Utf8Bytes(value);
     }
 
-    /** Wrap text, as UTF-8 bytes. */
+    /// Wrap text, as UTF-8 bytes.
     static TypedValue of(final String value) {
         return new Utf8Bytes(value.getBytes(StandardCharsets.UTF_8));
     }
@@ -1556,7 +1496,7 @@ public sealed interface TypedValue {
     // Shared renderings
     // -----------------------------------------------------------------------------------
 
-    /** XPath's constructor rule for text to boolean, shared by both byte variants. */
+    /// XPath's constructor rule for text to boolean, shared by both byte variants.
     private static Boolean lexical(final String text) {
         return switch (text.trim()) {
             case "true", "1" -> true;
@@ -1565,11 +1505,9 @@ public sealed interface TypedValue {
         };
     }
 
-    /**
-     * Render a double as the value language does (design/17 §16.8): whole numbers without a
-     * trailing {@code .0} — but only
-     * while they fit a long, beyond which the cast saturates and would render the wrong number.
-     */
+    /// Render a double as the value language does (design/17 §16.8): whole numbers without a
+    /// trailing `.0` — but only
+    /// while they fit a long, beyond which the cast saturates and would render the wrong number.
     private static String format(final double value) {
         if (value == Math.rint(value) && !java.lang.Double.isInfinite(value)
                 && Math.abs(value) < 0x1p63) {
@@ -1578,7 +1516,7 @@ public sealed interface TypedValue {
         return java.lang.Double.toString(value);
     }
 
-    /** Exact epoch milliseconds, truncating nanos, or null when a long cannot hold them. */
+    /// Exact epoch milliseconds, truncating nanos, or null when a long cannot hold them.
     private static Long millis(final Instant value) {
         try {
             return Math.addExact(Math.multiplyExact(value.epochSecond(), 1000L),
@@ -1588,11 +1526,9 @@ public sealed interface TypedValue {
         }
     }
 
-    /**
-     * ISO-8601, in the carried offset else {@code Z}, seconds always present, trailing zero
-     * nanos trimmed — a deterministic rendering rather than {@code java.time}'s, which drops
-     * {@code :00} seconds entirely.
-     */
+    /// ISO-8601, in the carried offset else `Z`, seconds always present, trailing zero
+    /// nanos trimmed — a deterministic rendering rather than `java.time`'s, which drops
+    /// `:00` seconds entirely.
     private static String iso(final Instant value) {
         final ZoneOffset offset = value.offsetSeconds() == null
                 ? ZoneOffset.UTC

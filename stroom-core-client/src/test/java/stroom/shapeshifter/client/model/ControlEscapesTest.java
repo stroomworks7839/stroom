@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The delimiter form's spelling of control characters round-trips, and a stray backslash is itself. */
+/// The delimiter form's spelling of control characters round-trips, and a stray backslash is itself.
 class ControlEscapesTest {
 
     @Test

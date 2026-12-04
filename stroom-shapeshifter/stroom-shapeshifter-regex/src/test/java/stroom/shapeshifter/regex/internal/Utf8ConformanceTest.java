@@ -25,14 +25,12 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Exhaustive conformance for the UTF-8 class compiler.
- * <p>
- * The claim being tested is exact, so the test is exhaustive rather than sampled: for every
- * code point in the BMP, the compiled byte-range sequences accept its encoding <b>if and only
- * if</b> the code point is a member of the class. An off-by-one at a length or continuation
- * boundary — the failure mode this algorithm exists to avoid — cannot survive that.
- */
+/// Exhaustive conformance for the UTF-8 class compiler.
+///
+/// The claim being tested is exact, so the test is exhaustive rather than sampled: for every
+/// code point in the BMP, the compiled byte-range sequences accept its encoding **if and only
+/// if** the code point is a member of the class. An off-by-one at a length or continuation
+/// boundary — the failure mode this algorithm exists to avoid — cannot survive that.
 class Utf8ConformanceTest {
 
     private record Case(String name, CodePointSet set) {

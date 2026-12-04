@@ -25,7 +25,7 @@ import stroom.util.shared.ElementId;
 import java.io.OutputStream;
 import java.util.List;
 
-/** A destination that is one byte array — what a {@code FileAppender} is to a file. */
+/// A destination that is one byte array — what a `FileAppender` is to a file.
 final class CapturingDestination extends AbstractElement implements DestinationProvider, Destination {
 
     private final OutputStream bytes;

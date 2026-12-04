@@ -25,7 +25,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.time.Instant;
 
-/** {@code current-unixTime}: as {@code stroom.pipeline.xsltfunctions.CurrentUnixTime}: now, in epoch milliseconds. */
+/// `current-unixTime`: as `stroom.pipeline.xsltfunctions.CurrentUnixTime`: now, in epoch milliseconds.
 public final class CurrentUnixTimeFunction extends StroomFunction {
 
     public CurrentUnixTimeFunction() {

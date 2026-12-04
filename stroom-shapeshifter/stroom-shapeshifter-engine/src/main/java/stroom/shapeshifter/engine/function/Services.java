@@ -16,15 +16,13 @@
 
 package stroom.shapeshifter.engine.function;
 
-/**
- * What a run makes reachable to its functions through {@link FunctionContext#service(Class)}:
- * nothing in a bare run, the pipeline's holders under Stroom. The engine never looks inside.
- */
+/// What a run makes reachable to its functions through [FunctionContext#service(Class)]:
+/// nothing in a bare run, the pipeline's holders under Stroom. The engine never looks inside.
 @FunctionalInterface
 public interface Services {
 
     Services NONE = type -> null;
 
-    /** The service of a type, or null. */
+    /// The service of a type, or null.
     Object lookup(Class<?> type);
 }

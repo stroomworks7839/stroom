@@ -20,17 +20,15 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/**
- * A region of a caller-owned byte array — a matched group, without copying it.
- * <p>
- * The span is only valid while the underlying array holds the data it was matched against.
- * Call {@link #toBytes()} to take a copy that outlives it.
- * <p>
- * Equality is the record default, which compares the {@code data} component by array
- * <em>identity</em>: two spans over identical bytes in different arrays are not equal, and
- * {@code hashCode} does not read the bytes either. Do not use spans as value keys — compare
- * {@link #toBytes()} or the decoded string instead.
- */
+/// A region of a caller-owned byte array — a matched group, without copying it.
+///
+/// The span is only valid while the underlying array holds the data it was matched against.
+/// Call [#toBytes()] to take a copy that outlives it.
+///
+/// Equality is the record default, which compares the `data` component by array
+/// *identity*: two spans over identical bytes in different arrays are not equal, and
+/// `hashCode` does not read the bytes either. Do not use spans as value keys — compare
+/// [#toBytes()] or the decoded string instead.
 public record ByteSpan(byte[] data, int start, int end) {
 
     public ByteSpan {

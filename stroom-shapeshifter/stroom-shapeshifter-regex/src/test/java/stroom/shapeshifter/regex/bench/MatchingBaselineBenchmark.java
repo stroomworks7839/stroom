@@ -34,49 +34,46 @@ import org.openjdk.jmh.runner.options.OptionsBuilder;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Baseline measurements taken <em>before</em> any Shapeshifter engine code exists.
- * <p>
- * The design claims that a byte-native scan plan should substantially beat
- * {@code java.util.regex} for scan-shaped patterns. This benchmark establishes what there is
- * to beat, and — more usefully — decomposes the gap into its two independent causes so that
- * later engine numbers can be attributed rather than guessed at:
- *
- * <pre>
- *                    │ regex (backtracking node walk) │ hand-written scan
- *   ─────────────────┼────────────────────────────────┼───────────────────
- *   String           │ regexString                    │ scanChars
- *   CharSequence     │ regexCharSequence              │        —
- *   byte[]           │ (not expressible)              │ scanBytes
- * </pre>
- *
- * <ul>
- *   <li>{@code regexString} vs {@code scanChars} isolates <b>regex engine vs straight-line
- *       scanning</b>, holding the representation constant.</li>
- *   <li>{@code scanChars} vs {@code scanBytes} isolates <b>chars vs bytes</b>, holding the
- *       algorithm constant.</li>
- *   <li>{@code regexString} vs {@code regexCharSequence} isolates the cost of the
- *       interface-dispatched {@code charAt} that Stroom's DS3 parser pays today, because its
- *       buffer is a {@link CharSequence} rather than a {@link String}.</li>
- *   <li>{@code regexStringFromBytes} adds the {@code new String(bytes, UTF_8)} decode that a
- *       byte pipeline must perform before {@code java.util.regex} can be used at all. This is
- *       the honest end-to-end number for the current architecture, and the one a byte-native
- *       engine avoids entirely.</li>
- * </ul>
- *
- * <p>Run with:
- * <pre>
- * ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:test --tests '*MatchingBaselineBenchmark*'
- * </pre>
- * or directly via {@link #main(String[])}. Add {@code -prof gc} for allocation per operation,
- * which is where the span-vs-String difference shows up most starkly.
- *
- * <p>One operation processes the whole fixture, so
- * {@code MB/s = ops/s × fixture bytes ÷ 1,048,576}. The fixture size is reported by
- * {@code fixtureBytes()} to make that conversion possible.
- *
- * <p>Results: see {@code design/03-baseline-results.md}.
- */
+/// Baseline measurements taken *before* any Shapeshifter engine code exists.
+///
+/// The design claims that a byte-native scan plan should substantially beat
+/// `java.util.regex` for scan-shaped patterns. This benchmark establishes what there is
+/// to beat, and — more usefully — decomposes the gap into its two independent causes so that
+/// later engine numbers can be attributed rather than guessed at:
+///
+/// ```
+///                  │ regex (backtracking node walk) │ hand-written scan
+/// ─────────────────┼────────────────────────────────┼───────────────────
+/// String           │ regexString                    │ scanChars
+/// CharSequence     │ regexCharSequence              │        —
+/// byte[]           │ (not expressible)              │ scanBytes
+/// ```
+///
+/// - `regexString` vs `scanChars` isolates **regex engine vs straight-line
+///       scanning**, holding the representation constant.
+/// - `scanChars` vs `scanBytes` isolates **chars vs bytes**, holding the
+///       algorithm constant.
+/// - `regexString` vs `regexCharSequence` isolates the cost of the
+///       interface-dispatched `charAt` that Stroom's DS3 parser pays today, because its
+///       buffer is a [CharSequence] rather than a [String].
+/// - `regexStringFromBytes` adds the `new String(bytes, UTF_8)` decode that a
+///       byte pipeline must perform before `java.util.regex` can be used at all. This is
+///       the honest end-to-end number for the current architecture, and the one a byte-native
+///       engine avoids entirely.
+/// Run with:
+///
+/// ```
+/// ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:test --tests '*MatchingBaselineBenchmark*'
+/// ```
+///
+/// or directly via [#main(String\[\])]. Add `-prof gc` for allocation per operation,
+/// which is where the span-vs-String difference shows up most starkly.
+///
+/// One operation processes the whole fixture, so
+/// `MB/s = ops/s × fixture bytes ÷ 1,048,576`. The fixture size is reported by
+/// `fixtureBytes()` to make that conversion possible.
+///
+/// Results: see `design/03-baseline-results.md`.
 @Fork(1)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -85,7 +82,7 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class MatchingBaselineBenchmark {
 
-    /** CSV exercises scan-until-byte; syslog exercises scan-while-class. */
+    /// CSV exercises scan-until-byte; syslog exercises scan-while-class.
     @Param({"csv", "syslog"})
     private String workload;
 
@@ -134,7 +131,7 @@ public class MatchingBaselineBenchmark {
                 : Plans.syslogTables();
     }
 
-    /** Not a benchmark — reports the fixture size so ops/s can be converted to MB/s. */
+    /// Not a benchmark — reports the fixture size so ops/s can be converted to MB/s.
     public int fixtureBytes() {
         return bytes.length;
     }
@@ -177,23 +174,21 @@ public class MatchingBaselineBenchmark {
                 : Scanners.syslogBytes(bytes);
     }
 
-    /** Tier 0 prototype: ops as sealed records, pattern-matching switch. */
+    /// Tier 0 prototype: ops as sealed records, pattern-matching switch.
     @Benchmark
     public long planSealed() {
         return Plans.runSealed(plan, bytes);
     }
 
-    /** Tier 0 prototype: flat opcode arrays, switch on int, class membership via a 256-bit set. */
+    /// Tier 0 prototype: flat opcode arrays, switch on int, class membership via a 256-bit set.
     @Benchmark
     public long planFlat() {
         return Plans.runFlat(planCode, planArgs, planClasses, bytes);
     }
 
-    /**
-     * Tier 0 prototype: as {@link #planFlat()} but class membership via a 256-entry byte table.
-     * Identical to {@code planFlat} for the csv workload, which has no class ops — that case is
-     * the control.
-     */
+    /// Tier 0 prototype: as [#planFlat()] but class membership via a 256-entry byte table.
+    /// Identical to `planFlat` for the csv workload, which has no class ops — that case is
+    /// the control.
     @Benchmark
     public long planFlatTable() {
         return Plans.runFlat(planCodeTable, planArgs, planClasses, planTables, bytes);

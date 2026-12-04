@@ -31,11 +31,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * D36's dispatch modes, behaviourally: the cursor moves only by matching at it, skipping is
- * authored, and the modes are named points in the unbundled control-flow space
- * ({@code design/11-strict-dispatch.md}).
- */
+/// D36's dispatch modes, behaviourally: the cursor moves only by matching at it, skipping is
+/// authored, and the modes are named points in the unbundled control-flow space
+/// (`design/11-strict-dispatch.md`).
 class StrictDispatchTest {
 
     private record Run(String output, List<Message> messages) {
@@ -51,7 +49,7 @@ class StrictDispatchTest {
         return new Run(output.toString(StandardCharsets.UTF_8), messages);
     }
 
-    /** A version-4 project: one source template applying mode "row", plus the given rows. */
+    /// A version-4 project: one source template applying mode "row", plus the given rows.
     private static String project(final int version, final String dispatch, final String rows) {
         return """
                 {
@@ -182,11 +180,9 @@ class StrictDispatchTest {
         assertThat(result.messages()).noneMatch(m -> m.severity() == Severity.ERROR);
     }
 
-    /**
-     * Design 27 ruling 11: a classify guard is evaluated once on the way in, like every other
-     * mode's, so it cannot see a sibling's capture bound by an earlier match in the same pass.
-     * Before, has_b's guard ran after has_a had matched and bound "seen", and has_b ran.
-     */
+    /// Design 27 ruling 11: a classify guard is evaluated once on the way in, like every other
+    /// mode's, so it cannot see a sibling's capture bound by an earlier match in the same pass.
+    /// Before, has_b's guard ran after has_a had matched and bound "seen", and has_b ran.
     @Test
     void classifyGuardsAreEvaluatedOnceOnTheWayIn() {
         final Run result = run(project(4, "classify",

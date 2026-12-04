@@ -39,11 +39,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The engine's messages reach the pipeline's error receiver with their severity; and, since
- * design 24, a text configuration's output is characters rather than a document to be parsed,
- * so there is no second kind of error for the parser to report about its own output.
- */
+/// The engine's messages reach the pipeline's error receiver with their severity; and, since
+/// design 24, a text configuration's output is characters rather than a document to be parsed,
+/// so there is no second kind of error for the parser to report about its own output.
 class ShapeshifterReaderErrorsTest {
 
     private static final Path FIXTURES = Paths.get(
@@ -64,12 +62,10 @@ class ShapeshifterReaderErrorsTest {
                 .contains("Expressions failed to match all of the content");
     }
 
-    /**
-     * Design 24 (D42): a text configuration's output is characters, not a document to be parsed.
-     * What looked like ill-formed XML under design 21 phase 1 is now text, delivered as it is,
-     * with no elements and nothing to be fatal about — a {@code TextWriter} downstream writes it,
-     * and anything that needs XML refuses it in its own words.
-     */
+    /// Design 24 (D42): a text configuration's output is characters, not a document to be parsed.
+    /// What looked like ill-formed XML under design 21 phase 1 is now text, delivered as it is,
+    /// with no elements and nothing to be fatal about — a `TextWriter` downstream writes it,
+    /// and anything that needs XML refuses it in its own words.
     @Test
     void textConfigurationIsCharactersOnlyAndNothingIsParsed() throws Exception {
         final Project project = ProjectReader.read("""
@@ -104,11 +100,9 @@ class ShapeshifterReaderErrorsTest {
         assertThat(recorder.events()).anyMatch(event -> event.startsWith("characters \"{"));
     }
 
-    /**
-     * Design 24 phase 1 audit: a downstream that refuses the end of a text document must not
-     * carry the engine's messages away with its exception. The refusal is the run's last
-     * message, in the engine's own words for a refusal mid-run, after everything it said.
-     */
+    /// Design 24 phase 1 audit: a downstream that refuses the end of a text document must not
+    /// carry the engine's messages away with its exception. The refusal is the run's last
+    /// message, in the engine's own words for a refusal mid-run, after everything it said.
     @Test
     void refusalOfTheDocumentsEndKeepsTheEnginesMessages() throws Exception {
         final Project project = ProjectReader.read("""
@@ -147,7 +141,7 @@ class ShapeshifterReaderErrorsTest {
                 .contains("no more documents today");
     }
 
-    /** Everything logged against the parser, as text — the receiver's own summary is per record and clears. */
+    /// Everything logged against the parser, as text — the receiver's own summary is per record and clears.
     private static List<String> messages(final LoggingErrorReceiver receiver) {
         return receiver.getIndicators(new ElementId("ShapeshifterParser")).getErrorList().stream()
                 .map(StoredError::toString)

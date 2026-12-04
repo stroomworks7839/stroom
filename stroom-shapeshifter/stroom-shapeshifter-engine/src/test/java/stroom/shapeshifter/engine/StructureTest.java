@@ -31,10 +31,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 21 phase 2b: the compiler refuses what it can see, the sink refuses what it cannot,
- * and a structured body serialises as Stroom would.
- */
+/// Design 21 phase 2b: the compiler refuses what it can see, the sink refuses what it cannot,
+/// and a structured body serialises as Stroom would.
 class StructureTest {
 
     private static String project(final String body) {
@@ -58,11 +56,9 @@ class StructureTest {
     private static final String APPLY = """
             {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}""";
 
-    /**
-     * E37: the document template's body runs over no match, so a capture read there was silently
-     * empty; the compiler refuses it by name. The apply-templates select is the idiom and stays,
-     * and a variable the body binds itself is readable there as anywhere.
-     */
+    /// E37: the document template's body runs over no match, so a capture read there was silently
+    /// empty; the compiler refuses it by name. The apply-templates select is the idiom and stays,
+    /// and a variable the body binds itself is readable there as anywhere.
     @Test
     void captureReadInTheDocumentTemplatesBodyIsACompileError() {
         final String positional = project(APPLY + ", {\"value-of\": {\"parts\": [{\"capture\": {\"group\": 0}}]}}");
@@ -85,7 +81,7 @@ class StructureTest {
         assertThat(Shapeshifter.compile(ProjectReader.read(variable))).isNotNull();
     }
 
-    /** A named template reached from the document template's body runs over the same no-match. */
+    /// A named template reached from the document template's body runs over the same no-match.
     @Test
     void captureReadInATemplateTheDocumentTemplateCallsIsACompileError() {
         final String helper = """
@@ -115,7 +111,7 @@ class StructureTest {
         assertThat(Shapeshifter.compile(ProjectReader.read(helper.formatted(APPLY, "")))).isNotNull();
     }
 
-    /** A call inside an iteration names a template like any other; a missing one is refused (design 27). */
+    /// A call inside an iteration names a template like any other; a missing one is refused (design 27).
     @Test
     void callToAMissingTemplateInsideAForEachIsACompileError() {
         final String json = project(APPLY + ", {\"for-each\": {\"select\": \"s\","

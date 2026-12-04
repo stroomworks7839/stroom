@@ -31,14 +31,12 @@ import org.openjdk.jmh.annotations.Warmup;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
-/**
- * The type test an {@code equals} makes, on its own: {@code getClass() == X.class} against
- * {@code instanceof X} on a final class, against {@code instanceof I} on the sealed interface
- * the classes implement — over a stream of receivers that are the class, another class, or
- * null, mixed as a map key's {@code equals} sees them. The value class's comment says the
- * interface test is a secondary-supers search and the final-class tests are one compare; this
- * puts a number on both, and on whether the two final-class forms differ at all.
- */
+/// The type test an `equals` makes, on its own: `getClass() == X.class` against
+/// `instanceof X` on a final class, against `instanceof I` on the sealed interface
+/// the classes implement — over a stream of receivers that are the class, another class, or
+/// null, mixed as a map key's `equals` sees them. The value class's comment says the
+/// interface test is a secondary-supers search and the final-class tests are one compare; this
+/// puts a number on both, and on whether the two final-class forms differ at all.
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 3, time = 1)
@@ -47,7 +45,7 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class TypeTestBenchmark {
 
-    /** What the stream holds: all the class; the class and one other; the class, four others and nulls. */
+    /// What the stream holds: all the class; the class and one other; the class, four others and nulls.
     @Param({"same", "two", "mixed"})
     public String mix;
 
@@ -89,7 +87,7 @@ public class TypeTestBenchmark {
         }
     }
 
-    /** Something that is not a Val at all. */
+    /// Something that is not a Val at all.
     static final class Other {
 
         Other() {
@@ -152,7 +150,7 @@ public class TypeTestBenchmark {
         return hits;
     }
 
-    /** The interface test then the class test, which is what an equals across three variants does. */
+    /// The interface test then the class test, which is what an equals across three variants does.
     @Benchmark
     public int instanceofInterfaceThenClass() {
         int hits = 0;

@@ -22,12 +22,10 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The engine's library-free Avro parse against the Avro library's own reading of a container
- * the library wrote: many blocks, varied record lengths, the block template's length-prefixed
- * take exercised at every size. This is the parity gate for the {@code avro_users} benchmark
- * row (design 38 §7), as the golden fixture is for one block of three.
- */
+/// The engine's library-free Avro parse against the Avro library's own reading of a container
+/// the library wrote: many blocks, varied record lengths, the block template's length-prefixed
+/// take exercised at every size. This is the parity gate for the `avro_users` benchmark
+/// row (design 38 §7), as the golden fixture is for one block of three.
 class AvroAmplifiedTest {
 
     @Test

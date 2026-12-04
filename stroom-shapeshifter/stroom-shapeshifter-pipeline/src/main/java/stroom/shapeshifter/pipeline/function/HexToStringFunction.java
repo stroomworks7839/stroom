@@ -26,7 +26,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 
-/** {@code hex-to-string}: as {@code stroom.pipeline.xsltfunctions.HexToString}. */
+/// `hex-to-string`: as `stroom.pipeline.xsltfunctions.HexToString`.
 public final class HexToStringFunction extends StroomFunction {
 
     public HexToStringFunction() {

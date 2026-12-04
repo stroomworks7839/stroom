@@ -22,12 +22,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pattern introspection, for whatever helps somebody write a configuration.
- *
- * <p>The claim worth testing is that it agrees with the engine — a more forgiving inspection than
- * the one that runs would tell an author their pattern is fine when it is not.
- */
+/// Pattern introspection, for whatever helps somebody write a configuration.
+///
+/// The claim worth testing is that it agrees with the engine — a more forgiving inspection than
+/// the one that runs would tell an author their pattern is fine when it is not.
 class PatternInfoTest {
 
     @Test

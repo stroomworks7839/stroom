@@ -37,11 +37,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 21 phase 2b's invariant: for a structured configuration, the events the native sink
- * emits are the events a parser reports for the byte sink's output. That is what lets S7's
- * parse-and-forward and the native path stand in for each other.
- */
+/// Design 21 phase 2b's invariant: for a structured configuration, the events the native sink
+/// emits are the events a parser reports for the byte sink's output. That is what lets S7's
+/// parse-and-forward and the native path stand in for each other.
 class StructuredEventsTest {
 
     private static final Path FIXTURE = Paths.get(

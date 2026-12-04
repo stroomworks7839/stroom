@@ -20,57 +20,55 @@ import stroom.shapeshifter.regex.MatchLimitException;
 
 import java.util.Arrays;
 
-/**
- * Unbounded backtracking over the flat program, for the constructs that are not regular:
- * backreferences, lookaround, atomic groups, and {@code \G}. The architecture is fancy-regex's
- * — a backtracker layered over an RE2-style core — hence the name. Since D31 the tree engine is
- * the fancy tier's primary and this is its structural fallback: an explicit stack cannot run
- * out of call-stack depth, so what bails out of the tree finishes here. It also stays pinnable,
- * as a differential witness from a second implementation family.
- *
- * <h2>Why the {@link Backtracker}'s bound cannot apply</h2>
- * The bounded engine abandons any second arrival at an (instruction, position) pair, because the
- * rest of the program and the rest of the input are the same both times. With a backreference
- * they are not: what {@code \1} matches depends on what group 1 captured on the way, so two
- * arrivals at the same pair can genuinely differ, and no key of tractable size closes that —
- * backreference matching is NP-complete. This engine therefore explores without a visited set,
- * and contains the worst case with a step budget instead: a pathological pattern-input pair
- * raises {@link MatchLimitException} after a bounded amount of work rather than hanging a
- * pipeline thread. Termination without the budget is still guaranteed — every loop either
- * consumes a byte or is routed out by the empty-iteration guard — but termination alone can be
- * exponentially far away, which is what the budget is for.
- *
- * <h2>Nested matching</h2>
- * Lookaround and atomic groups run their bodies as sub-programs, each with its own engine
- * instance sharing this one's step budget and capture slots. An atomic
- * group is precisely a nested match whose choice points are discarded: the child returns its
- * preferred match and the parent keeps only that. A lookbehind runs its sub-program at each
- * candidate start — bounded by the body's byte-length range, which is why an unbounded
- * lookbehind is refused at compile time — and requires the nested match to end exactly at the
- * cursor.
- * <p>
- * Capture writes from a nested match must survive it (a capture inside a lookahead is a capture)
- * yet still be restored when the parent backtracks past it — so before a nested call whose
- * sub-program can write a capture at all, the parent logs the slot array to its undo log. Most
- * lookaround and atomic bodies capture nothing, and for those the journalling is skipped
- * entirely; where the outcome means nothing may persist — the nested match failed, or a
- * negative lookaround — the parent unwinds to the logged point at once.
- */
+/// Unbounded backtracking over the flat program, for the constructs that are not regular:
+/// backreferences, lookaround, atomic groups, and `\G`. The architecture is fancy-regex's
+/// — a backtracker layered over an RE2-style core — hence the name. Since D31 the tree engine is
+/// the fancy tier's primary and this is its structural fallback: an explicit stack cannot run
+/// out of call-stack depth, so what bails out of the tree finishes here. It also stays pinnable,
+/// as a differential witness from a second implementation family.
+///
+/// ## Why the [Backtracker]'s bound cannot apply
+///
+/// The bounded engine abandons any second arrival at an (instruction, position) pair, because the
+/// rest of the program and the rest of the input are the same both times. With a backreference
+/// they are not: what `\1` matches depends on what group 1 captured on the way, so two
+/// arrivals at the same pair can genuinely differ, and no key of tractable size closes that —
+/// backreference matching is NP-complete. This engine therefore explores without a visited set,
+/// and contains the worst case with a step budget instead: a pathological pattern-input pair
+/// raises [MatchLimitException] after a bounded amount of work rather than hanging a
+/// pipeline thread. Termination without the budget is still guaranteed — every loop either
+/// consumes a byte or is routed out by the empty-iteration guard — but termination alone can be
+/// exponentially far away, which is what the budget is for.
+///
+/// ## Nested matching
+///
+/// Lookaround and atomic groups run their bodies as sub-programs, each with its own engine
+/// instance sharing this one's step budget and capture slots. An atomic
+/// group is precisely a nested match whose choice points are discarded: the child returns its
+/// preferred match and the parent keeps only that. A lookbehind runs its sub-program at each
+/// candidate start — bounded by the body's byte-length range, which is why an unbounded
+/// lookbehind is refused at compile time — and requires the nested match to end exactly at the
+/// cursor.
+///
+/// Capture writes from a nested match must survive it (a capture inside a lookahead is a capture)
+/// yet still be restored when the parent backtracks past it — so before a nested call whose
+/// sub-program can write a capture at all, the parent logs the slot array to its undo log. Most
+/// lookaround and atomic bodies capture nothing, and for those the journalling is skipped
+/// entirely; where the outcome means nothing may persist — the nested match failed, or a
+/// negative lookaround — the parent unwinds to the logged point at once.
 public final class FancyBacktracker {
 
-    /**
-     * Instructions dispatched per search before {@link MatchLimitException}. fancy-regex ships
-     * the same idea at the same order of magnitude. At the ~50 ns per step this engine measures,
-     * the budget caps a pathological search somewhere around ten milliseconds.
-     */
+    /// Instructions dispatched per search before [MatchLimitException]. fancy-regex ships
+    /// the same idea at the same order of magnitude. At the ~50 ns per step this engine measures,
+    /// the budget caps a pathological search somewhere around ten milliseconds.
     private static final long STEP_BUDGET = 1_000_000;
 
-    /** State one search shares across the root engine and every nested one. */
+    /// State one search shares across the root engine and every nested one.
     private static final class Context {
 
         private long steps;
 
-        /** Where this search started, which is what {@code \G} asserts against. */
+        /// Where this search started, which is what `\G` asserts against.
         private int searchStart;
     }
 
@@ -80,14 +78,12 @@ public final class FancyBacktracker {
     private final Context context;
     private final FancyBacktracker[] children;
 
-    /**
-     * Whether each sub-program contains a SAVE at all. Most lookaround and atomic bodies
-     * capture nothing, and journalling the slot array around a nested match that cannot write
-     * it was measured as pure per-entry overhead.
-     */
+    /// Whether each sub-program contains a SAVE at all. Most lookaround and atomic bodies
+    /// capture nothing, and journalling the slot array around a nested match that cannot write
+    /// it was measured as pure per-entry overhead.
     private final boolean[] childWritesCaptures;
 
-    /** Iteration-start positions for the empty-iteration guard, indexed by mark id. */
+    /// Iteration-start positions for the empty-iteration guard, indexed by mark id.
     private final int[] markPos;
 
     // The choice points still to try, as an explicit stack — same shape as the bounded engine.
@@ -134,12 +130,10 @@ public final class FancyBacktracker {
         this.markPos = new int[marks];
     }
 
-    /**
-     * Searches for a match, with the same contract as {@link PikeVm#search}.
-     *
-     * @return the match end offset, or {@link PlanRunner#NO_MATCH}.
-     * @throws MatchLimitException if the search exhausts its step budget.
-     */
+    /// Searches for a match, with the same contract as [PikeVm#search].
+    ///
+    /// @return the match end offset, or [PlanRunner#NO_MATCH].
+    /// @throws MatchLimitException if the search exhausts its step budget.
     public int search(final byte[] data,
                       final int regionFrom,
                       final int start,
@@ -195,13 +189,11 @@ public final class FancyBacktracker {
         return PlanRunner.NO_MATCH;
     }
 
-    /**
-     * One start position, explored depth first in preference order.
-     *
-     * @param requireEnd if non-negative, only a path ending exactly there may match — how a
-     *                   lookbehind pins its sub-match to the cursor.
-     * @return the match end offset, or -1.
-     */
+    /// One start position, explored depth first in preference order.
+    ///
+    /// @param requireEnd if non-negative, only a path ending exactly there may match — how a
+    ///                   lookbehind pins its sub-match to the cursor.
+    /// @return the match end offset, or -1.
     private int attempt(final byte[] data,
                         final int regionFrom,
                         final int start,
@@ -438,18 +430,16 @@ public final class FancyBacktracker {
         }
     }
 
-    /**
-     * A lookbehind: the sub-program must match ending exactly at {@code cursor}, so every start
-     * in the window the body's length bounds allow is tried, nearest first. Preference between
-     * starts is not observable — only captures could see it, and the JDK agrees with
-     * nearest-first on those.
-     *
-     * <p>The cursor pins where the body must end, and nothing more: the body keeps the region's
-     * own {@code to}, so an assertion or a nested lookahead inside it reads the input past the
-     * cursor exactly as it would outside. Handing it {@code cursor} as its view instead made
-     * {@code (?<=a(?=bc))bc} fail and {@code (?<=a$)b} match, neither of which is what the
-     * construct means.
-     */
+    /// A lookbehind: the sub-program must match ending exactly at `cursor`, so every start
+    /// in the window the body's length bounds allow is tried, nearest first. Preference between
+    /// starts is not observable — only captures could see it, and the JDK agrees with
+    /// nearest-first on those.
+    ///
+    /// The cursor pins where the body must end, and nothing more: the body keeps the region's
+    /// own `to`, so an assertion or a nested lookahead inside it reads the input past the
+    /// cursor exactly as it would outside. Handing it `cursor` as its view instead made
+    /// `(?<=a(?=bc))bc` fail and `(?<=a$)b` match, neither of which is what the
+    /// construct means.
     private boolean matchBehind(final byte[] data,
                                 final int regionFrom,
                                 final int cursor,
@@ -477,13 +467,11 @@ public final class FancyBacktracker {
         return false;
     }
 
-    /**
-     * Matches the bytes group {@code a[pc]} captured against the input at {@code pos}, via the
-     * shared {@link Backrefs} comparison.
-     *
-     * @return how many input bytes were consumed, or -1 for no match. A reference to a group
-     * that did not participate fails, as in the JDK and fancy-regex.
-     */
+    /// Matches the bytes group `a[pc]` captured against the input at `pos`, via the
+    /// shared [Backrefs] comparison.
+    ///
+    /// @return how many input bytes were consumed, or -1 for no match. A reference to a group
+    /// that did not participate fails, as in the JDK and fancy-regex.
     private int matchBackref(final byte[] data,
                              final int pos,
                              final int to,
@@ -507,7 +495,7 @@ public final class FancyBacktracker {
         return consumed;
     }
 
-    /** The step budget ran out; one message, wherever the budget happened to be charged. */
+    /// The step budget ran out; one message, wherever the budget happened to be charged.
     private static MatchLimitException limitExceeded() {
         return new MatchLimitException(
                 "the search took more than " + STEP_BUDGET + " steps, which only a "
@@ -515,7 +503,7 @@ public final class FancyBacktracker {
                 + "backtracks catastrophically and needs restructuring");
     }
 
-    /** Logs every capture slot, so a nested match's writes can be undone as one unit. */
+    /// Logs every capture slot, so a nested match's writes can be undone as one unit.
     private void logSlots(final int[] slots) {
         for (int i = 0; i < slots.length; i++) {
             undo(i, slots[i]);
@@ -538,7 +526,7 @@ public final class FancyBacktracker {
         stackSize++;
     }
 
-    /** A {@link Nfa#CLASS_STAR} frame: the run's current extent, and its floor in aux. */
+    /// A [Nfa#CLASS_STAR] frame: the run's current extent, and its floor in aux.
     private void pushStar(final int pc, final int extent, final int floor) {
         push(~pc, extent);
         stackAux[stackSize - 1] = floor;

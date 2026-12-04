@@ -33,7 +33,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** One colour per capture over everything a cursor sees, and a cap on how deep the tint goes. */
+/// One colour per capture over everything a cursor sees, and a cap on how deep the tint goes.
 class CaptureHuesTest {
 
     // The same shape as the workbench's pane-only fixture: a source frame that binds nothing,

@@ -16,32 +16,28 @@
 
 package stroom.shapeshifter.engine.value;
 
-/**
- * Reading numbers out of text <b>without throwing</b> — E26's mechanism, in one place.
- *
- * <p>The JDK's parsers answer "that is not a number" by constructing an exception and filling
- * in a stack trace, which measured at 3450 ns against 42 ns for text that does parse. On data
- * where a value being absent or malformed is ordinary — which is all log data — that is the
- * common path, not the exceptional one.
- *
- * <p>One home, four callers: the casts in {@link TypedValue} and the transforms all read
- * through here, so no site pays the exception a function away (E26).
- *
- * <p><b>Nothing here changes what parses.</b> Both methods accept and reject precisely what
- * {@code Long.valueOf} and {@code Double.valueOf} accept and reject, which
- * {@code TypedValueParseEquivalenceTest} asserts by differential comparison rather than by example.
- */
+/// Reading numbers out of text **without throwing** — E26's mechanism, in one place.
+///
+/// The JDK's parsers answer "that is not a number" by constructing an exception and filling
+/// in a stack trace, which measured at 3450 ns against 42 ns for text that does parse. On data
+/// where a value being absent or malformed is ordinary — which is all log data — that is the
+/// common path, not the exceptional one.
+///
+/// One home, four callers: the casts in [TypedValue] and the transforms all read
+/// through here, so no site pays the exception a function away (E26).
+///
+/// **Nothing here changes what parses.** Both methods accept and reject precisely what
+/// `Long.valueOf` and `Double.valueOf` accept and reject, which
+/// `TypedValueParseEquivalenceTest` asserts by differential comparison rather than by example.
 public final class Numbers {
 
     private Numbers() {
     }
 
-    /**
-     * A whole number, or null — {@code Long.valueOf}'s own algorithm, accumulating negatively
-     * so that {@link Long#MIN_VALUE} is representable, and reading digits through
-     * {@link Character#digit} rather than an ASCII range check, because Java reads non-ASCII
-     * digits here and a performance fix must not quietly stop.
-     */
+    /// A whole number, or null — `Long.valueOf`'s own algorithm, accumulating negatively
+    /// so that [Long#MIN_VALUE] is representable, and reading digits through
+    /// [Character#digit] rather than an ASCII range check, because Java reads non-ASCII
+    /// digits here and a performance fix must not quietly stop.
     public static Long whole(final String text) {
         if (text.isEmpty()) {
             return null;
@@ -69,17 +65,15 @@ public final class Numbers {
         return negative ? result : -result;
     }
 
-    /**
-     * A number, or null. The parser still runs — floating point is not worth hand-rolling —
-     * but only for text that could possibly be one: every value {@code Double.valueOf}
-     * accepts begins with a digit, a sign, a point, {@code N} ({@code NaN}) or {@code I}
-     * ({@code Infinity}), so the gate refuses only what would have thrown.
-     *
-     * <p>Deliberately conservative rather than clever: {@code "12abc"} still reaches the
-     * parser and still costs an exception, because a gate that tried to decide the whole
-     * grammar would eventually disagree with it, and a fix that narrows what parses is a
-     * behaviour change wearing a fix's clothes.
-     */
+    /// A number, or null. The parser still runs — floating point is not worth hand-rolling —
+    /// but only for text that could possibly be one: every value `Double.valueOf`
+    /// accepts begins with a digit, a sign, a point, `N` (`NaN`) or `I`
+    /// (`Infinity`), so the gate refuses only what would have thrown.
+    ///
+    /// Deliberately conservative rather than clever: `"12abc"` still reaches the
+    /// parser and still costs an exception, because a gate that tried to decide the whole
+    /// grammar would eventually disagree with it, and a fix that narrows what parses is a
+    /// behaviour change wearing a fix's clothes.
     static Double real(final String text) {
         if (text.isEmpty()) {
             return null;
@@ -99,7 +93,7 @@ public final class Numbers {
         }
     }
 
-    /** A whole number that fits an {@code int}, or -1 — for group indexes and the like. */
+    /// A whole number that fits an `int`, or -1 — for group indexes and the like.
     public static int index(final String text) {
         final Long value = whole(text);
         return value == null || value < 0 || value > Integer.MAX_VALUE ? -1 : (int) (long) value;

@@ -24,59 +24,53 @@ import stroom.shapeshifter.engine.text.Encoding;
 
 import java.util.List;
 
-/**
- * A configuration ready to run — the executable graph, and the second of the only two layers
- * there are (D35).
- *
- * <p>Its nodes own their state, so the graph executes <b>one run at a time</b> and is reused
- * sequentially — a {@code ByteMatcher}'s contract, one level up. Concurrency is one compiled
- * graph per instance, which compilation prices at milliseconds.
- *
- * <p>The graph also owns its <b>dispatch indexes</b>: which templates answer to a mode, and
- * which template a name means, are compile-time facts computed once at construction. Dispatch
- * reads a field; nothing filters the template list per call.
- */
+/// A configuration ready to run — the executable graph, and the second of the only two layers
+/// there are (D35).
+///
+/// Its nodes own their state, so the graph executes **one run at a time** and is reused
+/// sequentially — a `ByteMatcher`'s contract, one level up. Concurrency is one compiled
+/// graph per instance, which compilation prices at milliseconds.
+///
+/// The graph also owns its **dispatch indexes**: which templates answer to a mode, and
+/// which template a name means, are compile-time facts computed once at construction. Dispatch
+/// reads a field; nothing filters the template list per call.
 public final class CompiledProject {
 
     private final Project project;
     private final CompiledTemplate[] templates;
     private final Encoding encoding;
 
-    /** The source encoding a whole-source transcode decodes from, or null for none. */
+    /// The source encoding a whole-source transcode decodes from, or null for none.
     private final Encoding transcodeFrom;
-    /** The registered functions the configuration calls, each once — what a run binds. */
+    /// The registered functions the configuration calls, each once — what a run binds.
     private final List<FunctionDefinition> functions;
     private final List<Message> warnings;
-    /** Whether any body carries an element, attribute or namespace instruction (design 22 phase 2). */
+    /// Whether any body carries an element, attribute or namespace instruction (design 22 phase 2).
     private final boolean structured;
 
-    /** How a run begins and ends, settled here rather than per run (design 29 §3.5). */
+    /// How a run begins and ends, settled here rather than per run (design 29 §3.5).
     private final RootPlan rootPlan;
 
-    /**
-     * Every variable name the configuration uses, each with its slot (design 30 phase 5).
-     *
-     * <p>This one <b>is</b> read while a record runs, and deliberately: a key-value capture
-     * takes its name from the data, so that site has a string and needs a slot. Every other
-     * name resolved when the configuration compiled. It is here because a run needs to know
-     * how many slots to allocate before it starts.
-     */
+    /// Every variable name the configuration uses, each with its slot (design 30 phase 5).
+    ///
+    /// This one **is** read while a record runs, and deliberately: a key-value capture
+    /// takes its name from the data, so that site has a string and needs a slot. Every other
+    /// name resolved when the configuration compiled. It is here because a run needs to know
+    /// how many slots to allocate before it starts.
     private final Names names;
 
-    /**
-     * Build the graph.
-     *
-     * @param project   the authored configuration
-     * @param templates its templates, compiled, in their authored order
-     * @param encoding  the encoding its input is matched in: the declared one, or UTF-8 when a
-     *                  transcode-family source is decoded first; a byte-order mark on the input
-     *                  may still override it
-     * @param transcodeFrom the source encoding a transcode-family input is decoded from, or
-     *                  null when the input is matched as it arrives
-     * @param warnings  anything worth saying that did not stop compilation
-     * @param functions the definitions the configuration calls, bound once per run
-     * @param structured whether any template writes structure, decided by the structure check
-     */
+    /// Build the graph.
+    ///
+    /// @param project   the authored configuration
+    /// @param templates its templates, compiled, in their authored order
+    /// @param encoding  the encoding its input is matched in: the declared one, or UTF-8 when a
+    ///                  transcode-family source is decoded first; a byte-order mark on the input
+    ///                  may still override it
+    /// @param transcodeFrom the source encoding a transcode-family input is decoded from, or
+    ///                  null when the input is matched as it arrives
+    /// @param warnings  anything worth saying that did not stop compilation
+    /// @param functions the definitions the configuration calls, bound once per run
+    /// @param structured whether any template writes structure, decided by the structure check
     public CompiledProject(final Project project,
                            final CompiledTemplate[] templates,
                            final Encoding encoding,
@@ -97,46 +91,44 @@ public final class CompiledProject {
         this.rootPlan = rootPlan;
     }
 
-    /**
-     * Whether the configuration writes structure. A structured configuration can be run straight
-     * into an event sink; a text one must be serialised and parsed (design 20 §7, design 22
-     * phase 2).
-     */
+    /// Whether the configuration writes structure. A structured configuration can be run straight
+    /// into an event sink; a text one must be serialised and parsed (design 20 §7, design 22
+    /// phase 2).
     public boolean structured() {
         return structured;
     }
 
-    /** How a run begins and ends: the prologue, the loop's roots and dispatch, the tails. */
+    /// How a run begins and ends: the prologue, the loop's roots and dispatch, the tails.
     public RootPlan rootPlan() {
         return rootPlan;
     }
 
-    /** Every variable name the configuration uses, each with its slot. */
+    /// Every variable name the configuration uses, each with its slot.
     public Names names() {
         return names;
     }
 
-    /** The authored configuration. */
+    /// The authored configuration.
     public Project project() {
         return project;
     }
 
-    /** The templates, compiled, in authored order. */
+    /// The templates, compiled, in authored order.
     public CompiledTemplate[] templates() {
         return templates;
     }
 
-    /** The registered functions the configuration calls (design 26 §3), each once. */
+    /// The registered functions the configuration calls (design 26 §3), each once.
     public List<FunctionDefinition> functions() {
         return functions;
     }
 
-    /** The encoding the input stream is transcoded from before matching, or null. */
+    /// The encoding the input stream is transcoded from before matching, or null.
     public Encoding transcodeFrom() {
         return transcodeFrom;
     }
 
-    /** The encoding the input is matched in: the declared one, or UTF-8 when the source is transcoded first. */
+    /// The encoding the input is matched in: the declared one, or UTF-8 when the source is transcoded first.
     public Encoding encoding() {
         return encoding;
     }
@@ -154,7 +146,7 @@ public final class CompiledProject {
         return false;
     }
 
-    /** Compilation's messages, reported at the start of every run. */
+    /// Compilation's messages, reported at the start of every run.
     public List<Message> warnings() {
         return warnings;
     }

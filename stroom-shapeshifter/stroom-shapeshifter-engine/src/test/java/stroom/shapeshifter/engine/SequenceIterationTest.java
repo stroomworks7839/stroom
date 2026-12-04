@@ -31,18 +31,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Iteration over a declared collection (design/16 phase 1, under design 35 phase 4's surface):
- * the walk itself, what it binds, the lifetime that makes it possible, grouping, sorting, the
- * folds as functions, and the checks that keep a collection's use honest.
- */
+/// Iteration over a declared collection (design/16 phase 1, under design 35 phase 4's surface):
+/// the walk itself, what it binds, the lifetime that makes it possible, grouping, sorting, the
+/// folds as functions, and the checks that keep a collection's use honest.
 class SequenceIterationTest {
 
-    /**
-     * A configuration whose record template captures a field per line, appends it to a list
-     * declared on the source, and — after the level that fills it has finished, which is what
-     * makes the summary possible at all — walks it.
-     */
+    /// A configuration whose record template captures a field per line, appends it to a list
+    /// declared on the source, and — after the level that fills it has finished, which is what
+    /// makes the summary possible at all — walks it.
     private static String config(final String epilogue, final String recordBody) {
         return """
                 {"name": "t", "version": 5,
@@ -192,7 +188,7 @@ class SequenceIterationTest {
     // The memory contract (design/16 §10)
     // -----------------------------------------------------------------------------------
 
-    /** Runs without asserting the messages are clean, so a fatal can be inspected. */
+    /// Runs without asserting the messages are clean, so a fatal can be inspected.
     private static List<Message> messagesFrom(final String json, final String input) {
         return Shapeshifter.run(
                 Shapeshifter.compile(ProjectReader.read(json)),
@@ -276,7 +272,7 @@ class SequenceIterationTest {
     // A lookup is a map of positions, built where it is written (design 35 §5)
     // -----------------------------------------------------------------------------------
 
-    /** Files every item's position under its value, then looks one value up. */
+    /// Files every item's position under its value, then looks one value up.
     private static String lookup(final String wanted) {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "e", "body": [
@@ -359,7 +355,7 @@ class SequenceIterationTest {
     // Grouping (design/16 §6)
     // -----------------------------------------------------------------------------------
 
-    /** Emits each group as key:members, members read back through the position set. */
+    /// Emits each group as key:members, members read back through the position set.
     private static final String GROUP_BODY = """
             {"for-each-group": {"select": "items", "body": [
               {"value-of": {"parts": [{"function": {"name": "groupKey"}}]}},
@@ -818,12 +814,10 @@ class SequenceIterationTest {
     // Naming a variable binds it, absence included
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Found by the {@code log_sessions} fixture, not by reading the code: a log line whose
-     * tags field was empty was given the previous line's tags. Nothing to split is the empty
-     * list, and the name has to say so; leaving it alone leaves the last record's pieces
-     * standing where a walk will find them.
-     */
+    /// Found by the `log_sessions` fixture, not by reading the code: a log line whose
+    /// tags field was empty was given the previous line's tags. Nothing to split is the empty
+    /// list, and the name has to say so; leaving it alone leaves the last record's pieces
+    /// standing where a walk will find them.
     @Test
     void tokenizingAnAbsentValueBindsTheEmptyListNotTheLastRecordsPieces() {
         final String body = """
@@ -839,11 +833,9 @@ class SequenceIterationTest {
                 .isEqualTo("<r><t>a</t><t>b</t></r><r></r><r><t>c</t></r>");
     }
 
-    /**
-     * The same rule for a scalar, in the place design/16 made ordinary. Inside an iteration
-     * an entry with no answer that skipped its bind would leave the previous entry's answer
-     * to be read.
-     */
+    /// The same rule for a scalar, in the place design/16 made ordinary. Inside an iteration
+    /// an entry with no answer that skipped its bind would leave the previous entry's answer
+    /// to be read.
     @Test
     void anAbsentComputedValueInsideAnIterationBindsAbsence() {
         final String epilogue = """

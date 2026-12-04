@@ -20,22 +20,18 @@ import stroom.shapeshifter.config.Severity;
 
 import java.util.Locale;
 
-/**
- * Something the engine has to say about a run.
- *
- * <p>Messages are collected rather than thrown, because one bad record in a million-record
- * stream is a message, not a failure. What makes a run fail is a configuration that will not
- * compile, or an input that cannot be read at all.
- *
- * @param severity how much it matters
- * @param text     what happened, in words a person reading a processing log can act on
- */
+/// Something the engine has to say about a run.
+///
+/// Messages are collected rather than thrown, because one bad record in a million-record
+/// stream is a message, not a failure. What makes a run fail is a configuration that will not
+/// compile, or an input that cannot be read at all.
+///
+/// @param severity how much it matters
+/// @param text     what happened, in words a person reading a processing log can act on
 public record Message(Severity severity, String text) {
 
-    /**
-     * The form the fixture goldens record: severity, a tab, and the text. The goldens pin this
-     * exact shape, so changing it is a fixture migration, not a formatting choice.
-     */
+    /// The form the fixture goldens record: severity, a tab, and the text. The goldens pin this
+    /// exact shape, so changing it is a fixture migration, not a formatting choice.
     @Override
     public String toString() {
         final String name = severity.name();

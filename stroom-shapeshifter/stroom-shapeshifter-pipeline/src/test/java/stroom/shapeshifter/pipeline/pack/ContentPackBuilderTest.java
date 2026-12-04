@@ -36,11 +36,9 @@ import java.util.zip.ZipInputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The pack is read back the way a Stroom import reads it — the properties parsed as properties,
- * the meta as a {@link ShapeshifterDoc}, the project as a {@link Project} — because everything
- * in it is written by hand and a pack that only looks right is worth nothing.
- */
+/// The pack is read back the way a Stroom import reads it — the properties parsed as properties,
+/// the meta as a [ShapeshifterDoc], the project as a [Project] — because everything
+/// in it is written by hand and a pack that only looks right is worth nothing.
 class ContentPackBuilderTest {
 
     @Test

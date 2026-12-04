@@ -16,11 +16,9 @@
 
 package stroom.shapeshifter.engine.function;
 
-/**
- * What a function depends on and does (design 26 §4). {@code PURE}: the arguments only.
- * {@code CONTEXT}: the run's context too — the feed, the clock — but no effect. {@code IMPURE}:
- * an effect, or a reach outside the process; not run in {@link RunMode#PREVIEW}.
- */
+/// What a function depends on and does (design 26 §4). `PURE`: the arguments only.
+/// `CONTEXT`: the run's context too — the feed, the clock — but no effect. `IMPURE`:
+/// an effect, or a reach outside the process; not run in [RunMode#PREVIEW].
 public enum Purity {
     PURE,
     CONTEXT,

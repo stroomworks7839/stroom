@@ -23,36 +23,34 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A fixture's challengers (design 37 phase 8): the same input and the same output as the
- * fixture's own configuration, in a different shape. The benchmark measures each shape as a
- * workload of its own, beside the fixture's; this is the parity gate that makes the numbers
- * comparable — a shape that writes different bytes is not a faster way of doing the job.
- */
+/// A fixture's challengers (design 37 phase 8): the same input and the same output as the
+/// fixture's own configuration, in a different shape. The benchmark measures each shape as a
+/// workload of its own, beside the fixture's; this is the parity gate that makes the numbers
+/// comparable — a shape that writes different bytes is not a faster way of doing the job.
 class ConfigurationShapesTest {
 
-    /** ausearch reads four known keys out of every record: a map, a switch into scalars, a template per key. */
+    /// ausearch reads four known keys out of every record: a map, a switch into scalars, a template per key.
     @ParameterizedTest
     @ValueSource(strings = {"project.json", "challenger-switch.project.json", "challenger-dispatch.project.json"})
     void ausearchShapesWriteTheSameBytes(final String configuration) {
         sameBytes("ausearch", configuration);
     }
 
-    /** log_sessions files every status into a map to read one: filter at capture, or scan at use. */
+    /// log_sessions files every status into a map to read one: filter at capture, or scan at use.
     @ParameterizedTest
     @ValueSource(strings = {"project.json", "challenger-filtered.project.json", "challenger-scan.project.json"})
     void logSessionsShapesWriteTheSameBytes(final String configuration) {
         sameBytes("log_sessions", configuration);
     }
 
-    /** apache_httpd looks a month name up in a twelve-entry table refilled on every line: a switch instead. */
+    /// apache_httpd looks a month name up in a twelve-entry table refilled on every line: a switch instead.
     @ParameterizedTest
     @ValueSource(strings = {"project.json", "challenger-switch.project.json"})
     void apacheHttpdShapesWriteTheSameBytes(final String configuration) {
         sameBytes("apache_httpd", configuration);
     }
 
-    /** win_sec reads thirty-nine labels out of a map filled by one template: a template per label, or a switch. */
+    /// win_sec reads thirty-nine labels out of a map filled by one template: a template per label, or a switch.
     @ParameterizedTest
     @ValueSource(strings = {"project.json", "challenger-perkey.project.json", "challenger-switch.project.json"})
     void winSecShapesWriteTheSameBytes(final String configuration) {

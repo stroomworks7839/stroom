@@ -32,12 +32,10 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The parity gate (design/13, Phase 3): the challenger's output must be byte-identical to
- * the incumbent's before any timing happens — at ten records against the audited golden,
- * and at a hundred thousand against Saxon run live. Ordinary template emission only; no
- * special writer.
- */
+/// The parity gate (design/13, Phase 3): the challenger's output must be byte-identical to
+/// the incumbent's before any timing happens — at ten records against the audited golden,
+/// and at a hundred thousand against Saxon run live. Ordinary template emission only; no
+/// special writer.
 class ChallengerParityTest {
 
     static CompiledProject compile() throws Exception {

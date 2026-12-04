@@ -23,16 +23,14 @@ import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pins for the answers an unanchored search gives on anchored patterns — the answers the
- * early-exit optimisation ({@code design/06-performance-plan.md} §1) must preserve exactly.
- *
- * <p>Each is stated per engine, because each engine owns its own search loop and each will
- * carry its own exit. The {@code ^}-at-region-start rule matters most: {@code ^} holds at the
- * {@code from} a search is given, wherever that is in the array — a dispatching caller's
- * cursor relies on it — so an early exit may conclude "nowhere past the first viable
- * position", never "nowhere at all".
- */
+/// Pins for the answers an unanchored search gives on anchored patterns — the answers the
+/// early-exit optimisation (`design/06-performance-plan.md` §1) must preserve exactly.
+///
+/// Each is stated per engine, because each engine owns its own search loop and each will
+/// carry its own exit. The `^`-at-region-start rule matters most: `^` holds at the
+/// `from` a search is given, wherever that is in the array — a dispatching caller's
+/// cursor relies on it — so an early exit may conclude "nowhere past the first viable
+/// position", never "nowhere at all".
 class AnchoredSearchTest {
 
     private static final Engine[] ENGINES = {

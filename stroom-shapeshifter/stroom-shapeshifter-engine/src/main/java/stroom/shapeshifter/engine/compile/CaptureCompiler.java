@@ -22,13 +22,13 @@ import stroom.shapeshifter.engine.graph.CompiledCapture;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A template's capture bindings, compiled: the name interned, the source decided. */
+/// A template's capture bindings, compiled: the name interned, the source decided.
 final class CaptureCompiler {
 
     private CaptureCompiler() {
     }
 
-    /** The compiled form of a template's bindings, in their authored order. */
+    /// The compiled form of a template's bindings, in their authored order.
     static CompiledCapture[] compile(final List<CaptureBinding> captures,
                                          final Interner names) {
         final List<CompiledCapture> compiled = new ArrayList<>(captures.size());

@@ -112,6 +112,15 @@
         <property name="message" value="Line has trailing spaces."/>
     </module>
 
+    <!-- Shapeshifter's doc comments are Markdown (///), as AGENTS.md asks of new code; scoped to -->
+    <!-- Shapeshifter's sources, and package-info files left as they are, in suppressions.xml   -->
+    <module name="RegexpSingleline">
+        <property name="id" value="markdownDocComments"/>
+        <property name="format" value="^\s*/\*\*"/>
+        <property name="fileExtensions" value="java"/>
+        <property name="message" value="A doc comment here is Markdown: write /// lines, not /** */."/>
+    </module>
+
     <!-- Checks for Headers                                -->
     <!-- See https://checkstyle.org/config_header.html   -->
     <!-- <module name="Header"> -->

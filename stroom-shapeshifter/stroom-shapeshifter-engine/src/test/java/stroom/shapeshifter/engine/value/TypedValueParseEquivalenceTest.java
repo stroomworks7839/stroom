@@ -24,21 +24,19 @@ import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * E26's fix must be <b>behaviour-neutral</b>: the non-throwing casts have to accept and
- * reject exactly what {@code Long.valueOf} and {@code Double.valueOf} did, or a performance
- * change has quietly become a semantic one.
- *
- * <p>So this does not assert the cases somebody thought of — it asserts equivalence against
- * the parsers that were replaced, over every string the corpus below can reach: signs,
- * boundaries, overflow either side, non-ASCII digits (which Java reads and the fix must
- * therefore keep reading), the forms {@code Double} accepts and {@code Long} does not, and a
- * few thousand random strings drawn from an alphabet chosen to land near the interesting
- * edges rather than in the middle of nowhere.
- */
+/// E26's fix must be **behaviour-neutral**: the non-throwing casts have to accept and
+/// reject exactly what `Long.valueOf` and `Double.valueOf` did, or a performance
+/// change has quietly become a semantic one.
+///
+/// So this does not assert the cases somebody thought of — it asserts equivalence against
+/// the parsers that were replaced, over every string the corpus below can reach: signs,
+/// boundaries, overflow either side, non-ASCII digits (which Java reads and the fix must
+/// therefore keep reading), the forms `Double` accepts and `Long` does not, and a
+/// few thousand random strings drawn from an alphabet chosen to land near the interesting
+/// edges rather than in the middle of nowhere.
 class TypedValueParseEquivalenceTest {
 
-    /** What the replaced parser did: a value, or null where it threw. */
+    /// What the replaced parser did: a value, or null where it threw.
     private static Long oldWhole(final String text) {
         try {
             return Long.valueOf(text.trim());
@@ -107,7 +105,7 @@ class TypedValueParseEquivalenceTest {
         }
     }
 
-    /** The instruction that reads a number was a sibling site the first fix missed. */
+    /// The instruction that reads a number was a sibling site the first fix missed.
     @Test
     void theNumberInstructionAcceptsExactlyWhatItAcceptedBefore() {
         for (final String text : corpus()) {
@@ -118,7 +116,7 @@ class TypedValueParseEquivalenceTest {
         }
     }
 
-    /** What {@code Transforms.number} did when it answered by throwing. */
+    /// What `Transforms.number` did when it answered by throwing.
     private static String oldNumberInstruction(final String text) {
         final String trimmed = text.trim();
         try {
@@ -130,7 +128,7 @@ class TypedValueParseEquivalenceTest {
         }
     }
 
-    /** The replacement-expansion group index, which cost an exception per named reference. */
+    /// The replacement-expansion group index, which cost an exception per named reference.
     @Test
     void theGroupIndexAgreesWithTheParseItReplaced() {
         for (final String text : corpus()) {
@@ -147,7 +145,7 @@ class TypedValueParseEquivalenceTest {
         }
     }
 
-    /** Neither cast throws, whatever it is given — the contract the fix exists to keep cheap. */
+    /// Neither cast throws, whatever it is given — the contract the fix exists to keep cheap.
     @Test
     void neitherCastThrows() {
         for (final String text : corpus()) {

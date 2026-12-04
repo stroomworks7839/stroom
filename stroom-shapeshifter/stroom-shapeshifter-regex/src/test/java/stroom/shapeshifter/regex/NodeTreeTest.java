@@ -23,11 +23,9 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The experimental tree-walking engine. Shape checks only: its semantics are established
- * against the JDK and the other engines in {@link DifferentialTest}, where it is pinned into
- * the all-engines agreement test and the fancy corpus.
- */
+/// The experimental tree-walking engine. Shape checks only: its semantics are established
+/// against the JDK and the other engines in [DifferentialTest], where it is pinned into
+/// the all-engines agreement test and the fancy corpus.
 class NodeTreeTest {
 
     @Test

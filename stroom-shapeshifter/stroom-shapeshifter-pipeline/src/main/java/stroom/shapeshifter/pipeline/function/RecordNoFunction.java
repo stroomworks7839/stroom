@@ -22,10 +22,8 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * {@code record-no}: as {@code stroom.pipeline.xsltfunctions.RecordNo}: the one-based number of
- * the record being processed — here the top-level match the engine is inside.
- */
+/// `record-no`: as `stroom.pipeline.xsltfunctions.RecordNo`: the one-based number of
+/// the record being processed — here the top-level match the engine is inside.
 public final class RecordNoFunction extends StroomFunction {
 
     public RecordNoFunction() {

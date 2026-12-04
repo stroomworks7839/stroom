@@ -26,18 +26,16 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Encodings, ported from the Rust crate's own suite.
- *
- * <p>No fixture reaches any of this — every configuration in the corpus is UTF-8 or {@code auto}
- * — so these tests are the whole of the evidence that the encoding layer works. They are the
- * Rust tests' assertions, kept as they were rather than rewritten, because the point is to show
- * the two engines agree.
- *
- * <p>The interesting cases are the ones where the JDK could plausibly differ: Windows-1252's
- * range where Latin-1 has control characters, Shift JIS being multi-byte, and what happens to a
- * character an encoding cannot express.
- */
+/// Encodings, ported from the Rust crate's own suite.
+///
+/// No fixture reaches any of this — every configuration in the corpus is UTF-8 or `auto`
+/// — so these tests are the whole of the evidence that the encoding layer works. They are the
+/// Rust tests' assertions, kept as they were rather than rewritten, because the point is to show
+/// the two engines agree.
+///
+/// The interesting cases are the ones where the JDK could plausibly differ: Windows-1252's
+/// range where Latin-1 has control characters, Shift JIS being multi-byte, and what happens to a
+/// character an encoding cannot express.
 class EncodingTest {
 
     // -----------------------------------------------------------------------------------

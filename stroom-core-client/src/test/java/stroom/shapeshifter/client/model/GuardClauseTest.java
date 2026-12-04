@@ -35,7 +35,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The guard editor's rows: what they read, what they write, and what they refuse. */
+/// The guard editor's rows: what they read, what they write, and what they refuse.
 class GuardClauseTest {
 
     @Test

@@ -16,14 +16,12 @@
 
 package stroom.shapeshifter.config;
 
-/**
- * A configuration is wrong: malformed, naming something the engine does not know, or asking
- * for what this build does not carry — found reading it into a {@link Project} or compiling
- * that {@code Project}, before any input has been read.
- *
- * <p>Distinct from anything that happens while <i>running</i> a configuration, which is a
- * message, never an exception: one bad record in a million is not a failure.
- */
+/// A configuration is wrong: malformed, naming something the engine does not know, or asking
+/// for what this build does not carry — found reading it into a [Project] or compiling
+/// that `Project`, before any input has been read.
+///
+/// Distinct from anything that happens while *running* a configuration, which is a
+/// message, never an exception: one bad record in a million is not a failure.
 public class ConfigException extends RuntimeException {
 
     public ConfigException(final String message) {

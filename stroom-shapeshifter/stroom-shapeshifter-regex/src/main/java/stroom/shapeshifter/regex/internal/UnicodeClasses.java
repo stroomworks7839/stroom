@@ -22,18 +22,16 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntPredicate;
 
-/**
- * Code-point sets for {@code \p{...}} properties.
- * <p>
- * Built by asking the JDK about every code point once and caching the result, rather than
- * shipping tables that would need maintaining against each Unicode revision. The JDK is already
- * the source of truth for the encoding side of the compiler, so using it here keeps
- * {@code \p{L}} meaning exactly what {@code java.util.regex} means by it — which is what the
- * differential tests require.
- * <p>
- * A full sweep is around a million predicate calls, so each property is built at most once per
- * JVM and shared. The sets are immutable.
- */
+/// Code-point sets for `\p{...}` properties.
+///
+/// Built by asking the JDK about every code point once and caching the result, rather than
+/// shipping tables that would need maintaining against each Unicode revision. The JDK is already
+/// the source of truth for the encoding side of the compiler, so using it here keeps
+/// `\p{L}` meaning exactly what `java.util.regex` means by it — which is what the
+/// differential tests require.
+///
+/// A full sweep is around a million predicate calls, so each property is built at most once per
+/// JVM and shared. The sets are immutable.
 final class UnicodeClasses {
 
     private static final Map<String, CodePointSet> CACHE = new ConcurrentHashMap<>();
@@ -41,12 +39,12 @@ final class UnicodeClasses {
     private UnicodeClasses() {
     }
 
-    /** True if the name is one of the ASCII POSIX classes rather than a Unicode property. */
+    /// True if the name is one of the ASCII POSIX classes rather than a Unicode property.
     static boolean isPosixName(final String name) {
         return posixPredicate(name.trim()) != null;
     }
 
-    /** The set for a property name, or null if the name is not recognised. */
+    /// The set for a property name, or null if the name is not recognised.
     static CodePointSet byName(final String name) {
         final String key = name.trim();
         final IntPredicate predicate = predicateFor(key);
@@ -63,12 +61,10 @@ final class UnicodeClasses {
                 : unicodePredicate(name);
     }
 
-    /**
-     * The POSIX names are <b>US-ASCII only</b> in {@code java.util.regex} unless
-     * {@code UNICODE_CHARACTER_CLASS} is set — {@code \p{Alpha}} does not match {@code é}, while
-     * {@code \p{L}} does. Conflating the two families is an easy mistake and a silently wrong
-     * one, so they are kept apart here and each matches the JDK's default behaviour.
-     */
+    /// The POSIX names are **US-ASCII only** in `java.util.regex` unless
+    /// `UNICODE_CHARACTER_CLASS` is set — `\p{Alpha}` does not match `é`, while
+    /// `\p{L}` does. Conflating the two families is an easy mistake and a silently wrong
+    /// one, so they are kept apart here and each matches the JDK's default behaviour.
     private static IntPredicate posixPredicate(final String name) {
         return switch (name) {
             case "Lower" -> codePoint -> codePoint >= 'a' && codePoint <= 'z';
@@ -104,14 +100,12 @@ final class UnicodeClasses {
         return codePoint > 0x20 && codePoint < 0x7F;
     }
 
-    /**
-     * General categories and the {@code Is...} names, which are Unicode-wide.
-     * <p>
-     * Categories are accepted by short code and by long name — {@code \p{Lu}},
-     * {@code \p{Uppercase_Letter}} and {@code \p{uppercaseletter}} are the same class — because
-     * the long names are what the Unicode standard uses and what a reader of a pattern stands a
-     * chance of understanding.
-     */
+    /// General categories and the `Is...` names, which are Unicode-wide.
+    ///
+    /// Categories are accepted by short code and by long name — `\p{Lu}`,
+    /// `\p{Uppercase_Letter}` and `\p{uppercaseletter}` are the same class — because
+    /// the long names are what the Unicode standard uses and what a reader of a pattern stands a
+    /// chance of understanding.
     private static IntPredicate unicodePredicate(final String name) {
         final IntPredicate binary = binaryProperty(name);
         if (binary != null) {
@@ -130,7 +124,7 @@ final class UnicodeClasses {
                 : script(name);
     }
 
-    /** The handful of binary properties that are not general categories. */
+    /// The handful of binary properties that are not general categories.
     private static IntPredicate binaryProperty(final String name) {
         return switch (name) {
             case "IsAlphabetic" -> Character::isAlphabetic;
@@ -146,7 +140,7 @@ final class UnicodeClasses {
         };
     }
 
-    /** Lower case, with the separators the various spellings use removed. */
+    /// Lower case, with the separators the various spellings use removed.
     private static String normalise(final String name) {
         return name.replace("_", "").replace("-", "").replace(" ", "")
                 .toLowerCase(Locale.ROOT);
@@ -234,8 +228,8 @@ final class UnicodeClasses {
         };
     }
 
-    /** {@code \p{IsGreek}} and the like, resolved through the JDK's own script lookup. Scripts
-     * only: the {@code In...} block names are not recognised anywhere in this parser. */
+    /// `\p{IsGreek}` and the like, resolved through the JDK's own script lookup. Scripts
+    /// only: the `In...` block names are not recognised anywhere in this parser.
     private static IntPredicate script(final String name) {
         final String bare = name.startsWith("Is")
                 ? name.substring(2)
@@ -278,8 +272,8 @@ final class UnicodeClasses {
         };
     }
 
-    /** One sweep of the code space, coalescing runs into ranges as it goes. Shared with
-     * {@link Words}, whose word-character set is built the same way. */
+    /// One sweep of the code space, coalescing runs into ranges as it goes. Shared with
+    /// [Words], whose word-character set is built the same way.
     static CodePointSet build(final IntPredicate predicate) {
         final CodePointSet.Builder builder = new CodePointSet.Builder();
         int runStart = -1;

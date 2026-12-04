@@ -18,13 +18,11 @@ package stroom.shapeshifter.engine.function;
 
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** A function bound to a run: what a {@code call} instruction invokes. */
+/// A function bound to a run: what a `call` instruction invokes.
 @FunctionalInterface
 public interface FunctionCall {
 
-    /**
-     * @return the result, or null for absent — which writes nothing and binds absence
-     * @throws FunctionFailure to end the run; any other exception is an error and an absent result
-     */
+    /// @return the result, or null for absent — which writes nothing and binds absence
+    /// @throws FunctionFailure to end the run; any other exception is an error and an absent result
     TypedValue call(Arguments arguments);
 }

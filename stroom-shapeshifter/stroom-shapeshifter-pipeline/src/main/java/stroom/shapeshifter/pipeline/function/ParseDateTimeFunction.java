@@ -31,11 +31,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * {@code parse-dateTime}: as {@code stroom.pipeline.xsltfunctions.ParseDateTime}: a value, an
- * optional pattern (Stroom's normal form without one) and an optional zone, to a date. The
- * parser is stroom-util's {@link ReferenceDateParser}, the one the XSLT function runs.
- */
+/// `parse-dateTime`: as `stroom.pipeline.xsltfunctions.ParseDateTime`: a value, an
+/// optional pattern (Stroom's normal form without one) and an optional zone, to a date. The
+/// parser is stroom-util's [ReferenceDateParser], the one the XSLT function runs.
 public final class ParseDateTimeFunction extends StroomFunction {
 
     public ParseDateTimeFunction() {

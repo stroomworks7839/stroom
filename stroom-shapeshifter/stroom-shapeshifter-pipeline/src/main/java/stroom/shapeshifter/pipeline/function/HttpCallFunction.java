@@ -42,13 +42,11 @@ import org.xml.sax.helpers.AttributesImpl;
 import java.io.IOException;
 import java.io.InputStream;
 
-/**
- * {@code http-call}: as {@code stroom.pipeline.xsltfunctions.HttpCall}: a POST to a url with
- * headers ({@code name: value}, one per line), a media type, a body and a client configuration,
- * through Stroom's own {@code CommonHttpClient} and its client cache; the response as a
- * {@code response} element in the {@code stroom-http} namespace, as text (design 26 ruling 4),
- * or an {@code error} element and an ERROR when the call could not be made. Impure.
- */
+/// `http-call`: as `stroom.pipeline.xsltfunctions.HttpCall`: a POST to a url with
+/// headers (`name: value`, one per line), a media type, a body and a client configuration,
+/// through Stroom's own `CommonHttpClient` and its client cache; the response as a
+/// `response` element in the `stroom-http` namespace, as text (design 26 ruling 4),
+/// or an `error` element and an ERROR when the call could not be made. Impure.
 public final class HttpCallFunction extends StroomFunction {
 
     static final String URI = "stroom-http";
@@ -127,7 +125,7 @@ public final class HttpCallFunction extends StroomFunction {
         return value == null ? "" : value;
     }
 
-    /** The response as the Saxon class builds it: successful, code, message, headers, body. */
+    /// The response as the Saxon class builds it: successful, code, message, headers, body.
     static String render(final ClassicHttpResponse response) throws IOException {
         try {
             final XmlText xml = new XmlText();

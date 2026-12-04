@@ -25,47 +25,43 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
 
-/**
- * Where in the <i>input</i> each part of the output came from — the locator work D10 owed and
- * design 21 phase 1b left open.
- *
- * <p>Recorded as an {@link Instrument} while the configuration runs: every match's input offset
- * ({@link #onMatch}) paired with its output byte span ({@link #onOutput}, in bytes because the
- * reader runs the byte sink). Then, while the output is parsed and forwarded, the parser's
- * position — a line and column in the generated text — is turned into an output byte offset,
- * the innermost span holding that offset names the match, and the match's input offset becomes
- * a line and column in the input. That pair is what the {@link Locator} handed to the pipeline
- * reports, so stepping and error indicators point at the record that produced an event rather
- * than at text the user never sees.
- *
- * <p>Spans nest, so "innermost" is the shortest span containing the offset. Content that came
- * from a variable has no input position ({@link Instrument#UNLOCATABLE}) and reports none. The
- * parser's column counts characters; the input's column is in bytes — the same for the ASCII
- * these configurations mostly carry, and named here so the difference is not mistaken for a bug.
- */
+/// Where in the *input* each part of the output came from — the locator work D10 owed and
+/// design 21 phase 1b left open.
+///
+/// Recorded as an [Instrument] while the configuration runs: every match's input offset
+/// ([#onMatch]) paired with its output byte span ([#onOutput], in bytes because the
+/// reader runs the byte sink). Then, while the output is parsed and forwarded, the parser's
+/// position — a line and column in the generated text — is turned into an output byte offset,
+/// the innermost span holding that offset names the match, and the match's input offset becomes
+/// a line and column in the input. That pair is what the [Locator] handed to the pipeline
+/// reports, so stepping and error indicators point at the record that produced an event rather
+/// than at text the user never sees.
+///
+/// Spans nest, so "innermost" is the shortest span containing the offset. Content that came
+/// from a variable has no input position ([Instrument#UNLOCATABLE]) and reports none. The
+/// parser's column counts characters; the input's column is in bytes — the same for the ASCII
+/// these configurations mostly carry, and named here so the difference is not mistaken for a bug.
 final class InputLocations implements Instrument {
 
     private record Open(String templateId, int matchIndex, long inputOffset) {
 
     }
 
-    /**
-     * Matches whose bodies are running, innermost last. {@code onMatch} opens one and the
-     * {@code onOutput} for the same template and match closes it — they bracket the body in
-     * order — so a span carries its own input offset and no key is needed. A match index restarts
-     * with each parent match, which is why a key would not have worked. An eater reports a match
-     * and no output; its entry is discarded when the enclosing match closes.
-     */
+    /// Matches whose bodies are running, innermost last. `onMatch` opens one and the
+    /// `onOutput` for the same template and match closes it — they bracket the body in
+    /// order — so a span carries its own input offset and no key is needed. A match index restarts
+    /// with each parent match, which is why a key would not have worked. An eater reports a match
+    /// and no output; its entry is discarded when the enclosing match closes.
     private final Deque<Open> open = new ArrayDeque<>();
-    /** The live path's line index, told what it may forget; null on the byte path. */
+    /// The live path's line index, told what it may forget; null on the byte path.
     private LineIndex lines;
 
-    /** How many matches are open right now: nesting depth, never the stream's length. */
+    /// How many matches are open right now: nesting depth, never the stream's length.
     int openMatches() {
         return open.size();
     }
 
-    /** Bind the live line index so the trace can bound its memory as matches close. */
+    /// Bind the live line index so the trace can bound its memory as matches close.
     void bound(final LineIndex lines) {
         this.lines = lines;
     }
@@ -119,30 +115,30 @@ final class InputLocations implements Instrument {
     // Locating, live
     // -----------------------------------------------------------------------------------
 
-    /** Where the innermost running match began in the input, or {@link #UNLOCATABLE} — live. */
+    /// Where the innermost running match began in the input, or [#UNLOCATABLE] — live.
     long currentInputOffset() {
         final Open innermost = open.peek();
         return innermost == null ? Instrument.UNLOCATABLE : innermost.inputOffset;
     }
 
-    /** A line and column, one-based; {@code -1} when there is none. */
+    /// A line and column, one-based; `-1` when there is none.
     record Position(int line, int column) {
 
         static final Position NONE = new Position(-1, -1);
     }
 
-    /** Lines of an input, as it is being read. */
+    /// Lines of an input, as it is being read.
     interface Lines {
 
         Position locate(long offset);
     }
 
-    /** An input stream that records where its lines start as they are read. */
+    /// An input stream that records where its lines start as they are read.
     static final class LineIndex extends java.io.FilterInputStream implements Lines {
 
         private long[] starts = new long[16];
         private int count = 1;
-        /** The line number (zero-based) of {@code starts[0]}: what has been forgotten is counted, not kept. */
+        /// The line number (zero-based) of `starts[0]`: what has been forgotten is counted, not kept.
         private long base;
         private long position;
 
@@ -151,16 +147,14 @@ final class InputLocations implements Instrument {
         }
 
 
-        /** How many line starts are held right now — the bound the contract is about. */
+        /// How many line starts are held right now — the bound the contract is about.
         synchronized int held() {
             return count;
         }
 
-        /**
-         * Forget every line start before the line containing {@code floor}. The window is the
-         * memory (design 23 §1); an index that remembered every line of a terabyte would not be.
-         * Line numbers stay right because what is dropped is counted in {@link #base}.
-         */
+        /// Forget every line start before the line containing `floor`. The window is the
+        /// memory (design 23 §1); an index that remembered every line of a terabyte would not be.
+        /// Line numbers stay right because what is dropped is counted in [#base].
         synchronized void forget(final long floor) {
             int keepFrom = 0;
             while (keepFrom + 1 < count && starts[keepFrom + 1] <= floor) {
@@ -173,7 +167,7 @@ final class InputLocations implements Instrument {
             }
         }
 
-        /** Locate without copying: the read is always ahead of any match, so the line is known. */
+        /// Locate without copying: the read is always ahead of any match, so the line is known.
         @Override
         public synchronized Position locate(final long offset) {
             if (offset >= Instrument.UNLOCATABLE) {

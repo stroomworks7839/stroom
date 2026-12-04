@@ -20,33 +20,29 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.List;
 
-/**
- * First/follow analysis and the one-pass predicate.
- * <p>
- * A pattern is one-pass — and so compilable to a straight-line scan plan rather than an
- * automaton — if, recursively:
- * <ol>
- *   <li>every alternation has pairwise disjoint first-sets, with at most one nullable branch;</li>
- *   <li>every repetition offering a choice ({@code min != max}) has a non-nullable body whose
- *       first-set is disjoint from whatever can follow it;</li>
- *   <li>no construct is decided by <em>preference</em> rather than by the next byte. A branch
- *       that can match empty says "stop here", which competes with any later branch that would
- *       consume — and if the rest of the pattern can accept, stopping always succeeds, so the
- *       choice cannot be settled by lookahead at all.</li>
- * </ol>
- * That third rule is easy to miss and its absence is not a slow path but a wrong answer:
- * {@code (a|ab)} against {@code "ab"} must yield {@code "a"}, because the first branch is
- * preferred, whereas a byte-dispatching scan would see {@code b} and consume it.
- * Under those conditions the next input byte always determines the only possible continuation,
- * so no backtracking is needed and no automaton has to be built.
- * <p>
- * The violations this produces are useful in their own right: they say precisely which
- * construct is ambiguous and on which bytes, which makes them a usable authoring diagnostic
- * and not only a compiler decision.
- */
+/// First/follow analysis and the one-pass predicate.
+///
+/// A pattern is one-pass — and so compilable to a straight-line scan plan rather than an
+/// automaton — if, recursively:
+/// - every alternation has pairwise disjoint first-sets, with at most one nullable branch;
+/// - every repetition offering a choice (`min != max`) has a non-nullable body whose
+///       first-set is disjoint from whatever can follow it;
+/// - no construct is decided by *preference* rather than by the next byte. A branch
+///       that can match empty says "stop here", which competes with any later branch that would
+///       consume — and if the rest of the pattern can accept, stopping always succeeds, so the
+///       choice cannot be settled by lookahead at all.
+/// That third rule is easy to miss and its absence is not a slow path but a wrong answer:
+/// `(a|ab)` against `"ab"` must yield `"a"`, because the first branch is
+/// preferred, whereas a byte-dispatching scan would see `b` and consume it.
+/// Under those conditions the next input byte always determines the only possible continuation,
+/// so no backtracking is needed and no automaton has to be built.
+///
+/// The violations this produces are useful in their own right: they say precisely which
+/// construct is ambiguous and on which bytes, which makes them a usable authoring diagnostic
+/// and not only a compiler decision.
 public final class Analysis {
 
-    /** A reason a pattern is not one-pass, phrased for an author rather than a compiler. */
+    /// A reason a pattern is not one-pass, phrased for an author rather than a compiler.
     public record Violation(String kind, String detail) {
 
         @Override
@@ -69,15 +65,13 @@ public final class Analysis {
         return onePassViolations(root).isEmpty();
     }
 
-    /**
-     * Constructs that compile and run, but whose behaviour is not worth relying on.
-     * <p>
-     * The one case found so far is a capture group repeated with a body that can match empty —
-     * {@code (a*)*}, {@code (a?)+}, {@code (x|)+}. Engines disagree about what such a group
-     * captures, because it depends on whether a final empty iteration is run and whether its
-     * captures are recorded. The construct is also redundant: {@code (a*)*} accepts exactly what
-     * {@code (a*)} accepts. Warning is more useful than silently picking an interpretation.
-     */
+    /// Constructs that compile and run, but whose behaviour is not worth relying on.
+    ///
+    /// The one case found so far is a capture group repeated with a body that can match empty —
+    /// `(a*)*`, `(a?)+`, `(x|)+`. Engines disagree about what such a group
+    /// captures, because it depends on whether a final empty iteration is run and whether its
+    /// captures are recorded. The construct is also redundant: `(a*)*` accepts exactly what
+    /// `(a*)` accepts. Warning is more useful than silently picking an interpretation.
     public static List<String> warnings(final Hir root) {
         final List<String> warnings = new ArrayList<>();
         collectWarnings(root, warnings);
@@ -111,11 +105,9 @@ public final class Analysis {
         };
     }
 
-    /**
-     * @param follow  bytes that can follow this node.
-     * @param canEnd  whether the match can legitimately finish immediately after this node, which
-     *                is what makes a preferred-empty choice undecidable by lookahead.
-     */
+    /// @param follow  bytes that can follow this node.
+    /// @param canEnd  whether the match can legitimately finish immediately after this node, which
+    ///                is what makes a preferred-empty choice undecidable by lookahead.
     private static void check(final Hir node,
                               final BitSet follow,
                               final boolean canEnd,
@@ -243,10 +235,8 @@ public final class Analysis {
         }
     }
 
-    /**
-     * True if the node consumes exactly one element, so it cannot accept a first byte and then
-     * fail. Only such a body is safe to enter without the ability to change one's mind.
-     */
+    /// True if the node consumes exactly one element, so it cannot accept a first byte and then
+    /// fail. Only such a body is safe to enter without the ability to change one's mind.
     private static boolean singleElement(final Hir node) {
         return switch (node) {
             case Hir.CharClass ignored -> true;
@@ -256,11 +246,9 @@ public final class Analysis {
         };
     }
 
-    /**
-     * True if a word-boundary assertion can be reached from {@code from} without consuming
-     * anything — which is what makes the preceding construct's end position a matter of where
-     * the boundary falls rather than of the next byte.
-     */
+    /// True if a word-boundary assertion can be reached from `from` without consuming
+    /// anything — which is what makes the preceding construct's end position a matter of where
+    /// the boundary falls rather than of the next byte.
     private static boolean boundaryWithin(final List<Hir> items, final int from) {
         for (int i = from; i < items.size(); i++) {
             if (isBoundary(items.get(i))) {
@@ -287,7 +275,7 @@ public final class Analysis {
         };
     }
 
-    /** True if every item from {@code from} onwards can match empty. */
+    /// True if every item from `from` onwards can match empty.
     private static boolean allNullable(final List<Hir> items, final int from) {
         for (int i = from; i < items.size(); i++) {
             if (!nullable(items.get(i))) {
@@ -297,7 +285,7 @@ public final class Analysis {
         return true;
     }
 
-    /** What can follow the item at {@code from - 1} within a concatenation. */
+    /// What can follow the item at `from - 1` within a concatenation.
     private static BitSet followWithin(final List<Hir> items, final int from, final BitSet outer) {
         final BitSet result = new BitSet(256);
         for (int i = from; i < items.size(); i++) {
@@ -310,7 +298,7 @@ public final class Analysis {
         return result;
     }
 
-    /** The set of bytes a match of this node can begin with. */
+    /// The set of bytes a match of this node can begin with.
     public static BitSet first(final Hir node) {
         final BitSet result = new BitSet(256);
         switch (node) {
@@ -359,12 +347,10 @@ public final class Analysis {
         };
     }
 
-    /**
-     * True if the pattern contains a construct only the unbounded backtracker can run: a
-     * backreference, lookaround, an atomic group, or {@code \G}. Decided on the HIR rather
-     * than the compiled program so that {@code BytePattern} can pick the engine before deciding
-     * how to compile.
-     */
+    /// True if the pattern contains a construct only the unbounded backtracker can run: a
+    /// backreference, lookaround, an atomic group, or `\G`. Decided on the HIR rather
+    /// than the compiled program so that `BytePattern` can pick the engine before deciding
+    /// how to compile.
     public static boolean fancy(final Hir node) {
         return switch (node) {
             case Hir.Backref ignored -> true;
@@ -379,12 +365,10 @@ public final class Analysis {
         };
     }
 
-    /**
-     * The start-position constraint every match obeys: 0 for none, 1 when every match begins
-     * at a line start, 2 when every match begins at the region start. The HIR twin of the
-     * {@code Nfa} entry-closure analysis, for engines that execute the tree rather than the
-     * program.
-     */
+    /// The start-position constraint every match obeys: 0 for none, 1 when every match begins
+    /// at a line start, 2 when every match begins at the region start. The HIR twin of the
+    /// `Nfa` entry-closure analysis, for engines that execute the tree rather than the
+    /// program.
     public static int startAnchor(final Hir node) {
         return switch (node) {
             case Hir.Assertion assertion -> switch (assertion.kind()) {
@@ -420,13 +404,11 @@ public final class Analysis {
         };
     }
 
-    /**
-     * Whether any assertion in this node is {@code \G} — an anchor relative to where the
-     * search <em>started</em>, not to a position in the data. Every other anchor is a
-     * positional predicate; this one moves if the search's starting offset moves, which is
-     * exactly what the end-anchored tail-window jump does, so the jump is refused for
-     * patterns that carry it ({@code design/06-performance-plan.md} §6 Phase 2, audited).
-     */
+    /// Whether any assertion in this node is `\G` — an anchor relative to where the
+    /// search *started*, not to a position in the data. Every other anchor is a
+    /// positional predicate; this one moves if the search's starting offset moves, which is
+    /// exactly what the end-anchored tail-window jump does, so the jump is refused for
+    /// patterns that carry it (`design/06-performance-plan.md` §6 Phase 2, audited).
     public static boolean anchorsToSearchStart(final Hir node) {
         return switch (node) {
             case Hir.Assertion assertion -> assertion.kind() == Hir.Kind.PREVIOUS_MATCH_END;
@@ -445,21 +427,19 @@ public final class Analysis {
         };
     }
 
-    /** Sentinel for {@link #byteLength}: no finite upper bound. */
+    /// Sentinel for [#byteLength]: no finite upper bound.
     public static final int UNBOUNDED_LENGTH = Integer.MAX_VALUE;
 
-    /**
-     * The trailing anchor every match of this node ends on: {@link Hir.Kind#END_INPUT},
-     * {@link Hir.Kind#END_LINE}, or null for none — the mirror of the leading-anchor
-     * analysis, published through {@code BytePattern.trailingAnchor()}.
-     *
-     * <p>Conservative in the leading analysis's manner: the backward walk through a concat
-     * looks only through <em>pure zero-width</em> items ({@code max == 0}). Looking through
-     * an empty-capable item that can also consume — {@code a$x?} — would be sound for
-     * {@code END_INPUT}, where nothing can be consumed past the region end, but is provably
-     * unsound for {@code END_LINE}: {@code (?m)a$\n?} can end just past a line end. One rule,
-     * the safe direction; null loses a caller a fast path, never a match.
-     */
+    /// The trailing anchor every match of this node ends on: [Hir.Kind#END_INPUT],
+    /// [Hir.Kind#END_LINE], or null for none — the mirror of the leading-anchor
+    /// analysis, published through `BytePattern.trailingAnchor()`.
+    ///
+    /// Conservative in the leading analysis's manner: the backward walk through a concat
+    /// looks only through *pure zero-width* items (`max == 0`). Looking through
+    /// an empty-capable item that can also consume — `a$x?` — would be sound for
+    /// `END_INPUT`, where nothing can be consumed past the region end, but is provably
+    /// unsound for `END_LINE`: `(?m)a$\n?` can end just past a line end. One rule,
+    /// the safe direction; null loses a caller a fast path, never a match.
     public static Hir.Kind trailingAnchor(final Hir node) {
         return switch (node) {
             case Hir.Assertion assertion ->
@@ -510,16 +490,14 @@ public final class Analysis {
         };
     }
 
-    /**
-     * The minimum and maximum number of bytes a match of this node can span, with
-     * {@link #UNBOUNDED_LENGTH} for "no maximum". What makes bounded lookbehind implementable:
-     * the candidate start positions for a match ending at the cursor are exactly
-     * {@code [cursor - max, cursor - min]}.
-     * <p>
-     * A backreference has no static length at all, which is why a lookbehind containing one is
-     * refused at compile time — the same rule, for the same reason, as the JDK's "obvious
-     * maximum length" restriction.
-     */
+    /// The minimum and maximum number of bytes a match of this node can span, with
+    /// [#UNBOUNDED_LENGTH] for "no maximum". What makes bounded lookbehind implementable:
+    /// the candidate start positions for a match ending at the cursor are exactly
+    /// `[cursor - max, cursor - min]`.
+    ///
+    /// A backreference has no static length at all, which is why a lookbehind containing one is
+    /// refused at compile time — the same rule, for the same reason, as the JDK's "obvious
+    /// maximum length" restriction.
     public static int[] byteLength(final Hir node) {
         return switch (node) {
             case Hir.Empty ignored -> new int[]{0, 0};

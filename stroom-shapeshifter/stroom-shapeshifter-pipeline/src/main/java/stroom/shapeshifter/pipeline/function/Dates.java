@@ -26,29 +26,27 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 
-/** What the date functions share: the engine's instant, the reference time, the zone. */
+/// What the date functions share: the engine's instant, the reference time, the zone.
 final class Dates {
 
     private Dates() {
     }
 
-    /** A Java instant as the engine's date value, in UTC. */
+    /// A Java instant as the engine's date value, in UTC.
     static TypedValue.Instant instant(final Instant instant) {
         return new TypedValue.Instant(instant.getEpochSecond(), instant.getNano(), null);
     }
 
-    /**
-     * The reference time a pattern with no year is completed from: the stream's creation time
-     * when a {@code MetaHolder} is reachable and has meta, now otherwise, which is
-     * {@code FormatDate.getBaseTime}'s rule.
-     */
+    /// The reference time a pattern with no year is completed from: the stream's creation time
+    /// when a `MetaHolder` is reachable and has meta, now otherwise, which is
+    /// `FormatDate.getBaseTime`'s rule.
     static Instant baseTime(final FunctionContext context) {
         final MetaHolder holder = context.service(MetaHolder.class);
         final Meta meta = holder == null ? null : holder.getMeta();
         return meta == null ? Instant.now() : Instant.ofEpochMilli(meta.getCreateMs());
     }
 
-    /** A zone by Stroom's names ({@code GMT/BST} included), UTC with a warning when unknown. */
+    /// A zone by Stroom's names (`GMT/BST` included), UTC with a warning when unknown.
     static ZoneId zone(final FunctionContext context, final String timeZone) {
         try {
             return DateFormatterCache.getZoneId(timeZone);

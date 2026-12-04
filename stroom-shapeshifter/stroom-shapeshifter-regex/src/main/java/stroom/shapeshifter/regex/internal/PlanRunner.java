@@ -16,32 +16,28 @@
 
 package stroom.shapeshifter.regex.internal;
 
-/**
- * Executes a {@link Plan} against a byte array.
- * <p>
- * A single forward pass with no backtracking: every op either consumes bytes and continues, or
- * fails the whole attempt. That is what the one-pass analysis buys, and it is why the plan can
- * be a loop over flat arrays rather than a thread list.
- */
+/// Executes a [Plan] against a byte array.
+///
+/// A single forward pass with no backtracking: every op either consumes bytes and continues, or
+/// fails the whole attempt. That is what the one-pass analysis buys, and it is why the plan can
+/// be a loop over flat arrays rather than a thread list.
 public final class PlanRunner {
 
-    /** No match. */
+    /// No match.
     public static final int NO_MATCH = -1;
 
     private PlanRunner() {
     }
 
-    /**
-     * Runs {@code plan} starting at {@code start}.
-     *
-     * @param regionFrom the start of the search region. Distinct from {@code start}: during an
-     *                   unanchored search {@code start} advances, but {@code ^} and {@code \A}
-     *                   must still refer to where the region began, or a start-anchored pattern
-     *                   would match at any offset.
-     * @param start      the offset this attempt begins at.
-     * @param slots      capture slots, which the caller must fill with -1 before each attempt.
-     * @return the end offset of the match, or {@link #NO_MATCH}.
-     */
+    /// Runs `plan` starting at `start`.
+    ///
+    /// @param regionFrom the start of the search region. Distinct from `start`: during an
+    ///                   unanchored search `start` advances, but `^` and `\A`
+    ///                   must still refer to where the region began, or a start-anchored pattern
+    ///                   would match at any offset.
+    /// @param start      the offset this attempt begins at.
+    /// @param slots      capture slots, which the caller must fill with -1 before each attempt.
+    /// @return the end offset of the match, or [#NO_MATCH].
     public static int run(final Plan plan,
                           final byte[] data,
                           final int regionFrom,

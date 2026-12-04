@@ -16,28 +16,26 @@
 
 package stroom.shapeshifter.config;
 
-/**
- * An explicit typed read — the {@code as} of design/17 §8, applying the casting table of
- * §3.1 wherever a value is about to be compared or ordered, and at a capture's bind (design
- * 25 §9, D50). There is no implicit coercion anywhere in the engine: a comparison between
- * different kinds is simply false, and an author who means a numeric or boolean reading says
- * so with one of these. A cast that fails yields absence, and absence compares false.
- */
+/// An explicit typed read — the `as` of design/17 §8, applying the casting table of
+/// §3.1 wherever a value is about to be compared or ordered, and at a capture's bind (design
+/// 25 §9, D50). There is no implicit coercion anywhere in the engine: a comparison between
+/// different kinds is simply false, and an author who means a numeric or boolean reading says
+/// so with one of these. A cast that fails yields absence, and absence compares false.
 public enum Cast {
 
-    /** The string form — total: every value has one. */
+    /// The string form — total: every value has one.
     STRING,
 
-    /** The numeric reading: whole if the value is whole, else fractional; absent if neither. */
+    /// The numeric reading: whole if the value is whole, else fractional; absent if neither.
     NUMBER,
-    /** The whole-number reading, absent unless the value is whole (D49). */
+    /// The whole-number reading, absent unless the value is whole (D49).
     INTEGER,
-    /** The fractional reading, absent when the value has no numeric reading (D49). */
+    /// The fractional reading, absent when the value has no numeric reading (D49).
     DOUBLE,
 
-    /** The lexical boolean reading: {@code true}/{@code 1}/{@code false}/{@code 0}. */
+    /// The lexical boolean reading: `true`/`1`/`false`/`0`.
     BOOLEAN,
 
-    /** The ISO-8601 instant reading, offset or Z required (design/17 §9). */
+    /// The ISO-8601 instant reading, offset or Z required (design/17 §9).
     DATE
 }

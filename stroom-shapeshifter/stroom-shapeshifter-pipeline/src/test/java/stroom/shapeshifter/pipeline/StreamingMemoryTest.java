@@ -27,10 +27,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 23's first property — memory is the window, not the stream — for the trace that rides
- * along with a streamed run (phase 1 audit).
- */
+/// Design 23's first property — memory is the window, not the stream — for the trace that rides
+/// along with a streamed run (phase 1 audit).
 class StreamingMemoryTest {
 
     private static final String ROOT = UUID.randomUUID().toString();

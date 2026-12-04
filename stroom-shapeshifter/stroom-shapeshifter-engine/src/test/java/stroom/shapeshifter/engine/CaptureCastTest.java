@@ -31,16 +31,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * A capture declares its kind (design 25 §9, D50): the cast is applied once at bind, a cast
- * that fails is absent, and every consumer sees the kind without casting again.
- */
+/// A capture declares its kind (design 25 §9, D50): the cast is applied once at bind, a cast
+/// that fails is absent, and every consumer sees the kind without casting again.
 class CaptureCastTest {
 
-    /** The current match's slot, so a record that bound nothing does not read the one before. */
+    /// The current match's slot, so a record that bound nothing does not read the one before.
     private static final String CURRENT = "\"match_index\": {\"index\": 0, \"is_offset\": true}";
 
-    /** Rows of one capture, `n`, from group 1; the body is the caller's. */
+    /// Rows of one capture, `n`, from group 1; the body is the caller's.
     private static String config(final String as, final String body) {
         return """
                 {
@@ -78,7 +76,7 @@ class CaptureCastTest {
         return output.toString(StandardCharsets.UTF_8);
     }
 
-    /** Writes {@code big;} when {@code n} is greater than the literal, with no cast on the operand. */
+    /// Writes `big;` when `n` is greater than the literal, with no cast on the operand.
     private static String greaterThan(final String literal) {
         return "{\"if\": {\"test\": {\"gt\": {\"left\": {\"ref\": {\"parts\": [" + current() + "]}},"
                + " \"right\": {\"value\": " + literal + "}}}, \"then\": [{\"text\": \"big;\"}]}},"

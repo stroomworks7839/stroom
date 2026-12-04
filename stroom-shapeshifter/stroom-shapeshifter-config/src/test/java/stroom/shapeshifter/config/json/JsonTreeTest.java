@@ -23,10 +23,8 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The tree's two rules the mapping leans on: a number is its spelling, because the spelling
- * is a literal's declared type (design 17 §8); and an id is text of one shape.
- */
+/// The tree's two rules the mapping leans on: a number is its spelling, because the spelling
+/// is a literal's declared type (design 17 §8); and an id is text of one shape.
 class JsonTreeTest {
 
     @Test

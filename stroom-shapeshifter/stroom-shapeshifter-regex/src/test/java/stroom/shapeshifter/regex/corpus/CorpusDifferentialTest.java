@@ -34,20 +34,16 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Runs the whole {@link PatternCorpus} against {@code java.util.regex}, pattern by pattern and
- * input by input.
- * <p>
- * Two separate claims are being checked, and it is worth keeping them apart:
- * <ul>
- *   <li><b>Coverage</b> — how many realistic patterns the engine accepts at all, and which tier
- *       they reach. Rejections are counted and reported rather than quietly skipped, because a
- *       corpus that silently drops what the engine cannot do would measure nothing.</li>
- *   <li><b>Correctness</b> — every pattern the engine <em>accepts</em> must agree with the JDK on
- *       every input, exactly: same match, same span, same groups, same non-participation.</li>
- * </ul>
- * Acceptance is a promise. Rejection is a fact about scope. Only the first is allowed to fail.
- */
+/// Runs the whole [PatternCorpus] against `java.util.regex`, pattern by pattern and
+/// input by input.
+///
+/// Two separate claims are being checked, and it is worth keeping them apart:
+/// - **Coverage** — how many realistic patterns the engine accepts at all, and which tier
+///       they reach. Rejections are counted and reported rather than quietly skipped, because a
+///       corpus that silently drops what the engine cannot do would measure nothing.
+/// - **Correctness** — every pattern the engine *accepts* must agree with the JDK on
+///       every input, exactly: same match, same span, same groups, same non-participation.
+/// Acceptance is a promise. Rejection is a fact about scope. Only the first is allowed to fail.
 class CorpusDifferentialTest {
 
     @Test

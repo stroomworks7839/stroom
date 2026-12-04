@@ -28,11 +28,9 @@ import stroom.shapeshifter.pipeline.RunLocations;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.helpers.AttributesImpl;
 
-/**
- * {@code source}: as {@code stroom.pipeline.xsltfunctions.Source}: where the running record is —
- * stream id, part, record number, lines and columns — as a {@code source} element in the
- * {@code stroom-meta} namespace, as text (design 26 ruling 4).
- */
+/// `source`: as `stroom.pipeline.xsltfunctions.Source`: where the running record is —
+/// stream id, part, record number, lines and columns — as a `source` element in the
+/// `stroom-meta` namespace, as text (design 26 ruling 4).
 public final class SourceFunction extends StroomFunction {
 
     public SourceFunction() {

@@ -22,29 +22,29 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 
-/**
- * Converts a set of code points into the byte-range sequences that recognise exactly their
- * UTF-8 encodings.
- * <p>
- * This is the algorithm the whole encoding design rests on: a character class becomes an
- * alternation of byte-range sequences, after which matching is pure bytes. Rust's regex crate
- * does the same thing internally ({@code regex_syntax::utf8::Utf8Sequences}); the difference in
- * the wider design is that this is meant to be parameterised by encoding rather than fixed to
- * UTF-8, with the other families arriving later.
- * <p>
- * Worked example — the Cyrillic block {@code U+0400–U+052F} cannot be one pair of byte ranges,
- * because {@code U+04FF} encodes to {@code D3 BF} while {@code U+052F} encodes to {@code D4 AF};
- * a naive {@code [D0-D4][80-AF]} would miss {@code U+04FF}. It becomes two sequences:
- * <pre>
- *   [D0-D3][80-BF]   covering U+0400–U+04FF
- *   [D4][80-AF]      covering U+0500–U+052F
- * </pre>
- * The produced sequences never accept ill-formed UTF-8, and never accept the encoding of a code
- * point outside the set.
- */
+/// Converts a set of code points into the byte-range sequences that recognise exactly their
+/// UTF-8 encodings.
+///
+/// This is the algorithm the whole encoding design rests on: a character class becomes an
+/// alternation of byte-range sequences, after which matching is pure bytes. Rust's regex crate
+/// does the same thing internally (`regex_syntax::utf8::Utf8Sequences`); the difference in
+/// the wider design is that this is meant to be parameterised by encoding rather than fixed to
+/// UTF-8, with the other families arriving later.
+///
+/// Worked example — the Cyrillic block `U+0400–U+052F` cannot be one pair of byte ranges,
+/// because `U+04FF` encodes to `D3 BF` while `U+052F` encodes to `D4 AF`;
+/// a naive `[D0-D4][80-AF]` would miss `U+04FF`. It becomes two sequences:
+///
+/// ```
+/// [D0-D3][80-BF]   covering U+0400–U+04FF
+/// [D4][80-AF]      covering U+0500–U+052F
+/// ```
+///
+/// The produced sequences never accept ill-formed UTF-8, and never accept the encoding of a code
+/// point outside the set.
 public final class Utf8 {
 
-    /** Inclusive code point bounds for each UTF-8 encoded length, 1 to 4 bytes. */
+    /// Inclusive code point bounds for each UTF-8 encoded length, 1 to 4 bytes.
     private static final int[][] LENGTH_BOUNDS = {
             {0x0000, 0x007F},
             {0x0080, 0x07FF},
@@ -54,10 +54,8 @@ public final class Utf8 {
     private Utf8() {
     }
 
-    /**
-     * A single alternative: one byte range per position, as {lo0, hi0, lo1, hi1, ...}.
-     * A character matches if each of its bytes falls in the corresponding range.
-     */
+    /// A single alternative: one byte range per position, as {lo0, hi0, lo1, hi1, ...}.
+    /// A character matches if each of its bytes falls in the corresponding range.
     public static int[][] sequences(final CodePointSet set) {
         final List<int[]> out = new ArrayList<>();
         final int[] ranges = set.ranges();
@@ -72,7 +70,7 @@ public final class Utf8 {
         return out.toArray(new int[0][]);
     }
 
-    /** The bytes that can begin the encoding of a member — the class's first-set. */
+    /// The bytes that can begin the encoding of a member — the class's first-set.
     public static BitSet leadBytes(final CodePointSet set) {
         final BitSet bits = new BitSet(256);
         for (final int[] sequence : sequences(set)) {
@@ -81,58 +79,52 @@ public final class Utf8 {
         return bits;
     }
 
-    /**
-     * Whether a byte continues a character rather than beginning one.
-     * <p>
-     * Used to keep a match — in particular a zero-width one — from starting in the middle of a
-     * character. Nothing else can start there anyway, since every class and literal compiles to
-     * whole byte sequences, but an empty match would, and splitting a character with it produces
-     * offsets that no caller can use.
-     */
+    /// Whether a byte continues a character rather than beginning one.
+    ///
+    /// Used to keep a match — in particular a zero-width one — from starting in the middle of a
+    /// character. Nothing else can start there anyway, since every class and literal compiles to
+    /// whole byte sequences, but an empty match would, and splitting a character with it produces
+    /// offsets that no caller can use.
     public static boolean isContinuation(final byte b) {
         return (b & 0xC0) == 0x80;
     }
 
-    /**
-     * Whether {@code at} falls inside a character, and so cannot begin a match — not even an
-     * empty one, which is the only kind that could. An offset that splits a character is of no
-     * use to a caller reading the text back.
-     *
-     * <p>A region can end inside a character, so the byte just past the region may be
-     * consulted — {@code at < data.length} is what makes the read safe, and the array holding
-     * the caller's data up to its length is {@code ByteMatcher}'s stated contract: a caller
-     * reusing a buffer blanks its tail. This method used to take that bound as a third
-     * argument, {@code contextEnd}; it was {@code data.length} on every path since D37, the
-     * tighter bound it kept expressible was ruled moot on 2026-08-27 in favour of the
-     * contract, and D39 (2026-09-03) deleted it along with the field, setter and per-search
-     * store it cost every engine.
-     *
-     * <p>The one shared search-start gate: every engine asks this question at every candidate
-     * match start — four private spellings had drifted into three behaviours before it (the
-     * audit ledger's R1 section holds the record). The two lookbehind body gates deliberately
-     * stay hand-rolled: a body start is probed at an offset below the cursor, always inside
-     * consumed input, so the beyond-region clause can never apply there.
-     */
+    /// Whether `at` falls inside a character, and so cannot begin a match — not even an
+    /// empty one, which is the only kind that could. An offset that splits a character is of no
+    /// use to a caller reading the text back.
+    ///
+    /// A region can end inside a character, so the byte just past the region may be
+    /// consulted — `at < data.length` is what makes the read safe, and the array holding
+    /// the caller's data up to its length is `ByteMatcher`'s stated contract: a caller
+    /// reusing a buffer blanks its tail. This method used to take that bound as a third
+    /// argument, `contextEnd`; it was `data.length` on every path since D37, the
+    /// tighter bound it kept expressible was ruled moot on 2026-08-27 in favour of the
+    /// contract, and D39 (2026-09-03) deleted it along with the field, setter and per-search
+    /// store it cost every engine.
+    ///
+    /// The one shared search-start gate: every engine asks this question at every candidate
+    /// match start — four private spellings had drifted into three behaviours before it (the
+    /// audit ledger's R1 section holds the record). The two lookbehind body gates deliberately
+    /// stay hand-rolled: a body start is probed at an offset below the cursor, always inside
+    /// consumed input, so the beyond-region clause can never apply there.
     public static boolean splitsCharacter(final byte[] data, final int at) {
         return at < data.length && isContinuation(data[at]);
     }
 
-    /**
-     * The same question with the array's end supplied by the caller, for {@code ByteMatcher}'s
-     * search loops only. D39 deleted this form along with the {@code contextEnd} seam, and the
-     * overnight chain convicted the deletion on the one row the D39 probe set did not carry:
-     * scan-plan {@code line_miss} fell 22,909 → 3,074 ops/s. Restoring the bound as a field on
-     * {@code ByteMatcher}, bound once per {@code match()} and passed here, reads 22,948; a local
-     * hoisted above the loop reads 19,739; {@code data.length} inside the callee reads 3,074.
-     * The JIT wants the bound as an instance field it can prove constant across the attempt
-     * call — the argument-versus-state finding of R1, one more time. The engines keep the
-     * two-argument form: their gates measured flat either way.
-     */
+    /// The same question with the array's end supplied by the caller, for `ByteMatcher`'s
+    /// search loops only. D39 deleted this form along with the `contextEnd` seam, and the
+    /// overnight chain convicted the deletion on the one row the D39 probe set did not carry:
+    /// scan-plan `line_miss` fell 22,909 → 3,074 ops/s. Restoring the bound as a field on
+    /// `ByteMatcher`, bound once per `match()` and passed here, reads 22,948; a local
+    /// hoisted above the loop reads 19,739; `data.length` inside the callee reads 3,074.
+    /// The JIT wants the bound as an instance field it can prove constant across the attempt
+    /// call — the argument-versus-state finding of R1, one more time. The engines keep the
+    /// two-argument form: their gates measured flat either way.
     public static boolean splitsCharacter(final byte[] data, final int at, final int end) {
         return at < end && isContinuation(data[at]);
     }
 
-    /** The length in bytes of the UTF-8 sequence a lead byte starts, or 0 if it cannot start one. */
+    /// The length in bytes of the UTF-8 sequence a lead byte starts, or 0 if it cannot start one.
     public static int sequenceLength(final int leadByte) {
         if (leadByte < 0x80) {
             return 1;
@@ -152,15 +144,13 @@ public final class Utf8 {
         return 0;
     }
 
-    /**
-     * Decodes the code point starting at {@code pos}, or -1 if the sequence is malformed or runs
-     * past {@code limit}. The runtime-textual reader: backreference comparison and the word
-     * boundary's is-word question, the two places matching genuinely needs a character back out
-     * of the input — class membership stopped decoding when the tree's classes byte-compiled
-     * (design 19 phase 2). The -1 is load-bearing everywhere: it is what makes each caller
-     * strict (D38), and since 886066ec82 it covers overlong forms, surrogates and values past
-     * U+10FFFF, which is what makes this definition and {@link #sequences}' the same one.
-     */
+    /// Decodes the code point starting at `pos`, or -1 if the sequence is malformed or runs
+    /// past `limit`. The runtime-textual reader: backreference comparison and the word
+    /// boundary's is-word question, the two places matching genuinely needs a character back out
+    /// of the input — class membership stopped decoding when the tree's classes byte-compiled
+    /// (design 19 phase 2). The -1 is load-bearing everywhere: it is what makes each caller
+    /// strict (D38), and since 886066ec82 it covers overlong forms, surrogates and values past
+    /// U+10FFFF, which is what makes this definition and [#sequences]' the same one.
     public static int decode(final byte[] data, final int pos, final int limit) {
         final int lead = data[pos] & 0xFF;
         if (lead < 0x80) {
@@ -191,7 +181,7 @@ public final class Utf8 {
         return codePoint;
     }
 
-    /** How many bytes {@link #decode} consumed for this code point. */
+    /// How many bytes [#decode] consumed for this code point.
     public static int encodedLength(final int codePoint) {
         if (codePoint < 0x80) {
             return 1;
@@ -225,15 +215,13 @@ public final class Utf8 {
         }
     }
 
-    /**
-     * Splits a range of equal-length encodings into alternatives whose trailing bytes each vary
-     * over a contiguous range.
-     * <p>
-     * Where the two bounds share a leading byte the problem reduces to their tails. Where they
-     * do not, the range is cut into at most three parts: the remainder of the low bound's block,
-     * the whole blocks between, and the beginning of the high bound's block. Each part then has
-     * uniform structure.
-     */
+    /// Splits a range of equal-length encodings into alternatives whose trailing bytes each vary
+    /// over a contiguous range.
+    ///
+    /// Where the two bounds share a leading byte the problem reduces to their tails. Where they
+    /// do not, the range is cut into at most three parts: the remainder of the low bound's block,
+    /// the whole blocks between, and the beginning of the high bound's block. Each part then has
+    /// uniform structure.
     private static void split(final byte[] lo, final byte[] hi, final List<int[]> out) {
         final int n = lo.length;
         if (n == 1) {
@@ -315,7 +303,7 @@ public final class Utf8 {
         return bytes;
     }
 
-    /** {0x80, 0xBF} repeated — every continuation byte position unconstrained. */
+    /// {0x80, 0xBF} repeated — every continuation byte position unconstrained.
     private static int[] fullTail(final int length) {
         final int[] ranges = new int[length * 2];
         for (int i = 0; i < length; i++) {

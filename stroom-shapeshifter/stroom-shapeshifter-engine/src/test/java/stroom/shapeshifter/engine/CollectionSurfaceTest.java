@@ -31,14 +31,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 35 phase 4's operation surface, at configuration level: the mutations as statements,
- * the accessors as functions, 1-based positions, a map walk binding two names, copy on store,
- * and nesting one level at a time.
- */
+/// Design 35 phase 4's operation surface, at configuration level: the mutations as statements,
+/// the accessors as functions, 1-based positions, a map walk binding two names, copy on store,
+/// and nesting one level at a time.
 class CollectionSurfaceTest {
 
-    /** One source template running once over the input, with the declarations and body given. */
+    /// One source template running once over the input, with the declarations and body given.
     private static String config(final String declarations, final String body) {
         return """
                 {"name": "t", "version": 5,
@@ -269,7 +267,7 @@ class CollectionSurfaceTest {
         assertThat(run(config(M, body))).isEqualTo("0false[]");
     }
 
-    /** Design 35 §5: plain assignment to a list is a compile error — one value has no position to go to. */
+    /// Design 35 §5: plain assignment to a list is a compile error — one value has no position to go to.
     @Test
     void oneValueBinderOnAListIsRefused() {
         for (final String[] c : List.of(
@@ -290,10 +288,8 @@ class CollectionSurfaceTest {
                 .anyMatch(m -> m.severity() == Severity.FATAL && m.text().contains("'l' is declared as a list"));
     }
 
-    /**
-     * Design 35 §4: a template cannot accumulate into a variable it declares itself. Each
-     * execution declares its own, and exit restores it to what it was outside — unset.
-     */
+    /// Design 35 §4: a template cannot accumulate into a variable it declares itself. Each
+    /// execution declares its own, and exit restores it to what it was outside — unset.
     @Test
     void templateCannotAccumulateIntoAListItDeclaresItself() {
         final String json = """
@@ -318,7 +314,7 @@ class CollectionSurfaceTest {
         assertThat(out.toString(StandardCharsets.UTF_8)).isEqualTo("111|0");
     }
 
-    /** A key or position is a scalar: a collection there is refused where it is written. */
+    /// A key or position is a scalar: a collection there is refused where it is written.
     @Test
     void collectionAsAKeyIsRefused() {
         final String body = "{\"put\": {\"name\": \"m\","
@@ -329,7 +325,7 @@ class CollectionSurfaceTest {
                 .hasMessageContaining("reads 'l', which is declared as a list");
     }
 
-    /** A capture assigns a scalar or appends to a list; into a map or a set it would overwrite the collection. */
+    /// A capture assigns a scalar or appends to a list; into a map or a set it would overwrite the collection.
     @Test
     void captureIntoAMapIsRefused() {
         final String json = """

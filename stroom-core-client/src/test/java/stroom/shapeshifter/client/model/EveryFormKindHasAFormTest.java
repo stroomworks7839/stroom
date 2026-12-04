@@ -32,22 +32,20 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Every kind in {@link Instructions#FORM_KINDS} must actually have a form.
- *
- * <p>Listing a kind there and writing no form for it is worse than leaving it off: the editor
- * takes the form path, {@code showKind} falls through to its default, and the author is shown an
- * empty wire-form box that OK cannot save — where a kind that is *not* listed at least gets a
- * JSON skeleton to edit. Seven kinds shipped in that state on 2026-11-12 and the suite was
- * green, because no fixture used any of them and
- * {@link WireFormCensusTest} can only see what the corpus holds.
- *
- * <p>This reads the two switches out of `InstructionEditController` rather than calling them,
- * because `showKind` is private and needs a GWT view that no JVM test can build. Reading source
- * is a poor instrument and is used here for the same reason the engine's `TestStoryFixtureCopy`
- * reads a file: it is the only place the invariant can run at all. If the shape of those methods
- * changes enough to defeat the parse, this test fails loudly rather than passing vacuously.
- */
+/// Every kind in [Instructions#FORM_KINDS] must actually have a form.
+///
+/// Listing a kind there and writing no form for it is worse than leaving it off: the editor
+/// takes the form path, `showKind` falls through to its default, and the author is shown an
+/// empty wire-form box that OK cannot save — where a kind that is *not* listed at least gets a
+/// JSON skeleton to edit. Seven kinds shipped in that state on 2026-11-12 and the suite was
+/// green, because no fixture used any of them and
+/// [WireFormCensusTest] can only see what the corpus holds.
+///
+/// This reads the two switches out of `InstructionEditController` rather than calling them,
+/// because `showKind` is private and needs a GWT view that no JVM test can build. Reading source
+/// is a poor instrument and is used here for the same reason the engine's `TestStoryFixtureCopy`
+/// reads a file: it is the only place the invariant can run at all. If the shape of those methods
+/// changes enough to defeat the parse, this test fails loudly rather than passing vacuously.
 class EveryFormKindHasAFormTest {
 
     private static final Path CONTROLLER = Paths.get(

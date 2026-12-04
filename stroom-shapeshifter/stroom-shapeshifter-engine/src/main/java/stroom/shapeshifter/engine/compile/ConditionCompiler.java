@@ -27,31 +27,27 @@ import stroom.shapeshifter.regex.BytePattern;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Conditions, compiled: each {@code matches} test given the pattern it runs, each reference given
- * the slot it means, and each literal operand finished.
- *
- * <p>A pattern can nest arbitrarily deep inside {@code and}, {@code or} and {@code not}, which is
- * why there is a compiled condition tree at all — there was nowhere else to put the compiled
- * pattern (design 30 phase 2). Resolving it here rather than per evaluation also takes the
- * pattern map out of the run: {@code Conditions.evaluate} does not take one, so nothing threads
- * it through a guard evaluation on every template on every record.
- */
+/// Conditions, compiled: each `matches` test given the pattern it runs, each reference given
+/// the slot it means, and each literal operand finished.
+///
+/// A pattern can nest arbitrarily deep inside `and`, `or` and `not`, which is
+/// why there is a compiled condition tree at all — there was nowhere else to put the compiled
+/// pattern (design 30 phase 2). Resolving it here rather than per evaluation also takes the
+/// pattern map out of the run: `Conditions.evaluate` does not take one, so nothing threads
+/// it through a guard evaluation on every template on every record.
 final class ConditionCompiler {
 
     private ConditionCompiler() {
     }
 
-    /**
-     * Compile a condition, resolving each {@code matches} pattern against the patterns the match
-     * compiler interned. This is the only place that reads that map for a condition, and it runs
-     * once per authored condition rather than once per evaluation.
-     *
-     * @param condition the authored condition, or null for a template with no guard
-     * @param patterns  every pattern the configuration compiled, by key
-     * @param names     the interner, so a condition's references become slots like any other
-     * @return the compiled form, or null when there was no condition
-     */
+    /// Compile a condition, resolving each `matches` pattern against the patterns the match
+    /// compiler interned. This is the only place that reads that map for a condition, and it runs
+    /// once per authored condition rather than once per evaluation.
+    ///
+    /// @param condition the authored condition, or null for a template with no guard
+    /// @param patterns  every pattern the configuration compiled, by key
+    /// @param names     the interner, so a condition's references become slots like any other
+    /// @return the compiled form, or null when there was no condition
     static CompiledCondition compile(final Condition condition,
                                      final Map<PatternKey, BytePattern> patterns,
                                      final Interner names) {
@@ -95,15 +91,13 @@ final class ConditionCompiler {
                 .toArray(CompiledCondition[]::new);
     }
 
-    /**
-     * Compile one side of a comparison.
-     *
-     * <p>A reference becomes a {@link stroom.shapeshifter.engine.graph.CompiledRef}. <b>A literal
-     * is finished here</b>: the authored form allocated its value and applied its declared cast on
-     * every evaluation, and both are constant. Where the cast fails the value is absent, which is
-     * what it was per evaluation too — a comparison that cannot be made is false, {@code ne}
-     * included (design/17 §8).
-     */
+    /// Compile one side of a comparison.
+    ///
+    /// A reference becomes a [stroom.shapeshifter.engine.graph.CompiledRef]. **A literal
+    /// is finished here**: the authored form allocated its value and applied its declared cast on
+    /// every evaluation, and both are constant. Where the cast fails the value is absent, which is
+    /// what it was per evaluation too — a comparison that cannot be made is false, `ne`
+    /// included (design/17 §8).
     private static CompiledOperand operand(final Condition.Operand operand, final Interner names) {
         if (operand.ref() != null) {
             return new CompiledOperand(

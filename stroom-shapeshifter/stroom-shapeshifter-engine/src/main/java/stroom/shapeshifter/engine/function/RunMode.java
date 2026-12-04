@@ -16,11 +16,9 @@
 
 package stroom.shapeshifter.engine.function;
 
-/**
- * How a run is being used (design 26 §4). An editor re-running a configuration on every edit
- * runs it in {@code PREVIEW}, where an {@link Purity#IMPURE} function is not called: its result
- * is absent and the run says so once per function.
- */
+/// How a run is being used (design 26 §4). An editor re-running a configuration on every edit
+/// runs it in `PREVIEW`, where an [Purity#IMPURE] function is not called: its result
+/// is absent and the run says so once per function.
 public enum RunMode {
     NORMAL,
     PREVIEW

@@ -26,23 +26,21 @@ import stroom.shapeshifter.regex.comb.Matchers;
 import java.util.EnumSet;
 import java.util.Set;
 
-/**
- * A regex brought into the tree (design 38 §3a): the regex library explodes it into the
- * composition it is, and the composition is the pattern tree node for node — the same mapping
- * {@code PatternCompiler} runs the other way. The tree is canonical: an author's regex is
- * exploded on import and the tree is what the configuration stores; labels arrive through
- * named groups, and an unnamed group is a label named by its number.
- *
- * <p>The explode always succeeds and preserves meaning, not text: every fixture regex's
- * explode compiles to the identical plan ({@code PatternExplodeTest}). What the tree cannot
- * name stays a {@code regex} leaf.
- */
+/// A regex brought into the tree (design 38 §3a): the regex library explodes it into the
+/// composition it is, and the composition is the pattern tree node for node — the same mapping
+/// `PatternCompiler` runs the other way. The tree is canonical: an author's regex is
+/// exploded on import and the tree is what the configuration stores; labels arrive through
+/// named groups, and an unnamed group is a label named by its number.
+///
+/// The explode always succeeds and preserves meaning, not text: every fixture regex's
+/// explode compiles to the identical plan (`PatternExplodeTest`). What the tree cannot
+/// name stays a `regex` leaf.
 public final class PatternExplode {
 
     private PatternExplode() {
     }
 
-    /** The tree a regex is, under the flags a configuration can set. */
+    /// The tree a regex is, under the flags a configuration can set.
     public static PatternNode explode(final String pattern, final RegexFlags flags) {
         final Set<Flag> set = EnumSet.noneOf(Flag.class);
         if (flags.caseInsensitive()) {
@@ -54,7 +52,7 @@ public final class PatternExplode {
         return node(Matchers.explode(pattern, set));
     }
 
-    /** The tree a composition is — the same mapping, for the library's own definitions. */
+    /// The tree a composition is — the same mapping, for the library's own definitions.
     static PatternNode node(final Matcher matcher) {
         return switch (matcher) {
             case final Matcher.Tag tag -> new PatternNode.Tag(tag.text());

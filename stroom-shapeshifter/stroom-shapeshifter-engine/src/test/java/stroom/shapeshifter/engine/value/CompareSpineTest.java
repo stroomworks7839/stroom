@@ -28,11 +28,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The comparison spine (design/17 §8), tested directly: the strict rule over every kind
- * pair, each cast succeeding and failing, the legacy aliases constructing the casts their
- * semantics always implied, and the lint firing on the one statically visible foot-gun.
- */
+/// The comparison spine (design/17 §8), tested directly: the strict rule over every kind
+/// pair, each cast succeeding and failing, the legacy aliases constructing the casts their
+/// semantics always implied, and the lint firing on the one statically visible foot-gun.
 class CompareSpineTest {
 
     private static final TypedValue BYTES = TypedValue.of("42");
@@ -135,20 +133,18 @@ class CompareSpineTest {
     // absent never compares, and since the legacy aliases went there is only the strict rule.
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Evaluate a condition as a template's guard, with no match and no variables so that every
-     * reference is absent.
-     *
-     * <p>It compiles a whole configuration to get there, rather than calling a compiler pass,
-     * because the passes are the compiler's business and only {@code Compiler} is its face
-     * (2026-09-10, when the compiled vocabulary moved to {@code graph} and the passes stopped
-     * being reachable from outside).
-     *
-     * <p>The template <b>declares</b> the name these conditions read, because the compiler
-     * rightly refuses a configuration that reads a name nothing writes. Declaring it does not
-     * bind it: no match has been made and the registry is empty, so it still resolves to nothing,
-     * which is the absence every case here is about.
-     */
+    /// Evaluate a condition as a template's guard, with no match and no variables so that every
+    /// reference is absent.
+    ///
+    /// It compiles a whole configuration to get there, rather than calling a compiler pass,
+    /// because the passes are the compiler's business and only `Compiler` is its face
+    /// (2026-09-10, when the compiled vocabulary moved to `graph` and the passes stopped
+    /// being reachable from outside).
+    ///
+    /// The template **declares** the name these conditions read, because the compiler
+    /// rightly refuses a configuration that reads a name nothing writes. Declaring it does not
+    /// bind it: no match has been made and the registry is empty, so it still resolves to nothing,
+    /// which is the absence every case here is about.
     private static boolean evaluate(final Condition condition) {
         final stroom.shapeshifter.config.Template guarded =
                 new stroom.shapeshifter.config.Template(

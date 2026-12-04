@@ -9,15 +9,13 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The transcoder's surrogate hold-back, pinned against a reader that splits pairs on
- * purpose — the phase-6 audit found the end-to-end pin could not reach it, because
- * {@code InputStreamReader} never splits a pair across reads. The {@code Reader} contract
- * makes no such promise, so the hold-back stays, and this is what can kill its mutant.
- */
+/// The transcoder's surrogate hold-back, pinned against a reader that splits pairs on
+/// purpose — the phase-6 audit found the end-to-end pin could not reach it, because
+/// `InputStreamReader` never splits a pair across reads. The `Reader` contract
+/// makes no such promise, so the hold-back stays, and this is what can kill its mutant.
 class TranscodeTest {
 
-    /** Returns one char per read: every surrogate pair is split across two calls. */
+    /// Returns one char per read: every surrogate pair is split across two calls.
     private static final class OneCharReader extends Reader {
 
         private final String text;

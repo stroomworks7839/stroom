@@ -20,12 +20,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Equality is canonical per type (design 35 §5, phase 1): numbers numerically, text by decoded
- * content, an instant by its timeline point, and never across kinds. Two of these correct what
- * the records' generated {@code equals} had been doing: a whole double was not its integer, and
- * an instant's inert offset took part.
- */
+/// Equality is canonical per type (design 35 §5, phase 1): numbers numerically, text by decoded
+/// content, an instant by its timeline point, and never across kinds. Two of these correct what
+/// the records' generated `equals` had been doing: a whole double was not its integer, and
+/// an instant's inert offset took part.
 class CanonicalEqualityTest {
 
     @Test
@@ -38,7 +36,7 @@ class CanonicalEqualityTest {
         assertThat(new TypedValue.Double(7.5)).isNotEqualTo(whole);
     }
 
-    /** Exactness is {@code asInteger()}'s: a long that a double would round to is not that double. */
+    /// Exactness is `asInteger()`'s: a long that a double would round to is not that double.
     @Test
     void longThatADoubleWouldRoundIsNotThatDouble() {
         final long unrepresentable = (1L << 53) + 1;

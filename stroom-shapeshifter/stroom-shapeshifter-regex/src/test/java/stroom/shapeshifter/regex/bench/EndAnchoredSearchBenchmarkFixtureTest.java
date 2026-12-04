@@ -32,14 +32,12 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Every end-anchored shape must hit or miss exactly as its name claims, on all three forced
- * engines and on the JDK — a shape that quietly stopped matching would still produce a score,
- * of scanning and failing, which is a different measurement wearing the same name
- * ({@code design/06-performance-plan.md}, the fourth blind spot). The forced compiles here
- * also guard the benchmark's own setup: if an engine ever refuses one of these patterns,
- * this test fails the build instead of JMH silently dropping the rows.
- */
+/// Every end-anchored shape must hit or miss exactly as its name claims, on all three forced
+/// engines and on the JDK — a shape that quietly stopped matching would still produce a score,
+/// of scanning and failing, which is a different measurement wearing the same name
+/// (`design/06-performance-plan.md`, the fourth blind spot). The forced compiles here
+/// also guard the benchmark's own setup: if an engine ever refuses one of these patterns,
+/// this test fails the build instead of JMH silently dropping the rows.
 class EndAnchoredSearchBenchmarkFixtureTest {
 
     @Test
@@ -68,9 +66,9 @@ class EndAnchoredSearchBenchmarkFixtureTest {
         }
     }
 
-    /** Every shape's tail-window claim must agree with the published facts — the gate once
-     * believed the WEBLOG tail was bounded when {@code \d+} is not, and measured a phase
-     * against rows it could never move. The facts are the arbiter, not the label. */
+    /// Every shape's tail-window claim must agree with the published facts — the gate once
+    /// believed the WEBLOG tail was bounded when `\d+` is not, and measured a phase
+    /// against rows it could never move. The facts are the arbiter, not the label.
     @Test
     void tailWindowClaimsAgreeWithThePublishedFacts() {
         for (final EndAnchoredSearchBenchmark.Shape shape
@@ -85,12 +83,10 @@ class EndAnchoredSearchBenchmarkFixtureTest {
         }
     }
 
-    /**
-     * The KV shape's leftmost-first capture is {@code "bob create time"}, not the
-     * {@code "create time"} a human would name — the earliest viable candidate start wins,
-     * and the JDK agrees. Pinned so a future phase cannot change what the row measures
-     * without this test saying so.
-     */
+    /// The KV shape's leftmost-first capture is `"bob create time"`, not the
+    /// `"create time"` a human would name — the earliest viable candidate start wins,
+    /// and the JDK agrees. Pinned so a future phase cannot change what the row measures
+    /// without this test saying so.
     @Test
     void kvShapeCapturesTheLeftmostKeyAndTheJdkAgrees() {
         final byte[] data = EndAnchoredSearchBenchmark.Shape.KV_HIT.data();

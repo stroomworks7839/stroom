@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.config.json;
 
-/** A JSON boolean. */
+/// A JSON boolean.
 public record JsonBoolean(boolean value) implements JsonValue {
 
     public static final JsonBoolean TRUE = new JsonBoolean(true);

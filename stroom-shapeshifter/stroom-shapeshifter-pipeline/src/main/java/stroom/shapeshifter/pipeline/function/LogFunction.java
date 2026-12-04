@@ -23,11 +23,9 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * {@code log}: as {@code stroom.pipeline.xsltfunctions.Log}: a message at a severity named as
- * Stroom names them ({@code INFO}, {@code WARN}, {@code ERROR}, {@code FATAL}), into the run's
- * messages, which the pipeline's error receiver hears.
- */
+/// `log`: as `stroom.pipeline.xsltfunctions.Log`: a message at a severity named as
+/// Stroom names them (`INFO`, `WARN`, `ERROR`, `FATAL`), into the run's
+/// messages, which the pipeline's error receiver hears.
 public final class LogFunction extends StroomFunction {
 
     public LogFunction() {

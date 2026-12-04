@@ -16,11 +16,9 @@
 
 package stroom.shapeshifter.engine.exec;
 
-/**
- * A fatal emission ends the run; the message is already recorded when this flies, so it
- * carries nothing and fills in no stack. Thrown by the run, the level, the body and the
- * function runtime alike, and caught in one place: where the run turns it into its last word.
- */
+/// A fatal emission ends the run; the message is already recorded when this flies, so it
+/// carries nothing and fills in no stack. Thrown by the run, the level, the body and the
+/// function runtime alike, and caught in one place: where the run turns it into its last word.
 final class AbortRun extends RuntimeException {
 
     AbortRun() {

@@ -29,17 +29,13 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A regex explodes into the composition it is (design 38 §3a), and the composition compiles to
- * the identical plan: the round trip preserves meaning exactly and text not at all.
- */
+/// A regex explodes into the composition it is (design 38 §3a), and the composition compiles to
+/// the identical plan: the round trip preserves meaning exactly and text not at all.
 class ExplodeTest {
 
-    /**
-     * The plan from the tier line down, with a character class's label — the text it was
-     * written as, which the explode rewrites to the set it means — taken out, so the comparison
-     * is of instructions and sets.
-     */
+    /// The plan from the tier line down, with a character class's label — the text it was
+    /// written as, which the explode rewrites to the set it means — taken out, so the comparison
+    /// is of instructions and sets.
     private static String planOf(final BytePattern pattern) {
         final String explained = pattern.explain();
         return explained.substring(explained.indexOf("tier:"))
@@ -50,7 +46,7 @@ class ExplodeTest {
         return Matchers.explode(regex, Set.of(flags));
     }
 
-    /** The explode's plan is the regex's, for every construct the vocabulary names and several it does not. */
+    /// The explode's plan is the regex's, for every construct the vocabulary names and several it does not.
     @ParameterizedTest
     @ValueSource(strings = {
             "([a-z]+)=([0-9]+)", "ERROR|WARN|INFO", "(?<key>\\w+)\\s*=\\s*(?<value>[^,]*),?",
@@ -66,7 +62,7 @@ class ExplodeTest {
         assertThat(exploded.groupCount()).isEqualTo(written.groupCount());
     }
 
-    /** The same, under the flags a configuration can set, and in the raw byte form. */
+    /// The same, under the flags a configuration can set, and in the raw byte form.
     @Test
     void anExplodeUnderFlagsAndInRawFormCompilesToTheIdenticalPlan() {
         for (final String regex : List.of("abc[a-z]+", "a.b", "(?<w>\\w+)\\k<w>")) {
@@ -112,7 +108,7 @@ class ExplodeTest {
         assertThat(explode("\\pL*")).isEqualTo(new Matcher.Characters("\\pL", 0, Matcher.Repeat.UNBOUNDED));
     }
 
-    /** The flags are absorbed: what they changed is written out as the set it became. */
+    /// The flags are absorbed: what they changed is written out as the set it became.
     @Test
     void flagsAreAbsorbedIntoTheClassesTheyChanged() {
         assertThat(explode("ab", Flag.CASE_INSENSITIVE)).isEqualTo(new Matcher.Sequence(List.of(
@@ -130,7 +126,7 @@ class ExplodeTest {
                 .isEqualTo(new Matcher.Characters("[\\x{3A}-;Kk\\x{212A}]", 1, 1));
     }
 
-    /** An atomic group or a lookbehind has no leaf of its own until the printer exists: the regex is one leaf. */
+    /// An atomic group or a lookbehind has no leaf of its own until the printer exists: the regex is one leaf.
     @Test
     void whatCannotBeMappedIsTheWholeRegexAsOneLeaf() {
         assertThat(explode("(?>ab)c")).isEqualTo(new Matcher.Regex("(?>ab)c", Set.of()));

@@ -29,13 +29,11 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The pool, and where the reading is chosen (design 32 §4.1).
- *
- * <p>A parser is handed out before any byte of the input exists, so the encoding cannot be
- * settled where the parser is made. It is settled when a stream arrives, and the pool holds one
- * compiled model per reading a feed turns out to need.
- */
+/// The pool, and where the reading is chosen (design 32 §4.1).
+///
+/// A parser is handed out before any byte of the input exists, so the encoding cannot be
+/// settled where the parser is made. It is settled when a stream arrives, and the pool holds one
+/// compiled model per reading a feed turns out to need.
 class CompiledProjectsTest {
 
     private static Project project(final String encoding) {
@@ -121,7 +119,7 @@ class CompiledProjectsTest {
         assertThat(counting.taken).isLessThanOrEqualTo(4);
     }
 
-    /** A stream that says how much was taken from it. */
+    /// A stream that says how much was taken from it.
     private static final class Counting extends ByteArrayInputStream {
 
         private int taken;

@@ -30,23 +30,21 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * {@link CorpusBenchmark}'s workloads measured in a JVM whose profiles look like a pipeline's,
- * not a microbenchmark's.
- *
- * <p>A JMH fork runs one pattern per JVM. That hands {@code java.util.regex} monomorphic type
- * profiles — every {@code Node.match} call site sees one receiver — which no real pipeline, with
- * dozens of templates and hundreds of patterns, ever gives it; these engines are
- * interpreter-shaped and pollution-immune. It is the "JMH harness condition that flatters the
- * JDK's steady state" recorded against buffer {@code NETWORK} (06 §2), and the many-patterns
- * blind spot recorded in 06 §5: the same thing, seen from two sides.
- *
- * <p>So before the measured loop, {@link #setup} compiles the whole corpus through both
- * libraries and runs every pattern over its category's inputs enough times for the JIT to see
- * them all. The measured methods are byte-for-byte {@code CorpusBenchmark}'s. Report this row
- * beside the clean one, not instead of it: the clean row is what a single hot template sees,
- * this one is what a pipeline sees. Neither is the headline alone.
- */
+/// [CorpusBenchmark]'s workloads measured in a JVM whose profiles look like a pipeline's,
+/// not a microbenchmark's.
+///
+/// A JMH fork runs one pattern per JVM. That hands `java.util.regex` monomorphic type
+/// profiles — every `Node.match` call site sees one receiver — which no real pipeline, with
+/// dozens of templates and hundreds of patterns, ever gives it; these engines are
+/// interpreter-shaped and pollution-immune. It is the "JMH harness condition that flatters the
+/// JDK's steady state" recorded against buffer `NETWORK` (06 §2), and the many-patterns
+/// blind spot recorded in 06 §5: the same thing, seen from two sides.
+///
+/// So before the measured loop, [#setup] compiles the whole corpus through both
+/// libraries and runs every pattern over its category's inputs enough times for the JIT to see
+/// them all. The measured methods are byte-for-byte `CorpusBenchmark`'s. Report this row
+/// beside the clean one, not instead of it: the clean row is what a single hot template sees,
+/// this one is what a pipeline sees. Neither is the headline alone.
 @Fork(5)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -56,8 +54,8 @@ import java.util.regex.Pattern;
 public class PollutedCorpusBenchmark {
 
     private static final int RECORDS = 2_000;
-    /** Passes over the corpus during setup — enough for C2 to compile the JDK's node walk
-     * against every pattern's receivers, so the measured pattern arrives at a polluted site. */
+    /// Passes over the corpus during setup — enough for C2 to compile the JDK's node walk
+    /// against every pattern's receivers, so the measured pattern arrives at a polluted site.
     private static final int POLLUTION_PASSES = 200;
 
     @Param
@@ -88,14 +86,12 @@ public class PollutedCorpusBenchmark {
         groups = theirs.matcher("").groupCount();
     }
 
-    /**
-     * Which library's patterns the setup runs: {@code both} (the default, a pipeline's JVM),
-     * {@code ours} or {@code jdk}. Design 07 Phase 8's first question — whose pollution costs the
-     * tree its 26–39% — is answered by the difference between the three.
-     */
+    /// Which library's patterns the setup runs: `both` (the default, a pipeline's JVM),
+    /// `ours` or `jdk`. Design 07 Phase 8's first question — whose pollution costs the
+    /// tree its 26–39% — is answered by the difference between the three.
     private static final String POLLUTE_WITH = System.getProperty("shapeshifter.pollute", "both");
 
-    /** Every corpus pattern, both libraries, over its category's inputs, repeatedly. */
+    /// Every corpus pattern, both libraries, over its category's inputs, repeatedly.
     private static void pollute() {
         final boolean jdk = !"ours".equals(POLLUTE_WITH);
         final boolean ours = !"jdk".equals(POLLUTE_WITH);

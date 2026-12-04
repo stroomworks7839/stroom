@@ -52,30 +52,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * The compiler of bodies: every authored instruction to its compiled form, against the compile
- * context — the interned patterns a regex replace resolves against, the project whose version
- * gates decide, and the functions a call resolves in. One instance per compile; the vocabulary
- * it produces is {@link CompiledOp}'s, kept there beside the run that reads it (design 27 §2.3).
- */
+/// The compiler of bodies: every authored instruction to its compiled form, against the compile
+/// context — the interned patterns a regex replace resolves against, the project whose version
+/// gates decide, and the functions a call resolves in. One instance per compile; the vocabulary
+/// it produces is [CompiledOp]'s, kept there beside the run that reads it (design 27 §2.3).
 final class BodyCompiler {
 
     private final Map<PatternKey, BytePattern> patterns;
     private final Project project;
     private final Functions functions;
 
-    /** Every variable name, interned as the ops that name one are built (design 30 phase 5). */
+    /// Every variable name, interned as the ops that name one are built (design 30 phase 5).
     private final Interner names;
 
-    /**
-     * The ops that cannot be finished until every template has compiled, collected as they are
-     * built (design 29 §3.2).
-     *
-     * <p>An apply's mode and a call's name both name a template, and a body compiles before the
-     * templates it names exist. Collecting the ops here rather than walking the compiled bodies
-     * afterwards is what makes {@link #link} total: an op that is built is registered, so no
-     * nesting — a switch case inside a for-each inside a variable — can hide one.
-     */
+    /// The ops that cannot be finished until every template has compiled, collected as they are
+    /// built (design 29 §3.2).
+    ///
+    /// An apply's mode and a call's name both name a template, and a body compiles before the
+    /// templates it names exist. Collecting the ops here rather than walking the compiled bodies
+    /// afterwards is what makes [#link] total: an op that is built is registered, so no
+    /// nesting — a switch case inside a for-each inside a variable — can hide one.
     private final List<CompiledOp.Apply> applies = new ArrayList<>();
     private final List<CompiledOp.CallTemplate> calls = new ArrayList<>();
 
@@ -85,10 +81,8 @@ final class BodyCompiler {
     /// [#modeKinds]' word for a mode of records.
     static final String RECORD = "record";
 
-    /**
-     * @param patterns the project's interned patterns, already collected — a regex replace
-     *                 resolves its {@link BytePattern} here, once
-     */
+    /// @param patterns the project's interned patterns, already collected — a regex replace
+    ///                 resolves its [BytePattern] here, once
     BodyCompiler(final Map<PatternKey, BytePattern> patterns,
                  final Project project,
                  final Functions functions,
@@ -100,16 +94,14 @@ final class BodyCompiler {
         this.modeKinds = modeKinds(project);
     }
 
-    /**
-     * Give every collected op the template or templates it names, now that all of them exist.
-     *
-     * <p>An apply whose mode answers to nothing gets an empty list and matches nothing, and a
-     * call naming no template gets null and does nothing — both are what the lookups they
-     * replace returned.
-     *
-     * @param templates every compiled template, in authored order — which is all linking needs,
-     *                  so it is what linking is given rather than the graph they belong to
-     */
+    /// Give every collected op the template or templates it names, now that all of them exist.
+    ///
+    /// An apply whose mode answers to nothing gets an empty list and matches nothing, and a
+    /// call naming no template gets null and does nothing — both are what the lookups they
+    /// replace returned.
+    ///
+    /// @param templates every compiled template, in authored order — which is all linking needs,
+    ///                  so it is what linking is given rather than the graph they belong to
     void link(final CompiledTemplate[] templates) {
         // Built here and discarded here. Linking is the only thing that ever asks a compiled
         // project which templates answer to a mode or a name, and a graph that kept the indexes
@@ -154,10 +146,10 @@ final class BodyCompiler {
         return kinds;
     }
 
-    /** How an arithmetic instruction's select count is checked. */
+    /// How an arithmetic instruction's select count is checked.
     private enum Arity { EXACTLY, AT_LEAST }
 
-    /** Compile a body: one arm per instruction, so the method is as long as the vocabulary. */
+    /// Compile a body: one arm per instruction, so the method is as long as the vocabulary.
     CompiledOp[] compile(final List<OutputNode> body) {
         final List<CompiledOp> ops = new ArrayList<>(body.size());
         for (final OutputNode node : body) {
@@ -383,11 +375,9 @@ final class BodyCompiler {
         return ops.toArray(new CompiledOp[0]);
     }
 
-    /**
-     * The declared type of a mutation's target when it is a bare name, or null when the target
-     * is reached through an accessor and its type is a run-time fact (design 35 §5: typing is
-     * one level deep).
-     */
+    /// The declared type of a mutation's target when it is a bare name, or null when the target
+    /// is reached through an accessor and its type is a run-time fact (design 35 §5: typing is
+    /// one level deep).
     private Declaration.Type declaredType(final RefExpression target) {
         if (target.parts().size() == 1
             && target.parts().getFirst() instanceof RefExpression.RefPart.Capture capture
@@ -397,11 +387,9 @@ final class BodyCompiler {
         return null;
     }
 
-    /**
-     * A call to a registered function (design 26 §3): the name resolved now, by name; the
-     * arity checked now against the signature; a {@code SEQUENCE} position required to name a
-     * list, since that is what it receives. The definition is remembered so the run can bind it.
-     */
+    /// A call to a registered function (design 26 §3): the name resolved now, by name; the
+    /// arity checked now against the signature; a `SEQUENCE` position required to name a
+    /// list, since that is what it receives. The definition is remembered so the run can bind it.
     private CompiledOp.CallFunction call(final OutputNode.Call value) {
         final FunctionDefinition definition = functions.resolve(value.function());
         final Signature signature = definition.signature();
@@ -449,15 +437,13 @@ final class BodyCompiler {
                 names.intern(name), function, null);
     }
 
-    /**
-     * An arithmetic instruction: arity checked at compile time against the shape the
-     * operation has, and again at run time against what actually resolved — an absent input
-     * shrinks the resolved list, and §5's rule is that any absent input makes the whole
-     * result absent, so a short list is an answer, not an error.
-     *
-     * @param arity the required select count, exactly or at least: {@code add} and
-     *              {@code multiply} fold, and take {@code count} as a minimum
-     */
+    /// An arithmetic instruction: arity checked at compile time against the shape the
+    /// operation has, and again at run time against what actually resolved — an absent input
+    /// shrinks the resolved list, and §5's rule is that any absent input makes the whole
+    /// result absent, so a short list is an answer, not an error.
+    ///
+    /// @param arity the required select count, exactly or at least: `add` and
+    ///              `multiply` fold, and take `count` as a minimum
     private CompiledOp.Transform arithmetic(final String what,
                                                    final List<RefExpression> select,
                                                    final String name,
@@ -477,7 +463,7 @@ final class BodyCompiler {
                 inputs -> inputs.size() == expected ? function.apply(inputs) : null, what);
     }
 
-    /** A format-number closes over its picture, compiled once and refused at compile time. */
+    /// A format-number closes over its picture, compiled once and refused at compile time.
     private CompiledOp.Transform formatNumber(final OutputNode.FormatNumber value) {
         final DecimalFormat format;
         try {
@@ -491,16 +477,14 @@ final class BodyCompiler {
                 inputs -> Transforms.formatNumber(inputs, format));
     }
 
-    /**
-     * Require exactly one select on a one-input transform. Only {@code string-join} folds a
-     * list; every other transform reads its first input, so a second one is an authoring
-     * mistake that would otherwise run and silently drop data.
-     *
-     * <p>And so is <b>none</b>. An instruction with nothing to read produces nothing forever —
-     * the same "reads absent for ever" hazard the unknown-reference refusal exists to catch —
-     * and refusing arity here says which instruction and what is wrong, for all of them at once,
-     * where an instruction taking its one select by {@code getFirst()} would fail without a name.
-     */
+    /// Require exactly one select on a one-input transform. Only `string-join` folds a
+    /// list; every other transform reads its first input, so a second one is an authoring
+    /// mistake that would otherwise run and silently drop data.
+    ///
+    /// And so is **none**. An instruction with nothing to read produces nothing forever —
+    /// the same "reads absent for ever" hazard the unknown-reference refusal exists to catch —
+    /// and refusing arity here says which instruction and what is wrong, for all of them at once,
+    /// where an instruction taking its one select by `getFirst()` would fail without a name.
     private static List<RefExpression> single(final String what, final List<RefExpression> select) {
         if (select.size() != 1) {
             throw new ConfigException("A " + what + " takes exactly one select, but has "
@@ -512,12 +496,10 @@ final class BodyCompiler {
         return select;
     }
 
-    /**
-     * A switch's branches as a table.
-     *
-     * <p>{@code putIfAbsent} keeps the authored order's answer: the scan this replaces took the
-     * first case whose value matched, so a value written twice still runs the first branch.
-     */
+    /// A switch's branches as a table.
+    ///
+    /// `putIfAbsent` keeps the authored order's answer: the scan this replaces took the
+    /// first case whose value matched, so a value written twice still runs the first branch.
     private Map<String, CompiledOp[]> cases(final OutputNode.Switch value) {
         final Map<String, CompiledOp[]> cases = new HashMap<>();
         for (final OutputNode.SwitchCase branch : value.cases()) {
@@ -526,7 +508,7 @@ final class BodyCompiler {
         return Map.copyOf(cases);
     }
 
-    /** A regex replace closes over its compiled pattern; a literal one over its text. */
+    /// A regex replace closes over its compiled pattern; a literal one over its text.
     private CompiledOp replace(final OutputNode.Replace value) {
         single("replace", value.select());
         if (!value.isRegex()) {
@@ -548,7 +530,7 @@ final class BodyCompiler {
                 new Replacer(pattern, value.replacement()));
     }
 
-    /** True if an expression is exactly "group 0 of this match, whichever one that is". */
+    /// True if an expression is exactly "group 0 of this match, whichever one that is".
     private static boolean isWholeParentContent(final RefExpression expression) {
         return expression.parts().size() == 1
                && expression.parts().getFirst() instanceof final RefPart.Capture capture
@@ -558,7 +540,7 @@ final class BodyCompiler {
                && capture.matchIndex() == null;
     }
 
-    /** True if an expression is one group of this match, wherever that group came from. */
+    /// True if an expression is one group of this match, wherever that group came from.
     private static boolean isLocalGroup(final RefExpression expression) {
         return expression.parts().size() == 1
                && expression.parts().getFirst() instanceof final RefPart.Capture capture
@@ -566,14 +548,12 @@ final class BodyCompiler {
                && capture.matchIndex() == null;
     }
 
-    /**
-     * Which parameters a call site leaves unsupplied, and their defaults encoded.
-     *
-     * <p>A parameter the caller supplies needs nothing here — the argument binds it. One it does
-     * not needs its declared default, made once rather than per call, and a declared parameter
-     * with no default is still named so that the call shadows it and cannot read the caller's
-     * variable of the same name.
-     */
+    /// Which parameters a call site leaves unsupplied, and their defaults encoded.
+    ///
+    /// A parameter the caller supplies needs nothing here — the argument binds it. One it does
+    /// not needs its declared default, made once rather than per call, and a declared parameter
+    /// with no default is still named so that the call shadows it and cannot read the caller's
+    /// variable of the same name.
     private CompiledOp.Param[] params(final CompiledOp.CallTemplate call,
                                       final CompiledTemplate target) {
         final List<CompiledOp.Param> declared = new ArrayList<>();

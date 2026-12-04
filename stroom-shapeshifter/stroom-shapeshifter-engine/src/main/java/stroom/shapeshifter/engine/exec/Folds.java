@@ -24,15 +24,13 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.List;
 
-/**
- * The folds — {@code sum}, {@code avg}, {@code min}, {@code max} — as functions over a
- * collection's members (design 35 §5; design/16 §8's rules kept).
- *
- * <p>The empty collection answers as XPath does, which is not the same answer twice:
- * {@code sum(())} is zero and {@code avg(())} is empty. Zero is a real total of nothing; a mean
- * of nothing is not a number, and returning zero for it would be a number that looks like an
- * answer. {@code size} is not here: it is an accessor, and applies to every collection.
- */
+/// The folds — `sum`, `avg`, `min`, `max` — as functions over a
+/// collection's members (design 35 §5; design/16 §8's rules kept).
+///
+/// The empty collection answers as XPath does, which is not the same answer twice:
+/// `sum(())` is zero and `avg(())` is empty. Zero is a real total of nothing; a mean
+/// of nothing is not a number, and returning zero for it would be a number that looks like an
+/// answer. `size` is not here: it is an accessor, and applies to every collection.
 final class Folds {
 
     private Folds() {
@@ -56,11 +54,9 @@ final class Folds {
         };
     }
 
-    /**
-     * The smallest or largest entry under design/17 §8's ordering. An entry whose cast fails
-     * does not participate — the same "this value did not participate" that reads false in a
-     * condition and sorts last in an ordering — and if none participates the answer is absent.
-     */
+    /// The smallest or largest entry under design/17 §8's ordering. An entry whose cast fails
+    /// does not participate — the same "this value did not participate" that reads false in a
+    /// condition and sorts last in an ordering — and if none participates the answer is absent.
     private static TypedValue extreme(final List<TypedValue> values,
                                       final Cast as,
                                       final boolean smallest) {

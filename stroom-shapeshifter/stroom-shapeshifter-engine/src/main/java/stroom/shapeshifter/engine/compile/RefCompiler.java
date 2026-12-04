@@ -24,24 +24,22 @@ import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/**
- * Deciding what an authored reference expression means, once.
- *
- * <p>The authored {@link RefExpression} is a list of parts to be interpreted; a
- * {@link CompiledRef} is what the interpretation concluded. Literal text becomes <b>a value made
- * once</b>, UTF-8-tagged (design 25), and the common one-part shapes are named so the body
- * interpreter dispatches on what an expression <i>is</i> rather than walking what it says.
- *
- * <p>A name becomes a slot here, and which <i>place</i> holds it — the variable registry or one
- * of the run's execution frames — is settled here too (design 30 phases 4 and 5), so nothing
- * resolves a name while a record runs.
- */
+/// Deciding what an authored reference expression means, once.
+///
+/// The authored [RefExpression] is a list of parts to be interpreted; a
+/// [CompiledRef] is what the interpretation concluded. Literal text becomes **a value made
+/// once**, UTF-8-tagged (design 25), and the common one-part shapes are named so the body
+/// interpreter dispatches on what an expression *is* rather than walking what it says.
+///
+/// A name becomes a slot here, and which *place* holds it — the variable registry or one
+/// of the run's execution frames — is settled here too (design 30 phases 4 and 5), so nothing
+/// resolves a name while a record runs.
 final class RefCompiler {
 
     private RefCompiler() {
     }
 
-    /** Decide an expression's strategy, interning every name it reads. */
+    /// Decide an expression's strategy, interning every name it reads.
     static CompiledRef compile(final RefExpression expression, final Interner names) {
         if (expression == null || expression.parts().isEmpty()) {
             return new CompiledRef.Empty();
@@ -91,13 +89,11 @@ final class RefCompiler {
         };
     }
 
-    /**
-     * Compile an authored index rule, or null when the reference carries none.
-     *
-     * <p>Its fourth form reads the index at run time, out of a variable or out of one of the
-     * engine's functions — {@code $heading[matchCount()]} is the common shape — so which of the
-     * two places holds it is decided here as well.
-     */
+    /// Compile an authored index rule, or null when the reference carries none.
+    ///
+    /// Its fourth form reads the index at run time, out of a variable or out of one of the
+    /// engine's functions — `$heading[matchCount()]` is the common shape — so which of the
+    /// two places holds it is decided here as well.
     static CompiledIndex index(final MatchIndex matchIndex, final Interner names) {
         if (matchIndex == null) {
             return null;

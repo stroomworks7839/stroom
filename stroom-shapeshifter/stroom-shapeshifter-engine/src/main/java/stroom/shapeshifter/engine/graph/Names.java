@@ -20,29 +20,27 @@ import stroom.shapeshifter.config.Declaration;
 
 import java.util.Map;
 
-/**
- * Every name a configuration uses, each with its slot (design 30 phases 5 and 7).
- *
- * <p>One namespace (design 35 §4): a key is a declared map, and a sequence a declared list,
- * so what used to be three slot spaces is one table with a type per name.
- *
- * <p><b>This is a table, not a table-builder.</b> Assigning slots is compilation, and it lives in
- * {@code compile.Interner}; what a run holds is the finished thing. That separation is why there
- * is no {@code freeze}: this used to be the interner as well, guarded by a flag that refused a
- * late intern, and a flag guarding a mutation is worth less than not having the mutation. A
- * compiled project outlives the runs that use it (D35) and each sizes its slot arrays from these
- * counts, so a name added afterwards would index past the end of every one of them — which is now
- * unrepresentable rather than refused.
- *
- * <p><b>Nothing consults the map at run time</b> (design 35 §8). The one site that used to — a
- * key-value capture reading a variable's name out of the data — puts into a declared map
- * instead, so every name a run touches was resolved to a slot when the configuration compiled,
- * and the slot array is sized once from here and never grows.
- *
- * @param all   every variable name, by the name an author writes
- * @param types what each declared name holds (design 35 §5), by name; a name declared in
- *              place — a parameter, a loop's {@code as} — is absent here and holds a scalar
- */
+/// Every name a configuration uses, each with its slot (design 30 phases 5 and 7).
+///
+/// One namespace (design 35 §4): a key is a declared map, and a sequence a declared list,
+/// so what used to be three slot spaces is one table with a type per name.
+///
+/// **This is a table, not a table-builder.** Assigning slots is compilation, and it lives in
+/// `compile.Interner`; what a run holds is the finished thing. That separation is why there
+/// is no `freeze`: this used to be the interner as well, guarded by a flag that refused a
+/// late intern, and a flag guarding a mutation is worth less than not having the mutation. A
+/// compiled project outlives the runs that use it (D35) and each sizes its slot arrays from these
+/// counts, so a name added afterwards would index past the end of every one of them — which is now
+/// unrepresentable rather than refused.
+///
+/// **Nothing consults the map at run time** (design 35 §8). The one site that used to — a
+/// key-value capture reading a variable's name out of the data — puts into a declared map
+/// instead, so every name a run touches was resolved to a slot when the configuration compiled,
+/// and the slot array is sized once from here and never grows.
+///
+/// @param all   every variable name, by the name an author writes
+/// @param types what each declared name holds (design 35 §5), by name; a name declared in
+///              place — a parameter, a loop's `as` — is absent here and holds a scalar
 public record Names(Map<String, VarName> all, Map<String, Declaration.Type> types) {
 
     public Names {
@@ -51,13 +49,13 @@ public record Names(Map<String, VarName> all, Map<String, Declaration.Type> type
     }
 
 
-    /** What a name was declared to hold: its declaration's type, or a scalar for a name declared in place. */
+    /// What a name was declared to hold: its declaration's type, or a scalar for a name declared in place.
     public Declaration.Type typeOf(final VarName name) {
         final Declaration.Type declared = types.get(name.name());
         return declared == null ? Declaration.Type.SCALAR : declared;
     }
 
-    /** How many slots a run needs, which is fixed: nothing arrives from the data (design 35 §8). */
+    /// How many slots a run needs, which is fixed: nothing arrives from the data (design 35 §8).
     public int size() {
         return all.size();
     }

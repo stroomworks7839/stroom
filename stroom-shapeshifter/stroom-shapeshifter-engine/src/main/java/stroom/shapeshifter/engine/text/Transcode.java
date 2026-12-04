@@ -28,30 +28,28 @@ import java.nio.charset.MalformedInputException;
 import java.nio.charset.StandardCharsets;
 import java.nio.charset.UnmappableCharacterException;
 
-/**
- * The whole-source `transcode` stage (design 19 phase 6; regex 01 §6.6): input in an
- * encoding the matcher cannot compile for — UTF-16, the CJK multi-byte family — becomes
- * UTF-8 bytes before the window machinery sees it, and everything downstream runs exactly
- * as it does for a UTF-8 feed. The target is always UTF-8 <em>bytes</em>, never {@code char}s:
- * the engine stays byte-level and surrogate handling stays in here.
- *
- * <p>Spans downstream are offsets into the transcoded bytes. That is §4.0's dividing line,
- * accepted with eyes open: for these encodings offset preservation was never on the table,
- * and the checkpointed source-offset map §6.6 describes belongs to the scoped `transcode`
- * combinator, which stays with the composition layer's vocabulary (E14) rather than this
- * whole-source stage.
- *
- * <p>Malformed input is governed as §6.6 rules — there is no default that silently corrupts:
- * by default a malformed sequence is an error naming the charset ({@code report}), and the
- * source's {@code ignore_errors} flag selects {@code replace} (U+FFFD), the engine's existing
- * meaning for that flag applied here.
- */
+/// The whole-source `transcode` stage (design 19 phase 6; regex 01 §6.6): input in an
+/// encoding the matcher cannot compile for — UTF-16, the CJK multi-byte family — becomes
+/// UTF-8 bytes before the window machinery sees it, and everything downstream runs exactly
+/// as it does for a UTF-8 feed. The target is always UTF-8 *bytes*, never `char`s:
+/// the engine stays byte-level and surrogate handling stays in here.
+///
+/// Spans downstream are offsets into the transcoded bytes. That is §4.0's dividing line,
+/// accepted with eyes open: for these encodings offset preservation was never on the table,
+/// and the checkpointed source-offset map §6.6 describes belongs to the scoped `transcode`
+/// combinator, which stays with the composition layer's vocabulary (E14) rather than this
+/// whole-source stage.
+///
+/// Malformed input is governed as §6.6 rules — there is no default that silently corrupts:
+/// by default a malformed sequence is an error naming the charset (`report`), and the
+/// source's `ignore_errors` flag selects `replace` (U+FFFD), the engine's existing
+/// meaning for that flag applied here.
 public final class Transcode {
 
     private Transcode() {
     }
 
-    /** Wraps {@code in}, decoding {@code from} and emitting UTF-8 bytes. */
+    /// Wraps `in`, decoding `from` and emitting UTF-8 bytes.
     public static InputStream wrap(final InputStream in,
                                    final Charset from,
                                    final boolean replaceMalformed) {
@@ -65,18 +63,16 @@ public final class Transcode {
         return new TranscodingInputStream(new InputStreamReader(in, decoder), from);
     }
 
-    /**
-     * The reader-fed entry, for tests. The {@code Reader} contract does not promise that a
-     * surrogate pair arrives within one {@code read} — {@code InputStreamReader} happens to
-     * guarantee it through {@code StreamDecoder}'s leftover-char handling, which is why the
-     * hold-back below cannot be exercised through {@link #wrap} and is pinned through here
-     * instead, against a reader that splits pairs on purpose.
-     */
+    /// The reader-fed entry, for tests. The `Reader` contract does not promise that a
+    /// surrogate pair arrives within one `read` — `InputStreamReader` happens to
+    /// guarantee it through `StreamDecoder`'s leftover-char handling, which is why the
+    /// hold-back below cannot be exercised through [#wrap] and is pinned through here
+    /// instead, against a reader that splits pairs on purpose.
     static InputStream wrap(final Reader reader, final Charset from) {
         return new TranscodingInputStream(reader, from);
     }
 
-    /** Chunked reader-to-UTF-8 bridge, holding back a trailing high surrogate per chunk. */
+    /// Chunked reader-to-UTF-8 bridge, holding back a trailing high surrogate per chunk.
     private static final class TranscodingInputStream extends InputStream {
 
         private static final int CHUNK = 8192;
@@ -85,7 +81,7 @@ public final class Transcode {
         private final Charset from;
         private final char[] chars = new char[CHUNK + 1];
 
-        /** A high surrogate the last chunk ended on, completed by the next chunk's first char. */
+        /// A high surrogate the last chunk ended on, completed by the next chunk's first char.
         private char pending;
         private boolean hasPending;
 

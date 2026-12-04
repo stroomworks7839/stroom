@@ -22,10 +22,8 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * {@code link}: as {@code stroom.pipeline.xsltfunctions.Link}: a Stroom link, {@code [text](url){type}},
- * from a url alone, a text and a url, or those and a type.
- */
+/// `link`: as `stroom.pipeline.xsltfunctions.Link`: a Stroom link, `[text](url){type}`,
+/// from a url alone, a text and a url, or those and a type.
 public final class LinkFunction extends StroomFunction {
 
     public LinkFunction() {

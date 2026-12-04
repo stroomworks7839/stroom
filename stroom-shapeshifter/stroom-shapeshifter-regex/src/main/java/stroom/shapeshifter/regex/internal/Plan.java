@@ -16,15 +16,13 @@
 
 package stroom.shapeshifter.regex.internal;
 
-/**
- * A compiled tier 0 scan plan: straight-line byte operations with just enough control flow for
- * alternation and repetition, and no automaton.
- * <p>
- * Held as flat parallel arrays rather than an array of op objects. Benchmarking showed that
- * shape 5–10% faster than a sealed-record model dispatched by pattern-matching switch, and
- * class membership as a 256-entry byte table 22% faster than a 256-bit set — see
- * {@code design/03-baseline-results.md}.
- */
+/// A compiled tier 0 scan plan: straight-line byte operations with just enough control flow for
+/// alternation and repetition, and no automaton.
+///
+/// Held as flat parallel arrays rather than an array of op objects. Benchmarking showed that
+/// shape 5–10% faster than a sealed-record model dispatched by pattern-matching switch, and
+/// class membership as a 256-entry byte table 22% faster than a 256-bit set — see
+/// `design/03-baseline-results.md`.
 public final class Plan {
 
     // Opcodes. Byte-consuming ops fail the match if the input does not match.
@@ -42,10 +40,10 @@ public final class Plan {
     public static final int MATCH_CHAR = 11;      // a = char class index — consumes a whole character
     public static final int SCAN_WHILE_CHAR = 12; // a = char class index, b = min, c = max (characters)
 
-    /** Target index within a branch table holding the destination when no byte matches. */
+    /// Target index within a branch table holding the destination when no byte matches.
     public static final int BRANCH_DEFAULT = 256;
 
-    /** A branch target meaning "no continuation is possible" — the match fails. */
+    /// A branch target meaning "no continuation is possible" — the match fails.
     public static final int NO_TARGET = -1;
 
     final int[] op;
@@ -60,16 +58,14 @@ public final class Plan {
     final int groupCount;
     final boolean multiline;
 
-    /**
-     * Bytes any match can begin with, as a 256-entry table, or null when the pattern can match
-     * empty. Used to skip hopeless start offsets during an unanchored search.
-     */
+    /// Bytes any match can begin with, as a 256-entry table, or null when the pattern can match
+    /// empty. Used to skip hopeless start offsets during an unanchored search.
     final byte[] firstBytes;
 
-    /** The fewest bytes any match spans; no attempt can succeed with fewer remaining. */
+    /// The fewest bytes any match spans; no attempt can succeed with fewer remaining.
     final int minLength;
 
-    /** The pattern's encoding, as byte facts, for the runtime questions (design 19 phase 3). */
+    /// The pattern's encoding, as byte facts, for the runtime questions (design 19 phase 3).
     final ByteForm form;
 
     Plan(final int[] op,
@@ -106,15 +102,13 @@ public final class Plan {
         return groupCount;
     }
 
-    /** The fewest bytes any match spans; no attempt can succeed with fewer remaining. */
+    /// The fewest bytes any match spans; no attempt can succeed with fewer remaining.
     public int minLength() {
         return minLength;
     }
 
-    /**
-     * Bytes any match can begin with, as a 256-entry table, or null if the pattern can match
-     * empty and so could begin anywhere.
-     */
+    /// Bytes any match can begin with, as a 256-entry table, or null if the pattern can match
+    /// empty and so could begin anywhere.
     public byte[] firstBytes() {
         return firstBytes;
     }
@@ -127,11 +121,9 @@ public final class Plan {
         return op.length;
     }
 
-    /**
-     * The assertion this plan opens with, or null. A pattern anchored at the start of the input
-     * or of a line can only match at those positions, so an unanchored search need not attempt
-     * every offset — which for a typical {@code ^}-anchored pattern is nearly all of them.
-     */
+    /// The assertion this plan opens with, or null. A pattern anchored at the start of the input
+    /// or of a line can only match at those positions, so an unanchored search need not attempt
+    /// every offset — which for a typical `^`-anchored pattern is nearly all of them.
     public Hir.Kind leadingAnchor() {
         if (op.length == 0 || op[0] != ASSERT) {
             return null;
@@ -146,7 +138,7 @@ public final class Plan {
         return multiline;
     }
 
-    /** A human-readable listing, for {@code BytePattern.explain()} and for asserting in tests. */
+    /// A human-readable listing, for `BytePattern.explain()` and for asserting in tests.
     public String explain() {
         final StringBuilder sb = new StringBuilder();
         for (int pc = 0; pc < op.length; pc++) {

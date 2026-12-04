@@ -24,12 +24,10 @@ import stroom.shapeshifter.config.Template.RegexFlags;
 import java.util.List;
 import java.util.function.BiFunction;
 
-/**
- * The match family of the wire format: match expressions and regex flags, read and written
- * together, because the round trip is the property that matters and it is kept most easily
- * where both halves can be seen at once. The pattern tree and the match sequence are
- * {@link PatternJson}.
- */
+/// The match family of the wire format: match expressions and regex flags, read and written
+/// together, because the round trip is the property that matters and it is kept most easily
+/// where both halves can be seen at once. The pattern tree and the match sequence are
+/// [PatternJson].
 final class MatchJson {
 
     private MatchJson() {

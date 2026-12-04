@@ -24,10 +24,8 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * {@code current-user}: as {@code stroom.pipeline.xsltfunctions.CurrentUser}: the processing
- * user's identity for audit by default, or by type: {@code display}, {@code subject}, {@code full}.
- */
+/// `current-user`: as `stroom.pipeline.xsltfunctions.CurrentUser`: the processing
+/// user's identity for audit by default, or by type: `display`, `subject`, `full`.
 public final class CurrentUserFunction extends StroomFunction {
 
     public CurrentUserFunction() {

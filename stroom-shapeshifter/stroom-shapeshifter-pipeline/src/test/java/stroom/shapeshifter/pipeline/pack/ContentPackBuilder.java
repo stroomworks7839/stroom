@@ -37,25 +37,23 @@ import java.util.UUID;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
-/**
- * A Stroom content pack of Shapeshifter projects, built from the engine's fixtures (design 44
- * §5r). Import it and every project is there to open, run and take apart — which is what the
- * fixtures are for, and what they were not reachable for from the editor.
- *
- * <p>Each project's own sample input is carried in the document (§5q), so an imported project
- * runs without the importer finding data for it. A fixture whose input is binary cannot: the
- * field is text, and pretending otherwise would ship a corrupted sample. Those arrive with the
- * project and no sample, and say so in their description.
- *
- * <p>The layout is what {@code ImportExportSerializerImplV2} writes, because import reads what
- * export writes: per document a {@code .node} of properties, a {@code .meta} of the document's
- * own JSON, and the {@code .json} extension asset that is the project. A folder is a
- * {@code .node} beside the directory it names. Names are cleaned by the same rule the export
- * uses — anything but a letter or digit becomes an underscore.
- *
- * <p>Identifiers are derived from the fixture's name rather than drawn fresh, so importing a
- * second time updates the projects instead of duplicating them.
- */
+/// A Stroom content pack of Shapeshifter projects, built from the engine's fixtures (design 44
+/// §5r). Import it and every project is there to open, run and take apart — which is what the
+/// fixtures are for, and what they were not reachable for from the editor.
+///
+/// Each project's own sample input is carried in the document (§5q), so an imported project
+/// runs without the importer finding data for it. A fixture whose input is binary cannot: the
+/// field is text, and pretending otherwise would ship a corrupted sample. Those arrive with the
+/// project and no sample, and say so in their description.
+///
+/// The layout is what `ImportExportSerializerImplV2` writes, because import reads what
+/// export writes: per document a `.node` of properties, a `.meta` of the document's
+/// own JSON, and the `.json` extension asset that is the project. A folder is a
+/// `.node` beside the directory it names. Names are cleaned by the same rule the export
+/// uses — anything but a letter or digit becomes an underscore.
+///
+/// Identifiers are derived from the fixture's name rather than drawn fresh, so importing a
+/// second time updates the projects instead of duplicating them.
 public final class ContentPackBuilder {
 
     private static final Path FIXTURES = Paths.get(
@@ -92,7 +90,7 @@ public final class ContentPackBuilder {
         notes.forEach(System.out::println);
     }
 
-    /** {@code fixtures/projects/<name>/project.json}, with {@code input.txt} or {@code input.xml}. */
+    /// `fixtures/projects/<name>/project.json`, with `input.txt` or `input.xml`.
     private int projects(final String root) throws IOException {
         final String dirOf = folder(root, ROOT, "projects");
         int count = 0;
@@ -109,7 +107,7 @@ public final class ContentPackBuilder {
         return count;
     }
 
-    /** {@code fixtures/native/<name>/project.json}, whose input is the legacy fixture of the same name. */
+    /// `fixtures/native/<name>/project.json`, whose input is the legacy fixture of the same name.
     private int natives(final String root) throws IOException {
         final String dirOf = folder(root, ROOT, "native");
         int count = 0;
@@ -126,7 +124,7 @@ public final class ContentPackBuilder {
         return count;
     }
 
-    /** {@code fixtures/legacy/<name>.ds3.xml}, migrated, with the same fixture's input. */
+    /// `fixtures/legacy/<name>.ds3.xml`, migrated, with the same fixture's input.
     private int legacy(final String root) throws IOException {
         final String dirOf = folder(root, ROOT, "ds3");
         int count = 0;
@@ -152,7 +150,7 @@ public final class ContentPackBuilder {
         return count;
     }
 
-    /** The first of these that exists and is text; a binary input is no sample at all. */
+    /// The first of these that exists and is text; a binary input is no sample at all.
     private String sampleOf(final Path... candidates) throws IOException {
         for (final Path candidate : candidates) {
             if (!Files.exists(candidate)) {
@@ -173,7 +171,7 @@ public final class ContentPackBuilder {
         return null;
     }
 
-    /** Text enough to paste: no NUL, and decodable as UTF-8 without loss. */
+    /// Text enough to paste: no NUL, and decodable as UTF-8 without loss.
     private static boolean isText(final byte[] bytes) {
         for (final byte b : bytes) {
             if (b == 0) {
@@ -217,16 +215,14 @@ public final class ContentPackBuilder {
         return 1;
     }
 
-    /**
-     * A folder: its node file, and the directory its children go in. The directory is named for
-     * the <b>file prefix</b>, not for the folder — {@code ImportExportSerializerImplV2} resolves a
-     * folder's directory with {@code createFilePrefix} and, reading, maps a directory back to its
-     * folder by stripping {@code .node} from the node file's name. A directory named for the
-     * folder is the version 1 convention and the import refuses it: <i>"Node file for folder
-     * 'Shapeshifter demos' was not found"</i>.
-     *
-     * @return the directory every child of this folder is written into, with its separator
-     */
+    /// A folder: its node file, and the directory its children go in. The directory is named for
+    /// the **file prefix**, not for the folder — `ImportExportSerializerImplV2` resolves a
+    /// folder's directory with `createFilePrefix` and, reading, maps a directory back to its
+    /// folder by stripping `.node` from the node file's name. A directory named for the
+    /// folder is the version 1 convention and the import refuses it: *"Node file for folder
+    /// 'Shapeshifter demos' was not found"*.
+    ///
+    /// @return the directory every child of this folder is written into, with its separator
     private String folder(final String dir, final String path, final String name) throws IOException {
         final String uuid = idOf(FOLDER + ":" + path + "/" + name);
         final String prefix = filePrefix(name, FOLDER, uuid);
@@ -234,7 +230,7 @@ public final class ContentPackBuilder {
         return dir + prefix + "/";
     }
 
-    /** {@code ImportExportFileNameUtil.createFilePrefix}: a safe name, the type, the uuid. */
+    /// `ImportExportFileNameUtil.createFilePrefix`: a safe name, the type, the uuid.
     private static String filePrefix(final String name, final String type, final String uuid) {
         return name.replaceAll("[^A-Za-z0-9]", "_") + "." + type + "." + uuid;
     }
@@ -260,7 +256,7 @@ public final class ContentPackBuilder {
                 .reduce("", (a, b) -> a + b + "\n");
     }
 
-    /** The same fixture always gets the same id, so a second import updates rather than duplicates. */
+    /// The same fixture always gets the same id, so a second import updates rather than duplicates.
     private static String idOf(final String key) {
         return UUID.nameUUIDFromBytes(("shapeshifter-content-pack:" + key)
                 .getBytes(StandardCharsets.UTF_8)).toString();

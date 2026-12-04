@@ -23,17 +23,15 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The benchmark measures every case the corpus has.
- *
- * <p>JMH's {@code @Param} needs a compile-time constant, so {@link CaseCatalogueBenchmark}
- * cannot read {@link CaseCorpus#names()} at the point it declares its cases — the two lists
- * are written twice and can drift apart in silence. They did: {@code arithmetic},
- * {@code value_types}, {@code comparison} and {@code dates} were added to the corpus, proved
- * byte-identical against Saxon at amplified scale, and then measured by nothing at all,
- * because the benchmark's own list had never heard of them. A case that is correct but
- * unmeasured is exactly the case a performance claim will later be made about.
- */
+/// The benchmark measures every case the corpus has.
+///
+/// JMH's `@Param` needs a compile-time constant, so [CaseCatalogueBenchmark]
+/// cannot read [CaseCorpus#names()] at the point it declares its cases — the two lists
+/// are written twice and can drift apart in silence. They did: `arithmetic`,
+/// `value_types`, `comparison` and `dates` were added to the corpus, proved
+/// byte-identical against Saxon at amplified scale, and then measured by nothing at all,
+/// because the benchmark's own list had never heard of them. A case that is correct but
+/// unmeasured is exactly the case a performance claim will later be made about.
 class CaseCatalogueBenchmarkParamsTest {
 
     @Test

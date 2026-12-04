@@ -26,22 +26,20 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The function library, tested directly.
- *
- * <p>The corpus barely touches it — its ten {@code replace} instructions are all literal, so
- * regex replacement with group expansion has <b>no</b> fixture coverage at all, and neither does
- * {@code substring} past the ASCII range. Those are exactly the places a port goes quietly wrong,
- * so they are tested here rather than left to a fixture that might arrive one day.
- */
+/// The function library, tested directly.
+///
+/// The corpus barely touches it — its ten `replace` instructions are all literal, so
+/// regex replacement with group expansion has **no** fixture coverage at all, and neither does
+/// `substring` past the ASCII range. Those are exactly the places a port goes quietly wrong,
+/// so they are tested here rather than left to a fixture that might arrive one day.
 class TransformsTest {
 
-    /** Wrap plain text as the typed inputs the library now takes (design/17 §3.2). */
+    /// Wrap plain text as the typed inputs the library now takes (design/17 §3.2).
     private static List<TypedValue> vals(final String... values) {
         return List.of(values).stream().map(v -> TypedValue.of(v)).toList();
     }
 
-    /** A result's text, for asserting — null stays null. */
+    /// A result's text, for asserting — null stays null.
     private static String text(final TypedValue value) {
         return value == null ? null : value.asString();
     }

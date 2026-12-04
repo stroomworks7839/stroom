@@ -28,11 +28,9 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 22 phase 3: the two images of one document, each pinned as a file. The indented image
- * is what an indenting writer shows and leaves mixed content alone; the faithful image is the
- * document's own whitespace with nothing added, for the document whose whitespace matters.
- */
+/// Design 22 phase 3: the two images of one document, each pinned as a file. The indented image
+/// is what an indenting writer shows and leaves mixed content alone; the faithful image is the
+/// document's own whitespace with nothing added, for the document whose whitespace matters.
 class EventImageTest {
 
     private static String image(final boolean preserveWhitespace) throws Exception {

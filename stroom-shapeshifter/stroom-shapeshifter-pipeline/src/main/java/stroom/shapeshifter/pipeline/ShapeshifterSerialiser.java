@@ -29,11 +29,9 @@ import jakarta.inject.Inject;
 
 import java.io.IOException;
 
-/**
- * The project JSON travels as its own asset beside the document's metadata, the way a
- * TextConverter's XML does, so an export is a readable {@code .json} file and an import round-trips
- * the bytes untouched.
- */
+/// The project JSON travels as its own asset beside the document's metadata, the way a
+/// TextConverter's XML does, so an export is a readable `.json` file and an import round-trips
+/// the bytes untouched.
 public class ShapeshifterSerialiser implements DocumentSerialiser2<ShapeshifterDoc> {
 
     private static final String JSON = "json";

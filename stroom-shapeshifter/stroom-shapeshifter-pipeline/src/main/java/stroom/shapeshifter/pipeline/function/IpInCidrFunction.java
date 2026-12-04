@@ -27,7 +27,7 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.util.regex.Matcher;
 
-/** {@code ip-in-cidr}: as {@code stroom.pipeline.xsltfunctions.IPInCidr}. */
+/// `ip-in-cidr`: as `stroom.pipeline.xsltfunctions.IPInCidr`.
 public final class IpInCidrFunction extends StroomFunction {
 
     public IpInCidrFunction() {

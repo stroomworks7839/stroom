@@ -31,11 +31,9 @@ import javax.xml.transform.stream.StreamSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Phase 0's wiring spike (design/13): Saxon, the XSLT compiled to {@link Templates} once,
- * ten records through, bytes out — and the exit criterion, output equal to the audited
- * golden.
- */
+/// Phase 0's wiring spike (design/13): Saxon, the XSLT compiled to [Templates] once,
+/// ten records through, bytes out — and the exit criterion, output equal to the audited
+/// golden.
 class XsltBaselineTest {
 
     static Templates compile() throws Exception {

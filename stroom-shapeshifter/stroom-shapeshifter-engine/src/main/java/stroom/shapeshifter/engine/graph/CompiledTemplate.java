@@ -20,39 +20,37 @@ import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/**
- * A template, its compiled match, and its compiled body, together, with what the match loop
- * would otherwise ask the authored {@link Template} for decided here (design 29 §3.1, D51), so
- * that the match loop reads a field rather than walking to the model. Build one with
- * {@link #of}, which derives those components; the canonical constructor takes them already
- * derived and does not check them against the template.
- *
- * <p>Inlined rather than looked up because the match loop touches this once per candidate per
- * position, which is the hottest thing the engine does — and what a match runs next is its
- * body, already compiled.
- *
- * @param template     the authored template, carried for its name, its identifier, its
- *                     messages and its guard expression; the facts below are decided once here
- *                     rather than read from it per candidate (design 29 §3.1)
- * @param match        its compiled match expression
- * @param body         its compiled body
- * @param encoding     the template's declared encoding override, parsed and validated (E3), or
- *                     null to inherit the run's — which a byte-order mark may still have
- *                     replaced
- * @param captures     its bindings, compiled: where each reads and the cast it declares (D50)
- * @param maxMatch     how many matches count before the template stops being tried, or
- *                     {@link Template.MatchLimits#UNLIMITED}; read per candidate per pass
- * @param consume      whether this is an eater, whose matches advance without counting (D36)
- * @param contentGroup the group a match hands its body: the field for a delimiter template,
- *                     which is group 1, and the whole match for every other
- * @param onlyMatch    the match indices whose bodies run, or null for all of them
- * @param guard        the compiled guard to evaluate on the way into a level, or null
- * @param clearNames   the captures' lists a first match restarts: every list-declared binding but a
- *                     key-value one, which names its own. The compiler's array, never written;
- *                     handed out rather than copied because the run iterates it per record
- * @param captureNames every binding's name, which a recursive apply shadows. The compiler's
- *                     array, on the same terms
- */
+/// A template, its compiled match, and its compiled body, together, with what the match loop
+/// would otherwise ask the authored [Template] for decided here (design 29 §3.1, D51), so
+/// that the match loop reads a field rather than walking to the model. Build one with
+/// [#of], which derives those components; the canonical constructor takes them already
+/// derived and does not check them against the template.
+///
+/// Inlined rather than looked up because the match loop touches this once per candidate per
+/// position, which is the hottest thing the engine does — and what a match runs next is its
+/// body, already compiled.
+///
+/// @param template     the authored template, carried for its name, its identifier, its
+///                     messages and its guard expression; the facts below are decided once here
+///                     rather than read from it per candidate (design 29 §3.1)
+/// @param match        its compiled match expression
+/// @param body         its compiled body
+/// @param encoding     the template's declared encoding override, parsed and validated (E3), or
+///                     null to inherit the run's — which a byte-order mark may still have
+///                     replaced
+/// @param captures     its bindings, compiled: where each reads and the cast it declares (D50)
+/// @param maxMatch     how many matches count before the template stops being tried, or
+///                     [Template.MatchLimits#UNLIMITED]; read per candidate per pass
+/// @param consume      whether this is an eater, whose matches advance without counting (D36)
+/// @param contentGroup the group a match hands its body: the field for a delimiter template,
+///                     which is group 1, and the whole match for every other
+/// @param onlyMatch    the match indices whose bodies run, or null for all of them
+/// @param guard        the compiled guard to evaluate on the way into a level, or null
+/// @param clearNames   the captures' lists a first match restarts: every list-declared binding but a
+///                     key-value one, which names its own. The compiler's array, never written;
+///                     handed out rather than copied because the run iterates it per record
+/// @param captureNames every binding's name, which a recursive apply shadows. The compiler's
+///                     array, on the same terms
 public record CompiledTemplate(Template template,
                                CompiledMatch match,
                                CompiledOp[] body,

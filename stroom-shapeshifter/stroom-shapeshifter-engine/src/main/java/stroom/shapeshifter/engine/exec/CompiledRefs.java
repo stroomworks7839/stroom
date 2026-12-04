@@ -26,39 +26,33 @@ import java.io.ByteArrayOutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
-/**
- * Resolving compiled references — {@link Refs} with the interpretation already done.
- *
- * <p>Two ways in: {@link #write} streams parts through the seam, {@link #resolve} builds the
- * value; and <b>empty is absent</b>, as it is for {@link Refs}. The difference is what no longer happens per
- * call: literal text is a value made at compile time, written as its own array by a UTF-8
- * sink (design 25), and the shape of the expression is a dispatch, not a walk.
- *
- * <p>Two resolvers stay, and after design 30 phase 5 the second one is the design's last loose
- * end rather than a deferred optimisation. Bodies and capture bindings resolve compiled
- * references here, by <b>slot</b>; {@code Conditions} still resolves the authored expression
- * through {@code Refs}, by <b>name</b>. That was deferred on a measurement — design 10 §2's open
- * performance row, at 0.4% to 0.7% (design 27 §2.7, E39) — and the measurement still holds. What
- * changed is that it is now the only run-time name lookup left whose key the compiler knew:
- * 19,440 per operation on {@code apache_httpd}, 8,792 on {@code log_sessions}. Design 30 §6
- * phase 6 is the proposal, and its argument is the count rather than the clock.
- */
+/// Resolving compiled references — [Refs] with the interpretation already done.
+///
+/// Two ways in: [#write] streams parts through the seam, [#resolve] builds the
+/// value; and **empty is absent**, as it is for [Refs]. The difference is what no longer happens per
+/// call: literal text is a value made at compile time, written as its own array by a UTF-8
+/// sink (design 25), and the shape of the expression is a dispatch, not a walk.
+///
+/// Two resolvers stay, and after design 30 phase 5 the second one is the design's last loose
+/// end rather than a deferred optimisation. Bodies and capture bindings resolve compiled
+/// references here, by **slot**; `Conditions` still resolves the authored expression
+/// through `Refs`, by **name**. That was deferred on a measurement — design 10 §2's open
+/// performance row, at 0.4% to 0.7% (design 27 §2.7, E39) — and the measurement still holds. What
+/// changed is that it is now the only run-time name lookup left whose key the compiler knew:
+/// 19,440 per operation on `apache_httpd`, 8,792 on `log_sessions`. Design 30 §6
+/// phase 6 is the proposal, and its argument is the count rather than the clock.
 final class CompiledRefs {
 
-    /**
-     * "The last value there is", which a list answers from its own contents and a scalar
-     * answers by having only one. Outside any list's index range by construction.
-     */
+    /// "The last value there is", which a list answers from its own contents and a scalar
+    /// answers by having only one. Outside any list's index range by construction.
     private static final int LAST = Integer.MIN_VALUE;
 
     private CompiledRefs() {
     }
 
-    /**
-     * Write a reference to the sink.
-     *
-     * @return true if anything was written
-     */
+    /// Write a reference to the sink.
+    ///
+    /// @return true if anything was written
     static boolean write(final CompiledRef ref,
                          final MatchResult match,
                          final int matchCount,
@@ -107,7 +101,7 @@ final class CompiledRefs {
         }
     }
 
-    /** The arms no row is hot on: nothing, a counter, an accessor. */
+    /// The arms no row is hot on: nothing, a counter, an accessor.
     private static boolean writeRare(final CompiledRef ref,
                                      final MatchResult match,
                                      final int matchCount,
@@ -175,7 +169,7 @@ final class CompiledRefs {
         return any ? TypedValue.utf8(buffer.toByteArray()) : null;
     }
 
-    /** The arms no row is hot on: nothing, a counter, an accessor. */
+    /// The arms no row is hot on: nothing, a counter, an accessor.
     private static TypedValue resolveRare(final CompiledRef ref,
                                           final MatchResult match,
                                           final int matchCount,
@@ -192,7 +186,7 @@ final class CompiledRefs {
         return absent(value) ? null : value;
     }
 
-    /** The value of a reference as UTF-8 bytes, or null if it resolves to nothing. */
+    /// The value of a reference as UTF-8 bytes, or null if it resolves to nothing.
     static byte[] resolve(final CompiledRef ref,
                           final MatchResult match,
                           final int matchCount,
@@ -201,7 +195,7 @@ final class CompiledRefs {
         return value == null ? null : value.asUtf8();
     }
 
-    /** The value of a reference as text, or null. */
+    /// The value of a reference as text, or null.
     static String resolveText(final CompiledRef ref,
                               final MatchResult match,
                               final int matchCount,
@@ -210,22 +204,18 @@ final class CompiledRefs {
         return bytes == null ? null : new String(bytes, StandardCharsets.UTF_8);
     }
 
-    /**
-     * "Empty is absent" — for a scalar. An empty collection is a value: a list with nothing
-     * in it is what an append adds to, and what {@code size} counts as zero.
-     */
+    /// "Empty is absent" — for a scalar. An empty collection is a value: a list with nothing
+    /// in it is what an append adds to, and what `size` counts as zero.
     private static boolean absent(final TypedValue value) {
         return value == null || (!(value instanceof TypedValue.Collection) && value.isEmpty());
     }
 
-    /**
-     * One value out of a list, under an index rule already resolved to a 1-based position.
-     *
-     * <p>"The last" is the last element (design 35 §8): a failed capture appended absence to
-     * keep positions aligned, and a read that walked back past it would be returning a value
-     * from a position the data did not fill. No rule at all means the list itself: a reference
-     * denotes a collection (design 35 §5), and {@code last(l)} is the read that used to be bare.
-     */
+    /// One value out of a list, under an index rule already resolved to a 1-based position.
+    ///
+    /// "The last" is the last element (design 35 §8): a failed capture appended absence to
+    /// keep positions aligned, and a read that walked back past it would be returning a value
+    /// from a position the data did not fill. No rule at all means the list itself: a reference
+    /// denotes a collection (design 35 §5), and `last(l)` is the read that used to be bare.
     private static TypedValue indexed(final TypedValue.List list, final Integer index) {
         if (index == null) {
             return list;
@@ -236,16 +226,14 @@ final class CompiledRefs {
         return list.get(index - 1);
     }
 
-    /**
-     * A scalar under the same rule: one value, which a reference reads when it asks for the
-     * latest, the last, this match's or the first, and reads nothing when it names another
-     * position — what indexing past a single-valued store did before design 35 phase 3.
-     */
+    /// A scalar under the same rule: one value, which a reference reads when it asks for the
+    /// latest, the last, this match's or the first, and reads nothing when it names another
+    /// position — what indexing past a single-valued store did before design 35 phase 3.
     private static TypedValue scalar(final TypedValue value, final Integer index, final int matchCount) {
         return index == null || index == LAST || index == matchCount || index == 1 ? value : null;
     }
 
-    /** The three index forms that need no variable. */
+    /// The three index forms that need no variable.
     private static Integer rule(final int index,
                                 final boolean isOffset,
                                 final boolean isLast,
@@ -256,17 +244,15 @@ final class CompiledRefs {
         return isOffset ? matchCount + index : index;
     }
 
-    /** The value a name holds for a read with no index: a list's last element, a scalar itself. */
+    /// The value a name holds for a read with no index: a list's last element, a scalar itself.
     private static TypedValue latest(final TypedValue value) {
         return value instanceof final TypedValue.List list ? list.last() : value;
     }
 
-    /**
-     * The whole number a value holds, for the index rule that reads one at run time.
-     *
-     * <p>Absent or non-numeric reads as <b>the first match</b>: the conservative answer, since
-     * match indexes count from one.
-     */
+    /// The whole number a value holds, for the index rule that reads one at run time.
+    ///
+    /// Absent or non-numeric reads as **the first match**: the conservative answer, since
+    /// match indexes count from one.
     private static int number(final TypedValue value) {
         if (value != null) {
             final Double count = value.asNumber();
@@ -277,12 +263,10 @@ final class CompiledRefs {
         return 1;
     }
 
-    /**
-     * A variable's value by slot, group and index rule, or null.
-     *
-     * <p>No name is resolved here and no map is consulted: the slot was decided when the
-     * reference compiled (design 30 phase 5).
-     */
+    /// A variable's value by slot, group and index rule, or null.
+    ///
+    /// No name is resolved here and no map is consulted: the slot was decided when the
+    /// reference compiled (design 30 phase 5).
     private static TypedValue lookup(final CompiledRef.RemoteVar remote,
                                      final int matchCount,
                                      final VarRegistry vars) {
@@ -295,7 +279,7 @@ final class CompiledRefs {
                 : lookupIndexed(remote, value, matchCount, vars);
     }
 
-    /** The rest of a variable read: an index rule, a collection, or an unset slot. */
+    /// The rest of a variable read: an index rule, a collection, or an unset slot.
     private static TypedValue lookupIndexed(final CompiledRef.RemoteVar remote,
                                             final TypedValue value,
                                             final int matchCount,
@@ -316,10 +300,8 @@ final class CompiledRefs {
                 : scalar(value, index, matchCount);
     }
 
-    /**
-     * A function over a collection (design 35 §5), typed one level deep: the collection is
-     * whatever the reference reached, and a kind that does not apply to it answers absent.
-     */
+    /// A function over a collection (design 35 §5), typed one level deep: the collection is
+    /// whatever the reference reached, and a kind that does not apply to it answers absent.
     private static TypedValue accessor(final CompiledRef.Accessor accessor,
                                        final MatchResult match,
                                        final int matchCount,
@@ -446,10 +428,8 @@ final class CompiledRefs {
         return whole;
     }
 
-    /**
-     * A declared collection nothing has filled, read as the empty one of its type: {@code size}
-     * of it is zero and {@code sum} of it is zero, as XPath answers over {@code ()}.
-     */
+    /// A declared collection nothing has filled, read as the empty one of its type: `size`
+    /// of it is zero and `sum` of it is zero, as XPath answers over `()`.
     private static TypedValue.Collection emptyDeclared(final CompiledRef of, final VarRegistry vars) {
         if (of instanceof final CompiledRef.RemoteVar remote && remote.matchIndex() == null
                 && vars.get(remote.varId()) == null) {
@@ -463,7 +443,7 @@ final class CompiledRefs {
         return null;
     }
 
-    /** What a fold runs over: a list's populated entries, a set's members, a map's values. */
+    /// What a fold runs over: a list's populated entries, a set's members, a map's values.
     private static java.util.List<TypedValue> members(final TypedValue.Collection collection) {
         final TypedValue.List source = switch (collection) {
             case final TypedValue.List list -> list;
@@ -480,10 +460,8 @@ final class CompiledRefs {
         return values;
     }
 
-    /**
-     * A context value, read from the frame that holds it. Which frame was settled when the
-     * reference compiled (design 30 phase 4).
-     */
+    /// A context value, read from the frame that holds it. Which frame was settled when the
+    /// reference compiled (design 30 phase 4).
     private static TypedValue lookup(final CompiledRef.Context context,
                                      final int matchCount,
                                      final VarRegistry vars) {
@@ -497,20 +475,18 @@ final class CompiledRefs {
                 : scalar(value, index, matchCount);
     }
 
-    /**
-     * Which value an index rule means: null for the most recent, {@link #LAST} for the last
-     * there is, or a match index.
-     *
-     * <p>Four ways to say it, and they exist because four things genuinely need saying: read the
-     * index out of another variable at run time, take the last one there is, count relative to
-     * the match being processed, or name it outright. The relative form is the one that makes a
-     * header row line up with a data row — the engine's own {@code matchCount()} threads the
-     * column number through. Nothing makes the four exclusive, so the order they are asked in is
-     * behaviour.
-     *
-     * <p>The fourth reads another variable, and <em>which</em> variable — a registry slot or an
-     * execution frame — was settled when the reference compiled.
-     */
+    /// Which value an index rule means: null for the most recent, [#LAST] for the last
+    /// there is, or a match index.
+    ///
+    /// Four ways to say it, and they exist because four things genuinely need saying: read the
+    /// index out of another variable at run time, take the last one there is, count relative to
+    /// the match being processed, or name it outright. The relative form is the one that makes a
+    /// header row line up with a data row — the engine's own `matchCount()` threads the
+    /// column number through. Nothing makes the four exclusive, so the order they are asked in is
+    /// behaviour.
+    ///
+    /// The fourth reads another variable, and *which* variable — a registry slot or an
+    /// execution frame — was settled when the reference compiled.
     private static Integer index(final CompiledIndex rule,
                                  final int matchCount,
                                  final VarRegistry vars) {

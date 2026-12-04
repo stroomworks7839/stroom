@@ -26,7 +26,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** {@code classification}: as {@code stroom.pipeline.xsltfunctions.Classification}: the feed's classification. */
+/// `classification`: as `stroom.pipeline.xsltfunctions.Classification`: the feed's classification.
 public final class ClassificationFunction extends StroomFunction {
 
     public ClassificationFunction() {

@@ -21,7 +21,7 @@ import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code manifest-for-id}: any stream's attributes, by id. */
+/// `manifest-for-id`: any stream's attributes, by id.
 public final class ManifestForIdFunction extends ManifestFunction {
 
     public ManifestForIdFunction() {

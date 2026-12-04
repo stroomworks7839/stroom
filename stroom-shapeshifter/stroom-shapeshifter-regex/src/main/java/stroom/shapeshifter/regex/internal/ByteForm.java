@@ -24,23 +24,21 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * One encoding's byte facts, in the questions the rest of the module asks — design 19 phase 3,
- * the object the phase-1 seam parameters were placed to carry.
- *
- * <p>Compile time: the parser lowers literals through {@link #encode} and bakes each class's
- * {@link #leadBytes} and {@link #lengthBounds} into the HIR, and the compilers turn sets into
- * byte machines through {@link #sequences}. Match time: the engines' character-boundary gates
- * ask {@link #splitsCharacter} and {@link #continuation}, and the two genuinely textual
- * readers — backreference comparison, the word boundary — ask {@link #decode}. Nothing else
- * may know which encoding it serves; that is 01 §4.0's "one boundary", held by construction.
- */
+/// One encoding's byte facts, in the questions the rest of the module asks — design 19 phase 3,
+/// the object the phase-1 seam parameters were placed to carry.
+///
+/// Compile time: the parser lowers literals through [#encode] and bakes each class's
+/// [#leadBytes] and [#lengthBounds] into the HIR, and the compilers turn sets into
+/// byte machines through [#sequences]. Match time: the engines' character-boundary gates
+/// ask [#splitsCharacter] and [#continuation], and the two genuinely textual
+/// readers — backreference comparison, the word boundary — ask [#decode]. Nothing else
+/// may know which encoding it serves; that is 01 §4.0's "one boundary", held by construction.
 public sealed interface ByteForm {
 
-    /** The compiled form of {@link Encoding#UTF_8}. */
+    /// The compiled form of [Encoding#UTF_8].
     ByteForm UTF8 = new Utf8Form();
 
-    /** The compiled form of {@link Encoding#RAW}: a table whose map is the identity. */
+    /// The compiled form of [Encoding#RAW]: a table whose map is the identity.
     ByteForm RAW = new RawForm();
 
     static ByteForm of(final Encoding encoding) {
@@ -51,40 +49,38 @@ public sealed interface ByteForm {
         };
     }
 
-    /** The byte sequence encoding {@code codePoint}, or null where this encoding has none. */
+    /// The byte sequence encoding `codePoint`, or null where this encoding has none.
     byte[] encode(int codePoint);
 
-    /** Byte-range alternatives recognising exactly the valid encodings of members. */
+    /// Byte-range alternatives recognising exactly the valid encodings of members.
     int[][] sequences(CodePointSet set);
 
-    /** The bytes that can begin a member's encoding. */
+    /// The bytes that can begin a member's encoding.
     BitSet leadBytes(CodePointSet set);
 
-    /** {min, max} encoded length over the encodable members; {1, 1} for an empty lowering. */
+    /// {min, max} encoded length over the encodable members; {1, 1} for an empty lowering.
     int[] lengthBounds(CodePointSet set);
 
-    /** The code point at {@code pos}, or -1 for none: malformed, unmapped, or past the limit. */
+    /// The code point at `pos`, or -1 for none: malformed, unmapped, or past the limit.
     int decode(byte[] data, int pos, int limit);
 
-    /** How many bytes {@link #decode}'s answer occupied. */
+    /// How many bytes [#decode]'s answer occupied.
     int encodedLength(int codePoint);
 
-    /** Whether {@code at} falls inside a character and so cannot begin a match. */
+    /// Whether `at` falls inside a character and so cannot begin a match.
     boolean splitsCharacter(byte[] data, int at);
 
-    /** Whether {@code b} continues a character rather than beginning one. */
+    /// Whether `b` continues a character rather than beginning one.
     boolean continuation(byte b);
 
-    /** One byte is one character: offsets are character positions, counts are byte counts. */
+    /// One byte is one character: offsets are character positions, counts are byte counts.
     boolean singleByte();
 
-    /**
-     * RAW: bytes are not text, so the parser forces {@code u} off and refuses {@code \p}
-     * (01 §4.4). Lowering-wise indistinguishable from the identity table.
-     */
+    /// RAW: bytes are not text, so the parser forces `u` off and refuses `\p`
+    /// (01 §4.4). Lowering-wise indistinguishable from the identity table.
     boolean raw();
 
-    /** UTF-8, by delegation to {@link Utf8} — the behaviour every pattern had before phase 3. */
+    /// UTF-8, by delegation to [Utf8] — the behaviour every pattern had before phase 3.
     record Utf8Form() implements ByteForm {
 
         @Override
@@ -151,11 +147,9 @@ public sealed interface ByteForm {
         }
     }
 
-    /**
-     * A single-byte table: one byte, one character, no byte structure to guard. The strict
-     * reading of an unmapped byte falls out of the mapping itself — it decodes to nothing, so
-     * no class contains it and no literal produces it (D38).
-     */
+    /// A single-byte table: one byte, one character, no byte structure to guard. The strict
+    /// reading of an unmapped byte falls out of the mapping itself — it decodes to nothing, so
+    /// no class contains it and no literal produces it (D38).
     final class TableForm implements ByteForm {
 
         private final Encoding.Table table;
@@ -180,7 +174,7 @@ public sealed interface ByteForm {
                     : new byte[]{encoded};
         }
 
-        /** Member bytes, compressed to ranges: every alternative is one {lo, hi} pair. */
+        /// Member bytes, compressed to ranges: every alternative is one {lo, hi} pair.
         @Override
         public int[][] sequences(final CodePointSet set) {
             final List<int[]> out = new ArrayList<>();
@@ -251,7 +245,7 @@ public sealed interface ByteForm {
         }
     }
 
-    /** The identity table, wearing RAW's name and answering {@link #raw()}. */
+    /// The identity table, wearing RAW's name and answering [#raw()].
     final class RawForm implements ByteForm {
 
         private static final TableForm IDENTITY = new TableForm(identity());

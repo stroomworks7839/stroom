@@ -28,16 +28,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * DS3's reference syntax, ported from the Rust crate's own suite.
- *
- * <p>The fixtures reach this parser, but only through whatever the eighteen DS3 configurations
- * happen to write — which is a fraction of what the syntax allows. The {@code @}-form in
- * particular appears in no fixture at all.
- *
- * <p>It is also the only text parser left in the engine, and the only one that should be: modern
- * configurations build their expressions structurally.
- */
+/// DS3's reference syntax, ported from the Rust crate's own suite.
+///
+/// The fixtures reach this parser, but only through whatever the eighteen DS3 configurations
+/// happen to write — which is a fraction of what the syntax allows. The `@`-form in
+/// particular appears in no fixture at all.
+///
+/// It is also the only text parser left in the engine, and the only one that should be: modern
+/// configurations build their expressions structurally.
 class LegacyRefsTest {
 
     private static List<RefPart> parts(final String reference) {

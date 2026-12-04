@@ -20,22 +20,20 @@ import stroom.shapeshifter.engine.OutputSink;
 
 import org.xml.sax.ContentHandler;
 
-/**
- * A text configuration's output as SAX {@code characters} events, one per write, as the write
- * happens (design 24, D42).
- *
- * <p>In Stroom's pipeline model nothing carries bytes between a parser and an appender: an
- * appender is a destination, and only a writer — a SAX consumer — holds one. So a text
- * configuration streams to a byte sink by emitting characters, and the pipeline's writer is the
- * sink's mouth. This sink is that emission. It carries no structure: a structural call is a
- * {@link StructureException}, which cannot happen through the engine, since a configuration
- * with structure is run into {@link SaxEventSink} instead.
- *
- * <p>The bytes are the engine's internal UTF-8 (E3), decoded losslessly; a multi-byte character
- * split between two writes is held back and delivered whole with the next. The document is
- * started with the first write and ended by {@link #end()}, which the caller owes it, because
- * a text run has no root element to say when it is over.
- */
+/// A text configuration's output as SAX `characters` events, one per write, as the write
+/// happens (design 24, D42).
+///
+/// In Stroom's pipeline model nothing carries bytes between a parser and an appender: an
+/// appender is a destination, and only a writer — a SAX consumer — holds one. So a text
+/// configuration streams to a byte sink by emitting characters, and the pipeline's writer is the
+/// sink's mouth. This sink is that emission. It carries no structure: a structural call is a
+/// [StructureException], which cannot happen through the engine, since a configuration
+/// with structure is run into [SaxEventSink] instead.
+///
+/// The bytes are the engine's internal UTF-8 (E3), decoded losslessly; a multi-byte character
+/// split between two writes is held back and delivered whole with the next. The document is
+/// started with the first write and ended by [#end()], which the caller owes it, because
+/// a text run has no root element to say when it is over.
 public final class CharacterSink implements OutputSink {
 
     private final ContentHandler handler;
@@ -62,12 +60,10 @@ public final class CharacterSink implements OutputSink {
         }
     }
 
-    /**
-     * The run is over: whatever is held back goes out as it is — an incomplete sequence at the
-     * very end is the configuration's, and decodes to a replacement character as it would in a
-     * file — and the document ends. A document with no output still begins and ends, so a
-     * consumer sees one document per input, as it does for structure.
-     */
+    /// The run is over: whatever is held back goes out as it is — an incomplete sequence at the
+    /// very end is the configuration's, and decodes to a replacement character as it would in a
+    /// file — and the document ends. A document with no output still begins and ends, so a
+    /// consumer sees one document per input, as it does for structure.
     public void end() {
         if (ended) {
             return;

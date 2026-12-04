@@ -26,17 +26,15 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A slice is a byte value over a range of an array it does not own (design 37 §5, phase 3b).
- * Nothing in the engine makes one yet; these pin the one rule the class must keep before a
- * match is allowed to produce them — <b>text equality and hash across all three byte
- * variants</b> — and that the consumers that matter read the range rather than a copy.
- */
+/// A slice is a byte value over a range of an array it does not own (design 37 §5, phase 3b).
+/// Nothing in the engine makes one yet; these pin the one rule the class must keep before a
+/// match is allowed to produce them — **text equality and hash across all three byte
+/// variants** — and that the consumers that matter read the range rather than a copy.
 class ByteSliceTest {
 
     private static final byte[] RECORD = "key=value;next".getBytes(StandardCharsets.UTF_8);
 
-    /** {@code value} as a slice of the record, positions 4 to 9. */
+    /// `value` as a slice of the record, positions 4 to 9.
     private static TypedValue.Bytes slice() {
         return (TypedValue.Bytes) TypedValue.slice(RECORD, 4, 9, Encoding.UTF_8);
     }
@@ -54,7 +52,7 @@ class ByteSliceTest {
         assertThat(value.utf8Length()).isEqualTo(5);
     }
 
-    /** The pin the class was written for: a slice as a map key finds an entry put as a copy. */
+    /// The pin the class was written for: a slice as a map key finds an entry put as a copy.
     @Test
     void textEqualityAndHashAgreeAcrossAllThreeByteVariants() {
         final TypedValue whole = TypedValue.of("value");
@@ -77,7 +75,7 @@ class ByteSliceTest {
         assertThat(sliced).isNotEqualTo(new TypedValue.Integer(5));
     }
 
-    /** A value is what a nested match runs over: its source slices, at positions in its UTF-8 form. */
+    /// A value is what a nested match runs over: its source slices, at positions in its UTF-8 form.
     @Test
     void valueAsSourceSlicesItself() {
         final TypedValue whole = TypedValue.of("key=value");
@@ -99,7 +97,7 @@ class ByteSliceTest {
         assertThat(((TypedValue.Bytes) copied).utf8Array()).isNotSameAs(RECORD);
     }
 
-    /** A match makes one value and its groups are ranges of it: relative positions, same encoding, one array. */
+    /// A match makes one value and its groups are ranges of it: relative positions, same encoding, one array.
     @Test
     void rangeIsRelativeAndNeverNests() {
         final TypedValue.Bytes whole = (TypedValue.Bytes) TypedValue.of("key=value");
@@ -118,7 +116,7 @@ class ByteSliceTest {
         assertThat(encoded.range(0, 4).encoding()).isEqualTo(Encoding.LATIN_1);
     }
 
-    /** A slice in another encoding decodes its range, and its UTF-8 form is made once. */
+    /// A slice in another encoding decodes its range, and its UTF-8 form is made once.
     @Test
     void encodedSliceDecodesItsRange() {
         final byte[] latin = "café au lait".getBytes(StandardCharsets.ISO_8859_1);
@@ -132,7 +130,7 @@ class ByteSliceTest {
         assertThat(cafe.bytes(Encoding.LATIN_1)).isEqualTo(new byte[]{'c', 'a', 'f', (byte) 0xE9});
     }
 
-    /** Comparison reads the range: a slice sorts where its text does. */
+    /// Comparison reads the range: a slice sorts where its text does.
     @Test
     void comparisonReadsTheRange() {
         assertThat(Comparisons.compare(slice(), TypedValue.of("value"))).isZero();
@@ -140,7 +138,7 @@ class ByteSliceTest {
         assertThat(Comparisons.compare(TypedValue.of("key"), TypedValue.slice(RECORD, 0, 3, Encoding.UTF_8))).isZero();
     }
 
-    /** A value writes itself: a slice to a UTF-8 sink is its range, uncopied; to any other sink it transcodes. */
+    /// A value writes itself: a slice to a UTF-8 sink is its range, uncopied; to any other sink it transcodes.
     @Test
     void sliceWritesItsRangeToAUtf8SinkAndTranscodesToAnyOther() {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();

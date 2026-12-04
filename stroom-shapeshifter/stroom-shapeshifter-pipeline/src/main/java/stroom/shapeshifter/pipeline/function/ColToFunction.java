@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-/** {@code col-to}: as {@code stroom.pipeline.xsltfunctions.ColTo}, from the engine's own offsets. */
+/// `col-to`: as `stroom.pipeline.xsltfunctions.ColTo`, from the engine's own offsets.
 public final class ColToFunction extends LocationFunction {
 
     public ColToFunction() {

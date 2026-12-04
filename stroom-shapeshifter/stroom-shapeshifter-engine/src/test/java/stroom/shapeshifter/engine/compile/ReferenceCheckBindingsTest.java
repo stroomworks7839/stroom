@@ -38,31 +38,29 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Every instruction that binds a name is collected by {@code ReferenceCheck.visit}, the
- * compiler's one reference walk (E27).
- *
- * <p>The walk's switch is exhaustive, so an instruction the vocabulary gains cannot be
- * ignored outright — but exhaustiveness cannot tell whether an arm does the <i>right</i>
- * thing, and an arm that read its selects while forgetting to bind its name would make
- * perfectly good configurations fail to compile with "reads a name nothing writes". That is
- * what this pins: one configuration per binding instruction, each writing a name and then
- * reading it straight back, each of which must compile.
- *
- * <p>The same configurations are run a second time with an <b>engine</b> name bound, and each
- * must be refused. Design 30 phase 4 put the engine's variables in execution frames, so a
- * binding named {@code __index} would write the registry while every reference to that name
- * reads the frame — written, and unreadable. One walk collects the bindings, so one refusal
- * covers them, and running it over the whole vocabulary is what says the refusal did not get
- * attached to a single arm.
- */
+/// Every instruction that binds a name is collected by `ReferenceCheck.visit`, the
+/// compiler's one reference walk (E27).
+///
+/// The walk's switch is exhaustive, so an instruction the vocabulary gains cannot be
+/// ignored outright — but exhaustiveness cannot tell whether an arm does the *right*
+/// thing, and an arm that read its selects while forgetting to bind its name would make
+/// perfectly good configurations fail to compile with "reads a name nothing writes". That is
+/// what this pins: one configuration per binding instruction, each writing a name and then
+/// reading it straight back, each of which must compile.
+///
+/// The same configurations are run a second time with an **engine** name bound, and each
+/// must be refused. Design 30 phase 4 put the engine's variables in execution frames, so a
+/// binding named `__index` would write the registry while every reference to that name
+/// reads the frame — written, and unreadable. One walk collects the bindings, so one refusal
+/// covers them, and running it over the whole vocabulary is what says the refusal did not get
+/// attached to a single arm.
 class ReferenceCheckBindingsTest {
 
     private static RefExpression ref(final String var) {
         return new RefExpression(List.of(new RefExpression.RefPart.Capture(var, 0, null)));
     }
 
-    /** Design 35: every name the helpers bind or read is declared, once, on the line template. */
+    /// Design 35: every name the helpers bind or read is declared, once, on the line template.
     private static List<Declaration> declared(final String... names) {
         return declared(Declaration.Type.SCALAR, names);
     }
@@ -110,14 +108,12 @@ class ReferenceCheckBindingsTest {
         return out;
     }
 
-    /**
-     * A reference naming a group of a variable is refused, because a variable holds one value.
-     *
-     * <p>The group a reference names is spent when the configuration is compiled — the DS3
-     * migration binds a capture per referenced group (E48) — so by the time the graph exists
-     * there is one store per name and nothing to select within it. Before this was refused, a
-     * native configuration asking for group 2 read as absent for ever, with no message.
-     */
+    /// A reference naming a group of a variable is refused, because a variable holds one value.
+    ///
+    /// The group a reference names is spent when the configuration is compiled — the DS3
+    /// migration binds a capture per referenced group (E48) — so by the time the graph exists
+    /// there is one store per name and nothing to select within it. Before this was refused, a
+    /// native configuration asking for group 2 read as absent for ever, with no message.
     @Test
     void varReferenceMayNotNameAGroup() {
         assertThatThrownBy(() -> Shapeshifter.compile(readsGroupOf("seed", 2)))
@@ -126,7 +122,7 @@ class ReferenceCheckBindingsTest {
                 .hasMessageContaining("seed");
     }
 
-    /** Group 0 is the only group a variable has, and it is the spelling everything uses. */
+    /// Group 0 is the only group a variable has, and it is the spelling everything uses.
     @Test
     void varReferenceAtGroupZeroIsFine() {
         assertThatCode(() -> Shapeshifter.compile(readsGroupOf("seed", 0)))
@@ -155,7 +151,7 @@ class ReferenceCheckBindingsTest {
         return new Project("t", 5, Project.SourceConfig.defaults(), List.of(source, line), null);
     }
 
-    /** The binder writes the name; the instruction after it reads the same name back. */
+    /// The binder writes the name; the instruction after it reads the same name back.
     private static Project project(final OutputNode binder, final String bound) {
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, null, List.of(),

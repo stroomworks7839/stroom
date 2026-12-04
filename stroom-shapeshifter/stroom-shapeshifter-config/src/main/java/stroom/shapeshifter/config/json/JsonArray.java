@@ -20,7 +20,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/** A JSON array. */
+/// A JSON array.
 public final class JsonArray implements JsonValue {
 
     private final List<JsonValue> elements = new ArrayList<>();
@@ -44,7 +44,7 @@ public final class JsonArray implements JsonValue {
         return elements.get(index);
     }
 
-    /** The elements, in order, read-only. */
+    /// The elements, in order, read-only.
     public List<JsonValue> elements() {
         return Collections.unmodifiableList(elements);
     }

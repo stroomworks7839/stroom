@@ -26,26 +26,24 @@ import java.util.Base64;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
 
-/**
- * Turning bytes into other bytes.
- *
- * <p>A codec is not a match — it consumes no input. It takes a value and transforms it, which
- * is how a base64 field or a compressed block gets parsed by the templates a body dispatches
- * the decoded bytes to (design 38's {@code decode} transform).
- *
- * <p>Everything here is in the JDK. The three that are not — snappy, zstd and lz4 — are refused
- * at compile time (D33) rather than silently producing nothing.
- *
- * <p>A codec that cannot do its job returns null, which is absence. That is deliberate: input
- * that is not valid base64 is input this configuration does not describe, and the right
- * answer is "nothing", not an exception.
- */
+/// Turning bytes into other bytes.
+///
+/// A codec is not a match — it consumes no input. It takes a value and transforms it, which
+/// is how a base64 field or a compressed block gets parsed by the templates a body dispatches
+/// the decoded bytes to (design 38's `decode` transform).
+///
+/// Everything here is in the JDK. The three that are not — snappy, zstd and lz4 — are refused
+/// at compile time (D33) rather than silently producing nothing.
+///
+/// A codec that cannot do its job returns null, which is absence. That is deliberate: input
+/// that is not valid base64 is input this configuration does not describe, and the right
+/// answer is "nothing", not an exception.
 public final class Codecs {
 
     private Codecs() {
     }
 
-    /** True if this build can apply a codec at all. */
+    /// True if this build can apply a codec at all.
     public static boolean isSupported(final Codec codec) {
         return switch (codec) {
             case BASE64, BASE64_URL, HEX, URL_ENCODING, DEFLATE, GZIP, XML_ENTITIES, JSON_STRING -> true;
@@ -53,7 +51,7 @@ public final class Codecs {
         };
     }
 
-    /** Decode, or null if the input is not what the codec expects. */
+    /// Decode, or null if the input is not what the codec expects.
     public static byte[] decode(final byte[] input, final Codec codec) {
         try {
             return switch (codec) {
@@ -120,13 +118,11 @@ public final class Codecs {
         return result.toByteArray();
     }
 
-    /**
-     * XML references decoded in UTF-8 bytes (design 41): {@code &lt; &gt; &amp; &quot; &apos;},
-     * {@code &#N;} and {@code &#xN;}. Anything else after an ampersand is left as written,
-     * which is what a value that was never XML-escaped needs. The input is returned as itself
-     * when it holds no ampersand, so a value with nothing to decode costs a scan and nothing
-     * else.
-     */
+    /// XML references decoded in UTF-8 bytes (design 41): `&lt; &gt; &amp; &quot; &apos;`,
+    /// `&#N;` and `&#xN;`. Anything else after an ampersand is left as written,
+    /// which is what a value that was never XML-escaped needs. The input is returned as itself
+    /// when it holds no ampersand, so a value with nothing to decode costs a scan and nothing
+    /// else.
     private static byte[] xmlEntities(final byte[] input) {
         int amp = indexOf(input, (byte) '&', 0);
         if (amp < 0) {
@@ -151,7 +147,7 @@ public final class Codecs {
         return out.toByteArray();
     }
 
-    /** The code point a reference between {@code &} and {@code ;} names, or -1 when it names none. */
+    /// The code point a reference between `&` and `;` names, or -1 when it names none.
     private static int reference(final byte[] a, final int from, final int to) {
         final int n = to - from;
         if (n >= 2 && a[from] == '#') {
@@ -186,12 +182,10 @@ public final class Codecs {
         return -1;
     }
 
-    /**
-     * A JSON string's escapes decoded in UTF-8 bytes (design 41): the eight short escapes and
-     * the four-hex-digit unicode escape, a high surrogate followed by an escaped low one
-     * joined into one code point. A backslash that begins no valid escape is left as written. The input is returned
-     * as itself when it holds no backslash.
-     */
+    /// A JSON string's escapes decoded in UTF-8 bytes (design 41): the eight short escapes and
+    /// the four-hex-digit unicode escape, a high surrogate followed by an escaped low one
+    /// joined into one code point. A backslash that begins no valid escape is left as written. The input is returned
+    /// as itself when it holds no backslash.
     private static byte[] jsonString(final byte[] input) {
         int slash = indexOf(input, (byte) '\\', 0);
         if (slash < 0) {

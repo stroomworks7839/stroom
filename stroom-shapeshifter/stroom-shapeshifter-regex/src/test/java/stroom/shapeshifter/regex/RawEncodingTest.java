@@ -13,12 +13,10 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Phase 4 of the encoding plan (design/19): {@code Encoding.RAW}, each byte its own code
- * point — the mode for binary formats (01 §4.4). Lowering-wise it is the identity table, so
- * what these tests pin beyond {@code TableEncodingTest}'s ground is the dialect semantics:
- * {@code u} forced off, {@code \p} refused, {@code \xHH} meaning the byte.
- */
+/// Phase 4 of the encoding plan (design/19): `Encoding.RAW`, each byte its own code
+/// point — the mode for binary formats (01 §4.4). Lowering-wise it is the identity table, so
+/// what these tests pin beyond `TableEncodingTest`'s ground is the dialect semantics:
+/// `u` forced off, `\p` refused, `\xHH` meaning the byte.
 class RawEncodingTest {
 
     private static ByteMatcher matcher(final String pattern, final Flag... flags) {
@@ -106,11 +104,9 @@ class RawEncodingTest {
                 .hasMessageContaining("no encoding under RAW");
     }
 
-    /**
-     * RAW's identity map coincides with ISO-8859-1 over every byte, so the JDK on the
-     * Latin-1-decoded text is an exact oracle for patterns that stay off the shorthands
-     * (whose Unicode-off meaning the JDK spells differently).
-     */
+    /// RAW's identity map coincides with ISO-8859-1 over every byte, so the JDK on the
+    /// Latin-1-decoded text is an exact oracle for patterns that stay off the shorthands
+    /// (whose Unicode-off meaning the JDK spells differently).
     @Test
     void agreesWithTheJdkThroughLatin1() {
         final List<String> patterns = List.of(

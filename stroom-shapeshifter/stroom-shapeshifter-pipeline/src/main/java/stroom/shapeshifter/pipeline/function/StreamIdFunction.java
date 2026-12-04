@@ -23,10 +23,8 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * The stream's id: what {@code stroom.pipeline.xsltfunctions.SourceId} does under both {@code source-id}
- * and {@code stream-id}.
- */
+/// The stream's id: what `stroom.pipeline.xsltfunctions.SourceId` does under both `source-id`
+/// and `stream-id`.
 abstract class StreamIdFunction extends StroomFunction {
 
     StreamIdFunction(final String name) {

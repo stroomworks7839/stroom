@@ -35,22 +35,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The functions bound to one run (design 26): bound once before any input is read, called
- * by name with the context each call may reach — the run's messages, the calling match's
- * offset and length, the record count, a state map shared by every call, the configured
- * services — and, in preview, the impure ones not called at all.
- */
+/// The functions bound to one run (design 26): bound once before any input is read, called
+/// by name with the context each call may reach — the run's messages, the calling match's
+/// offset and length, the record count, a state map shared by every call, the configured
+/// services — and, in preview, the impure ones not called at all.
 final class FunctionRuntime {
 
     private final List<FunctionDefinition> definitions;
     private final RunMode mode;
     private final Services services;
     private final List<Message> messages;
-    /**
-     * The bound calls, in the order the compiled project lists them — which is the order a
-     * compiled call's slot indexes (design 29 §3.2).
-     */
+    /// The bound calls, in the order the compiled project lists them — which is the order a
+    /// compiled call's slot indexes (design 29 §3.2).
     private FunctionCall[] bound = new FunctionCall[0];
     private final Map<String, Object> state = new HashMap<>();
     private final Set<String> notRunInPreview = new HashSet<>();
@@ -68,11 +64,9 @@ final class FunctionRuntime {
         this.messages = messages;
     }
 
-    /**
-     * Bind every function the configuration calls, once, before the run (design 26 §3). A
-     * definition that cannot be bound — a service it needs is missing — is the run's first and
-     * last message, FATAL, rather than an exception through the caller.
-     */
+    /// Bind every function the configuration calls, once, before the run (design 26 §3). A
+    /// definition that cannot be bound — a service it needs is missing — is the run's first and
+    /// last message, FATAL, rather than an exception through the caller.
     void bind() {
         bound = new FunctionCall[definitions.size()];
         for (int slot = 0; slot < definitions.size(); slot++) {
@@ -87,15 +81,13 @@ final class FunctionRuntime {
         }
     }
 
-    /** One more top-level record has begun; what {@link FunctionContext#recordNumber()} answers. */
+    /// One more top-level record has begun; what [FunctionContext#recordNumber()] answers.
     void countRecord() {
         records++;
     }
 
-    /**
-     * Whether a call to this definition is skipped because the run is a preview and the
-     * function is impure (design 26 §4) — said once per function per run.
-     */
+    /// Whether a call to this definition is skipped because the run is a preview and the
+    /// function is impure (design 26 §4) — said once per function per run.
     boolean skippedInPreview(final FunctionDefinition definition) {
         if (mode != RunMode.PREVIEW || definition.purity() != Purity.IMPURE) {
             return false;
@@ -106,15 +98,13 @@ final class FunctionRuntime {
         return true;
     }
 
-    /**
-     * Call a bound function with the calling match's place in the input, which its context
-     * answers for the call's duration and not after. A failure the function declares
-     * ({@link FunctionFailure}) is FATAL and ends the run; any other exception is an ERROR and
-     * the call produced nothing.
-     *
-     * @param slot     where the call's function was bound, decided when the call compiled
-     * @return the function's result, or null for nothing
-     */
+    /// Call a bound function with the calling match's place in the input, which its context
+    /// answers for the call's duration and not after. A failure the function declares
+    /// ([FunctionFailure]) is FATAL and ends the run; any other exception is an ERROR and
+    /// the call produced nothing.
+    ///
+    /// @param slot     where the call's function was bound, decided when the call compiled
+    /// @return the function's result, or null for nothing
     TypedValue invoke(final int slot,
                       final String function,
                       final Arguments arguments,
@@ -137,12 +127,12 @@ final class FunctionRuntime {
         }
     }
 
-    /** An exception as a message: its own message, or its class when it has none. */
+    /// An exception as a message: its own message, or its class when it has none.
     private static String describe(final RuntimeException e) {
         return e.getMessage() != null ? e.getMessage() : e.getClass().getName();
     }
 
-    /** What a bound function may reach (design 26 §2), for one function by name. */
+    /// What a bound function may reach (design 26 §2), for one function by name.
     private final class Context implements FunctionContext {
 
         private final String function;

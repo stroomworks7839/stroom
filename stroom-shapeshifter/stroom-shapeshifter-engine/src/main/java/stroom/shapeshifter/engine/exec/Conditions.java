@@ -25,26 +25,24 @@ import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 
-/**
- * Deciding whether a condition holds.
- *
- * <p>Two rules run through all of it. A comparison that cannot be made — a side absent, a cast
- * that fails, a cross-kind pair — is false rather than an error, which is what a configuration
- * written against messy data needs. And the predicates treat an expression that resolves to
- * nothing as the empty string, for the same reason.
- *
- * <p>{@code Exists} is the one that distinguishes them: it asks whether there was a value at
- * all, which is a different question from whether the value equals something.
- */
+/// Deciding whether a condition holds.
+///
+/// Two rules run through all of it. A comparison that cannot be made — a side absent, a cast
+/// that fails, a cross-kind pair — is false rather than an error, which is what a configuration
+/// written against messy data needs. And the predicates treat an expression that resolves to
+/// nothing as the empty string, for the same reason.
+///
+/// `Exists` is the one that distinguishes them: it asks whether there was a value at
+/// all, which is a different question from whether the value equals something.
 public final class Conditions {
 
-    /** Absent resolves to nothing, which is what an empty subject says to a matcher. */
+    /// Absent resolves to nothing, which is what an empty subject says to a matcher.
     private static final byte[] EMPTY = new byte[0];
 
     private Conditions() {
     }
 
-    /** Evaluate a compiled condition. */
+    /// Evaluate a compiled condition.
     public static boolean evaluate(final CompiledCondition condition,
                                    final MatchResult match,
                                    final int matchCount,
@@ -113,7 +111,7 @@ public final class Conditions {
         };
     }
 
-    /** The arms no row is hot on: a pattern, two text tests, the iteration's two positions. */
+    /// The arms no row is hot on: a pattern, two text tests, the iteration's two positions.
     private static boolean evaluateRare(final CompiledCondition condition,
                                         final MatchResult match,
                                         final int matchCount,
@@ -165,7 +163,7 @@ public final class Conditions {
         };
     }
 
-    /** An engine variable's current whole-number value, or null when its frame is not open. */
+    /// An engine variable's current whole-number value, or null when its frame is not open.
     private static Long engineNumber(final VarRegistry vars, final EngineVars var) {
         final TypedValue value = vars.frames().value(var);
         return value == null ? null : value.asInteger();
@@ -179,13 +177,11 @@ public final class Conditions {
         return resolved == null ? "" : resolved;
     }
 
-    /**
-     * One side of a comparison.
-     *
-     * <p>A literal is already made and already cast — both are constant, and doing them per
-     * evaluation is what design 30 phase 6 stopped. A reference resolves and then takes its
-     * declared cast, which is not constant and cannot move.
-     */
+    /// One side of a comparison.
+    ///
+    /// A literal is already made and already cast — both are constant, and doing them per
+    /// evaluation is what design 30 phase 6 stopped. A reference resolves and then takes its
+    /// declared cast, which is not constant and cannot move.
     private static TypedValue operand(final CompiledOperand operand,
                                       final MatchResult match,
                                       final int matchCount,

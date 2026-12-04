@@ -35,18 +35,16 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The wire format's reader and writer: the project, its source and its templates, with the
- * families a template is made of read and written by their own classes — {@link MatchJson},
- * {@link ReferenceJson}, {@link ConditionJson}, {@link OutputJson} — over the primitives in
- * {@link JsonFields}, where the format's rules are stated.
- */
+/// The wire format's reader and writer: the project, its source and its templates, with the
+/// families a template is made of read and written by their own classes — [MatchJson],
+/// [ReferenceJson], [ConditionJson], [OutputJson] — over the primitives in
+/// [JsonFields], where the format's rules are stated.
 public final class ProjectJson {
 
     private ProjectJson() {
     }
 
-    /** Read a whole configuration. */
+    /// Read a whole configuration.
     public static Project readProject(final JsonValue node) {
         if (node == null || node.isNull()) {
             throw new ConfigException("Expected an object for 'project'");
@@ -60,7 +58,7 @@ public final class ProjectJson {
                 readPatterns(JsonFields.optional(node, "patterns")));
     }
 
-    /** Write a whole configuration. */
+    /// Write a whole configuration.
     public static JsonObject writeProject(final Project project) {
         final JsonObject node = new JsonObject();
         node.put("name", project.name());
@@ -73,10 +71,8 @@ public final class ProjectJson {
         return node;
     }
 
-    /**
-     * The project's pattern library (design 44 §3): an object of name to pattern node, in the
-     * order written. Absent or null is an empty library; a blank name is refused.
-     */
+    /// The project's pattern library (design 44 §3): an object of name to pattern node, in the
+    /// order written. Absent or null is an empty library; a blank name is refused.
     public static Map<String, PatternNode> readPatterns(final JsonValue node) {
         final Map<String, PatternNode> patterns = new LinkedHashMap<>();
         if (node == null || node.isNull()) {
@@ -146,23 +142,19 @@ public final class ProjectJson {
         return ConditionJson.writeCondition(condition);
     }
 
-    /**
-     * A reference as the editor spells it in a field: a declared name, or a function such as
-     * {@code index()} - the sugar every collection site accepts - read by the one reader.
-     */
+    /// A reference as the editor spells it in a field: a declared name, or a function such as
+    /// `index()` - the sugar every collection site accepts - read by the one reader.
     public static RefExpression readRefOrName(final String text) {
         return ReferenceJson.readRefOrName(new JsonString(text));
     }
 
-    /** A reference in the wire form a collection site holds it: a name, a function, or parts. */
+    /// A reference in the wire form a collection site holds it: a name, a function, or parts.
     public static JsonValue writeRefOrNameWire(final RefExpression ref) {
         return ReferenceJson.writeRefOrName(ref);
     }
 
-    /**
-     * The field spelling of a reference, or null when it has none - a path, an accessor - and
-     * only its wire form will do.
-     */
+    /// The field spelling of a reference, or null when it has none - a path, an accessor - and
+    /// only its wire form will do.
     public static String refOrName(final RefExpression ref) {
         final JsonValue wire = ReferenceJson.writeRefOrName(ref);
         return wire.isString()

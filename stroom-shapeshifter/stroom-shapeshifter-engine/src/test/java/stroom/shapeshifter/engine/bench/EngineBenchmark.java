@@ -52,38 +52,36 @@ import java.io.OutputStream;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * The engine measured on whole configurations over realistic inputs — the corpus as the
- * workload, not a flattering subset (D22). Results: {@code design/benchmarks/}, and the status
- * they measure against: {@code design/10-engine-compilation.md}.
- *
- * <p>Each workload is a fixture configuration run over its own input repeated to
- * {@link #TARGET_SIZE}, so one op is a fixed volume of real records and workloads are comparable
- * as throughput. The pairs are chosen to isolate questions: {@code win_sec} and
- * {@code win_sec_xml} parse the same events unanchored and anchored, which is a direct A/B on
- * dispatch cost under {@code (A|B|C)*}; {@code apache_httpd} carries the heaviest bodies,
- * including 209 escaping transforms; {@code progressive}, the step interpreter's row over a
- * synthetic length-prefixed fixture, is retired (D54): its job changed under it when design
- * 38 retired the interpreter, its history ends at point 52, and it runs by name only.
- * {@code progressive_text} is the pattern tree over text — tags, take-whiles, a take-until
- * and a regex node, compiled to the regex library as one pattern. {@code avro_users} is the
- * real binary row (design 38 §7): an Avro object container the Avro library wrote, parsed with
- * no library as a state machine of templates — header, metadata entries, blocks, each block's
- * length-prefixed records dispatched to the record template — so it is the match sequence,
- * the casts and nested dispatch over raw bytes together. {@code log_sessions} is the
- * reference-heavy row: its matching is a delimiter split and its work is iteration, grouping,
- * keys and sequences, so what it measures is variable resolution and the engine's own
- * iteration variables (design 30). {@code json_native} is the native JSON reader (design 42):
- * JSON lines read as records by Jackson and written by a body over their fields, the same job
- * and output as {@code json_to_xml}, its regex twin, which runs by name. {@code xml_native} is
- * the native XML reader (design 42 step 3e): Windows security events read as records by
- * Woodstox, each {@code Data} by its name, the same job and output as {@code win_sec_xml}, its
- * regex twin, which stands beside it.
- *
- * <p>{@code compile} is measured too, because a configuration that compiles per stream would be
- * paying it per stream — and because the compilation stage is where the optimisation work is
- * about to happen, its cost needs a before.
- */
+/// The engine measured on whole configurations over realistic inputs — the corpus as the
+/// workload, not a flattering subset (D22). Results: `design/benchmarks/`, and the status
+/// they measure against: `design/10-engine-compilation.md`.
+///
+/// Each workload is a fixture configuration run over its own input repeated to
+/// [#TARGET_SIZE], so one op is a fixed volume of real records and workloads are comparable
+/// as throughput. The pairs are chosen to isolate questions: `win_sec` and
+/// `win_sec_xml` parse the same events unanchored and anchored, which is a direct A/B on
+/// dispatch cost under `(A|B|C)*`; `apache_httpd` carries the heaviest bodies,
+/// including 209 escaping transforms; `progressive`, the step interpreter's row over a
+/// synthetic length-prefixed fixture, is retired (D54): its job changed under it when design
+/// 38 retired the interpreter, its history ends at point 52, and it runs by name only.
+/// `progressive_text` is the pattern tree over text — tags, take-whiles, a take-until
+/// and a regex node, compiled to the regex library as one pattern. `avro_users` is the
+/// real binary row (design 38 §7): an Avro object container the Avro library wrote, parsed with
+/// no library as a state machine of templates — header, metadata entries, blocks, each block's
+/// length-prefixed records dispatched to the record template — so it is the match sequence,
+/// the casts and nested dispatch over raw bytes together. `log_sessions` is the
+/// reference-heavy row: its matching is a delimiter split and its work is iteration, grouping,
+/// keys and sequences, so what it measures is variable resolution and the engine's own
+/// iteration variables (design 30). `json_native` is the native JSON reader (design 42):
+/// JSON lines read as records by Jackson and written by a body over their fields, the same job
+/// and output as `json_to_xml`, its regex twin, which runs by name. `xml_native` is
+/// the native XML reader (design 42 step 3e): Windows security events read as records by
+/// Woodstox, each `Data` by its name, the same job and output as `win_sec_xml`, its
+/// regex twin, which stands beside it.
+///
+/// `compile` is measured too, because a configuration that compiles per stream would be
+/// paying it per stream — and because the compilation stage is where the optimisation work is
+/// about to happen, its cost needs a before.
 @Fork(5)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -92,17 +90,15 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class EngineBenchmark {
 
-    /** One op processes this much input, so ops/s reads as quarter-MiB/s of real records. */
+    /// One op processes this much input, so ops/s reads as quarter-MiB/s of real records.
     private static final int TARGET_SIZE = 256 * 1024;
 
-    /**
-     * The rows a run measures. A fixture's alternative shapes (design 37 phase 8) are fixtures,
-     * parity-gated on every test run, and measured only when named ({@code -p
-     * workload=ausearch_switch}) — except {@code ausearch_dispatch}, which stands beside
-     * {@code ausearch} as {@code win_sec_strict} stands beside {@code win_sec}: the same records
-     * and the same bytes in the two idioms, a map against a template per key, so the pair is a
-     * live comparison and the map row keeps its history.
-     */
+    /// The rows a run measures. A fixture's alternative shapes (design 37 phase 8) are fixtures,
+    /// parity-gated on every test run, and measured only when named (`-p
+    /// workload=ausearch_switch`) — except `ausearch_dispatch`, which stands beside
+    /// `ausearch` as `win_sec_strict` stands beside `win_sec`: the same records
+    /// and the same bytes in the two idioms, a map against a template per key, so the pair is a
+    /// live comparison and the map row keeps its history.
     @Param({"regex_lines", "csv_header", "ausearch", "ausearch_dispatch", "apache_httpd",
             "win_sec", "win_sec_strict", "win_sec_xml", "progressive_text", "avro_users",
             "log_sessions", "element_storm", "json_native", "xml_native"})
@@ -229,7 +225,7 @@ public class EngineBenchmark {
         input = repeat(unit, new byte[0]);
     }
 
-    /** Repeat a unit to the target size. */
+    /// Repeat a unit to the target size.
     private static byte[] repeat(final byte[] unit, final byte[] prefix) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream(TARGET_SIZE + unit.length);
         out.writeBytes(prefix);
@@ -239,10 +235,8 @@ public class EngineBenchmark {
         return out.toByteArray();
     }
 
-    /**
-     * CSV grows by repeating its data rows under one header — repeating the whole file would
-     * turn later headers into data and change what the configuration is doing.
-     */
+    /// CSV grows by repeating its data rows under one header — repeating the whole file would
+    /// turn later headers into data and change what the configuration is doing.
     private void csv() {
         project = ProjectReader.read(FixtureLedger.text("native/001_csv_with_header/project.json"));
         compiled = Shapeshifter.compile(project);

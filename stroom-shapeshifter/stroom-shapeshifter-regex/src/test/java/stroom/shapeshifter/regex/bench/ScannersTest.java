@@ -20,13 +20,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Guards the benchmark comparands.
- * <p>
- * A benchmark comparing implementations that do different amounts of work measures nothing,
- * so every comparand must agree on the checksum for the same input before any timing figure
- * is worth reading.
- */
+/// Guards the benchmark comparands.
+///
+/// A benchmark comparing implementations that do different amounts of work measures nothing,
+/// so every comparand must agree on the checksum for the same input before any timing figure
+/// is worth reading.
 class ScannersTest {
 
     private static final int LINES = 500;

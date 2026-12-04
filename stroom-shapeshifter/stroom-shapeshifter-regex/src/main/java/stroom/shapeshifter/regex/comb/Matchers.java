@@ -23,24 +23,22 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Factory methods for composing matchers.
- * <p>
- * The vocabulary follows nom's, which is proven and familiar. What differs is the execution
- * model — see {@link Matcher} — and that a regex is a first-class element rather than something
- * to be avoided. Pure combinators get verbose at the character level, where a class or a
- * quantifier says it better; having both means each covers the other's weakness.
- *
- * <pre>{@code
- * Matcher quotedField = Matchers.sequence(
- *         Matchers.tag("\""),
- *         Matchers.takeUntil('"').label("content"),
- *         Matchers.tag("\""));
- *
- * Matcher field = Matchers.choice(quotedField, Matchers.takeUntil(',').label("plain"));
- * BytePattern pattern = new MatcherLibrary().compile(field);
- * }</pre>
- */
+/// Factory methods for composing matchers.
+///
+/// The vocabulary follows nom's, which is proven and familiar. What differs is the execution
+/// model — see [Matcher] — and that a regex is a first-class element rather than something
+/// to be avoided. Pure combinators get verbose at the character level, where a class or a
+/// quantifier says it better; having both means each covers the other's weakness.
+///
+/// ```
+/// Matcher quotedField = Matchers.sequence(
+///         Matchers.tag("\""),
+///         Matchers.takeUntil('"').label("content"),
+///         Matchers.tag("\""));
+///
+/// Matcher field = Matchers.choice(quotedField, Matchers.takeUntil(',').label("plain"));
+/// BytePattern pattern = new MatcherLibrary().compile(field);
+/// ```
 public final class Matchers {
 
     private Matchers() {
@@ -50,55 +48,53 @@ public final class Matchers {
     // Atoms
     // -----------------------------------------------------------------------------------
 
-    /** An exact literal. */
+    /// An exact literal.
     public static Matcher tag(final String text) {
         return new Matcher.Tag(text);
     }
 
-    /**
-     * One or more characters from a class, written as a regex class expression such as
-     * {@code [a-z_]}, {@code [^,]} or {@code \d}.
-     */
+    /// One or more characters from a class, written as a regex class expression such as
+    /// `[a-z_]`, `[^,]` or `\d`.
     public static Matcher takeWhile(final String classExpression) {
         return new Matcher.Characters(classExpression, 1, Matcher.Repeat.UNBOUNDED);
     }
 
-    /** Zero or more characters from a class. */
+    /// Zero or more characters from a class.
     public static Matcher takeWhileOrNone(final String classExpression) {
         return new Matcher.Characters(classExpression, 0, Matcher.Repeat.UNBOUNDED);
     }
 
-    /** Everything up to, but not including, the next occurrence of {@code terminator}. */
+    /// Everything up to, but not including, the next occurrence of `terminator`.
     public static Matcher takeUntil(final char terminator) {
         return new Matcher.Until(terminator, false);
     }
 
-    /** As {@link #takeUntil(char)}, for a terminator outside the basic multilingual plane. */
+    /// As [#takeUntil(char)], for a terminator outside the basic multilingual plane.
     public static Matcher takeUntil(final int terminator) {
         return new Matcher.Until(terminator, false);
     }
 
-    /** Everything up to and including the next occurrence of {@code terminator}. */
+    /// Everything up to and including the next occurrence of `terminator`.
     public static Matcher takeThrough(final char terminator) {
         return new Matcher.Until(terminator, true);
     }
 
-    /** As {@link #takeThrough(char)}, for a terminator outside the basic multilingual plane. */
+    /// As [#takeThrough(char)], for a terminator outside the basic multilingual plane.
     public static Matcher takeThrough(final int terminator) {
         return new Matcher.Until(terminator, true);
     }
 
-    /** Exactly {@code count} characters, whatever they are. */
+    /// Exactly `count` characters, whatever they are.
     public static Matcher takeN(final int count) {
         return new Matcher.Characters("[\\s\\S]", count, count);
     }
 
-    /** A single character, whatever it is. */
+    /// A single character, whatever it is.
     public static Matcher anyChar() {
         return takeN(1);
     }
 
-    /** A whole regex as one element; its capture groups are preserved. */
+    /// A whole regex as one element; its capture groups are preserved.
     public static Matcher regex(final String pattern) {
         return new Matcher.Regex(pattern, EnumSet.noneOf(Flag.class));
     }
@@ -109,7 +105,7 @@ public final class Matchers {
                 : EnumSet.of(flags[0], flags));
     }
 
-    /** A reference to a matcher defined in a {@link MatcherLibrary}. */
+    /// A reference to a matcher defined in a [MatcherLibrary].
     public static Matcher ref(final String name) {
         return new Matcher.Ref(name);
     }
@@ -118,52 +114,52 @@ public final class Matchers {
     // Combinators
     // -----------------------------------------------------------------------------------
 
-    /** All elements, in order. */
+    /// All elements, in order.
     public static Matcher sequence(final Matcher... items) {
         return new Matcher.Sequence(List.of(items));
     }
 
-    /** Ordered alternatives — the first that matches wins. */
+    /// Ordered alternatives — the first that matches wins.
     public static Matcher choice(final Matcher... alternatives) {
         return new Matcher.Choice(List.of(alternatives));
     }
 
-    /** Match once or not at all, preferring to match. */
+    /// Match once or not at all, preferring to match.
     public static Matcher optional(final Matcher body) {
         return new Matcher.Repeat(body, 0, 1, true);
     }
 
-    /** Require the body to match here without consuming it: lookahead, {@code (?=…)}. */
+    /// Require the body to match here without consuming it: lookahead, `(?=…)`.
     public static Matcher peek(final Matcher body) {
         return new Matcher.Peek(body);
     }
 
-    /** Require the body <i>not</i> to match here, consuming nothing: negative lookahead, {@code (?!…)}. */
+    /// Require the body *not* to match here, consuming nothing: negative lookahead, `(?!…)`.
     public static Matcher not(final Matcher body) {
         return new Matcher.Not(body);
     }
 
-    /** Between {@code min} and {@code max} repetitions, matched greedily. */
+    /// Between `min` and `max` repetitions, matched greedily.
     public static Matcher repeat(final Matcher body, final int min, final int max) {
         return new Matcher.Repeat(body, min, max, true);
     }
 
-    /** One or more repetitions. */
+    /// One or more repetitions.
     public static Matcher oneOrMore(final Matcher body) {
         return new Matcher.Repeat(body, 1, Matcher.Repeat.UNBOUNDED, true);
     }
 
-    /** Zero or more repetitions. */
+    /// Zero or more repetitions.
     public static Matcher zeroOrMore(final Matcher body) {
         return new Matcher.Repeat(body, 0, Matcher.Repeat.UNBOUNDED, true);
     }
 
-    /** {@code open body close} — sugar for a sequence, which reads better at a call site. */
+    /// `open body close` — sugar for a sequence, which reads better at a call site.
     public static Matcher delimited(final Matcher open, final Matcher body, final Matcher close) {
         return sequence(open, body, close);
     }
 
-    /** A non-empty list: {@code element (separator element)*}. */
+    /// A non-empty list: `element (separator element)*`.
     public static Matcher separated(final Matcher element, final Matcher separator) {
         return sequence(element, zeroOrMore(sequence(separator, element)));
     }
@@ -172,16 +168,14 @@ public final class Matchers {
     // A small library of the patterns that keep being rewritten by hand
     // -----------------------------------------------------------------------------------
 
-    /**
-     * A regex as the composition it is (design 38 §3a): what the vocabulary names, named; what
-     * it cannot, kept as a {@code regex} leaf; the whole compiling to the identical plan the
-     * regex does. Always succeeds.
-     */
+    /// A regex as the composition it is (design 38 §3a): what the vocabulary names, named; what
+    /// it cannot, kept as a `regex` leaf; the whole compiling to the identical plan the
+    /// regex does. Always succeeds.
     public static Matcher explode(final String pattern, final Set<Flag> flags) {
         return Explode.explode(pattern, flags);
     }
 
-    /** Registers the built-in patterns into a library under conventional names. */
+    /// Registers the built-in patterns into a library under conventional names.
     public static MatcherLibrary standardLibrary() {
         final MatcherLibrary library = new MatcherLibrary();
         library.define("digits", takeWhile("[0-9]"));

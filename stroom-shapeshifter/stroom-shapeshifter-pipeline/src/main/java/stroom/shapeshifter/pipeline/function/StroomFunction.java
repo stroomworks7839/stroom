@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** A Shapeshifter variant of a Stroom XSLT function: its name, signature and purity, once. */
+/// A Shapeshifter variant of a Stroom XSLT function: its name, signature and purity, once.
 abstract class StroomFunction implements FunctionDefinition {
 
     private final String name;
@@ -56,16 +56,14 @@ abstract class StroomFunction implements FunctionDefinition {
         return name;
     }
 
-    /** A string result, or absent for null. */
+    /// A string result, or absent for null.
     protected static TypedValue text(final String value) {
         return value == null ? null : TypedValue.of(value);
     }
 
-    /**
-     * A required string argument. Stroom's {@code getSafeString} warns "illegal non string
-     * argument" when nothing usable is there; here the same warning, and the caller treats null
-     * as "stop, absent".
-     */
+    /// A required string argument. Stroom's `getSafeString` warns "illegal non string
+    /// argument" when nothing usable is there; here the same warning, and the caller treats null
+    /// as "stop, absent".
     protected String requiredString(final FunctionContext context, final Arguments arguments, final int index) {
         final String value = arguments.string(index);
         if (value == null) {

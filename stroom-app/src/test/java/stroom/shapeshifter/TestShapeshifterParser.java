@@ -54,11 +54,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 21 phase 1b: a Shapeshifter document in a real pipeline, through the element, produces
- * what Stroom's own DS3 produced for the same feed — and the document survives export and import
- * byte for byte.
- */
+/// Design 21 phase 1b: a Shapeshifter document in a real pipeline, through the element, produces
+/// what Stroom's own DS3 produced for the same feed — and the document survives export and import
+/// byte for byte.
 class TestShapeshifterParser extends AbstractProcessIntegrationTest {
 
     private static final Path LEGACY = Paths.get(
@@ -137,7 +135,7 @@ class TestShapeshifterParser extends AbstractProcessIntegrationTest {
         assertThat(dataElements(output)).containsExactlyElementsOf(dataElements(golden()));
     }
 
-    /** Parser, then Stroom's TextWriter, then a FileAppender: the byte sink a text configuration streams to. */
+    /// Parser, then Stroom's TextWriter, then a FileAppender: the byte sink a text configuration streams to.
     private static final String TEXT_PIPELINE = """
             {
               "elements" : { "add" : [
@@ -153,11 +151,9 @@ class TestShapeshifterParser extends AbstractProcessIntegrationTest {
             }
             """;
 
-    /**
-     * A text configuration over the CSV: one line of text per user, no elements. The window is
-     * small so a run over thousands of rows refills it many times (design 23), and every byte
-     * of the output leaves as it is written (design 24).
-     */
+    /// A text configuration over the CSV: one line of text per user, no elements. The window is
+    /// small so a run over thousands of rows refills it many times (design 23), and every byte
+    /// of the output leaves as it is written (design 24).
     private static final String USERS_AS_TEXT = """
             {"name": "users-as-text", "version": 5,
              "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
@@ -176,11 +172,9 @@ class TestShapeshifterParser extends AbstractProcessIntegrationTest {
 
     private static final int ROWS = 5000;
 
-    /**
-     * Design 24 phase 3: a text configuration in front of a {@code TextWriter} and an appender,
-     * end to end through a real pipeline, over an input that crosses the window many times —
-     * and what reaches the file is the configuration's text, byte for byte.
-     */
+    /// Design 24 phase 3: a text configuration in front of a `TextWriter` and an appender,
+    /// end to end through a real pipeline, over an input that crosses the window many times —
+    /// and what reaches the file is the configuration's text, byte for byte.
     @Test
     void textConfigurationStreamsThroughATextWriterToAnAppenderByteForByte() throws IOException {
         final DocRef docRef = shapeshifterStore.createDocument("users-as-text");

@@ -24,7 +24,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code pipeline-name}: as {@code stroom.pipeline.xsltfunctions.PipelineName}, from the {@link PipelineHolder}. */
+/// `pipeline-name`: as `stroom.pipeline.xsltfunctions.PipelineName`, from the [PipelineHolder].
 public final class PipelineNameFunction extends StroomFunction {
 
     public PipelineNameFunction() {

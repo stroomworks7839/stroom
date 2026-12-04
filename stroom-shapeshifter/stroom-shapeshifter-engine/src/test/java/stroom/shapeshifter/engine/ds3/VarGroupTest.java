@@ -30,28 +30,24 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * A {@code <var>} stores a match, and a reference names which group of it to read.
- *
- * <p>Every test here asks for a group the corpus never asks for. The whole fixture corpus contains
- * three var-group references and all three are {@code $heading$1} — the one value of N that the
- * two hardcodes E48 describes happened to agree on, which is why reading group 2 returned group
- * 1's value for as long as it did.
- *
- * <p>The rule, taken from DS3's own {@code RefParser} and {@code StoreNode}: a bare {@code $h} is
- * group 0, {@code $h$N} is group N, and only the groups something reads are ever stored.
- */
+/// A `<var>` stores a match, and a reference names which group of it to read.
+///
+/// Every test here asks for a group the corpus never asks for. The whole fixture corpus contains
+/// three var-group references and all three are `$heading$1` — the one value of N that the
+/// two hardcodes E48 describes happened to agree on, which is why reading group 2 returned group
+/// 1's value for as long as it did.
+///
+/// The rule, taken from DS3's own `RefParser` and `StoreNode`: a bare `$h` is
+/// group 0, `$h$N` is group N, and only the groups something reads are ever stored.
 class VarGroupTest {
 
     // -----------------------------------------------------------------------------------
     // Reading groups of a regex var
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Three groups of one var, read in one configuration, each giving its own value.
-     *
-     * <p>This is E48's reproduction. Before the fix all three read {@code alpha}.
-     */
+    /// Three groups of one var, read in one configuration, each giving its own value.
+    ///
+    /// This is E48's reproduction. Before the fix all three read `alpha`.
     @Test
     void differentGroupsOfOneVarReadDifferentValues() {
         assertThat(run("""
@@ -66,13 +62,11 @@ class VarGroupTest {
                         <data name="two" value="beta"/>""");
     }
 
-    /**
-     * A reference that names no group reads group 0 — the whole match.
-     *
-     * <p>The two spellings that name no group are {@code $h$} and {@code @h}. A bare {@code $h}
-     * is not the group-0 form but a malformed one: both this parser and DS3's {@code RefParser}
-     * read what follows the id as the group number and refuse {@code h}.
-     */
+    /// A reference that names no group reads group 0 — the whole match.
+    ///
+    /// The two spellings that name no group are `$h$` and `@h`. A bare `$h`
+    /// is not the group-0 form but a malformed one: both this parser and DS3's `RefParser`
+    /// read what follows the id as the group number and refuse `h`.
     @Test
     void referenceWithNoGroupReadsGroupZero() {
         assertThat(run("""
@@ -84,7 +78,7 @@ class VarGroupTest {
                         <data name="at" value="H:alpha,beta"/>""");
     }
 
-    /** And the bare {@code $h} is refused rather than quietly read as something. */
+    /// And the bare `$h` is refused rather than quietly read as something.
     @Test
     void bareDollarNameIsRefused() {
         assertThatThrownBy(() -> Ds3Migration.importXml(config("""
@@ -93,7 +87,7 @@ class VarGroupTest {
                 .hasMessageContaining("malformed number");
     }
 
-    /** The {@code @name.group} spelling of the same thing. */
+    /// The `@name.group` spelling of the same thing.
     @Test
     void atSpellingReadsTheSameGroup() {
         assertThat(run("""
@@ -106,12 +100,10 @@ class VarGroupTest {
     // Reading groups of a split var
     // -----------------------------------------------------------------------------------
 
-    /**
-     * For a split, group 0 keeps the container and group 1 has it stripped.
-     *
-     * <p>Which is why {@code $heading$1} is what a DS3 CSV configuration writes, and why forcing
-     * every var to group 1 looked right for so long.
-     */
+    /// For a split, group 0 keeps the container and group 1 has it stripped.
+    ///
+    /// Which is why `$heading$1` is what a DS3 CSV configuration writes, and why forcing
+    /// every var to group 1 looked right for so long.
     @Test
     void splitGroupZeroKeepsTheContainerAndGroupOneStripsIt() {
         final String ds3 = """
@@ -143,7 +135,7 @@ class VarGroupTest {
     // What gets bound
     // -----------------------------------------------------------------------------------
 
-    /** Only the groups something reads are bound, which is what DS3's StoreNode does. */
+    /// Only the groups something reads are bound, which is what DS3's StoreNode does.
     @Test
     void onlyTheGroupsThatAreReadAreBound() {
         final Project project = Ds3Migration.importXml(config("""
@@ -151,7 +143,7 @@ class VarGroupTest {
         assertThat(captureNames(project)).containsExactly("h$2");
     }
 
-    /** A var nothing reads binds nothing at all. */
+    /// A var nothing reads binds nothing at all.
     @Test
     void unreadVarBindsNothing() {
         final Project project = Ds3Migration.importXml(config("""
@@ -159,10 +151,8 @@ class VarGroupTest {
         assertThat(captureNames(project)).isEmpty();
     }
 
-    /**
-     * A group's own value is rewritten too — the one read the old group-forcing never reached,
-     * because {@code <group value="...">} parsed without going through it.
-     */
+    /// A group's own value is rewritten too — the one read the old group-forcing never reached,
+    /// because `<group value="...">` parsed without going through it.
     @Test
     void groupValueReadsAVarGroup() {
         final String ds3 = """

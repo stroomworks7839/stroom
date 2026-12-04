@@ -30,29 +30,27 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The lazy-run skip: a lazy unbounded class repetition whose continuation must begin with one
- * known ASCII byte skips the positions that byte is not at, instead of offering every position
- * to the continuation in turn.
- *
- * <p>The optimisation is a filter on <i>where</i> to try and never a statement about what a
- * try does, so the whole of its correctness is one claim: <b>every position it skips is one
- * the unfiltered walk would have tried and failed at</b>. These tests attack that claim from
- * the directions it could be wrong — a candidate byte the class rejects, a run that must stop
- * before the candidate, multi-byte characters between the two, a literal that appears more
- * than once (leftmost-first must still pick the first), a continuation that is not a literal
- * at all, and case-insensitivity, where the lowered form must either carry one byte or turn
- * the filter off.
- *
- * <p>The JDK is the oracle throughout, reached through {@link JdkOracle} so that {@code $}
- * is compared as this dialect means it — {@code END_INPUT} without {@code (?m)}, which the
- * oracle spells {@code \z}. What is new here
- * is the pattern shape, which that suite does not contain — every lazy pattern in it is
- * lazy-with-no-literal or greedy, so none of them would have exercised a line of this.
- */
+/// The lazy-run skip: a lazy unbounded class repetition whose continuation must begin with one
+/// known ASCII byte skips the positions that byte is not at, instead of offering every position
+/// to the continuation in turn.
+///
+/// The optimisation is a filter on *where* to try and never a statement about what a
+/// try does, so the whole of its correctness is one claim: **every position it skips is one
+/// the unfiltered walk would have tried and failed at**. These tests attack that claim from
+/// the directions it could be wrong — a candidate byte the class rejects, a run that must stop
+/// before the candidate, multi-byte characters between the two, a literal that appears more
+/// than once (leftmost-first must still pick the first), a continuation that is not a literal
+/// at all, and case-insensitivity, where the lowered form must either carry one byte or turn
+/// the filter off.
+///
+/// The JDK is the oracle throughout, reached through [JdkOracle] so that `$`
+/// is compared as this dialect means it — `END_INPUT` without `(?m)`, which the
+/// oracle spells `\z`. What is new here
+/// is the pattern shape, which that suite does not contain — every lazy pattern in it is
+/// lazy-with-no-literal or greedy, so none of them would have exercised a line of this.
 class LazyRunSkipTest {
 
-    /** Lazy runs with a literal continuation, and the ways that can be awkward. */
+    /// Lazy runs with a literal continuation, and the ways that can be awkward.
     private static final List<String> LAZY_PATTERNS = List.of(
             "(.*?)b",                       // the plain shape
             "(?s)(.*?)b",                   // dot-all, the nasty_xml shape
@@ -102,11 +100,9 @@ class LazyRunSkipTest {
         }
     }
 
-    /**
-     * The filter must not change which engine answers or what it answers. Every engine that
-     * can take the pattern must give the same span, because the skip lives in one of them and
-     * a divergence between tiers is exactly what it would look like if the claim were false.
-     */
+    /// The filter must not change which engine answers or what it answers. Every engine that
+    /// can take the pattern must give the same span, because the skip lives in one of them and
+    /// a divergence between tiers is exactly what it would look like if the claim were false.
     @Test
     void everyEngineThatCanTakeTheShapeStillAgrees() {
         for (final String pattern : LAZY_PATTERNS) {
@@ -116,7 +112,7 @@ class LazyRunSkipTest {
         }
     }
 
-    /** Every engine that can take the pattern must return the same span for these bytes. */
+    /// Every engine that can take the pattern must return the same span for these bytes.
     private static void assertEnginesAgree(final String pattern, final byte[] data) {
         final List<String> answers = new ArrayList<>();
         for (final Engine engine : Engine.values()) {
@@ -144,15 +140,13 @@ class LazyRunSkipTest {
                 .hasSizeLessThanOrEqualTo(1);
     }
 
-    /**
-     * Raw bytes, including sequences that are not valid UTF-8 — which log data is full of, and
-     * which no {@code String} input can express. This is the only place the skip's ASCII
-     * restriction is load-bearing: a literal's first byte is never a continuation byte in a
-     * well-formed pattern, so over valid input a wider filter would be harmless, but over
-     * malformed input a non-ASCII candidate can sit at an offset the character-wise walk steps
-     * straight over, and stopping there would offer the continuation a position the unfiltered
-     * loop never reaches. The other engines carry no skip, so they are the oracle.
-     */
+    /// Raw bytes, including sequences that are not valid UTF-8 — which log data is full of, and
+    /// which no `String` input can express. This is the only place the skip's ASCII
+    /// restriction is load-bearing: a literal's first byte is never a continuation byte in a
+    /// well-formed pattern, so over valid input a wider filter would be harmless, but over
+    /// malformed input a non-ASCII candidate can sit at an offset the character-wise walk steps
+    /// straight over, and stopping there would offer the continuation a position the unfiltered
+    /// loop never reaches. The other engines carry no skip, so they are the oracle.
     @Test
     void agreesWithTheOtherEnginesOnBytesThatAreNotValidText() {
         final List<byte[]> inputs = List.of(
@@ -181,11 +175,9 @@ class LazyRunSkipTest {
         }
     }
 
-    /**
-     * Leftmost-first, explicitly: a lazy run stops at the <b>first</b> place its continuation
-     * can match. Skipping ahead is only sound if it lands on that same first place, so this is
-     * the property most directly at risk, pinned on its own rather than left to the oracle.
-     */
+    /// Leftmost-first, explicitly: a lazy run stops at the **first** place its continuation
+    /// can match. Skipping ahead is only sound if it lands on that same first place, so this is
+    /// the property most directly at risk, pinned on its own rather than left to the oracle.
     @Test
     void theRunStillStopsAtTheFirstCandidateNotALaterOne() {
         final BytePattern p = BytePattern.compile("(?s)(.*?)  </batch>\\n");
@@ -196,10 +188,8 @@ class LazyRunSkipTest {
         assertThat(m.groupString(0)).isEqualTo("one  </batch>\n");
     }
 
-    /**
-     * A candidate byte the class rejects must end the run, not be skipped past. {@code [a-z]*?}
-     * cannot cross the digit, so there is no match even though the terminator is beyond it.
-     */
+    /// A candidate byte the class rejects must end the run, not be skipped past. `[a-z]*?`
+    /// cannot cross the digit, so there is no match even though the terminator is beyond it.
     @Test
     void runThatCannotReachTheCandidateStillFails() {
         final BytePattern p = BytePattern.compile("^([a-z]*?)X$");
@@ -233,7 +223,7 @@ class LazyRunSkipTest {
         }
     }
 
-    /** Text drawn from the alphabet these patterns care about, multi-byte characters included. */
+    /// Text drawn from the alphabet these patterns care about, multi-byte characters included.
     private static String randomText(final Random random) {
         final String alphabet = "abcxX<>/ \néé中B1";
         final int length = random.nextInt(24);

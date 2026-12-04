@@ -22,92 +22,90 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * How the bytes of an input are meant to be read as text.
- *
- * <p>The engine matches bytes, not characters (D13), so an encoding matters at exactly two
- * boundaries: turning a configuration's delimiters into bytes to look for, and turning a
- * captured value into what a sink declares it accepts at the write (design 25). In between, a
- * value carries its own tag and nothing else needs to know.
- *
- * <p>Three encodings are handled here rather than by the JDK, because each has a definition
- * simpler than a lookup table. {@link #LATIN_1} and {@link #RAW} map every byte to the code point
- * of the same number — so a {@code raw} capture written to a {@code raw} sink is the bytes it
- * matched, and a text function on it sees one character per byte (design 25).
- * {@link #ASCII} is the same for the low half and a replacement character above it.
- *
- * <p>{@link #AUTO} is not an encoding; it is an instruction to look at the input's byte-order
- * mark and, failing that, to assume UTF-8.
- */
+/// How the bytes of an input are meant to be read as text.
+///
+/// The engine matches bytes, not characters (D13), so an encoding matters at exactly two
+/// boundaries: turning a configuration's delimiters into bytes to look for, and turning a
+/// captured value into what a sink declares it accepts at the write (design 25). In between, a
+/// value carries its own tag and nothing else needs to know.
+///
+/// Three encodings are handled here rather than by the JDK, because each has a definition
+/// simpler than a lookup table. [#LATIN_1] and [#RAW] map every byte to the code point
+/// of the same number — so a `raw` capture written to a `raw` sink is the bytes it
+/// matched, and a text function on it sees one character per byte (design 25).
+/// [#ASCII] is the same for the low half and a replacement character above it.
+///
+/// [#AUTO] is not an encoding; it is an instruction to look at the input's byte-order
+/// mark and, failing that, to assume UTF-8.
 public enum Encoding {
 
-    /** UTF-8. The default, and the tag of every literal, composite and function result. */
+    /// UTF-8. The default, and the tag of every literal, composite and function result.
     UTF_8("utf-8", "UTF-8"),
-    /** UTF-16, least significant byte first. */
+    /// UTF-16, least significant byte first.
     UTF_16LE("utf-16le", "UTF-16LE"),
-    /** UTF-16, most significant byte first. */
+    /// UTF-16, most significant byte first.
     UTF_16BE("utf-16be", "UTF-16BE"),
 
-    /** ISO-8859-1. Every byte is the code point of the same number. */
+    /// ISO-8859-1. Every byte is the code point of the same number.
     LATIN_1("iso-8859-1", "ISO-8859-1"),
-    /** Windows-1252 — Latin-1 plus a euro sign and typographic quotes where Latin-1 has controls. */
+    /// Windows-1252 — Latin-1 plus a euro sign and typographic quotes where Latin-1 has controls.
     WINDOWS_1252("windows-1252", "windows-1252"),
-    /** ISO-8859-15 — Latin-1 with a euro sign. */
+    /// ISO-8859-15 — Latin-1 with a euro sign.
     ISO_8859_15("iso-8859-15", "ISO-8859-15"),
 
-    /** ISO-8859-2 — Central European. */
+    /// ISO-8859-2 — Central European.
     ISO_8859_2("iso-8859-2", "ISO-8859-2"),
-    /** Windows-1250 — Central European. */
+    /// Windows-1250 — Central European.
     WINDOWS_1250("windows-1250", "windows-1250"),
-    /** ISO-8859-5 — Cyrillic. */
+    /// ISO-8859-5 — Cyrillic.
     ISO_8859_5("iso-8859-5", "ISO-8859-5"),
-    /** Windows-1251 — Cyrillic. */
+    /// Windows-1251 — Cyrillic.
     WINDOWS_1251("windows-1251", "windows-1251"),
-    /** KOI8-R — Russian. */
+    /// KOI8-R — Russian.
     KOI8_R("koi8-r", "KOI8-R"),
-    /** ISO-8859-7 — Greek. */
+    /// ISO-8859-7 — Greek.
     ISO_8859_7("iso-8859-7", "ISO-8859-7"),
-    /** Windows-1253 — Greek. */
+    /// Windows-1253 — Greek.
     WINDOWS_1253("windows-1253", "windows-1253"),
-    /** ISO-8859-9 — Turkish. */
+    /// ISO-8859-9 — Turkish.
     ISO_8859_9("iso-8859-9", "ISO-8859-9"),
-    /** Windows-1254 — Turkish. */
+    /// Windows-1254 — Turkish.
     WINDOWS_1254("windows-1254", "windows-1254"),
 
-    /** ISO-8859-6 — Arabic. */
+    /// ISO-8859-6 — Arabic.
     ISO_8859_6("iso-8859-6", "ISO-8859-6"),
-    /** Windows-1256 — Arabic. */
+    /// Windows-1256 — Arabic.
     WINDOWS_1256("windows-1256", "windows-1256"),
-    /** ISO-8859-8 — Hebrew. */
+    /// ISO-8859-8 — Hebrew.
     ISO_8859_8("iso-8859-8", "ISO-8859-8"),
-    /** Windows-1255 — Hebrew. */
+    /// Windows-1255 — Hebrew.
     WINDOWS_1255("windows-1255", "windows-1255"),
 
-    /** Shift JIS — Japanese. */
+    /// Shift JIS — Japanese.
     SHIFT_JIS("shift_jis", "Shift_JIS"),
-    /** EUC-JP — Japanese. */
+    /// EUC-JP — Japanese.
     EUC_JP("euc-jp", "EUC-JP"),
-    /** ISO-2022-JP — Japanese, as used in mail. */
+    /// ISO-2022-JP — Japanese, as used in mail.
     ISO_2022_JP("iso-2022-jp", "ISO-2022-JP"),
-    /** GBK — Simplified Chinese. */
+    /// GBK — Simplified Chinese.
     GBK("gbk", "GBK"),
-    /** GB18030 — Chinese, a superset of GBK. */
+    /// GB18030 — Chinese, a superset of GBK.
     GB18030("gb18030", "GB18030"),
-    /** Big5 — Traditional Chinese. */
+    /// Big5 — Traditional Chinese.
     BIG5("big5", "Big5"),
-    /** EUC-KR — Korean. */
+    /// EUC-KR — Korean.
     EUC_KR("euc-kr", "EUC-KR"),
 
-    /** US-ASCII. Anything above 0x7F is not text. */
+    /// US-ASCII. Anything above 0x7F is not text.
     ASCII("us-ascii", "US-ASCII"),
-    /** Windows-874 — Thai. */
+    /// Windows-874 — Thai.
     WINDOWS_874("windows-874", "x-windows-874", "windows-874"),
-    /** Windows-1258 — Vietnamese. */
+    /// Windows-1258 — Vietnamese.
     WINDOWS_1258("windows-1258", "x-windows-1258", "windows-1258"),
 
-    /** No text interpretation: every byte is the code point of the same number. */
+    /// No text interpretation: every byte is the code point of the same number.
     RAW("raw"),
-    /** Look at the byte-order mark; failing that, UTF-8. */
+    /// Look at the byte-order mark; failing that, UTF-8.
     AUTO("auto");
 
     private static final Map<String, Encoding> BY_LABEL = byLabel();
@@ -120,7 +118,7 @@ public enum Encoding {
         this.charset = resolve(charsetNames);
     }
 
-    /** The canonical name for this encoding. */
+    /// The canonical name for this encoding.
     public String label() {
         return label;
     }
@@ -130,7 +128,7 @@ public enum Encoding {
         return label;
     }
 
-    /** True if every byte is exactly one character. */
+    /// True if every byte is exactly one character.
     public boolean isSingleByte() {
         return switch (this) {
             case LATIN_1, ASCII, RAW, WINDOWS_1252, ISO_8859_15, ISO_8859_2, WINDOWS_1250,
@@ -141,38 +139,34 @@ public enum Encoding {
         };
     }
 
-    /**
-     * True if bytes in this encoding can be written out as UTF-8 unchanged.
-     *
-     * <p>A value's UTF-8 form is its own bytes under any of these (design 25), so this is the
-     * test for whether a decode is needed at all — and for most real inputs the answer is no.
-     *
-     * <p>ASCII qualifies as a fast path: a byte above 0x7F is not ASCII at all, and passing it
-     * through unchanged (rather than paying a conversion to substitute a replacement character,
-     * as {@link #decode} does) is the deliberate garbage-in-garbage-out trade for the common
-     * case where the input really is ASCII.
-     */
+    /// True if bytes in this encoding can be written out as UTF-8 unchanged.
+    ///
+    /// A value's UTF-8 form is its own bytes under any of these (design 25), so this is the
+    /// test for whether a decode is needed at all — and for most real inputs the answer is no.
+    ///
+    /// ASCII qualifies as a fast path: a byte above 0x7F is not ASCII at all, and passing it
+    /// through unchanged (rather than paying a conversion to substitute a replacement character,
+    /// as [#decode] does) is the deliberate garbage-in-garbage-out trade for the common
+    /// case where the input really is ASCII.
     public boolean isUtf8Compatible() {
         return this == UTF_8 || this == ASCII || this == AUTO;
     }
 
-    /** True if this build can actually read this encoding. */
+    /// True if this build can actually read this encoding.
     public boolean isAvailable() {
         return charset != null || this == RAW || this == AUTO;
     }
 
-    /**
-     * The JDK charset behind this encoding, or null if it has none ({@link #RAW}, {@link #AUTO})
-     * or this runtime supports none of its names.
-     *
-     * <p>Where an encoding lists more than one name they are alternative spellings of the same
-     * charset, tried in order because runtimes differ over which spelling is canonical. None of
-     * them is an approximation of another: an encoding decodes exactly what it says it does, or
-     * this runtime does not have it and the configuration naming it is refused at compile time
-     * (E22). Substituting a near neighbour — windows-31j for Shift_JIS, TIS-620 for
-     * windows-874 — would decode the vendor rows differently with nothing said, and a wrong
-     * character is worse than a refusal that names the problem.
-     */
+    /// The JDK charset behind this encoding, or null if it has none ([#RAW], [#AUTO])
+    /// or this runtime supports none of its names.
+    ///
+    /// Where an encoding lists more than one name they are alternative spellings of the same
+    /// charset, tried in order because runtimes differ over which spelling is canonical. None of
+    /// them is an approximation of another: an encoding decodes exactly what it says it does, or
+    /// this runtime does not have it and the configuration naming it is refused at compile time
+    /// (E22). Substituting a near neighbour — windows-31j for Shift_JIS, TIS-620 for
+    /// windows-874 — would decode the vendor rows differently with nothing said, and a wrong
+    /// character is worse than a refusal that names the problem.
     public Charset charset() {
         return charset;
     }
@@ -190,15 +184,13 @@ public enum Encoding {
     // Naming
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Find an encoding by name, forgivingly.
-     *
-     * <p>Case, hyphens, underscores and spaces are ignored, and the common aliases are accepted,
-     * because these names are typed by people and {@code Windows-1252}, {@code windows1252} and
-     * {@code cp1252} all mean the same thing.
-     *
-     * @return the encoding, or null if the name is not one this engine knows
-     */
+    /// Find an encoding by name, forgivingly.
+    ///
+    /// Case, hyphens, underscores and spaces are ignored, and the common aliases are accepted,
+    /// because these names are typed by people and `Windows-1252`, `windows1252` and
+    /// `cp1252` all mean the same thing.
+    ///
+    /// @return the encoding, or null if the name is not one this engine knows
     public static Encoding fromLabel(final String name) {
         return name == null ? null : BY_LABEL.get(normalise(name));
     }
@@ -260,17 +252,15 @@ public enum Encoding {
     // Detection and inheritance
     // -----------------------------------------------------------------------------------
 
-    /**
-     * What a byte-order mark at the start of some bytes says, if anything.
-     *
-     * @param encoding the encoding it indicates
-     * @param length   how many bytes the mark occupies, which the reader must skip
-     */
+    /// What a byte-order mark at the start of some bytes says, if anything.
+    ///
+    /// @param encoding the encoding it indicates
+    /// @param length   how many bytes the mark occupies, which the reader must skip
     public record ByteOrderMark(Encoding encoding, int length) {
 
     }
 
-    /** Read a byte-order mark, or null if there is none. */
+    /// Read a byte-order mark, or null if there is none.
     public static ByteOrderMark detectByteOrderMark(final byte[] bytes) {
         if (bytes.length >= 3
             && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
@@ -285,13 +275,11 @@ public enum Encoding {
         return null;
     }
 
-    /**
-     * The encoding in force somewhere, given what was declared there and what encloses it.
-     *
-     * <p>Saying nothing inherits. So does saying {@code auto}, which is the distinction worth
-     * having: {@code auto} at the root means detect, and {@code auto} further in means "whatever
-     * was decided out there".
-     */
+    /// The encoding in force somewhere, given what was declared there and what encloses it.
+    ///
+    /// Saying nothing inherits. So does saying `auto`, which is the distinction worth
+    /// having: `auto` at the root means detect, and `auto` further in means "whatever
+    /// was decided out there".
     public static Encoding resolve(final Encoding declared, final Encoding parent) {
         return declared == null || declared == AUTO ? parent : declared;
     }
@@ -300,12 +288,12 @@ public enum Encoding {
     // Conversion
     // -----------------------------------------------------------------------------------
 
-    /** Read bytes as text. Anything that cannot be read becomes a replacement character. */
+    /// Read bytes as text. Anything that cannot be read becomes a replacement character.
     public String decode(final byte[] bytes) {
         return decode(bytes, 0, bytes.length);
     }
 
-    /** Read part of an array as text. */
+    /// Read part of an array as text.
     public String decode(final byte[] bytes, final int from, final int length) {
         return switch (this) {
             case UTF_8, AUTO -> new String(bytes, from, length, StandardCharsets.UTF_8);
@@ -323,7 +311,7 @@ public enum Encoding {
         };
     }
 
-    /** Write text as bytes. Anything this encoding cannot express becomes a question mark. */
+    /// Write text as bytes. Anything this encoding cannot express becomes a question mark.
     public byte[] encode(final String text) {
         return switch (this) {
             case UTF_8, AUTO -> text.getBytes(StandardCharsets.UTF_8);

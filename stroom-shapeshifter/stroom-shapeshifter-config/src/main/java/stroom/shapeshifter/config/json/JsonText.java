@@ -20,28 +20,26 @@ import stroom.shapeshifter.config.ConfigException;
 
 import java.util.Map;
 
-/**
- * JSON text in and out of the tree: the client's parser and everyone's printer.
- *
- * <p>The engine parses with Jackson and could print with it, but the client cannot, and a
- * project printed on one side of the wire should read the same as one printed on the other —
- * so this printer is the one both use, and {@code ProjectReader} keeps Jackson only for
- * reading. The parser exists because a JavaScript {@code JSON.parse} makes every number a
- * double, and {@link JsonNumber} keeps the spelling: it is the whole of RFC 8259, strict about
- * what it accepts (no comments, no trailing commas, no bare words but the three literals) and
- * naming the line and column of what it refuses, because a configuration is edited by hand.
- *
- * <p>The pretty form is two-space indented, one member or element per line, {@code "key":
- * value}, and {@code {}}/{@code []} for empty; the compact form has no whitespace at all.
- * Non-ASCII is written as itself — the wire is UTF-8 — and only the quote, the backslash
- * and control characters are escaped.
- */
+/// JSON text in and out of the tree: the client's parser and everyone's printer.
+///
+/// The engine parses with Jackson and could print with it, but the client cannot, and a
+/// project printed on one side of the wire should read the same as one printed on the other —
+/// so this printer is the one both use, and `ProjectReader` keeps Jackson only for
+/// reading. The parser exists because a JavaScript `JSON.parse` makes every number a
+/// double, and [JsonNumber] keeps the spelling: it is the whole of RFC 8259, strict about
+/// what it accepts (no comments, no trailing commas, no bare words but the three literals) and
+/// naming the line and column of what it refuses, because a configuration is edited by hand.
+///
+/// The pretty form is two-space indented, one member or element per line, `"key":
+/// value`, and `{}`/`[]` for empty; the compact form has no whitespace at all.
+/// Non-ASCII is written as itself — the wire is UTF-8 — and only the quote, the backslash
+/// and control characters are escaped.
 public final class JsonText {
 
     private JsonText() {
     }
 
-    /** @throws ConfigException naming line and column, if the text is not JSON */
+    /// @throws ConfigException naming line and column, if the text is not JSON
     public static JsonValue parse(final String text) {
         final Parser parser = new Parser(text);
         final JsonValue value = parser.value();
@@ -65,7 +63,7 @@ public final class JsonText {
         return out.toString();
     }
 
-    /** @param depth the current indentation level, or -1 for the compact form */
+    /// @param depth the current indentation level, or -1 for the compact form
     private static void write(final StringBuilder out, final JsonValue value, final int depth) {
         final int inner = depth < 0 ? -1 : depth + 1;
         if (value instanceof JsonObject object) {
@@ -341,7 +339,7 @@ public final class JsonText {
             return (char) code;
         }
 
-        /** The number's spelling, checked against the JSON grammar and kept as it was. */
+        /// The number's spelling, checked against the JSON grammar and kept as it was.
         private JsonNumber number() {
             final int start = pos;
             if (peek() == '-') {

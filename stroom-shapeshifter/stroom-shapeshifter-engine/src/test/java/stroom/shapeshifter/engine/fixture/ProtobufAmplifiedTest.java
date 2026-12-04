@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The engine's library-free protobuf parse against protobuf-java's reading of messages it wrote (design 40 §6). */
+/// The engine's library-free protobuf parse against protobuf-java's reading of messages it wrote (design 40 §6).
 class ProtobufAmplifiedTest {
 
     @Test

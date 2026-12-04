@@ -9,12 +9,10 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The line idiom {@code ((?:[^\n]*\n)*?)lit} compiles to the tree's iterative {@code RunLoop}
- * (design 07 Phase 2) instead of the recursive {@code Loop}. These pin that the two agree with
- * each other and with the JDK — spans and captures — on the shapes that distinguish a lazy unit
- * loop from anything else, and that a 64 KiB region no longer trips the depth guard.
- */
+/// The line idiom `((?:[^\n]*\n)*?)lit` compiles to the tree's iterative `RunLoop`
+/// (design 07 Phase 2) instead of the recursive `Loop`. These pin that the two agree with
+/// each other and with the JDK — spans and captures — on the shapes that distinguish a lazy unit
+/// loop from anything else, and that a 64 KiB region no longer trips the depth guard.
 class RunLoopTest {
 
     private static final String IDIOM = "  <batch id=\"([^\"]*)\">\\n((?:[^\\n]*\\n)*?)  </batch>\\n";

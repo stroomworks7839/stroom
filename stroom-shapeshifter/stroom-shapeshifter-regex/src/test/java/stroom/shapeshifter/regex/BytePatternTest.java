@@ -170,12 +170,10 @@ class BytePatternTest {
         assertThat(BytePattern.compile("^\\p{IsGreek}+$").matcher().find(bytes("Ωμέγα"))).isTrue();
     }
 
-    /**
-     * The two families are kept apart: {@code \p{...}} is Unicode properties and nothing else,
-     * while the ASCII POSIX classes have their own bracket spelling. Perl and the JDK let
-     * {@code \p{Alpha}} mean the ASCII one, which reads like a Unicode property and is not — the
-     * kind of quiet wrongness that surfaces months later as an under-counting report.
-     */
+    /// The two families are kept apart: `\p{...}` is Unicode properties and nothing else,
+    /// while the ASCII POSIX classes have their own bracket spelling. Perl and the JDK let
+    /// `\p{Alpha}` mean the ASCII one, which reads like a Unicode property and is not — the
+    /// kind of quiet wrongness that surfaces months later as an under-counting report.
     @Test
     void posixClassesAreSpeltWithBracketsAndAreAscii() {
         assertThat(BytePattern.compile("^[[:alpha:]]+$").matcher().find(bytes("abc"))).isTrue();
@@ -188,11 +186,9 @@ class BytePatternTest {
                 .hasMessageContaining("[[:alpha:]]");
     }
 
-    /**
-     * The shorthands are Unicode by default, with {@code (?-u)} for the ASCII meanings — the
-     * opposite of the JDK's default, and chosen because log data is full of accented text that an
-     * ASCII {@code \w} silently declines to match.
-     */
+    /// The shorthands are Unicode by default, with `(?-u)` for the ASCII meanings — the
+    /// opposite of the JDK's default, and chosen because log data is full of accented text that an
+    /// ASCII `\w` silently declines to match.
     @Test
     void shorthandsAreUnicodeUnlessSwitchedOff() {
         assertThat(BytePattern.compile("^\\w+$").matcher().find(bytes("café"))).isTrue();

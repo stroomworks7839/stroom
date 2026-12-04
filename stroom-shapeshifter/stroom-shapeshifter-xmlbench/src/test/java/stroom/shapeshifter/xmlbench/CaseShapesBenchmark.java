@@ -41,14 +41,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * One case in each of its configuration shapes (design 37 phase 8), the shapes gated
- * byte-identical against Saxon by {@link CaseShapesTest}. Not part of the {@code jmh} task:
- * the question here is not shapeshifter against Saxon but one shape against another, and it
- * is asked by hand — {@code org.openjdk.jmh.Main CaseShapesBenchmark -p shape=...} — when a
- * shape is written, not on every run. The shapes stay as fixtures; their numbers are in
- * design 37 §9.
- */
+/// One case in each of its configuration shapes (design 37 phase 8), the shapes gated
+/// byte-identical against Saxon by [CaseShapesTest]. Not part of the `jmh` task:
+/// the question here is not shapeshifter against Saxon but one shape against another, and it
+/// is asked by hand — `org.openjdk.jmh.Main CaseShapesBenchmark -p shape=...` — when a
+/// shape is written, not on every run. The shapes stay as fixtures; their numbers are in
+/// design 37 §9.
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3)

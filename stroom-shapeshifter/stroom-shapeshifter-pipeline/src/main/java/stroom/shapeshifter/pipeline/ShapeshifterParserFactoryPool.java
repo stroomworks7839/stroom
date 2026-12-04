@@ -20,10 +20,8 @@ import stroom.pipeline.cache.PoolItem;
 import stroom.pipeline.cache.StoredParserFactory;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 
-/**
- * Compiled configurations, pooled per document the way DS3's parser factories are: compilation
- * is the expensive step, a parser is cheap, and a document that changes evicts its entry.
- */
+/// Compiled configurations, pooled per document the way DS3's parser factories are: compilation
+/// is the expensive step, a parser is cheap, and a document that changes evicts its entry.
 public interface ShapeshifterParserFactoryPool {
 
     PoolItem<StoredParserFactory> borrowObject(ShapeshifterDoc doc, boolean usePool);

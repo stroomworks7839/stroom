@@ -32,10 +32,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * {@code dictionary}: as {@code stroom.pipeline.xsltfunctions.Dictionary}: a dictionary's combined
- * words by its uuid or, failing that, its name, remembered for the run.
- */
+/// `dictionary`: as `stroom.pipeline.xsltfunctions.Dictionary`: a dictionary's combined
+/// words by its uuid or, failing that, its name, remembered for the run.
 public final class DictionaryFunction extends StroomFunction {
 
     public DictionaryFunction() {

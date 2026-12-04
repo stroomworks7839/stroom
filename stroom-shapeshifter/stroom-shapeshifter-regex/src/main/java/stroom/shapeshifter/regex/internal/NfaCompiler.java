@@ -28,23 +28,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.IntConsumer;
 
-/**
- * Compiles {@link Hir} into a Thompson NFA program.
- * <p>
- * Ordering encodes preference: the first target of a {@code SPLIT} is tried first, so a greedy
- * repetition points at its body and a lazy one points at its exit. The VM walks threads in that
- * order, which is what produces leftmost-first (Perl) semantics rather than POSIX
- * leftmost-longest.
- * <p>
- * Character classes become alternations of byte-range chains, using the same UTF-8 sequences as
- * the scan plan ({@link Utf8}), so every engine accepts exactly the same characters.
- */
+/// Compiles [Hir] into a Thompson NFA program.
+///
+/// Ordering encodes preference: the first target of a `SPLIT` is tried first, so a greedy
+/// repetition points at its body and a lazy one points at its exit. The VM walks threads in that
+/// order, which is what produces leftmost-first (Perl) semantics rather than POSIX
+/// leftmost-longest.
+///
+/// Character classes become alternations of byte-range chains, using the same UTF-8 sequences as
+/// the scan plan ([Utf8]), so every engine accepts exactly the same characters.
 public final class NfaCompiler {
 
-    /** Guards against a pattern expanding into an unreasonable program. */
+    /// Guards against a pattern expanding into an unreasonable program.
     private static final int MAX_INSTRUCTIONS = 64 * 1024;
 
-    /** Bound on unrolling a counted repetition. */
+    /// Bound on unrolling a counted repetition.
     private static final int MAX_UNROLL = 1000;
 
     private final String pattern;
@@ -52,27 +50,27 @@ public final class NfaCompiler {
     private final List<byte[]> classes = new ArrayList<>();
     private final List<int[]> dispatchTables = new ArrayList<>();
 
-    /** Sub-programs compiled for lookaround and atomic groups, with lookbehind length bounds. */
+    /// Sub-programs compiled for lookaround and atomic groups, with lookbehind length bounds.
     private final List<Nfa> subs = new ArrayList<>();
     private final List<int[]> subBounds = new ArrayList<>();
 
-    /** Slot space shared with sub-programs, so a capture inside a lookahead lands where the
-     * matcher expects it. */
+    /// Slot space shared with sub-programs, so a capture inside a lookahead lands where the
+    /// matcher expects it.
     private int groupCount;
     private boolean multiline;
 
-    /** Whether this program will run only on the unbounded backtracker, which is what makes
-     * {@link Nfa#CLASS_STAR} safe to emit. */
+    /// Whether this program will run only on the unbounded backtracker, which is what makes
+    /// [Nfa#CLASS_STAR] safe to emit.
     private boolean fancy;
 
-    /** Whether byte-safe classes are emitted as single-byte tables instead of character
-     * tries — the reverse start-finder's mode; see {@link #compileByteLevel}. */
+    /// Whether byte-safe classes are emitted as single-byte tables instead of character
+    /// tries — the reverse start-finder's mode; see [#compileByteLevel].
     private boolean byteLevelClasses;
 
-    /** Dispatch tables holding the "continues past the class" sentinel, patched once it is known. */
+    /// Dispatch tables holding the "continues past the class" sentinel, patched once it is known.
     private final List<Integer> tablesToPatch = new ArrayList<>();
 
-    /** Ids handed out to the empty-iteration guards; see {@link #emitRepeat}. */
+    /// Ids handed out to the empty-iteration guards; see [#emitRepeat].
     private int marks;
 
     private final ByteForm form;
@@ -82,10 +80,8 @@ public final class NfaCompiler {
         this.pattern = pattern;
     }
 
-    /**
-     * <p>The {@code encoding} parameter, placed as phase 1's seam, is read since phase 3: it
-     * selects the {@link ByteForm} the lowering compiles against (design/19).
-     */
+    /// The `encoding` parameter, placed as phase 1's seam, is read since phase 3: it
+    /// selects the [ByteForm] the lowering compiles against (design/19).
     public static Nfa compile(final Hir root,
                               final int groupCount,
                               final boolean multiline,
@@ -94,10 +90,8 @@ public final class NfaCompiler {
         return compile(root, groupCount, multiline, pattern, false, false, ByteForm.of(encoding));
     }
 
-    /**
-     * As {@link #compile}, for a pattern that will run only on the unbounded backtracker —
-     * which unlocks the {@link Nfa#CLASS_STAR} form no other engine can execute.
-     */
+    /// As [#compile], for a pattern that will run only on the unbounded backtracker —
+    /// which unlocks the [Nfa#CLASS_STAR] form no other engine can execute.
     public static Nfa compileFancy(final Hir root,
                                    final int groupCount,
                                    final boolean multiline,
@@ -106,16 +100,14 @@ public final class NfaCompiler {
         return compile(root, groupCount, multiline, pattern, true, false, ByteForm.of(encoding));
     }
 
-    /**
-     * As {@link #compile}, for the reverse start-finder ({@link Reverse}): a byte-safe class
-     * — ASCII-only, or containing every non-ASCII code point — is emitted as one single-byte
-     * table instead of a lead-byte-first character trie, because the finder consumes bytes
-     * right to left and a trie's byte order is the one thing reversal cannot keep. The table
-     * over-approximates: any byte of a member character is accepted where the trie demanded
-     * the character whole. That is safe in the one place this mode is used — the finder's
-     * proposals are verified by a forward anchored attempt, and an over-approximation can
-     * widen proposals but never produce the false miss that would be trusted.
-     */
+    /// As [#compile], for the reverse start-finder ([Reverse]): a byte-safe class
+    /// — ASCII-only, or containing every non-ASCII code point — is emitted as one single-byte
+    /// table instead of a lead-byte-first character trie, because the finder consumes bytes
+    /// right to left and a trie's byte order is the one thing reversal cannot keep. The table
+    /// over-approximates: any byte of a member character is accepted where the trie demanded
+    /// the character whole. That is safe in the one place this mode is used — the finder's
+    /// proposals are verified by a forward anchored attempt, and an over-approximation can
+    /// widen proposals but never produce the false miss that would be trusted.
     static Nfa compileByteLevel(final Hir root,
                                 final int groupCount,
                                 final boolean multiline,
@@ -143,16 +135,14 @@ public final class NfaCompiler {
         return compiler.build(groupCount, multiline, Analysis.byteLength(root)[0]);
     }
 
-    /**
-     * Compiles a lookaround or atomic-group body. The program shares the parent's slot space —
-     * a capture inside a lookahead is a capture like any other — and has no {@code SAVE 0} /
-     * {@code SAVE 1} wrapper, because a sub-match must not disturb the overall match span.
-     */
-    /* Sub-programs stay exact even under the byte-level mode: the over-approximation that
-     * is safe for the finder's own consuming path inverts inside a negative lookaround,
-     * where widening the body narrows the outer acceptance — the trusted-false-miss class
-     * the mode's audit documented. Unreachable today (Reverse refuses Look/Atomic), and
-     * deliberately not pre-wired for the v2 that might not notice. */
+    /// Compiles a lookaround or atomic-group body. The program shares the parent's slot space —
+    /// a capture inside a lookahead is a capture like any other — and has no `SAVE 0` /
+    /// `SAVE 1` wrapper, because a sub-match must not disturb the overall match span.
+    // Sub-programs stay exact even under the byte-level mode: the over-approximation that
+    // is safe for the finder's own consuming path inverts inside a negative lookaround,
+    // where widening the body narrows the outer acceptance — the trusted-false-miss class
+    // the mode's audit documented. Unreachable today (Reverse refuses Look/Atomic), and
+    // deliberately not pre-wired for the v2 that might not notice.
     private Nfa compileSub(final Hir body) {
         final NfaCompiler compiler = new NfaCompiler(pattern, form);
         compiler.groupCount = groupCount;
@@ -257,31 +247,28 @@ public final class NfaCompiler {
         }
     }
 
-    /**
-     * A class becomes one table-driven instruction for its single-byte members, plus a <b>trie
-     * over byte ranges with shared tails</b> for the multi-byte ones.
-     *
-     * <h2>Why not the obvious encoding</h2>
-     * The obvious encoding is an alternation over every UTF-8 byte-range sequence the class
-     * expands to. It is also catastrophic, and was: a Unicode {@code \w} is some seven hundred
-     * code point ranges, and {@code (\w+):\s*(\S+)} compiled to <b>11,007 instructions against 9
-     * for its ASCII equivalent, and ran 1,237× slower</b>. A simulation's cost per input byte is
-     * proportional to the number of live threads, and a flat alternation makes every sequence a
-     * live thread at every position.
-     * <p>
-     * Sharing the tails alone does not fix it, because the {@code SPLIT} dispatch is itself one
-     * instruction per sequence. What is needed is sharing at both ends:
-     * <ul>
-     *   <li><b>Prefixes</b> — sequences beginning with the same byte range become one transition
-     *       into a shared subtree, so the dispatch is over <em>distinct lead ranges</em> (of which
-     *       there are a handful) rather than over sequences (of which there are hundreds).</li>
-     *   <li><b>Suffixes</b> — subtrees that compile to the same thing are emitted once. Nearly
-     *       every multi-byte sequence ends in {@code [80-BF]} runs, so this collapses the bulk of
-     *       what remains.</li>
-     * </ul>
-     * Single-byte members stay a 256-entry table, which is one instruction for the whole of ASCII
-     * and the case that matters most in practice.
-     */
+    /// A class becomes one table-driven instruction for its single-byte members, plus a **trie
+    /// over byte ranges with shared tails** for the multi-byte ones.
+    ///
+    /// ## Why not the obvious encoding
+    ///
+    /// The obvious encoding is an alternation over every UTF-8 byte-range sequence the class
+    /// expands to. It is also catastrophic, and was: a Unicode `\w` is some seven hundred
+    /// code point ranges, and `(\w+):\s*(\S+)` compiled to **11,007 instructions against 9
+    /// for its ASCII equivalent, and ran 1,237× slower**. A simulation's cost per input byte is
+    /// proportional to the number of live threads, and a flat alternation makes every sequence a
+    /// live thread at every position.
+    ///
+    /// Sharing the tails alone does not fix it, because the `SPLIT` dispatch is itself one
+    /// instruction per sequence. What is needed is sharing at both ends:
+    /// - **Prefixes** — sequences beginning with the same byte range become one transition
+    ///       into a shared subtree, so the dispatch is over *distinct lead ranges* (of which
+    ///       there are a handful) rather than over sequences (of which there are hundreds).
+    /// - **Suffixes** — subtrees that compile to the same thing are emitted once. Nearly
+    ///       every multi-byte sequence ends in `[80-BF]` runs, so this collapses the bulk of
+    ///       what remains.
+    /// Single-byte members stay a 256-entry table, which is one instruction for the whole of ASCII
+    /// and the case that matters most in practice.
     private void emitClass(final Hir.CharClass charClass) {
         if (byteLevelClasses && byteSafe(charClass, form)) {
             // The reverse mode: one table test per byte; see compileByteLevel.
@@ -344,13 +331,11 @@ public final class NfaCompiler {
         tablesToPatch.clear();
     }
 
-    /** Marks a successor that continues past the class, whose target is not yet known. */
+    /// Marks a successor that continues past the class, whose target is not yet known.
     private static final int EXIT = -2;
 
-    /**
-     * Emits a trie node's dispatch and returns its entry point. Children are emitted first, so a
-     * node's transitions can name them directly and no jump is needed between levels.
-     */
+    /// Emits a trie node's dispatch and returns its entry point. Children are emitted first, so a
+    /// node's transitions can name them directly and no jump is needed between levels.
     private int compileTrie(final Trie node,
                             final List<Integer> toExit,
                             final Map<String, Integer> shared) {
@@ -466,7 +451,7 @@ public final class NfaCompiler {
         return entry;
     }
 
-    /** The byte values a dispatch branch covers, whether it is a range or a table. */
+    /// The byte values a dispatch branch covers, whether it is a range or a table.
     private int[] bytesOf(final int[] transition) {
         if (transition[0] >= 0) {
             final int[] values = new int[transition[1] - transition[0] + 1];
@@ -490,7 +475,7 @@ public final class NfaCompiler {
         return values;
     }
 
-    /** A dispatch branch: a byte range, or a table where the values are not contiguous. */
+    /// A dispatch branch: a byte range, or a table where the values are not contiguous.
     private int emitTransition(final int[] transition) {
         return transition[0] < 0
                 ? emitByte(Nfa.BYTE_CLASS, transition[1], 0, transition[2])
@@ -501,11 +486,9 @@ public final class NfaCompiler {
         toExit.add(pc);
     }
 
-    /**
-     * A node of the byte-range trie: transitions in insertion order, each with the subtree that
-     * follows it. Order is preference order, but the alternatives are byte-disjoint, so the
-     * class matches the same characters whatever the order.
-     */
+    /// A node of the byte-range trie: transitions in insertion order, each with the subtree that
+    /// follows it. Order is preference order, but the alternatives are byte-disjoint, so the
+    /// class matches the same characters whatever the order.
     private static final class Trie {
 
         private final List<int[]> ranges = new ArrayList<>();
@@ -539,9 +522,7 @@ public final class NfaCompiler {
         emitBranches(branches.size(), i -> emitNode(branches.get(i)));
     }
 
-    /**
-     * Emits {@code count} alternatives in preference order, each ending in a jump past the rest.
-     */
+    /// Emits `count` alternatives in preference order, each ending in a jump past the rest.
     private void emitBranches(final int count, final IntConsumer emitBranch) {
         final List<Integer> exitJumps = new ArrayList<>();
         for (int i = 0; i < count; i++) {
@@ -666,11 +647,9 @@ public final class NfaCompiler {
         }
     }
 
-    /**
-     * Whether an unbounded repeat of this node can be measured in bytes: a class that is
-     * ASCII-only, or that contains every non-ASCII code point, accepts multi-byte characters
-     * exactly when it accepts each of their bytes.
-     */
+    /// Whether an unbounded repeat of this node can be measured in bytes: a class that is
+    /// ASCII-only, or that contains every non-ASCII code point, accepts multi-byte characters
+    /// exactly when it accepts each of their bytes.
     static boolean byteSafe(final Hir body, final ByteForm form) {
         return body instanceof Hir.CharClass charClass
                && (form.singleByte()
@@ -687,7 +666,7 @@ public final class NfaCompiler {
         return false;
     }
 
-    /** The byte-level acceptance table for a byte-safe class. */
+    /// The byte-level acceptance table for a byte-safe class.
     private byte[] byteTable(final CodePointSet set) {
         final byte[] table = new byte[256];
         if (form.singleByte()) {
@@ -720,7 +699,7 @@ public final class NfaCompiler {
         return pc;
     }
 
-    /** A byte-consuming instruction that continues somewhere other than the next instruction. */
+    /// A byte-consuming instruction that continues somewhere other than the next instruction.
     private int emitByte(final int op, final int a, final int b, final int successor) {
         final int pc = emit(op, a, b);
         instructions.get(pc)[3] = successor;

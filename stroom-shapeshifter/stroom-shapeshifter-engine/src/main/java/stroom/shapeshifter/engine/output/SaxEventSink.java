@@ -24,48 +24,44 @@ import org.xml.sax.helpers.AttributesImpl;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/**
- * An {@link OutputSink} that forwards structure as SAX events.
- *
- * <p>The same bookkeeping as {@link XmlByteSink}, spent differently: a declaration becomes
- * {@code startPrefixMapping}, attribute bytes accumulate into an {@code Attributes} object, the
- * deferred start fires as {@code startElement} at the first content or child, content is
- * {@code characters()}, and the document begins with the root element and ends with it. Bytes at
- * document level have nowhere to go: whitespace and an XML declaration are dropped, anything else
- * is a {@link StructureException} — a configuration that writes markup as text belongs to the
- * parse-and-forward path (design 20 S7), not here.
- *
- * <p>Unlike the byte sink this one must know every URI, so a prefix that is not bound in scope
- * is refused when the element or attribute using it is emitted. {@link #position()} counts
- * events, which is the currency attribution speaks in for this target (design 20 S5).
- */
+/// An [OutputSink] that forwards structure as SAX events.
+///
+/// The same bookkeeping as [XmlByteSink], spent differently: a declaration becomes
+/// `startPrefixMapping`, attribute bytes accumulate into an `Attributes` object, the
+/// deferred start fires as `startElement` at the first content or child, content is
+/// `characters()`, and the document begins with the root element and ends with it. Bytes at
+/// document level have nowhere to go: whitespace and an XML declaration are dropped, anything else
+/// is a [StructureException] — a configuration that writes markup as text belongs to the
+/// parse-and-forward path (design 20 S7), not here.
+///
+/// Unlike the byte sink this one must know every URI, so a prefix that is not bound in scope
+/// is refused when the element or attribute using it is emitted. [#position()] counts
+/// events, which is the currency attribution speaks in for this target (design 20 S5).
 public final class SaxEventSink implements OutputSink {
 
     private static final String XML_NS = "http://www.w3.org/XML/1998/namespace";
 
     private final ContentHandler handler;
-    /** The element being written, or null at document level: an element knows its own parent. */
+    /// The element being written, or null at document level: an element knows its own parent.
     private Element innermost;
     private final SaxEvents events = new SaxEvents();
-    /**
-     * The open attribute, as three fields rather than an object: its name (null when none is
-     * open), its omission rule, and its bytes in one buffer the sink keeps — an attribute per
-     * element per record was an object, a stream and a growing array each, a tenth of the
-     * XML parse row's time in {@code ensureCapacity} alone (design 41).
-     */
+    /// The open attribute, as three fields rather than an object: its name (null when none is
+    /// open), its omission rule, and its bytes in one buffer the sink keeps — an attribute per
+    /// element per record was an object, a stream and a growing array each, a tenth of the
+    /// XML parse row's time in `ensureCapacity` alone (design 41).
     private String attributeQName;
     private boolean attributeOmitIfEmpty;
     private byte[] attributeBytes = new byte[64];
     private int attributeLength;
-    /** The one attribute list handed to every {@code startElement}: SAX lets a handler read it during the call only. */
+    /// The one attribute list handed to every `startElement`: SAX lets a handler read it during the call only.
     private final AttributesImpl attributes = new AttributesImpl();
-    /** Elements finished with, for reuse: an element per event was an eighth of the row's allocation. */
+    /// Elements finished with, for reuse: an element per event was an eighth of the row's allocation.
     private Element spare;
     private final Utf8.Carry carry = new Utf8.Carry();
     private boolean documentStarted;
     private boolean documentEnded;
 
-    /** A sink delivering the document's events to a handler. */
+    /// A sink delivering the document's events to a handler.
     public SaxEventSink(final ContentHandler handler) {
         this.handler = handler;
     }
@@ -163,7 +159,7 @@ public final class SaxEventSink implements OutputSink {
         }
     }
 
-    /** An element that has ended goes on the spare list, its parent link reused as the list's. */
+    /// An element that has ended goes on the spare list, its parent link reused as the list's.
     private void recycle(final Element element) {
         element.close();
         element.parent = spare;
@@ -287,12 +283,10 @@ public final class SaxEventSink implements OutputSink {
         return uri;
     }
 
-    /**
-     * A prefix's binding here, or null — walked up the open elements rather than held as a map.
-     *
-     * <p>The two the document always has are answered without walking: the empty prefix is bound
-     * to no namespace, and {@code xml} is bound by the specification.
-     */
+    /// A prefix's binding here, or null — walked up the open elements rather than held as a map.
+    ///
+    /// The two the document always has are answered without walking: the empty prefix is bound
+    /// to no namespace, and `xml` is bound by the specification.
     private static String inScope(final Element from, final String prefix) {
         for (Element e = from; e != null; e = e.parent) {
             for (int i = 0; i < e.declarationCount; i += 2) {
@@ -307,7 +301,7 @@ public final class SaxEventSink implements OutputSink {
         return "xml".equals(prefix) ? XML_NS : null;
     }
 
-    /** Add a name and value to a flat pair array, growing it — null until the first pair. */
+    /// Add a name and value to a flat pair array, growing it — null until the first pair.
     private static String[] append(final String[] pairs, final int count,
                                    final String name, final String value) {
         String[] grown = pairs;
@@ -333,7 +327,7 @@ public final class SaxEventSink implements OutputSink {
         return element;
     }
 
-    /** The same, for the one call that names no subject. */
+    /// The same, for the one call that names no subject.
     private Element current(final String call) {
         final Element element = innermost;
         if (element == null) {
@@ -361,11 +355,9 @@ public final class SaxEventSink implements OutputSink {
         private String qName;
         private Element parent;
         private boolean omitIfEmpty;
-        /**
-         * Declarations and attributes as flat {@code prefix, uri, …} and {@code qName, value, …}
-         * pairs, null until there is one, and no scope map — a prefix is looked up by walking the
-         * open elements. The byte sink says why, at length; this is the same change.
-         */
+        /// Declarations and attributes as flat `prefix, uri, …` and `qName, value, …`
+        /// pairs, null until there is one, and no scope map — a prefix is looked up by walking the
+        /// open elements. The byte sink says why, at length; this is the same change.
         private String[] declarations;
         private int declarationCount;
         private String[] attributes;
@@ -374,7 +366,7 @@ public final class SaxEventSink implements OutputSink {
         private String uri;
         private String localName;
 
-        /** Take a spare (or a new) element into use: the arrays stay, the counts start at zero. */
+        /// Take a spare (or a new) element into use: the arrays stay, the counts start at zero.
         void open(final String name, final Element outer, final boolean omit) {
             qName = name;
             parent = outer;
@@ -386,7 +378,7 @@ public final class SaxEventSink implements OutputSink {
             localName = null;
         }
 
-        /** Drop what an ended element held, so a spare retains nothing but its arrays. */
+        /// Drop what an ended element held, so a spare retains nothing but its arrays.
         void close() {
             qName = null;
             if (attributes != null) {

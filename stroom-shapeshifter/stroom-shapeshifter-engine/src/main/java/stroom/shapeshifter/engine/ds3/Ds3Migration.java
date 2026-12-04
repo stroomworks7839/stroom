@@ -47,70 +47,64 @@ import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/**
- * Turns a DS3 configuration into a template configuration.
- *
- * <p>The two models disagree about what a configuration <i>is</i>. DS3 nests: an expression
- * contains groups, a group contains expressions and data, and the nesting is the control flow.
- * The template model dispatches: templates are flat, and a body hands content to whichever
- * templates carry the right mode. So converting is mostly flattening — every nested expression
- * becomes a template of its own with a generated mode, and its parent gets an
- * {@code apply-templates} naming that mode.
- *
- * <p>The other half is that DS3 has a fixed output format. It always produces {@code records:2}
- * XML with {@code <data>} elements, so the conversion also has to say what the output <i>is</i>:
- * the envelope, the record, the data element and its attributes, as the structural instructions
- * of design 20. It says nothing about how they look — indentation, escaping and wrapping are
- * the sink's (D41, Saxon's bytes) — and the rule that a record only appears when it has content
- * is the element's {@code omit-if-empty}. The result runs on the same engine as everything else
- * rather than needing a DS3 mode.
- *
- * <p>No configuration has to be migrated — D4 kept DS3 running untouched — but its fixtures are
- * the only external oracle this port has, so the conversion has to be exact.
- */
+/// Turns a DS3 configuration into a template configuration.
+///
+/// The two models disagree about what a configuration *is*. DS3 nests: an expression
+/// contains groups, a group contains expressions and data, and the nesting is the control flow.
+/// The template model dispatches: templates are flat, and a body hands content to whichever
+/// templates carry the right mode. So converting is mostly flattening — every nested expression
+/// becomes a template of its own with a generated mode, and its parent gets an
+/// `apply-templates` naming that mode.
+///
+/// The other half is that DS3 has a fixed output format. It always produces `records:2`
+/// XML with `<data>` elements, so the conversion also has to say what the output *is*:
+/// the envelope, the record, the data element and its attributes, as the structural instructions
+/// of design 20. It says nothing about how they look — indentation, escaping and wrapping are
+/// the sink's (D41, Saxon's bytes) — and the rule that a record only appears when it has content
+/// is the element's `omit-if-empty`. The result runs on the same engine as everything else
+/// rather than needing a DS3 mode.
+///
+/// No configuration has to be migrated — D4 kept DS3 running untouched — but its fixtures are
+/// the only external oracle this port has, so the conversion has to be exact.
 public final class Ds3Migration {
 
-    /** The declaration is document-level text; the sink writes everything from the root down. */
+    /// The declaration is document-level text; the sink writes everything from the root down.
     private static final String XML_DECLARATION = "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n";
     private static final String RECORDS_NAMESPACE = "records:2";
     private static final String XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
     private static final String SCHEMA_LOCATION = "records:2 file://records-v2.0.xsd";
     private static final String RECORDS_VERSION = "2.0";
 
-    /** The mode the envelope dispatches to, and therefore the one root expressions carry. */
+    /// The mode the envelope dispatches to, and therefore the one root expressions carry.
     private static final String ROOT_MODE = "root";
 
     private final List<Template> templates = new ArrayList<>();
     private int modeCounter;
 
-    /**
-     * Which groups of each match-storing {@code <var>} the configuration actually reads, and
-     * which ids are match-storing at all — both collected before a single template is emitted.
-     *
-     * <p>This is DS3's own mechanism. {@code StoreNode} allocates {@code Store[maxGroup + 1]} and
-     * fills only the entries in {@code getReferencedGroups()}, so a group nothing reads is never
-     * stored. Here the group is resolved at migration time instead of run time: each referenced
-     * {@code (var, group)} pair becomes its own capture, named {@code id$group}, and the read
-     * names that capture rather than carrying a group with it (E48).
-     */
+    /// Which groups of each match-storing `<var>` the configuration actually reads, and
+    /// which ids are match-storing at all — both collected before a single template is emitted.
+    ///
+    /// This is DS3's own mechanism. `StoreNode` allocates `Store[maxGroup + 1]` and
+    /// fills only the entries in `getReferencedGroups()`, so a group nothing reads is never
+    /// stored. Here the group is resolved at migration time instead of run time: each referenced
+    /// `(var, group)` pair becomes its own capture, named `id$group`, and the read
+    /// names that capture rather than carrying a group with it (E48).
     private final Map<String, SortedSet<Integer>> referencedGroups = new LinkedHashMap<>();
     private final Set<String> matchVars = new HashSet<>();
 
-    /**
-     * The vars a body computes from other variables — emitted as a {@code variable} instruction
-     * holding one value, declared as scalars and read without a match index (design 35 §5).
-     */
+    /// The vars a body computes from other variables — emitted as a `variable` instruction
+    /// holding one value, declared as scalars and read without a match index (design 35 §5).
     private final Set<String> computedVars = new HashSet<>();
 
     private Ds3Migration() {
     }
 
-    /** Read a DS3 XML configuration and convert it. */
+    /// Read a DS3 XML configuration and convert it.
     public static Project importXml(final String xml) {
         return convert(Ds3Parser.parse(xml));
     }
 
-    /** Convert a parsed DS3 configuration. */
+    /// Convert a parsed DS3 configuration.
     public static Project convert(final Ds3Config root) {
         final Ds3Migration migration = new Ds3Migration();
         return migration.run(root);
@@ -164,11 +158,9 @@ public final class Ds3Migration {
         return new Project("", 3, source, all, null);
     }
 
-    /**
-     * Every name the emitted templates bind — captures and the named bindings in their bodies —
-     * once each: a capture's name is a list, indexed by the match that bound it; a computed
-     * var's is a scalar.
-     */
+    /// Every name the emitted templates bind — captures and the named bindings in their bodies —
+    /// once each: a capture's name is a list, indexed by the match that bound it; a computed
+    /// var's is a scalar.
     private List<Declaration> declarations(final List<Template> templates) {
         final java.util.Set<String> names = new java.util.LinkedHashSet<>();
         for (final Template template : templates) {
@@ -181,7 +173,7 @@ public final class Ds3Migration {
                 .toList();
     }
 
-    /** The bound names in a body, descending into every instruction that carries one. */
+    /// The bound names in a body, descending into every instruction that carries one.
     private static void collectBound(final List<OutputNode> body, final java.util.Set<String> names) {
         for (final OutputNode node : body) {
             if (node instanceof OutputNode.Binding binding && binding.name() != null) {
@@ -208,7 +200,7 @@ public final class Ds3Migration {
         }
     }
 
-    /** The document template: the {@code records:2} wrapper, written once around everything. */
+    /// The document template: the `records:2` wrapper, written once around everything.
     private static Template envelope(final List<Declaration> declarations) {
         return new Template(
                 UUID.nameUUIDFromBytes("ds3:envelope".getBytes(StandardCharsets.UTF_8)).toString(),
@@ -241,14 +233,12 @@ public final class Ds3Migration {
     // Expressions become templates
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Convert one expression, and everything under it, into templates.
-     *
-     * @param mode        the mode this template answers to, or null for a root expression
-     * @param recordWrap  whether a match here is a record, and so needs the {@code <record>}
-     *                    wrapper. True at the root and false below it — records do not nest
-     * @param path        where this node sits in the DS3 tree, for deriving a stable identifier
-     */
+    /// Convert one expression, and everything under it, into templates.
+    ///
+    /// @param mode        the mode this template answers to, or null for a root expression
+    /// @param recordWrap  whether a match here is a record, and so needs the `<record>`
+    ///                    wrapper. True at the root and false below it — records do not nest
+    /// @param path        where this node sits in the DS3 tree, for deriving a stable identifier
     private void expression(final Ds3Config node,
                             final String mode,
                             final boolean recordWrap,
@@ -298,13 +288,11 @@ public final class Ds3Migration {
                 false));
     }
 
-    /**
-     * Wrap a body in a {@code <record>} that is written only if the body wrote something.
-     *
-     * <p>Java's DS3 starts a record lazily, at its first {@code <data>}, so a line that matched but
-     * yielded no data leaves no trace. {@code omit-if-empty} is that laziness as a property of
-     * the element: the sink defers the start tag anyway, and drops it if nothing ever arrives.
-     */
+    /// Wrap a body in a `<record>` that is written only if the body wrote something.
+    ///
+    /// Java's DS3 starts a record lazily, at its first `<data>`, so a line that matched but
+    /// yielded no data leaves no trace. `omit-if-empty` is that laziness as a property of
+    /// the element: the sink defers the start tag anyway, and drops it if nothing ever arrives.
     private static void wrapAsRecord(final List<OutputNode> body) {
         final List<OutputNode> inner = List.copyOf(body);
         body.clear();
@@ -358,21 +346,19 @@ public final class Ds3Migration {
         }
     }
 
-    /** Whether a reference can be answered from the match alone: literal text and local groups. */
+    /// Whether a reference can be answered from the match alone: literal text and local groups.
     private static boolean localOnly(final RefExpression reference) {
         return reference.parts().stream().allMatch(part ->
                 part instanceof RefPart.Text
                 || (part instanceof RefPart.Capture capture && capture.varId() == null));
     }
 
-    /**
-     * A {@code <var>}: a capture when it names a group, an output instruction when it computes.
-     *
-     * <p>The distinction is whether the value can be answered from the match alone. If it can,
-     * it is a capture, and captures are bound before the body runs — which is what lets a later
-     * template read it. If it needs another variable's value, it has to run in order, so it
-     * becomes an instruction.
-     */
+    /// A `<var>`: a capture when it names a group, an output instruction when it computes.
+    ///
+    /// The distinction is whether the value can be answered from the match alone. If it can,
+    /// it is a capture, and captures are bound before the body runs — which is what lets a later
+    /// template read it. If it needs another variable's value, it has to run in order, so it
+    /// becomes an instruction.
     private void variable(final Ds3Config.Var var,
                           final List<CaptureBinding> captures,
                           final List<OutputNode> body) {
@@ -389,7 +375,7 @@ public final class Ds3Migration {
         }
     }
 
-    /** A {@code <group>}: a record boundary, a scope, or just a level of nesting. */
+    /// A `<group>`: a record boundary, a scope, or just a level of nesting.
     private void group(final Ds3Config.Group group,
                        final List<CaptureBinding> captures,
                        final List<OutputNode> body,
@@ -449,14 +435,12 @@ public final class Ds3Migration {
         }
     }
 
-    /**
-     * A {@code <data>}: one element of the output, exactly as {@code DS3Parser} writes it.
-     *
-     * <p>The element is always written; each attribute is written only if its value, trimmed,
-     * is not empty ({@code normaliseBuffer}, E33); children nest inside it, and the sink
-     * self-closes it if they wrote nothing. Nothing here escapes anything — the sink does, by
-     * construction — which is what design 20 §1 was for.
-     */
+    /// A `<data>`: one element of the output, exactly as `DS3Parser` writes it.
+    ///
+    /// The element is always written; each attribute is written only if its value, trimmed,
+    /// is not empty (`normaliseBuffer`, E33); children nest inside it, and the sink
+    /// self-closes it if they wrote nothing. Nothing here escapes anything — the sink does, by
+    /// construction — which is what design 20 §1 was for.
     private void data(final Ds3Config.Data data,
                       final List<CaptureBinding> captures,
                       final List<OutputNode> body,
@@ -472,7 +456,7 @@ public final class Ds3Migration {
         body.add(new OutputNode.Element("data", null, false, inner));
     }
 
-    /** A {@code name} or {@code value} attribute: a literal or a reference, trimmed, dropped if empty. */
+    /// A `name` or `value` attribute: a literal or a reference, trimmed, dropped if empty.
     private OutputNode dataAttribute(final String attribute, final String text) {
         final RefExpression value = isReference(text)
                 ? indexed(LegacyRefs.parse(text))
@@ -480,25 +464,23 @@ public final class Ds3Migration {
         return new OutputNode.Attribute(attribute, true, List.of(new OutputNode.Trim(List.of(value), null)));
     }
 
-    /** A fixed attribute of the root, written as it is. */
+    /// A fixed attribute of the root, written as it is.
     private static OutputNode literalAttribute(final String attribute, final String text) {
         return new OutputNode.Attribute(attribute, false, List.of(new OutputNode.Text(text)));
     }
 
-    /** Apply {@link #indexVarReads} across a whole expression. */
+    /// Apply [#indexVarReads] across a whole expression.
     private RefExpression indexed(final RefExpression expression) {
         return new RefExpression(expression.parts().stream().map(this::indexVarReads).toList());
     }
 
-    /**
-     * Make a variable read pick the value belonging to the current match.
-     *
-     * <p>{@code $heading$1} means "the heading for this column", and columns are counted by the
-     * parent's match number — so the read has to be indexed by it rather than taking whatever was
-     * stored last, which would give every column the final heading. The group is forced to 0
-     * because the {@code $1} in {@code $heading$1} chose which group to <i>store</i>, not which
-     * to read back.
-     */
+    /// Make a variable read pick the value belonging to the current match.
+    ///
+    /// `$heading$1` means "the heading for this column", and columns are counted by the
+    /// parent's match number — so the read has to be indexed by it rather than taking whatever was
+    /// stored last, which would give every column the final heading. The group is forced to 0
+    /// because the `$1` in `$heading$1` chose which group to *store*, not which
+    /// to read back.
     private RefPart indexVarReads(final RefPart part) {
         if (part instanceof RefPart.Capture capture && capture.varId() != null) {
             // A match-storing var binds one capture per group its readers name, so the group is
@@ -522,24 +504,20 @@ public final class Ds3Migration {
         return part;
     }
 
-    /**
-     * The name a {@code (var, group)} pair binds under.
-     *
-     * <p>{@code $} cannot appear in a DS3 var id — {@link stroom.shapeshifter.engine.ds3.LegacyRefs}
-     * and DS3's own {@code RefParser} both read it as the end of the id — so a derived name can
-     * never collide with an authored one.
-     */
+    /// The name a `(var, group)` pair binds under.
+    ///
+    /// `$` cannot appear in a DS3 var id — [stroom.shapeshifter.engine.ds3.LegacyRefs]
+    /// and DS3's own `RefParser` both read it as the end of the id — so a derived name can
+    /// never collide with an authored one.
     private static String varGroupName(final String varId, final int group) {
         return varId + "$" + group;
     }
 
-    /**
-     * Bind one capture per group this var is read at, and nothing at all if nothing reads it.
-     *
-     * <p>DS3 does the same: {@code StoreNode} creates a store only for each referenced group. An
-     * unreferenced var could still be worth binding for the trace editor, but that is E10's
-     * unused-capture mode rather than this migration's business (design 30).
-     */
+    /// Bind one capture per group this var is read at, and nothing at all if nothing reads it.
+    ///
+    /// DS3 does the same: `StoreNode` creates a store only for each referenced group. An
+    /// unreferenced var could still be worth binding for the trace editor, but that is E10's
+    /// unused-capture mode rather than this migration's business (design 30).
     private void bindReadGroups(final String varId, final List<CaptureBinding> captures) {
         for (final int group : referencedGroups.getOrDefault(varId, new TreeSet<>())) {
             captures.add(new CaptureBinding(
@@ -551,11 +529,9 @@ public final class Ds3Migration {
     // The pre-pass
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Walk the whole configuration and record which groups of which vars are read, before any
-     * template is emitted. A var's binding cannot be decided from its declaration alone: the
-     * declaration says a match is stored, and only the readers say which parts of it are wanted.
-     */
+    /// Walk the whole configuration and record which groups of which vars are read, before any
+    /// template is emitted. A var's binding cannot be decided from its declaration alone: the
+    /// declaration says a match is stored, and only the readers say which parts of it are wanted.
     private void collectVarReads(final Ds3Config node) {
         switch (node) {
             case final Ds3Config.Var var -> {
@@ -628,14 +604,12 @@ public final class Ds3Migration {
         };
     }
 
-    /**
-     * Turn {@code onlyMatch} into a guard rather than a match limit.
-     *
-     * <p>They sound like the same thing and are not. A match limit counts <i>this</i> template's
-     * matches; DS3's {@code onlyMatch} counts the <i>parent's</i>. So "only the second one" means
-     * "only when my parent is on its second match", which is a condition on the enclosing
-     * counter — a guard.
-     */
+    /// Turn `onlyMatch` into a guard rather than a match limit.
+    ///
+    /// They sound like the same thing and are not. A match limit counts *this* template's
+    /// matches; DS3's `onlyMatch` counts the *parent's*. So "only the second one" means
+    /// "only when my parent is on its second match", which is a condition on the enclosing
+    /// counter — a guard.
     private static Condition onlyMatchGuard(final Ds3Config node) {
         final Set<Integer> onlyMatch = switch (node) {
             case Ds3Config.Split split -> split.onlyMatch();
@@ -664,14 +638,12 @@ public final class Ds3Migration {
         return id == null ? "unnamed" : id;
     }
 
-    /**
-     * An identifier for a template.
-     *
-     * <p>DS3 ids are names, not identifiers, so they are hashed into one deterministically —
-     * the same configuration produces the same ids every time, which matters for anything that
-     * records what a template did. A node with no id gets one from its position in the tree
-     * ({@code dataSplitter/split[0]/regex[1]}), which is just as stable.
-     */
+    /// An identifier for a template.
+    ///
+    /// DS3 ids are names, not identifiers, so they are hashed into one deterministically —
+    /// the same configuration produces the same ids every time, which matters for anything that
+    /// records what a template did. A node with no id gets one from its position in the tree
+    /// (`dataSplitter/split[0]/regex[1]`), which is just as stable.
     private static String identifier(final Ds3Config node, final String path) {
         final String id = identifierText(node);
         if (id == null) {
@@ -684,7 +656,7 @@ public final class Ds3Migration {
         }
     }
 
-    /** The DS3 element name for a node, for tree paths and messages. */
+    /// The DS3 element name for a node, for tree paths and messages.
     private static String kind(final Ds3Config node) {
         return switch (node) {
             case Ds3Config.Root ignored -> "dataSplitter";

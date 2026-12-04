@@ -29,19 +29,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Lowers a composed {@link Matcher} into {@link Hir} — the same representation a regex parses
- * into, so both go through one compiler and one pair of execution tiers.
- * <p>
- * This is where the composition layer stops being a separate thing. Once lowered there is no
- * combinator tree left to walk, no per-element dispatch, and nothing for the runtime to know
- * about: a composition and an equivalent regex are indistinguishable by the time they reach the
- * plan compiler.
- * <p>
- * Capture indices are assigned during a single traversal in document order, so a label and a
- * capture group written in a regex number consistently with each other — which is what lets an
- * embedded regex's own groups sit alongside the surrounding composition's labels.
- */
+/// Lowers a composed [Matcher] into [Hir] — the same representation a regex parses
+/// into, so both go through one compiler and one pair of execution tiers.
+///
+/// This is where the composition layer stops being a separate thing. Once lowered there is no
+/// combinator tree left to walk, no per-element dispatch, and nothing for the runtime to know
+/// about: a composition and an equivalent regex are indistinguishable by the time they reach the
+/// plan compiler.
+///
+/// Capture indices are assigned during a single traversal in document order, so a label and a
+/// capture group written in a regex number consistently with each other — which is what lets an
+/// embedded regex's own groups sit alongside the surrounding composition's labels.
 public final class Lowering {
 
     public record Result(Hir root, int groupCount, List<String> groupNames,
@@ -52,7 +50,7 @@ public final class Lowering {
     private final Map<String, Matcher> library;
     private final Set<Flag> flags;
 
-    /** The byte form every class and one-byte literal lowers in: UTF-8, or RAW for a binary composition (design 38). */
+    /// The byte form every class and one-byte literal lowers in: UTF-8, or RAW for a binary composition (design 38).
     private final ByteForm form;
     private final Deque<String> resolving = new ArrayDeque<>();
     private final List<String> groupNames = new ArrayList<>();
@@ -70,7 +68,7 @@ public final class Lowering {
         return lower(matcher, library, flags, ByteForm.UTF8);
     }
 
-    /** The same, in a byte form: RAW for a composition over binary bytes (design 38). */
+    /// The same, in a byte form: RAW for a composition over binary bytes (design 38).
     public static Result lower(final Matcher matcher,
                                final Map<String, Matcher> library,
                                final Set<Flag> flags,
@@ -122,7 +120,7 @@ public final class Lowering {
         };
     }
 
-    /** {@code takeUntil} is a run of everything except the terminator, optionally consuming it. */
+    /// `takeUntil` is a run of everything except the terminator, optionally consuming it.
     private Hir lowerUntil(final Matcher.Until until) {
         final CodePointSet excluded = CodePointSet.single(until.codePoint()).negate();
         final String label = "[^" + describe(until.codePoint()) + "]";
@@ -136,13 +134,11 @@ public final class Lowering {
                         describe(until.codePoint()), form)));
     }
 
-    /**
-     * An embedded regex is parsed with its group numbering continuing from the composition's, so
-     * its captures interleave correctly with surrounding labels rather than colliding with them.
-     * The labels seen so far are passed in by name too, which is what lets the regex's own
-     * {@code \k<name>} references resolve to absolute group numbers, and duplicate names across
-     * the two layers be refused rather than silently shadowed.
-     */
+    /// An embedded regex is parsed with its group numbering continuing from the composition's, so
+    /// its captures interleave correctly with surrounding labels rather than colliding with them.
+    /// The labels seen so far are passed in by name too, which is what lets the regex's own
+    /// `\k<name>` references resolve to absolute group numbers, and duplicate names across
+    /// the two layers be refused rather than silently shadowed.
     private final List<String> warnings = new ArrayList<>();
 
     private Hir lowerRegex(final Matcher.Regex regex) {
@@ -180,16 +176,14 @@ public final class Lowering {
         }
     }
 
-    /**
-     * A literal becomes one byte sequence, which compiles to a single compare — except a single
-     * byte, which becomes a singleton class instead. That is the shape {@link Parser#literal}
-     * gives one-byte literals, and {@link Normalise} compares classes and byte sequences by
-     * different rules when folding and factoring, so matching the parser's shape is what keeps a
-     * composed {@code tag("a")} and the regex {@code a} compiling to the identical plan.
-     *
-     * <p>The bytes are the byte form's, not UTF-8's: under RAW a non-ASCII character is its
-     * one byte, as the parser makes it for the same character written in a regex (design 38).
-     */
+    /// A literal becomes one byte sequence, which compiles to a single compare — except a single
+    /// byte, which becomes a singleton class instead. That is the shape [Parser#literal]
+    /// gives one-byte literals, and [Normalise] compares classes and byte sequences by
+    /// different rules when folding and factoring, so matching the parser's shape is what keeps a
+    /// composed `tag("a")` and the regex `a` compiling to the identical plan.
+    ///
+    /// The bytes are the byte form's, not UTF-8's: under RAW a non-ASCII character is its
+    /// one byte, as the parser makes it for the same character written in a regex (design 38).
     private Hir literal(final String text) {
         if (text.isEmpty()) {
             return new Hir.Empty();

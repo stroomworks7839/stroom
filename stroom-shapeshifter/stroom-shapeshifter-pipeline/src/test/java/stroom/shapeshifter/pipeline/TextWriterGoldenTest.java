@@ -42,13 +42,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 24 §2: a text configuration streams to a byte sink through Stroom's own
- * {@link TextWriter}, and what reaches the sink is the engine's bytes exactly — the same golden
- * the engine's byte sink is held to. The {@code _exact} fixtures are the ones that reproduce
- * Stroom's DS3 output byte for byte from text emitters (design 21 phase 3); the others pin what
- * the text family writes as written.
- */
+/// Design 24 §2: a text configuration streams to a byte sink through Stroom's own
+/// [TextWriter], and what reaches the sink is the engine's bytes exactly — the same golden
+/// the engine's byte sink is held to. The `_exact` fixtures are the ones that reproduce
+/// Stroom's DS3 output byte for byte from text emitters (design 21 phase 3); the others pin what
+/// the text family writes as written.
 class TextWriterGoldenTest {
 
     private static final Path PROJECTS = Paths.get(

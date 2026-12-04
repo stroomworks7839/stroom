@@ -24,11 +24,9 @@ import jakarta.inject.Singleton;
 
 import java.util.Set;
 
-/**
- * The functions a Shapeshifter configuration may call under Stroom (design 26 §5): every
- * {@link FunctionDefinition} the Guice multibinder collected, as one registry the parser
- * factory pool compiles against. The counterpart of {@code StroomXsltFunctionLibrary}.
- */
+/// The functions a Shapeshifter configuration may call under Stroom (design 26 §5): every
+/// [FunctionDefinition] the Guice multibinder collected, as one registry the parser
+/// factory pool compiles against. The counterpart of `StroomXsltFunctionLibrary`.
 @Singleton
 public class StroomFunctionLibrary {
 

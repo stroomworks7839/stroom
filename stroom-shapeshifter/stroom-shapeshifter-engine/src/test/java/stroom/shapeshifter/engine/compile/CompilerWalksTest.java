@@ -30,13 +30,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 27 phase 1's audits: the walks that look for something anywhere inside a body reach
- * an iteration's body, because which instructions hold bodies is said once and exhaustively.
- * Before, each walk carried its own list of containers and each list stopped short of
- * {@code for-each}, so a pattern inside one was never interned and a name inside one was never
- * resolved.
- */
+/// Design 27 phase 1's audits: the walks that look for something anywhere inside a body reach
+/// an iteration's body, because which instructions hold bodies is said once and exhaustively.
+/// Before, each walk carried its own list of containers and each list stopped short of
+/// `for-each`, so a pattern inside one was never interned and a name inside one was never
+/// resolved.
 class CompilerWalksTest {
 
     private static CompiledProject compile(final String rootBody) {
@@ -80,7 +78,7 @@ class CompilerWalksTest {
         assertThat(patternsIn(compiled)).containsExactly("z+");
     }
 
-    /** Every pattern a compiled instruction holds, by walking the bodies that carry them. */
+    /// Every pattern a compiled instruction holds, by walking the bodies that carry them.
     private static List<String> patternsIn(final CompiledProject compiled) {
         final List<String> found = new ArrayList<>();
         for (final CompiledTemplate template : compiled.templates()) {

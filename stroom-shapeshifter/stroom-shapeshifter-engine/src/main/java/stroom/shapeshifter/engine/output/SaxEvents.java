@@ -20,13 +20,11 @@ import stroom.shapeshifter.engine.OutputSink.StructureException;
 
 import org.xml.sax.SAXException;
 
-/**
- * The events a SAX-delivering sink has made: each call counted, which is the position such a
- * sink reports (design 20 §5), and the handler's refusal turned into the sink's own.
- */
+/// The events a SAX-delivering sink has made: each call counted, which is the position such a
+/// sink reports (design 20 §5), and the handler's refusal turned into the sink's own.
 final class SaxEvents {
 
-    /** One call on the handler. */
+    /// One call on the handler.
     interface Call {
 
         void run() throws SAXException;
@@ -34,7 +32,7 @@ final class SaxEvents {
 
     private long count;
 
-    /** Make the call and count it. */
+    /// Make the call and count it.
     void make(final Call call) {
         try {
             call.run();
@@ -44,7 +42,7 @@ final class SaxEvents {
         }
     }
 
-    /** How many events have been made. */
+    /// How many events have been made.
     long count() {
         return count;
     }

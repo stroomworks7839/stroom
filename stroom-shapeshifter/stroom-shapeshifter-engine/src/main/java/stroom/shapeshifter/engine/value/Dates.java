@@ -31,34 +31,32 @@ import java.time.temporal.TemporalAccessor;
 import java.time.temporal.TemporalQueries;
 import java.util.Locale;
 
-/**
- * The date pair (design/17 §9): {@code parse-date} reads text into an
- * {@link TypedValue.Instant} and {@code format-date} renders one back — the composed shape
- * the 2026-08-21 ruling chose over {@code stroom:format-date}'s conflated signature.
- *
- * <p>Everything expensive happens once, at compile time: the pattern becomes a
- * {@link Parser} or {@link Formatter} holding its {@link DateTimeFormatter}, and the three
- * reserved names — {@code iso}, {@code epoch-millis}, {@code epoch-seconds} — bypass the
- * formatter machinery entirely. A pattern with no year is refused at compile time unless the
- * instruction carries a {@code reference}, whose nearest-year rule is Stroom's own with the
- * input made explicit: data, not a clock.
- */
+/// The date pair (design/17 §9): `parse-date` reads text into an
+/// [TypedValue.Instant] and `format-date` renders one back — the composed shape
+/// the 2026-08-21 ruling chose over `stroom:format-date`'s conflated signature.
+///
+/// Everything expensive happens once, at compile time: the pattern becomes a
+/// [Parser] or [Formatter] holding its [DateTimeFormatter], and the three
+/// reserved names — `iso`, `epoch-millis`, `epoch-seconds` — bypass the
+/// formatter machinery entirely. A pattern with no year is refused at compile time unless the
+/// instruction carries a `reference`, whose nearest-year rule is Stroom's own with the
+/// input made explicit: data, not a clock.
 public final class Dates {
 
     private Dates() {
     }
 
-    /** The reserved pattern names, and the ordinary compiled kind. */
+    /// The reserved pattern names, and the ordinary compiled kind.
     public enum Kind {
         PATTERN, ISO, EPOCH_MILLIS, EPOCH_SECONDS
     }
 
-    /** A compiled {@code parse-date}: the work a pattern needs done exactly once. */
+    /// A compiled `parse-date`: the work a pattern needs done exactly once.
     public record Parser(Kind kind, DateTimeFormatter formatter, ZoneId zone, boolean hasYear) {
 
     }
 
-    /** A compiled {@code format-date}. A null zone means "the instant's own offset, else UTC". */
+    /// A compiled `format-date`. A null zone means "the instant's own offset, else UTC".
     public record Formatter(Kind kind, DateTimeFormatter formatter, ZoneId zone) {
 
     }
@@ -67,14 +65,12 @@ public final class Dates {
     // Compile time
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Compile a parse pattern.
-     *
-     * @param hasReference whether the instruction supplies a reference date — required when
-     *                     the pattern yields no year, refused as the alternative to a silent
-     *                     1970
-     * @param what         the instruction name, for the error
-     */
+    /// Compile a parse pattern.
+    ///
+    /// @param hasReference whether the instruction supplies a reference date — required when
+    ///                     the pattern yields no year, refused as the alternative to a silent
+    ///                     1970
+    /// @param what         the instruction name, for the error
     public static Parser compileParser(final String pattern,
                                        final String timezone,
                                        final boolean hasReference,
@@ -93,7 +89,7 @@ public final class Dates {
         return new Parser(kind, formatter, zone, hasYear);
     }
 
-    /** Compile a format pattern. A null timezone defers to the value's carried offset. */
+    /// Compile a format pattern. A null timezone defers to the value's carried offset.
     public static Formatter compileFormatter(final String pattern,
                                              final String timezone,
                                              final String what) {
@@ -133,7 +129,7 @@ public final class Dates {
         }
     }
 
-    /** Whether a pattern's unquoted letters include a year field ({@code u}, {@code y}, {@code Y}). */
+    /// Whether a pattern's unquoted letters include a year field (`u`, `y`, `Y`).
     private static boolean patternHasYear(final String pattern) {
         boolean quoted = false;
         for (int i = 0; i < pattern.length(); i++) {
@@ -151,11 +147,9 @@ public final class Dates {
     // Run time
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Parse one value. Absent when the text does not match — one bad timestamp in a million
-     * records is a missing field, not a failure — and absent when the pattern is yearless
-     * and the reference did not resolve: no year is better than a guessed one.
-     */
+    /// Parse one value. Absent when the text does not match — one bad timestamp in a million
+    /// records is a missing field, not a failure — and absent when the pattern is yearless
+    /// and the reference did not resolve: no year is better than a guessed one.
     public static TypedValue parse(final Parser parser,
                                    final String input,
                                    final TypedValue.Instant reference) {
@@ -183,7 +177,7 @@ public final class Dates {
         }
     }
 
-    /** The ISO reading — an offset or {@code Z} is required; anything less goes through a pattern. */
+    /// The ISO reading — an offset or `Z` is required; anything less goes through a pattern.
     private static TypedValue parseIso(final String input) {
         try {
             final OffsetDateTime parsed = OffsetDateTime.parse(input);
@@ -232,11 +226,9 @@ public final class Dates {
                 parsedOffset, parser.zone(), reference);
     }
 
-    /**
-     * The year that puts the result nearest the reference — Stroom's rule for the yearless
-     * syslog timestamp, with the reference made explicit. A candidate that does not exist
-     * (February 29th in a common year) is skipped.
-     */
+    /// The year that puts the result nearest the reference — Stroom's rule for the yearless
+    /// syslog timestamp, with the reference made explicit. A candidate that does not exist
+    /// (February 29th in a common year) is skipped.
     private static TypedValue nearestYear(final int month, final int day,
                                           final int hour, final int minute, final int second,
                                           final int nano,
@@ -265,7 +257,7 @@ public final class Dates {
         return best;
     }
 
-    /** A local date-time placed on the timeline: the parsed offset wins and is carried. */
+    /// A local date-time placed on the timeline: the parsed offset wins and is carried.
     private static TypedValue instant(final LocalDateTime local,
                                       final ZoneOffset parsedOffset,
                                       final ZoneId zone) {
@@ -280,11 +272,9 @@ public final class Dates {
         return new TypedValue.Instant(placed.toEpochSecond(), placed.getNano(), null);
     }
 
-    /**
-     * Format one value. The zone precedence is the ruling's: the instruction's zone if
-     * given, else the instant's own carried offset, else UTC — so a value round-trips
-     * through its original offset unless the author says otherwise.
-     */
+    /// Format one value. The zone precedence is the ruling's: the instruction's zone if
+    /// given, else the instant's own carried offset, else UTC — so a value round-trips
+    /// through its original offset unless the author says otherwise.
     public static TypedValue format(final Formatter formatter, final TypedValue.Instant value) {
         return switch (formatter.kind()) {
             case ISO -> TypedValue.of(new TypedValue.Instant(
@@ -307,7 +297,7 @@ public final class Dates {
         };
     }
 
-    /** The offset the ISO rendering should claim, under the same precedence. */
+    /// The offset the ISO rendering should claim, under the same precedence.
     private static Integer renderOffset(final Formatter formatter, final TypedValue.Instant value) {
         if (formatter.zone() != null) {
             return formatter.zone().getRules().getOffset(value.toJavaInstant()).getTotalSeconds();

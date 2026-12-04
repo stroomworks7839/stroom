@@ -21,54 +21,46 @@ import stroom.shapeshifter.config.Severity;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * One instruction in a template's body.
- *
- * <p>A body is a flat sequence of instructions, each writing to the output in turn — not a tree
- * of elements that has to be balanced. That is XSLT's streaming model, and the names follow
- * XSLT's wherever an equivalent exists, because the people who will write these configurations
- * already know what {@code value-of} and {@code apply-templates} do.
- *
- * <p>The transform instructions at the end are the function library. Each takes one or more
- * values, produces one, and either writes it or — when {@code name} is set — binds it to a
- * variable instead. That dual behaviour is why they are instructions rather than expressions.
- */
+/// One instruction in a template's body.
+///
+/// A body is a flat sequence of instructions, each writing to the output in turn — not a tree
+/// of elements that has to be balanced. That is XSLT's streaming model, and the names follow
+/// XSLT's wherever an equivalent exists, because the people who will write these configurations
+/// already know what `value-of` and `apply-templates` do.
+///
+/// The transform instructions at the end are the function library. Each takes one or more
+/// values, produces one, and either writes it or — when `name` is set — binds it to a
+/// variable instead. That dual behaviour is why they are instructions rather than expressions.
 public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding, OutputNode.Leaf {
 
-    /**
-     * An instruction that holds bodies, walked in written order (D47). Every walk that needs to
-     * look inside an instruction asks here rather than carrying its own list of containers,
-     * which twice stopped short of an iteration's body before this was said once (design 27
-     * phase 1). A record is a holder or it is not: the {@code permits} list is the statement.
-     */
+    /// An instruction that holds bodies, walked in written order (D47). Every walk that needs to
+    /// look inside an instruction asks here rather than carrying its own list of containers,
+    /// which twice stopped short of an iteration's body before this was said once (design 27
+    /// phase 1). A record is a holder or it is not: the `permits` list is the statement.
     sealed interface Holder extends OutputNode
             permits If, Choose, Switch, Variable, Element, Attribute, ForEach, ForEachGroup {
 
-        /** The bodies nested directly inside, in written order. */
+        /// The bodies nested directly inside, in written order.
         List<List<OutputNode>> bodies();
     }
 
-    /**
-     * An instruction that may bind a name instead of, or as well as, writing (D47). The
-     * transforms bind when named and write when not; a variable always binds. These are the
-     * two value sources that are not collection-shaped (design 35 §4, §5): everything design 16
-     * built for one collection type is now a declared type and an operation on it.
-     */
+    /// An instruction that may bind a name instead of, or as well as, writing (D47). The
+    /// transforms bind when named and write when not; a variable always binds. These are the
+    /// two value sources that are not collection-shaped (design 35 §4, §5): everything design 16
+    /// built for one collection type is now a declared type and an operation on it.
     sealed interface Binding extends OutputNode
             permits Transform, Variable {
 
         String name();
 
-        /** Whether this instruction binds rather than writes. */
+        /// Whether this instruction binds rather than writes.
         default boolean binds() {
             return name() != null;
         }
     }
 
-    /**
-     * A transform: one or more selected values in, one value out, written or bound (D47). The
-     * function library's shape, and a function call's.
-     */
+    /// A transform: one or more selected values in, one value out, written or bound (D47). The
+    /// function library's shape, and a function call's.
     sealed interface Transform extends Binding
             permits Translate, StringJoin, Call, Replace, LowerCase, UpperCase, NormalizeSpace,
                     Trim, Substring, Tokenize, Number, Add, Subtract, Multiply, Divide, Mod, Round,
@@ -78,19 +70,17 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         List<RefExpression> select();
     }
 
-    /** Everything else: writes, reads or declares, and holds nothing (D47). */
+    /// Everything else: writes, reads or declares, and holds nothing (D47).
     sealed interface Leaf extends OutputNode
             permits Text, ValueOf, EmitError, ApplyTemplates, CallTemplate, Namespace,
                     Append, Insert, Put, Remove, Clear {
 
     }
 
-    /**
-     * An instruction whose text may be a regular expression the compiler interns (D47). A
-     * marker, not a classification: it is outside the {@code permits} lists, and an instruction
-     * with a pattern of its own declares it here, in the same clause that says everything else
-     * about it, so the pattern-collecting walk needs no list of its own.
-     */
+    /// An instruction whose text may be a regular expression the compiler interns (D47). A
+    /// marker, not a classification: it is outside the `permits` lists, and an instruction
+    /// with a pattern of its own declares it here, in the same clause that says everything else
+    /// about it, so the pattern-collecting walk needs no list of its own.
     interface Regexed {
 
         String pattern();
@@ -98,26 +88,24 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         boolean isRegex();
     }
 
-    /**
-     * Emit a message into the run's message stream, as {@code value-of} emits into output —
-     * authored diagnostics for paths the author can name, like the cautionary eater (D36).
-     * A {@link Severity#FATAL} emission aborts the run.
-     */
+    /// Emit a message into the run's message stream, as `value-of` emits into output —
+    /// authored diagnostics for paths the author can name, like the cautionary eater (D36).
+    /// A [Severity#FATAL] emission aborts the run.
     record EmitError(Severity severity, RefExpression message) implements Leaf {
 
     }
 
-    /** Write literal text. XSLT: {@code xsl:text}. */
+    /// Write literal text. XSLT: `xsl:text`.
     record Text(String value) implements Leaf {
 
     }
 
-    /** Write the value of an expression. XSLT: {@code xsl:value-of}. */
+    /// Write the value of an expression. XSLT: `xsl:value-of`.
     record ValueOf(RefExpression select) implements Leaf {
 
     }
 
-    /** Run a body if a condition holds. XSLT: {@code xsl:if}. */
+    /// Run a body if a condition holds. XSLT: `xsl:if`.
     record If(Condition test, List<OutputNode> then) implements Holder {
 
         public If {
@@ -130,7 +118,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Run the first branch whose condition holds. XSLT: {@code xsl:choose}. */
+    /// Run the first branch whose condition holds. XSLT: `xsl:choose`.
     record Choose(List<WhenBranch> when, List<OutputNode> otherwise) implements Holder {
 
         public Choose {
@@ -138,7 +126,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
             otherwise = otherwise == null ? List.of() : List.copyOf(otherwise);
         }
 
-        /** The branches in written order, then the otherwise. */
+        /// The branches in written order, then the otherwise.
         @Override
         public List<List<OutputNode>> bodies() {
             final List<List<OutputNode>> bodies = new ArrayList<>(when.size() + 1);
@@ -150,7 +138,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Run the branch whose value matches, comparing a single expression against literals. */
+    /// Run the branch whose value matches, comparing a single expression against literals.
     record Switch(RefExpression select,
                   List<SwitchCase> cases,
                   List<OutputNode> defaultBody) implements Holder {
@@ -160,7 +148,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
             defaultBody = defaultBody == null ? List.of() : List.copyOf(defaultBody);
         }
 
-        /** The cases in written order, then the default. */
+        /// The cases in written order, then the default.
         @Override
         public List<List<OutputNode>> bodies() {
             final List<List<OutputNode>> bodies = new ArrayList<>(cases.size() + 1);
@@ -172,17 +160,15 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Match templates against some content. XSLT: {@code xsl:apply-templates}. */
+    /// Match templates against some content. XSLT: `xsl:apply-templates`.
     record ApplyTemplates(ApplyDirective directive) implements Leaf {
 
     }
 
-    /**
-     * Invoke a template by name, with no content matching. XSLT: {@code xsl:call-template}.
-     *
-     * @param name      the template to invoke
-     * @param withParam parameters to pass, in order
-     */
+    /// Invoke a template by name, with no content matching. XSLT: `xsl:call-template`.
+    ///
+    /// @param name      the template to invoke
+    /// @param withParam parameters to pass, in order
     record CallTemplate(String name, List<Param> withParam) implements Leaf {
 
         public CallTemplate {
@@ -190,7 +176,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Bind a variable to what a nested body writes. XSLT: {@code xsl:variable}. */
+    /// Bind a variable to what a nested body writes. XSLT: `xsl:variable`.
     record Variable(String name, List<OutputNode> body) implements Holder, Binding {
 
         public Variable {
@@ -206,20 +192,18 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Open an element around a body; it closes when the body finishes. XSLT: {@code xsl:element}.
-     *
-     * <p>The three structural instructions (design 20, D40). Inside an element's body, what
-     * {@code text} and {@code value-of} write is content; the sink escapes it. Attributes and
-     * namespaces must come before any content — the compiler checks the body as written, the
-     * sink checks what arrives.
-     *
-     * @param name        the qualified name, prefix included if it has one
-     * @param namespace   the namespace URI, or null to use whatever the prefix is bound to in scope;
-     *                    given, and not already bound to the prefix, the element declares it
-     * @param omitIfEmpty leave no trace if nothing arrived — no declaration, attribute or content
-     *                    (DS3's lazy {@code <record>}, P1 in design 21)
-     */
+    /// Open an element around a body; it closes when the body finishes. XSLT: `xsl:element`.
+    ///
+    /// The three structural instructions (design 20, D40). Inside an element's body, what
+    /// `text` and `value-of` write is content; the sink escapes it. Attributes and
+    /// namespaces must come before any content — the compiler checks the body as written, the
+    /// sink checks what arrives.
+    ///
+    /// @param name        the qualified name, prefix included if it has one
+    /// @param namespace   the namespace URI, or null to use whatever the prefix is bound to in scope;
+    ///                    given, and not already bound to the prefix, the element declares it
+    /// @param omitIfEmpty leave no trace if nothing arrived — no declaration, attribute or content
+    ///                    (DS3's lazy `<record>`, P1 in design 21)
     record Element(String name, String namespace, boolean omitIfEmpty, List<OutputNode> body)
             implements Holder {
 
@@ -233,13 +217,11 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * An attribute of the enclosing element whose value is what the body writes.
-     * XSLT: {@code xsl:attribute}. The body may write text and values, not structure.
-     *
-     * @param omitIfEmpty drop the attribute if its value came out empty (DS3's normalised
-     *                    {@code <data>} attributes, P2 in design 21)
-     */
+    /// An attribute of the enclosing element whose value is what the body writes.
+    /// XSLT: `xsl:attribute`. The body may write text and values, not structure.
+    ///
+    /// @param omitIfEmpty drop the attribute if its value came out empty (DS3's normalised
+    ///                    `<data>` attributes, P2 in design 21)
     record Attribute(String name, boolean omitIfEmpty, List<OutputNode> body) implements Holder {
 
         public Attribute {
@@ -252,7 +234,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Declare a prefix on the enclosing element; the empty prefix is the default namespace. */
+    /// Declare a prefix on the enclosing element; the empty prefix is the default namespace.
     record Namespace(String prefix, String uri) implements Leaf {
 
         public Namespace {
@@ -264,21 +246,17 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // Transform functions
     // -----------------------------------------------------------------------------------
 
-    /**
-     * A call to a registered function (design 26 §3): the function by name, its arguments as a
-     * select list — positional, absent where a reference resolves to nothing — and, with a
-     * name, a binding rather than a write.
-     */
+    /// A call to a registered function (design 26 §3): the function by name, its arguments as a
+    /// select list — positional, absent where a reference resolves to nothing — and, with a
+    /// name, a binding rather than a write.
     record Call(String function, List<RefExpression> select, String name) implements Transform {
 
     }
 
-    /**
-     * Substitute substrings, one search string at a time, in order: each {@code from} entry is
-     * replaced throughout by the {@code to} entry at the same index, or deleted when {@code to}
-     * has no entry there. Whole substrings, not characters — this is <i>not</i> XSLT's
-     * {@code translate()}, whose arguments are parallel character sets.
-     */
+    /// Substitute substrings, one search string at a time, in order: each `from` entry is
+    /// replaced throughout by the `to` entry at the same index, or deleted when `to`
+    /// has no entry there. Whole substrings, not characters — this is *not* XSLT's
+    /// `translate()`, whose arguments are parallel character sets.
     record Translate(List<RefExpression> select,
                      List<String> from,
                      List<String> to,
@@ -291,7 +269,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Join values with a separator. XSLT: {@code string-join()}. */
+    /// Join values with a separator. XSLT: `string-join()`.
     record StringJoin(List<RefExpression> select, String separator, String name)
             implements Transform {
 
@@ -300,12 +278,10 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Replace occurrences of a pattern. XSLT: {@code replace()}.
-     *
-     * @param isRegex whether {@code pattern} is a regex or a literal. It defaults to literal,
-     *                which is worth knowing: most patterns in the corpus are literals
-     */
+    /// Replace occurrences of a pattern. XSLT: `replace()`.
+    ///
+    /// @param isRegex whether `pattern` is a regex or a literal. It defaults to literal,
+    ///                which is worth knowing: most patterns in the corpus are literals
     record Replace(List<RefExpression> select,
                    String pattern,
                    String replacement,
@@ -317,11 +293,9 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * The bytes a value encodes — base64, hex, a compression — decoded (design 38 §3). The
-     * old {@code Decode} step, as a transform: a match captures the encoded bytes and the body
-     * decodes them, usually to apply templates to the result.
-     */
+    /// The bytes a value encodes — base64, hex, a compression — decoded (design 38 §3). The
+    /// old `Decode` step, as a transform: a match captures the encoded bytes and the body
+    /// decodes them, usually to apply templates to the result.
     record Decode(List<RefExpression> select, Codec codec, String name) implements Transform {
 
         public Decode {
@@ -329,7 +303,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Lower-case. XSLT: {@code lower-case()}. */
+    /// Lower-case. XSLT: `lower-case()`.
     record LowerCase(List<RefExpression> select, String name) implements Transform {
 
         public LowerCase {
@@ -337,7 +311,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Upper-case. XSLT: {@code upper-case()}. */
+    /// Upper-case. XSLT: `upper-case()`.
     record UpperCase(List<RefExpression> select, String name) implements Transform {
 
         public UpperCase {
@@ -345,7 +319,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Collapse runs of whitespace. XSLT: {@code normalize-space()}. */
+    /// Collapse runs of whitespace. XSLT: `normalize-space()`.
     record NormalizeSpace(List<RefExpression> select, String name) implements Transform {
 
         public NormalizeSpace {
@@ -353,7 +327,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Strip leading and trailing whitespace. */
+    /// Strip leading and trailing whitespace.
     record Trim(List<RefExpression> select, String name) implements Transform {
 
         public Trim {
@@ -361,16 +335,14 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Take part of a value. XSLT: {@code substring()} — and the base is <b>version-gated</b>
-     * (design/17 §7, superseding E21's documented-not-aligned ruling): below version 5
-     * {@code start} is 0-based, faithful to the ported library and existing configurations;
-     * from version 5 it is 1-based, XSLT's own reading, with a start below 1 shrinking the
-     * window per XPath's rule. An <b>omitted</b> start means "from the beginning" under
-     * either base — which is why it is nullable rather than defaulting to a number that
-     * would change meaning at the gate. The compiler warns, once per configuration, on any
-     * pre-version-5 configuration a bump would change.
-     */
+    /// Take part of a value. XSLT: `substring()` — and the base is **version-gated**
+    /// (design/17 §7, superseding E21's documented-not-aligned ruling): below version 5
+    /// `start` is 0-based, faithful to the ported library and existing configurations;
+    /// from version 5 it is 1-based, XSLT's own reading, with a start below 1 shrinking the
+    /// window per XPath's rule. An **omitted** start means "from the beginning" under
+    /// either base — which is why it is nullable rather than defaulting to a number that
+    /// would change meaning at the gate. The compiler warns, once per configuration, on any
+    /// pre-version-5 configuration a bump would change.
     record Substring(List<RefExpression> select,
                      Integer start,
                      Integer length,
@@ -381,7 +353,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Split on a delimiter. XSLT: {@code tokenize()}. */
+    /// Split on a delimiter. XSLT: `tokenize()`.
     record Tokenize(List<RefExpression> select, String delimiter, String name)
             implements Transform {
 
@@ -390,7 +362,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Read as a number. XSLT: {@code number()}. */
+    /// Read as a number. XSLT: `number()`.
     record Number(List<RefExpression> select, String name) implements Transform {
 
         public Number {
@@ -403,7 +375,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // input makes the whole result absent — not zero, and not a partial fold.
     // -----------------------------------------------------------------------------------
 
-    /** Fold {@code +} over the inputs. Whole numbers stay exact; overflow promotes (§11). */
+    /// Fold `+` over the inputs. Whole numbers stay exact; overflow promotes (§11).
     record Add(List<RefExpression> select, String name) implements Transform {
 
         public Add {
@@ -411,7 +383,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** {@code a - b}, exactly two inputs. */
+    /// `a - b`, exactly two inputs.
     record Subtract(List<RefExpression> select, String name) implements Transform {
 
         public Subtract {
@@ -419,7 +391,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Fold {@code *} over the inputs. */
+    /// Fold `*` over the inputs.
     record Multiply(List<RefExpression> select, String name) implements Transform {
 
         public Multiply {
@@ -427,7 +399,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** {@code a / b}. Whole when exact, fractional otherwise; division by zero is absent. */
+    /// `a / b`. Whole when exact, fractional otherwise; division by zero is absent.
     record Divide(List<RefExpression> select, String name) implements Transform {
 
         public Divide {
@@ -435,7 +407,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** {@code a mod b}, the sign following the dividend — XPath's {@code mod}, Java's {@code %}. */
+    /// `a mod b`, the sign following the dividend — XPath's `mod`, Java's `%`.
     record Mod(List<RefExpression> select, String name) implements Transform {
 
         public Mod {
@@ -443,7 +415,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Round half-up on ties — XPath's {@code round()}: {@code round(-2.5)} is {@code -2}. */
+    /// Round half-up on ties — XPath's `round()`: `round(-2.5)` is `-2`.
     record Round(List<RefExpression> select, String name) implements Transform {
 
         public Round {
@@ -451,7 +423,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** XSLT: {@code floor()}. */
+    /// XSLT: `floor()`.
     record Floor(List<RefExpression> select, String name) implements Transform {
 
         public Floor {
@@ -459,7 +431,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** XSLT: {@code ceiling()}. */
+    /// XSLT: `ceiling()`.
     record Ceiling(List<RefExpression> select, String name) implements Transform {
 
         public Ceiling {
@@ -467,7 +439,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** XPath: {@code abs()}. */
+    /// XPath: `abs()`.
     record Abs(List<RefExpression> select, String name) implements Transform {
 
         public Abs {
@@ -479,7 +451,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // The string additions (design/17 §6)
     // -----------------------------------------------------------------------------------
 
-    /** Length in code points — what a person would count. XSLT: {@code string-length()}. */
+    /// Length in code points — what a person would count. XSLT: `string-length()`.
     record StringLength(List<RefExpression> select, String name) implements Transform {
 
         public StringLength {
@@ -487,11 +459,9 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * The part before the first occurrence of a marker, <b>absent when the marker is not
-     * found</b> — not the empty string, so a condition can tell the two apart (§6). XSLT
-     * returns {@code ""} for both; the written output is identical, the testable value is not.
-     */
+    /// The part before the first occurrence of a marker, **absent when the marker is not
+    /// found** — not the empty string, so a condition can tell the two apart (§6). XSLT
+    /// returns `""` for both; the written output is identical, the testable value is not.
     record SubstringBefore(List<RefExpression> select,
                            String marker,
                            String name) implements Transform {
@@ -501,7 +471,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** The part after the first occurrence of a marker; absent when not found, as above. */
+    /// The part after the first occurrence of a marker; absent when not found, as above.
     record SubstringAfter(List<RefExpression> select,
                           String marker,
                           String name) implements Transform {
@@ -511,7 +481,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** {@code starts-with()} as a value — for binding and for choosing on a computed flag. */
+    /// `starts-with()` as a value — for binding and for choosing on a computed flag.
     record StartsWith(List<RefExpression> select, String prefix, String name) implements Transform {
 
         public StartsWith {
@@ -519,7 +489,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** {@code ends-with()} as a value. */
+    /// `ends-with()` as a value.
     record EndsWith(List<RefExpression> select, String suffix, String name) implements Transform {
 
         public EndsWith {
@@ -527,7 +497,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** {@code contains()} as a value. The condition of the same name stays; this one binds. */
+    /// `contains()` as a value. The condition of the same name stays; this one binds.
     record Contains(List<RefExpression> select, String substring, String name)
             implements Transform {
 
@@ -536,12 +506,10 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Format a number through a picture string — {@code java.text.DecimalFormat} under
-     * {@code Locale.ROOT}, which matches XSLT's default decimal format for the ordinary
-     * pictures and diverges on the edges (per-mille, explicit {@code +}, infinity); the
-     * boundary is recorded by the proving case. XSLT: {@code format-number()}.
-     */
+    /// Format a number through a picture string — `java.text.DecimalFormat` under
+    /// `Locale.ROOT`, which matches XSLT's default decimal format for the ordinary
+    /// pictures and diverges on the edges (per-mille, explicit `+`, infinity); the
+    /// boundary is recorded by the proving case. XSLT: `format-number()`.
     record FormatNumber(List<RefExpression> select,
                         String picture,
                         String name) implements Transform {
@@ -561,14 +529,12 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // (RefExpression.RefPart.Accessor). Nothing mutates from inside an expression.
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Add a value to a list — {@code array:append}. The list is a reference, so a nested list
-     * reached through {@code get} is appended to in place; a bare name is the common case.
-     *
-     * <p>An absent value appends nothing: the value was not there, so there is nothing to
-     * add. (A <i>capture</i> into a list appends absence, to keep positions aligned with match
-     * numbers — that is the capture's rule, not this instruction's.)
-     */
+    /// Add a value to a list — `array:append`. The list is a reference, so a nested list
+    /// reached through `get` is appended to in place; a bare name is the common case.
+    ///
+    /// An absent value appends nothing: the value was not there, so there is nothing to
+    /// add. (A *capture* into a list appends absence, to keep positions aligned with match
+    /// numbers — that is the capture's rule, not this instruction's.)
     record Append(RefExpression target, RefExpression select) implements Leaf {
 
         public Append {
@@ -579,10 +545,8 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Insert a value before a position of a list — {@code array:insert-before}. Positions are
-     * 1-based, as XPath's are; inserting at {@code size + 1} appends.
-     */
+    /// Insert a value before a position of a list — `array:insert-before`. Positions are
+    /// 1-based, as XPath's are; inserting at `size + 1` appends.
     record Insert(RefExpression target, RefExpression position, RefExpression select)
             implements Leaf {
 
@@ -594,13 +558,11 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Put a value somewhere — {@code array:put} at a position of a list, {@code map:put} under
-     * a key of a map, and with no key: into a set as a member, or into a scalar as its value.
-     * "Put this value at this location" is one idea, and the declared type says which.
-     *
-     * @param key the position (list) or key (map), or null for a set or a scalar
-     */
+    /// Put a value somewhere — `array:put` at a position of a list, `map:put` under
+    /// a key of a map, and with no key: into a set as a member, or into a scalar as its value.
+    /// "Put this value at this location" is one idea, and the declared type says which.
+    ///
+    /// @param key the position (list) or key (map), or null for a set or a scalar
     record Put(RefExpression target, RefExpression key, RefExpression select) implements Leaf {
 
         public Put {
@@ -611,11 +573,9 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Remove an entry — {@code array:remove} by position, {@code map:remove} by key, and from
-     * a set by value. There is deliberately no remove-by-value for a list: XPath has none
-     * either, and a filter-and-rebuild is its answer.
-     */
+    /// Remove an entry — `array:remove` by position, `map:remove` by key, and from
+    /// a set by value. There is deliberately no remove-by-value for a list: XPath has none
+    /// either, and a filter-and-rebuild is its answer.
     record Remove(RefExpression target, RefExpression key) implements Leaf {
 
         public Remove {
@@ -626,10 +586,8 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Empty a collection. XPath needs no {@code clear} because its values are immutable and
-     * a name is rebound; these mutate in place, so the start of an accumulation is said.
-     */
+    /// Empty a collection. XPath needs no `clear` because its values are immutable and
+    /// a name is rebound; these mutate in place, so the start of an accumulation is said.
     record Clear(RefExpression target) implements Leaf {
 
         public Clear {
@@ -643,19 +601,17 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Walk a collection, running a body once per entry — XSLT's {@code xsl:for-each}, over
-     * what has been declared rather than over a tree. A list's populated entries in order; a
-     * set's members in insertion order; a map's entries, with the key bound too
-     * (design 35 §5: {@code map:for-each}'s reading).
-     *
-     * @param select the collection: a reference, so a nested one reached through {@code get}
-     *               is walked in place; a bare name is the common case
-     * @param as     binds the entry's value for the body, or null to read it by index alone
-     * @param asKey  binds the entry's key, for a map, or null
-     * @param body   what runs per entry, with {@code index()}, {@code position()} and
-     *               {@code last()} bound (§4.3)
-     */
+    /// Walk a collection, running a body once per entry — XSLT's `xsl:for-each`, over
+    /// what has been declared rather than over a tree. A list's populated entries in order; a
+    /// set's members in insertion order; a map's entries, with the key bound too
+    /// (design 35 §5: `map:for-each`'s reading).
+    ///
+    /// @param select the collection: a reference, so a nested one reached through `get`
+    ///               is walked in place; a bare name is the common case
+    /// @param as     binds the entry's value for the body, or null to read it by index alone
+    /// @param asKey  binds the entry's key, for a map, or null
+    /// @param body   what runs per entry, with `index()`, `position()` and
+    ///               `last()` bound (§4.3)
     record ForEach(RefExpression select, String as, String asKey, List<Sort> sort, List<OutputNode> body)
             implements Holder {
 
@@ -673,20 +629,18 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Group a list's entries and run a body once per group — XSLT's
-     * {@code xsl:for-each-group} with {@code group-by} (design/16 §6).
-     *
-     * <p>Groups form in <b>order of first appearance</b>, XSLT's rule and the one a log
-     * summary wants. What is grouped is the <b>index set</b>, not the values: two captures of
-     * one template at match <i>i</i> belong to the same record, so a group's members are
-     * positions that any parallel list can be read at. That is how a byte engine with no
-     * tree reaches what {@code current-group()} reaches.
-     *
-     * @param select  the list whose positions are grouped
-     * @param groupBy the key, evaluated per entry with {@code index()} bound, or null to
-     *                group by the entry's own value
-     */
+    /// Group a list's entries and run a body once per group — XSLT's
+    /// `xsl:for-each-group` with `group-by` (design/16 §6).
+    ///
+    /// Groups form in **order of first appearance**, XSLT's rule and the one a log
+    /// summary wants. What is grouped is the **index set**, not the values: two captures of
+    /// one template at match *i* belong to the same record, so a group's members are
+    /// positions that any parallel list can be read at. That is how a byte engine with no
+    /// tree reaches what `current-group()` reaches.
+    ///
+    /// @param select  the list whose positions are grouped
+    /// @param groupBy the key, evaluated per entry with `index()` bound, or null to
+    ///                group by the entry's own value
     record ForEachGroup(RefExpression select, RefExpression groupBy, List<OutputNode> body)
             implements Holder {
 
@@ -703,15 +657,13 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * One key of an iteration's ordering (design/16 §5). {@code by} is evaluated once per
-     * entry with {@code index()} bound, so a key can read the item, a parallel list at the
-     * same match, or a concatenation.
-     *
-     * <p>Ordering is by the same {@code as} cast every typed read in the engine uses; uncast
-     * it compares string forms, which is the one <b>total</b> reading and therefore the only
-     * safe default for something that must order a whole column (design/17 §8).
-     */
+    /// One key of an iteration's ordering (design/16 §5). `by` is evaluated once per
+    /// entry with `index()` bound, so a key can read the item, a parallel list at the
+    /// same match, or a concatenation.
+    ///
+    /// Ordering is by the same `as` cast every typed read in the engine uses; uncast
+    /// it compares string forms, which is the one **total** reading and therefore the only
+    /// safe default for something that must order a whole column (design/17 §8).
     record Sort(RefExpression by, Order order, Cast as) {
 
         public Sort {
@@ -722,7 +674,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** Which way a sort key runs. */
+    /// Which way a sort key runs.
     enum Order {
         ASCENDING, DESCENDING
     }
@@ -732,14 +684,12 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // stroom:format-date's conflated signature
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Parse text into an instant. The pattern is a {@code DateTimeFormatter} pattern under
-     * the root locale, or one of the reserved names {@code iso}, {@code epoch-millis},
-     * {@code epoch-seconds}. The timezone supplies the placement only when the pattern
-     * parses no offset; a parsed offset always wins and is carried. A pattern with no year
-     * needs a {@code reference} date — the nearest-year rule, Stroom's own with the input
-     * made explicit — and is refused at compile time without one.
-     */
+    /// Parse text into an instant. The pattern is a `DateTimeFormatter` pattern under
+    /// the root locale, or one of the reserved names `iso`, `epoch-millis`,
+    /// `epoch-seconds`. The timezone supplies the placement only when the pattern
+    /// parses no offset; a parsed offset always wins and is carried. A pattern with no year
+    /// needs a `reference` date — the nearest-year rule, Stroom's own with the input
+    /// made explicit — and is refused at compile time without one.
     record ParseDate(List<RefExpression> select,
                      String pattern,
                      String timezone,
@@ -754,11 +704,9 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /**
-     * Render an instant. Zone precedence: the instruction's {@code timezone} if given, else
-     * the instant's own carried offset, else UTC — a value round-trips through its original
-     * offset unless the author says otherwise.
-     */
+    /// Render an instant. Zone precedence: the instruction's `timezone` if given, else
+    /// the instant's own carried offset, else UTC — a value round-trips through its original
+    /// offset unless the author says otherwise.
     record FormatDate(List<RefExpression> select,
                       String pattern,
                       String timezone,
@@ -776,7 +724,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // Supporting shapes
     // -----------------------------------------------------------------------------------
 
-    /** One branch of a {@link Choose}. XSLT: {@code xsl:when}. */
+    /// One branch of a [Choose]. XSLT: `xsl:when`.
     record WhenBranch(Condition test, List<OutputNode> body) {
 
         public WhenBranch {
@@ -784,7 +732,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** One case of a {@link Switch}. */
+    /// One case of a [Switch].
     record SwitchCase(String value, List<OutputNode> body) {
 
         public SwitchCase {
@@ -792,26 +740,24 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
     }
 
-    /** One parameter passed to a template. */
+    /// One parameter passed to a template.
     record Param(String name, RefExpression value) {
 
     }
 
-    /**
-     * What {@code apply-templates} should do.
-     *
-     * @param select      the content to match templates against
-     * @param mode        restrict candidates to templates in this mode, or null for those with
-     *                    no mode
-     * @param withParam   parameters to pass to whichever template matches
-     * @param maxDepth    how deep recursion may go before it is an error
-     * @param ignoreErrors suppress the dispatched level's skip and unmatched-content reports.
-     *                     This is DS3's {@code ignoreErrors} on the group whose content is being
-     *                     dispatched: the container owns the gate, not the templates inside it
-     * @param dispatch     how the dispatched level runs (D36), or null to inherit the source
-     *                     default. The container owns this too, exactly as DS3's group owned
-     *                     {@code matchOrder}
-     */
+    /// What `apply-templates` should do.
+    ///
+    /// @param select      the content to match templates against
+    /// @param mode        restrict candidates to templates in this mode, or null for those with
+    ///                    no mode
+    /// @param withParam   parameters to pass to whichever template matches
+    /// @param maxDepth    how deep recursion may go before it is an error
+    /// @param ignoreErrors suppress the dispatched level's skip and unmatched-content reports.
+    ///                     This is DS3's `ignoreErrors` on the group whose content is being
+    ///                     dispatched: the container owns the gate, not the templates inside it
+    /// @param dispatch     how the dispatched level runs (D36), or null to inherit the source
+    ///                     default. The container owns this too, exactly as DS3's group owned
+    ///                     `matchOrder`
     record ApplyDirective(RefExpression select,
                           String mode,
                           List<Param> withParam,
@@ -820,7 +766,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
                           Dispatch dispatch) {
 
 
-        /** How deep recursion goes before the engine calls it a runaway. */
+        /// How deep recursion goes before the engine calls it a runaway.
         public static final int DEFAULT_MAX_DEPTH = 64;
 
         public ApplyDirective {

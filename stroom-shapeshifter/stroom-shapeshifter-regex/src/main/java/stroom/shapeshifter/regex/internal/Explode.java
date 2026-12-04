@@ -25,31 +25,29 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
-/**
- * A regex as the composition it is (design 38 §3a): the parser's intermediate form mapped onto
- * the composition vocabulary, node for node, so that a regex an author brings in becomes the
- * tree the UI edits — and compiles to the <b>identical plan</b> the regex itself does, which
- * is the property the round trip is held to.
- *
- * <p>What the vocabulary names, the explode names: a literal is a {@code tag}, a class is a
- * character run, a concatenation a sequence, an alternation a choice, a quantifier a repeat, a
- * capturing group a label, a lookahead a peek or a not. The flags are absorbed rather than
- * carried: a case-insensitive literal is already a two-member class when it leaves the parser,
- * and a dot under {@code s} is already every character, so the tree needs no flags to mean
- * what the regex meant. What the vocabulary cannot name stays a {@code regex} leaf that says
- * what it is: an anchor, a word boundary, a backreference, a raw byte. Two constructs have no
- * leaf of their own because a leaf needs source text and the intermediate form has none — an
- * atomic group and a lookbehind — and a regex containing either explodes as one leaf, whole,
- * until the printer §3a describes exists. So an explode always succeeds, and is exactly as
- * structured as the vocabulary allows.
- *
- * <p>Meaning is preserved and text is not: {@code [a-z]{1,}} comes back as {@code [a-z]+}'s
- * run, {@code (?i)abc} as three two-member classes, an unnamed group as a label named by its
- * number. The identical-plan pin is what makes that an acceptable trade.
- */
+/// A regex as the composition it is (design 38 §3a): the parser's intermediate form mapped onto
+/// the composition vocabulary, node for node, so that a regex an author brings in becomes the
+/// tree the UI edits — and compiles to the **identical plan** the regex itself does, which
+/// is the property the round trip is held to.
+///
+/// What the vocabulary names, the explode names: a literal is a `tag`, a class is a
+/// character run, a concatenation a sequence, an alternation a choice, a quantifier a repeat, a
+/// capturing group a label, a lookahead a peek or a not. The flags are absorbed rather than
+/// carried: a case-insensitive literal is already a two-member class when it leaves the parser,
+/// and a dot under `s` is already every character, so the tree needs no flags to mean
+/// what the regex meant. What the vocabulary cannot name stays a `regex` leaf that says
+/// what it is: an anchor, a word boundary, a backreference, a raw byte. Two constructs have no
+/// leaf of their own because a leaf needs source text and the intermediate form has none — an
+/// atomic group and a lookbehind — and a regex containing either explodes as one leaf, whole,
+/// until the printer §3a describes exists. So an explode always succeeds, and is exactly as
+/// structured as the vocabulary allows.
+///
+/// Meaning is preserved and text is not: `[a-z]{1,}` comes back as `[a-z]+`'s
+/// run, `(?i)abc` as three two-member classes, an unnamed group as a label named by its
+/// number. The identical-plan pin is what makes that an acceptable trade.
 public final class Explode {
 
-    /** A construct with no mapping and no source text to keep as a leaf. */
+    /// A construct with no mapping and no source text to keep as a leaf.
     private static final class Unmappable extends RuntimeException {
 
         Unmappable() {
@@ -60,7 +58,7 @@ public final class Explode {
     private Explode() {
     }
 
-    /** The composition a regex is, or the regex itself as one leaf if it holds what cannot be mapped. */
+    /// The composition a regex is, or the regex itself as one leaf if it holds what cannot be mapped.
     public static Matcher explode(final String pattern, final Set<Flag> flags) {
         final Parser.Result parsed = Parser.parse(pattern, flags);
         try {
@@ -123,10 +121,8 @@ public final class Explode {
         return new Matcher.Regex(regex, Set.of());
     }
 
-    /**
-     * A literal is a tag when its bytes are the text they came from; a raw byte escape is not
-     * text, and stays the escape it was written as.
-     */
+    /// A literal is a tag when its bytes are the text they came from; a raw byte escape is not
+    /// text, and stays the escape it was written as.
     private static Matcher literal(final Hir.Bytes bytes) {
         final String text = new String(bytes.value(), StandardCharsets.UTF_8);
         return Arrays.equals(text.getBytes(StandardCharsets.UTF_8), bytes.value()) && text.equals(bytes.label())
@@ -134,12 +130,10 @@ public final class Explode {
                 : leaf(bytes.label());
     }
 
-    /**
-     * A class is a run of one; a single-character class that is that character is a tag, which
-     * is what the parser made of a one-byte literal. The class expression is the one the author
-     * wrote when it still means the same set — it does not under {@code i} or {@code s}, or for
-     * a shorthand whose meaning the flags changed — and otherwise the set itself, written out.
-     */
+    /// A class is a run of one; a single-character class that is that character is a tag, which
+    /// is what the parser made of a one-byte literal. The class expression is the one the author
+    /// wrote when it still means the same set — it does not under `i` or `s`, or for
+    /// a shorthand whose meaning the flags changed — and otherwise the set itself, written out.
     private static Matcher characters(final Hir.CharClass charClass, final int min, final int max) {
         final CodePointSet set = charClass.set();
         final int single = set.singleCodePoint();
@@ -158,7 +152,7 @@ public final class Explode {
         }
     }
 
-    /** A set written out as ranges, in the escape every class accepts. */
+    /// A set written out as ranges, in the escape every class accepts.
     private static String render(final CodePointSet set) {
         if (Arrays.equals(set.ranges(), CodePointSet.all().ranges())) {
             return "[\\s\\S]";
@@ -174,17 +168,15 @@ public final class Explode {
         return sb.append(']').toString();
     }
 
-    /**
-     * Printable ASCII as itself, except what a class reads as syntax: {@code [:} opens a POSIX
-     * class and {@code &&} is refused, so both are escaped wherever they fall.
-     */
+    /// Printable ASCII as itself, except what a class reads as syntax: `[:` opens a POSIX
+    /// class and `&&` is refused, so both are escaped wherever they fall.
     private static String member(final int codePoint) {
         return codePoint > 0x20 && codePoint < 0x7F && "\\[]^-:&".indexOf(codePoint) < 0
                 ? String.valueOf((char) codePoint)
                 : String.format("\\x{%X}", codePoint);
     }
 
-    /** Adjacent one-character tags are one tag, as the normaliser folds them into one literal. */
+    /// Adjacent one-character tags are one tag, as the normaliser folds them into one literal.
     private static Matcher sequence(final List<Hir> items) {
         final List<Matcher> out = new ArrayList<>(items.size());
         for (final Hir item : items) {

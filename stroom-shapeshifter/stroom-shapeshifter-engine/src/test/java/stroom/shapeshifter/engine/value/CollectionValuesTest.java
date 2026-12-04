@@ -23,11 +23,9 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The collection variants (design 35 §5, phase 1): values that hold values — mutable, ordered,
- * canonically keyed, with no text form and no place in a cast or a comparison. Nothing in the
- * engine declares one yet; these pin the shape the later phases build on.
- */
+/// The collection variants (design 35 §5, phase 1): values that hold values — mutable, ordered,
+/// canonically keyed, with no text form and no place in a cast or a comparison. Nothing in the
+/// engine declares one yet; these pin the shape the later phases build on.
 class CollectionValuesTest {
 
     private static TypedValue text(final String value) {
@@ -90,11 +88,9 @@ class CollectionValuesTest {
         assertThat(list.asBoolean()).isNull();
     }
 
-    /**
-     * The cast to text would refuse anyway, through {@code asString()}; the cast to a number is
-     * the one that matters, because without the guard it would answer <i>absent</i> and say
-     * nothing.
-     */
+    /// The cast to text would refuse anyway, through `asString()`; the cast to a number is
+    /// the one that matters, because without the guard it would answer *absent* and say
+    /// nothing.
     @Test
     void castRefusesACollectionAndComparisonHasNoOrderForOne() {
         final TypedValue.Map map = new TypedValue.Map();

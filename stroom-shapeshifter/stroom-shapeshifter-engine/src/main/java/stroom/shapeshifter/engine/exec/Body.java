@@ -60,15 +60,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 
-/**
- * The body interpreter: what a template's body does with a match — the switch over the
- * compiled instruction vocabulary, and everything an instruction reaches for: the variable
- * registry with its scopes and declared values, the key indexes, the sequences, the
- * transforms and function calls, and {@code apply-templates}, which hands a region to the
- * level. One interpreter over sealed records (design 27 §2.2): the ops are the graph's
- * instruction set, and every state an instruction touches is a field of this class or of the
- * run that owns it.
- */
+/// The body interpreter: what a template's body does with a match — the switch over the
+/// compiled instruction vocabulary, and everything an instruction reaches for: the variable
+/// registry with its scopes and declared values, the key indexes, the sequences, the
+/// transforms and function calls, and `apply-templates`, which hands a region to the
+/// level. One interpreter over sealed records (design 27 §2.2): the ops are the graph's
+/// instruction set, and every state an instruction touches is a field of this class or of the
+/// run that owns it.
 final class Body {
 
     private final CompiledProject compiled;
@@ -77,44 +75,38 @@ final class Body {
     private final FunctionRuntime functions;
     private final VarRegistry vars;
 
-    /**
-     * The arithmetic sites that have already drawn a strict_values warning this run — once
-     * per instruction site, because once per record on a million-record input is not a
-     * diagnostic, it is a flood (design/17 §10).
-     */
+    /// The arithmetic sites that have already drawn a strict_values warning this run — once
+    /// per instruction site, because once per record on a million-record input is not a
+    /// diagnostic, it is a flood (design/17 §10).
     private final Set<CompiledOp.Transform> warnedNumeric =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /**
-     * Whether the root reads the input in pieces whose counters restart (design/16 §10).
-     *
-     * <p>A {@code classify} or {@code any} root is dispatched chunk-at-a-time by repeated
-     * {@code Level.dispatch} calls, so template counters reset and a root template's declared
-     * names restore <b>per chunk</b>. An accumulation there would summarise the last chunk while
-     * presenting itself as a summary of the input — a wrong answer wearing the shape of a right
-     * one, the
-     * failure design/16 §10 refuses. A whole-buffer run takes the same code path with exactly
-     * one chunk, and is therefore fine.
-     */
+    /// Whether the root reads the input in pieces whose counters restart (design/16 §10).
+    ///
+    /// A `classify` or `any` root is dispatched chunk-at-a-time by repeated
+    /// `Level.dispatch` calls, so template counters reset and a root template's declared
+    /// names restore **per chunk**. An accumulation there would summarise the last chunk while
+    /// presenting itself as a summary of the input — a wrong answer wearing the shape of a right
+    /// one, the
+    /// failure design/16 §10 refuses. A whole-buffer run takes the same code path with exactly
+    /// one chunk, and is therefore fine.
     private boolean chunkedRoot;
 
-    /** The run's encoding in force, told by the run, which a nested dispatch is handed. */
+    /// The run's encoding in force, told by the run, which a nested dispatch is handed.
     private final Encoding encoding;
 
-    /** The one list every transform's inputs are resolved into; see {@link #inputs}. */
+    /// The one list every transform's inputs are resolved into; see [#inputs].
     private final ArrayList<TypedValue> scratchInputs = new ArrayList<>(4);
 
-    /** {@code strict_values}, read once: a source flag, not a per-transform question. */
+    /// `strict_values`, read once: a source flag, not a per-transform question.
     private final boolean strictValues;
 
-    /** {@code max_sequence_entries}, likewise, read once rather than per append. */
+    /// `max_sequence_entries`, likewise, read once rather than per append.
     private final int maxSequenceEntries;
 
-    /**
-     * The level a body's {@code apply-templates} hands a region to. The body constructs it,
-     * because the level binds captures into this body's registry and hands winning matches
-     * back to it: the two are one run's state, and the body owns that state.
-     */
+    /// The level a body's `apply-templates` hands a region to. The body constructs it,
+    /// because the level binds captures into this body's registry and hands winning matches
+    /// back to it: the two are one run's state, and the body owns that state.
     private final Level level;
 
     Body(final CompiledProject compiled,
@@ -135,22 +127,20 @@ final class Body {
         this.level = new Level(instrument, messages, vars, functions, this);
     }
 
-    /** The level this body applies templates through, which the run dispatches the root into. */
+    /// The level this body applies templates through, which the run dispatches the root into.
     Level level() {
         return level;
     }
 
-    /** Whether the root reads its input in pieces whose counters restart; set by the run before the loop. */
+    /// Whether the root reads its input in pieces whose counters restart; set by the run before the loop.
     void chunkedRoot(final boolean chunkedRoot) {
         this.chunkedRoot = chunkedRoot;
     }
 
-    /**
-     * Enter the source template's execution, which spans the run (design 35 §4): what it
-     * declares is declared once and lasts until {@link #leaveSource}. The template is found
-     * once, here, rather than carried by the plan, because the plan is about what the body
-     * around the input does and this is about what the body declares.
-     */
+    /// Enter the source template's execution, which spans the run (design 35 §4): what it
+    /// declares is declared once and lasts until [#leaveSource]. The template is found
+    /// once, here, rather than carried by the plan, because the plan is about what the body
+    /// around the input does and this is about what the body declares.
     void enterSource() {
         final CompiledTemplate source = source();
         if (source != null && source.declared().length > 0) {
@@ -158,7 +148,7 @@ final class Body {
         }
     }
 
-    /** Leave it, at the end of the run. */
+    /// Leave it, at the end of the run.
     void leaveSource() {
         final CompiledTemplate source = source();
         if (source != null && source.declared().length > 0) {
@@ -175,14 +165,12 @@ final class Body {
         return null;
     }
 
-    /**
-     * Run a body against a match: the interpreter's entry, which the level and the run both
-     * call. The ten instructions hot on some row — the census's per-row arm counts (design 37
-     * §8, 7d) — dispatch here, in a loop small enough for what it calls to inline into it; the
-     * fourteen hot nowhere are behind one call, so they stop counting against its budget. A
-     * choose, an element and an attribute are hot only on one row each and their arms are
-     * calls, which keeps the dispatcher under the hot-method size.
-     */
+    /// Run a body against a match: the interpreter's entry, which the level and the run both
+    /// call. The ten instructions hot on some row — the census's per-row arm counts (design 37
+    /// §8, 7d) — dispatch here, in a loop small enough for what it calls to inline into it; the
+    /// fourteen hot nowhere are behind one call, so they stop counting against its budget. A
+    /// choose, an element and an attribute are hot only on one row each and their arms are
+    /// calls, which keeps the dispatcher under the hot-method size.
     void body(final CompiledOp[] ops,
               final MatchResult match,
               final int matchCount,
@@ -221,12 +209,10 @@ final class Body {
         }
     }
 
-    /**
-     * A watched frame's body: the same instructions, run one at a time so that what each wrote
-     * can be reported ({@link Instrument#onInstruction}). Only the top-level instructions are
-     * attributed - what a holder's branches wrote is the holder's - and only a watched run comes
-     * here, so the array an instruction is wrapped in costs nothing anyone measures.
-     */
+    /// A watched frame's body: the same instructions, run one at a time so that what each wrote
+    /// can be reported ([Instrument#onInstruction]). Only the top-level instructions are
+    /// attributed - what a holder's branches wrote is the holder's - and only a watched run comes
+    /// here, so the array an instruction is wrapped in costs nothing anyone measures.
     void watchedBody(final CompiledOp[] ops,
                      final MatchResult match,
                      final int matchCount,
@@ -288,7 +274,7 @@ final class Body {
         structure(out.sink()::endAttribute, "attribute", value.name());
     }
 
-    /** The instructions no row is hot on. */
+    /// The instructions no row is hot on.
     private void bodyRare(final CompiledOp op,
                           final MatchResult match,
                           final int matchCount,
@@ -461,11 +447,9 @@ final class Body {
         return resolved == null ? "" : resolved;
     }
 
-    /**
-     * Call a function (design 26): the arguments resolved in the body's scope, positions kept
-     * and absence null, sequences handed over whole; the runtime makes the call and says what
-     * a skipped, failed or erroring call means; the result is written or bound like any value.
-     */
+    /// Call a function (design 26): the arguments resolved in the body's scope, positions kept
+    /// and absence null, sequences handed over whole; the runtime makes the call and says what
+    /// a skipped, failed or erroring call means; the result is written or bound like any value.
     private void callFunction(final CompiledOp.CallFunction op,
                               final MatchResult match,
                               final int matchCount,
@@ -501,7 +485,7 @@ final class Body {
         emit(result, op.name(), matchCount, out);
     }
 
-    /** A value read as a kind through the casting table (design 17 §3.1); null when it has no such reading. */
+    /// A value read as a kind through the casting table (design 17 §3.1); null when it has no such reading.
     private static TypedValue castTo(final TypedValue value, final Kind kind) {
         return switch (kind) {
             case ANY, SEQUENCE -> value;
@@ -516,14 +500,12 @@ final class Body {
         };
     }
 
-    /**
-     * Run a transform function and either write its result or bind it to a variable.
-     *
-     * <p>An input that resolves to nothing is dropped rather than passed along as an empty
-     * string, so a function receiving two references and finding one absent sees one input, not
-     * two of which one is blank. And a function returning nothing writes nothing — which is what
-     * makes a join of no values disappear instead of leaving a stray separator.
-     */
+    /// Run a transform function and either write its result or bind it to a variable.
+    ///
+    /// An input that resolves to nothing is dropped rather than passed along as an empty
+    /// string, so a function receiving two references and finding one absent sees one input, not
+    /// two of which one is blank. And a function returning nothing writes nothing — which is what
+    /// makes a join of no values disappear instead of leaving a stray separator.
     private void transform(final CompiledOp.Transform op,
                            final MatchResult match,
                            final int matchCount,
@@ -549,13 +531,11 @@ final class Body {
         emit(function.apply(inputs), name, matchCount, out);
     }
 
-    /**
-     * The selects an instruction reads, resolved; an absent one contributes nothing. One list,
-     * cleared per call (design 41): a transform reads its inputs and returns a value, never the
-     * list, and nothing here re-enters a transform while one runs — so the list a transform
-     * sees is the body's one scratch list, not one allocated per instruction. The XML parse
-     * row ran two million transforms per operation, each with its own list.
-     */
+    /// The selects an instruction reads, resolved; an absent one contributes nothing. One list,
+    /// cleared per call (design 41): a transform reads its inputs and returns a value, never the
+    /// list, and nothing here re-enters a transform while one runs — so the list a transform
+    /// sees is the body's one scratch list, not one allocated per instruction. The XML parse
+    /// row ran two million transforms per operation, each with its own list.
     private List<TypedValue> inputs(final CompiledRef[] select,
                                     final MatchResult match,
                                     final int matchCount) {
@@ -570,22 +550,20 @@ final class Body {
         return inputs;
     }
 
-    /** A short, printable slice of an offending value for the strict_values message. */
+    /// A short, printable slice of an offending value for the strict_values message.
     private static String preview(final TypedValue value) {
         final String text = value.asString();
         return text.length() > 40 ? text.substring(0, 40) + "…" : text;
     }
 
-    /**
-     * Write a produced value, or bind it to a variable if the instruction named one.
-     *
-     * <p>Naming a variable binds it, always. An instruction with nothing to say writes nothing
-     * — the "empty is absent" rule — but it must still <i>bind</i> absence, because a name left
-     * untouched is a name still holding the previous record's answer, and a reference with no
-     * index takes the latest there is (E19; design/16's iteration reads values across records).
-     * The clear is at the match index, which is how a capture that did not match already says
-     * the same thing.
-     */
+    /// Write a produced value, or bind it to a variable if the instruction named one.
+    ///
+    /// Naming a variable binds it, always. An instruction with nothing to say writes nothing
+    /// — the "empty is absent" rule — but it must still *bind* absence, because a name left
+    /// untouched is a name still holding the previous record's answer, and a reference with no
+    /// index takes the latest there is (E19; design/16's iteration reads values across records).
+    /// The clear is at the match index, which is how a capture that did not match already says
+    /// the same thing.
     private void emit(final TypedValue value,
                       final VarName name,
                       final int matchCount,
@@ -601,11 +579,9 @@ final class Body {
         }
     }
 
-    /**
-     * Bind a name to one value, absence included. The compiler refuses a one-value binder on a
-     * list-declared name (design 35 §5), so the one way here with a list is a {@code variable}
-     * whose body wrote text rather than capturing — which has no position to go to, and stops.
-     */
+    /// Bind a name to one value, absence included. The compiler refuses a one-value binder on a
+    /// list-declared name (design 35 §5), so the one way here with a list is a `variable`
+    /// whose body wrote text rather than capturing — which has no position to go to, and stops.
     private void bind(final VarName name, final int matchCount, final TypedValue value) {
         if (vars.typeOf(name) != Declaration.Type.SCALAR) {
             fatal("'" + name + "' is declared as a " + vars.typeOf(name).name().toLowerCase(Locale.ROOT)
@@ -614,21 +590,19 @@ final class Body {
         vars.set(name, value);
     }
 
-    /**
-     * Design/16 §10's chunked-root refusal, on the <b>write</b> rather than on every read.
-     *
-     * <p>{@code append} is the only instruction whose purpose is to make a value outlive the
-     * record that produced it, so it is the accumulation, and refusing it refuses every
-     * configuration that deliberately accumulates under a root that reads in pieces. Reads are
-     * not guarded: a sequence bound and walked inside one record's body — a {@code tokenize}
-     * and a walk over its pieces — crosses no record boundary and cannot be summarised wrongly.
-     *
-     * <p>What this deliberately does not cover: a list declared on a <b>root</b> template under
-     * such a root, which lives for the chunk rather than the run (design 35 §4's sharp edge),
-     * so a grouping over it presents a per-chunk answer. The declaration makes it visible to
-     * the compiler, which could warn; nothing does yet, and it is named here rather than left
-     * for someone to find.
-     */
+    /// Design/16 §10's chunked-root refusal, on the **write** rather than on every read.
+    ///
+    /// `append` is the only instruction whose purpose is to make a value outlive the
+    /// record that produced it, so it is the accumulation, and refusing it refuses every
+    /// configuration that deliberately accumulates under a root that reads in pieces. Reads are
+    /// not guarded: a sequence bound and walked inside one record's body — a `tokenize`
+    /// and a walk over its pieces — crosses no record boundary and cannot be summarised wrongly.
+    ///
+    /// What this deliberately does not cover: a list declared on a **root** template under
+    /// such a root, which lives for the chunk rather than the run (design 35 §4's sharp edge),
+    /// so a grouping over it presents a per-chunk answer. The declaration makes it visible to
+    /// the compiler, which could warn; nothing does yet, and it is named here rather than left
+    /// for someone to find.
     private void guardAccumulation(final CompiledRef target) {
         if (chunkedRoot) {
             messages.add(new Message(Severity.FATAL, "Appends to '" + describe(target) + "' under "
@@ -639,11 +613,9 @@ final class Body {
         }
     }
 
-    /**
-     * The elements every collection in the run holds may not exceed {@code max_sequence_entries}
-     * between them (design 35 §11: one run-wide live-element counter), and the stop when they do.
-     * Judged after the write that grew a collection, and named for the collection that grew.
-     */
+    /// The elements every collection in the run holds may not exceed `max_sequence_entries`
+    /// between them (design 35 §11: one run-wide live-element counter), and the stop when they do.
+    /// Judged after the write that grew a collection, and named for the collection that grew.
     private void guardLive(final CompiledRef target) {
         final int limit = maxSequenceEntries;
         if (vars.live() > limit) {
@@ -655,12 +627,12 @@ final class Body {
         }
     }
 
-    /** The list a name holds, or null when it holds nothing — or a scalar, which no walk reads. */
+    /// The list a name holds, or null when it holds nothing — or a scalar, which no walk reads.
     private TypedValue.List listOf(final VarName name) {
         return vars.get(name) instanceof final TypedValue.List list ? list : null;
     }
 
-    /** The populated entries of a named list, in ascending position, or empty. */
+    /// The populated entries of a named list, in ascending position, or empty.
     private List<TypedValue> entries(final VarName name) {
         final TypedValue.List list = listOf(name);
         if (list == null) {
@@ -676,7 +648,7 @@ final class Body {
         return values;
     }
 
-    /** Bind values as a dense list — position, with no holes. */
+    /// Bind values as a dense list — position, with no holes.
     private void bindDense(final VarName name, final List<TypedValue> values) {
         final TypedValue.List list = new TypedValue.List();
         for (final TypedValue value : values) {
@@ -686,7 +658,7 @@ final class Body {
         guardLive(new CompiledRef.RemoteVar(name, null));
     }
 
-    /** The list a mutation's target reaches, or null with a message when it reaches something else. */
+    /// The list a mutation's target reaches, or null with a message when it reaches something else.
     private TypedValue.List listTarget(final CompiledRef target,
                                        final MatchResult match,
                                        final int matchCount,
@@ -709,11 +681,9 @@ final class Body {
         return null;
     }
 
-    /**
-     * Put: at a position of a list, under a key of a map, into a set, or into a scalar
-     * (design 35 §5). Which is the target's declared type when it is a bare name, or what is
-     * actually there when it is reached through an accessor.
-     */
+    /// Put: at a position of a list, under a key of a map, into a set, or into a scalar
+    /// (design 35 §5). Which is the target's declared type when it is a bare name, or what is
+    /// actually there when it is reached through an accessor.
     private void put(final CompiledOp.Put op, final MatchResult match, final int matchCount) {
         final TypedValue value = CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
         final Declaration.Type declared = op.declared();
@@ -797,7 +767,7 @@ final class Body {
         }
     }
 
-    /** A declared collection, the slot's own, made on first use; null for a scalar or a stream. */
+    /// A declared collection, the slot's own, made on first use; null for a scalar or a stream.
     private TypedValue declaredCollection(final VarName name) {
         return switch (vars.typeOf(name)) {
             case LIST -> vars.list(name);
@@ -807,7 +777,7 @@ final class Body {
         };
     }
 
-    /** A 1-based position, from whatever resolved; nothing readable as a number is position 0. */
+    /// A 1-based position, from whatever resolved; nothing readable as a number is position 0.
     private int position(final CompiledRef ref, final MatchResult match, final int matchCount, final String what) {
         final TypedValue value = CompiledRefs.resolveValue(ref, match, matchCount, vars);
         final Long whole = value == null ? null : value.asInteger();
@@ -818,7 +788,7 @@ final class Body {
         return (int) (long) whole;
     }
 
-    /** The target as an author would recognise it, for a message. */
+    /// The target as an author would recognise it, for a message.
     private static String describe(final CompiledRef target) {
         return switch (target) {
             case final CompiledRef.RemoteVar remote -> remote.varId().name();
@@ -833,12 +803,10 @@ final class Body {
         throw new AbortRun();
     }
 
-    /**
-     * File a list's entries by key, in order of first appearance — the index a grouping is
-     * built on (design/16 §6). Keys resolve with {@code index()} bound, so a key can name a
-     * parallel list: "these records, by their category" is said by indexing positions rather
-     * than values.
-     */
+    /// File a list's entries by key, in order of first appearance — the index a grouping is
+    /// built on (design/16 §6). Keys resolve with `index()` bound, so a key can name a
+    /// parallel list: "these records, by their category" is said by indexing positions rather
+    /// than values.
     private Map<String, Filed> file(final TypedValue.List store,
                                     final CompiledRef groupBy,
                                     final MatchResult match,
@@ -861,28 +829,24 @@ final class Body {
         return members;
     }
 
-    /**
-     * One entry of an index: the key as it was read, and the 1-based positions filed under it.
-     * The key is kept as a value rather than as its identity string because a grouping binds
-     * it to {@code groupKey()}, where an author expects what they grouped on.
-     */
+    /// One entry of an index: the key as it was read, and the 1-based positions filed under it.
+    /// The key is kept as a value rather than as its identity string because a grouping binds
+    /// it to `groupKey()`, where an author expects what they grouped on.
     private record Filed(TypedValue key, List<Integer> members) {
 
     }
 
-    /**
-     * Group a list's entries and run the body once per group (design/16 §6).
-     *
-     * <p>Groups form in order of first appearance — a {@link java.util.LinkedHashMap} built in
-     * one pass, which is the whole implementation. What is grouped is the <b>position set</b>:
-     * members are 1-based positions, answered by {@code group()}, so a nested walk over them can
-     * read any parallel list at the record each names. Keys are compared by string form, the
-     * same total reading an uncast ordering uses.
-     *
-     * <p>{@code groupSize()} is known before the group's body opens, which is what lets an
-     * author write a count into the opening tag — the {@code adjacent_groups} fixture's
-     * trailing-empty-group case.
-     */
+    /// Group a list's entries and run the body once per group (design/16 §6).
+    ///
+    /// Groups form in order of first appearance — a [java.util.LinkedHashMap] built in
+    /// one pass, which is the whole implementation. What is grouped is the **position set**:
+    /// members are 1-based positions, answered by `group()`, so a nested walk over them can
+    /// read any parallel list at the record each names. Keys are compared by string form, the
+    /// same total reading an uncast ordering uses.
+    ///
+    /// `groupSize()` is known before the group's body opens, which is what lets an
+    /// author write a count into the opening tag — the `adjacent_groups` fixture's
+    /// trailing-empty-group case.
     private void forEachGroup(final CompiledOp.ForEachGroup op,
                               final MatchResult match,
                               final int matchCount,
@@ -917,12 +881,12 @@ final class Body {
         vars.frames().popGroup();
     }
 
-    /** One entry of a walk: its 1-based index in the collection, its key for a map, its value. */
+    /// One entry of a walk: its 1-based index in the collection, its key for a map, its value.
     private record Item(int index, TypedValue key, TypedValue value) {
 
     }
 
-    /** What a walk runs over: a list's populated entries, a set's members, a map's entries, in order. */
+    /// What a walk runs over: a list's populated entries, a set's members, a map's entries, in order.
     private static List<Item> items(final TypedValue collection) {
         final List<Item> items = new ArrayList<>();
         switch (collection) {
@@ -951,20 +915,18 @@ final class Body {
         return items;
     }
 
-    /**
-     * The entries in sorted order (design/16 §5) — <b>as positions, not as buffered
-     * output</b>, which is the whole reason sorting is cheap here: the values are already in
-     * memory, so ordering them reorders positions rather than deferring anything that has
-     * been written.
-     *
-     * <p>Keys are evaluated once per entry, up front, with {@code index()} and the item
-     * binding in scope so a key can read the item or a parallel list at the same match.
-     * Evaluating per comparison instead would re-resolve a reference O(n log n) times.
-     *
-     * <p>The sort is <b>stable</b>, and the list it sorts is in ascending position, so ties
-     * keep data order without an explicit tie-break — that is the same guarantee said once
-     * rather than twice.
-     */
+    /// The entries in sorted order (design/16 §5) — **as positions, not as buffered
+    /// output**, which is the whole reason sorting is cheap here: the values are already in
+    /// memory, so ordering them reorders positions rather than deferring anything that has
+    /// been written.
+    ///
+    /// Keys are evaluated once per entry, up front, with `index()` and the item
+    /// binding in scope so a key can read the item or a parallel list at the same match.
+    /// Evaluating per comparison instead would re-resolve a reference O(n log n) times.
+    ///
+    /// The sort is **stable**, and the list it sorts is in ascending position, so ties
+    /// keep data order without an explicit tie-break — that is the same guarantee said once
+    /// rather than twice.
     private List<Item> sorted(final CompiledOp.ForEach op,
                               final List<Item> items,
                               final MatchResult match,
@@ -1029,11 +991,9 @@ final class Body {
         }
     }
 
-    /**
-     * One key's comparison. <b>Absent sorts last in either direction</b> — the unparseable
-     * entries end up together at the bottom rather than migrating to the top when the order
-     * flips, which is what a reader would read as data (design/16 §5).
-     */
+    /// One key's comparison. **Absent sorts last in either direction** — the unparseable
+    /// entries end up together at the bottom rather than migrating to the top when the order
+    /// flips, which is what a reader would read as data (design/16 §5).
     private static int compareKeys(final TypedValue left,
                                    final TypedValue right,
                                    final OutputNode.Order order) {
@@ -1047,19 +1007,17 @@ final class Body {
         return order == OutputNode.Order.DESCENDING ? -comparison : comparison;
     }
 
-    /**
-     * Walk a collection, running the body once per entry (design/16 §4, design 35 §5): a
-     * list's populated entries in ascending position, a set's members, a map's entries with
-     * the key bound too.
-     *
-     * <p>Index and position are bound separately because they answer different questions —
-     * the index reaches sibling data at the same match, the position is what
-     * {@code position()} means and follows the ordering.
-     *
-     * <p>The iteration runs in its own scope, so the bindings do not outlive it and a nested
-     * {@code for-each} shadows rather than overwrites the one around it. The entries are
-     * taken before the body runs, so a body that appends to what it walks terminates.
-     */
+    /// Walk a collection, running the body once per entry (design/16 §4, design 35 §5): a
+    /// list's populated entries in ascending position, a set's members, a map's entries with
+    /// the key bound too.
+    ///
+    /// Index and position are bound separately because they answer different questions —
+    /// the index reaches sibling data at the same match, the position is what
+    /// `position()` means and follows the ordering.
+    ///
+    /// The iteration runs in its own scope, so the bindings do not outlive it and a nested
+    /// `for-each` shadows rather than overwrites the one around it. The entries are
+    /// taken before the body runs, so a body that appends to what it walks terminates.
     private void forEach(final CompiledOp.ForEach op,
                          final MatchResult match,
                          final int matchCount,
@@ -1096,12 +1054,10 @@ final class Body {
         vars.pop();
     }
 
-    /**
-     * A structural call, with the sink's refusal turned into the run's last message. The sink
-     * knows the rule (an attribute after content, a close with nothing open); the body knows
-     * which instruction broke it, and a fatal is where a misshapen document stops rather than a
-     * half-written one continuing.
-     */
+    /// A structural call, with the sink's refusal turned into the run's last message. The sink
+    /// knows the rule (an attribute after content, a close with nothing open); the body knows
+    /// which instruction broke it, and a fatal is where a misshapen document stops rather than a
+    /// half-written one continuing.
     // The instruction is named in two pieces so that the message is built only when the
     // structure is actually refused. This runs on every element, attribute and namespace a body
     // writes, and the refusal is the case that does not happen.
@@ -1115,16 +1071,14 @@ final class Body {
         }
     }
 
-    /**
-     * Bind a variable to what a nested body produces.
-     *
-     * <p>The body runs in its own scope and into its own buffer, and what comes out depends on
-     * what it did. If it captured into the variable's name — which is what happens when the body
-     * dispatches to templates that capture — those captures are promoted whole, keeping their
-     * per-match structure so that a later reference can still ask for the third one. Otherwise
-     * the text it wrote becomes the value. If it did neither, the variable is cleared rather
-     * than left holding the previous record's value.
-     */
+    /// Bind a variable to what a nested body produces.
+    ///
+    /// The body runs in its own scope and into its own buffer, and what comes out depends on
+    /// what it did. If it captured into the variable's name — which is what happens when the body
+    /// dispatches to templates that capture — those captures are promoted whole, keeping their
+    /// per-match structure so that a later reference can still ask for the third one. Otherwise
+    /// the text it wrote becomes the value. If it did neither, the variable is cleared rather
+    /// than left holding the previous record's value.
     private void variable(final CompiledOp.Variable value,
                           final MatchResult match,
                           final int matchCount,
@@ -1169,7 +1123,7 @@ final class Body {
         }
     }
 
-    /** How many of a list's positions hold a value. */
+    /// How many of a list's positions hold a value.
     private static int entriesOf(final TypedValue.List list) {
         int populated = 0;
         for (int i = 0; i < list.size(); i++) {
@@ -1181,12 +1135,10 @@ final class Body {
     }
 
 
-    /**
-     * Invoke a template by name, with parameters and without matching anything.
-     *
-     * <p>Parameters live in their own scope, so a call cannot leave its arguments behind for the
-     * next one. Declared parameters the caller did not supply take their defaults.
-     */
+    /// Invoke a template by name, with parameters and without matching anything.
+    ///
+    /// Parameters live in their own scope, so a call cannot leave its arguments behind for the
+    /// next one. Declared parameters the caller did not supply take their defaults.
     private void callTemplate(final CompiledOp.CallTemplate value,
                               final MatchResult match,
                               final int matchCount,
@@ -1228,14 +1180,12 @@ final class Body {
         vars.pop();
     }
 
-    /**
-     * Hand some content to another set of templates.
-     *
-     * <p>Which content is a reference, and it is usually a group of the match just made — that is
-     * how a row is broken into fields, and a field into parts. The templates that get it are the
-     * level of the named mode, dispatched as ordered choice, with the directive's
-     * {@code ignoreErrors} as the level's reporting gate.
-     */
+    /// Hand some content to another set of templates.
+    ///
+    /// Which content is a reference, and it is usually a group of the match just made — that is
+    /// how a row is broken into fields, and a field into parts. The templates that get it are the
+    /// level of the named mode, dispatched as ordered choice, with the directive's
+    /// `ignoreErrors` as the level's reporting gate.
     private void apply(final CompiledOp.Apply op,
                        final MatchResult match,
                        final int matchCount,

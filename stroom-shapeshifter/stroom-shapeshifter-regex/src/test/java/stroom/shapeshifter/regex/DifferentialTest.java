@@ -30,22 +30,20 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Differential testing against {@code java.util.regex}.
- * <p>
- * For the subset both engines share — ASCII input, no lookaround, no backreferences — the JDK
- * is a mature oracle, so a scan plan can be proved correct against it without the tier 1 engine
- * existing. That is why the phasing changed: plans no longer have to wait for a Pike VM to be
- * checked against.
- * <p>
- * Both tiers are covered: patterns the compiler decides are unambiguous run as scan plans, and
- * deliberately ambiguous ones run on the NFA simulation. Since the JDK is the oracle for both,
- * agreeing with it means the two tiers also agree with each other — which is the invariant the
- * whole two-tier design depends on.
- */
+/// Differential testing against `java.util.regex`.
+///
+/// For the subset both engines share — ASCII input, no lookaround, no backreferences — the JDK
+/// is a mature oracle, so a scan plan can be proved correct against it without the tier 1 engine
+/// existing. That is why the phasing changed: plans no longer have to wait for a Pike VM to be
+/// checked against.
+///
+/// Both tiers are covered: patterns the compiler decides are unambiguous run as scan plans, and
+/// deliberately ambiguous ones run on the NFA simulation. Since the JDK is the oracle for both,
+/// agreeing with it means the two tiers also agree with each other — which is the invariant the
+/// whole two-tier design depends on.
 class DifferentialTest {
 
-    /** Patterns that are one-pass, so this engine compiles them, and that the JDK also accepts. */
+    /// Patterns that are one-pass, so this engine compiles them, and that the JDK also accepts.
     private static final List<String> SHARED_PATTERNS = List.of(
             "^([^,]+),([^,]+),([^,]+)$",
             "^([^,]*),([^,]*)$",
@@ -119,11 +117,9 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * Every pattern this engine accepts must agree with the JDK. A pattern it rejects is not a
-     * failure — it means tier 1 or the java dialect is needed — but acceptance is a promise of
-     * identical behaviour.
-     */
+    /// Every pattern this engine accepts must agree with the JDK. A pattern it rejects is not a
+    /// failure — it means tier 1 or the java dialect is needed — but acceptance is a promise of
+    /// identical behaviour.
     @Test
     void acceptedCorpusPatternsAgreeWithJavaRegex() {
         final List<String> accepted = new ArrayList<>();
@@ -190,11 +186,9 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * The same comparison over non-ASCII input, which the byte engine can only pass if character
-     * classes are compiled through UTF-8 and matches consume whole characters. Before that work
-     * these patterns silently returned spans that split a character.
-     */
+    /// The same comparison over non-ASCII input, which the byte engine can only pass if character
+    /// classes are compiled through UTF-8 and matches consume whole characters. Before that work
+    /// these patterns silently returned spans that split a character.
     @ParameterizedTest
     @ValueSource(ints = {11, 12, 13, 14})
     void agreesWithJavaRegexOnNonAsciiInput(final int seed) {
@@ -236,15 +230,13 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * Every code point, through every shorthand, against the JDK.
-     * <p>
-     * The Unicode definitions are easy to get <em>nearly</em> right — {@code Character.isLetter}
-     * is not {@code Alphabetic}, and {@code Character.isWhitespace} is not the {@code White_Space}
-     * property — and a near miss shows up as a handful of characters behaving differently, which
-     * no sampled corpus would ever hit. Both of those were in fact wrong when the shorthands
-     * first became Unicode, and this test is what found them.
-     */
+    /// Every code point, through every shorthand, against the JDK.
+    ///
+    /// The Unicode definitions are easy to get *nearly* right — `Character.isLetter`
+    /// is not `Alphabetic`, and `Character.isWhitespace` is not the `White_Space`
+    /// property — and a near miss shows up as a handful of characters behaving differently, which
+    /// no sampled corpus would ever hit. Both of those were in fact wrong when the shorthands
+    /// first became Unicode, and this test is what found them.
     @Test
     void unicodeShorthandsAgreeWithTheJdkOnEveryCodePoint() {
         for (final String shorthand : List.of("\\w", "\\d", "\\s")) {
@@ -263,12 +255,10 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * Ambiguous patterns, which fall to the tier 1 NFA simulation. These are the ones the scan
-     * plan cannot decide with a single byte of lookahead — greedy repeats over permissive
-     * classes, and alternations with overlapping first-sets — so they exercise the part of the
-     * engine that genuinely has to consider several possibilities at once.
-     */
+    /// Ambiguous patterns, which fall to the tier 1 NFA simulation. These are the ones the scan
+    /// plan cannot decide with a single byte of lookahead — greedy repeats over permissive
+    /// classes, and alternations with overlapping first-sets — so they exercise the part of the
+    /// engine that genuinely has to consider several possibilities at once.
     @Test
     void tierOnePatternsAgreeWithJavaRegex() {
         final List<String> ambiguous = List.of(
@@ -310,20 +300,18 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * The invariant the whole design rests on, over every engine that can run a pattern.
-     * <p>
-     * A scan plan, a bounded backtracker, an NFA simulation and the unbounded backtracker must
-     * produce identical results —
-     * same match, same span, same groups, same non-participation — on every input. Two of them
-     * are from different algorithm families entirely, depth-first with backtracking against
-     * breadth-first in lockstep, so a bug that produced the same wrong answer in both would have
-     * to be a mistake in the shared program rather than in either engine. That is what makes
-     * agreement evidence rather than coincidence.
-     * <p>
-     * Each engine is pinned rather than chosen, because the compiler would otherwise never run
-     * the simulation on inputs this short and it would go untested.
-     */
+    /// The invariant the whole design rests on, over every engine that can run a pattern.
+    ///
+    /// A scan plan, a bounded backtracker, an NFA simulation and the unbounded backtracker must
+    /// produce identical results —
+    /// same match, same span, same groups, same non-participation — on every input. Two of them
+    /// are from different algorithm families entirely, depth-first with backtracking against
+    /// breadth-first in lockstep, so a bug that produced the same wrong answer in both would have
+    /// to be a mistake in the shared program rather than in either engine. That is what makes
+    /// agreement evidence rather than coincidence.
+    ///
+    /// Each engine is pinned rather than chosen, because the compiler would otherwise never run
+    /// the simulation on inputs this short and it would go untested.
     @ParameterizedTest
     @ValueSource(ints = {31, 32, 33})
     void allThreeEnginesAgreeWithEachOther(final int seed) {
@@ -354,7 +342,7 @@ class DifferentialTest {
         }
     }
 
-    /** The same, over the deliberately ambiguous patterns, which no scan plan can run. */
+    /// The same, over the deliberately ambiguous patterns, which no scan plan can run.
     @Test
     void bothAutomatonEnginesAgreeOnAmbiguousPatterns() {
         final List<String> ambiguous = List.of(
@@ -379,12 +367,10 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * The constructs beyond the RE2 subset, against the JDK — which supports every one of them
-     * natively, so it is a true oracle here rather than a translation. This is where the fancy
-     * tier's semantics are established: backreference participation, lookbehind lengths, atomic
-     * commitment, the folding rules — all as the JDK means them.
-     */
+    /// The constructs beyond the RE2 subset, against the JDK — which supports every one of them
+    /// natively, so it is a true oracle here rather than a translation. This is where the fancy
+    /// tier's semantics are established: backreference participation, lookbehind lengths, atomic
+    /// commitment, the folding rules — all as the JDK means them.
     @ParameterizedTest
     @ValueSource(ints = {51, 52, 53})
     void fancyConstructsAgreeWithJavaRegex(final int seed) {
@@ -429,15 +415,13 @@ class DifferentialTest {
         }
     }
 
-    /**
-     * The bounded backtracker's visited set survives its generation wrap.
-     * <p>
-     * The set is generation-stamped rather than cleared per search, and the wrap-time clear
-     * was once sized to the current search — so a small search's wrap left stale marks above
-     * its cells, and 126 searches later a different input met its own stale generation and
-     * lost a real match to a false "already visited". One matcher, hundreds of mixed-size
-     * searches: a pipeline's exact shape, and no other test's.
-     */
+    /// The bounded backtracker's visited set survives its generation wrap.
+    ///
+    /// The set is generation-stamped rather than cleared per search, and the wrap-time clear
+    /// was once sized to the current search — so a small search's wrap left stale marks above
+    /// its cells, and 126 searches later a different input met its own stale generation and
+    /// lost a real match to a false "already visited". One matcher, hundreds of mixed-size
+    /// searches: a pipeline's exact shape, and no other test's.
     @Test
     void visitedSetSurvivesItsGenerationWrap() {
         final ByteMatcher matcher = BytePattern
@@ -462,12 +446,10 @@ class DifferentialTest {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    /**
-     * The scan plan against the automaton, kept from when there were only two engines. Narrower
-     * than the test above, and retained because it is the one that pins the scan plan itself:
-     * the plan is only ever an optimisation, so any disagreement is a bug in it rather than a
-     * difference of opinion.
-     */
+    /// The scan plan against the automaton, kept from when there were only two engines. Narrower
+    /// than the test above, and retained because it is the one that pins the scan plan itself:
+    /// the plan is only ever an optimisation, so any disagreement is a bug in it rather than a
+    /// difference of opinion.
     @ParameterizedTest
     @ValueSource(ints = {21, 22, 23})
     void bothTiersAgreeWithEachOther(final int seed) {
@@ -490,7 +472,7 @@ class DifferentialTest {
         }
     }
 
-    /** Compares the two engines against each other, group by group. */
+    /// Compares the two engines against each other, group by group.
     private static void assertSameResult(final BytePattern a,
                                          final BytePattern b,
                                          final String pattern,

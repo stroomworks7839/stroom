@@ -20,27 +20,26 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Rewrites an {@link Hir} into an equivalent but easier-to-analyse form.
- * <p>
- * The one rewrite that earns its place is <b>factoring a shared leading atom out of adjacent
- * alternation branches</b>. The one-pass analysis decides a branch by one upcoming byte, so
- * {@code (GET|POST|PUT|DELETE)} is ambiguous to it — {@code POST} and {@code PUT} both begin
- * with {@code P} — even though a human can see it is perfectly deterministic. Factored to
- * {@code (GET|P(OST|UT)|DELETE)} it becomes decidable one byte at a time, and compiles to a
- * scan plan instead of an NFA.
- * <p>
- * Alternations of literals sharing a prefix are common in real patterns — HTTP verbs, log
- * levels, month names, version numbers — so this converts a good number of them from the
- * automaton tiers to the scan plan with no change in meaning.
- *
- * <h2>Why only adjacent branches</h2>
- * Alternation is ordered: earlier branches are preferred. Factoring adjacent branches keeps
- * every branch in its original position relative to the others, so preference is unchanged.
- * Regrouping non-adjacent branches would not: in {@code a|b|ab}, pulling the two {@code a}
- * branches together would move {@code ab} ahead of {@code b} and could change which match
- * wins. The restriction costs a little factoring and buys exact semantics.
- */
+/// Rewrites an [Hir] into an equivalent but easier-to-analyse form.
+///
+/// The one rewrite that earns its place is **factoring a shared leading atom out of adjacent
+/// alternation branches**. The one-pass analysis decides a branch by one upcoming byte, so
+/// `(GET|POST|PUT|DELETE)` is ambiguous to it — `POST` and `PUT` both begin
+/// with `P` — even though a human can see it is perfectly deterministic. Factored to
+/// `(GET|P(OST|UT)|DELETE)` it becomes decidable one byte at a time, and compiles to a
+/// scan plan instead of an NFA.
+///
+/// Alternations of literals sharing a prefix are common in real patterns — HTTP verbs, log
+/// levels, month names, version numbers — so this converts a good number of them from the
+/// automaton tiers to the scan plan with no change in meaning.
+///
+/// ## Why only adjacent branches
+///
+/// Alternation is ordered: earlier branches are preferred. Factoring adjacent branches keeps
+/// every branch in its original position relative to the others, so preference is unchanged.
+/// Regrouping non-adjacent branches would not: in `a|b|ab`, pulling the two `a`
+/// branches together would move `ab` ahead of `b` and could change which match
+/// wins. The restriction costs a little factoring and buys exact semantics.
 public final class Normalise {
 
     private Normalise() {
@@ -80,17 +79,15 @@ public final class Normalise {
         };
     }
 
-    /**
-     * Folds a run of adjacent single-character literals into one byte sequence.
-     * <p>
-     * A regex spells {@code ERROR} as five separate characters, which would compile to five byte
-     * comparisons; as one sequence it is a single compare. It also means a composed
-     * {@code tag("ERROR")} and the regex {@code ERROR} produce the same plan rather than merely
-     * equivalent ones — which is the property the composition layer is supposed to have.
-     * <p>
-     * Only literals fold. A case-insensitive character is a two-member class, not a literal, and
-     * stays as it is.
-     */
+    /// Folds a run of adjacent single-character literals into one byte sequence.
+    ///
+    /// A regex spells `ERROR` as five separate characters, which would compile to five byte
+    /// comparisons; as one sequence it is a single compare. It also means a composed
+    /// `tag("ERROR")` and the regex `ERROR` produce the same plan rather than merely
+    /// equivalent ones — which is the property the composition layer is supposed to have.
+    ///
+    /// Only literals fold. A case-insensitive character is a two-member class, not a literal, and
+    /// stays as it is.
     private static List<Hir> foldLiterals(final List<Hir> items, final ByteForm form) {
         final List<Hir> result = new ArrayList<>(items.size());
         int i = 0;
@@ -128,13 +125,11 @@ public final class Normalise {
         return result;
     }
 
-    /**
-     * The bytes of a node that matches exactly one fixed character, else null — through the
-     * pattern's own form, because this used to spell UTF-8 directly and turned a table
-     * pattern's {@code “} into {@code E2 80 9C} during factoring: a second lowering boundary
-     * phase 3 existed to remove, hiding behind {@code String.getBytes} where the
-     * {@code Utf8.} sweep could not see it. Found by phase 5's coincidence test.
-     */
+    /// The bytes of a node that matches exactly one fixed character, else null — through the
+    /// pattern's own form, because this used to spell UTF-8 directly and turned a table
+    /// pattern's `“` into `E2 80 9C` during factoring: a second lowering boundary
+    /// phase 3 existed to remove, hiding behind `String.getBytes` where the
+    /// `Utf8.` sweep could not see it. Found by phase 5's coincidence test.
     private static byte[] literalBytes(final Hir node, final ByteForm form) {
         return switch (node) {
             case Hir.Bytes bytes -> bytes.value();
@@ -156,7 +151,7 @@ public final class Normalise {
         };
     }
 
-    /** Groups runs of adjacent branches that begin with the same atom and factors it out. */
+    /// Groups runs of adjacent branches that begin with the same atom and factors it out.
     private static List<Hir> factor(final List<Hir> branches) {
         final List<Hir> result = new ArrayList<>();
         int i = 0;
@@ -189,12 +184,10 @@ public final class Normalise {
         return result;
     }
 
-    /**
-     * The branch's first element, if factoring it out is safe.
-     * <p>
-     * Only a plain literal or class qualifies. A leading group cannot be factored, because its
-     * capture spans the branch and moving the atom out would move it outside the capture.
-     */
+    /// The branch's first element, if factoring it out is safe.
+    ///
+    /// Only a plain literal or class qualifies. A leading group cannot be factored, because its
+    /// capture spans the branch and moving the atom out would move it outside the capture.
     private static Hir leadingAtom(final Hir branch) {
         return switch (branch) {
             case Hir.Bytes bytes -> firstByteOf(bytes);
@@ -214,11 +207,9 @@ public final class Normalise {
         };
     }
 
-    /**
-     * Factoring works a byte at a time, so a folded literal contributes only its first byte.
-     * Without this, folding {@code POST} and {@code PUT} into whole literals would hide the
-     * {@code P} they share and undo the factoring that gets them onto the scan plan.
-     */
+    /// Factoring works a byte at a time, so a folded literal contributes only its first byte.
+    /// Without this, folding `POST` and `PUT` into whole literals would hide the
+    /// `P` they share and undo the factoring that gets them onto the scan plan.
     private static Hir firstByteOf(final Hir.Bytes bytes) {
         if (bytes.value().length == 0) {
             return null;

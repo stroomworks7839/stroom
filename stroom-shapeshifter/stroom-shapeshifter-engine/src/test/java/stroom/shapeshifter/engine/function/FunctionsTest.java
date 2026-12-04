@@ -38,10 +38,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 26 phase 1: the registry and the contract, exercised through a {@code call} instruction
- * with a registry of test functions — nothing here is a function anyone would ship.
- */
+/// Design 26 phase 1: the registry and the contract, exercised through a `call` instruction
+/// with a registry of test functions — nothing here is a function anyone would ship.
 class FunctionsTest {
 
     private static final AtomicInteger COUNTER = new AtomicInteger();
@@ -116,7 +114,7 @@ class FunctionsTest {
 
     }
 
-    /** One template per line; the body given runs for each line with group 1 as the line. */
+    /// One template per line; the body given runs for each line with group 1 as the line.
     private static String lines(final String body) {
         return """
                 {"name": "functions", "version": 5,
@@ -287,7 +285,7 @@ class FunctionsTest {
         assertThat(COUNTER.get()).isEqualTo(before + 1);
     }
 
-    /** Phase 1 audit: a definition that cannot be bound is the run's one FATAL, not an exception. */
+    /// Phase 1 audit: a definition that cannot be bound is the run's one FATAL, not an exception.
     @Test
     void definitionThatCannotBeBoundIsAFatalMessageNotAnException() {
         final Run run = run(lines(call("unbindable", "", null)), "a\n");
@@ -298,13 +296,13 @@ class FunctionsTest {
         });
     }
 
-    /** A call to a function of no arguments may leave select out altogether. */
+    /// A call to a function of no arguments may leave select out altogether.
     @Test
     void selectMayBeOmittedForAFunctionOfNoArguments() {
         assertThat(run(lines("{\"call\": {\"function\": \"clock\"}}"), "a\n").output()).isEqualTo("tick|");
     }
 
-    /** Phase 3 needs: the running match's extent and the record number, and a message of any severity. */
+    /// Phase 3 needs: the running match's extent and the record number, and a message of any severity.
     @Test
     void contextReportsTheMatchsExtentTheRecordNumberAndMessagesOfAnySeverity() {
         assertThat(run(lines(call("extent", "", null)), "ab\ncd\n").output()).isEqualTo("1@0+3|2@3+3|");

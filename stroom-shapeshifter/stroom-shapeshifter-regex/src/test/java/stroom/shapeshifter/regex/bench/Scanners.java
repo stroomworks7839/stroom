@@ -19,19 +19,17 @@ package stroom.shapeshifter.regex.bench;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Field-extraction implementations used as benchmark comparands.
- * <p>
- * Every implementation performs the same logical task — locate each field of every record
- * and combine the field lengths into a checksum — so that results are comparable and any
- * divergence is caught by {@code ScannersTest}. The checksum exists purely to make the work
- * observable; nothing depends on its value.
- * <p>
- * The hand-written scanners are the stand-in for what a tier 0 scan plan should approach:
- * straight-line scanning over the raw representation with no automaton and no dispatch. They
- * are written as plain loops rather than with SWAR or the Vector API, so they represent the
- * <em>unoptimised</em> floor of that approach.
- */
+/// Field-extraction implementations used as benchmark comparands.
+///
+/// Every implementation performs the same logical task — locate each field of every record
+/// and combine the field lengths into a checksum — so that results are comparable and any
+/// divergence is caught by `ScannersTest`. The checksum exists purely to make the work
+/// observable; nothing depends on its value.
+///
+/// The hand-written scanners are the stand-in for what a tier 0 scan plan should approach:
+/// straight-line scanning over the raw representation with no automaton and no dispatch. They
+/// are written as plain loops rather than with SWAR or the Vector API, so they represent the
+/// *unoptimised* floor of that approach.
 final class Scanners {
 
     static final Pattern CSV_PATTERN = Pattern.compile(

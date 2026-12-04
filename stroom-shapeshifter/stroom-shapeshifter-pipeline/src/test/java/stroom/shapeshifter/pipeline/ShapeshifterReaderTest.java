@@ -25,9 +25,7 @@ import org.xml.sax.helpers.DefaultHandler;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Phase 0 of design 21: the module exists and sees both sides.
- */
+/// Phase 0 of design 21: the module exists and sees both sides.
 class ShapeshifterReaderTest {
 
     private static final String MINIMAL = """

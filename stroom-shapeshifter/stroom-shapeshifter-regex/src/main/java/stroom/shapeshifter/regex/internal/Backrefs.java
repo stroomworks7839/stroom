@@ -16,33 +16,29 @@
 
 package stroom.shapeshifter.regex.internal;
 
-/**
- * The backreference comparison, shared by every engine that can run one.
- * <p>
- * One implementation on purpose: two engines carrying their own copies of the case-folding
- * rules is how differential bugs are born, and the folding here is deliberately the JDK's —
- * upper case equal, or lower case equal — so the oracle stays usable on exactly this corner.
- */
+/// The backreference comparison, shared by every engine that can run one.
+///
+/// One implementation on purpose: two engines carrying their own copies of the case-folding
+/// rules is how differential bugs are born, and the folding here is deliberately the JDK's —
+/// upper case equal, or lower case equal — so the oracle stays usable on exactly this corner.
 final class Backrefs {
 
-    /** Every byte in hand agreed, but the region ended before the reference did. Callers
-     * treat it as a plain failure since D37 retired the edge reporting; the constant records
-     * the cause. */
+    /// Every byte in hand agreed, but the region ended before the reference did. Callers
+    /// treat it as a plain failure since D37 retired the edge reporting; the constant records
+    /// the cause.
     static final int TRUNCATED = -2;
 
-    /** The input does not match the captured span. */
+    /// The input does not match the captured span.
     static final int MISMATCH = -1;
 
     private Backrefs() {
     }
 
-    /**
-     * Matches the captured span {@code [from, until)} against the input at {@code pos}.
-     *
-     * @return the number of input bytes consumed, which under folding can differ from the
-     * span's length; or {@link #MISMATCH}; or {@link #TRUNCATED}, which callers treat as a
-     * plain failure.
-     */
+    /// Matches the captured span `[from, until)` against the input at `pos`.
+    ///
+    /// @return the number of input bytes consumed, which under folding can differ from the
+    /// span's length; or [#MISMATCH]; or [#TRUNCATED], which callers treat as a
+    /// plain failure.
     static int compare(final ByteForm form,
                        final byte[] data,
                        final int pos,

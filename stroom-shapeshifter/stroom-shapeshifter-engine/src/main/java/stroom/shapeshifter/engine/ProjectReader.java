@@ -35,16 +35,14 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
-/**
- * Turns configuration documents into {@link Project}s, and back.
- *
- * <p>Everything that reads a configuration goes through here, so that what a configuration is
- * stored as stays one decision in one place. Today that is JSON text (D33). The mapping is
- * the config module's, written against its own {@link JsonValue} tree so that the GWT client
- * can share it (design 43 §2); this class parses with Jackson and adapts its tree, and prints
- * with the config module's {@link JsonText} so that a project printed here and one printed in
- * the client read the same.
- */
+/// Turns configuration documents into [Project]s, and back.
+///
+/// Everything that reads a configuration goes through here, so that what a configuration is
+/// stored as stays one decision in one place. Today that is JSON text (D33). The mapping is
+/// the config module's, written against its own [JsonValue] tree so that the GWT client
+/// can share it (design 43 §2); this class parses with Jackson and adapts its tree, and prints
+/// with the config module's [JsonText] so that a project printed here and one printed in
+/// the client read the same.
 public final class ProjectReader {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -52,11 +50,9 @@ public final class ProjectReader {
     private ProjectReader() {
     }
 
-    /**
-     * Read a configuration.
-     *
-     * @throws ConfigException if the document is not valid JSON, or is not a valid configuration
-     */
+    /// Read a configuration.
+    ///
+    /// @throws ConfigException if the document is not valid JSON, or is not a valid configuration
     public static Project read(final String json) {
         try {
             return ProjectJson.readProject(toValue(MAPPER.readTree(json)));
@@ -65,26 +61,24 @@ public final class ProjectReader {
         }
     }
 
-    /**
-     * Read a configuration from UTF-8 bytes.
-     *
-     * @throws ConfigException if the document is not valid JSON, or is not a valid configuration
-     */
+    /// Read a configuration from UTF-8 bytes.
+    ///
+    /// @throws ConfigException if the document is not valid JSON, or is not a valid configuration
     public static Project read(final byte[] json) {
         return read(new String(json, StandardCharsets.UTF_8));
     }
 
-    /** Write a configuration as compact JSON. */
+    /// Write a configuration as compact JSON.
     public static String write(final Project project) {
         return JsonText.print(ProjectJson.writeProject(project));
     }
 
-    /** Write a configuration as indented JSON, for a human or a diff. */
+    /// Write a configuration as indented JSON, for a human or a diff.
     public static String writePretty(final Project project) {
         return JsonText.printPretty(ProjectJson.writeProject(project));
     }
 
-    /** Jackson's tree as the config module's. Numbers keep their literal text, so whole stays whole. */
+    /// Jackson's tree as the config module's. Numbers keep their literal text, so whole stays whole.
     static JsonValue toValue(final JsonNode node) {
         if (node == null || node.isNull() || node.isMissingNode()) {
             return JsonNull.NULL;

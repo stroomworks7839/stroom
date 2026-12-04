@@ -29,10 +29,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.io.IOException;
 
-/**
- * {@code parent-for-id}: as {@code stroom.pipeline.xsltfunctions.ParentForId}: the parent's id of
- * any stream by its id, read from the store and remembered for the last id asked.
- */
+/// `parent-for-id`: as `stroom.pipeline.xsltfunctions.ParentForId`: the parent's id of
+/// any stream by its id, read from the store and remembered for the last id asked.
 public final class ParentForIdFunction extends StroomFunction {
 
     public ParentForIdFunction() {

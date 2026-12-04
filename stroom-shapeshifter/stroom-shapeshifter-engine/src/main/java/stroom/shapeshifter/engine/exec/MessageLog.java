@@ -23,11 +23,9 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.function.LongSupplier;
 
-/**
- * The run's messages: the list every part of the run adds to, which a watched run also tells
- * the instrument about as each is said, with the frame open at the time
- * ({@link Instrument#onMessage}). An unwatched run has a list and nothing else.
- */
+/// The run's messages: the list every part of the run adds to, which a watched run also tells
+/// the instrument about as each is said, with the frame open at the time
+/// ([Instrument#onMessage]). An unwatched run has a list and nothing else.
 final class MessageLog extends ArrayList<Message> {
 
     private final Instrument instrument;
@@ -37,7 +35,7 @@ final class MessageLog extends ArrayList<Message> {
         this.instrument = instrument;
     }
 
-    /** Who says which frame is open; the level, once it exists. */
+    /// Who says which frame is open; the level, once it exists.
     void frames(final LongSupplier frame) {
         this.frame = frame;
     }

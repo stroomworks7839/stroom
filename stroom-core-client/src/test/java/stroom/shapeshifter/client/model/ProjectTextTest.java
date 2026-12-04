@@ -41,10 +41,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The client's edge onto the project text, and the with-copies the Design tab edits through:
- * every edit the tab can make prints and reads back equal, on the JVM, before GWT sees it.
- */
+/// The client's edge onto the project text, and the with-copies the Design tab edits through:
+/// every edit the tab can make prints and reads back equal, on the JVM, before GWT sees it.
 class ProjectTextTest {
 
     @Test

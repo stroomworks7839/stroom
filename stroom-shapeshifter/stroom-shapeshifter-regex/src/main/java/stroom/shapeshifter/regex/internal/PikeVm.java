@@ -18,37 +18,35 @@ package stroom.shapeshifter.regex.internal;
 
 import java.util.Arrays;
 
-/**
- * Simulates an {@link Nfa} — a Pike VM: all live threads advance together, one input byte at a
- * time, so no position is ever revisited.
- * <p>
- * Consequences that matter to the design rather than to this class:
- * <ul>
- *   <li><b>Linear time.</b> Each thread visits each program instruction at most once per input
- *       byte, so the worst case is {@code O(input × program)}. Catastrophic backtracking is not
- *       merely unlikely, it is unrepresentable.</li>
- *   <li><b>No recursion.</b> The failure mode Stroom's current DS3 catches — a
- *       {@code StackOverflowError} from a deep backtracking search — cannot arise.</li>
- *   <li><b>Self-contained state.</b> The thread list is the entire execution state. D37
- *       retired streaming but keeps resume-mid-input in escrow on exactly this property: if
- *       it is ever worth building, this is the engine that can, and this is why.</li>
- * </ul>
- * Threads are held in priority order and the first to reach {@code MATCH} wins, with all
- * lower-priority threads discarded. That produces leftmost-first (Perl) semantics, matching
- * {@code java.util.regex} rather than POSIX leftmost-longest.
- * <p>
- * Not thread safe: one instance per {@code ByteMatcher}.
- *
- * <h2>Allocation</h2>
- * The obvious implementation copies a thread's capture slots on every {@code SAVE}, which
- * measured at 21.9 MB of garbage per 165 KB of input — 133× the input size. Thread rows are
- * instead preallocated per list and reused across input positions, so a search allocates nothing
- * at all once warm.
- *
- * <h2>Closures</h2>
- * Epsilon chains are resolved at compile time by {@link Closures}, so adding a thread is a loop
- * over a precomputed array rather than a recursive walk re-derived at every input position.
- */
+/// Simulates an [Nfa] — a Pike VM: all live threads advance together, one input byte at a
+/// time, so no position is ever revisited.
+///
+/// Consequences that matter to the design rather than to this class:
+/// - **Linear time.** Each thread visits each program instruction at most once per input
+///       byte, so the worst case is `O(input × program)`. Catastrophic backtracking is not
+///       merely unlikely, it is unrepresentable.
+/// - **No recursion.** The failure mode Stroom's current DS3 catches — a
+///       `StackOverflowError` from a deep backtracking search — cannot arise.
+/// - **Self-contained state.** The thread list is the entire execution state. D37
+///       retired streaming but keeps resume-mid-input in escrow on exactly this property: if
+///       it is ever worth building, this is the engine that can, and this is why.
+/// Threads are held in priority order and the first to reach `MATCH` wins, with all
+/// lower-priority threads discarded. That produces leftmost-first (Perl) semantics, matching
+/// `java.util.regex` rather than POSIX leftmost-longest.
+///
+/// Not thread safe: one instance per `ByteMatcher`.
+///
+/// ## Allocation
+///
+/// The obvious implementation copies a thread's capture slots on every `SAVE`, which
+/// measured at 21.9 MB of garbage per 165 KB of input — 133× the input size. Thread rows are
+/// instead preallocated per list and reused across input positions, so a search allocates nothing
+/// at all once warm.
+///
+/// ## Closures
+///
+/// Epsilon chains are resolved at compile time by [Closures], so adding a thread is a loop
+/// over a precomputed array rather than a recursive walk re-derived at every input position.
 public final class PikeVm {
 
     private final Nfa nfa;
@@ -59,11 +57,11 @@ public final class PikeVm {
     private ThreadList current;
     private ThreadList next;
 
-    /** All -1, forever: {@code add} copies it into a fresh row and writes there, so the same
-     * array seeds every new attempt. */
+    /// All -1, forever: `add` copies it into a fresh row and writes there, so the same
+    /// array seeds every new attempt.
     private final int[] seed;
 
-    /** Slots of the best match found so far, valid while {@link #hasMatch} is set. */
+    /// Slots of the best match found so far, valid while [#hasMatch] is set.
     private final int[] matched;
     private boolean hasMatch;
 
@@ -79,14 +77,12 @@ public final class PikeVm {
         Arrays.fill(seed, -1);
     }
 
-    /**
-     * Searches for a match. The region-edge answer reads the array's own end, so the array
-     * must hold the caller's data up to its length ({@code ByteMatcher}'s contract).
-     *
-     * @param anchored true to require the match to begin at {@code start}.
-     * @param slots    filled with the winning capture slots when a match is found.
-     * @return the match end offset, or {@link PlanRunner#NO_MATCH}.
-     */
+    /// Searches for a match. The region-edge answer reads the array's own end, so the array
+    /// must hold the caller's data up to its length (`ByteMatcher`'s contract).
+    ///
+    /// @param anchored true to require the match to begin at `start`.
+    /// @param slots    filled with the winning capture slots when a match is found.
+    /// @return the match end offset, or [PlanRunner#NO_MATCH].
     public int search(final byte[] data,
                       final int regionFrom,
                       final int start,
@@ -186,7 +182,7 @@ public final class PikeVm {
         return matched[1];
     }
 
-    /** Whether the start anchor, if any, permits a match to begin here. */
+    /// Whether the start anchor, if any, permits a match to begin here.
     private boolean anchorHoldsAt(final byte[] data,
                                   final int regionFrom,
                                   final int to,
@@ -197,7 +193,7 @@ public final class PikeVm {
                || (startAnchor != Nfa.ANCHOR_INPUT && pos <= to && data[pos - 1] == '\n');
     }
 
-    /** Whether a match could begin at this byte at all, per the program's first-byte table. */
+    /// Whether a match could begin at this byte at all, per the program's first-byte table.
     private boolean canStartAt(final byte[] data,
                                final int regionFrom,
                                final int to,
@@ -216,13 +212,11 @@ public final class PikeVm {
         return firstBytes[data[pos] & 0xFF] != 0;
     }
 
-    /**
-     * Adds every thread reachable from {@code pc} without consuming input.
-     * <p>
-     * The reachable set, the captures to record and the assertions to check were all worked out
-     * at compile time, so this walks a flat array in preference order rather than recursing
-     * through the program. Deduplicating by target bounds the work per input position.
-     */
+    /// Adds every thread reachable from `pc` without consuming input.
+    ///
+    /// The reachable set, the captures to record and the assertions to check were all worked out
+    /// at compile time, so this walks a flat array in preference order rather than recursing
+    /// through the program. Deduplicating by target bounds the work per input position.
     private void addThread(final ThreadList list,
                            final int pc,
                            final int[] slots,
@@ -256,14 +250,12 @@ public final class PikeVm {
         }
     }
 
-    /**
-     * Threads in priority order, with a generation-stamped set for O(1) deduplication.
-     * <p>
-     * Slot rows are allocated on first use and then reused for the life of the matcher, so
-     * steady-state matching does not allocate. Rows are allocated lazily rather than up front
-     * because the list is sized for the whole program while the number of threads live at once
-     * is usually far smaller.
-     */
+    /// Threads in priority order, with a generation-stamped set for O(1) deduplication.
+    ///
+    /// Slot rows are allocated on first use and then reused for the life of the matcher, so
+    /// steady-state matching does not allocate. Rows are allocated lazily rather than up front
+    /// because the list is sized for the whole program while the number of threads live at once
+    /// is usually far smaller.
     private static final class ThreadList {
 
         private final int[] pcs;

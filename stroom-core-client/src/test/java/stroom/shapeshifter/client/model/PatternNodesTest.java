@@ -33,7 +33,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The tree editor's rewrites: every operation returns a tree the reader accepts, labels kept. */
+/// The tree editor's rewrites: every operation returns a tree the reader accepts, labels kept.
 class PatternNodesTest {
 
     private static final Tag A = new Tag("a");

@@ -18,7 +18,7 @@ package stroom.shapeshifter.pipeline.function;
 
 import java.util.regex.Pattern;
 
-/** The IPv4 CIDR notation the two CIDR functions accept, as {@code IPInCidr} declares it. */
+/// The IPv4 CIDR notation the two CIDR functions accept, as `IPInCidr` declares it.
 final class Cidr {
 
     static final Pattern IPV4_CIDR_PATTERN = Pattern.compile(

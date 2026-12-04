@@ -18,28 +18,26 @@ package stroom.shapeshifter.engine.graph;
 
 import stroom.shapeshifter.config.EngineVars;
 
-/**
- * Which of a variable's values a reference means, compiled (design 30 phase 5).
- *
- * <p>The authored {@link MatchIndex}'s fourth form reads the index out of <em>another
- * variable</em> at run time — {@code $heading[matchCount()]} is how a column's name is read
- * beside its value — and that variable was being found by name on every such reference. Here it
- * is a {@link VarName}, resolved when the reference compiled.
- *
- * <p>The four forms are kept as they are authored, including that nothing makes them mutually
- * exclusive: which is asked first is behaviour, and the resolver asks in this order.
- *
- * <p>Or the index may be one of the engine's functions — {@code $heading[matchCount()]} is the
- * common shape — and those live in frames rather than in the registry since phase 4, so which of
- * the two holds it is settled here as well. At most one of {@code varRef} and {@code varContext}
- * is set.
- *
- * @param index      the literal index, or the offset when {@code isOffset}
- * @param isOffset   whether the index counts relative to the match being processed
- * @param isLast     whether the reference means the last value there is
- * @param varRef     the registry variable holding the index, or null
- * @param varContext the execution frame holding the index, or null
- */
+/// Which of a variable's values a reference means, compiled (design 30 phase 5).
+///
+/// The authored [MatchIndex]'s fourth form reads the index out of *another
+/// variable* at run time — `$heading[matchCount()]` is how a column's name is read
+/// beside its value — and that variable was being found by name on every such reference. Here it
+/// is a [VarName], resolved when the reference compiled.
+///
+/// The four forms are kept as they are authored, including that nothing makes them mutually
+/// exclusive: which is asked first is behaviour, and the resolver asks in this order.
+///
+/// Or the index may be one of the engine's functions — `$heading[matchCount()]` is the
+/// common shape — and those live in frames rather than in the registry since phase 4, so which of
+/// the two holds it is settled here as well. At most one of `varRef` and `varContext`
+/// is set.
+///
+/// @param index      the literal index, or the offset when `isOffset`
+/// @param isOffset   whether the index counts relative to the match being processed
+/// @param isLast     whether the reference means the last value there is
+/// @param varRef     the registry variable holding the index, or null
+/// @param varContext the execution frame holding the index, or null
 public record CompiledIndex(int index,
                             boolean isOffset,
                             boolean isLast,

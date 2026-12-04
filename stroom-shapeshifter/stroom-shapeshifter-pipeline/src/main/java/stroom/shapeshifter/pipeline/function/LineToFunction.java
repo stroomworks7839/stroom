@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-/** {@code line-to}: as {@code stroom.pipeline.xsltfunctions.LineTo}, from the engine's own offsets. */
+/// `line-to`: as `stroom.pipeline.xsltfunctions.LineTo`, from the engine's own offsets.
 public final class LineToFunction extends LocationFunction {
 
     public LineToFunction() {

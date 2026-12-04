@@ -23,11 +23,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * The engine's verdict on a project's text without running it: read and compiled, with every
- * message that produced, and — when it read — the project printed back in the engine's own
- * form, which is what the Source tab's format action shows (design 43 §3).
- */
+/// The engine's verdict on a project's text without running it: read and compiled, with every
+/// message that produced, and — when it read — the project printed back in the engine's own
+/// form, which is what the Source tab's format action shows (design 43 §3).
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterValidation {
 

@@ -18,19 +18,17 @@ package stroom.shapeshifter.config;
 
 import java.util.List;
 
-/**
- * A variable, declared: its name, and what it holds (design 35 §4, §5).
- *
- * <p>Where a declaration is written is its scope. On the source template — outside every other
- * template — it lasts the run; on any other template it lives for that template's execution and is
- * visible to everything that executes within it. Assignment happens deeper, in the templates the
- * declaring one dispatches into, which is how a record template reads what its field templates
- * captured. The type is part of the declaration, not inferred from first use, so that a refusal
- * can point at one place and the run-time shape is settled before a slot is allocated.
- *
- * @param name the variable's name, declared once per configuration
- * @param type what it holds
- */
+/// A variable, declared: its name, and what it holds (design 35 §4, §5).
+///
+/// Where a declaration is written is its scope. On the source template — outside every other
+/// template — it lasts the run; on any other template it lives for that template's execution and is
+/// visible to everything that executes within it. Assignment happens deeper, in the templates the
+/// declaring one dispatches into, which is how a record template reads what its field templates
+/// captured. The type is part of the declaration, not inferred from first use, so that a refusal
+/// can point at one place and the run-time shape is settled before a slot is allocated.
+///
+/// @param name the variable's name, declared once per configuration
+/// @param type what it holds
 public record Declaration(String name, Type type, List<Entry> entries) {
 
     public Declaration(final String name, final Type type) {
@@ -51,10 +49,8 @@ public record Declaration(String name, Type type, List<Entry> entries) {
         }
     }
 
-    /**
-     * One initial entry of a map declared with a table — what {@code value-map} used to be
-     * (design 35 §5): a map declared with initial entries, read with {@code get} and a default.
-     */
+    /// One initial entry of a map declared with a table — what `value-map` used to be
+    /// (design 35 §5): a map declared with initial entries, read with `get` and a default.
     public record Entry(String from, String to) {
 
         public Entry {
@@ -64,12 +60,10 @@ public record Declaration(String name, Type type, List<Entry> entries) {
         }
     }
 
-    /**
-     * What a declared variable holds. One element type, so a collection needs no parameter (design 35 §5).
-     * A stream is a window onto a source by position and length, holding no bytes (design 50 §3): read
-     * with {@code bytes} and a limit, cut with {@code slice}, measured with {@code size}, and never text by
-     * itself.
-     */
+    /// What a declared variable holds. One element type, so a collection needs no parameter (design 35 §5).
+    /// A stream is a window onto a source by position and length, holding no bytes (design 50 §3): read
+    /// with `bytes` and a limit, cut with `slice`, measured with `size`, and never text by
+    /// itself.
     public enum Type {
         SCALAR,
         LIST,

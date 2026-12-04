@@ -20,40 +20,38 @@ import stroom.shapeshifter.config.Template.RegexFlags;
 
 import java.util.List;
 
-/**
- * A match as a composition tree (design 38 §2): leaves are the atoms and a regex, interior nodes
- * the combinators, and any node may carry a label — a capture the body reaches by name — and,
- * on a labelled node, a {@link BinaryCast} saying what its bytes mean. The tree is what the UI
- * edits and the configuration stores; at compile time it lowers, node for node, onto the regex
- * library's own composition and from there to one plan on the tiered engines. Nothing is
- * interpreted at run time.
- *
- * <p>The names are the library's, in snake case, so the UI, the configuration and the compiler
- * share one vocabulary and a regex explodes into the tree without renaming (ruled 2026-09-16).
- */
+/// A match as a composition tree (design 38 §2): leaves are the atoms and a regex, interior nodes
+/// the combinators, and any node may carry a label — a capture the body reaches by name — and,
+/// on a labelled node, a [BinaryCast] saying what its bytes mean. The tree is what the UI
+/// edits and the configuration stores; at compile time it lowers, node for node, onto the regex
+/// library's own composition and from there to one plan on the tiered engines. Nothing is
+/// interpreted at run time.
+///
+/// The names are the library's, in snake case, so the UI, the configuration and the compiler
+/// share one vocabulary and a regex explodes into the tree without renaming (ruled 2026-09-16).
 public sealed interface PatternNode {
 
-    /** Literal text, in the template's encoding. */
+    /// Literal text, in the template's encoding.
     record Tag(String text) implements PatternNode {
 
     }
 
-    /** A run of characters in a class, {@code min} to {@code max} of them; {@link Repeat#UNBOUNDED} for no limit. */
+    /// A run of characters in a class, `min` to `max` of them; [Repeat#UNBOUNDED] for no limit.
     record TakeWhile(String classExpression, int min, int max) implements PatternNode {
 
     }
 
-    /** Everything up to a terminator, which is consumed too when {@code inclusive}. */
+    /// Everything up to a terminator, which is consumed too when `inclusive`.
     record TakeUntil(String terminator, boolean inclusive) implements PatternNode {
 
     }
 
-    /** Exactly {@code count} characters — bytes, in a raw template — of anything. */
+    /// Exactly `count` characters — bytes, in a raw template — of anything.
     record Take(int count) implements PatternNode {
 
     }
 
-    /** A regex, as a leaf: what a tree of short named parts is built from. */
+    /// A regex, as a leaf: what a tree of short named parts is built from.
     record Regex(String pattern, RegexFlags flags) implements PatternNode {
 
         public Regex {
@@ -61,7 +59,7 @@ public sealed interface PatternNode {
         }
     }
 
-    /** A part the regex library's standard library defines, by name. */
+    /// A part the regex library's standard library defines, by name.
     record Ref(String name) implements PatternNode {
 
     }
@@ -89,21 +87,19 @@ public sealed interface PatternNode {
         public static final int UNBOUNDED = Integer.MAX_VALUE;
     }
 
-    /** Lookahead: the body must match here and is not consumed. */
+    /// Lookahead: the body must match here and is not consumed.
     record Peek(PatternNode body) implements PatternNode {
 
     }
 
-    /** Negative lookahead: the body must not match here; nothing is consumed. */
+    /// Negative lookahead: the body must not match here; nothing is consumed.
     record Not(PatternNode body) implements PatternNode {
 
     }
 
-    /**
-     * A labelled node: a capture the body reaches by name, and what its bytes mean when
-     * {@code as} is set. An empty labelled sequence with {@code as: position} is the old
-     * {@code Tell}.
-     */
+    /// A labelled node: a capture the body reaches by name, and what its bytes mean when
+    /// `as` is set. An empty labelled sequence with `as: position` is the old
+    /// `Tell`.
     record Labelled(PatternNode body, String label, BinaryCast as) implements PatternNode {
 
     }

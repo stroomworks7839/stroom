@@ -32,12 +32,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The navigator's reading of a trace: the tree, the path, and each frame's content by slicing or by its own bytes. */
+/// The navigator's reading of a trace: the tree, the path, and each frame's content by slicing or by its own bytes.
 class TraceModelTest {
 
     private static final String INPUT = "a=1\nb=22\n";
 
-    /** Two rows over the input; a field inside the second; a frame from a variable under the first. */
+    /// Two rows over the input; a field inside the second; a frame from a variable under the first.
     private static TraceModel model() {
         final List<Frame> frames = List.of(
                 new Frame(1, 0, "row", "row", 1, 1, 0, 4, 0, 4, null),

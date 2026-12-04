@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code add-meta}: as {@code stroom.pipeline.xsltfunctions.AddMeta}: a key and value into the stream's meta data. */
+/// `add-meta`: as `stroom.pipeline.xsltfunctions.AddMeta`: a key and value into the stream's meta data.
 public final class AddMetaFunction extends StroomFunction {
 
     public AddMetaFunction() {

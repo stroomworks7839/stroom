@@ -22,41 +22,34 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.Arrays;
 
-/**
- * Splitting on a delimiter, with quoting and escaping.
- *
- * <p>This is the CSV problem generalised: a separator that stops being a separator inside a
- * quoted region, and an escape character that makes the next character literal wherever it
- * appears. Doing it with a regex is possible and miserable; doing it with a scan is neither.
- *
- * <p>Every split produces three groups, which is what lets one configuration ask for the raw
- * field and another for the cleaned one:
- * <ul>
- *   <li><b>0</b> — everything consumed, delimiter included</li>
- *   <li><b>1</b> — the content before the delimiter, with any surrounding quotes removed</li>
- *   <li><b>2</b> — the same, with escape characters removed too</li>
- * </ul>
- *
- * <p>The last field of a region has no delimiter after it, and is still a field.
- */
+/// Splitting on a delimiter, with quoting and escaping.
+///
+/// This is the CSV problem generalised: a separator that stops being a separator inside a
+/// quoted region, and an escape character that makes the next character literal wherever it
+/// appears. Doing it with a regex is possible and miserable; doing it with a scan is neither.
+///
+/// Every split produces three groups, which is what lets one configuration ask for the raw
+/// field and another for the cleaned one:
+/// - **0** — everything consumed, delimiter included
+/// - **1** — the content before the delimiter, with any surrounding quotes removed
+/// - **2** — the same, with escape characters removed too
+/// The last field of a region has no delimiter after it, and is still a field.
 public final class Splitter {
 
     private Splitter() {
     }
 
-    /**
-     * Find the next field.
-     *
-     * @param data           the buffer
-     * @param from           where to start
-     * @param to             where the searchable region ends
-     * @param delimiter      the separator
-     * @param escape         makes the next character literal, or null
-     * @param containerStart opens a region where the delimiter is literal, or null
-     * @param containerEnd   closes that region, or null
-     * @param encoding       what the bytes are in: the tag on every group
-     * @return the field, or null if there is nothing left to read
-     */
+    /// Find the next field.
+    ///
+    /// @param data           the buffer
+    /// @param from           where to start
+    /// @param to             where the searchable region ends
+    /// @param delimiter      the separator
+    /// @param escape         makes the next character literal, or null
+    /// @param containerStart opens a region where the delimiter is literal, or null
+    /// @param containerEnd   closes that region, or null
+    /// @param encoding       what the bytes are in: the tag on every group
+    /// @return the field, or null if there is nothing left to read
     public static MatchResult split(final byte[] data,
                                     final int from,
                                     final int to,

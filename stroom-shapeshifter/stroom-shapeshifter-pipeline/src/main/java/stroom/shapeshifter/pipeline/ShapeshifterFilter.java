@@ -56,17 +56,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
-/**
- * Shapeshifter in the middle of a pipeline: events in, events out (design 22).
- *
- * <p>The same document, pool and properties as {@link ShapeshifterParser}; what differs is
- * where the bytes come from. Each document's events are written as the byte image
- * ({@link EventImage}) into a pipe the engine reads on a worker thread, with the pipe's
- * capacity as back-pressure; what the engine produces — element events for a structured
- * configuration, characters for a text one (design 24) — is delivered downstream on this
- * thread, which is the pipeline's, as it is produced; at {@code endDocument} the worker is
- * joined and its messages reported.
- */
+/// Shapeshifter in the middle of a pipeline: events in, events out (design 22).
+///
+/// The same document, pool and properties as [ShapeshifterParser]; what differs is
+/// where the bytes come from. Each document's events are written as the byte image
+/// ([EventImage]) into a pipe the engine reads on a worker thread, with the pipe's
+/// capacity as back-pressure; what the engine produces — element events for a structured
+/// configuration, characters for a text one (design 24) — is delivered downstream on this
+/// thread, which is the pipeline's, as it is produced; at `endDocument` the worker is
+/// joined and its messages reported.
 @ConfigurableElement(
         type = PipelineElementType.TYPE_SHAPESHIFTER_FILTER,
         category = Category.FILTER,
@@ -86,7 +84,7 @@ import java.util.function.Consumer;
         icon = SvgImage.PIPELINE_TEXT)
 public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCodeInjection {
 
-    /** The pipe's capacity — how far the pipeline may run ahead of the engine, in bytes. */
+    /// The pipe's capacity — how far the pipeline may run ahead of the engine, in bytes.
     static final int PIPE_CAPACITY = 64 * 1024;
 
     private final ErrorReceiverProxy errorReceiverProxy;
@@ -174,7 +172,7 @@ public class ShapeshifterFilter extends AbstractXMLFilter implements SupportsCod
         }
     }
 
-    /** A document left open — no endDocument came — would leave its worker waiting forever. */
+    /// A document left open — no endDocument came — would leave its worker waiting forever.
     private void abandonIfOpen(final String why) {
         if (document != null) {
             document.abandon(new IllegalStateException(why));

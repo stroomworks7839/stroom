@@ -27,18 +27,14 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Two scope behaviours design 35 phase 3 rebuilds on the declaration mechanism, pinned first
- * (design 35 §12, phase 0). Both are {@code Body} pushes that had no test naming what they are
- * for.
- */
+/// Two scope behaviours design 35 phase 3 rebuilds on the declaration mechanism, pinned first
+/// (design 35 §12, phase 0). Both are `Body` pushes that had no test naming what they are
+/// for.
 class ScopeCharacterisationTest {
 
-    /**
-     * {@code Body.variable()} shadows the variable's own name while its body runs, so the body
-     * cannot read a half-built value — or, here, the outer value it is about to replace. Without
-     * the shadow the inner body would write {@code AouterB}.
-     */
+    /// `Body.variable()` shadows the variable's own name while its body runs, so the body
+    /// cannot read a half-built value — or, here, the outer value it is about to replace. Without
+    /// the shadow the inner body would write `AouterB`.
     @Test
     void variableBodyCannotReadTheValueItIsComputing() {
         final String json = """
@@ -62,13 +58,11 @@ class ScopeCharacterisationTest {
         assertThat(run(json, "ignored")).isEqualTo("AB");
     }
 
-    /**
-     * A recursive apply pushes {@code recursiveShadow()} — every capture name of every candidate —
-     * so an inner level's capture does not overwrite the outer level's before the outer reads it.
-     * Each level captures its first character, recurses on the rest, then writes what it captured:
-     * with the shadow the levels unwind as {@code cba}; without it every level reads the innermost
-     * {@code c}. Design 35 replaces the coarse shadow with declaration-on-entry (§4).
-     */
+    /// A recursive apply pushes `recursiveShadow()` — every capture name of every candidate —
+    /// so an inner level's capture does not overwrite the outer level's before the outer reads it.
+    /// Each level captures its first character, recurses on the rest, then writes what it captured:
+    /// with the shadow the levels unwind as `cba`; without it every level reads the innermost
+    /// `c`. Design 35 replaces the coarse shadow with declaration-on-entry (§4).
     @Test
     void recursionLevelsKeepTheirOwnCaptures() {
         final String json = """

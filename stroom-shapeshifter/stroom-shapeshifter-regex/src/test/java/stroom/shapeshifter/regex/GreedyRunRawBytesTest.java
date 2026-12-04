@@ -14,17 +14,15 @@ import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The greedy mirror of {@link LazyRunSkipTest}'s raw-bytes check, and it was not written as a
- * formality: its first run failed. The tree's greedy {@code scan()} carried an allNonAscii
- * shortcut that stepped one <i>byte</i> at a time, walking over bytes {@code accept()} rejects
- * — so over invalid UTF-8, which log data is full of and no {@code String} input can express,
- * it claimed runs the class cannot consume: {@code (?s)(.*)é} over
- * {@code {A, C3, C3, A9}} reported 0..4, capturing an invalid byte inside {@code (.*)}, where
- * every other engine says 2..4. Three engines against one convicted the shortcut, the same
- * form of evidence the lazy skip's walk was designed around. The engines that carry no such
- * shortcut are the oracle.
- */
+/// The greedy mirror of [LazyRunSkipTest]'s raw-bytes check, and it was not written as a
+/// formality: its first run failed. The tree's greedy `scan()` carried an allNonAscii
+/// shortcut that stepped one *byte* at a time, walking over bytes `accept()` rejects
+/// — so over invalid UTF-8, which log data is full of and no `String` input can express,
+/// it claimed runs the class cannot consume: `(?s)(.*)é` over
+/// `{A, C3, C3, A9}` reported 0..4, capturing an invalid byte inside `(.*)`, where
+/// every other engine says 2..4. Three engines against one convicted the shortcut, the same
+/// form of evidence the lazy skip's walk was designed around. The engines that carry no such
+/// shortcut are the oracle.
 class GreedyRunRawBytesTest {
 
     private static final List<byte[]> INPUTS = List.of(
@@ -58,19 +56,17 @@ class GreedyRunRawBytesTest {
         }
     }
 
-    /**
-     * The scan plan is excluded above and pinned here, because its byte-level ops are
-     * <b>deliberately</b> permissive where every character-wise engine is strict. The plan
-     * compiler's byte-scan rule proves span equivalence for allNonAscii classes on the premise
-     * that a high byte belongs to some character — true of valid UTF-8, unstated, and false of
-     * log bytes. Ruled (D38, 2026-08-28): strict is the dialect's semantics — a character
-     * construct matches only well-formed characters — and the plan tier's byte ops are licensed
-     * by an input-validity contract that composition supplies, because making the scan loop
-     * strict would forfeit SCAN_UNTIL_BYTE, the memchr shape tier 0 is built on. This pin
-     * guards the ruling from both sides: the strict answer must stay strict, and the licensed
-     * deviation must stay the deviation it was licensed as, so drift in either engine announces
-     * itself here rather than in a feed.
-     */
+    /// The scan plan is excluded above and pinned here, because its byte-level ops are **deliberately**
+    /// permissive where every character-wise engine is strict. The plan
+    /// compiler's byte-scan rule proves span equivalence for allNonAscii classes on the premise
+    /// that a high byte belongs to some character — true of valid UTF-8, unstated, and false of
+    /// log bytes. Ruled (D38, 2026-08-28): strict is the dialect's semantics — a character
+    /// construct matches only well-formed characters — and the plan tier's byte ops are licensed
+    /// by an input-validity contract that composition supplies, because making the scan loop
+    /// strict would forfeit SCAN_UNTIL_BYTE, the memchr shape tier 0 is built on. This pin
+    /// guards the ruling from both sides: the strict answer must stay strict, and the licensed
+    /// deviation must stay the deviation it was licensed as, so drift in either engine announces
+    /// itself here rather than in a feed.
     @Test
     void theScanPlanIsBytePermissiveOnUndecodableBytesAndTheTreeIsNot() {
         final byte[] data = {'A', (byte) 0xC3, (byte) 0xC3, (byte) 0xA9};
@@ -86,15 +82,13 @@ class GreedyRunRawBytesTest {
                 : "-";
     }
 
-    /**
-     * Phase 2 of the encoding plan byte-compiled the tree's classes ({@code OneChar} walks
-     * {@code Utf8.sequences} ranges instead of decoding), so the shapes that exercise every
-     * arm of the range walk — multi-alternative wide classes, an astral range, Unicode word
-     * characters, negations — are thrown against the other engines on random byte soup,
-     * where roughly half of all windows are not valid UTF-8. The flat engines run the same
-     * ranges through a different executor, so agreement here is two implementations of one
-     * compilation agreeing, and the JDK-facing suites pin the compilation itself.
-     */
+    /// Phase 2 of the encoding plan byte-compiled the tree's classes (`OneChar` walks
+    /// `Utf8.sequences` ranges instead of decoding), so the shapes that exercise every
+    /// arm of the range walk — multi-alternative wide classes, an astral range, Unicode word
+    /// characters, negations — are thrown against the other engines on random byte soup,
+    /// where roughly half of all windows are not valid UTF-8. The flat engines run the same
+    /// ranges through a different executor, so agreement here is two implementations of one
+    /// compilation agreeing, and the JDK-facing suites pin the compilation itself.
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3, 4})
     void classHeavyPatternsAgreeOnRandomByteSoup(final int seed) {

@@ -38,50 +38,46 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The Rust {@code regex} crate's test corpus, run against this engine.
- * <p>
- * Worth having because of what it contains that no corpus written here could: cases distilled
- * from bugs other people hit in production, and cases that <em>define</em> semantics at the
- * points where engines legitimately disagree. It is also the closest available match in design —
- * RE2-style, leftmost-first, linear time, byte-oriented — so where it disagrees with us the
- * disagreement is informative rather than a difference of dialect.
- * <p>
- * Source and licence are recorded in {@code src/test/resources/rust-regex/README.txt}, and the
- * conversion is {@code tools/convert-rust-corpus.py} so that re-taking the corpus is a command
- * rather than an archaeology exercise.
- * <p>
- * <b>665 of the 771 upstream tests convert; 645 load and 409 run here.</b> The conversion drops
- * only tests that ask a different question — leftmost-longest semantics, earliest or overlapping
- * search, match limits, regex sets, configurable line terminators, haystacks that are not UTF-8,
- * and Rust's byte-oriented mode over non-ASCII input, where a match may split a character. It
- * deliberately does <em>not</em> drop tests this engine merely refuses to compile: a refusal is a
- * fact about scope, and the report below counts refusals by reason so that the scope boundary
- * stays visible rather than being filtered away. Those are dominated by {@code (?R)} and
- * {@code \b{...}}, neither of which this dialect claims ({@code 01-regex-language.md} §2.4).
- * <p>
- * Anything this engine <em>accepts</em> must produce exactly the expected spans.
- * <p>
- * It has found ten defects so far, five of them wrong answers rather than missing features: a
- * match could begin inside a character; a repetition followed by {@code \b} was wrongly judged
- * one-pass; {@code (?-u)} was not applied to case folding; a repetition whose body matched empty
- * carried on consuming; and an asserted epsilon path shadowed an unasserted one, so
- * {@code (?:\b|)a} against {@code "ba"} found nothing at all.
- * {@code design/05-engine-benchmarks.md} §6 lists them all.
- */
+/// The Rust `regex` crate's test corpus, run against this engine.
+///
+/// Worth having because of what it contains that no corpus written here could: cases distilled
+/// from bugs other people hit in production, and cases that *define* semantics at the
+/// points where engines legitimately disagree. It is also the closest available match in design —
+/// RE2-style, leftmost-first, linear time, byte-oriented — so where it disagrees with us the
+/// disagreement is informative rather than a difference of dialect.
+///
+/// Source and licence are recorded in `src/test/resources/rust-regex/README.txt`, and the
+/// conversion is `tools/convert-rust-corpus.py` so that re-taking the corpus is a command
+/// rather than an archaeology exercise.
+///
+/// **665 of the 771 upstream tests convert; 645 load and 409 run here.** The conversion drops
+/// only tests that ask a different question — leftmost-longest semantics, earliest or overlapping
+/// search, match limits, regex sets, configurable line terminators, haystacks that are not UTF-8,
+/// and Rust's byte-oriented mode over non-ASCII input, where a match may split a character. It
+/// deliberately does *not* drop tests this engine merely refuses to compile: a refusal is a
+/// fact about scope, and the report below counts refusals by reason so that the scope boundary
+/// stays visible rather than being filtered away. Those are dominated by `(?R)` and
+/// `\b{...}`, neither of which this dialect claims (`01-regex-language.md` §2.4).
+///
+/// Anything this engine *accepts* must produce exactly the expected spans.
+///
+/// It has found ten defects so far, five of them wrong answers rather than missing features: a
+/// match could begin inside a character; a repetition followed by `\b` was wrongly judged
+/// one-pass; `(?-u)` was not applied to case folding; a repetition whose body matched empty
+/// carried on consuming; and an asserted epsilon path shadowed an unasserted one, so
+/// `(?:\b|)a` against `"ba"` found nothing at all.
+/// `design/05-engine-benchmarks.md` §6 lists them all.
 class RustCorpusTest {
 
-    /**
-     * The one reason a case is still excluded at run time rather than during conversion, listed
-     * case by case so the exclusion cannot quietly widen.
-     * <p>
-     * Rust restricts a search to a span while still letting look-around see the bytes outside it,
-     * so {@code \b} at the span start can see the word character before it. This engine has no
-     * notion of context outside its region: the region start <em>is</em> the start of the input.
-     * The five-argument {@code match(data, regionFrom, from, to, anchoring)} covers the adjacent
-     * need — searching from a mid-point without losing the boundary before it — but a span whose
-     * <em>region</em> is clipped while look-around sees outside it remains unrepresentable.
-     */
+    /// The one reason a case is still excluded at run time rather than during conversion, listed
+    /// case by case so the exclusion cannot quietly widen.
+    ///
+    /// Rust restricts a search to a span while still letting look-around see the bytes outside it,
+    /// so `\b` at the span start can see the word character before it. This engine has no
+    /// notion of context outside its region: the region start *is* the start of the input.
+    /// The five-argument `match(data, regionFrom, from, to, anchoring)` covers the adjacent
+    /// need — searching from a mid-point without losing the boundary before it — but a span whose
+    /// *region* is clipped while look-around sees outside it remains unrepresentable.
     private static final String SPAN_CONTEXT =
             "Rust evaluates look-around against the whole haystack even when the search is "
             + "restricted to a span; this engine's region start is the start of the input";
@@ -147,7 +143,7 @@ class RustCorpusTest {
         assertThat(run).as("cases actually executed").isGreaterThan(250);
     }
 
-    /** Returns a description of the disagreement, or null. */
+    /// Returns a description of the disagreement, or null.
     private static String check(final BytePattern pattern, final Case testCase) {
         final byte[] data = testCase.haystack().getBytes(StandardCharsets.UTF_8);
         final int from = testCase.boundsStart() >= 0

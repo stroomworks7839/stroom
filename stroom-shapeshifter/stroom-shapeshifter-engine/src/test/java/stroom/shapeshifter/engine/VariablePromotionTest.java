@@ -27,14 +27,12 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A variable whose body dispatches to templates that capture into the variable's own name.
- *
- * <p>Those captures are bound in the scope the variable opens, and have to survive its closing —
- * {@code Body.variable} promotes them, keeping their per-match structure so a later reference can
- * still ask for the second one. <b>Nothing tested it.</b> Deleting the promotion outright passed
- * the whole suite, which is how this file came to exist (design 33 §11 E).
- */
+/// A variable whose body dispatches to templates that capture into the variable's own name.
+///
+/// Those captures are bound in the scope the variable opens, and have to survive its closing —
+/// `Body.variable` promotes them, keeping their per-match structure so a later reference can
+/// still ask for the second one. **Nothing tested it.** Deleting the promotion outright passed
+/// the whole suite, which is how this file came to exist (design 33 §11 E).
 class VariablePromotionTest {
 
     private static String run(final String input) {
@@ -82,10 +80,8 @@ class VariablePromotionTest {
         return output.toString(StandardCharsets.UTF_8);
     }
 
-    /**
-     * The captures outlive the scope that made them, and keep their per-match structure: the
-     * first and second matches are both still reachable by index.
-     */
+    /// The captures outlive the scope that made them, and keep their per-match structure: the
+    /// first and second matches are both still reachable by index.
     @Test
     void capturesMadeInsideAVariableSurviveItsScope() {
         final String out = run("alpha beta gamma");

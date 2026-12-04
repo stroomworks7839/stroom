@@ -24,13 +24,11 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The casting table of design/17 §3.1, one assertion per cell — the single source for every
- * conversion in the engine, pinned so a cell cannot drift without a test saying which one.
- *
- * <p>Every cast is total and never throws; its failure value is absent, spelt null here
- * (§2's rule). The {@code Instant} row arrives with phase 4 and joins this test then.
- */
+/// The casting table of design/17 §3.1, one assertion per cell — the single source for every
+/// conversion in the engine, pinned so a cell cannot drift without a test saying which one.
+///
+/// Every cast is total and never throws; its failure value is absent, spelt null here
+/// (§2's rule). The `Instant` row arrives with phase 4 and joins this test then.
 class TypedValueTest {
 
     // -----------------------------------------------------------------------------------

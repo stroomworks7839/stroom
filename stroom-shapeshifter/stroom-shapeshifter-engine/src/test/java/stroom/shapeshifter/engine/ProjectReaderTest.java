@@ -38,17 +38,15 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The configuration model has to carry every configuration in the corpus, losslessly.
- *
- * <p>"Parses" is too weak a claim to be worth testing: a lenient reader parses anything and
- * quietly drops what it does not understand, and the result runs, wrongly. So each configuration
- * is read, written back out, and read again, and the two models must be equal. Anything the model
- * cannot represent disappears on the way out and the second read disagrees.
- *
- * <p>The reader is also strict — an unknown field is an error — which is the other half of the
- * same argument, and is checked here directly.
- */
+/// The configuration model has to carry every configuration in the corpus, losslessly.
+///
+/// "Parses" is too weak a claim to be worth testing: a lenient reader parses anything and
+/// quietly drops what it does not understand, and the result runs, wrongly. So each configuration
+/// is read, written back out, and read again, and the two models must be equal. Anything the model
+/// cannot represent disappears on the way out and the second read disagrees.
+///
+/// The reader is also strict — an unknown field is an error — which is the other half of the
+/// same argument, and is checked here directly.
 class ProjectReaderTest {
 
     @TestFactory
@@ -83,11 +81,9 @@ class ProjectReaderTest {
                 .isEqualTo(first);
     }
 
-    /**
-     * The corpus is one big regression test for the reader, but it only proves what it contains.
-     * This is the shape of the format stated directly, so a change that breaks it fails here with
-     * a name rather than in a fixture with a diff.
-     */
+    /// The corpus is one big regression test for the reader, but it only proves what it contains.
+    /// This is the shape of the format stated directly, so a change that breaks it fails here with
+    /// a name rather than in a fixture with a diff.
     @Test
     void readsTheShapesTheFormatIsMadeOf() {
         final Project project = ProjectReader.read("""
@@ -166,10 +162,8 @@ class ProjectReaderTest {
                 .hasMessageContaining("Unknown match expression: telepathy");
     }
 
-    /**
-     * A scalar where a list belongs is refused by name rather than read as no entries, and a
-     * JSON null where a choice belongs means "not said", the same as absence (design 27 phase 8).
-     */
+    /// A scalar where a list belongs is refused by name rather than read as no entries, and a
+    /// JSON null where a choice belongs means "not said", the same as absence (design 27 phase 8).
     @Test
     void refusesTheWrongShapeByNameAndReadsNullAsAbsent() {
         assertThatThrownBy(() -> ProjectReader.read("""

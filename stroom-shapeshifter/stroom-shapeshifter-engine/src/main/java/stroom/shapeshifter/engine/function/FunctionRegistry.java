@@ -21,11 +21,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The functions a configuration may call, by name: a compile-time input (design 26 §3).
- * Immutable; a duplicate name is refused when it is built, since two definitions of one name
- * would make a configuration mean different things in different processes.
- */
+/// The functions a configuration may call, by name: a compile-time input (design 26 §3).
+/// Immutable; a duplicate name is refused when it is built, since two definitions of one name
+/// would make a configuration mean different things in different processes.
 public final class FunctionRegistry {
 
     public static final FunctionRegistry EMPTY = new FunctionRegistry(List.of());
@@ -51,7 +49,7 @@ public final class FunctionRegistry {
         return new FunctionRegistry(definitions);
     }
 
-    /** The definition of a name, or null. */
+    /// The definition of a name, or null.
     public FunctionDefinition lookup(final String name) {
         return byName.get(name);
     }

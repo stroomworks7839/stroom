@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-/** {@code feed-attribute}: Stroom binds {@code Meta} under this name too; the same lookup. */
+/// `feed-attribute`: Stroom binds `Meta` under this name too; the same lookup.
 public final class FeedAttributeFunction extends MetaValueFunction {
 
     public FeedAttributeFunction() {

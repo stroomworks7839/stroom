@@ -40,42 +40,41 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 
-/**
- * The whole {@link PatternCorpus} — every pattern, over every input — measured against
- * {@code java.util.regex}.
- *
- * <h2>Why this exists alongside {@link CorpusBenchmark}</h2>
- * They measure different things, and quoting either alone is misleading:
- * <ul>
- *   <li>{@link CorpusBenchmark} runs <b>ten hand-picked patterns over 2,000-record buffers</b>. It
- *       measures sustained scanning, and the patterns are ones the author chose — which is exactly
- *       the criticism levelled at any corpus written by the engine's own author.</li>
- *   <li>This one runs <b>106 patterns over short inputs</b>, so it is dominated by per-attempt
- *       overhead rather than scanning, and it covers the breadth the correctness suite covers —
- *       including the shapes deliberately included to be unflattering.</li>
- * </ul>
- * A change that helps one and not the other is telling you something, and neither number is the
- * headline on its own.
- *
- * <h2>What is timed</h2>
- * Compilation happens in {@link #setup} on both sides — parsing, plan or NFA construction and the
- * epsilon-closure precomputation are all inside {@code BytePattern.compile} — so the measurement
- * is execution only, over patterns and matchers that stay hot across millions of operations.
- * <p>
- * The matchers are built in setup too, and the JDK's are reused with {@code reset}. Creating one
- * per operation would charge this engine for an allocation proportional to program size — two
- * thread lists sized to the NFA — amortised over only the twenty-odd short inputs in a category,
- * where a pipeline creates a matcher once per thread and reuses it across millions of records.
- * Measured before it was removed, that asymmetry was worth about 3%: enough to be wrong about,
- * not enough to explain anything.
- *
- * <h2>Fairness</h2>
- * The reference is compiled through {@link JdkOracle}, so both engines are asked the same
- * question — which includes {@code UNICODE_CHARACTER_CLASS}, and therefore charges the JDK for
- * the same Unicode shorthands this engine now pays for. Patterns this engine refuses (the eight
- * needing the java dialect) are excluded from both sides and counted, so the comparison is never
- * quietly measuring a smaller job on one side.
- */
+/// The whole [PatternCorpus] — every pattern, over every input — measured against
+/// `java.util.regex`.
+///
+/// ## Why this exists alongside [CorpusBenchmark]
+///
+/// They measure different things, and quoting either alone is misleading:
+/// - [CorpusBenchmark] runs **ten hand-picked patterns over 2,000-record buffers**. It
+///       measures sustained scanning, and the patterns are ones the author chose — which is exactly
+///       the criticism levelled at any corpus written by the engine's own author.
+/// - This one runs **106 patterns over short inputs**, so it is dominated by per-attempt
+///       overhead rather than scanning, and it covers the breadth the correctness suite covers —
+///       including the shapes deliberately included to be unflattering.
+/// A change that helps one and not the other is telling you something, and neither number is the
+/// headline on its own.
+///
+/// ## What is timed
+///
+/// Compilation happens in [#setup] on both sides — parsing, plan or NFA construction and the
+/// epsilon-closure precomputation are all inside `BytePattern.compile` — so the measurement
+/// is execution only, over patterns and matchers that stay hot across millions of operations.
+///
+/// The matchers are built in setup too, and the JDK's are reused with `reset`. Creating one
+/// per operation would charge this engine for an allocation proportional to program size — two
+/// thread lists sized to the NFA — amortised over only the twenty-odd short inputs in a category,
+/// where a pipeline creates a matcher once per thread and reuses it across millions of records.
+/// Measured before it was removed, that asymmetry was worth about 3%: enough to be wrong about,
+/// not enough to explain anything.
+///
+/// ## Fairness
+///
+/// The reference is compiled through [JdkOracle], so both engines are asked the same
+/// question — which includes `UNICODE_CHARACTER_CLASS`, and therefore charges the JDK for
+/// the same Unicode shorthands this engine now pays for. Patterns this engine refuses (the eight
+/// needing the java dialect) are excluded from both sides and counted, so the comparison is never
+/// quietly measuring a smaller job on one side.
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
 @Fork(5)
@@ -84,10 +83,8 @@ import java.util.regex.Matcher;
 @State(Scope.Benchmark)
 public class PatternCorpusBenchmark {
 
-    /**
-     * The corpus categories. Literal because JMH needs them at compile time; {@link #setup}
-     * fails loudly if one stops matching the corpus, so the two cannot drift apart silently.
-     */
+    /// The corpus categories. Literal because JMH needs them at compile time; [#setup]
+    /// fails loudly if one stops matching the corpus, so the two cannot drift apart silently.
     @Param({"csv", "syslog", "weblog", "keyvalue", "datetime", "network", "quoted",
             "numbers", "identifiers", "structured", "fixedwidth", "stress", "fancy",
             "everything"})
@@ -146,16 +143,14 @@ public class PatternCorpusBenchmark {
                 .toList();
     }
 
-    /** Patterns actually measured, reported so a category's weight is visible. */
+    /// Patterns actually measured, reported so a category's weight is visible.
     public int patterns() {
         return ours.size();
     }
 
-    /**
-     * Every pattern in the category through the tree-walking engine, in one JVM alongside a
-     * hundred-odd other patterns — the profile-pollution case 05-engine-benchmarks.md §10.2
-     * predicts should erode its single-pattern advantage. See D30.
-     */
+    /// Every pattern in the category through the tree-walking engine, in one JVM alongside a
+    /// hundred-odd other patterns — the profile-pollution case 05-engine-benchmarks.md §10.2
+    /// predicts should erode its single-pattern advantage. See D30.
     @Benchmark
     public long shapeshifterTree() {
         long hash = 1L;
@@ -198,7 +193,7 @@ public class PatternCorpusBenchmark {
         return hash;
     }
 
-    /** The honest end-to-end comparison for a byte pipeline: the JDK needs characters first. */
+    /// The honest end-to-end comparison for a byte pipeline: the JDK needs characters first.
     @Benchmark
     public long javaRegexFromBytes() {
         long hash = 1L;
@@ -219,7 +214,7 @@ public class PatternCorpusBenchmark {
         return hash;
     }
 
-    /** Characters already in hand, which is the upper bound on what the JDK can do. */
+    /// Characters already in hand, which is the upper bound on what the JDK can do.
     @Benchmark
     public long javaRegex() {
         long hash = 1L;

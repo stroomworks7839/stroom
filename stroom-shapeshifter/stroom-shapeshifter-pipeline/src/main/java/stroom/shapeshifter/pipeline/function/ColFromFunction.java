@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-/** {@code col-from}: as {@code stroom.pipeline.xsltfunctions.ColFrom}, from the engine's own offsets. */
+/// `col-from`: as `stroom.pipeline.xsltfunctions.ColFrom`, from the engine's own offsets.
 public final class ColFromFunction extends LocationFunction {
 
     public ColFromFunction() {

@@ -28,12 +28,10 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.Map;
 
-/**
- * {@code manifest} and {@code manifest-for-id}: as {@code stroom.pipeline.xsltfunctions.Manifest}:
- * a stream's attributes from the data store — the running stream's, or any stream's by id — as
- * a {@code manifest} element of {@code string} entries, as text; an empty element when the
- * store has none.
- */
+/// `manifest` and `manifest-for-id`: as `stroom.pipeline.xsltfunctions.Manifest`:
+/// a stream's attributes from the data store — the running stream's, or any stream's by id — as
+/// a `manifest` element of `string` entries, as text; an empty element when the
+/// store has none.
 abstract class ManifestFunction extends StroomFunction {
 
     ManifestFunction(final String name, final Signature signature) {

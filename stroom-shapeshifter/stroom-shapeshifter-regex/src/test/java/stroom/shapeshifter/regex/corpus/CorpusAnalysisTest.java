@@ -37,26 +37,26 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Harvests regex patterns from DS3 configurations and reports which execution tier each would
- * land on, by putting them through the real compiler.
- * <p>
- * This measures the engine rather than a model of it: every classification below is the
- * compiler's own verdict, so the report cannot drift away from what the engine actually does.
- * The split decides how much the tier 0 work is worth.
- * <p>
- * <b>The repository's own DS3 configs are a small and simple sample.</b> Production instances
- * hold larger and more deeply nested patterns, which plausibly skew away from tier 0. Point
- * this at a real content export for a representative answer:
- * <pre>
- * ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:test \
- *     --tests '*CorpusAnalysisTest*' --rerun-tasks -i \
- *     -Dshapeshifter.corpus.dir=/path/to/content
- * </pre>
- * Known gap: DS3 carries {@code dotAll} and {@code caseInsensitive} as separate XML attributes
- * on the {@code <regex>} element and only {@code pattern} is read here, so patterns relying on
- * those flags are analysed with the wrong {@code .} semantics.
- */
+/// Harvests regex patterns from DS3 configurations and reports which execution tier each would
+/// land on, by putting them through the real compiler.
+///
+/// This measures the engine rather than a model of it: every classification below is the
+/// compiler's own verdict, so the report cannot drift away from what the engine actually does.
+/// The split decides how much the tier 0 work is worth.
+///
+/// **The repository's own DS3 configs are a small and simple sample.** Production instances
+/// hold larger and more deeply nested patterns, which plausibly skew away from tier 0. Point
+/// this at a real content export for a representative answer:
+///
+/// ```
+/// ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:test \
+///     --tests '*CorpusAnalysisTest*' --rerun-tasks -i \
+///     -Dshapeshifter.corpus.dir=/path/to/content
+/// ```
+///
+/// Known gap: DS3 carries `dotAll` and `caseInsensitive` as separate XML attributes
+/// on the `<regex>` element and only `pattern` is read here, so patterns relying on
+/// those flags are analysed with the wrong `.` semantics.
 class CorpusAnalysisTest {
 
     private static final Pattern PATTERN_ATTRIBUTE = Pattern.compile("pattern=\"([^\"]*)\"");

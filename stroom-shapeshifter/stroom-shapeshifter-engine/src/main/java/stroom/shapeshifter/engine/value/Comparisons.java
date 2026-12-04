@@ -21,32 +21,28 @@ import stroom.shapeshifter.config.Cast;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 
-/**
- * The comparison spine (design/17 §8): one answer to "which is bigger" shared by the
- * conditions and by {@code sort}, {@code min} and {@code max}.
- *
- * <p>The rule is strict. Values of the same kind compare natively; {@code Int} against
- * {@code Real} compares numerically — promotion within the one numeric kind, not coercion;
- * and values of different kinds <b>do not compare</b>. Nothing here guesses what bytes mean:
- * the explicit {@link Cast} is the only way a value changes kind, and a cast that fails
- * yields absence, which also does not compare. False in a condition and last in an ordering
- * are the same statement — this value did not participate.
- *
- * <p>Two {@code Bytes} compare <b>on their bytes, unsigned</b>, with no decode. This is not
- * an approximation: UTF-8 is injective, so byte equality is string equality, and UTF-8's
- * unsigned lexicographic byte order is exactly code-point order. The hottest comparison
- * site in the engine — a guard, run per dispatch attempt — allocates nothing.
- */
+/// The comparison spine (design/17 §8): one answer to "which is bigger" shared by the
+/// conditions and by `sort`, `min` and `max`.
+///
+/// The rule is strict. Values of the same kind compare natively; `Int` against
+/// `Real` compares numerically — promotion within the one numeric kind, not coercion;
+/// and values of different kinds **do not compare**. Nothing here guesses what bytes mean:
+/// the explicit [Cast] is the only way a value changes kind, and a cast that fails
+/// yields absence, which also does not compare. False in a condition and last in an ordering
+/// are the same statement — this value did not participate.
+///
+/// Two `Bytes` compare **on their bytes, unsigned**, with no decode. This is not
+/// an approximation: UTF-8 is injective, so byte equality is string equality, and UTF-8's
+/// unsigned lexicographic byte order is exactly code-point order. The hottest comparison
+/// site in the engine — a guard, run per dispatch attempt — allocates nothing.
 public final class Comparisons {
 
     private Comparisons() {
     }
 
-    /**
-     * Apply an explicit cast, or pass the value through when there is none.
-     *
-     * @return the cast value, or null when the value is absent or the cast fails
-     */
+    /// Apply an explicit cast, or pass the value through when there is none.
+    ///
+    /// @return the cast value, or null when the value is absent or the cast fails
     public static TypedValue cast(final TypedValue value, final Cast as) {
         if (value == null || as == null) {
             return value;
@@ -102,12 +98,10 @@ public final class Comparisons {
         };
     }
 
-    /**
-     * Compare two values under the strict rule.
-     *
-     * @return negative, zero or positive as usual — or null when the two do not compare:
-     *         either side absent, or the kinds differ
-     */
+    /// Compare two values under the strict rule.
+    ///
+    /// @return negative, zero or positive as usual — or null when the two do not compare:
+    ///         either side absent, or the kinds differ
     public static Integer compare(final TypedValue left, final TypedValue right) {
         if (left == null || right == null) {
             return null;

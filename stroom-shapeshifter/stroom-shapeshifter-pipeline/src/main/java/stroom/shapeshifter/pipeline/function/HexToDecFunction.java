@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** {@code hex-to-dec}: as {@code stroom.pipeline.xsltfunctions.HexToDec}. */
+/// `hex-to-dec`: as `stroom.pipeline.xsltfunctions.HexToDec`.
 public final class HexToDecFunction extends StroomFunction {
 
     public HexToDecFunction() {

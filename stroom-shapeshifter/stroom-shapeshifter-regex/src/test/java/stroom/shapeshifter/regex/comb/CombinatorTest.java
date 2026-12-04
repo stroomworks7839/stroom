@@ -42,12 +42,10 @@ class CombinatorTest {
     // The central claim: composing costs nothing
     // -----------------------------------------------------------------------------------
 
-    /**
-     * A composition and the regex that means the same thing must compile to the <b>identical
-     * plan</b> — not merely to something that behaves the same. That is what makes the choice
-     * between them purely a readability decision, and it is the whole justification for lowering
-     * compositions instead of interpreting them.
-     */
+    /// A composition and the regex that means the same thing must compile to the **identical
+    /// plan** — not merely to something that behaves the same. That is what makes the choice
+    /// between them purely a readability decision, and it is the whole justification for lowering
+    /// compositions instead of interpreting them.
     @Test
     void compositionCompilesToTheSamePlanAsEquivalentRegex() {
         final BytePattern composed = new MatcherLibrary().compile(
@@ -70,7 +68,7 @@ class CombinatorTest {
         assertThat(planOf(composed)).isEqualTo(planOf(written));
     }
 
-    /** The two lookaround combinators (design 38) are the regex's own assertions, reached from a composition. */
+    /// The two lookaround combinators (design 38) are the regex's own assertions, reached from a composition.
     @Test
     void peekAndNotCompileToTheSamePlanAsTheEquivalentLookahead() {
         final BytePattern peeked = new MatcherLibrary().compile(
@@ -91,7 +89,7 @@ class CombinatorTest {
         assertThat(denied.matcher().find(bytes("abc"))).isTrue();
     }
 
-    /** A composition compiles in a byte form too (design 38): raw for binary, where a UTF-8 one refuses. */
+    /// A composition compiles in a byte form too (design 38): raw for binary, where a UTF-8 one refuses.
     @Test
     void compositionCompilesInRawForm() {
         // A varint: continuation bytes, then exactly one terminator below 0x80.
@@ -110,7 +108,7 @@ class CombinatorTest {
                 .as("the same composition in UTF-8 refuses the undecodable lead byte (D38)").isFalse();
     }
 
-    /** Everything after lowering is shared, so a composition reaches tier 0 on the same terms. */
+    /// Everything after lowering is shared, so a composition reaches tier 0 on the same terms.
     @Test
     void compositionsUseTheSameTierSelection() {
         final MatcherLibrary library = new MatcherLibrary();
@@ -124,7 +122,7 @@ class CombinatorTest {
                 .isEqualTo(Engine.SIMULATE.ordinal());
     }
 
-    /** Strips the header so only the compiled instructions are compared. */
+    /// Strips the header so only the compiled instructions are compared.
     private static String planOf(final BytePattern pattern) {
         final String explained = pattern.explain();
         return explained.substring(explained.indexOf("tier:"));
@@ -224,7 +222,7 @@ class CombinatorTest {
         assertThat(matcher.groupString(0)).isEqualTo("2026-08-17T14:30:00");
     }
 
-    /** The standard ipv4 is four 1-3 digit octets — not any dotted run of digits. */
+    /// The standard ipv4 is four 1-3 digit octets — not any dotted run of digits.
     @Test
     void standardIpv4RequiresFourOctets() {
         final ByteMatcher matcher = Matchers.standardLibrary().compile("ipv4").matcher();
@@ -235,11 +233,9 @@ class CombinatorTest {
         assertThat(matcher.find(bytes("v1.2 loaded"))).isFalse();
     }
 
-    /**
-     * An embedded regex's own {@code \k<name>} resolves against absolute group numbers, seeded
-     * with the composition's labels. Unseeded, the first embedded name landed at index 0 — which
-     * reads as group 0 and was refused — and any later name resolved to the wrong group.
-     */
+    /// An embedded regex's own `\k<name>` resolves against absolute group numbers, seeded
+    /// with the composition's labels. Unseeded, the first embedded name landed at index 0 — which
+    /// reads as group 0 and was refused — and any later name resolved to the wrong group.
     @Test
     void anEmbeddedRegexResolvesItsOwnNamedBackreference() {
         final BytePattern pattern = new MatcherLibrary().compile(Matchers.sequence(
@@ -255,7 +251,7 @@ class CombinatorTest {
         assertThat(matcher.find(bytes("abc 42-43"))).isFalse();
     }
 
-    /** A second embedded name resolves to its own group, not a neighbour's. */
+    /// A second embedded name resolves to its own group, not a neighbour's.
     @Test
     void laterEmbeddedNameResolvesToItsOwnGroup() {
         final BytePattern pattern = new MatcherLibrary().compile(Matchers.sequence(
@@ -272,7 +268,7 @@ class CombinatorTest {
         assertThat(matcher.find(bytes("abc 11,22=11"))).isFalse();
     }
 
-    /** An embedded name colliding with a surrounding label is a reused name, and refused. */
+    /// An embedded name colliding with a surrounding label is a reused name, and refused.
     @Test
     void anEmbeddedNameCollidingWithALabelIsRefused() {
         assertThatThrownBy(() -> new MatcherLibrary().compile(Matchers.sequence(
@@ -282,7 +278,7 @@ class CombinatorTest {
                 .hasMessageContaining("key");
     }
 
-    /** A terminator outside the basic multilingual plane is one character, not a char pair. */
+    /// A terminator outside the basic multilingual plane is one character, not a char pair.
     @Test
     void takeUntilAcceptsASupplementaryTerminator() {
         final BytePattern pattern = new MatcherLibrary().compile(
@@ -324,7 +320,7 @@ class CombinatorTest {
                 .hasMessageContaining("refers to itself");
     }
 
-    /** A name used twice in one composition is inlining, not a cycle. */
+    /// A name used twice in one composition is inlining, not a cycle.
     @Test
     void allowsTheSameReferenceTwice() {
         final MatcherLibrary library = new MatcherLibrary()

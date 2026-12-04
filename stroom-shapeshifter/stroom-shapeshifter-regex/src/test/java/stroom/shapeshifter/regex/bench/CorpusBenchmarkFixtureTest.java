@@ -26,11 +26,9 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Every benchmark workload's pattern must match the records its template generates, on both
- * engines. A workload whose pattern quietly stopped matching would still produce a score — of
- * scanning and failing, which is a different measurement wearing the same name.
- */
+/// Every benchmark workload's pattern must match the records its template generates, on both
+/// engines. A workload whose pattern quietly stopped matching would still produce a score — of
+/// scanning and failing, which is a different measurement wearing the same name.
 class CorpusBenchmarkFixtureTest {
 
     @Test

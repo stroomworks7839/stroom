@@ -30,7 +30,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Design 24: a text configuration's bytes leave as characters events, one per write, whole. */
+/// Design 24: a text configuration's bytes leave as characters events, one per write, whole.
 class CharacterSinkTest {
 
     private final List<String> events = new ArrayList<>();

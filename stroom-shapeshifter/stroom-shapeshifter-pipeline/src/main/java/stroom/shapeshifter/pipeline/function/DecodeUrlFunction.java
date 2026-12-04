@@ -26,7 +26,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
-/** {@code decode-url}: as {@code stroom.pipeline.xsltfunctions.DecodeUrl}. */
+/// `decode-url`: as `stroom.pipeline.xsltfunctions.DecodeUrl`.
 public final class DecodeUrlFunction extends StroomFunction {
 
     public DecodeUrlFunction() {

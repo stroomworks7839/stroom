@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.function;
 
-/** Thrown by a function that must end the run: reported as FATAL, and the run stops. */
+/// Thrown by a function that must end the run: reported as FATAL, and the run stops.
 public final class FunctionFailure extends RuntimeException {
 
     public FunctionFailure(final String message) {

@@ -7,11 +7,9 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The migrated configurations stay migrated: every phase-0 audit-list fixture compiles
- * without the version-bump warning, so a regression to a pre-5 version with a substring
- * fires here by name (design/17 phase 6).
- */
+/// The migrated configurations stay migrated: every phase-0 audit-list fixture compiles
+/// without the version-bump warning, so a regression to a pre-5 version with a substring
+/// fires here by name (design/17 phase 6).
 class MigrationWarningCheck {
 
     @Test

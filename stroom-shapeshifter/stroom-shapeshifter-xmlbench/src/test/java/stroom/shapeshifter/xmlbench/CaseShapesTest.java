@@ -36,11 +36,9 @@ import javax.xml.transform.stream.StreamSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A case's alternative shapes (design 37 phase 8): the same job as the case's challenger in a
- * different configuration shape, byte-identical against live Saxon at amplified scale, so
- * that {@link CaseShapesBenchmark}'s numbers compare like with like.
- */
+/// A case's alternative shapes (design 37 phase 8): the same job as the case's challenger in a
+/// different configuration shape, byte-identical against live Saxon at amplified scale, so
+/// that [CaseShapesBenchmark]'s numbers compare like with like.
 class CaseShapesTest {
 
     @ParameterizedTest

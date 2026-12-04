@@ -36,12 +36,10 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.StringReader;
 
-/**
- * {@code fetch-json}: as {@code stroom.pipeline.xsltfunctions.FetchJson}: a GET of a url whose
- * JSON body becomes XML through Stroom's {@code JSONParser}, as indented text (design 26 ruling
- * 4); absent for a 404; an ERROR for any other failure, where the Saxon class says nothing.
- * Impure.
- */
+/// `fetch-json`: as `stroom.pipeline.xsltfunctions.FetchJson`: a GET of a url whose
+/// JSON body becomes XML through Stroom's `JSONParser`, as indented text (design 26 ruling
+/// 4); absent for a 404; an ERROR for any other failure, where the Saxon class says nothing.
+/// Impure.
 public final class FetchJsonFunction extends StroomFunction {
 
     public FetchJsonFunction() {

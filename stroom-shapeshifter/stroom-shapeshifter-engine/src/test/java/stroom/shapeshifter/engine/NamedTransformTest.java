@@ -27,11 +27,9 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A transform with a {@code name} binds its result instead of writing it — the {@code Transform}
- * branch of {@code Binding}, which design 35 keeps as a value source (§4) but which had no test
- * naming that it binds rather than emits.
- */
+/// A transform with a `name` binds its result instead of writing it — the `Transform`
+/// branch of `Binding`, which design 35 keeps as a value source (§4) but which had no test
+/// naming that it binds rather than emits.
 class NamedTransformTest {
 
     @Test

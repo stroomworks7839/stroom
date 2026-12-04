@@ -31,46 +31,42 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * What design/17's function library does when the value is not there, or is there and is wrong.
- *
- * <p>This exists because of E28. Every instruction in the library had tests, and all of them fed
- * values that were present and well formed; the nine catalogue cases that prove the same
- * instructions against Saxon feed well-formed XML where every element carries every attribute,
- * so no field is ever absent in them either. The first configuration to meet a missing field —
- * the {@code log_sessions} fixture, on the day it was written — found a stale read. One test
- * sweeping the whole library for the case nothing covered is the answer to that, rather than
- * one more test for the instruction that happened to be caught.
- *
- * <p>Two rules are being pinned, and they are the same rule seen from either side. An
- * instruction with nothing to say <b>writes nothing</b> — "empty is absent", so a missing field
- * leaves no trace in the output rather than an empty element or a zero. And it <b>binds
- * absence</b>: naming a variable binds it, so a name never answers with the last value it
- * happened to hold. The second is the one E28 broke.
- *
- * <p>Malformed is deliberately not an error. A value that is present and is not a number has no
- * numeric reading, and the answer to a question with no answer is nothing — never an exception
- * mid-record (E26), and never a guess. {@code strict_values} is the switch for a configuration
- * that wants to hear about it, and it warns rather than fails.
- */
+/// What design/17's function library does when the value is not there, or is there and is wrong.
+///
+/// This exists because of E28. Every instruction in the library had tests, and all of them fed
+/// values that were present and well formed; the nine catalogue cases that prove the same
+/// instructions against Saxon feed well-formed XML where every element carries every attribute,
+/// so no field is ever absent in them either. The first configuration to meet a missing field —
+/// the `log_sessions` fixture, on the day it was written — found a stale read. One test
+/// sweeping the whole library for the case nothing covered is the answer to that, rather than
+/// one more test for the instruction that happened to be caught.
+///
+/// Two rules are being pinned, and they are the same rule seen from either side. An
+/// instruction with nothing to say **writes nothing** — "empty is absent", so a missing field
+/// leaves no trace in the output rather than an empty element or a zero. And it **binds
+/// absence**: naming a variable binds it, so a name never answers with the last value it
+/// happened to hold. The second is the one E28 broke.
+///
+/// Malformed is deliberately not an error. A value that is present and is not a number has no
+/// numeric reading, and the answer to a question with no answer is nothing — never an exception
+/// mid-record (E26), and never a guess. `strict_values` is the switch for a configuration
+/// that wants to hear about it, and it warns rather than fails.
 class AbsentAndMalformedValuesTest {
 
-    /** A reference to the record's one field, at the entry the iteration is on. */
+    /// A reference to the record's one field, at the entry the iteration is on.
     private static final String FIELD =
             "{\"parts\": [{\"capture\": {\"var_id\": \"field\", \"group\": 0, "
             + "\"match_index\": {\"var_ref\": \"i\"}}}]}";
 
-    /** A literal, for the cases that do not need a field at all. */
+    /// A literal, for the cases that do not need a field at all.
     private static String literal(final String text) {
         return "{\"parts\": [{\"text\": \"" + text + "\"}]}";
     }
 
-    /**
-     * One instruction, run three ways.
-     *
-     * @param instr JSON with a {@code %s} where the {@code name} clause goes, so the same
-     *              instruction can be run for its writing and for its binding
-     */
+    /// One instruction, run three ways.
+    ///
+    /// @param instr JSON with a `%s` where the `name` clause goes, so the same
+    ///              instruction can be run for its writing and for its binding
     private record Probe(String label, String instr, String present,
                          String onPresent, String onMalformed) {
     }
@@ -136,14 +132,12 @@ class AbsentAndMalformedValuesTest {
                                          + "], \"pattern\": \"uuuu\"%s}}", DATE, "2026", ""));
     }
 
-    /**
-     * Every value-producing instruction, over a present value, an absent one and a malformed
-     * one, written and bound.
-     *
-     * <p>The middle record is the point. Its field is an empty capture, which is absent, and
-     * it sits <i>between</i> two records that do have values so that a stale read has something
-     * to be stale with — the shape E28 was.
-     */
+    /// Every value-producing instruction, over a present value, an absent one and a malformed
+    /// one, written and bound.
+    ///
+    /// The middle record is the point. Its field is an empty capture, which is absent, and
+    /// it sits *between* two records that do have values so that a stale read has something
+    /// to be stale with — the shape E28 was.
     @TestFactory
     Stream<DynamicTest> theLibraryOverPresentAbsentAndMalformedValues() {
         return library().map(probe -> DynamicTest.dynamicTest(probe.label(), () -> {
@@ -166,17 +160,15 @@ class AbsentAndMalformedValuesTest {
         return new Edge(label, instr, expected);
     }
 
-    /**
-     * The answers at the edges, pinned because every one of them is a decision.
-     *
-     * <p>Three groups. <b>Arithmetic that cannot be done in a long</b> promotes to a double
-     * rather than wrapping, because a wrapped total is a number that looks like an answer; the
-     * one silent wrap Java has, {@code MIN_VALUE / -1}, is the reason the guard exists (E26).
-     * <b>Division by zero</b> has no answer and produces none. <b>Strings are counted and cut
-     * in code points</b>, so a character outside the basic plane is one character and not two,
-     * and the bounds follow XPath's rule: positions are 1-based, a start before the string is
-     * not an error, and a length past the end is not either.
-     */
+    /// The answers at the edges, pinned because every one of them is a decision.
+    ///
+    /// Three groups. **Arithmetic that cannot be done in a long** promotes to a double
+    /// rather than wrapping, because a wrapped total is a number that looks like an answer; the
+    /// one silent wrap Java has, `MIN_VALUE / -1`, is the reason the guard exists (E26).
+    /// **Division by zero** has no answer and produces none. **Strings are counted and cut
+    /// in code points**, so a character outside the basic plane is one character and not two,
+    /// and the bounds follow XPath's rule: positions are 1-based, a start before the string is
+    /// not an error, and a length past the end is not either.
     @TestFactory
     Stream<DynamicTest> theEdgesOfTheNumericAndStringFunctions() {
         return Stream.of(
@@ -241,13 +233,11 @@ class AbsentAndMalformedValuesTest {
     // Running one
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Run an instruction inside an iteration, once written and once bound and read back.
-     *
-     * <p>Inside a walk the enclosing match index does not move, so every entry binds the same
-     * cell — which is exactly why a skipped bind is readable as the previous entry's answer,
-     * and why this is the shape worth sweeping.
-     */
+    /// Run an instruction inside an iteration, once written and once bound and read back.
+    ///
+    /// Inside a walk the enclosing match index does not move, so every entry binds the same
+    /// cell — which is exactly why a skipped bind is readable as the previous entry's answer,
+    /// and why this is the shape worth sweeping.
     private static String run(final String instruction, final String input) {
         final String json = """
                 {"name": "t", "version": 5,

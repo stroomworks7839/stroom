@@ -21,12 +21,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/**
- * A pattern for the engine to look at: a regex for {@code patternInfo} and {@code explode}, or
- * a pattern tree in its wire form for {@code print}, under the flags the template sets — and,
- * for {@code print}, the project's own pattern library in its wire form (design 44 §3), so a
- * {@code ref} to one of its parts prints as that part; null when the project has none.
- */
+/// A pattern for the engine to look at: a regex for `patternInfo` and `explode`, or
+/// a pattern tree in its wire form for `print`, under the flags the template sets — and,
+/// for `print`, the project's own pattern library in its wire form (design 44 §3), so a
+/// `ref` to one of its parts prints as that part; null when the project has none.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterPatternRequest {
 

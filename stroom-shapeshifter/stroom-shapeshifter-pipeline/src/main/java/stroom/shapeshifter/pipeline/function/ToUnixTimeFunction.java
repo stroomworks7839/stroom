@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** {@code to-unixTime}: as {@code stroom.pipeline.xsltfunctions.ToUnixTime}: a date to epoch milliseconds. */
+/// `to-unixTime`: as `stroom.pipeline.xsltfunctions.ToUnixTime`: a date to epoch milliseconds.
 public final class ToUnixTimeFunction extends StroomFunction {
 
     public ToUnixTimeFunction() {

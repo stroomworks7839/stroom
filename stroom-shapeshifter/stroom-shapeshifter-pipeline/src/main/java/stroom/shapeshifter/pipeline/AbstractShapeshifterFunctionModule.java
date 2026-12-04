@@ -21,11 +21,9 @@ import stroom.shapeshifter.engine.function.FunctionDefinition;
 import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;
 
-/**
- * A Guice module that contributes Shapeshifter functions: {@code bindFunction} each definition
- * class, and {@link StroomFunctionLibrary} collects them (design 26 §5). The counterpart of
- * {@code AbstractXsltFunctionModule}.
- */
+/// A Guice module that contributes Shapeshifter functions: `bindFunction` each definition
+/// class, and [StroomFunctionLibrary] collects them (design 26 §5). The counterpart of
+/// `AbstractXsltFunctionModule`.
 public abstract class AbstractShapeshifterFunctionModule extends AbstractModule {
 
     private Multibinder<FunctionDefinition> multibinder;

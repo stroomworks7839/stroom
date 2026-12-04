@@ -26,12 +26,10 @@ import stroom.shapeshifter.config.json.ProjectJson;
 import com.google.gwt.core.client.EntryPoint;
 import com.google.gwt.user.client.Window;
 
-/**
- * The GWT half of this module's promise (build.gradle): an entry point that reaches the whole
- * mapping, so that the GWT compiler — not the browser, weeks later — is what finds a JDK API
- * the emulation lacks or a Java construct GWT mishandles. It is never run; compiling it is the
- * test. Reading and then writing a project visits every family's reader and writer.
- */
+/// The GWT half of this module's promise (build.gradle): an entry point that reaches the whole
+/// mapping, so that the GWT compiler — not the browser, weeks later — is what finds a JDK API
+/// the emulation lacks or a Java construct GWT mishandles. It is never run; compiling it is the
+/// test. Reading and then writing a project visits every family's reader and writer.
 public class SpikeEntry implements EntryPoint {
 
     @Override

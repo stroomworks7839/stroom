@@ -16,13 +16,11 @@
 
 package stroom.shapeshifter.engine.fixture;
 
-/**
- * Thrown by {@link EngineHarness} for a path the port has not reached yet.
- *
- * <p>It exists so that "not written" and "written and wrong" are different words. A fixture
- * whose status is {@code PENDING} is expected to fail; this exception says it failed because
- * nothing has been built, which is the only acceptable reason during the early phases.
- */
+/// Thrown by [EngineHarness] for a path the port has not reached yet.
+///
+/// It exists so that "not written" and "written and wrong" are different words. A fixture
+/// whose status is `PENDING` is expected to fail; this exception says it failed because
+/// nothing has been built, which is the only acceptable reason during the early phases.
 public class PortPendingException extends RuntimeException {
 
     public PortPendingException(final String message) {

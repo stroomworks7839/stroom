@@ -61,28 +61,26 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Shapeshifter against the engine it replaces, on the same configuration over the same input
- * (design 45). The legacy fixtures carry a DS3 config, its input and Stroom's own golden output;
- * {@link Ds3Migration} turns that config into a project, so both engines run what is by
- * construction the same job — the part of a fair comparison that is usually missing.
- *
- * <p><b>Both rows end in the same serialiser.</b> DS3 emits SAX and shapeshifter writes bytes, so
- * a naive pairing would compare different amounts of work. Here DS3's events go through
- * {@link SaxToSink} into {@link XmlByteSink} — the pairing {@code XmlByteSinkDs3GoldenTest}
- * proves byte-identical to Stroom's goldens — and shapeshifter writes to the same sink.
- * {@link #sink} is the floor they share: the recorded events replayed with no parsing at all, so
- * what differs can be read off the part that differs rather than the part they have in common.
- *
- * <p>Each row's config is compiled in {@link #setup()}, as a pipeline holds it, and the per-op
- * work is one stream: DS3 makes a parser instance with its own variables, shapeshifter runs the
- * compiled project. One op is {@link #TARGET_SIZE} of input, the engine suite's unit, so the two
- * benchmarks can be read together and rows compare across fixtures as throughput.
- *
- * <p>The rows are the legacy fixtures whose meaning survives repetition: no header that would
- * repeat into data, and no min, max or only limit, which counts per stream and would mean
- * something different at a hundred times the length.
- */
+/// Shapeshifter against the engine it replaces, on the same configuration over the same input
+/// (design 45). The legacy fixtures carry a DS3 config, its input and Stroom's own golden output;
+/// [Ds3Migration] turns that config into a project, so both engines run what is by
+/// construction the same job — the part of a fair comparison that is usually missing.
+///
+/// **Both rows end in the same serialiser.** DS3 emits SAX and shapeshifter writes bytes, so
+/// a naive pairing would compare different amounts of work. Here DS3's events go through
+/// [SaxToSink] into [XmlByteSink] — the pairing `XmlByteSinkDs3GoldenTest`
+/// proves byte-identical to Stroom's goldens — and shapeshifter writes to the same sink.
+/// [#sink] is the floor they share: the recorded events replayed with no parsing at all, so
+/// what differs can be read off the part that differs rather than the part they have in common.
+///
+/// Each row's config is compiled in [#setup()], as a pipeline holds it, and the per-op
+/// work is one stream: DS3 makes a parser instance with its own variables, shapeshifter runs the
+/// compiled project. One op is [#TARGET_SIZE] of input, the engine suite's unit, so the two
+/// benchmarks can be read together and rows compare across fixtures as throughput.
+///
+/// The rows are the legacy fixtures whose meaning survives repetition: no header that would
+/// repeat into data, and no min, max or only limit, which counts per stream and would mean
+/// something different at a hundred times the length.
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -91,7 +89,7 @@ import java.util.concurrent.TimeUnit;
 @Fork(2)
 public class Ds3HeadToHeadBenchmark {
 
-    /** One op processes this much input, so ops/s reads as quarter-MiB/s of real records. */
+    /// One op processes this much input, so ops/s reads as quarter-MiB/s of real records.
     private static final int TARGET_SIZE = 256 * 1024;
 
     private static final Path LEGACY = Paths.get(
@@ -136,7 +134,7 @@ public class Ds3HeadToHeadBenchmark {
         events = recorder.ops;
     }
 
-    /** DS3 over the input: a parser instance per stream, its events serialised by the shared sink. */
+    /// DS3 over the input: a parser instance per stream, its events serialised by the shared sink.
     @Benchmark
     public long ds3(final Blackhole blackhole) throws Exception {
         final Counting out = new Counting(blackhole);
@@ -144,7 +142,7 @@ public class Ds3HeadToHeadBenchmark {
         return out.written;
     }
 
-    /** Shapeshifter over the same input, into the same sink. */
+    /// Shapeshifter over the same input, into the same sink.
     @Benchmark
     public long shapeshifter(final Blackhole blackhole) {
         final Counting out = new Counting(blackhole);
@@ -152,11 +150,9 @@ public class Ds3HeadToHeadBenchmark {
         return out.written;
     }
 
-    /**
-     * DS3's floor: the same events across the SAX bridge and through the sink, with no input
-     * parsed. This is what the {@link #ds3} row stands on, bridge included — {@link SaxToSink}
-     * builds a String per text node, which is a cost of crossing SAX and belongs to that side.
-     */
+    /// DS3's floor: the same events across the SAX bridge and through the sink, with no input
+    /// parsed. This is what the [#ds3] row stands on, bridge included — [SaxToSink]
+    /// builds a String per text node, which is a cost of crossing SAX and belongs to that side.
     @Benchmark
     public long sinkViaSax(final Blackhole blackhole) {
         final Counting out = new Counting(blackhole);
@@ -164,15 +160,13 @@ public class Ds3HeadToHeadBenchmark {
         return out.written;
     }
 
-    /**
-     * Shapeshifter's floor: the same document written into the same sink the way the engine
-     * writes it — {@code write(byte[], off, len)} for content, no SAX and no String per node.
-     *
-     * <p>Two floors rather than one because the engines do not stand on the same one, which the
-     * first cut of this benchmark got wrong: subtracting the SAX floor from the shapeshifter row
-     * takes away a bridge that row never crosses, and flatters it. The difference between the
-     * two floors is what crossing SAX costs, and it belongs to DS3's side of the comparison.
-     */
+    /// Shapeshifter's floor: the same document written into the same sink the way the engine
+    /// writes it — `write(byte[], off, len)` for content, no SAX and no String per node.
+    ///
+    /// Two floors rather than one because the engines do not stand on the same one, which the
+    /// first cut of this benchmark got wrong: subtracting the SAX floor from the shapeshifter row
+    /// takes away a bridge that row never crosses, and flatters it. The difference between the
+    /// two floors is what crossing SAX costs, and it belongs to DS3's side of the comparison.
     @Benchmark
     public long sinkDirect(final Blackhole blackhole) {
         final Counting out = new Counting(blackhole);
@@ -204,7 +198,7 @@ public class Ds3HeadToHeadBenchmark {
         }
     }
 
-    /** The same document, written the way the engine writes it: qNames, and content as bytes. */
+    /// The same document, written the way the engine writes it: qNames, and content as bytes.
     private void replayDirect(final XmlByteSink sink) {
         final List<String[]> pendingNamespaces = new ArrayList<>();
         for (final Object[] op : events) {
@@ -238,7 +232,7 @@ public class Ds3HeadToHeadBenchmark {
         }
     }
 
-    /** Repeat the fixture's input to the target size. */
+    /// Repeat the fixture's input to the target size.
     private static byte[] repeat(final byte[] unit) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream(TARGET_SIZE + unit.length);
         while (out.size() < TARGET_SIZE) {
@@ -264,7 +258,7 @@ public class Ds3HeadToHeadBenchmark {
         return "  identical lines, different bytes";
     }
 
-    /** DS3's events, kept so the floor can replay them without parsing anything. */
+    /// DS3's events, kept so the floor can replay them without parsing anything.
     private static final class Recorder implements ContentHandler {
 
         private enum Op {
@@ -328,7 +322,7 @@ public class Ds3HeadToHeadBenchmark {
         }
     }
 
-    /** Counts the bytes and keeps the JIT honest, without the cost of keeping them. */
+    /// Counts the bytes and keeps the JIT honest, without the cost of keeping them.
     private static final class Counting extends OutputStream {
 
         private final Blackhole blackhole;

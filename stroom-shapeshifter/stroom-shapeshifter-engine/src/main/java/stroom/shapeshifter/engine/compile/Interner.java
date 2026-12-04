@@ -26,31 +26,29 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Assigning a slot to every name a configuration uses (design 30 phases 5 and 7).
- *
- * <p>Names are interned as the graph is built rather than by a walk of their own: whatever
- * compiles a node that names something asks for the {@link VarName}, and the
- * first ask assigns the slot. That is the same shape the match compiler interns patterns with,
- * and it means there is no second walk to keep in step with the first (E27).
- *
- * <p><b>One namespace</b> (design 35 §4): a key is a declared map and a sequence a declared list,
- * so a name is a slot and nothing else, whatever it holds.
- *
- * <p><b>It is a builder and nothing else.</b> What a run holds is {@link Names}, which this
- * hands over once and is then discarded — so a name cannot be interned after compilation because
- * there is nothing left to intern into. That used to be a {@code frozen} flag on the table
- * itself, refusing a late intern with an exception; not being able to is better than being told
- * not to, and it is what pulling the builder out of the value buys.
- */
+/// Assigning a slot to every name a configuration uses (design 30 phases 5 and 7).
+///
+/// Names are interned as the graph is built rather than by a walk of their own: whatever
+/// compiles a node that names something asks for the [VarName], and the
+/// first ask assigns the slot. That is the same shape the match compiler interns patterns with,
+/// and it means there is no second walk to keep in step with the first (E27).
+///
+/// **One namespace** (design 35 §4): a key is a declared map and a sequence a declared list,
+/// so a name is a slot and nothing else, whatever it holds.
+///
+/// **It is a builder and nothing else.** What a run holds is [Names], which this
+/// hands over once and is then discarded — so a name cannot be interned after compilation because
+/// there is nothing left to intern into. That used to be a `frozen` flag on the table
+/// itself, refusing a late intern with an exception; not being able to is better than being told
+/// not to, and it is what pulling the builder out of the value buys.
 final class Interner {
 
     private final Map<String, VarName> byName = new HashMap<>();
 
-    /** What each declared name holds, recorded before any body compiles (design 35 §5). */
+    /// What each declared name holds, recorded before any body compiles (design 35 §5).
     private final Map<String, Declaration.Type> types = new HashMap<>();
 
-    /** The template being compiled's labels, by group (design 38 §4); empty outside a match with labels. */
+    /// The template being compiled's labels, by group (design 38 §4); empty outside a match with labels.
     private Map<String, Integer> labels = Map.of();
 
     /// Whether a label not yet in the table is the next group rather than a refusal.
@@ -124,7 +122,7 @@ final class Interner {
         return List.copyOf(labels.keySet());
     }
 
-    /** The group a label names in the current template, or a refusal. */
+    /// The group a label names in the current template, or a refusal.
     int group(final String label) {
         if (open) {
             return labels.computeIfAbsent(label, named -> labels.size() + 1);
@@ -137,13 +135,13 @@ final class Interner {
         return group;
     }
 
-    /** Record a declaration: its name gets a slot, and its type travels with the table. */
+    /// Record a declaration: its name gets a slot, and its type travels with the table.
     VarName declare(final Declaration declaration) {
         types.put(declaration.name(), declaration.type());
         return intern(declaration.name());
     }
 
-    /** What a name was declared to hold, or a scalar for one declared in place. */
+    /// What a name was declared to hold, or a scalar for one declared in place.
     Declaration.Type typeOf(final String name) {
         final Declaration.Type declared = types.get(name);
         return declared == null ? Declaration.Type.SCALAR : declared;
@@ -156,7 +154,7 @@ final class Interner {
         return byName.computeIfAbsent(name, key -> new VarName(key, byName.size()));
     }
 
-    /** The table, finished. The interner is done with once this is taken. */
+    /// The table, finished. The interner is done with once this is taken.
     Names names() {
         return new Names(byName, types);
     }

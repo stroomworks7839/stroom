@@ -45,10 +45,8 @@ import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 26 phase 4: the lookups, with reference data stubbed the way Stroom's own
- * {@code TestLookup} stubs it — an answer that fills in the result — and each outcome's message.
- */
+/// Design 26 phase 4: the lookups, with reference data stubbed the way Stroom's own
+/// `TestLookup` stubs it — an answer that fills in the result — and each outcome's message.
 class LookupFunctionsTest {
 
     private final ContextFunctionsTest.Fixed context = new ContextFunctionsTest.Fixed();
@@ -79,7 +77,7 @@ class LookupFunctionsTest {
         return result == null ? null : result.asString();
     }
 
-    /** Reference data that answers every identifier the same way. */
+    /// Reference data that answers every identifier the same way.
     private void answer(final Answer answer) {
         Mockito.doAnswer(invocation -> answer.fill(invocation.getArgument(2)))
                 .when(referenceData).ensureReferenceDataAvailability(Mockito.any(), Mockito.any(), Mockito.any());

@@ -28,14 +28,12 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * A configuration is compiled <b>for a reading</b> (design 32 phase 3).
- *
- * <p>Every pattern is interned under a key that carries an encoding, every delimiter is
- * pre-encoded, every step is compiled for a decoding. So a compiled model serves one reading, and
- * {@code auto} is an instruction rather than one — accepting it is how a graph ends up unable to
- * say what it was built for, which is the whole defect design 32 removes.
- */
+/// A configuration is compiled **for a reading** (design 32 phase 3).
+///
+/// Every pattern is interned under a key that carries an encoding, every delimiter is
+/// pre-encoded, every step is compiled for a decoding. So a compiled model serves one reading, and
+/// `auto` is an instruction rather than one — accepting it is how a graph ends up unable to
+/// say what it was built for, which is the whole defect design 32 removes.
 class CompiledForAReadingTest {
 
     private static Project project(final String encoding) {

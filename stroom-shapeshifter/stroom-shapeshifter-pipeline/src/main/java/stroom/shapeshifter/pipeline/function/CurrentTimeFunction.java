@@ -24,7 +24,7 @@ import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.util.date.DateUtil;
 
-/** {@code current-time}: as {@code stroom.pipeline.xsltfunctions.CurrentTime}: now, in Stroom's normal form. */
+/// `current-time`: as `stroom.pipeline.xsltfunctions.CurrentTime`: now, in Stroom's normal form.
 public final class CurrentTimeFunction extends StroomFunction {
 
     public CurrentTimeFunction() {

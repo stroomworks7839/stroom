@@ -27,10 +27,8 @@ import stroom.util.date.DateFormatterCache;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
-/**
- * {@code format-dateTime}: as {@code stroom.pipeline.xsltfunctions.FormatDateTime}: a date, an
- * optional pattern (Stroom's normal form without one) and an optional zone, to text.
- */
+/// `format-dateTime`: as `stroom.pipeline.xsltfunctions.FormatDateTime`: a date, an
+/// optional pattern (Stroom's normal form without one) and an optional zone, to text.
 public final class FormatDateTimeFunction extends StroomFunction {
 
     public FormatDateTimeFunction() {

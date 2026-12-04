@@ -146,11 +146,9 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         return new ShapeshifterText(JsonText.printPretty(ProjectJson.writePatternNode(tree)));
     }
 
-    /**
-     * One record, run whole, with a recorder listening (design 43 §5): the trace the navigator
-     * reads. The sample is supplied and never kept; the run is the engine's ordinary run with an
-     * instrument, so what the trace shows is what production does (D35's decoration rule).
-     */
+    /// One record, run whole, with a recorder listening (design 43 §5): the trace the navigator
+    /// reads. The sample is supplied and never kept; the run is the engine's ordinary run with an
+    /// instrument, so what the trace shows is what production does (D35's decoration rule).
     @AutoLogged(OperationType.UNLOGGED)
     @Override
     public ShapeshifterTrace preview(final ShapeshifterPreviewRequest request) {
@@ -224,13 +222,11 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
                 timings(recorder), messages, runNanos, shown.charset().name());
     }
 
-    /**
-     * The bytes to run over: the text the caller sent, as UTF-8, or the record it named, read as
-     * it is stored, under the caller's own permissions (design 18 Q2 - the document never holds
-     * data, so the editor asks for it by location every run; design 46 §6.5 - a binary record
-     * reaches the engine as its bytes, not as text decoded and re-encoded), whole when the
-     * configuration reads a binary format.
-     */
+    /// The bytes to run over: the text the caller sent, as UTF-8, or the record it named, read as
+    /// it is stored, under the caller's own permissions (design 18 Q2 - the document never holds
+    /// data, so the editor asks for it by location every run; design 46 §6.5 - a binary record
+    /// reaches the engine as its bytes, not as text decoded and re-encoded), whole when the
+    /// configuration reads a binary format.
     private StreamSamples.Sample sampleOf(final ShapeshifterPreviewRequest request, final boolean whole) {
         if (request.getSample() != null) {
             // In the charset it was shown in, where it came from a trace: a binary record's text

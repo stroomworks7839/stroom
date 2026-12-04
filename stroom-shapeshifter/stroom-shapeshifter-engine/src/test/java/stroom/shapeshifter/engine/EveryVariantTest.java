@@ -56,21 +56,19 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Every variant of every sum type survives a round trip — including the ones the corpus has
- * never used.
- *
- * <p>The corpus exercises a fraction of {@link PatternNode} and few of the casts, so "all the
- * configurations round-trip" says much less than it appears to. This test builds one of
- * everything instead, and then <b>checks that it did</b>: it walks the constructed tree, collects
- * the classes it found, and compares them against each sealed interface's permitted subclasses.
- *
- * <p>That second half is the part that keeps working. A variant added later and forgotten here
- * fails with its own name, rather than waiting for the fixture that happens to use it.
- */
+/// Every variant of every sum type survives a round trip — including the ones the corpus has
+/// never used.
+///
+/// The corpus exercises a fraction of [PatternNode] and few of the casts, so "all the
+/// configurations round-trip" says much less than it appears to. This test builds one of
+/// everything instead, and then **checks that it did**: it walks the constructed tree, collects
+/// the classes it found, and compares them against each sealed interface's permitted subclasses.
+///
+/// That second half is the part that keeps working. A variant added later and forgotten here
+/// fails with its own name, rather than waiting for the fixture that happens to use it.
 class EveryVariantTest {
 
-    /** A string equality: {@code eq} with both operands cast to string (design 35 §5 retired the alias). */
+    /// A string equality: `eq` with both operands cast to string (design 35 §5 retired the alias).
     private static Condition eq(final RefExpression select, final String value) {
         return new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(select, null, Cast.STRING),
@@ -79,11 +77,9 @@ class EveryVariantTest {
 
     private static final String ID = "00000000-0000-0000-0000-0000000000ff";
 
-    /**
-     * A payload-less condition is written as the bare string, like every other payload-less
-     * variant; the round trip alone would not notice a regression to the empty object, which
-     * the reader also accepts (design 27 phase 7).
-     */
+    /// A payload-less condition is written as the bare string, like every other payload-less
+    /// variant; the round trip alone would not notice a regression to the empty object, which
+    /// the reader also accepts (design 27 phase 7).
     @Test
     void payloadLessConditionsAreWrittenBare() {
         final String json = """
@@ -123,10 +119,8 @@ class EveryVariantTest {
         }
     }
 
-    /**
-     * The records a sealed type permits, through any sealed interfaces between: an
-     * {@code OutputNode} is a holder, a binding or a leaf before it is an instruction (D47).
-     */
+    /// The records a sealed type permits, through any sealed interfaces between: an
+    /// `OutputNode` is a holder, a binding or a leaf before it is an instruction (D47).
     private static List<Class<?>> variants(final Class<?> sum) {
         final List<Class<?>> records = new ArrayList<>();
         for (final Class<?> permitted : sum.getPermittedSubclasses()) {
@@ -210,7 +204,7 @@ class EveryVariantTest {
                 templates, null);
     }
 
-    /** A template carrying every part of a template, and every capture source. */
+    /// A template carrying every part of a template, and every capture source.
     private static Template everyMatch() {
         final PatternNode.Sequence nodes = new PatternNode.Sequence(List.of(
                 new PatternNode.Tag("literal"),
@@ -242,7 +236,7 @@ class EveryVariantTest {
                 true);
     }
 
-    /** A template carrying every output node, every condition and the other match expressions. */
+    /// A template carrying every output node, every condition and the other match expressions.
     private static Template everyOutput() {
         final List<RefExpression> select = List.of(ref());
         final List<RefExpression> twoSelects = List.of(ref(), ref());
@@ -404,12 +398,10 @@ class EveryVariantTest {
     // Walking the tree
     // -----------------------------------------------------------------------------------
 
-    /**
-     * Collect the class of every record reachable from a value.
-     *
-     * <p>Records make this possible without any registry to keep in step: the components are the
-     * structure, so a variant added tomorrow is walked into without this code changing.
-     */
+    /// Collect the class of every record reachable from a value.
+    ///
+    /// Records make this possible without any registry to keep in step: the components are the
+    /// structure, so a variant added tomorrow is walked into without this code changing.
     private static void collect(final Object value, final Set<Class<?>> found) {
         if (value == null) {
             return;

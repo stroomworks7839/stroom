@@ -19,23 +19,21 @@ package stroom.shapeshifter.regex.internal;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A set of Unicode code points, held as sorted non-overlapping inclusive ranges.
- * <p>
- * Character classes are defined over code points, not bytes — that is what lets {@code \w}
- * match {@code é} and what makes the same class compile correctly for different encodings.
- * The conversion to bytes happens in {@link Utf8}, at compile time.
- * <p>
- * Surrogate code points (U+D800–U+DFFF) are never members: they have no encoding, so a class
- * containing them could never match.
- */
+/// A set of Unicode code points, held as sorted non-overlapping inclusive ranges.
+///
+/// Character classes are defined over code points, not bytes — that is what lets `\w`
+/// match `é` and what makes the same class compile correctly for different encodings.
+/// The conversion to bytes happens in [Utf8], at compile time.
+///
+/// Surrogate code points (U+D800–U+DFFF) are never members: they have no encoding, so a class
+/// containing them could never match.
 public final class CodePointSet {
 
     public static final int MAX = 0x10FFFF;
     private static final int SURROGATE_LO = 0xD800;
     private static final int SURROGATE_HI = 0xDFFF;
 
-    /** Pairs of inclusive bounds: {lo0, hi0, lo1, hi1, ...}, sorted and disjoint. */
+    /// Pairs of inclusive bounds: {lo0, hi0, lo1, hi1, ...}, sorted and disjoint.
     private final int[] ranges;
 
     private CodePointSet(final int[] ranges) {
@@ -54,7 +52,7 @@ public final class CodePointSet {
         return of(codePoint, codePoint);
     }
 
-    /** Every encodable code point. */
+    /// Every encodable code point.
     public static CodePointSet all() {
         return of(0, MAX);
     }
@@ -67,7 +65,7 @@ public final class CodePointSet {
         return ranges.length == 0;
     }
 
-    /** The sole member, or -1 if the set does not hold exactly one code point. */
+    /// The sole member, or -1 if the set does not hold exactly one code point.
     public int singleCodePoint() {
         return ranges.length == 2 && ranges[0] == ranges[1]
                 ? ranges[0]
@@ -90,7 +88,7 @@ public final class CodePointSet {
         return false;
     }
 
-    /** The members above ASCII, kept for the multi-byte arm of a hybrid class loop. */
+    /// The members above ASCII, kept for the multi-byte arm of a hybrid class loop.
     public CodePointSet nonAscii() {
         final Builder builder = new Builder();
         for (int i = 0; i < ranges.length; i += 2) {
@@ -101,19 +99,17 @@ public final class CodePointSet {
         return builder.build();
     }
 
-    /** True if every member is ASCII, so the class is exactly a set of single bytes. */
+    /// True if every member is ASCII, so the class is exactly a set of single bytes.
     public boolean isAsciiOnly() {
         return ranges.length == 0 || ranges[ranges.length - 1] <= 0x7F;
     }
 
-    /**
-     * True if every non-ASCII code point is a member.
-     * <p>
-     * Such a class — {@code .} and negated ASCII classes like {@code [^,]} are the common cases
-     * — accepts any multi-byte character whole, so an unbounded scan over it can run at byte
-     * level and still produce character-aligned spans. That keeps the fast path for the
-     * patterns that need it most.
-     */
+    /// True if every non-ASCII code point is a member.
+    ///
+    /// Such a class — `.` and negated ASCII classes like `[^,]` are the common cases
+    /// — accepts any multi-byte character whole, so an unbounded scan over it can run at byte
+    /// level and still produce character-aligned spans. That keeps the fast path for the
+    /// patterns that need it most.
     public boolean containsAllNonAscii() {
         int expected = 0x80;
         for (int i = 0; i < ranges.length; i += 2) {
@@ -143,7 +139,7 @@ public final class CodePointSet {
         return builder.build();
     }
 
-    /** The complement within the encodable code points. */
+    /// The complement within the encodable code points.
     public CodePointSet negate() {
         final Builder builder = new Builder();
         int next = 0;
@@ -174,7 +170,7 @@ public final class CodePointSet {
         return sb.append(']').toString();
     }
 
-    /** Accumulates ranges, normalising to sorted disjoint form and dropping surrogates. */
+    /// Accumulates ranges, normalising to sorted disjoint form and dropping surrogates.
     public static final class Builder {
 
         private final List<int[]> pending = new ArrayList<>();

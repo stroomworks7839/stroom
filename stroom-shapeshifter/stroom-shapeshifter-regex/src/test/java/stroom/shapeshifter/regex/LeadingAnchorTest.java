@@ -22,11 +22,9 @@ import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pins for the published leading anchor — the parser's conclusion, which a dispatching caller
- * uses to ask the cheaper anchored question. The cases include everything a pattern-text
- * sniff gets wrong, which is the whole reason the fact is published instead.
- */
+/// Pins for the published leading anchor — the parser's conclusion, which a dispatching caller
+/// uses to ask the cheaper anchored question. The cases include everything a pattern-text
+/// sniff gets wrong, which is the whole reason the fact is published instead.
 class LeadingAnchorTest {
 
     private static LeadingAnchor of(final String pattern) {

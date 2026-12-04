@@ -16,33 +16,29 @@
 
 package stroom.shapeshifter.regex.internal;
 
-/**
- * Word characters, the boundary test built on them, and — since the boundary test is its
- * heaviest case — the one shared evaluation of the zero-width assertions
- * ({@link #assertionHolds}) that every engine delegates to.
- * <p>
- * A word boundary is defined over <em>characters</em>, so with Unicode word characters the test
- * has to decode either side of the cursor rather than look at single bytes. UTF-8 makes the
- * backward step cheap — continuation bytes are recognisable on sight, so finding the start of the
- * preceding character is a short walk rather than a rescan.
- */
+/// Word characters, the boundary test built on them, and — since the boundary test is its
+/// heaviest case — the one shared evaluation of the zero-width assertions
+/// ([#assertionHolds]) that every engine delegates to.
+///
+/// A word boundary is defined over *characters*, so with Unicode word characters the test
+/// has to decode either side of the cursor rather than look at single bytes. UTF-8 makes the
+/// backward step cheap — continuation bytes are recognisable on sight, so finding the start of the
+/// preceding character is a short walk rather than a rescan.
 public final class Words {
 
-    /** {@code \w} with the ASCII meaning, used under {@code (?-u)}. */
+    /// `\w` with the ASCII meaning, used under `(?-u)`.
     private static final CodePointSet ASCII = CodePointSet.of(
             'a', 'z',
             'A', 'Z',
             '0', '9',
             '_', '_');
 
-    /**
-     * {@code \w} with the Unicode meaning. Defined to match what
-     * {@code java.util.regex} uses under {@code UNICODE_CHARACTER_CLASS}, which keeps the JDK
-     * usable as a differential oracle for this engine's default behaviour.
-     */
+    /// `\w` with the Unicode meaning. Defined to match what
+    /// `java.util.regex` uses under `UNICODE_CHARACTER_CLASS`, which keeps the JDK
+    /// usable as a differential oracle for this engine's default behaviour.
     private static final class Unicode {
 
-        /** Built by {@link UnicodeClasses}' predicate sweep, which coalesces runs into ranges. */
+        /// Built by [UnicodeClasses]' predicate sweep, which coalesces runs into ranges.
         private static final CodePointSet SET = UnicodeClasses.build(Unicode::isWordCodePoint);
 
         private static boolean isWordCodePoint(final int codePoint) {
@@ -62,10 +58,8 @@ public final class Words {
         }
     }
 
-    /**
-     * Word membership for ASCII bytes, on which the Unicode and ASCII definitions agree —
-     * {@code [a-zA-Z0-9_]} both ways. Indexed by byte value below 0x80.
-     */
+    /// Word membership for ASCII bytes, on which the Unicode and ASCII definitions agree —
+    /// `[a-zA-Z0-9_]` both ways. Indexed by byte value below 0x80.
     private static final boolean[] ASCII_WORD = new boolean[0x80];
 
     static {
@@ -86,11 +80,9 @@ public final class Words {
         return Unicode.SET;
     }
 
-    /**
-     * Whether a word boundary falls at {@code cursor} — that is, whether exactly one of the
-     * characters either side of it is a word character. Positions outside the region count as
-     * non-word, so the region edges are boundaries next to a word character.
-     */
+    /// Whether a word boundary falls at `cursor` — that is, whether exactly one of the
+    /// characters either side of it is a word character. Positions outside the region count as
+    /// non-word, so the region edges are boundaries next to a word character.
     public static boolean atBoundary(final byte[] data,
                                      final int regionFrom,
                                      final int to,
@@ -130,7 +122,7 @@ public final class Words {
         return wordBefore != wordAfter;
     }
 
-    /** The code point ending at {@code cursor}, or -1 at the region start or on malformed bytes. */
+    /// The code point ending at `cursor`, or -1 at the region start or on malformed bytes.
     private static int characterBefore(final byte[] data, final int regionFrom, final int cursor,
                                        final ByteForm form) {
         if (cursor <= regionFrom) {
@@ -153,12 +145,10 @@ public final class Words {
         return form.decode(data, start, cursor);
     }
 
-    /**
-     * Whether {@code kind} holds at {@code pos}. Shared by every engine — an assertion depends
-     * only on the data and the position, so one implementation serves them all — except
-     * {@code \G}, which depends on the search and is evaluated by the engines that support it
-     * before delegating here.
-     */
+    /// Whether `kind` holds at `pos`. Shared by every engine — an assertion depends
+    /// only on the data and the position, so one implementation serves them all — except
+    /// `\G`, which depends on the search and is evaluated by the engines that support it
+    /// before delegating here.
     static boolean assertionHolds(final Hir.Kind kind,
                                   final byte[] data,
                                   final int regionFrom,

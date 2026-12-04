@@ -24,10 +24,8 @@ import javax.xml.transform.TransformerConfigurationException;
 import javax.xml.transform.sax.TransformerHandler;
 import javax.xml.transform.stream.StreamResult;
 
-/**
- * XML fragments as text (design 26 ruling 4): a SAX handler that serialises, indented, with no
- * declaration, the way Stroom's own serialiser writes a document, and what it wrote.
- */
+/// XML fragments as text (design 26 ruling 4): a SAX handler that serialises, indented, with no
+/// declaration, the way Stroom's own serialiser writes a document, and what it wrote.
 final class XmlText {
 
     private final StringWriter writer = new StringWriter();
@@ -47,7 +45,7 @@ final class XmlText {
         return handler;
     }
 
-    /** What has been serialised, without a trailing newline. */
+    /// What has been serialised, without a trailing newline.
     String text() {
         return writer.toString().stripTrailing();
     }

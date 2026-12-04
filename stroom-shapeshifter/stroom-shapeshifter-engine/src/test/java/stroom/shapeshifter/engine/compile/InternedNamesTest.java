@@ -33,24 +33,22 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Names became slots (design 30 phase 5), so the two halves of a variable — whatever writes it
- * and whatever reads it — have to agree on which slot.
- *
- * <p><b>Why that is safe is not obvious, and is worth writing down.</b> Whatever writes a name
- * interns it when the configuration compiles, and the compiler refuses a read of a name nothing
- * writes, so every name a reference can reach is in the table. The one exception is a key-value
- * capture, whose name comes from the data: there the write and the read both go through the same
- * run-time map and agree on the slot they invent. The slot agreement itself is pinned in
- * {@code StoreTest}; what is pinned here is the resolver that could most easily have been
- * forgotten.
- *
- * <p>A <b>condition</b> is that resolver. It still walks the authored expression rather than a
- * compiled reference (E39's open seam), so it is the one place that looks a name up by string
- * while a record runs, and the only one that would not have been noticed if names became slots
- * everywhere else. The golden corpus exercises it — {@code apache_httpd} alone has thirty-one
- * conditions — but by accident.
- */
+/// Names became slots (design 30 phase 5), so the two halves of a variable — whatever writes it
+/// and whatever reads it — have to agree on which slot.
+///
+/// **Why that is safe is not obvious, and is worth writing down.** Whatever writes a name
+/// interns it when the configuration compiles, and the compiler refuses a read of a name nothing
+/// writes, so every name a reference can reach is in the table. The one exception is a key-value
+/// capture, whose name comes from the data: there the write and the read both go through the same
+/// run-time map and agree on the slot they invent. The slot agreement itself is pinned in
+/// `StoreTest`; what is pinned here is the resolver that could most easily have been
+/// forgotten.
+///
+/// A **condition** is that resolver. It still walks the authored expression rather than a
+/// compiled reference (E39's open seam), so it is the one place that looks a name up by string
+/// while a record runs, and the only one that would not have been noticed if names became slots
+/// everywhere else. The golden corpus exercises it — `apache_httpd` alone has thirty-one
+/// conditions — but by accident.
 class InternedNamesTest {
 
     @Test
@@ -78,7 +76,7 @@ class InternedNamesTest {
         assertThat(compiled().names().all().keySet()).noneMatch(name -> name.endsWith("()"));
     }
 
-    /** A configuration binding one name, which a guard is the only thing to read. */
+    /// A configuration binding one name, which a guard is the only thing to read.
     private static String json(final String name) {
         return """
                 {"name": "t", "version": 5,
@@ -103,7 +101,7 @@ class InternedNamesTest {
                 """.formatted(name);
     }
 
-    /** The same minimal configuration the cases above run, compiled. */
+    /// The same minimal configuration the cases above run, compiled.
     private static stroom.shapeshifter.engine.graph.CompiledProject compiled() {
         return Shapeshifter.compile(ProjectReader.read(json("kept")));
     }

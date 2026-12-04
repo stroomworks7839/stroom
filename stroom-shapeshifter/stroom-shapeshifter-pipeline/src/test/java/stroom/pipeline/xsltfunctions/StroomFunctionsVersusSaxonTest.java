@@ -47,12 +47,10 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 26 §6's second pin: the variant against the Saxon class itself, on the same inputs.
- * In this package because the Saxon classes and their {@code call} are package-private, as
- * stroom-pipeline's own {@code AbstractXsltFunctionTest} is. The date functions run with the
- * same stream creation time on both sides, since both complete a missing year from it.
- */
+/// Design 26 §6's second pin: the variant against the Saxon class itself, on the same inputs.
+/// In this package because the Saxon classes and their `call` are package-private, as
+/// stroom-pipeline's own `AbstractXsltFunctionTest` is. The date functions run with the
+/// same stream creation time on both sides, since both complete a missing year from it.
 class StroomFunctionsVersusSaxonTest {
 
     private static final Instant META_CREATE_TIME = Instant.parse("2010-03-04T12:45:22.643Z");

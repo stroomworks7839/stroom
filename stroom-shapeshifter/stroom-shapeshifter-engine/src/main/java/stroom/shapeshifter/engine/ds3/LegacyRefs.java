@@ -24,32 +24,27 @@ import stroom.shapeshifter.config.RefExpression.RefPart;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * DS3's {@code $}-syntax for referring to captured values.
- *
- * <p>Only import uses this. Modern configurations build expressions structurally — an editor
- * knows which group it means and says so — so nothing else in the engine parses reference text,
- * and nothing new should.
- *
- * <p>The syntax, such as it is:
- * <ul>
- *   <li>{@code $1} — capture group 1 of the current match; {@code $} alone is group 0</li>
- *   <li>{@code $heading$1} — group 1 of the variable {@code heading}</li>
- *   <li>{@code $1[+1]} — with a match index, absolute or relative</li>
- *   <li>{@code @name.2[+1]} — the same thing said the other way round</li>
- *   <li>{@code 'text'} — a literal, with {@code ''} for a quote</li>
- *   <li>{@code $1+'/'+$2} — parts, concatenated</li>
- * </ul>
- *
- * <p>Anything not starting with {@code $}, {@code '} or {@code @} is a plain literal, which is
- * why {@code <data name="user">} needs no quoting.
- */
+/// DS3's `$`-syntax for referring to captured values.
+///
+/// Only import uses this. Modern configurations build expressions structurally — an editor
+/// knows which group it means and says so — so nothing else in the engine parses reference text,
+/// and nothing new should.
+///
+/// The syntax, such as it is:
+/// - `$1` — capture group 1 of the current match; `$` alone is group 0
+/// - `$heading$1` — group 1 of the variable `heading`
+/// - `$1[+1]` — with a match index, absolute or relative
+/// - `@name.2[+1]` — the same thing said the other way round
+/// - `'text'` — a literal, with `''` for a quote
+/// - `$1+'/'+$2` — parts, concatenated
+/// Anything not starting with `$`, `'` or `@` is a plain literal, which is
+/// why `<data name="user">` needs no quoting.
 public final class LegacyRefs {
 
     private LegacyRefs() {
     }
 
-    /** Parse a DS3 reference. */
+    /// Parse a DS3 reference.
     public static RefExpression parse(final String reference) {
         if (reference == null || reference.isEmpty()) {
             return new RefExpression(List.of());
@@ -98,7 +93,7 @@ public final class LegacyRefs {
         };
     }
 
-    /** {@code $group}, {@code $var$group}, either with an optional {@code [index]}. */
+    /// `$group`, `$var$group`, either with an optional `[index]`.
     private static RefPart dollar(final String reference, final String section) {
         boolean inArray = false;
         int pos = 1;
@@ -143,7 +138,7 @@ public final class LegacyRefs {
         return new RefPart.Capture(varId, group, matchIndex);
     }
 
-    /** {@code @name}, {@code @name.group}, {@code @name.group[index]}. */
+    /// `@name`, `@name.group`, `@name.group[index]`.
     private static RefPart at(final String reference, final String section) {
         int dot = -1;
         int bracket = -1;
@@ -178,7 +173,7 @@ public final class LegacyRefs {
         return new RefPart.Capture(name, group, matchIndex);
     }
 
-    /** {@code [3]} is the third; {@code [+1]} and {@code [-1]} are relative to this match. */
+    /// `[3]` is the third; `[+1]` and `[-1]` are relative to this match.
     private static MatchIndex matchIndex(final String reference, final String text) {
         if (text.isEmpty()) {
             throw new ConfigException("Reference has an empty match index: " + reference);
@@ -196,7 +191,7 @@ public final class LegacyRefs {
         }
     }
 
-    /** Take the quotes off a literal, turning a doubled quote back into one. */
+    /// Take the quotes off a literal, turning a doubled quote back into one.
     private static String stripQuotes(final String text) {
         if (text.isEmpty() || text.charAt(0) != '\'') {
             return text;

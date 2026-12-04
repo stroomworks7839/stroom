@@ -86,14 +86,12 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/**
- * Real pipelines in the Shapeshifter pipeline module, without a Stroom: the elements are built
- * by hand, the documents and schemas live in lists, and the pipeline is what
- * {@link PipelineFactory} makes of the same JSON Stroom's own full-pipeline tests use — record
- * counting, splitting, schema validation, record output and the writers and appender included.
- * In this package because the element registry's constructor is, as
- * {@code MockPipelineElementRegistryFactory} in stroom-app is.
- */
+/// Real pipelines in the Shapeshifter pipeline module, without a Stroom: the elements are built
+/// by hand, the documents and schemas live in lists, and the pipeline is what
+/// [PipelineFactory] makes of the same JSON Stroom's own full-pipeline tests use — record
+/// counting, splitting, schema validation, record output and the writers and appender included.
+/// In this package because the element registry's constructor is, as
+/// `MockPipelineElementRegistryFactory` in stroom-app is.
 public final class ModulePipelines implements ElementRegistryFactory, ElementFactory {
 
     private final ElementRegistry registry = new ElementRegistry(List.of(
@@ -113,7 +111,7 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
     private final Map<String, ShapeshifterDoc> docs = new HashMap<>();
     private final List<XmlSchemaDoc> schemas = new ArrayList<>();
     private final RecordCount recordCount = new RecordCount();
-    /** The holders a document's functions read, one of each for the harness, and mocked stores. */
+    /// The holders a document's functions read, one of each for the harness, and mocked stores.
     private final MetaHolder metaHolder = new MetaHolder();
     private final MetaDataHolder metaDataHolder = new MetaDataHolder();
     private final FeedHolder feedHolder = new FeedHolder();
@@ -154,10 +152,8 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         }
     };
 
-    /**
-     * @param errors  where every element reports
-     * @param tempDir what {@code ${stroom.temp}} means in a pipeline's properties
-     */
+    /// @param errors  where every element reports
+    /// @param tempDir what `${stroom.temp}` means in a pipeline's properties
     public ModulePipelines(final ErrorReceiverProxy errors, final Path tempDir) {
         this.errors = errors;
         this.paths = new SimplePathCreator(() -> tempDir, () -> tempDir);
@@ -174,14 +170,14 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         this.schemaCache = new XmlSchemaCache(schemaStore, security);
     }
 
-    /** An XML schema the schema filter can validate against, as the content pack declares it. */
+    /// An XML schema the schema filter can validate against, as the content pack declares it.
     public void xmlSchema(final String name, final String namespaceUri, final String systemId,
                           final String schemaGroup, final String xsd) {
         schemas.add(XmlSchemaDoc.builder().uuid(UUID.randomUUID().toString()).name(name)
                 .namespaceURI(namespaceUri).systemId(systemId).schemaGroup(schemaGroup).data(xsd).build());
     }
 
-    /** The stream every document is processed as, for the functions that read it. */
+    /// The stream every document is processed as, for the functions that read it.
     public MetaHolder metaHolder() {
         return metaHolder;
     }
@@ -194,12 +190,12 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         return feedHolder;
     }
 
-    /** What the record count filters counted. */
+    /// What the record count filters counted.
     public RecordCount recordCount() {
         return recordCount;
     }
 
-    /** A Shapeshifter document the parser and filter elements can be pointed at. */
+    /// A Shapeshifter document the parser and filter elements can be pointed at.
     public DocRef shapeshifterDoc(final String name, final String json) {
         final String uuid = UUID.randomUUID().toString();
         final ShapeshifterDoc doc = ShapeshifterDoc.builder().uuid(uuid).name(name)
@@ -208,7 +204,7 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         return new DocRef(ShapeshifterDoc.TYPE, uuid, name);
     }
 
-    /** The pipeline the data describes, validated and merged as the pipeline cache would. */
+    /// The pipeline the data describes, validated and merged as the pipeline cache would.
     public Pipeline create(final PipelineData pipelineData) {
         new PipelineDataValidator(this).validate(pipelineData, PipelineDataMerger.createElementMap());
         final DocRef pipelineRef = new DocRef(PipelineDoc.TYPE, UUID.randomUUID().toString(), "test");

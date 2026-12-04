@@ -19,34 +19,32 @@ package stroom.shapeshifter.engine.ds3;
 import java.util.List;
 import java.util.Set;
 
-/**
- * A parsed Data Splitter v3 configuration.
- *
- * <p>DS3 is a small language — seven elements and nothing else — and this is its tree, kept
- * separate from {@link stroom.shapeshifter.config.Project} because the two say different
- * things. DS3 describes a <i>nesting</i>: an expression contains groups, groups contain
- * expressions and data. The template model describes a <i>dispatch</i>. Converting between them
- * is {@link Ds3Migration}'s job, and it is easier to read with the two shapes named separately.
- *
- * <p>Three of the seven are expressions — they consume input. The rest describe output or
- * capture.
- */
+/// A parsed Data Splitter v3 configuration.
+///
+/// DS3 is a small language — seven elements and nothing else — and this is its tree, kept
+/// separate from [stroom.shapeshifter.config.Project] because the two say different
+/// things. DS3 describes a *nesting*: an expression contains groups, groups contain
+/// expressions and data. The template model describes a *dispatch*. Converting between them
+/// is [Ds3Migration]'s job, and it is easier to read with the two shapes named separately.
+///
+/// Three of the seven are expressions — they consume input. The rest describe output or
+/// capture.
 public sealed interface Ds3Config {
 
-    /** The children of a node that can have them. */
+    /// The children of a node that can have them.
     List<Ds3Config> children();
 
-    /** True for the three elements that consume input. */
+    /// True for the three elements that consume input.
     default boolean isExpression() {
         return this instanceof Split || this instanceof Regex || this instanceof All;
     }
 
-    /** {@code <dataSplitter>} — the document. */
+    /// `<dataSplitter>` — the document.
     record Root(int bufferSize, boolean ignoreErrors, List<Ds3Config> children) implements Ds3Config {
 
     }
 
-    /** {@code <split>} — break the input on a separator. */
+    /// `<split>` — break the input on a separator.
     record Split(String id,
                  String delimiter,
                  String escape,
@@ -59,13 +57,11 @@ public sealed interface Ds3Config {
 
     }
 
-    /**
-     * {@code <regex>} — match the input against a pattern.
-     *
-     * <p>{@code advance} is where the cursor lands after a match: 0 for the end of the whole
-     * match, or {@code N} for the end of group {@code N} — how a pattern looks further than
-     * it eats.
-     */
+    /// `<regex>` — match the input against a pattern.
+    ///
+    /// `advance` is where the cursor lands after a match: 0 for the end of the whole
+    /// match, or `N` for the end of group `N` — how a pattern looks further than
+    /// it eats.
     record Regex(String id,
                  String pattern,
                  boolean dotAll,
@@ -78,12 +74,12 @@ public sealed interface Ds3Config {
 
     }
 
-    /** {@code <all>} — take everything given. */
+    /// `<all>` — take everything given.
     record All(String id, List<Ds3Config> children) implements Ds3Config {
 
     }
 
-    /** {@code <group>} — a record, or part of one. */
+    /// `<group>` — a record, or part of one.
     record Group(String id,
                  String value,
                  boolean ignoreErrors,
@@ -91,7 +87,7 @@ public sealed interface Ds3Config {
 
     }
 
-    /** {@code <data>} — a named value in the output. */
+    /// `<data>` — a named value in the output.
     record Data(String id,
                 String name,
                 String value,
@@ -99,7 +95,7 @@ public sealed interface Ds3Config {
 
     }
 
-    /** {@code <var>} — capture a value for use elsewhere. */
+    /// `<var>` — capture a value for use elsewhere.
     record Var(String id, String value) implements Ds3Config {
 
         @Override

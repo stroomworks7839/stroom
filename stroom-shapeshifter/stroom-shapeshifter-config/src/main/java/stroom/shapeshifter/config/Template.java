@@ -19,36 +19,34 @@ package stroom.shapeshifter.config;
 import java.util.List;
 import java.util.Set;
 
-/**
- * One processing template: how to match, what to capture, and what to write.
- *
- * <p>Dispatch happens in three stages, cheapest first. The <b>mode</b> decides whether the
- * template is a candidate at all for a given {@code apply-templates}. The <b>guard</b> is a
- * condition over things already known — scope variables, parameters, depth — evaluated before
- * any matching is attempted; it cannot see captures, because they do not exist yet. Only then is
- * the <b>match</b> tried against the content, and a match always consumes bytes.
- *
- * <p>Conditional logic over what was captured belongs in the body, as {@code If} or
- * {@code Choose}, not in the guard.
- *
- * @param id           a stable identifier, referenced by capture bindings and instrumentation
- * @param name         a human-readable name, used in messages
- * @param mode         the dispatch partition, or null to be a candidate in every dispatch
- * @param consume      this template's matches exist to advance the cursor, not to count
- *                     (D36): an eater. Its wins move no match number, bind no captures —
- *                     declaring any is a compile-time error — and restart no list
- * @param guard        a pre-filter over scope, or null
- * @param param        parameters this template expects from its callers
- * @param match        how this template matches content
- * @param matchLimits  how many times it may match, and which matches produce output
- * @param captures     bindings from match groups to named scope variables
- * @param body         the output instructions, executed once per match
- * @param encoding     an encoding override for this template, or null to inherit
- * @param ignoreErrors suppress the report a match draws when it starts past the cursor and
- *                     consumes the skipped prefix. That is all it gates: unmatched-content
- *                     reporting belongs to the container that dispatched the level, through
- *                     {@link OutputNode.ApplyDirective#ignoreErrors()}
- */
+/// One processing template: how to match, what to capture, and what to write.
+///
+/// Dispatch happens in three stages, cheapest first. The **mode** decides whether the
+/// template is a candidate at all for a given `apply-templates`. The **guard** is a
+/// condition over things already known — scope variables, parameters, depth — evaluated before
+/// any matching is attempted; it cannot see captures, because they do not exist yet. Only then is
+/// the **match** tried against the content, and a match always consumes bytes.
+///
+/// Conditional logic over what was captured belongs in the body, as `If` or
+/// `Choose`, not in the guard.
+///
+/// @param id           a stable identifier, referenced by capture bindings and instrumentation
+/// @param name         a human-readable name, used in messages
+/// @param mode         the dispatch partition, or null to be a candidate in every dispatch
+/// @param consume      this template's matches exist to advance the cursor, not to count
+///                     (D36): an eater. Its wins move no match number, bind no captures —
+///                     declaring any is a compile-time error — and restart no list
+/// @param guard        a pre-filter over scope, or null
+/// @param param        parameters this template expects from its callers
+/// @param match        how this template matches content
+/// @param matchLimits  how many times it may match, and which matches produce output
+/// @param captures     bindings from match groups to named scope variables
+/// @param body         the output instructions, executed once per match
+/// @param encoding     an encoding override for this template, or null to inherit
+/// @param ignoreErrors suppress the report a match draws when it starts past the cursor and
+///                     consumes the skipped prefix. That is all it gates: unmatched-content
+///                     reporting belongs to the container that dispatched the level, through
+///                     [OutputNode.ApplyDirective#ignoreErrors()]
 public record Template(String id,
                        String name,
                        String mode,
@@ -63,13 +61,11 @@ public record Template(String id,
                        String encoding,
                        boolean ignoreErrors) {
 
-    /**
-     * The one name a mode may not have: it is what the templates with no mode are called, the
-     * level the document's own dispatch runs (design 47 §7.3, ruled 2026-11-19). The editor
-     * shows it wherever a mode's name would go, so a mode really called this could not be told
-     * apart from having none. {@code root} was the editor's word before, and is an ordinary name
-     * now, which configurations already use.
-     */
+    /// The one name a mode may not have: it is what the templates with no mode are called, the
+    /// level the document's own dispatch runs (design 47 §7.3, ruled 2026-11-19). The editor
+    /// shows it wherever a mode's name would go, so a mode really called this could not be told
+    /// apart from having none. `root` was the editor's word before, and is an ordinary name
+    /// now, which configurations already use.
     public static final String DEFAULT_MODE = "default";
 
     public Template {
@@ -80,26 +76,22 @@ public record Template(String id,
         matchLimits = matchLimits == null ? MatchLimits.unlimited() : matchLimits;
     }
 
-    /**
-     * A parameter a template expects.
-     *
-     * @param name         the parameter name
-     * @param defaultValue the value used when a caller passes none, or null to require one
-     */
+    /// A parameter a template expects.
+    ///
+    /// @param name         the parameter name
+    /// @param defaultValue the value used when a caller passes none, or null to require one
     public record ParamDecl(String name, String defaultValue) {
 
     }
 
-    /**
-     * How many times a template may match, and which of those matches produce output.
-     *
-     * @param minMatch  the fewest matches that count as success; 0 means no minimum
-     * @param maxMatch  the most matches to attempt; -1 means unlimited
-     * @param onlyMatch if set, only these 1-based match indices produce output
-     */
+    /// How many times a template may match, and which of those matches produce output.
+    ///
+    /// @param minMatch  the fewest matches that count as success; 0 means no minimum
+    /// @param maxMatch  the most matches to attempt; -1 means unlimited
+    /// @param onlyMatch if set, only these 1-based match indices produce output
     public record MatchLimits(int minMatch, int maxMatch, Set<Integer> onlyMatch) {
 
-        /** The value of {@link #maxMatch()} that means "keep going". */
+        /// The value of [#maxMatch()] that means "keep going".
         public static final int UNLIMITED = -1;
 
         public MatchLimits {
@@ -119,25 +111,23 @@ public record Template(String id,
             }
         }
 
-        /** No minimum, no maximum, every match producing output. */
+        /// No minimum, no maximum, every match producing output.
         public static MatchLimits unlimited() {
             return new MatchLimits(0, UNLIMITED, null);
         }
     }
 
-    /**
-     * Flags on a regex match.
-     *
-     * <p>Only two, because the rest of the dialect's flags are spelled inline. Multiline in
-     * particular is {@code (?m)} in the pattern, as
-     * {@link stroom.shapeshifter.regex.BytePattern}'s dialect spells it.
-     *
-     * @param caseInsensitive fold case when matching
-     * @param dotAll          let {@code .} match a newline
-     */
+    /// Flags on a regex match.
+    ///
+    /// Only two, because the rest of the dialect's flags are spelled inline. Multiline in
+    /// particular is `(?m)` in the pattern, as
+    /// [stroom.shapeshifter.regex.BytePattern]'s dialect spells it.
+    ///
+    /// @param caseInsensitive fold case when matching
+    /// @param dotAll          let `.` match a newline
     public record RegexFlags(boolean caseInsensitive, boolean dotAll) {
 
-        /** Neither flag set. */
+        /// Neither flag set.
         public static RegexFlags none() {
             return new RegexFlags(false, false);
         }

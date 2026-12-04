@@ -18,36 +18,32 @@ package stroom.shapeshifter.config;
 
 import java.util.Locale;
 
-/**
- * What a labelled run of bytes means as a value (design 38 §3): the interpretation the old
- * {@code ReadNumeric}, {@code ReadVarint} and {@code Tell} steps carried inside the matcher,
- * now a cast on the capture — where {@code as} already lives — so the regex library never
- * learns that a byte run is a number. Applied when the match binds its groups; a body reads
- * the labelled group as the integer, double or boolean it names.
- *
- * <p>{@code POSITION} is the odd one: not a reading of the group's bytes but of where the
- * group starts, as an offset into the match — the old {@code Tell}, as a cast on an empty
- * labelled node.
- */
+/// What a labelled run of bytes means as a value (design 38 §3): the interpretation the old
+/// `ReadNumeric`, `ReadVarint` and `Tell` steps carried inside the matcher,
+/// now a cast on the capture — where `as` already lives — so the regex library never
+/// learns that a byte run is a number. Applied when the match binds its groups; a body reads
+/// the labelled group as the integer, double or boolean it names.
+///
+/// `POSITION` is the odd one: not a reading of the group's bytes but of where the
+/// group starts, as an offset into the match — the old `Tell`, as a cast on an empty
+/// labelled node.
 public enum BinaryCast {
     UINT8, INT8,
     UINT16LE, UINT16BE, INT16LE, INT16BE,
     UINT32LE, UINT32BE, INT32LE, INT32BE,
     INT64LE, INT64BE,
     FLOAT32LE, FLOAT32BE, FLOAT64LE, FLOAT64BE,
-    /** An unsigned LEB128 varint, as protobuf spells it. */
+    /// An unsigned LEB128 varint, as protobuf spells it.
     VARINT,
-    /** A zigzag-encoded varint, as Avro and protobuf's {@code sint} spell a signed integer. */
+    /// A zigzag-encoded varint, as Avro and protobuf's `sint` spell a signed integer.
     ZIGZAG,
-    /** One byte, zero false and anything else true. */
+    /// One byte, zero false and anything else true.
     BOOL8,
-    /** The group's offset from the start of the match. */
+    /// The group's offset from the start of the match.
     POSITION;
 
-    /**
-     * The bytes a read of this cast consumes: the fixed widths their own, {@link #POSITION}
-     * none, and −1 for a varint, whose width is the bytes up to the one without its high bit.
-     */
+    /// The bytes a read of this cast consumes: the fixed widths their own, [#POSITION]
+    /// none, and −1 for a varint, whose width is the bytes up to the one without its high bit.
     public int width() {
         return switch (this) {
             case UINT8, INT8, BOOL8 -> 1;
@@ -59,7 +55,7 @@ public enum BinaryCast {
         };
     }
 
-    /** The spelling in a configuration: lower case, as written above. */
+    /// The spelling in a configuration: lower case, as written above.
     public String label() {
         return name().toLowerCase(Locale.ROOT);
     }

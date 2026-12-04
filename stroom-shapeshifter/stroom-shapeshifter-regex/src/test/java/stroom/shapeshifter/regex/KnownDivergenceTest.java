@@ -23,48 +23,45 @@ import java.util.regex.Matcher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Places where this engine does not match {@code java.util.regex}, pinned so the behaviour is a
- * decision rather than an accident — and, where a divergence has since been fixed, so the
- * agreement stays pinned too.
- * <p>
- * They are recorded here rather than quietly excluded from the differential suite, because a
- * suite that hides its disagreements is not evidence of anything.
- *
- * <h2>Two of these turned out to be defects, and have been fixed</h2>
- * The second was what a lookbehind's body can see, found by the 2026-08-21 audit and fixed
- * under the same reasoning: where a second reference has no opinion — Rust has no lookaround
- * at all — the construct is the JDK's, and so is its meaning.
- * <p>
- * The empty-repetition case was originally filed here as a difference of opinion, on the grounds
- * that {@code java.util.regex} looked idiosyncratic. Running the Rust {@code regex} corpus
- * settled it: <b>Rust agreed with the JDK against this engine</b>, and two independent references
- * agreeing is not a difference of opinion. It was also broader than first recorded — it changed
- * <em>whether a match was found at all</em>, not merely what a group held.
- * <p>
- * It is now fixed, by an empty-iteration guard resolved at compile time
- * ({@code Nfa.MARK}/{@code Nfa.PROGRESS}), and the test that pinned the divergence has become the
- * test that pins the agreement.
- */
+/// Places where this engine does not match `java.util.regex`, pinned so the behaviour is a
+/// decision rather than an accident — and, where a divergence has since been fixed, so the
+/// agreement stays pinned too.
+///
+/// They are recorded here rather than quietly excluded from the differential suite, because a
+/// suite that hides its disagreements is not evidence of anything.
+///
+/// ## Two of these turned out to be defects, and have been fixed
+///
+/// The second was what a lookbehind's body can see, found by the 2026-08-21 audit and fixed
+/// under the same reasoning: where a second reference has no opinion — Rust has no lookaround
+/// at all — the construct is the JDK's, and so is its meaning.
+///
+/// The empty-repetition case was originally filed here as a difference of opinion, on the grounds
+/// that `java.util.regex` looked idiosyncratic. Running the Rust `regex` corpus
+/// settled it: **Rust agreed with the JDK against this engine**, and two independent references
+/// agreeing is not a difference of opinion. It was also broader than first recorded — it changed
+/// *whether a match was found at all*, not merely what a group held.
+///
+/// It is now fixed, by an empty-iteration guard resolved at compile time
+/// (`Nfa.MARK`/`Nfa.PROGRESS`), and the test that pinned the divergence has become the
+/// test that pins the agreement.
 class KnownDivergenceTest {
 
     private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    /**
-     * <b>Was a defect, now fixed — a repetition whose body can match empty.</b>
-     * <p>
-     * An iteration that consumes nothing ends the loop, in this engine as in both references. The
-     * guard is resolved entirely at compile time: exactly one byte is consumed between one
-     * epsilon closure and the next, so an iteration consumed nothing precisely when its
-     * {@code MARK} lies on the same closure path, and the loop-back edge is then compiled to the
-     * loop exit instead.
-     * <p>
-     * Routing to the <em>exit</em> rather than killing the path is the part that matters:
-     * {@code (?:|a)*} against {@code "aaa"} must match nothing, and it does so because the path
-     * that matched nothing is the preferred one.
-     */
+    /// **Was a defect, now fixed — a repetition whose body can match empty.**
+    ///
+    /// An iteration that consumes nothing ends the loop, in this engine as in both references. The
+    /// guard is resolved entirely at compile time: exactly one byte is consumed between one
+    /// epsilon closure and the next, so an iteration consumed nothing precisely when its
+    /// `MARK` lies on the same closure path, and the loop-back edge is then compiled to the
+    /// loop exit instead.
+    ///
+    /// Routing to the *exit* rather than killing the path is the part that matters:
+    /// `(?:|a)*` against `"aaa"` must match nothing, and it does so because the path
+    /// that matched nothing is the preferred one.
     @Test
     void repetitionsWithAnEmptyBodyNowAgree() {
         assertAgrees("(a*)+", "aa");
@@ -87,12 +84,10 @@ class KnownDivergenceTest {
         assertThat(BytePattern.compile("(a+)+").warnings()).isEmpty();
     }
 
-    /**
-     * An assertion on one branch used to hide a later branch that had none: the closure kept only
-     * the first arrival at each instruction, so when the assertion failed at run time the thread
-     * was never added at all and the match was lost entirely. Only an unasserted path may close a
-     * target off now.
-     */
+    /// An assertion on one branch used to hide a later branch that had none: the closure kept only
+    /// the first arrival at each instruction, so when the assertion failed at run time the thread
+    /// was never added at all and the match was lost entirely. Only an unasserted path may close a
+    /// target off now.
     @Test
     void anAssertedBranchNoLongerHidesAnUnassertedOne() {
         assertAgrees("(?:\\b|)a", "ba");
@@ -102,34 +97,30 @@ class KnownDivergenceTest {
         assertAgrees("(?:^|)a", "ba");
     }
 
-    /**
-     * <b>Divergence — a capture nested inside two repetitions.</b>
-     * <p>
-     * This engine reports the last iteration that matched, which is the rule everywhere else.
-     * {@code java.util.regex} reports an earlier one, apparently as a consequence of how it
-     * restores group boundaries while backtracking. Seven other nested-capture shapes were
-     * checked and agree exactly, so this is narrow rather than systematic.
-     */
+    /// **Divergence — a capture nested inside two repetitions.**
+    ///
+    /// This engine reports the last iteration that matched, which is the rule everywhere else.
+    /// `java.util.regex` reports an earlier one, apparently as a consequence of how it
+    /// restores group boundaries while backtracking. Seven other nested-capture shapes were
+    /// checked and agree exactly, so this is narrow rather than systematic.
     @Test
     void capturesUnderDoublyNestedRepetitionDiffer() {
         // Iteration 2 of the outer group matched "cd", so its inner capture last held "d".
         assertDiffers("((\\S){0,3}x){2}", "abxcdx", 2, "d", "b");
     }
 
-    /**
-     * <b>Was a defect, now fixed — what a lookbehind's body can see.</b>
-     * <p>
-     * A lookbehind pins where its body must <em>end</em>. Both fancy tiers used to pin the
-     * body's <em>window</em> as well, handing it the cursor as its end of input, and that got
-     * the meaning wrong in both directions at once: a nested lookahead could never see the text
-     * it was looking for, and {@code $} read the cursor as the end of the input and held there.
-     * <p>
-     * The dialect argument does not reach this construct. Lookaround is a fancy-tier extension
-     * precisely because RE2 and Rust exclude it — the harvested Rust corpus contains no
-     * lookaround at all — and Oniguruma's lookbehind cases never nest lookaround inside one. On
-     * this question {@code java.util.regex} is the only reference with an opinion, which is why
-     * design/01 §2.3 binds lookbehind to "the JDK's rule for the JDK's reason".
-     */
+    /// **Was a defect, now fixed — what a lookbehind's body can see.**
+    ///
+    /// A lookbehind pins where its body must *end*. Both fancy tiers used to pin the
+    /// body's *window* as well, handing it the cursor as its end of input, and that got
+    /// the meaning wrong in both directions at once: a nested lookahead could never see the text
+    /// it was looking for, and `$` read the cursor as the end of the input and held there.
+    ///
+    /// The dialect argument does not reach this construct. Lookaround is a fancy-tier extension
+    /// precisely because RE2 and Rust exclude it — the harvested Rust corpus contains no
+    /// lookaround at all — and Oniguruma's lookbehind cases never nest lookaround inside one. On
+    /// this question `java.util.regex` is the only reference with an opinion, which is why
+    /// design/01 §2.3 binds lookbehind to "the JDK's rule for the JDK's reason".
     @Test
     void lookbehindBodySeesPastTheCursorAndAgrees() {
         // A nested lookahead reads forward past the cursor, as it would anywhere else.
@@ -152,7 +143,7 @@ class KnownDivergenceTest {
         assertAgrees("(?<=a\\b)-c", "a-c");
     }
 
-    /** Everything adjacent to the remaining shape agrees, which is what makes it narrow. */
+    /// Everything adjacent to the remaining shape agrees, which is what makes it narrow.
     @Test
     void neighbouringShapesAgree() {
         assertAgrees("((a)(b))+", "abab");

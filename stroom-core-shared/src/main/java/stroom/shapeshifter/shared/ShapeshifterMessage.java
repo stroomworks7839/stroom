@@ -21,10 +21,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/**
- * Something the engine had to say: its severity, as the engine spells it, the text, and - from
- * a run - the frame it was said in (design 18 §5.8), or {@link #NO_FRAME} from a validation.
- */
+/// Something the engine had to say: its severity, as the engine spells it, the text, and - from
+/// a run - the frame it was said in (design 18 §5.8), or [#NO_FRAME] from a validation.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterMessage {
 

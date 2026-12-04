@@ -20,13 +20,13 @@ import stroom.meta.shared.Meta;
 import stroom.pipeline.state.MetaHolder;
 import stroom.shapeshifter.engine.function.FunctionContext;
 
-/** The pipeline's holders as a function reaches them, absent where a build has none. */
+/// The pipeline's holders as a function reaches them, absent where a build has none.
 final class Holders {
 
     private Holders() {
     }
 
-    /** The stream being processed, or null outside a pipeline or before one is set. */
+    /// The stream being processed, or null outside a pipeline or before one is set.
     static Meta meta(final FunctionContext context) {
         final MetaHolder holder = context.service(MetaHolder.class);
         return holder == null ? null : holder.getMeta();

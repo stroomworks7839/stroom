@@ -47,24 +47,22 @@ import javax.xml.parsers.SAXParserFactory;
 import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamReader;
 
-/**
- * XML parsed to SAX events with nothing transformed (design 40): the same document through
- * three parsers, each from bytes and from a {@link String}, into a handler that counts
- * elements, attributes and characters so nothing is optimised away.
- *
- * <p>Two of the parsers are incumbents that read XML in general — the JDK's SAX parser and
- * Woodstox's StAX — and the third is the engine running a configuration that tokenises
- * <em>this corpus's shape</em>: elements, attributes and text, entities decoded; no CDATA,
- * comments, processing instructions or DTD. It is a comparison for this document shape, not
- * a claim that the engine is an XML parser. Its native rows read the corpus with the engine's
- * XML reader (design 42 step 3e), which is one, Woodstox's: the same events, written by a body
- * over the reader's fields. {@link XmlParseParityTest} holds all eight rows to identical events.
- *
- * <p>The engine is byte-native, so its string row is a UTF-8 encode and then the byte parse,
- * and the encode is inside the measured region: that is what handing it a string costs. The
- * incumbents read a {@code Reader} directly, and their string rows show what they save by not
- * decoding. Whole-file, single-shot, as the baseline is; MiB/s is bytes ÷ ms ÷ 1048.576.
- */
+/// XML parsed to SAX events with nothing transformed (design 40): the same document through
+/// three parsers, each from bytes and from a [String], into a handler that counts
+/// elements, attributes and characters so nothing is optimised away.
+///
+/// Two of the parsers are incumbents that read XML in general — the JDK's SAX parser and
+/// Woodstox's StAX — and the third is the engine running a configuration that tokenises
+/// *this corpus's shape*: elements, attributes and text, entities decoded; no CDATA,
+/// comments, processing instructions or DTD. It is a comparison for this document shape, not
+/// a claim that the engine is an XML parser. Its native rows read the corpus with the engine's
+/// XML reader (design 42 step 3e), which is one, Woodstox's: the same events, written by a body
+/// over the reader's fields. [XmlParseParityTest] holds all eight rows to identical events.
+///
+/// The engine is byte-native, so its string row is a UTF-8 encode and then the byte parse,
+/// and the encode is inside the measured region: that is what handing it a string costs. The
+/// incumbents read a `Reader` directly, and their string rows show what they save by not
+/// decoding. Whole-file, single-shot, as the baseline is; MiB/s is bytes ÷ ms ÷ 1048.576.
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3)
@@ -129,7 +127,7 @@ public class XmlParseBenchmark {
         return handler.total();
     }
 
-    /** The encode is measured: it is what a string costs a byte-native engine. */
+    /// The encode is measured: it is what a string costs a byte-native engine.
     @Benchmark
     public long shapeshifterString() {
         final Counting handler = new Counting();
@@ -186,7 +184,7 @@ public class XmlParseBenchmark {
         return elements * 1_000_000_000L + attributes * 1_000L + characters;
     }
 
-    /** Counts what arrives, so the parse cannot be optimised away and the rows can be checked for the same totals. */
+    /// Counts what arrives, so the parse cannot be optimised away and the rows can be checked for the same totals.
     private static final class Counting extends DefaultHandler {
 
         private long elements;

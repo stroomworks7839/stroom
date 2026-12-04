@@ -21,7 +21,7 @@ import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code meta-stream}: the running part's attribute map. */
+/// `meta-stream`: the running part's attribute map.
 public final class MetaStreamNoArgsFunction extends MetaStreamFunction {
 
     public MetaStreamNoArgsFunction() {

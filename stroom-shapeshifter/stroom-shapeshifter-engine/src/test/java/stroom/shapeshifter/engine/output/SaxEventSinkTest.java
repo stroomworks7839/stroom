@@ -30,7 +30,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Design 21 phase 2b: the same structure, spent as events. */
+/// Design 21 phase 2b: the same structure, spent as events.
 class SaxEventSinkTest {
 
     private final List<String> events = new ArrayList<>();
@@ -75,12 +75,10 @@ class SaxEventSinkTest {
                 "startDocument", "startElement {}a a [{}v=é]", "characters \"x < y\"", "endElement {}a", "endDocument");
     }
 
-    /**
-     * E38 (ruled 2026-09-04): whitespace an author writes inside an element is delivered as
-     * written, whether or not the element has other text — the byte sink is a serialiser and
-     * applies Saxon's indenting rule; this sink is not, and whatever serialises the events at
-     * the end of the pipeline applies its own, as it does to a stylesheet's text nodes.
-     */
+    /// E38 (ruled 2026-09-04): whitespace an author writes inside an element is delivered as
+    /// written, whether or not the element has other text — the byte sink is a serialiser and
+    /// applies Saxon's indenting rule; this sink is not, and whatever serialises the events at
+    /// the end of the pipeline applies its own, as it does to a stylesheet's text nodes.
     @Test
     void whitespaceInsideAnElementIsDeliveredAsWrittenAndTheSerialiserDecides() {
         sink.startElement("d");
@@ -144,7 +142,7 @@ class SaxEventSinkTest {
                 .hasMessageContaining("'late'");
     }
 
-    /** One line per event, in the terms the pipeline module's recorder uses. */
+    /// One line per event, in the terms the pipeline module's recorder uses.
     private record Recorder(List<String> into) implements ContentHandler {
 
         @Override

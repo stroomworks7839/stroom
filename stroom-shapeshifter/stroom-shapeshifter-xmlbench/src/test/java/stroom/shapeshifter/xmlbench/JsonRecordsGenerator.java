@@ -18,13 +18,11 @@ package stroom.shapeshifter.xmlbench;
 
 import java.nio.charset.StandardCharsets;
 
-/**
- * The records corpus as JSON lines — one object per line, the same fields, values and count
- * as {@link RecordsGenerator}'s XML, so the two parse head-to-heads (design 40) read the
- * same data in the two shapes. Numbers are numbers, and the message carries an escaped quote,
- * an escaped backslash followed by an n — which a chain of replaces decodes wrongly and the
- * {@code json_string} codec (design 41) decodes right — and an escaped newline.
- */
+/// The records corpus as JSON lines — one object per line, the same fields, values and count
+/// as [RecordsGenerator]'s XML, so the two parse head-to-heads (design 40) read the
+/// same data in the two shapes. Numbers are numbers, and the message carries an escaped quote,
+/// an escaped backslash followed by an n — which a chain of replaces decodes wrongly and the
+/// `json_string` codec (design 41) decodes right — and an escaped newline.
 final class JsonRecordsGenerator {
 
     private JsonRecordsGenerator() {

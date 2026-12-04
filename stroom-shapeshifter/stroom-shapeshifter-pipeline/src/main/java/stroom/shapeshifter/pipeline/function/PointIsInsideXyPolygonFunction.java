@@ -26,11 +26,9 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * {@code pointIsInsideXYPolygon}: as {@code stroom.pipeline.xsltfunctions.PointIsInsideXYPolygon}:
- * a point's x and y, then the polygon's x values and y values as two sequences. False, with a
- * warning, for anything the Saxon class warns about.
- */
+/// `pointIsInsideXYPolygon`: as `stroom.pipeline.xsltfunctions.PointIsInsideXYPolygon`:
+/// a point's x and y, then the polygon's x values and y values as two sequences. False, with a
+/// warning, for anything the Saxon class warns about.
 public final class PointIsInsideXyPolygonFunction extends StroomFunction {
 
     public PointIsInsideXyPolygonFunction() {

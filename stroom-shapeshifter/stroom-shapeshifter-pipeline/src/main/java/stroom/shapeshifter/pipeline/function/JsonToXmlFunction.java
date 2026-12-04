@@ -28,10 +28,8 @@ import org.xml.sax.InputSource;
 
 import java.io.StringReader;
 
-/**
- * {@code json-to-xml}: as {@code stroom.pipeline.xsltfunctions.JsonToXml}, through Stroom's own
- * {@link JSONParser}; the document as indented text (design 26 ruling 4).
- */
+/// `json-to-xml`: as `stroom.pipeline.xsltfunctions.JsonToXml`, through Stroom's own
+/// [JSONParser]; the document as indented text (design 26 ruling 4).
 public final class JsonToXmlFunction extends StroomFunction {
 
     public JsonToXmlFunction() {

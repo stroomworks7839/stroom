@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-/** {@code meta}: a value of the stream's meta data by key. */
+/// `meta`: a value of the stream's meta data by key.
 public final class MetaFunction extends MetaValueFunction {
 
     public MetaFunction() {

@@ -27,18 +27,16 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The trace as the client reads it: every offset in characters of the text it is an offset
- * into, because the engine counts bytes and the client holds strings. The server has the bytes
- * of every frame's content — the input, a slice of a parent's, or the bytes a non-slice frame
- * reported — so it is the server that converts, once, and the wire carries characters.
- *
- * <p>Text is UTF-8 throughout the preview; a byte offset inside a multi-byte sequence rounds to
- * the character it is in. The exceptions are said by {@link ShownText}: an input is shown in
- * the encoding its project declares where its characters can be counted, and input or output
- * that is no text — a binary record (design 46 §6.5) — a byte to a character, so that every
- * byte the engine counted is one the client can point at, and so is every slice of the input.
- */
+/// The trace as the client reads it: every offset in characters of the text it is an offset
+/// into, because the engine counts bytes and the client holds strings. The server has the bytes
+/// of every frame's content — the input, a slice of a parent's, or the bytes a non-slice frame
+/// reported — so it is the server that converts, once, and the wire carries characters.
+///
+/// Text is UTF-8 throughout the preview; a byte offset inside a multi-byte sequence rounds to
+/// the character it is in. The exceptions are said by [ShownText]: an input is shown in
+/// the encoding its project declares where its characters can be counted, and input or output
+/// that is no text — a binary record (design 46 §6.5) — a byte to a character, so that every
+/// byte the engine counted is one the client can point at, and so is every slice of the input.
 final class TraceChars {
 
     private final TraceRecorder recorder;
@@ -84,7 +82,7 @@ final class TraceChars {
         return index[(int) Math.min(byteOffset, index.length - 1)];
     }
 
-    /** A frame's content bytes: the input for the document, a slice of the parent's, or its own. */
+    /// A frame's content bytes: the input for the document, a slice of the parent's, or its own.
     private byte[] bytesOf(final long frameId) {
         if (frameId == Instrument.ROOT_FRAME) {
             return input;

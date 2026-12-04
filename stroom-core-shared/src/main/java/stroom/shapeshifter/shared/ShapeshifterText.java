@@ -21,7 +21,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/** A text answer: a pattern tree in its wire form from {@code explode}, a regex from {@code print}. */
+/// A text answer: a pattern tree in its wire form from `explode`, a regex from `print`.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterText {
 

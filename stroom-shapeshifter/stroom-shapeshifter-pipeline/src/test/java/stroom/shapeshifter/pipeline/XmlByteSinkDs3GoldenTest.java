@@ -38,12 +38,10 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 21 phase 2a's spike, made as strong as it can be: Stroom's DS3 goldens are Saxon's
- * serialisation of DS3's events, so the same events through {@link XmlByteSink} must give the
- * same bytes — every legacy fixture, byte for byte, including the ones the engine cannot yet
- * reproduce, because this test is about the serialiser and not the engine.
- */
+/// Design 21 phase 2a's spike, made as strong as it can be: Stroom's DS3 goldens are Saxon's
+/// serialisation of DS3's events, so the same events through [XmlByteSink] must give the
+/// same bytes — every legacy fixture, byte for byte, including the ones the engine cannot yet
+/// reproduce, because this test is about the serialiser and not the engine.
 class XmlByteSinkDs3GoldenTest {
 
     private static final Path LEGACY = Paths.get(

@@ -29,28 +29,22 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The engine's notions of "same value". Pinned in design 35 phase 0 as they stood, then flipped
- * deliberately in phase 1 where canonical-per-type (design 35 §5) changed them — the string-form
- * family — and left as they were where it did not.
- */
+/// The engine's notions of "same value". Pinned in design 35 phase 0 as they stood, then flipped
+/// deliberately in phase 1 where canonical-per-type (design 35 §5) changed them — the string-form
+/// family — and left as they were where it did not.
 class EqualityCharacterisationTest {
 
-    /**
-     * {@code distinct-values} compares canonically (design 35 §5, phase 1): a number and its text
-     * are two entries. It keyed on {@code asString()} and made them one, until phase 1.
-     */
+    /// `distinct-values` compares canonically (design 35 §5, phase 1): a number and its text
+    /// are two entries. It keyed on `asString()` and made them one, until phase 1.
     @Test
     void distinctValuesTellsANumberFromItsText() {
         assertThat(run(distinct(), "1\n1\n")).isEqualTo("1,1,");
     }
 
 
-    /**
-     * The typed {@code eq} already tells a number from its text: a number-cast 7 is <b>not</b>
-     * equal to the text {@code "7"}. So canonical-per-type (design 35 §5) changes nothing here —
-     * only the legacy {@code equals} alias above compares string forms.
-     */
+    /// The typed `eq` already tells a number from its text: a number-cast 7 is **not**
+    /// equal to the text `"7"`. So canonical-per-type (design 35 §5) changes nothing here —
+    /// only the legacy `equals` alias above compares string forms.
     @Test
     void eqAlreadyTellsANumberFromItsText() {
         assertThat(run(compare("""
@@ -58,11 +52,9 @@ class EqualityCharacterisationTest {
                         "right": {"value": "7"}}}"""), "7\n")).isEqualTo("");
     }
 
-    /**
-     * {@code value-map} looks its entry up by value, canonically (design 35 §5, phase 1): a
-     * number does not find a text entry and falls to the default. It matched by string form,
-     * until phase 1.
-     */
+    /// `value-map` looks its entry up by value, canonically (design 35 §5, phase 1): a
+    /// number does not find a text entry and falls to the default. It matched by string form,
+    /// until phase 1.
     @Test
     void valueMapDoesNotMatchANumberAgainstATextEntry() {
         final String json = """
@@ -163,13 +155,11 @@ class EqualityCharacterisationTest {
         assertThat(run(json, "7\n")).isEqualTo("none");
     }
 
-    /**
-     * The byte-backed variants already compare by decoded text: {@code Encoded.equals} short-cuts
-     * on identical bytes and encoding, then falls through to {@code Arrays.equals(asUtf8(), …)}.
-     * So the same text in two encodings is <b>one</b> value today, and design 35 §5's claim that
-     * structural equality distinguished encodings was wrong — canonical-per-type changes nothing
-     * here either. Pinned so nobody "fixes" it.
-     */
+    /// The byte-backed variants already compare by decoded text: `Encoded.equals` short-cuts
+    /// on identical bytes and encoding, then falls through to `Arrays.equals(asUtf8(), …)`.
+    /// So the same text in two encodings is **one** value today, and design 35 §5's claim that
+    /// structural equality distinguished encodings was wrong — canonical-per-type changes nothing
+    /// here either. Pinned so nobody "fixes" it.
     @Test
     void sameTextInTwoEncodingsIsOneValue() {
         final TypedValue utf8 = TypedValue.of("café".getBytes(StandardCharsets.UTF_8), Encoding.UTF_8);

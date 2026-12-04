@@ -47,15 +47,13 @@ import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 38 §3a's gate: every regex in the fixture corpus, exploded into the tree and compiled
- * back, has the plan of the regex itself — so a configuration brought into the UI as a tree
- * runs exactly as it ran as a regex. The tree also survives the wire format, since it is what
- * the configuration stores.
- */
+/// Design 38 §3a's gate: every regex in the fixture corpus, exploded into the tree and compiled
+/// back, has the plan of the regex itself — so a configuration brought into the UI as a tree
+/// runs exactly as it ran as a regex. The tree also survives the wire format, since it is what
+/// the configuration stores.
 class PatternExplodeTest {
 
-    /** A regex the corpus holds, with the flags and the encoding it compiles under. */
+    /// A regex the corpus holds, with the flags and the encoding it compiles under.
     private record Found(String where, String pattern, RegexFlags flags, Encoding encoding) {
 
     }
@@ -95,10 +93,8 @@ class PatternExplodeTest {
         return tests;
     }
 
-    /**
-     * Walks a template's records. A template's own match regex compiles under the template's
-     * encoding; a body's replace and a condition's matches run over resolved values, UTF-8.
-     */
+    /// Walks a template's records. A template's own match regex compiles under the template's
+    /// encoding; a body's replace and a condition's matches run over resolved values, UTF-8.
     private static void collect(final Object value, final String where, final Encoding encoding,
                                 final Map<String, Found> found) {
         if (value == null) {
@@ -161,22 +157,18 @@ class PatternExplodeTest {
         }
     }
 
-    /**
-     * The plan from the tier line down, with a character class's label — the text it was
-     * written as, which the explode rewrites to the set it means — taken out, so the comparison
-     * is of instructions and sets.
-     */
+    /// The plan from the tier line down, with a character class's label — the text it was
+    /// written as, which the explode rewrites to the set it means — taken out, so the comparison
+    /// is of instructions and sets.
     private static String planOf(final BytePattern pattern) {
         final String explained = pattern.explain();
         return explained.substring(explained.indexOf("tier:"))
                 .replaceAll("(MATCH_CHAR|SCAN_WHILE_CHAR) +\\S+ \\(", "$1 (");
     }
 
-    /**
-     * An exclusive take-until of a multi-character terminator followed by its tag lowers as a
-     * lazy run and the literal, with no lookahead — the lookahead is what sends a pattern to
-     * the backtracking tier (design 38 §8). The meaning is the same either way; the tier is not.
-     */
+    /// An exclusive take-until of a multi-character terminator followed by its tag lowers as a
+    /// lazy run and the literal, with no lookahead — the lookahead is what sends a pattern to
+    /// the backtracking tier (design 38 §8). The meaning is the same either way; the tier is not.
     private static final PatternNode PID = new PatternNode.Labelled(
             new PatternNode.TakeWhile("[0-9]", 1, PatternNode.Repeat.UNBOUNDED), "pid", null);
 
@@ -246,7 +238,7 @@ class PatternExplodeTest {
         };
     }
 
-    /** The tree an explode makes is the tree the configuration stores: it survives the wire format. */
+    /// The tree an explode makes is the tree the configuration stores: it survives the wire format.
     @Test
     void anExplodedTreeSurvivesTheWireFormat() {
         final PatternNode tree = PatternExplode.explode(

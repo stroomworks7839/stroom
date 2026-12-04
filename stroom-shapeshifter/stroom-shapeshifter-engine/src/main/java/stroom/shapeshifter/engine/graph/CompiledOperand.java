@@ -19,24 +19,22 @@ package stroom.shapeshifter.engine.graph;
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/**
- * One side of a comparison, compiled (design 30 phase 6).
- *
- * <p>An operand is a reference or a literal, exactly one. A reference becomes a
- * {@link CompiledRef}, so the run resolves it by slot rather than by walking the authored
- * expression and finding its variable by name.
- *
- * <p><b>A literal is finished here.</b> The authored form allocated its {@link TypedValue} and
- * applied its declared cast on every evaluation, and both are constant — so this holds the value
- * already made and already cast, and the run reads a field. Where the cast fails the value is
- * absent, which is what it was per evaluation too: a comparison that cannot be made is false,
- * {@code ne} included (design/17 §8).
- *
- * @param ref     the reference, or null when this is a literal
- * @param literal the literal's value, cast, or null — meaningful only when {@code ref} is null
- * @param as      the cast to apply to a resolved reference, or null; never set for a literal,
- *                whose cast has already been applied
- */
+/// One side of a comparison, compiled (design 30 phase 6).
+///
+/// An operand is a reference or a literal, exactly one. A reference becomes a
+/// [CompiledRef], so the run resolves it by slot rather than by walking the authored
+/// expression and finding its variable by name.
+///
+/// **A literal is finished here.** The authored form allocated its [TypedValue] and
+/// applied its declared cast on every evaluation, and both are constant — so this holds the value
+/// already made and already cast, and the run reads a field. Where the cast fails the value is
+/// absent, which is what it was per evaluation too: a comparison that cannot be made is false,
+/// `ne` included (design/17 §8).
+///
+/// @param ref     the reference, or null when this is a literal
+/// @param literal the literal's value, cast, or null — meaningful only when `ref` is null
+/// @param as      the cast to apply to a resolved reference, or null; never set for a literal,
+///                whose cast has already been applied
 public record CompiledOperand(CompiledRef ref, TypedValue literal, Cast as) {
 
     public CompiledOperand {

@@ -77,15 +77,13 @@ import stroom.shapeshifter.pipeline.function.ToUnixTimeFunction;
 
 import java.util.List;
 
-/**
- * Stroom's XSLT functions as Shapeshifter functions, under Stroom's names (design 26 §5).
- * Group A, the pure ones and the clock; group B, the pipeline's context; group C, reference
- * data and the network. Fifty-seven of Stroom's fifty-eight; {@code split-document} has no
- * counterpart (design 26 ruling 6).
- */
+/// Stroom's XSLT functions as Shapeshifter functions, under Stroom's names (design 26 §5).
+/// Group A, the pure ones and the clock; group B, the pipeline's context; group C, reference
+/// data and the network. Fifty-seven of Stroom's fifty-eight; `split-document` has no
+/// counterpart (design 26 ruling 6).
 public class ShapeshifterFunctionModule extends AbstractShapeshifterFunctionModule {
 
-    /** Group A as instances, for a registry built without Guice — a test, a command line. */
+    /// Group A as instances, for a registry built without Guice — a test, a command line.
     public static List<FunctionDefinition> groupA() {
         return List.of(
                 new CidrToNumericIpRangeFunction(),
@@ -176,7 +174,7 @@ public class ShapeshifterFunctionModule extends AbstractShapeshifterFunctionModu
         bindFunction(LookupFunction.class);
     }
 
-    /** Group C as instances: reference data and the network. */
+    /// Group C as instances: reference data and the network.
     public static List<FunctionDefinition> groupC() {
         return List.of(
                 new BitmapLookupFunction(),
@@ -185,7 +183,7 @@ public class ShapeshifterFunctionModule extends AbstractShapeshifterFunctionModu
                 new LookupFunction());
     }
 
-    /** Group B as instances: the pipeline's context. */
+    /// Group B as instances: the pipeline's context.
     public static List<FunctionDefinition> groupB() {
         return List.of(
                 new AddMetaFunction(),
@@ -220,7 +218,7 @@ public class ShapeshifterFunctionModule extends AbstractShapeshifterFunctionModu
                 new StreamIdNamedFunction());
     }
 
-    /** Every function bound so far, as instances. */
+    /// Every function bound so far, as instances.
     public static List<FunctionDefinition> all() {
         final List<FunctionDefinition> all = new java.util.ArrayList<>(groupA());
         all.addAll(groupB());

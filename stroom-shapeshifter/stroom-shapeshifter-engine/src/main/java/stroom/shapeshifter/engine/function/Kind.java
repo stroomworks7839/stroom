@@ -16,11 +16,9 @@
 
 package stroom.shapeshifter.engine.function;
 
-/**
- * What a function argument or result is, in design 17's terms: the five kinds of
- * {@code TypedValue}, {@code ANY} for "as it is", and {@code SEQUENCE} for an argument that
- * names a store and receives every entry of it (design 26 §2).
- */
+/// What a function argument or result is, in design 17's terms: the five kinds of
+/// `TypedValue`, `ANY` for "as it is", and `SEQUENCE` for an argument that
+/// names a store and receives every entry of it (design 26 §2).
 public enum Kind {
     STRING,
     NUMBER,

@@ -13,19 +13,17 @@ import java.util.regex.Matcher;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Phase 3 of the encoding plan (design/19): the {@link Encoding.Table} shape, compiled and
- * matched. The table here is built from the JDK's own windows-1252 decoder, so the oracle
- * relationship is exact: decode the bytes with the same charset, run {@code java.util.regex}
- * on the resulting text, and every offset maps one-to-one — a single-byte encoding's spans
- * are character spans.
- */
+/// Phase 3 of the encoding plan (design/19): the [Encoding.Table] shape, compiled and
+/// matched. The table here is built from the JDK's own windows-1252 decoder, so the oracle
+/// relationship is exact: decode the bytes with the same charset, run `java.util.regex`
+/// on the resulting text, and every offset maps one-to-one — a single-byte encoding's spans
+/// are character spans.
 class TableEncodingTest {
 
     private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");
     private static final Encoding TABLE = table("windows-1252", WINDOWS_1252);
 
-    /** The JDK decoder as a 256-entry table; undecodable and roundtrip-unfaithful bytes -1. */
+    /// The JDK decoder as a 256-entry table; undecodable and roundtrip-unfaithful bytes -1.
     private static Encoding table(final String name, final Charset charset) {
         final int[] map = new int[256];
         for (int b = 0; b < 256; b++) {
@@ -130,12 +128,10 @@ class TableEncodingTest {
                 .isEqualTo(TABLE);
     }
 
-    /**
-     * The differential oracle a single-byte encoding makes exact: decode with the same
-     * charset, run the JDK on the text, and offsets map one-to-one. Patterns span the tiers
-     * — one-pass, ambiguous, fancy — and the inputs are random mapped bytes with the
-     * accented rows deliberately frequent.
-     */
+    /// The differential oracle a single-byte encoding makes exact: decode with the same
+    /// charset, run the JDK on the text, and offsets map one-to-one. Patterns span the tiers
+    /// — one-pass, ambiguous, fancy — and the inputs are random mapped bytes with the
+    /// accented rows deliberately frequent.
     @Test
     void agreesWithTheJdkThroughTheCharset() {
         final List<String> patterns = List.of(

@@ -61,7 +61,7 @@ import java.util.Objects;
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterDoc extends AbstractEmbeddableDoc implements HasData {
 
-    /** Where a project's sample comes from: a stream on this installation, or text in the document. */
+    /// Where a project's sample comes from: a stream on this installation, or text in the document.
     public enum SampleKind {
         STREAM,
         PASTED
@@ -72,46 +72,38 @@ public class ShapeshifterDoc extends AbstractEmbeddableDoc implements HasData {
 
     @JsonProperty
     private final String description;
-    /** The project JSON, exactly as the engine's {@code ProjectReader} reads it. */
+    /// The project JSON, exactly as the engine's `ProjectReader` reads it.
     @JsonProperty
     private final String data;
-    /**
-     * Editor metadata (design 18 §5.6): a template's swatch colour where the author chose one,
-     * by template id. Presentation, never engine configuration: the project text does not carry
-     * it, and the engine never sees it.
-     */
+    /// Editor metadata (design 18 §5.6): a template's swatch colour where the author chose one,
+    /// by template id. Presentation, never engine configuration: the project text does not carry
+    /// it, and the engine never sees it.
     @JsonProperty
     private final Map<String, String> colours;
-    /**
-     * Editor metadata (design 44 §5j, amending design 18 Q2): where the author last took sample
-     * data from, so the editor reopens on it instead of making them find it again. A
-     * <b>reference</b>, never the bytes — Q2 stays true of data — and stripped on export, so an
-     * exported configuration carries no pointer into an environment where the same id is a
-     * different stream, or none. Written when the document is saved, never as a side effect of
-     * choosing a sample.
-     */
+    /// Editor metadata (design 44 §5j, amending design 18 Q2): where the author last took sample
+    /// data from, so the editor reopens on it instead of making them find it again. A
+    /// **reference**, never the bytes — Q2 stays true of data — and stripped on export, so an
+    /// exported configuration carries no pointer into an environment where the same id is a
+    /// different stream, or none. Written when the document is saved, never as a side effect of
+    /// choosing a sample.
     @JsonProperty
     private final SourceLocation sample;
-    /**
-     * Sample data the author pasted, kept with the project and <b>carried on export</b> — unlike
-     * {@link #sample}, which is stripped (design 44 §5q). The two are the same question answered
-     * two ways, and they travel differently for a reason: a stream id means a different stream in
-     * another installation, or none, while pasted bytes mean the same everywhere. It is what
-     * makes a project portable — an exported configuration arrives able to demonstrate itself.
-     *
-     * <p>The cost, accepted rather than overlooked: a configuration exported from a live system
-     * carries whatever its author pasted into it, so the Data page says so where the pasting
-     * happens.
-     */
+    /// Sample data the author pasted, kept with the project and **carried on export** — unlike
+    /// [#sample], which is stripped (design 44 §5q). The two are the same question answered
+    /// two ways, and they travel differently for a reason: a stream id means a different stream in
+    /// another installation, or none, while pasted bytes mean the same everywhere. It is what
+    /// makes a project portable — an exported configuration arrives able to demonstrate itself.
+    ///
+    /// The cost, accepted rather than overlooked: a configuration exported from a live system
+    /// carries whatever its author pasted into it, so the Data page says so where the pasting
+    /// happens.
     @JsonProperty
     private final String sampleText;
-    /**
-     * Which of the two the project is using (design 44 §5t). Both are kept — a look at a stream
-     * should not throw away what the author pasted, and returning to the paste should not throw
-     * away the stream — so which one is in force is its own fact rather than something inferred
-     * from which is present. Stripped on export with the reference it names: an exported
-     * configuration cannot honour a stream it no longer has, and lands on its sample text.
-     */
+    /// Which of the two the project is using (design 44 §5t). Both are kept — a look at a stream
+    /// should not throw away what the author pasted, and returning to the paste should not throw
+    /// away the stream — so which one is in force is its own fact rather than something inferred
+    /// from which is present. Stripped on export with the reference it names: an exported
+    /// configuration cannot honour a stream it no longer has, and lands on its sample text.
     @JsonProperty
     private final SampleKind sampleKind;
 
@@ -162,24 +154,24 @@ public class ShapeshifterDoc extends AbstractEmbeddableDoc implements HasData {
         return data;
     }
 
-    /** Colour overrides by template id; empty when none were chosen. */
+    /// Colour overrides by template id; empty when none were chosen.
     public Map<String, String> getColours() {
         return colours == null
                 ? Collections.emptyMap()
                 : colours;
     }
 
-    /** Where sample data was last taken from, or null; a reference the editor may fail to resolve. */
+    /// Where sample data was last taken from, or null; a reference the editor may fail to resolve.
     public SourceLocation getSample() {
         return sample;
     }
 
-    /** Which sample the project is using; null where it has never had one. */
+    /// Which sample the project is using; null where it has never had one.
     public SampleKind getSampleKind() {
         return sampleKind;
     }
 
-    /** Sample data pasted by the author, or null; kept with the project and exported with it. */
+    /// Sample data pasted by the author, or null; kept with the project and exported with it.
     public String getSampleText() {
         return sampleText;
     }

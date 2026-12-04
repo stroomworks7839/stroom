@@ -23,40 +23,36 @@ import stroom.shapeshifter.config.Template;
 
 import java.util.List;
 
-/**
- * The compile-time half of design 20 §4B's ordering rule. Within an element's body, as
- * written, an attribute or namespace may not follow anything that produces content; within
- * an attribute's body nothing structural may appear at all. What the compiler cannot see —
- * content arriving through {@code apply-templates} from another template before an
- * attribute — the sink refuses at run time. An attribute or namespace at a template's top
- * level is therefore allowed here: it may be running inside a caller's element.
- *
- * <p>The same walk answers whether the template writes structure at all, which the graph
- * carries as {@code structured}; one walk, one notion of what is structural.
- */
+/// The compile-time half of design 20 §4B's ordering rule. Within an element's body, as
+/// written, an attribute or namespace may not follow anything that produces content; within
+/// an attribute's body nothing structural may appear at all. What the compiler cannot see —
+/// content arriving through `apply-templates` from another template before an
+/// attribute — the sink refuses at run time. An attribute or namespace at a template's top
+/// level is therefore allowed here: it may be running inside a caller's element.
+///
+/// The same walk answers whether the template writes structure at all, which the graph
+/// carries as `structured`; one walk, one notion of what is structural.
 final class StructureCheck {
 
     private enum Enclosing { NONE, ELEMENT, ATTRIBUTE }
 
     private final String templateName;
 
-    /** Whether the walk met an element, attribute or namespace anywhere, containers included. */
+    /// Whether the walk met an element, attribute or namespace anywhere, containers included.
     private boolean structured;
 
-    /** Whether the walk met text or a value written anywhere but into a variable. */
+    /// Whether the walk met text or a value written anywhere but into a variable.
     private boolean wrote;
 
     private StructureCheck(final String templateName) {
         this.templateName = templateName;
     }
 
-    /**
-     * Check one template's bodies.
-     *
-     * @return whether the template writes structure — an element, attribute or namespace
-     *         anywhere in its body, which decides whether a configuration can run straight into
-     *         an event sink (design 20 §7, design 22)
-     */
+    /// Check one template's bodies.
+    ///
+    /// @return whether the template writes structure — an element, attribute or namespace
+    ///         anywhere in its body, which decides whether a configuration can run straight into
+    ///         an event sink (design 20 §7, design 22)
     static boolean check(final Template template) {
         final StructureCheck check = new StructureCheck(template.name());
         check.body(template.body(), Enclosing.NONE, null, false);
@@ -87,15 +83,13 @@ final class StructureCheck {
         return wrote;
     }
 
-    /**
-     * Walk one body in written order. The three structural instructions are judged and open a
-     * body of their own; a variable's body is a document of its own; every other container
-     * passes through, its bodies walked in the enclosing element with the content seen so far.
-     *
-     * @param contentSeen whether content has been written in the enclosing element before
-     *                    this body
-     * @return whether content has been written in the enclosing element after it
-     */
+    /// Walk one body in written order. The three structural instructions are judged and open a
+    /// body of their own; a variable's body is a document of its own; every other container
+    /// passes through, its bodies walked in the enclosing element with the content seen so far.
+    ///
+    /// @param contentSeen whether content has been written in the enclosing element before
+    ///                    this body
+    /// @return whether content has been written in the enclosing element after it
     private boolean body(final List<OutputNode> nodes,
                          final Enclosing within,
                          final String name,

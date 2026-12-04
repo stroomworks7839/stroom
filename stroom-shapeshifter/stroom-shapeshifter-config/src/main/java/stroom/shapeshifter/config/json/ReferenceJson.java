@@ -26,10 +26,8 @@ import stroom.shapeshifter.config.RefExpression.RefPart;
 
 import java.util.List;
 
-/**
- * The reference family of the wire format: captures, capture sources, reference expressions,
- * their parts and match indexes — read and written together.
- */
+/// The reference family of the wire format: captures, capture sources, reference expressions,
+/// their parts and match indexes — read and written together.
 final class ReferenceJson {
 
     private ReferenceJson() {
@@ -97,16 +95,14 @@ final class ReferenceJson {
         return node;
     }
 
-    /** A reference to a declared name: the sugar every collection site accepts. */
+    /// A reference to a declared name: the sugar every collection site accepts.
     static RefExpression nameRef(final String name) {
         return new RefExpression(List.of(new RefPart.Capture(name, 0, null)));
     }
 
 
-    /**
-     * A collection: a name as a string, a function's spelling as a string — {@code "group()"} —
-     * or a reference reaching one.
-     */
+    /// A collection: a name as a string, a function's spelling as a string — `"group()"` —
+    /// or a reference reaching one.
     static RefExpression readRefOrName(final JsonValue node) {
         if (!node.isString()) {
             return readRef(node);
@@ -133,7 +129,7 @@ final class ReferenceJson {
         return writeRef(ref);
     }
 
-    /** A key, position, value or default: a literal as a string or a number, or a reference. */
+    /// A key, position, value or default: a literal as a string or a number, or a reference.
     static RefExpression readRefOrText(final JsonValue node) {
         if (node.isString()) {
             return RefExpression.text(node.asString());
@@ -150,7 +146,7 @@ final class ReferenceJson {
                 : writeRef(ref);
     }
 
-    /** A reference field, or null where it is absent or JSON null. */
+    /// A reference field, or null where it is absent or JSON null.
     static RefExpression optionalRef(final JsonValue node, final String field) {
         final JsonValue value = JsonFields.optional(node, field);
         return value == null ? null : readRef(value);
@@ -276,7 +272,7 @@ final class ReferenceJson {
                 function == null ? null : function(function));
     }
 
-    /** The engine function a name means, refused by name when there is none. */
+    /// The engine function a name means, refused by name when there is none.
     private static EngineVars function(final String name) {
         final EngineVars function = EngineVars.byName(name);
         if (function == null) {

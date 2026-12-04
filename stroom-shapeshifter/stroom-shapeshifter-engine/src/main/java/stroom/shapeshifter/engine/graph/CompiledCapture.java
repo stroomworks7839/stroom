@@ -20,33 +20,31 @@ import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Declaration;
 
 
-/**
- * A capture binding with its resolution decided once (design 25 §9.2, D50): where the value
- * comes from, as the run reads it, and the cast the binding declares. The authored
- * {@link CaptureBinding} stays the model's, read by the compile-time checks; this is what the
- * level binds by, so a {@code select} or key-value source resolves through the compiled
- * reference rather than walking the authored expression per match (E39's capture half).
- *
- * @param name   the variable bound; ignored by a key-value source
- * @param source what is read
- * @param as     the cast applied at bind, or null for none
- */
+/// A capture binding with its resolution decided once (design 25 §9.2, D50): where the value
+/// comes from, as the run reads it, and the cast the binding declares. The authored
+/// [CaptureBinding] stays the model's, read by the compile-time checks; this is what the
+/// level binds by, so a `select` or key-value source resolves through the compiled
+/// reference rather than walking the authored expression per match (E39's capture half).
+///
+/// @param name   the variable bound; ignored by a key-value source
+/// @param source what is read
+/// @param as     the cast applied at bind, or null for none
 public record CompiledCapture(VarName name, Source source, Cast as, Declaration.Type target) {
 
-    /** What a capture reads. */
+    /// What a capture reads.
     public sealed interface Source {
 
-        /** A group of the match, by number; a label was resolved to its number at compile time. */
+        /// A group of the match, by number; a label was resolved to its number at compile time.
         record Group(int group) implements Source {
 
         }
 
-        /** A value computed from an expression: a composite, UTF-8 by construction. */
+        /// A value computed from an expression: a composite, UTF-8 by construction.
         record Select(CompiledRef ref) implements Source {
 
         }
 
-        /** A binding whose name is computed too; the cast applies to the value. */
+        /// A binding whose name is computed too; the cast applies to the value.
         record KeyValue(CompiledRef key, CompiledRef value) implements Source {
 
         }

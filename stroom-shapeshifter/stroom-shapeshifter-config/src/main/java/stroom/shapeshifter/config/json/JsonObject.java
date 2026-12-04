@@ -21,7 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** A JSON object: members in insertion order, which is the order they are written. */
+/// A JSON object: members in insertion order, which is the order they are written.
 public final class JsonObject implements JsonValue {
 
     private final Map<String, JsonValue> members = new LinkedHashMap<>();
@@ -46,7 +46,7 @@ public final class JsonObject implements JsonValue {
         return members.size();
     }
 
-    /** The members, in order, read-only. */
+    /// The members, in order, read-only.
     public Set<Map.Entry<String, JsonValue>> entries() {
         return Collections.unmodifiableSet(members.entrySet());
     }
@@ -72,7 +72,7 @@ public final class JsonObject implements JsonValue {
         return put(field, JsonBoolean.of(value));
     }
 
-    /** Put a new empty array under the field and return it, for the writer to fill. */
+    /// Put a new empty array under the field and return it, for the writer to fill.
     public JsonArray putArray(final String field) {
         final JsonArray array = new JsonArray();
         put(field, array);

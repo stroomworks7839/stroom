@@ -35,13 +35,11 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
-/**
- * {@code format-date}: as {@code stroom.pipeline.xsltfunctions.FormatDate}, in its three forms.
- * One argument is epoch milliseconds; two or three are a value, its pattern and its zone, to
- * Stroom's normal form; four or five add the output pattern and zone. The parser is
- * stroom-util's {@link ReferenceDateParser}, the one the XSLT function runs. A context
- * function: a pattern with no year is completed from the stream's creation time.
- */
+/// `format-date`: as `stroom.pipeline.xsltfunctions.FormatDate`, in its three forms.
+/// One argument is epoch milliseconds; two or three are a value, its pattern and its zone, to
+/// Stroom's normal form; four or five add the output pattern and zone. The parser is
+/// stroom-util's [ReferenceDateParser], the one the XSLT function runs. A context
+/// function: a pattern with no year is completed from the stream's creation time.
 public final class FormatDateFunction extends StroomFunction {
 
     public FormatDateFunction() {

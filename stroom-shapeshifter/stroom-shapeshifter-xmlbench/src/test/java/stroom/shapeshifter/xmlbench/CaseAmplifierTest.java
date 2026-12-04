@@ -36,17 +36,15 @@ import javax.xml.transform.stream.StreamSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The parity gate for the benchmark corpus: every case that {@code CaseCatalogueBenchmark}
- * will amplify must stay byte-identical against live Saxon <em>at amplified scale</em>, not
- * just at its authored size. This is what licenses the benchmark to claim it measures the
- * same job the catalogue proved — if an amplifier assumption is wrong (a unit boundary that
- * splits a group, whitespace that lands differently), it fails here, not silently in a
- * measurement.
- */
+/// The parity gate for the benchmark corpus: every case that `CaseCatalogueBenchmark`
+/// will amplify must stay byte-identical against live Saxon *at amplified scale*, not
+/// just at its authored size. This is what licenses the benchmark to claim it measures the
+/// same job the catalogue proved — if an amplifier assumption is wrong (a unit boundary that
+/// splits a group, whitespace that lands differently), it fails here, not silently in a
+/// measurement.
 class CaseAmplifierTest {
 
-    /** Enough repetition to cross unit-cycle boundaries several times, small enough to be quick. */
+    /// Enough repetition to cross unit-cycle boundaries several times, small enough to be quick.
     private static final int UNITS = 500;
 
     @TestFactory

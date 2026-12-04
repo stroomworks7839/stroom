@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.pipeline.PipelineState;
 
-/** {@code put}: as {@code stroom.pipeline.xsltfunctions.Put}: a value for {@code get}, into the pipeline's state. */
+/// `put`: as `stroom.pipeline.xsltfunctions.Put`: a value for `get`, into the pipeline's state.
 public final class PutFunction extends StroomFunction {
 
     public PutFunction() {

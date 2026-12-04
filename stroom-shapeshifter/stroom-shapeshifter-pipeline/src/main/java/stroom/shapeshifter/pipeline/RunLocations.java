@@ -16,11 +16,9 @@
 
 package stroom.shapeshifter.pipeline;
 
-/**
- * Where an input offset is, in lines and columns, for the run in progress (design 26 phase 3):
- * what {@code line-from} and its siblings read. Bound per run by the reader over the same line
- * index that locates events, so a function's location and the event's agree.
- */
+/// Where an input offset is, in lines and columns, for the run in progress (design 26 phase 3):
+/// what `line-from` and its siblings read. Bound per run by the reader over the same line
+/// index that locates events, so a function's location and the event's agree.
 public final class RunLocations {
 
     private final InputLocations.Lines lines;
@@ -29,12 +27,12 @@ public final class RunLocations {
         this.lines = lines;
     }
 
-    /** The one-based line an offset is on, or -1 when it cannot be located. */
+    /// The one-based line an offset is on, or -1 when it cannot be located.
     public int line(final long offset) {
         return lines.locate(offset).line();
     }
 
-    /** The one-based column an offset is at, or -1 when it cannot be located. */
+    /// The one-based column an offset is at, or -1 when it cannot be located.
     public int column(final long offset) {
         return lines.locate(offset).column();
     }

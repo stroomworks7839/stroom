@@ -37,7 +37,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Modes exist through templates and apply sites; the editor's rewrites reach both, at any depth. */
+/// Modes exist through templates and apply sites; the editor's rewrites reach both, at any depth.
 class ModesTest {
 
     private static ApplyTemplates apply(final String mode) {

@@ -27,14 +27,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Parses a pattern into {@link Hir}.
- * <p>
- * Accepts the whole surface syntax, including the constructs beyond the RE2 subset —
- * backreferences, lookaround, atomic groups — which compile to the fancy tier rather than being
- * refused. Anything valid but not yet implemented is {@code Reason.UNSUPPORTED}, never a silent
- * approximation.
- */
+/// Parses a pattern into [Hir].
+///
+/// Accepts the whole surface syntax, including the constructs beyond the RE2 subset —
+/// backreferences, lookaround, atomic groups — which compile to the fancy tier rather than being
+/// refused. Anything valid but not yet implemented is `Reason.UNSUPPORTED`, never a silent
+/// approximation.
 public final class Parser {
 
     public record Result(Hir root, int groupCount, List<String> groupNames,
@@ -42,11 +40,9 @@ public final class Parser {
 
     }
 
-    /**
-     * Where a capturing group sits in the pattern text: {@code start} at its '(' and {@code end}
-     * just past its ')'. The parser publishes this so that an editor can paint the pattern's
-     * groups without reading the pattern itself (the pattern's facts have one source).
-     */
+    /// Where a capturing group sits in the pattern text: `start` at its '(' and `end`
+    /// just past its ')'. The parser publishes this so that an editor can paint the pattern's
+    /// groups without reading the pattern itself (the pattern's facts have one source).
     public record GroupSpan(int index, String name, int start, int end) {
 
     }
@@ -56,27 +52,25 @@ public final class Parser {
     private int pos;
     private int groupCount;
 
-    /** How many groups a surrounding composition had already defined; 0 for a standalone parse. */
+    /// How many groups a surrounding composition had already defined; 0 for a standalone parse.
     private int firstGroupIndex;
 
-    /**
-     * Group names indexed by group number — seeded with the surrounding composition's names (and
-     * the group-0 slot), so {@code indexOf} arithmetic and duplicate detection both work in
-     * absolute group numbers.
-     */
+    /// Group names indexed by group number — seeded with the surrounding composition's names (and
+    /// the group-0 slot), so `indexOf` arithmetic and duplicate detection both work in
+    /// absolute group numbers.
     private final List<String> groupNames = new ArrayList<>();
 
-    /** Warnings the parse itself produces — today only the byte escape's straddle note. */
+    /// Warnings the parse itself produces — today only the byte escape's straddle note.
     private final List<String> warnings = new ArrayList<>();
 
-    /** Each capturing group's place in the text, in group order. */
+    /// Each capturing group's place in the text, in group order.
     private final List<GroupSpan> groupSpans = new ArrayList<>();
 
-    /** Numeric backreferences seen, as (group, position) pairs — validated after the whole
-     * pattern is parsed, because a reference ahead of its group is legal: {@code (\2two|(one))+}. */
+    /// Numeric backreferences seen, as (group, position) pairs — validated after the whole
+    /// pattern is parsed, because a reference ahead of its group is legal: `(\2two|(one))+`.
     private final List<int[]> backrefs = new ArrayList<>();
 
-    /** The pattern's encoding, as byte facts: literals lower through it, classes bake from it. */
+    /// The pattern's encoding, as byte facts: literals lower through it, classes bake from it.
     private final ByteForm form;
 
     private Parser(final String pattern, final Set<Flag> flags, final ByteForm form) {
@@ -97,26 +91,24 @@ public final class Parser {
         this.flags.addAll(flags);
     }
 
-    /** The group-0 slot, which has no name; the seed for a standalone parse. */
+    /// The group-0 slot, which has no name; the seed for a standalone parse.
     private static final List<String> NO_OUTER_GROUPS = Collections.singletonList(null);
 
     public static Result parse(final String pattern, final Set<Flag> flags) {
         return parse(pattern, flags, ByteForm.UTF8);
     }
 
-    /** Parses for an encoding: the literals and baked class facts come out in its bytes. */
+    /// Parses for an encoding: the literals and baked class facts come out in its bytes.
     public static Result parse(final String pattern, final Set<Flag> flags, final ByteForm form) {
         return parse(pattern, flags, NO_OUTER_GROUPS, form);
     }
 
-    /**
-     * Parses with group numbering continuing after {@code outerNames}, for a regex embedded in a
-     * composition whose labels are also capture groups. {@code outerNames} lists the groups
-     * already defined, by group number, with the group-0 slot first. The result's names are the
-     * full list — the outer names followed by the groups this call created — so a name's index is
-     * its group number, and an embedded name that collides with an outer label is refused just
-     * like a reused name within one pattern.
-     */
+    /// Parses with group numbering continuing after `outerNames`, for a regex embedded in a
+    /// composition whose labels are also capture groups. `outerNames` lists the groups
+    /// already defined, by group number, with the group-0 slot first. The result's names are the
+    /// full list — the outer names followed by the groups this call created — so a name's index is
+    /// its group number, and an embedded name that collides with an outer label is refused just
+    /// like a reused name within one pattern.
     public static Result parse(final String pattern,
                                final Set<Flag> flags,
                                final List<String> outerNames) {
@@ -139,12 +131,10 @@ public final class Parser {
         return new Result(root, parser.groupCount, parser.groupNames, parser.warnings, parser.groupSpans);
     }
 
-    /**
-     * Parses a standalone class expression — {@code [a-z_]}, {@code [^,]} or a shorthand such as
-     * {@code \d} — for the composition layer's predicates. Reusing the pattern parser is what
-     * keeps class semantics identical between a composed {@code takeWhile} and the equivalent
-     * regex, including the UTF-8 compilation.
-     */
+    /// Parses a standalone class expression — `[a-z_]`, `[^,]` or a shorthand such as
+    /// `\d` — for the composition layer's predicates. Reusing the pattern parser is what
+    /// keeps class semantics identical between a composed `takeWhile` and the equivalent
+    /// regex, including the UTF-8 compilation.
     public static CodePointSet parseClassExpression(final String expression) {
         final Parser parser = new Parser(expression, EnumSet.noneOf(Flag.class), ByteForm.UTF8);
         if (expression.isEmpty()) {
@@ -277,7 +267,7 @@ public final class Parser {
                 : repeat;
     }
 
-    /** Returns {min, max}, or null if this is not a bounds expression and '{' is a literal. */
+    /// Returns {min, max}, or null if this is not a bounds expression and '{' is a literal.
     private int[] tryParseBounds() {
         final int close = pattern.indexOf('}', pos);
         if (close < 0) {
@@ -298,7 +288,7 @@ public final class Parser {
         return new int[]{min, max};
     }
 
-    /** A repetition bound, already known to be all digits — so a parse failure means overflow. */
+    /// A repetition bound, already known to be all digits — so a parse failure means overflow.
     private int parseBound(final String digits) {
         try {
             return Integer.parseInt(digits);
@@ -576,13 +566,11 @@ public final class Parser {
         }
     }
 
-    /**
-     * {@code \B{HH}} — a raw byte, matched as itself and never re-encoded (01 §4.4). Under a
-     * single-byte form it coincides with {@code \xHH}; under a multi-byte one it is the
-     * dialect's D38 leg for deliberately matching bytes no character owns, and it carries a
-     * compile warning because such a byte can split characters and a match can never begin
-     * on what UTF-8 reads as a continuation byte.
-     */
+    /// `\B{HH}` — a raw byte, matched as itself and never re-encoded (01 §4.4). Under a
+    /// single-byte form it coincides with `\xHH`; under a multi-byte one it is the
+    /// dialect's D38 leg for deliberately matching bytes no character owns, and it carries a
+    /// compile warning because such a byte can split characters and a match can never begin
+    /// on what UTF-8 reads as a continuation byte.
     private Hir byteEscape(final int start) {
         final int value = byteEscapeValue(start);
         if (!form.singleByte() && value >= 0x80) {
@@ -652,7 +640,7 @@ public final class Parser {
         return Integer.parseInt(digits, 16);
     }
 
-    /** {@code [:alpha:]} inside a bracket expression, which POSIX allows and Java accepts. */
+    /// `[:alpha:]` inside a bracket expression, which POSIX allows and Java accepts.
     private CodePointSet parsePosixClass(final int classStart) {
         final int close = pattern.indexOf(":]", pos);
         if (close < 0) {
@@ -677,7 +665,7 @@ public final class Parser {
                 : set;
     }
 
-    /** {@code \p{Name}} — the property name in braces, or a single-letter name without them. */
+    /// `\p{Name}` — the property name in braces, or a single-letter name without them.
     private CodePointSet parseUnicodeClass(final int start) {
         if (form.raw()) {
             throw fail(Reason.UNSUPPORTED,
@@ -712,7 +700,7 @@ public final class Parser {
         return set;
     }
 
-    /** {@code \\uHHHH}, four hex digits, or {@code \\u{...}} for a code point of any size. */
+    /// `\\uHHHH`, four hex digits, or `\\u{...}` for a code point of any size.
     private int parseUnicode(final int start) {
         if (peek() == '{') {
             return parseHex(start);
@@ -785,7 +773,7 @@ public final class Parser {
                 : set, label);
     }
 
-    /** Returns the code point, or -1 if a shorthand was consumed and merged into {@code builder}. */
+    /// Returns the code point, or -1 if a shorthand was consumed and merged into `builder`.
     private int classChar(final CodePointSet.Builder builder, final int classStart) {
         int c = pattern.codePointAt(pos);
         pos += Character.charCount(c);
@@ -867,7 +855,7 @@ public final class Parser {
                 flags.contains(Flag.UNICODE));
     }
 
-    /** Capturing groups in the whole pattern, counted without disturbing the parse position. */
+    /// Capturing groups in the whole pattern, counted without disturbing the parse position.
     private int countGroups() {
         int count = 0;
         boolean inClass = false;
@@ -909,7 +897,7 @@ public final class Parser {
         }
     }
 
-    /** {@code \Q...\E} — everything up to {@code \E} (or the end) matches literally. */
+    /// `\Q...\E` — everything up to `\E` (or the end) matches literally.
     private Hir parseQuoted(final int start) {
         int end = pattern.indexOf("\\E", pos);
         if (end < 0) {
@@ -963,12 +951,10 @@ public final class Parser {
                 : new Hir.Bytes(bytes, text);
     }
 
-    /**
-     * The one class-construction gate: bakes the byte facts for this pattern's encoding, and
-     * refuses a class none of whose members the encoding can express — under D38 such a class
-     * is matchable by nothing, and a pattern that can never match is a configuration error to
-     * say now, not a silent no-match to chase later (E22's doctrine).
-     */
+    /// The one class-construction gate: bakes the byte facts for this pattern's encoding, and
+    /// refuses a class none of whose members the encoding can express — under D38 such a class
+    /// is matchable by nothing, and a pattern that can never match is a configuration error to
+    /// say now, not a silent no-match to chase later (E22's doctrine).
     private Hir.CharClass charClass(final CodePointSet set, final String label) {
         final Hir.CharClass built = Hir.CharClass.of(set, label, form);
         if (built.leadBytes().isEmpty() && !set.isEmpty()) {
@@ -978,23 +964,21 @@ public final class Parser {
         return built;
     }
 
-    /** Case folding, applied to code points before they are encoded, and only under {@code (?i)}. */
+    /// Case folding, applied to code points before they are encoded, and only under `(?i)`.
     private CodePointSet fold(final CodePointSet set) {
         return flags.contains(Flag.CASE_INSENSITIVE)
                 ? CaseFolding.closure(set, flags.contains(Flag.UNICODE))
                 : set;
     }
 
-    /**
-     * The Perl shorthands. Unicode by default — {@code \w} matches {@code é} — with {@code (?-u)}
-     * selecting the ASCII definitions.
-     * <p>
-     * ASCII-by-default is the older convention and a trap for international data: a pattern that
-     * quietly fails to match accented text tends to be discovered in a report that has been
-     * under-counting for months. The Unicode definitions used here are the ones
-     * {@code java.util.regex} applies under {@code UNICODE_CHARACTER_CLASS}, which keeps the JDK
-     * usable as a differential oracle for this engine's default behaviour.
-     */
+    /// The Perl shorthands. Unicode by default — `\w` matches `é` — with `(?-u)`
+    /// selecting the ASCII definitions.
+    ///
+    /// ASCII-by-default is the older convention and a trap for international data: a pattern that
+    /// quietly fails to match accented text tends to be discovered in a report that has been
+    /// under-counting for months. The Unicode definitions used here are the ones
+    /// `java.util.regex` applies under `UNICODE_CHARACTER_CLASS`, which keeps the JDK
+    /// usable as a differential oracle for this engine's default behaviour.
     private static CodePointSet shorthand(final char c, final boolean unicode) {
         final CodePointSet set = switch (Character.toLowerCase(c)) {
             case 'd' -> unicode

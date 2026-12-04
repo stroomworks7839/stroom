@@ -19,20 +19,18 @@ package stroom.shapeshifter.regex.corpus;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A corpus of realistic patterns, standing in for the production DS3 configurations that are not
- * available here.
- * <p>
- * Written to be <b>unflattering</b>. A corpus assembled by the same hand that wrote the engine
- * will drift toward what the engine happens to do well, so this deliberately includes shapes
- * expected to be rejected outright (backreferences, lookaround, atomic groups) and shapes
- * expected to land on the slow tier (greedy repeats over permissive classes, overlapping
- * alternations). Those are recorded as results, not skipped — a corpus that only contains
- * passing cases measures nothing.
- * <p>
- * Each category pairs its patterns with inputs that include near-misses and non-matches, since
- * agreeing about failure is as much a correctness property as agreeing about success.
- */
+/// A corpus of realistic patterns, standing in for the production DS3 configurations that are not
+/// available here.
+///
+/// Written to be **unflattering**. A corpus assembled by the same hand that wrote the engine
+/// will drift toward what the engine happens to do well, so this deliberately includes shapes
+/// expected to be rejected outright (backreferences, lookaround, atomic groups) and shapes
+/// expected to land on the slow tier (greedy repeats over permissive classes, overlapping
+/// alternations). Those are recorded as results, not skipped — a corpus that only contains
+/// passing cases measures nothing.
+///
+/// Each category pairs its patterns with inputs that include near-misses and non-matches, since
+/// agreeing about failure is as much a correctness property as agreeing about success.
 public final class PatternCorpus {
 
     public record Category(String name, List<String> patterns, List<String> inputs) {
@@ -322,7 +320,7 @@ public final class PatternCorpus {
         return categories;
     }
 
-    /** Every pattern, flattened. */
+    /// Every pattern, flattened.
     public static List<String> allPatterns() {
         final List<String> patterns = new ArrayList<>();
         categories().forEach(category -> patterns.addAll(category.patterns()));

@@ -6,16 +6,14 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The contract at the region's end: the array holds the caller's data up to its length, so the
- * byte after the region is the caller's too and decides whether the region ends mid-character.
- *
- * <p>Both halves are pinned because both have been got wrong. Reading the byte is R1's fix — a
- * slice ending mid-character must not admit a match inside that character. Reading it from a
- * buffer whose data stopped earlier is the caller's bug, and cost a silent refusal at the tail
- * of every short-filled window until the engine's window learned to blank it, now
- * {@code InputWindow.fillAndBlankTail} (ISSUES.md, 2026-08-27).
- */
+/// The contract at the region's end: the array holds the caller's data up to its length, so the
+/// byte after the region is the caller's too and decides whether the region ends mid-character.
+///
+/// Both halves are pinned because both have been got wrong. Reading the byte is R1's fix — a
+/// slice ending mid-character must not admit a match inside that character. Reading it from a
+/// buffer whose data stopped earlier is the caller's bug, and cost a silent refusal at the tail
+/// of every short-filled window until the engine's window learned to blank it, now
+/// `InputWindow.fillAndBlankTail` (ISSUES.md, 2026-08-27).
 class RegionContextTest {
 
     @Test

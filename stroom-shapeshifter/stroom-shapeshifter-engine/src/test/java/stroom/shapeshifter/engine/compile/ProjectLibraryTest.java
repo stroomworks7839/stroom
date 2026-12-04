@@ -35,11 +35,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 44 §3: a project defines pattern parts once and a tree names them with {@code ref},
- * ahead of the standard library; the parts ride with the configuration, compile into the
- * naming template's plan, and print as their definitions.
- */
+/// Design 44 §3: a project defines pattern parts once and a tree names them with `ref`,
+/// ahead of the standard library; the parts ride with the configuration, compile into the
+/// naming template's plan, and print as their definitions.
 class ProjectLibraryTest {
 
     private static String project(final String patterns, final String match) {

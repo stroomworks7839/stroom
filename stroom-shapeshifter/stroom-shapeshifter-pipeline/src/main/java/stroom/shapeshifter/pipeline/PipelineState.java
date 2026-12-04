@@ -19,11 +19,9 @@ package stroom.shapeshifter.pipeline;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * What {@code put} writes and {@code get} reads (design 26 phase 3): one map per element
- * instance, which is one per pipeline instance, as Stroom's pipeline-scoped {@code TaskScopeMap}
- * is — so a value put while one stream is processed is still there for the next.
- */
+/// What `put` writes and `get` reads (design 26 phase 3): one map per element
+/// instance, which is one per pipeline instance, as Stroom's pipeline-scoped `TaskScopeMap`
+/// is — so a value put while one stream is processed is still there for the next.
 public final class PipelineState {
 
     private final Map<String, String> values = new HashMap<>();

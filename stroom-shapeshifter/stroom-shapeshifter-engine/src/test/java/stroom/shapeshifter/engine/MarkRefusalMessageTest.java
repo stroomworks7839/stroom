@@ -30,31 +30,29 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The refusal that tells an author to declare their encoding must describe <b>their</b>
- * configuration.
- *
- * <p>A UTF-16 byte-order mark reaching the window means the stream was not transcoded, and the
- * run stops rather than match UTF-8 machines against UTF-16 bytes. The message names what the
- * source says, and that is the whole of its value — a reader is being asked to go and change it.
- *
- * <p><b>Written because design 32 phase 3 broke it and 1,149 tests did not notice.</b> Settling
- * the encoding before compiling means an undeclared source now reads as UTF-8 by the time a run
- * starts, so a message built from the run's encoding told the author their source "is declared
- * utf-8" when they had declared nothing at all.
- *
- * <p>Phase 4 added a second message beside it. A mark that merely <em>disagrees</em> no longer
- * moves the run — the graph carries its reading in every pattern, delimiter and step — so it is
- * skipped and said, because silence would leave a reader wondering why their mark had no effect.
- * Through the pipeline this cannot arise: the mark is acted on before compiling. Through the
- * engine's own API it can, and that is the caller this speaks to.
- */
+/// The refusal that tells an author to declare their encoding must describe **their**
+/// configuration.
+///
+/// A UTF-16 byte-order mark reaching the window means the stream was not transcoded, and the
+/// run stops rather than match UTF-8 machines against UTF-16 bytes. The message names what the
+/// source says, and that is the whole of its value — a reader is being asked to go and change it.
+///
+/// **Written because design 32 phase 3 broke it and 1,149 tests did not notice.** Settling
+/// the encoding before compiling means an undeclared source now reads as UTF-8 by the time a run
+/// starts, so a message built from the run's encoding told the author their source "is declared
+/// utf-8" when they had declared nothing at all.
+///
+/// Phase 4 added a second message beside it. A mark that merely *disagrees* no longer
+/// moves the run — the graph carries its reading in every pattern, delimiter and step — so it is
+/// skipped and said, because silence would leave a reader wondering why their mark had no effect.
+/// Through the pipeline this cannot arise: the mark is acted on before compiling. Through the
+/// engine's own API it can, and that is the caller this speaks to.
 class MarkRefusalMessageTest {
 
-    /** A UTF-16LE mark, then a little text: enough to reach the refusal. */
+    /// A UTF-16LE mark, then a little text: enough to reach the refusal.
     private static final byte[] MARKED_UTF16 = {(byte) 0xFF, (byte) 0xFE, 'h', 0, 'i', 0};
 
-    /** A UTF-8 mark, which names no transcode family and so is a disagreement rather than a stop. */
+    /// A UTF-8 mark, which names no transcode family and so is a disagreement rather than a stop.
     private static final byte[] MARKED_UTF8 = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, 'h', 'i'};
 
     @Test
@@ -88,7 +86,7 @@ class MarkRefusalMessageTest {
                 .noneMatch(m -> m.severity() == Severity.WARNING);
     }
 
-    /** Run a configuration compiled for a reading the caller chose, over UTF-8-marked input. */
+    /// Run a configuration compiled for a reading the caller chose, over UTF-8-marked input.
     private static List<Message> run(final String declared, final Encoding compiledFor) {
         return Shapeshifter.run(
                 Shapeshifter.compile(ProjectReader.read(source(declared)),
@@ -97,7 +95,7 @@ class MarkRefusalMessageTest {
                 new XmlByteSink(new ByteArrayOutputStream()));
     }
 
-    /** A configuration whose source declares an encoding, and does nothing else. */
+    /// A configuration whose source declares an encoding, and does nothing else.
     private static String source(final String encoding) {
         return """
                 {"name": "t", "version": 5,

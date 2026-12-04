@@ -25,10 +25,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.List;
 
-/**
- * {@code cosine-similarity}: as {@code stroom.pipeline.xsltfunctions.CosineSimilarity}: two
- * sequences of numbers, read as floats as the Saxon class reads them, to their cosine.
- */
+/// `cosine-similarity`: as `stroom.pipeline.xsltfunctions.CosineSimilarity`: two
+/// sequences of numbers, read as floats as the Saxon class reads them, to their cosine.
 public final class CosineSimilarityFunction extends StroomFunction {
 
     public CosineSimilarityFunction() {

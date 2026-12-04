@@ -23,10 +23,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * What the engine says about a regex (design 18 §4): whether it compiles, the error if not, its
- * groups by number and name, and the engine's own account of how it would run it.
- */
+/// What the engine says about a regex (design 18 §4): whether it compiles, the error if not, its
+/// groups by number and name, and the engine's own account of how it would run it.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterPatternInfo {
 
@@ -66,7 +64,7 @@ public class ShapeshifterPatternInfo {
         return explain;
     }
 
-    /** A capture group: its number, and its name where it has one. */
+    /// A capture group: its number, and its name where it has one.
     @JsonInclude(Include.NON_NULL)
     public static class Group {
 
@@ -98,12 +96,12 @@ public class ShapeshifterPatternInfo {
             return name;
         }
 
-        /** Where the group's '(' is in the pattern text. */
+        /// Where the group's '(' is in the pattern text.
         public int getStart() {
             return start;
         }
 
-        /** Just past the group's ')'. */
+        /// Just past the group's ')'.
         public int getEnd() {
             return end;
         }

@@ -40,10 +40,8 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * The editor's four questions (design 43 §5), answered by the resource over the engine — with
- * no document behind them, so the resource is built by hand and the stores are never touched.
- */
+/// The editor's four questions (design 43 §5), answered by the resource over the engine — with
+/// no document behind them, so the resource is built by hand and the stores are never touched.
 class ShapeshifterResourceEndpointsTest {
 
     private static final String PROJECT = """
@@ -58,7 +56,7 @@ class ShapeshifterResourceEndpointsTest {
                "body": [{"value-of": {"parts": [{"capture": {"var_id": "who", "group": 0}}]}}]}]}
             """;
 
-    /** The record store the preview reads a SourceLocation from; these tests all send text. */
+    /// The record store the preview reads a SourceLocation from; these tests all send text.
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> {
         throw new IllegalStateException("no stream store here");

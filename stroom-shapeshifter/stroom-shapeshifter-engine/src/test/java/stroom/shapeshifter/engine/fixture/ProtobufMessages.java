@@ -26,14 +26,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Random;
 
-/**
- * The {@code protobuf_events} messages amplified by protobuf-java from the fixture's own
- * descriptor, and their expected output read back by the same library — the independent
- * writer and reader for the engine's library-free parse (design 40 §6), as the Avro library
- * is for {@link AvroContainers}. Length-delimited messages, as the fixture's stream is;
- * proto3, so a false {@code ok} is not written, which is the case the engine's configuration
- * has to get right without the schema.
- */
+/// The `protobuf_events` messages amplified by protobuf-java from the fixture's own
+/// descriptor, and their expected output read back by the same library — the independent
+/// writer and reader for the engine's library-free parse (design 40 §6), as the Avro library
+/// is for [AvroContainers]. Length-delimited messages, as the fixture's stream is;
+/// proto3, so a false `ok` is not written, which is the case the engine's configuration
+/// has to get right without the schema.
 public final class ProtobufMessages {
 
     private static final String[] KINDS = {"login", "click", "logout", "view", "purchase", "error", "heartbeat"};
@@ -45,7 +43,7 @@ public final class ProtobufMessages {
 
     }
 
-    /** The {@code test.Event} descriptor, from the fixture's {@code schema.desc}. */
+    /// The `test.Event` descriptor, from the fixture's `schema.desc`.
     public static Descriptors.Descriptor eventDescriptor() {
         try {
             final DescriptorProtos.FileDescriptorSet set = DescriptorProtos.FileDescriptorSet.parseFrom(
@@ -58,7 +56,7 @@ public final class ProtobufMessages {
         }
     }
 
-    /** {@code count} events from a fixed seed, delimited as the fixture's are. */
+    /// `count` events from a fixed seed, delimited as the fixture's are.
     public static Amplified amplify(final int count, final long seed) {
         final Descriptors.Descriptor event = eventDescriptor();
         final Descriptors.FieldDescriptor id = event.findFieldByName("id");
@@ -82,7 +80,7 @@ public final class ProtobufMessages {
         return new Amplified(bytes, readBack(bytes, event));
     }
 
-    /** A stream just past {@code targetBytes}, as the benchmark's other inputs are. */
+    /// A stream just past `targetBytes`, as the benchmark's other inputs are.
     public static Amplified sized(final int targetBytes, final long seed) {
         final int sample = 1000;
         final int perMessage = amplify(sample, seed).bytes().length / sample;

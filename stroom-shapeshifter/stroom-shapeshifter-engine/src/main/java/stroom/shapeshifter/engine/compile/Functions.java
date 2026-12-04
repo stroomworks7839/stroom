@@ -24,11 +24,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * What a compile knows about functions: the registry it resolves names in, and the definitions
- * the configuration turned out to use — what the run binds (design 26 §3). Resolving a name
- * records the use, so this is the one holder of that state.
- */
+/// What a compile knows about functions: the registry it resolves names in, and the definitions
+/// the configuration turned out to use — what the run binds (design 26 §3). Resolving a name
+/// records the use, so this is the one holder of that state.
 final class Functions {
 
     private final FunctionRegistry registry;
@@ -38,10 +36,8 @@ final class Functions {
         this.registry = registry;
     }
 
-    /**
-     * The definition a name resolves to, remembered as used; an unknown name is refused by
-     * name.
-     */
+    /// The definition a name resolves to, remembered as used; an unknown name is refused by
+    /// name.
     FunctionDefinition resolve(final String name) {
         final FunctionDefinition definition = registry.lookup(name);
         if (definition == null) {
@@ -54,13 +50,11 @@ final class Functions {
         return definition;
     }
 
-    /**
-     * Where a used function sits in {@link #used()}, which is where the run binds it.
-     *
-     * <p>First-use order is stable and only grows, so a call site can be told its function's
-     * position while it compiles and read the binding from an array at run time rather than
-     * hashing the name on every call (design 29 §3.2).
-     */
+    /// Where a used function sits in [#used()], which is where the run binds it.
+    ///
+    /// First-use order is stable and only grows, so a call site can be told its function's
+    /// position while it compiles and read the binding from an array at run time rather than
+    /// hashing the name on every call (design 29 §3.2).
     int slot(final String name) {
         int slot = 0;
         for (final String used : this.used.keySet()) {
@@ -72,7 +66,7 @@ final class Functions {
         throw new IllegalStateException("Function was not resolved: " + name);
     }
 
-    /** The definitions the configuration uses, in first-use order. */
+    /// The definitions the configuration uses, in first-use order.
     List<FunctionDefinition> used() {
         return List.copyOf(used.values());
     }

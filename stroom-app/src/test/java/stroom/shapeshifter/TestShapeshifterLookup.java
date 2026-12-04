@@ -49,24 +49,22 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 26 phase 4, the test the module could not have: a Shapeshifter {@code lookup} against a
- * reference stream that Stroom itself loaded, through {@code ReferenceData}, the effective-stream
- * lookup, the Reference Loader pipeline and the off-heap store, under Stroom's processor. The
- * reference feed is the one Stroom's own translation tests use, and the event data is theirs too,
- * so the configuration asks the question their XSLT asks: where is {@code Device/Location} at the
- * event's time?
- */
+/// Design 26 phase 4, the test the module could not have: a Shapeshifter `lookup` against a
+/// reference stream that Stroom itself loaded, through `ReferenceData`, the effective-stream
+/// lookup, the Reference Loader pipeline and the off-heap store, under Stroom's processor. The
+/// reference feed is the one Stroom's own translation tests use, and the event data is theirs too,
+/// so the configuration asks the question their XSLT asks: where is `Device/Location` at the
+/// event's time?
 class TestShapeshifterLookup extends AbstractProcessIntegrationTest {
 
-    /** The content pack's Reference Loader pipeline, as {@code StoreCreationTool} knows it. */
+    /// The content pack's Reference Loader pipeline, as `StoreCreationTool` knows it.
     private static final String REFERENCE_LOADER_PIPELINE_UUID = "da1c7351-086f-493b-866a-b42dbe990700";
-    /** One of the reference feeds {@code CommonTranslationTestHelper.createReferenceFeeds()} loads. */
+    /// One of the reference feeds `CommonTranslationTestHelper.createReferenceFeeds()` loads.
     private static final String HOSTNAME_TO_LOCATION = "HOSTNAME_TO_LOCATION";
     private static final String FEED = "TEST_SHAPESHIFTER_LOOKUP";
     private static final int EVENTS = 26;
 
-    /** Parser, then Stroom's TextWriter, then a stream appender: one line of text per event. */
+    /// Parser, then Stroom's TextWriter, then a stream appender: one line of text per event.
     private static final String PIPELINE = """
             {
               "elements" : { "add" : [
@@ -81,11 +79,9 @@ class TestShapeshifterLookup extends AbstractProcessIntegrationTest {
             }
             """;
 
-    /**
-     * Over the network monitoring CSV: the device, then the location looked up at the event's
-     * time. The time is the date and time columns formatted the way NetworkMonitoring.xsl formats
-     * them, bound by name and passed to the lookup, so both calls run against Stroom's services.
-     */
+    /// Over the network monitoring CSV: the device, then the location looked up at the event's
+    /// time. The time is the date and time columns formatted the way NetworkMonitoring.xsl formats
+    /// them, bound by name and passed to the lookup, so both calls run against Stroom's services.
     private static final String DEVICE_LOCATIONS = """
             {"name": "device-locations", "version": 5,
              "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
@@ -189,7 +185,7 @@ class TestShapeshifterLookup extends AbstractProcessIntegrationTest {
         }
     }
 
-    /** The one Events stream the Shapeshifter pipeline wrote for its feed. */
+    /// The one Events stream the Shapeshifter pipeline wrote for its feed.
     private String eventsWritten() {
         final List<Meta> events = metaService.getMetaMap().values().stream()
                 .filter(meta -> FEED.equals(meta.getFeedName()) && StreamTypeNames.EVENTS.equals(meta.getTypeName()))

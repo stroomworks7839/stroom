@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code search-id}: as {@code stroom.pipeline.xsltfunctions.SearchId}, from the {@link SearchIdHolder}. */
+/// `search-id`: as `stroom.pipeline.xsltfunctions.SearchId`, from the [SearchIdHolder].
 public final class SearchIdFunction extends StroomFunction {
 
     public SearchIdFunction() {

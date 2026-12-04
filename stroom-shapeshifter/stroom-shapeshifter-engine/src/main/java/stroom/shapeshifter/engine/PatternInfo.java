@@ -27,51 +27,45 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 
-/**
- * What a pattern would capture, without running it.
- *
- * <p>For the thing that helps somebody write a configuration: an editor offering the groups a
- * pattern defines, and saying why one will not compile as it is typed rather than when it runs.
- *
- * <p>It compiles through exactly the same path the engine does, so what it reports is what the
- * engine would do — a separate, more forgiving parser for the editor would be worse than no
- * editor support at all. Group names come from the compiled pattern itself, never from reading
- * the pattern text: the parser owns the pattern's facts and publishes them.
- *
- * @param valid  whether the pattern compiles
- * @param error  why it does not, or null
- * @param groups the capture groups in order, not counting the whole match
- */
+/// What a pattern would capture, without running it.
+///
+/// For the thing that helps somebody write a configuration: an editor offering the groups a
+/// pattern defines, and saying why one will not compile as it is typed rather than when it runs.
+///
+/// It compiles through exactly the same path the engine does, so what it reports is what the
+/// engine would do — a separate, more forgiving parser for the editor would be worse than no
+/// editor support at all. Group names come from the compiled pattern itself, never from reading
+/// the pattern text: the parser owns the pattern's facts and publishes them.
+///
+/// @param valid  whether the pattern compiles
+/// @param error  why it does not, or null
+/// @param groups the capture groups in order, not counting the whole match
 public record PatternInfo(boolean valid, String error, List<Group> groups) {
 
     public PatternInfo {
         groups = groups == null ? List.of() : List.copyOf(groups);
     }
 
-    /**
-     * One capture group.
-     *
-     * @param index its number, counting from one
-     * @param name  its name, or null if it has none
-     * @param start where its '(' is in the pattern text
-     * @param end   just past its ')'
-     */
+    /// One capture group.
+    ///
+    /// @param index its number, counting from one
+    /// @param name  its name, or null if it has none
+    /// @param start where its '(' is in the pattern text
+    /// @param end   just past its ')'
     public record Group(int index, String name, int start, int end) {
 
     }
 
-    /** Inspect a pattern, as UTF-8 — the default the encoding-aware overload generalises. */
+    /// Inspect a pattern, as UTF-8 — the default the encoding-aware overload generalises.
     public static PatternInfo inspect(final String pattern) {
         return inspect(pattern, Encoding.UTF_8);
     }
 
-    /**
-     * Inspect a pattern for an encoding, because validity is per-encoding:
-     * {@code \p{L}} compiles under UTF-8 and is refused under RAW, {@code 中} under a table
-     * that cannot express it — an editor answering from the UTF-8 parse alone would call
-     * valid what the template's compile then refuses. Pass the template's mapped encoding
-     * ({@code RegexEncodings.forMatch}) and this reports what the engine will actually do.
-     */
+    /// Inspect a pattern for an encoding, because validity is per-encoding:
+    /// `\p{L}` compiles under UTF-8 and is refused under RAW, `中` under a table
+    /// that cannot express it — an editor answering from the UTF-8 parse alone would call
+    /// valid what the template's compile then refuses. Pass the template's mapped encoding
+    /// (`RegexEncodings.forMatch`) and this reports what the engine will actually do.
     public static PatternInfo inspect(final String pattern,
                                       final Encoding encoding) {
         final BytePattern compiled;
@@ -92,11 +86,9 @@ public record PatternInfo(boolean valid, String error, List<Group> groups) {
         return new PatternInfo(true, null, groups);
     }
 
-    /**
-     * The engine's own account of how it would run a pattern under a template's flags — which
-     * tier, which plan — as {@code BytePattern.explain()} gives it, for the editor's pattern
-     * lint (design 18 §7). A pattern the flags make invalid answers with the refusal.
-     */
+    /// The engine's own account of how it would run a pattern under a template's flags — which
+    /// tier, which plan — as `BytePattern.explain()` gives it, for the editor's pattern
+    /// lint (design 18 §7). A pattern the flags make invalid answers with the refusal.
     public static String explain(final String pattern, final RegexFlags flags) {
         try {
             return BytePattern.compile(pattern, PatternKey.flags(flags)).explain();

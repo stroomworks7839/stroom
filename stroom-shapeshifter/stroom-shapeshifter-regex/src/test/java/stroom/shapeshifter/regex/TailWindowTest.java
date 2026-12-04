@@ -23,14 +23,12 @@ import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pins for the tail-window jump ({@code design/06-performance-plan.md} §6 Phase 2): an
- * unanchored search for an END_INPUT-anchored pattern of finite maximum length starts at
- * {@code regionTo - max}, because no earlier candidate can produce a match ending at the
- * region end. The jump must be invisible — same matches, same captures, same misses — so
- * these pins are the edges where an off-by-one would show, and the exclusions that must
- * never jump: line anchors, unbounded patterns, anchored questions.
- */
+/// Pins for the tail-window jump (`design/06-performance-plan.md` §6 Phase 2): an
+/// unanchored search for an END_INPUT-anchored pattern of finite maximum length starts at
+/// `regionTo - max`, because no earlier candidate can produce a match ending at the
+/// region end. The jump must be invisible — same matches, same captures, same misses — so
+/// these pins are the edges where an off-by-one would show, and the exclusions that must
+/// never jump: line anchors, unbounded patterns, anchored questions.
 class TailWindowTest {
 
     private static ByteMatcher matcher(final String pattern) {

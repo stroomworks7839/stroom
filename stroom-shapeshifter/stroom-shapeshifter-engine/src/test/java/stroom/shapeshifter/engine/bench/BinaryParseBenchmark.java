@@ -52,19 +52,17 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
-/**
- * The binary formats' head-to-head (design 40 §6): the same Avro container and the same
- * protobuf stream through the Java libraries that own those formats and through the engine's
- * library-free configurations. Run by name; not one of {@link EngineBenchmark}'s rows.
- *
- * <p>Two engine rows per format. <em>Parse only</em> keeps every match, read and dispatch and
- * writes nothing — the record templates' output ops removed — which is the like-for-like
- * against a library decoding every field into Java values and writing nothing. <em>With
- * output</em> is the fixture as written, emitting its XML, which is what the engine does in
- * a pipeline. The libraries read generically — {@code GenericDatumReader}, {@code
- * DynamicMessage} — as an engine with no schema class would; a generated class would be
- * faster still, and is noted rather than run.
- */
+/// The binary formats' head-to-head (design 40 §6): the same Avro container and the same
+/// protobuf stream through the Java libraries that own those formats and through the engine's
+/// library-free configurations. Run by name; not one of [EngineBenchmark]'s rows.
+///
+/// Two engine rows per format. *Parse only* keeps every match, read and dispatch and
+/// writes nothing — the record templates' output ops removed — which is the like-for-like
+/// against a library decoding every field into Java values and writing nothing. *With
+/// output* is the fixture as written, emitting its XML, which is what the engine does in
+/// a pipeline. The libraries read generically — `GenericDatumReader`,
+/// `DynamicMessage` — as an engine with no schema class would; a generated class would be
+/// faster still, and is noted rather than run.
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
 @Warmup(iterations = 3, time = 1)
@@ -103,11 +101,9 @@ public class BinaryParseBenchmark {
         protobufParseOnly = Shapeshifter.compile(ProjectReader.read(parseOnly(protobufJson)));
     }
 
-    /**
-     * The configuration with its output taken out and its parse left in: every body keeps
-     * only the ops that dispatch or bind — {@code apply-templates}, {@code variable} — so
-     * matching, reads, captures and the walk over the structure all still happen.
-     */
+    /// The configuration with its output taken out and its parse left in: every body keeps
+    /// only the ops that dispatch or bind — `apply-templates`, `variable` — so
+    /// matching, reads, captures and the walk over the structure all still happen.
     static String parseOnly(final String json) {
         final ObjectMapper mapper = new ObjectMapper();
         final ObjectNode root = (ObjectNode) mapper.readTree(json);

@@ -9,12 +9,10 @@ import java.util.EnumSet;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Phase 5 of the encoding plan (design/19): {@code \B{HH}} byte escapes — 01 §4.4's raw
- * byte, matched as itself and never re-encoded, under any encoding. The brace is the whole
- * of the disambiguation: bare {@code \B} stays the non-word-boundary it has always been,
- * because {@code \Bad} must not silently become byte 0xAD.
- */
+/// Phase 5 of the encoding plan (design/19): `\B{HH}` byte escapes — 01 §4.4's raw
+/// byte, matched as itself and never re-encoded, under any encoding. The brace is the whole
+/// of the disambiguation: bare `\B` stays the non-word-boundary it has always been,
+/// because `\Bad` must not silently become byte 0xAD.
 class ByteEscapeTest {
 
     private static final Charset WINDOWS_1252 = Charset.forName("windows-1252");

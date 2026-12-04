@@ -27,13 +27,11 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A match makes one value, its span, and every group is a range of it (design 37 §5, phase
- * 3d). The span is group 0 unless a group in a look-around lies outside it — which no fixture
- * does, so this pins it: a group captured inside a look-ahead is past the end of the match,
- * and must still hold its bytes, at the root (over the window, where the span is a copy) and
- * below it (over a value, where the span is a slice).
- */
+/// A match makes one value, its span, and every group is a range of it (design 37 §5, phase
+/// 3d). The span is group 0 unless a group in a look-around lies outside it — which no fixture
+/// does, so this pins it: a group captured inside a look-ahead is past the end of the match,
+/// and must still hold its bytes, at the root (over the window, where the span is a copy) and
+/// below it (over a value, where the span is a slice).
 class SpanGroupsTest {
 
     private static String run(final String input) {

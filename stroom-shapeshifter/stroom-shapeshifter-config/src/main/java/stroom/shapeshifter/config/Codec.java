@@ -16,47 +16,41 @@
 
 package stroom.shapeshifter.config;
 
-/**
- * A transformation applied to bytes rather than to text.
- *
- * <p>The first six are carried by the JDK — {@code java.util.zip} covers DEFLATE and GZIP —
- * and are always available; SNAPPY, ZSTD and LZ4 need a compression library, and are rejected
- * at compile time in builds that do not have one (D33).
- */
+/// A transformation applied to bytes rather than to text.
+///
+/// The first six are carried by the JDK — `java.util.zip` covers DEFLATE and GZIP —
+/// and are always available; SNAPPY, ZSTD and LZ4 need a compression library, and are rejected
+/// at compile time in builds that do not have one (D33).
 public enum Codec {
 
-    /** Standard base64, with padding. */
+    /// Standard base64, with padding.
     BASE64,
-    /** URL-safe base64. */
+    /// URL-safe base64.
     BASE64_URL,
-    /** Hexadecimal. */
+    /// Hexadecimal.
     HEX,
-    /** Percent-encoding, as used in URLs. */
+    /// Percent-encoding, as used in URLs.
     URL_ENCODING,
-    /** Raw DEFLATE. */
+    /// Raw DEFLATE.
     DEFLATE,
-    /** DEFLATE in a gzip wrapper. */
+    /// DEFLATE in a gzip wrapper.
     GZIP,
-    /** Snappy. */
+    /// Snappy.
     SNAPPY,
-    /** Zstandard. */
+    /// Zstandard.
     ZSTD,
-    /** LZ4. */
+    /// LZ4.
     LZ4,
-    /**
-     * XML's character and entity references, decoded to the characters they name: the five
-     * predefined entities and numeric references in both bases (design 41). A reference that
-     * is not one of those is left as written. Text, not bytes: applied to the value's UTF-8
-     * form, whatever it was read under.
-     */
+    /// XML's character and entity references, decoded to the characters they name: the five
+    /// predefined entities and numeric references in both bases (design 41). A reference that
+    /// is not one of those is left as written. Text, not bytes: applied to the value's UTF-8
+    /// form, whatever it was read under.
     XML_ENTITIES,
-    /**
-     * A JSON string's escapes, decoded: the short escapes and the four-hex-digit unicode
-     * escape, with surrogate pairs joined (design 41). Text, not bytes, as {@link #XML_ENTITIES} is.
-     */
+    /// A JSON string's escapes, decoded: the short escapes and the four-hex-digit unicode
+    /// escape, with surrogate pairs joined (design 41). Text, not bytes, as [#XML_ENTITIES] is.
     JSON_STRING;
 
-    /** True of the two codecs that read and write text rather than transform bytes. */
+    /// True of the two codecs that read and write text rather than transform bytes.
     public boolean text() {
         return this == XML_ENTITIES || this == JSON_STRING;
     }

@@ -42,17 +42,15 @@ import javax.xml.stream.XMLStreamReader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The parse head-to-head's parity gate (design 40): the three parsers, from bytes and from a
- * string, deliver the same events for the same document — every element with its namespace,
- * every attribute with its decoded value, every run of text. Whitespace-only text between
- * elements is set aside, since the engine's configuration writes structure and not the
- * indentation between it, and adjacent text is coalesced, since the parsers chunk it as they
- * please.
- */
+/// The parse head-to-head's parity gate (design 40): the three parsers, from bytes and from a
+/// string, deliver the same events for the same document — every element with its namespace,
+/// every attribute with its decoded value, every run of text. Whitespace-only text between
+/// elements is set aside, since the engine's configuration writes structure and not the
+/// indentation between it, and adjacent text is coalesced, since the parsers chunk it as they
+/// please.
 class XmlParseParityTest {
 
-    /** One event per line: {@code E uri local (attr=value)*}, {@code T text}, {@code /local}. */
+    /// One event per line: `E uri local (attr=value)*`, `T text`, `/local`.
     static List<String> saxEvents(final byte[] bytes, final String text) throws Exception {
         final SAXParserFactory factory = SAXParserFactory.newInstance();
         factory.setNamespaceAware(true);
@@ -141,7 +139,7 @@ class XmlParseParityTest {
                 .as("Shapeshifter's XML reader from a string, encoded").isEqualTo(xerces);
     }
 
-    /** Records events as lines, coalescing text and dropping whitespace-only runs. */
+    /// Records events as lines, coalescing text and dropping whitespace-only runs.
     static final class Recording extends DefaultHandler {
 
         private final List<String> lines = new ArrayList<>();

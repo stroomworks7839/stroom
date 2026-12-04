@@ -8,16 +8,14 @@ import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The window's tail belongs to nobody once the read comes up short, and the matcher will read
- * one byte of it: its contract is that the array holds the caller's data up to its length, and
- * it probes the byte after the region to decide whether the region ends mid-character.
- *
- * <p>Left stale, that byte is the previous buffer's. A continuation byte there says a character
- * continues past the region, and a legal empty match at the tail is refused — silently, and
- * according to what an earlier buffer happened to hold. Demonstrated at the library entry on
- * 2026-08-27; this pins the window's side of it.
- */
+/// The window's tail belongs to nobody once the read comes up short, and the matcher will read
+/// one byte of it: its contract is that the array holds the caller's data up to its length, and
+/// it probes the byte after the region to decide whether the region ends mid-character.
+///
+/// Left stale, that byte is the previous buffer's. A continuation byte there says a character
+/// continues past the region, and a legal empty match at the tail is refused — silently, and
+/// according to what an earlier buffer happened to hold. Demonstrated at the library entry on
+/// 2026-08-27; this pins the window's side of it.
 class WindowTailTest {
 
     @Test

@@ -50,20 +50,16 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 22 phase 1: the filter's mechanics, driven with Stroom's own DS3 as the upstream.
- */
+/// Design 22 phase 1: the filter's mechanics, driven with Stroom's own DS3 as the upstream.
 class FilterRunTest {
 
     private static final Path LEGACY = Paths.get(
             "..", "stroom-shapeshifter-engine", "src", "test", "resources", "fixtures", "legacy");
 
-    /**
-     * Over the records image: each record's {@code who} becomes a {@code <user>}. The eater
-     * between records must never be able to take {@code <record>} itself: under the streamed run a
-     * record at a window's edge cannot match yet, and an eater that could take its open tag would
-     * dissolve it (design 22 phase 1's finding).
-     */
+    /// Over the records image: each record's `who` becomes a `<user>`. The eater
+    /// between records must never be able to take `<record>` itself: under the streamed run a
+    /// record at a window's edge cannot match yet, and an eater that could take its open tag would
+    /// dissolve it (design 22 phase 1's finding).
     private static final String USERS = """
             {"name": "users", "version": 5,
              "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
@@ -93,7 +89,7 @@ class FilterRunTest {
         return Ds3Oracle.errorHandler("ShapeshifterFilter", new LoggingErrorReceiver());
     }
 
-    /** Stroom's DS3 with a configuration over the text given, its events delivered to the handler given. */
+    /// Stroom's DS3 with a configuration over the text given, its events delivered to the handler given.
     private static void ds3(final String config, final String input, final ContentHandler handler) throws Exception {
         final XMLReader ds3 = Ds3Oracle.parser(config);
         ds3.setContentHandler(handler);
@@ -101,7 +97,7 @@ class FilterRunTest {
         ds3.parse(new InputSource(new StringReader(input)));
     }
 
-    /** Stroom's DS3 over a legacy fixture, its events delivered to the handler given. */
+    /// Stroom's DS3 over a legacy fixture, its events delivered to the handler given.
     private static void ds3(final String stem, final ContentHandler handler) throws Exception {
         final String config = Files.readString(LEGACY.resolve(stem + ".ds3.xml"));
         final byte[] input = Files.readAllBytes(LEGACY.resolve(stem + ".in"));
@@ -203,11 +199,9 @@ class FilterRunTest {
         assertThat(downstream.events()).contains("characters \"user4999\"");
     }
 
-    /**
-     * Design 24 phase 2 audit: the filter's text path into a real {@code TextWriter}, the
-     * consumer it is for — what reaches the destination is the text the configuration wrote,
-     * and it is the text the event recorder saw, character for character.
-     */
+    /// Design 24 phase 2 audit: the filter's text path into a real `TextWriter`, the
+    /// consumer it is for — what reaches the destination is the text the configuration wrote,
+    /// and it is the text the event recorder saw, character for character.
     @Test
     void textConfigurationThroughTheFilterReachesATextWriterAsWritten() throws Exception {
         final EventRecorder recorded = new EventRecorder();
@@ -239,17 +233,15 @@ class FilterRunTest {
                 .startsWith("<users><user>").endsWith("</user></users>");
     }
 
-    /** The same transformation as text, delivered as characters as it is written. */
+    /// The same transformation as text, delivered as characters as it is written.
     private static final String USERS_AS_TEXT = USERS
             .replace("{\"element\": {\"name\": \"users\", \"body\": [", "{\"text\": \"<users>\"}, ")
             .replace("\"mode\": \"records\"}}]}}]},", "\"mode\": \"records\"}}, {\"text\": \"</users>\"}]},")
             .replace("{\"element\": {\"name\": \"user\", \"body\": [", "{\"text\": \"<user>\"}, ")
             .replace("\"mode\": \"fields\"}}]}}]},", "\"mode\": \"fields\"}}, {\"text\": \"</user>\"}]},");
 
-    /**
-     * Design 24 phase 2: the text variant streams too — characters delivered while the input is
-     * still arriving — and carries the same values, in the same order, as the structured one.
-     */
+    /// Design 24 phase 2: the text variant streams too — characters delivered while the input is
+    /// still arriving — and carries the same values, in the same order, as the structured one.
     @Test
     void textConfigurationStreamsCharactersAndCarriesTheSameValuesAsTheStructuredOne() throws Exception {
         // The pool compiles on demand now, so ask it for the reading these fixtures are in.
@@ -318,7 +310,7 @@ class FilterRunTest {
         assertThat(run.workerDone(5_000)).isTrue();
     }
 
-    /** A downstream that refuses the first element, as a failing XSLT would. */
+    /// A downstream that refuses the first element, as a failing XSLT would.
     private static final class Refusing extends DefaultHandler {
 
         @Override
@@ -382,13 +374,11 @@ class FilterRunTest {
                 .hasMessage("the engine fell over");
     }
 
-    /**
-     * Design 23 phase 2: the truncation ruling through the pipe. A record larger than
-     * {@code buffer_size} ends the engine's run with a FATAL — on the worker, with most of the
-     * image still to be written by the pipeline's thread. That thread must not be left writing
-     * into a pipe nobody reads: the rest of the document is discarded, endDocument is reached,
-     * and the FATAL is what the pipeline hears.
-     */
+    /// Design 23 phase 2: the truncation ruling through the pipe. A record larger than
+    /// `buffer_size` ends the engine's run with a FATAL — on the worker, with most of the
+    /// image still to be written by the pipeline's thread. That thread must not be left writing
+    /// into a pipe nobody reads: the rest of the document is discarded, endDocument is reached,
+    /// and the FATAL is what the pipeline hears.
     @Test
     @Timeout(value = 20, unit = TimeUnit.SECONDS, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
     void recordLargerThanTheWindowThroughThePipeIsFatalAndDoesNotHangTheWriter() throws Exception {

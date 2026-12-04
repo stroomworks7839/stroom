@@ -39,23 +39,21 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Oniguruma's UTF-8 test suite, run against this engine.
- * <p>
- * The complement to {@link RustCorpusTest}: Rust's corpus is authoritative for the linear
- * subset and by design contains not one backreference, while Oniguruma is a backtracking
- * engine, so its suite is dense in exactly the constructs of the fancy tier — backreferences,
- * lookaround, atomic groups. Expected spans are byte offsets over UTF-8, this engine's native
- * coordinate system, so no translation sits between the corpus and the assertion. Source,
- * licence and conversion are recorded in {@code src/test/resources/oniguruma/README.md}.
- * <p>
- * The dialect is Ruby's, where {@code ^} and {@code $} are always line anchors, so every case
- * compiles under MULTILINE. Refusing a pattern is a documented scope boundary, counted by
- * reason below rather than hidden. A case that compiles but asks a question the two dialects
- * answer differently — Unicode against Ruby's ASCII shorthands, for instance — is listed in
- * {@code oniguruma/ignore} with its reason, the same mechanism fancy-regex maintains for the
- * same corpus.
- */
+/// Oniguruma's UTF-8 test suite, run against this engine.
+///
+/// The complement to [RustCorpusTest]: Rust's corpus is authoritative for the linear
+/// subset and by design contains not one backreference, while Oniguruma is a backtracking
+/// engine, so its suite is dense in exactly the constructs of the fancy tier — backreferences,
+/// lookaround, atomic groups. Expected spans are byte offsets over UTF-8, this engine's native
+/// coordinate system, so no translation sits between the corpus and the assertion. Source,
+/// licence and conversion are recorded in `src/test/resources/oniguruma/README.md`.
+///
+/// The dialect is Ruby's, where `^` and `$` are always line anchors, so every case
+/// compiles under MULTILINE. Refusing a pattern is a documented scope boundary, counted by
+/// reason below rather than hidden. A case that compiles but asks a question the two dialects
+/// answer differently — Unicode against Ruby's ASCII shorthands, for instance — is listed in
+/// `oniguruma/ignore` with its reason, the same mechanism fancy-regex maintains for the
+/// same corpus.
 class OnigurumaCorpusTest {
 
     private record Case(String name, String pattern, String input, int group, int start, int end) {
@@ -117,7 +115,7 @@ class OnigurumaCorpusTest {
         assertThat(run).as("cases actually executed").isGreaterThan(500);
     }
 
-    /** Returns a description of the disagreement, or null. */
+    /// Returns a description of the disagreement, or null.
     private static String check(final BytePattern pattern, final Case testCase) {
         final byte[] data = testCase.input().getBytes(StandardCharsets.UTF_8);
         final ByteMatcher matcher = pattern.matcher();
@@ -188,7 +186,7 @@ class OnigurumaCorpusTest {
         return cases;
     }
 
-    /** The ignore file: {@code name<tab>reason} per line, comments and blanks skipped. */
+    /// The ignore file: `name<tab>reason` per line, comments and blanks skipped.
     private static Map<String, String> loadIgnores() {
         final Map<String, String> ignored = new LinkedHashMap<>();
         for (final String line : readLines("oniguruma/ignore")) {

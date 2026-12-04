@@ -24,7 +24,7 @@ import stroom.shapeshifter.engine.function.Signature;
 
 import java.time.Instant;
 
-/** {@code from-unixTime}: as {@code stroom.pipeline.xsltfunctions.FromUnixTime}: epoch milliseconds to a date. */
+/// `from-unixTime`: as `stroom.pipeline.xsltfunctions.FromUnixTime`: epoch milliseconds to a date.
 public final class FromUnixTimeFunction extends StroomFunction {
 
     public FromUnixTimeFunction() {

@@ -25,29 +25,25 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * Runs one fixture and says, in one string, why it did not match — or nothing, if it did.
- *
- * <p>The runner never asserts. It returns a verdict, and the suites decide what a verdict means
- * given the fixture's ledger status: for {@code PASS} a failure is a failure, for {@code PENDING}
- * a <i>success</i> is the failure, because it means the ledger is out of date.
- *
- * <p>Legacy fixtures are compared on two axes, not one. The output is checked against the golden
- * {@code .out.xml} that came from Java Stroom, and the engine's messages are checked against a
- * {@code .messages} golden. The Rust suite asserts only on output, leaving the warning and error
- * paths dark; lighting them is the one deliberate deviation this port makes, and it is
- * test-side (D33).
- */
+/// Runs one fixture and says, in one string, why it did not match — or nothing, if it did.
+///
+/// The runner never asserts. It returns a verdict, and the suites decide what a verdict means
+/// given the fixture's ledger status: for `PASS` a failure is a failure, for `PENDING`
+/// a *success* is the failure, because it means the ledger is out of date.
+///
+/// Legacy fixtures are compared on two axes, not one. The output is checked against the golden
+/// `.out.xml` that came from Java Stroom, and the engine's messages are checked against a
+/// `.messages` golden. The Rust suite asserts only on output, leaving the warning and error
+/// paths dark; lighting them is the one deliberate deviation this port makes, and it is
+/// test-side (D33).
 public final class GoldenRunner {
 
     private GoldenRunner() {
     }
 
-    /**
-     * Run a fixture.
-     *
-     * @return the reason it did not match, or empty if it matched everything expected of it
-     */
+    /// Run a fixture.
+    ///
+    /// @return the reason it did not match, or empty if it matched everything expected of it
     public static Optional<String> run(final Fixture fixture) {
         try {
             return switch (fixture.family()) {
@@ -152,7 +148,7 @@ public final class GoldenRunner {
         return Optional.empty();
     }
 
-    /** The first line where two texts diverge, reported the way a person reads a diff. */
+    /// The first line where two texts diverge, reported the way a person reads a diff.
     private static String firstDifference(final String expected, final String actual) {
         final List<String> expectedLines = expected.lines().toList();
         final List<String> actualLines = actual.lines().toList();

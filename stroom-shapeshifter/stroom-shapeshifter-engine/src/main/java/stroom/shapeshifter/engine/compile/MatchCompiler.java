@@ -38,17 +38,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The match side of compilation: the patterns a configuration uses, interned once, and each
- * template's match expression compiled against them.
- *
- * <p>Owns the interned patterns as state, because the order matters and is easy to get wrong
- * from outside: a body's compiled form resolves its regex replaces against the interned map,
- * so a template's guard and body patterns are interned before its body is compiled. The key
- * is text, flags and encoding (design 19; design 27 ruling 9): guards and bodies match
- * resolved values, internal form, UTF-8 whatever the feed's encoding, and only the match
- * vocabulary sees feed bytes and compiles for the template's encoding.
- */
+/// The match side of compilation: the patterns a configuration uses, interned once, and each
+/// template's match expression compiled against them.
+///
+/// Owns the interned patterns as state, because the order matters and is easy to get wrong
+/// from outside: a body's compiled form resolves its regex replaces against the interned map,
+/// so a template's guard and body patterns are interned before its body is compiled. The key
+/// is text, flags and encoding (design 19; design 27 ruling 9): guards and bodies match
+/// resolved values, internal form, UTF-8 whatever the feed's encoding, and only the match
+/// vocabulary sees feed bytes and compiles for the template's encoding.
 final class MatchCompiler {
 
     private final Map<PatternKey, BytePattern> patterns = new HashMap<>();
@@ -62,20 +60,16 @@ final class MatchCompiler {
         this.formats = formats;
     }
 
-    /**
-     * Every pattern interned so far, keyed by text, flags and encoding.
-     */
+    /// Every pattern interned so far, keyed by text, flags and encoding.
     Map<PatternKey, BytePattern> patterns() {
         return patterns;
     }
 
-    /**
-     * Intern a template's patterns and compile its match, in that order.
-     *
-     * @param matchEncoding the encoding the template's match vocabulary sees: its own
-     *                      declaration, or the source's — and there is only one, since design 32
-     *                      settles the encoding before anything compiles
-     */
+    /// Intern a template's patterns and compile its match, in that order.
+    ///
+    /// @param matchEncoding the encoding the template's match vocabulary sees: its own
+    ///                      declaration, or the source's — and there is only one, since design 32
+    ///                      settles the encoding before anything compiles
     CompiledMatch compile(final Template template,
                           final Encoding matchEncoding,
                           final Interner names) {
@@ -87,14 +81,12 @@ final class MatchCompiler {
         return compileMatch(template, matchEncoding, names);
     }
 
-    /**
-     * Compile the patterns hiding inside bodies and conditions.
-     *
-     * <p>A template's own pattern is obvious; these are the ones in a {@code matches} test or a
-     * regex {@code replace}, nested arbitrarily deep in a {@code choose} inside a
-     * {@code variable}. They are just as capable of being wrong, and finding out at compile time
-     * is the difference between a configuration that is rejected and one that fails on a record.
-     */
+    /// Compile the patterns hiding inside bodies and conditions.
+    ///
+    /// A template's own pattern is obvious; these are the ones in a `matches` test or a
+    /// regex `replace`, nested arbitrarily deep in a `choose` inside a
+    /// `variable`. They are just as capable of being wrong, and finding out at compile time
+    /// is the difference between a configuration that is rejected and one that fails on a record.
     private void collect(final List<OutputNode> body, final Template template) {
         for (final OutputNode node : body) {
             // An instruction with a pattern of its own says so on the model (D47).
@@ -122,9 +114,7 @@ final class MatchCompiler {
         }
     }
 
-    /**
-     * A body's and a condition's patterns run over resolved values: {@link PatternKey#ofValue}.
-     */
+    /// A body's and a condition's patterns run over resolved values: [PatternKey#ofValue].
     private void collect(final Condition condition, final Template template) {
         switch (condition) {
             case final Condition.Matches matches -> intern(PatternKey.ofValue(matches.pattern()), template);
@@ -257,11 +247,9 @@ final class MatchCompiler {
         return groupNames;
     }
 
-    /**
-     * A match sequence (design 38 §3b): each pattern part compiled as a pattern, its labels
-     * renumbered after the parts before it; a take or a read is one group of its own; a length names a
-     * label matched by an earlier part, a variable, or a number.
-     */
+    /// A match sequence (design 38 §3b): each pattern part compiled as a pattern, its labels
+    /// renumbered after the parts before it; a take or a read is one group of its own; a length names a
+    /// label matched by an earlier part, a variable, or a number.
     private CompiledMatch compileParts(final Template template,
                                        final MatchExpression.Parts parts,
                                        final Encoding matchEncoding,
@@ -330,7 +318,7 @@ final class MatchCompiler {
         return new CompiledMatch.Parts(compiled.toArray(new CompiledMatch.CompiledPart[0]), groups, groupNames);
     }
 
-    /** The node as a tag with nothing else — bare, or labelled with no cast — else null. */
+    /// The node as a tag with nothing else — bare, or labelled with no cast — else null.
     private static PatternNode.Tag bareTag(final PatternNode node) {
         if (node instanceof final PatternNode.Tag tag && !tag.text().isEmpty()) {
             return tag;
@@ -366,11 +354,9 @@ final class MatchCompiler {
         };
     }
 
-    /**
-     * A delimiter's byte form, through the same {@link Encoding#encode} the rest of the engine
-     * uses: one encode path, one truth, so a RAW template's delimiter and its patterns cannot
-     * disagree about the bytes of one text (design 19 phase 0).
-     */
+    /// A delimiter's byte form, through the same [Encoding#encode] the rest of the engine
+    /// uses: one encode path, one truth, so a RAW template's delimiter and its patterns cannot
+    /// disagree about the bytes of one text (design 19 phase 0).
     private static byte[] encode(final String text, final Encoding encoding) {
         return text == null
                 ? null

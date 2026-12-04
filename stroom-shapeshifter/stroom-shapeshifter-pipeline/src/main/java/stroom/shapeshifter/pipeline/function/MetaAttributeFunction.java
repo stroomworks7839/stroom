@@ -28,10 +28,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.Map;
 
-/**
- * {@code meta-attribute}: as {@code stroom.pipeline.xsltfunctions.MetaAttribute}: the stream's
- * attributes from the data store, fetched once per run, by key.
- */
+/// `meta-attribute`: as `stroom.pipeline.xsltfunctions.MetaAttribute`: the stream's
+/// attributes from the data store, fetched once per run, by key.
 public final class MetaAttributeFunction extends StroomFunction {
 
     public MetaAttributeFunction() {

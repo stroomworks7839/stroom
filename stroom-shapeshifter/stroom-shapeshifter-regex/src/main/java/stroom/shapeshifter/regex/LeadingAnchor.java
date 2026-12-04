@@ -16,25 +16,23 @@
 
 package stroom.shapeshifter.regex;
 
-/**
- * Where a pattern's own leading anchor allows a match to begin — the parser's conclusion,
- * published through {@link BytePattern#leadingAnchor()}.
- *
- * <p>This is a fact about the <em>pattern</em>, distinct from {@link Anchoring}, which is the
- * <em>question</em> a caller asks. The two meet in one useful theorem: for an {@link #INPUT}
- * pattern, the unanchored question and the anchored question always have the same answer, so
- * a caller may ask the cheaper one. The search loops already act on this fact internally —
- * publishing it lets a caller dispatching many patterns act on it too, without deriving it
- * from the pattern text and risking a disagreement with the parser.
- */
+/// Where a pattern's own leading anchor allows a match to begin — the parser's conclusion,
+/// published through [BytePattern#leadingAnchor()].
+///
+/// This is a fact about the *pattern*, distinct from [Anchoring], which is the
+/// *question* a caller asks. The two meet in one useful theorem: for an [#INPUT]
+/// pattern, the unanchored question and the anchored question always have the same answer, so
+/// a caller may ask the cheaper one. The search loops already act on this fact internally —
+/// publishing it lets a caller dispatching many patterns act on it too, without deriving it
+/// from the pattern text and risking a disagreement with the parser.
 public enum LeadingAnchor {
 
-    /** No leading anchor: a match may begin anywhere. */
+    /// No leading anchor: a match may begin anywhere.
     NONE,
 
-    /** Anchored to line starts ({@code (?m)^}): the region start, or anywhere after a newline. */
+    /// Anchored to line starts (`(?m)^`): the region start, or anywhere after a newline.
     LINE,
 
-    /** Anchored to the start of the input ({@code ^} or {@code \A}): the region start only. */
+    /// Anchored to the start of the input (`^` or `\A`): the region start only.
     INPUT
 }

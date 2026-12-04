@@ -55,15 +55,13 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 26 phase 3: group B, each variant against the holder or service it reads, set up as
- * Stroom's own tests set them up — {@code TestCurrentUser}, {@code TestGet}, {@code TestPut},
- * {@code TestLog}, {@code TestManifest}, {@code TestMetaStream} — and, for the rest, on cases
- * read from the Saxon class.
- */
+/// Design 26 phase 3: group B, each variant against the holder or service it reads, set up as
+/// Stroom's own tests set them up — `TestCurrentUser`, `TestGet`, `TestPut`,
+/// `TestLog`, `TestManifest`, `TestMetaStream` — and, for the rest, on cases
+/// read from the Saxon class.
 class ContextFunctionsTest {
 
-    /** A context whose location is fixed and whose services are a map. */
+    /// A context whose location is fixed and whose services are a map.
     static final class Fixed implements FunctionContext {
 
         final List<String> warnings = new ArrayList<>();
@@ -132,7 +130,7 @@ class ContextFunctionsTest {
     }
 
     private final Fixed context = new Fixed();
-    /** Bound once per test, as the engine binds once per run: a function's own cache lives for the run. */
+    /// Bound once per test, as the engine binds once per run: a function's own cache lives for the run.
     private final Map<String, FunctionCall> bound = new HashMap<>();
 
     private String call(final String function, final Object... values) {
@@ -330,10 +328,8 @@ class ContextFunctionsTest {
         assertThat(call("link", "here", "http://x", "browser")).isEqualTo("[here](http://x){browser}");
     }
 
-    /**
-     * Phase 3 audit: {@code log} at FATAL puts a FATAL in the run's messages, which the pipeline
-     * hears after the run, and the run itself goes on — a message is not a failure.
-     */
+    /// Phase 3 audit: `log` at FATAL puts a FATAL in the run's messages, which the pipeline
+    /// hears after the run, and the run itself goes on — a message is not a failure.
     @Test
     void logAtFatalIsReportedAndTheRunGoesOn() {
         final String json = """

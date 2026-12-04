@@ -26,7 +26,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
-/** {@code encode-url}: as {@code stroom.pipeline.xsltfunctions.EncodeUrl}. */
+/// `encode-url`: as `stroom.pipeline.xsltfunctions.EncodeUrl`.
 public final class EncodeUrlFunction extends StroomFunction {
 
     public EncodeUrlFunction() {

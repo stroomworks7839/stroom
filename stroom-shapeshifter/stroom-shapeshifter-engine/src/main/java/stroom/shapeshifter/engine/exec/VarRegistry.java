@@ -23,83 +23,81 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.Arrays;
 
-/**
- * The variables in scope, and their values.
- *
- * <p><b>A name is a slot, not a string</b> (design 30 phase 5). Every name a configuration uses
- * was interned when it compiled, so a read is an array access: no hash, and no walk outwards
- * through a stack of maps. The counting behind this found 252,553 hash lookups per operation on
- * {@code log_sessions} and 140,892 on {@code apache_httpd}, four fifths of them the walk's
- * per-level hash on a walk only 1.35 levels deep — many shallow lookups rather than a few deep
- * ones, which is exactly the case where removing the hash is the whole win.
- *
- * <p><b>A slot holds a value</b> (design 35 §8). A scalar's slot holds the value; a list's holds
- * a {@link TypedValue.List}; a map's a {@link TypedValue.Map}. What this replaced was a
- * {@code Store} per slot — a sparse array of per-match history behind every name, scalar or not —
- * which was an object and an indirection on every reference resolution, the hottest read in the
- * engine. The history a list needs is now a list, declared as one.
- *
- * <p><b>The slot array is fixed.</b> It is sized once from the names the configuration declares
- * and never grows: a key-value capture puts into a declared map rather than minting a slot per
- * key it reads out of the data, which was the one thing that used to grow it.
- *
- * <h2>Scopes are an undo log</h2>
- *
- * <p>There is one array for the run and a log of what to put back. Entering a declaring
- * execution records the log's height and, per declared name, saves the slot's current value and
- * sets it unset; leaving unwinds to the mark <b>in reverse</b>, which is what makes a name declared
- * twice on the way down come back to the binding outside both rather than to the one in between.
- * So a scope is an {@code int}, and nothing is allocated to open one: declaring writes null, and
- * a collection comes into being on its first mutation, in the slot its declaration owns.
- *
- * <p>Restore-on-exit is what gives clear-on-exit: an execution's declarations restore to what was
- * there before it, which was unset, so the next execution starts unset; and it gives recursion
- * its own variables for free, because an inner execution's declaration logs and restores just the
- * same (design 35 §4).
- *
- * <p><b>A collection a scope discards is parked, not dropped</b> (design 37 phase 2). The slot
- * a declaration owns is the same slot on every entry, and the collection it held on the last
- * exit — cleared — is what the next entry's first mutation, or its initial table, refills. So a
- * template declaring a map allocates that map once per run rather than once per execution.
- * Nothing observes the reuse: a collection has one owner (design 35 §11), every read hands out
- * an element or a fresh list, the one value that leaves a scope is {@link #detach}ed before the
- * exit, and the parked object is reachable from nothing but here. What a cleared collection
- * held — nested copies included — goes to the collector, as before.
- *
- * <p>{@code owner} is what keeps the log bounded: it holds the depth that installed each slot's
- * current binding, so declaring a name this scope already holds is the no-op it always was
- * rather than another entry.
- *
- * <h2>The live-element counter</h2>
- *
- * <p>One run-wide count of the elements every collection in a slot holds (design 35 §11): every
- * append or put increments it, and a clear or a scope exit that discards a collection decrements
- * it by that collection's size, in O(1). It is a bound on memory, judged by the interpreter
- * against {@code max_sequence_entries}; it is exact while no collection is reachable from two
- * slots, which nothing here does.
- *
- * <p>What is in here is the <b>author's</b> names, and only those. The engine's own are
- * {@link Frames}, which design 30 phase 4 gave them — every one of them, since design 35 phase 5
- * moved the group's members there too. Nothing is reserved.
- */
+/// The variables in scope, and their values.
+///
+/// **A name is a slot, not a string** (design 30 phase 5). Every name a configuration uses
+/// was interned when it compiled, so a read is an array access: no hash, and no walk outwards
+/// through a stack of maps. The counting behind this found 252,553 hash lookups per operation on
+/// `log_sessions` and 140,892 on `apache_httpd`, four fifths of them the walk's
+/// per-level hash on a walk only 1.35 levels deep — many shallow lookups rather than a few deep
+/// ones, which is exactly the case where removing the hash is the whole win.
+///
+/// **A slot holds a value** (design 35 §8). A scalar's slot holds the value; a list's holds
+/// a [TypedValue.List]; a map's a [TypedValue.Map]. What this replaced was a
+/// `Store` per slot — a sparse array of per-match history behind every name, scalar or not —
+/// which was an object and an indirection on every reference resolution, the hottest read in the
+/// engine. The history a list needs is now a list, declared as one.
+///
+/// **The slot array is fixed.** It is sized once from the names the configuration declares
+/// and never grows: a key-value capture puts into a declared map rather than minting a slot per
+/// key it reads out of the data, which was the one thing that used to grow it.
+///
+/// ## Scopes are an undo log
+///
+/// There is one array for the run and a log of what to put back. Entering a declaring
+/// execution records the log's height and, per declared name, saves the slot's current value and
+/// sets it unset; leaving unwinds to the mark **in reverse**, which is what makes a name declared
+/// twice on the way down come back to the binding outside both rather than to the one in between.
+/// So a scope is an `int`, and nothing is allocated to open one: declaring writes null, and
+/// a collection comes into being on its first mutation, in the slot its declaration owns.
+///
+/// Restore-on-exit is what gives clear-on-exit: an execution's declarations restore to what was
+/// there before it, which was unset, so the next execution starts unset; and it gives recursion
+/// its own variables for free, because an inner execution's declaration logs and restores just the
+/// same (design 35 §4).
+///
+/// **A collection a scope discards is parked, not dropped** (design 37 phase 2). The slot
+/// a declaration owns is the same slot on every entry, and the collection it held on the last
+/// exit — cleared — is what the next entry's first mutation, or its initial table, refills. So a
+/// template declaring a map allocates that map once per run rather than once per execution.
+/// Nothing observes the reuse: a collection has one owner (design 35 §11), every read hands out
+/// an element or a fresh list, the one value that leaves a scope is [#detach]ed before the
+/// exit, and the parked object is reachable from nothing but here. What a cleared collection
+/// held — nested copies included — goes to the collector, as before.
+///
+/// `owner` is what keeps the log bounded: it holds the depth that installed each slot's
+/// current binding, so declaring a name this scope already holds is the no-op it always was
+/// rather than another entry.
+///
+/// ## The live-element counter
+///
+/// One run-wide count of the elements every collection in a slot holds (design 35 §11): every
+/// append or put increments it, and a clear or a scope exit that discards a collection decrements
+/// it by that collection's size, in O(1). It is a bound on memory, judged by the interpreter
+/// against `max_sequence_entries`; it is exact while no collection is reachable from two
+/// slots, which nothing here does.
+///
+/// What is in here is the **author's** names, and only those. The engine's own are
+/// [Frames], which design 30 phase 4 gave them — every one of them, since design 35 phase 5
+/// moved the group's members there too. Nothing is reserved.
 public final class VarRegistry {
 
-    /** Not bound by any scope. */
+    /// Not bound by any scope.
     private static final int UNBOUND = -1;
 
-    /** How many undo entries the log starts with; it doubles from there. */
+    /// How many undo entries the log starts with; it doubles from there.
     private static final int UNDO_INITIAL = 64;
 
-    /** Every slot's current value, by {@link VarName#slot()}; null is unset. */
+    /// Every slot's current value, by [VarName#slot()]; null is unset.
     private final TypedValue[] slots;
 
-    /** The scope depth that installed each slot's current binding, or {@link #UNBOUND}. */
+    /// The scope depth that installed each slot's current binding, or [#UNBOUND].
     private final int[] owner;
 
-    /** What each name was declared to hold, by slot; {@code SCALAR} for a name declared in place. */
+    /// What each name was declared to hold, by slot; `SCALAR` for a name declared in place.
     private final Declaration.Type[] types;
 
-    /** Per slot, the collection its last scope discarded, cleared and waiting to be refilled. */
+    /// Per slot, the collection its last scope discarded, cleared and waiting to be refilled.
     private final TypedValue.Collection[] spare;
 
     private int[] marks = new int[16];
@@ -108,19 +106,19 @@ public final class VarRegistry {
     // The undo log, as three parallel arrays: which slot an entry restores, what owned it, and
     // what it held. They are grown together in declare() and must stay the same length.
 
-    /** The slot each entry restores. */
+    /// The slot each entry restores.
     private int[] undoSlot;
 
-    /** The scope depth that owned the slot before the entry replaced it. */
+    /// The scope depth that owned the slot before the entry replaced it.
     private int[] undoOwner;
 
-    /** What each entry replaced. */
+    /// What each entry replaced.
     private TypedValue[] undoSaved;
 
-    /** How many entries are live, which is also the next free index in all three. */
+    /// How many entries are live, which is also the next free index in all three.
     private int undoCount;
 
-    /** How many elements the collections in every slot hold between them. */
+    /// How many elements the collections in every slot hold between them.
     private long live;
 
     private final Frames frames = new Frames();
@@ -139,17 +137,17 @@ public final class VarRegistry {
         this.undoSaved = new TypedValue[UNDO_INITIAL];
     }
 
-    /** The engine's own variables, which are frames rather than names. */
+    /// The engine's own variables, which are frames rather than names.
     public Frames frames() {
         return frames;
     }
 
-    /** What a name was declared to hold. */
+    /// What a name was declared to hold.
     public Declaration.Type typeOf(final VarName name) {
         return types[name.slot()];
     }
 
-    /** Enter a new scope that declares nothing yet. */
+    /// Enter a new scope that declares nothing yet.
     public void push() {
         if (depth == marks.length) {
             marks = Arrays.copyOf(marks, marks.length * 2);
@@ -157,10 +155,8 @@ public final class VarRegistry {
         marks[depth++] = undoCount;
     }
 
-    /**
-     * Enter a new scope declaring a set of names settled at compile time — a template's
-     * declarations, a call's parameters, a loop's {@code as}.
-     */
+    /// Enter a new scope declaring a set of names settled at compile time — a template's
+    /// declarations, a call's parameters, a loop's `as`.
     public void push(final VarName[] declared) {
         push();
         for (final VarName name : declared) {
@@ -168,10 +164,8 @@ public final class VarRegistry {
         }
     }
 
-    /**
-     * The same, with what each name starts as: a map declared with entries starts as a copy
-     * of its table (design 35 §5); null starts unset, which costs nothing.
-     */
+    /// The same, with what each name starts as: a map declared with entries starts as a copy
+    /// of its table (design 35 §5); null starts unset, which costs nothing.
     public void push(final VarName[] declared, final TypedValue[] initial) {
         push();
         for (int i = 0; i < declared.length; i++) {
@@ -182,7 +176,7 @@ public final class VarRegistry {
         }
     }
 
-    /** Leave the current scope, restoring every name it declared to what it held outside. */
+    /// Leave the current scope, restoring every name it declared to what it held outside.
     public void pop() {
         if (depth == 0) {
             throw new IllegalStateException("Cannot pop the global scope");
@@ -198,17 +192,15 @@ public final class VarRegistry {
         undoCount = mark;
     }
 
-    /** A name's value, or null when it is unset. */
+    /// A name's value, or null when it is unset.
     public TypedValue get(final VarName name) {
         return slots[name.slot()];
     }
 
-    /**
-     * Set a name's value in the slot its declaration owns. A collection is <b>copied</b> on the
-     * way in (design 35 §11, ruled 2026-09-14): every collection has one owner, so the
-     * live-element count stays exact and no mutation is visible through a second name. A
-     * collection replaced here leaves the count, as one discarded on exit does.
-     */
+    /// Set a name's value in the slot its declaration owns. A collection is **copied** on the
+    /// way in (design 35 §11, ruled 2026-09-14): every collection has one owner, so the
+    /// live-element count stays exact and no mutation is visible through a second name. A
+    /// collection replaced here leaves the count, as one discarded on exit does.
     public void set(final VarName name, final TypedValue value) {
         final int slot = name.slot();
         // A scalar over a scalar is the write a capture makes on every match, and it is one
@@ -235,10 +227,8 @@ public final class VarRegistry {
         live += TypedValue.Collection.elementsOf(stored);
     }
 
-    /**
-     * Install a collection this registry already owns — one made and counted here, and
-     * being moved rather than stored — without copying or recounting it.
-     */
+    /// Install a collection this registry already owns — one made and counted here, and
+    /// being moved rather than stored — without copying or recounting it.
     public void adopt(final VarName name, final TypedValue.Collection owned) {
         final int slot = name.slot();
         discard(slot);
@@ -246,11 +236,9 @@ public final class VarRegistry {
         live += owned.elements();
     }
 
-    /**
-     * A deep copy of a collection into the slot's parked one when there is one of the same
-     * kind, and into a new one otherwise. The parked object is reachable from nothing else, so
-     * it cannot be the source.
-     */
+    /// A deep copy of a collection into the slot's parked one when there is one of the same
+    /// kind, and into a new one otherwise. The parked object is reachable from nothing else, so
+    /// it cannot be the source.
     private TypedValue.Collection filled(final int slot, final TypedValue.Collection source) {
         final TypedValue.Collection parked = take(slot);
         switch (source) {
@@ -272,17 +260,15 @@ public final class VarRegistry {
         }
     }
 
-    /** The slot's parked collection, if any, no longer parked. */
+    /// The slot's parked collection, if any, no longer parked.
     private TypedValue.Collection take(final int slot) {
         final TypedValue.Collection parked = spare[slot];
         spare[slot] = null;
         return parked;
     }
 
-    /**
-     * Let go of what a slot holds: its elements leave the count, and a collection is cleared
-     * and parked for the slot's next use. The caller overwrites the slot.
-     */
+    /// Let go of what a slot holds: its elements leave the count, and a collection is cleared
+    /// and parked for the slot's next use. The caller overwrites the slot.
     private void discard(final int slot) {
         final TypedValue value = slots[slot];
         if (value instanceof final TypedValue.Collection collection) {
@@ -294,12 +280,10 @@ public final class VarRegistry {
         }
     }
 
-    /**
-     * Take the collection a name holds out of its slot, leaving the slot unset and the elements
-     * uncounted, so that it can be carried across a scope exit and {@link #adopt}ed outside —
-     * the one move a value makes out of a scope (a variable's promoted captures, design 33 §11).
-     * Null when the slot holds no collection.
-     */
+    /// Take the collection a name holds out of its slot, leaving the slot unset and the elements
+    /// uncounted, so that it can be carried across a scope exit and [#adopt]ed outside —
+    /// the one move a value makes out of a scope (a variable's promoted captures, design 33 §11).
+    /// Null when the slot holds no collection.
     public TypedValue.Collection detach(final VarName name) {
         final int slot = name.slot();
         if (slots[slot] instanceof final TypedValue.Collection collection) {
@@ -310,15 +294,13 @@ public final class VarRegistry {
         return null;
     }
 
-    /** Count elements a mutation added to, or took from, a collection reached by reference. */
+    /// Count elements a mutation added to, or took from, a collection reached by reference.
     public void grew(final long delta) {
         live += delta;
     }
 
-    /**
-     * Declare a name in the <i>current</i> scope: its value outside is logged and restored on
-     * exit, and inside it starts unset.
-     */
+    /// Declare a name in the *current* scope: its value outside is logged and restored on
+    /// exit, and inside it starts unset.
     public void declare(final VarName name) {
         final int slot = name.slot();
         if (owner[slot] == depth) {
@@ -345,16 +327,14 @@ public final class VarRegistry {
         owner[slot] = depth;
     }
 
-    /** A name's value from the current scope only, ignoring anything outside it. */
+    /// A name's value from the current scope only, ignoring anything outside it.
     public TypedValue fromCurrentScope(final VarName name) {
         final int slot = name.slot();
         return owner[slot] == depth ? slots[slot] : null;
     }
 
-    /**
-     * The list a name holds, made on first use in the slot its declaration owns. A slot holding
-     * something else — a scalar bound where a list was declared — is replaced, as a bind replaces.
-     */
+    /// The list a name holds, made on first use in the slot its declaration owns. A slot holding
+    /// something else — a scalar bound where a list was declared — is replaced, as a bind replaces.
     public TypedValue.List list(final VarName name) {
         final int slot = name.slot();
         if (slots[slot] instanceof final TypedValue.List list) {
@@ -367,7 +347,7 @@ public final class VarRegistry {
         return made;
     }
 
-    /** The map a name holds, made on first use — see {@link #list}. */
+    /// The map a name holds, made on first use — see [#list].
     public TypedValue.Map map(final VarName name) {
         final int slot = name.slot();
         if (slots[slot] instanceof final TypedValue.Map map) {
@@ -380,7 +360,7 @@ public final class VarRegistry {
         return made;
     }
 
-    /** The set a name holds, made on first use — see {@link #list}. */
+    /// The set a name holds, made on first use — see [#list].
     public TypedValue.Set setOf(final VarName name) {
         final int slot = name.slot();
         if (slots[slot] instanceof final TypedValue.Set set) {
@@ -393,24 +373,22 @@ public final class VarRegistry {
         return made;
     }
 
-    /**
-     * Put a value at a 0-based index of a name's list — absence included — counting what that
-     * grows. The capture's write: a match number is a 1-based position, and the caller says
-     * which index that is.
-     */
+    /// Put a value at a 0-based index of a name's list — absence included — counting what that
+    /// grows. The capture's write: a match number is a 1-based position, and the caller says
+    /// which index that is.
     public void setAt(final VarName name, final int index, final TypedValue value) {
         final TypedValue stored = TypedValue.Collection.stored(value);
         live += list(name).set(index, stored) + TypedValue.Collection.elementsOf(stored);
     }
 
-    /** Append to a name's list, counting the element and what it brings. */
+    /// Append to a name's list, counting the element and what it brings.
     public void append(final VarName name, final TypedValue value) {
         final TypedValue stored = TypedValue.Collection.stored(value);
         list(name).append(stored);
         live += 1 + TypedValue.Collection.elementsOf(stored);
     }
 
-    /** Put an entry in a name's map, counting a new key and what its value brings. */
+    /// Put an entry in a name's map, counting a new key and what its value brings.
     public void put(final VarName name, final TypedValue key, final TypedValue value) {
         final TypedValue stored = TypedValue.Collection.stored(value);
         final TypedValue before = map(name).put(key, stored);
@@ -420,7 +398,7 @@ public final class VarRegistry {
                 + TypedValue.Collection.elementsOf(stored);
     }
 
-    /** Empty a name's collection, if it holds one, releasing its elements from the count. */
+    /// Empty a name's collection, if it holds one, releasing its elements from the count.
     public void clear(final VarName name) {
         if (slots[name.slot()] instanceof final TypedValue.Collection collection) {
             live -= collection.elements();
@@ -428,7 +406,7 @@ public final class VarRegistry {
         }
     }
 
-    /** How many elements every collection in a slot holds between them. */
+    /// How many elements every collection in a slot holds between them.
     public long live() {
         return live;
     }

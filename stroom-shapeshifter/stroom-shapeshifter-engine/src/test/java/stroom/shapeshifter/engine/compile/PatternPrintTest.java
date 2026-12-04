@@ -29,11 +29,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The forms a tree prints as, for the nodes no explode makes — {@code PatternExplodeTest}
- * covers the exploded ones over the whole corpus — and the grouping rules that keep a printed
- * tree meaning what the tree meant.
- */
+/// The forms a tree prints as, for the nodes no explode makes — `PatternExplodeTest`
+/// covers the exploded ones over the whole corpus — and the grouping rules that keep a printed
+/// tree meaning what the tree meant.
 class PatternPrintTest {
 
     private static final RegexFlags NONE = RegexFlags.none();
@@ -90,7 +88,7 @@ class PatternPrintTest {
         assertThat(print(labelled)).isEqualTo("([0-9]+):(?<port>[\\s\\S]{2})");
     }
 
-    /** What the editor does on every keystroke: the exploded tree of a regex, printed, is a regex. */
+    /// What the editor does on every keystroke: the exploded tree of a regex, printed, is a regex.
     @Test
     void anExplodedTreePrintsAsARegexAgain() {
         final String regex = "^(?<level>ERROR|WARN|INFO) +(?<msg>.*?)(?=\\n|$)";

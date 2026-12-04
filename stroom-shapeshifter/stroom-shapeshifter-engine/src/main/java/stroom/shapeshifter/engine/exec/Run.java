@@ -40,22 +40,20 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
 
-/**
- * One run of a compiled configuration over one input.
- *
- * <p>Owns what a run is: the graph, the sink, the messages, the function runtime, the body
- * interpreter and the level dispatcher wired to each other, and the encoding in force. It
- * settles the byte-order mark, splits the document template's body around its
- * {@code apply-templates} — the prologue written once at the start, the tail once at the end,
- * the loop between them handing the input to the level, window by window or chunk by chunk —
- * and turns an abort into the run's last message.
- */
+/// One run of a compiled configuration over one input.
+///
+/// Owns what a run is: the graph, the sink, the messages, the function runtime, the body
+/// interpreter and the level dispatcher wired to each other, and the encoding in force. It
+/// settles the byte-order mark, splits the document template's body around its
+/// `apply-templates` — the prologue written once at the start, the tail once at the end,
+/// the loop between them handing the input to the level, window by window or chunk by chunk —
+/// and turns an abort into the run's last message.
 public final class Run {
 
     private final CompiledProject compiled;
-    /** The run's sink paired with what it accepts, once (design 25 §3). */
+    /// The run's sink paired with what it accepts, once (design 25 §3).
     private final Output out;
-    /** What a prologue or a tail works on: nothing. */
+    /// What a prologue or a tail works on: nothing.
     private static final TypedValue NO_CONTENT = TypedValue.utf8(new byte[0]);
 
     /// How much input a streamed run whose root reads records may hold whole: 256 MiB (design 42
@@ -66,20 +64,18 @@ public final class Run {
     public static final int NATIVE_WHOLE_LIMIT = 256 * 1024 * 1024;
 
     private final MessageLog messages;
-    /** The functions bound to this run, and what they may reach (design 26). */
+    /// The functions bound to this run, and what they may reach (design 26).
     private final FunctionRuntime functions;
 
-    /** The body interpreter, which the level hands a winning match's body to. */
+    /// The body interpreter, which the level hands a winning match's body to.
     private final Body body;
-    /** The dispatcher of one level against one region, which the body's apply-templates hands a region to. */
+    /// The dispatcher of one level against one region, which the body's apply-templates hands a region to.
     private final Level level;
-    /**
-     * The encoding in force: the one the graph was compiled for, settled before anything runs
-     * (design 32). A byte-order mark naming a transcode-family encoding refuses the run, and one
-     * naming anything else the graph was not compiled for is warned about ({@link #applyMark}).
-     */
+    /// The encoding in force: the one the graph was compiled for, settled before anything runs
+    /// (design 32). A byte-order mark naming a transcode-family encoding refuses the run, and one
+    /// naming anything else the graph was not compiled for is warned about ([#applyMark]).
     private final Encoding encoding;
-    /** Whether the run is watched: a watched root slices its groups so the trace can place captures. */
+    /// Whether the run is watched: a watched root slices its groups so the trace can place captures.
     private final boolean watched;
     /// The most a streamed run whose root reads records holds whole, [#NATIVE_WHOLE_LIMIT] but in tests.
     private final int wholeLimit;
@@ -103,14 +99,12 @@ public final class Run {
         this.messages.frames(level::currentFrame);
     }
 
-    /**
-     * Run a compiled configuration over a stream, through the window: memory is bounded by the
-     * configuration's buffer size, and a single match must fit within it (E13, design 23).
-     *
-     * @param mode     normal, or a preview, which does not call impure functions (design 26 §4)
-     * @param services what the functions bound to this run may reach
-     * @return everything the engine had to say, in the order it said it
-     */
+    /// Run a compiled configuration over a stream, through the window: memory is bounded by the
+    /// configuration's buffer size, and a single match must fit within it (E13, design 23).
+    ///
+    /// @param mode     normal, or a preview, which does not call impure functions (design 26 §4)
+    /// @param services what the functions bound to this run may reach
+    /// @return everything the engine had to say, in the order it said it
     public static List<Message> stream(final CompiledProject compiled,
                                        final InputStream input,
                                        final OutputSink sink,
@@ -143,15 +137,13 @@ public final class Run {
                 .run(transcoded(compiled, input), false);
     }
 
-    /**
-     * Run a compiled configuration over an input held whole. A match sequence's absolute seek
-     * needs it — meaningless over a window — and a whole buffer has no edge for a match to run
-     * into.
-     *
-     * @param mode     normal, or a preview, which does not call impure functions (design 26 §4)
-     * @param services what the functions bound to this run may reach
-     * @return everything the engine had to say, in the order it said it
-     */
+    /// Run a compiled configuration over an input held whole. A match sequence's absolute seek
+    /// needs it — meaningless over a window — and a whole buffer has no edge for a match to run
+    /// into.
+    ///
+    /// @param mode     normal, or a preview, which does not call impure functions (design 26 §4)
+    /// @param services what the functions bound to this run may reach
+    /// @return everything the engine had to say, in the order it said it
     public static List<Message> whole(final CompiledProject compiled,
                                       final InputStream input,
                                       final OutputSink sink,
@@ -162,12 +154,10 @@ public final class Run {
                 .run(transcoded(compiled, input), true);
     }
 
-    /**
-     * A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
-     * 19 phase 6): reported by default, replaced under {@code ignore_errors}. A root that reads a
-     * binary format reads the bytes as stored, which no encoding describes, so they are never
-     * transcoded: decoded and encoded again, a Parquet file would be other bytes.
-     */
+    /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
+    /// 19 phase 6): reported by default, replaced under `ignore_errors`. A root that reads a
+    /// binary format reads the bytes as stored, which no encoding describes, so they are never
+    /// transcoded: decoded and encoded again, a Parquet file would be other bytes.
     private static InputStream transcoded(final CompiledProject compiled, final InputStream input) {
         return compiled.transcodeFrom() != null && !compiled.readsBytes()
                 ? Transcode.wrap(input, compiled.transcodeFrom().charset(), compiled.project().source().ignoreErrors())
@@ -201,8 +191,8 @@ public final class Run {
         return List.copyOf(messages);
     }
 
-    /** The document template: its prologue, the loop over the input where its apply-templates was,
-     * its tail. */
+    /// The document template: its prologue, the loop over the input where its apply-templates was,
+    /// its tail.
     private void document(final TypedValue.Stream input, final boolean wholeBuffer) {
         // Which template is the document, where its apply-templates sits, what the loop
         // dispatches to and under which dispatch: all settled when the project compiled, because
@@ -259,13 +249,11 @@ public final class Run {
         return false;
     }
 
-    /**
-     * Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the
-     * roots that do not slide — classify, which consumes nothing, and any, which excises from a
-     * working copy — work chunk at a time.
-     * Everything else streams through the window (E13, design 23). The byte-order mark is read
-     * once at the front, whichever way, and counts toward every absolute offset.
-     */
+    /// Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the
+    /// roots that do not slide — classify, which consumes nothing, and any, which excises from a
+    /// working copy — work chunk at a time.
+    /// Everything else streams through the window (E13, design 23). The byte-order mark is read
+    /// once at the front, whichever way, and counts toward every absolute offset.
     private void dispatchInput(final CompiledTemplate[] roots,
                                final Dispatch rootDispatch,
                                final boolean rootIgnoreErrors,
@@ -348,23 +336,21 @@ public final class Run {
         return all;
     }
 
-    /**
-     * What a byte-order mark at the front of the input means for the run.
-     *
-     * <p><b>It no longer means a change of encoding</b> (design 32 phase 4). The reading was
-     * settled before the configuration compiled, and every pattern, delimiter and step carries
-     * it — so a mark cannot move a run without leaving most of the graph behind. It used to move
-     * one match kind and not the other two, which is the defect design 32 removes rather than an
-     * ability being given up.
-     *
-     * <p>What a mark still does is get <em>skipped</em>, which the caller does with its length,
-     * and get checked. A transcode-family mark refuses the run: such a source is decoded whole to
-     * UTF-8 before the window sees it (design 19 phase 6), so a mark reaching here means the
-     * stream was not, and matching UTF-8 machines against UTF-16 bytes is worse than stopping.
-     * A mark that merely disagrees with an explicit declaration is the author's contradiction to
-     * resolve, so it is said and the declaration is kept — the run was compiled for it, and
-     * saying nothing would leave a reader wondering why their mark had no effect.
-     */
+    /// What a byte-order mark at the front of the input means for the run.
+    ///
+    /// **It no longer means a change of encoding** (design 32 phase 4). The reading was
+    /// settled before the configuration compiled, and every pattern, delimiter and step carries
+    /// it — so a mark cannot move a run without leaving most of the graph behind. It used to move
+    /// one match kind and not the other two, which is the defect design 32 removes rather than an
+    /// ability being given up.
+    ///
+    /// What a mark still does is get *skipped*, which the caller does with its length,
+    /// and get checked. A transcode-family mark refuses the run: such a source is decoded whole to
+    /// UTF-8 before the window sees it (design 19 phase 6), so a mark reaching here means the
+    /// stream was not, and matching UTF-8 machines against UTF-16 bytes is worse than stopping.
+    /// A mark that merely disagrees with an explicit declaration is the author's contradiction to
+    /// resolve, so it is said and the declaration is kept — the run was compiled for it, and
+    /// saying nothing would leave a reader wondering why their mark had no effect.
     private void applyMark(final Encoding.ByteOrderMark mark) {
         final String declared = compiled.project().source().encoding();
         final boolean undeclared = declared == null || Encoding.fromLabel(declared) == Encoding.AUTO;

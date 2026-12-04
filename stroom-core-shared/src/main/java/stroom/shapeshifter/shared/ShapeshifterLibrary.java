@@ -23,10 +23,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * The regex module's standard library — what a pattern tree's {@code ref} names — each entry
- * with the regex it means, for the tree editor's picker and its read-only library pane.
- */
+/// The regex module's standard library — what a pattern tree's `ref` names — each entry
+/// with the regex it means, for the tree editor's picker and its read-only library pane.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterLibrary {
 

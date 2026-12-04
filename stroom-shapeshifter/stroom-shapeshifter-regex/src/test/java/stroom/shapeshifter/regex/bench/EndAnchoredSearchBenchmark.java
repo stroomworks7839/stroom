@@ -43,42 +43,41 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * The cost of an unanchored search for an {@code END_INPUT}-anchored pattern — the gate for
- * the end-anchor programme ({@code design/06-performance-plan.md} §6), and the
- * failure-shaped twin of {@link AnchoredSearchBenchmark}: every corpus workload measures
- * searches that mostly match, so the search that must walk a large region to reach (or fail
- * to reach) a match pinned to its far end was never on the board.
- *
- * <p>The shapes are mined from real patterns, not invented. {@code WEBLOG_*} is the corpus's
- * bounded tail {@code (\d{3}) (\d+)$} — finite maximum length, so the tail-window jump
- * (§6 Phase 2) is what should move it. {@code FILENAME_*} is filename_extract's unbounded
- * {@code ([^\\]+)$}, where every non-backslash byte is a candidate start and only reverse
- * matching (§6 Phase 4) can help. {@code KV_*} is the workload that motivated Stroom DS's
- * reverse feature: key=value text where the key before the last {@code =} is only separable
- * walking backwards — leftmost-first semantics capture {@code "bob create time"} here, the
- * JDK agrees, and the many failed forward attempts along the way are exactly the cost being
- * priced.
- *
- * <p>The tree engine was absent from the {@code FILENAME_*} rows until Phase 4: at this
- * region size the unbounded forward walk exceeded its step budget and it refused with
- * {@code MatchLimitException}. The reverse start-finder made the shape feasible — one
- * backwards walk proposes the start, the tree runs a single anchored attempt — and the
- * fixture pin that guarded the refusal said so the day it landed, exactly as designed. The
- * tree rows for these shapes exist only from Phase 4 onward; earlier files lack them
- * (a comparability note in the benchmarks README's manner).
- *
- * <p>One operation is one whole-region search over ~256 KiB. The {@code javaRegex} rows are
- * the untouched-code drift control ({@code design/benchmarks/README.md}): they must not move
- * when a phase lands, and cross-run comparisons are validated against them first. Every
- * shape's pattern and expected outcome is pinned on all engines and the JDK by
- * {@code EndAnchoredSearchBenchmarkFixtureTest}, so a shape that quietly stops matching
- * fails the build instead of silently measuring something else wearing the same name.
- * Run with:
- * <pre>
- * ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:jmh --args='.*EndAnchoredSearch.*'
- * </pre>
- */
+/// The cost of an unanchored search for an `END_INPUT`-anchored pattern — the gate for
+/// the end-anchor programme (`design/06-performance-plan.md` §6), and the
+/// failure-shaped twin of [AnchoredSearchBenchmark]: every corpus workload measures
+/// searches that mostly match, so the search that must walk a large region to reach (or fail
+/// to reach) a match pinned to its far end was never on the board.
+///
+/// The shapes are mined from real patterns, not invented. `WEBLOG_*` is the corpus's
+/// bounded tail `(\d{3}) (\d+)$` — finite maximum length, so the tail-window jump
+/// (§6 Phase 2) is what should move it. `FILENAME_*` is filename_extract's unbounded
+/// `([^\\]+)$`, where every non-backslash byte is a candidate start and only reverse
+/// matching (§6 Phase 4) can help. `KV_*` is the workload that motivated Stroom DS's
+/// reverse feature: key=value text where the key before the last `=` is only separable
+/// walking backwards — leftmost-first semantics capture `"bob create time"` here, the
+/// JDK agrees, and the many failed forward attempts along the way are exactly the cost being
+/// priced.
+///
+/// The tree engine was absent from the `FILENAME_*` rows until Phase 4: at this
+/// region size the unbounded forward walk exceeded its step budget and it refused with
+/// `MatchLimitException`. The reverse start-finder made the shape feasible — one
+/// backwards walk proposes the start, the tree runs a single anchored attempt — and the
+/// fixture pin that guarded the refusal said so the day it landed, exactly as designed. The
+/// tree rows for these shapes exist only from Phase 4 onward; earlier files lack them
+/// (a comparability note in the benchmarks README's manner).
+///
+/// One operation is one whole-region search over ~256 KiB. The `javaRegex` rows are
+/// the untouched-code drift control (`design/benchmarks/README.md`): they must not move
+/// when a phase lands, and cross-run comparisons are validated against them first. Every
+/// shape's pattern and expected outcome is pinned on all engines and the JDK by
+/// `EndAnchoredSearchBenchmarkFixtureTest`, so a shape that quietly stops matching
+/// fails the build instead of silently measuring something else wearing the same name.
+/// Run with:
+///
+/// ```
+/// ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:jmh --args='.*EndAnchoredSearch.*'
+/// ```
 @Fork(5)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -86,29 +85,29 @@ import java.util.regex.Pattern;
 @Measurement(iterations = 5, time = 1)
 public class EndAnchoredSearchBenchmark {
 
-    /** One whole-region search processes this much input. */
+    /// One whole-region search processes this much input.
     private static final int TARGET_SIZE = 256 * 1024;
 
-    /** A shape is a real pattern plus a region built to hit or miss at its far end. */
+    /// A shape is a real pattern plus a region built to hit or miss at its far end.
     public enum Shape {
-        /** The corpus tail as written, present — unbounded: {@code \d+} has no maximum,
-         * so only reverse matching (Phase 4) can move this row. */
+        /// The corpus tail as written, present — unbounded: `\d+` has no maximum,
+        /// so only reverse matching (Phase 4) can move this row.
         WEBLOG_HIT("(\\d{3}) (\\d+)$", true),
-        /** The corpus tail as written, absent. */
+        /// The corpus tail as written, absent.
         WEBLOG_MISS("(\\d{3}) (\\d+)$", false),
-        /** The bounded tail, present: the same shape with the bound stated, which is what
-         * the tail-window jump (Phase 2) needs — and what a config author who knows a size
-         * field's width would write. */
+        /// The bounded tail, present: the same shape with the bound stated, which is what
+        /// the tail-window jump (Phase 2) needs — and what a config author who knows a size
+        /// field's width would write.
         BOUNDED_HIT("(\\d{3}) (\\d{1,9})$", true),
-        /** The bounded tail, absent. */
+        /// The bounded tail, absent.
         BOUNDED_MISS("(\\d{3}) (\\d{1,9})$", false),
-        /** Unbounded tail, present: a filename follows the last backslash. */
+        /// Unbounded tail, present: a filename follows the last backslash.
         FILENAME_HIT("([^\\\\]+)$", true),
-        /** Unbounded tail, absent: the region ends on a backslash. */
+        /// Unbounded tail, absent: the region ends on a backslash.
         FILENAME_MISS("([^\\\\]+)$", false),
-        /** The DS reverse-feature workload, present: the last pair runs to the end. */
+        /// The DS reverse-feature workload, present: the last pair runs to the end.
         KV_HIT("([a-z ]+)=[^ ]+$", true),
-        /** The DS reverse-feature workload, absent: a trailing space breaks the value. */
+        /// The DS reverse-feature workload, absent: a trailing space breaks the value.
         KV_MISS("([a-z ]+)=[^ ]+$", false);
 
         private final String pattern;
@@ -123,21 +122,21 @@ public class EndAnchoredSearchBenchmark {
             return pattern;
         }
 
-        /** Whether a search over {@link #data()} must succeed — pinned by the fixture test. */
+        /// Whether a search over [#data()] must succeed — pinned by the fixture test.
         public boolean matches() {
             return matches;
         }
 
-        /** Whether this shape's pattern qualifies for the tail-window jump: END_INPUT
-         * trailing anchor and a finite maximum. Only the {@code BOUNDED_*} rows do — the
-         * fixture test verifies the claim against the published facts, so the benchmark can
-         * never again believe a row is bounded when the analysis knows better. */
+        /// Whether this shape's pattern qualifies for the tail-window jump: END_INPUT
+        /// trailing anchor and a finite maximum. Only the `BOUNDED_*` rows do — the
+        /// fixture test verifies the claim against the published facts, so the benchmark can
+        /// never again believe a row is bounded when the analysis knows better.
         public boolean tailWindowed() {
             return this == BOUNDED_HIT || this == BOUNDED_MISS;
         }
 
-        /** The region, deterministic and without a trailing newline (so the JDK's {@code $}
-         * and this dialect's {@code END_INPUT} ask the same question). */
+        /// The region, deterministic and without a trailing newline (so the JDK's `$`
+        /// and this dialect's `END_INPUT` ask the same question).
         public byte[] data() {
             final StringBuilder text = new StringBuilder(TARGET_SIZE + 128);
             switch (this) {
@@ -180,9 +179,9 @@ public class EndAnchoredSearchBenchmark {
         }
     }
 
-    /** One state for all four searchers — the tree engine ran in its own reduced state
-     * until Phase 4 made every shape feasible for it; the audit then retired the dead
-     * split. */
+    /// One state for all four searchers — the tree engine ran in its own reduced state
+    /// until Phase 4 made every shape feasible for it; the audit then retired the dead
+    /// split.
     @State(Scope.Benchmark)
     public static class AllShapes {
 

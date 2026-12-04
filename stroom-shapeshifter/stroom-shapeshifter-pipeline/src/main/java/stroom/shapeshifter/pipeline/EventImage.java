@@ -26,16 +26,14 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The byte image of an event stream (design 22 §1, I1): the events written through
- * {@link XmlByteSink}, so that what the engine matches is what an indenting {@code XMLWriter}
- * would have written at the same point in the pipeline.
- *
- * <p>Prefix mappings arrive before their element and are held until it opens; {@code xmlns}
- * attributes, which some upstreams report as well, are the same declarations again and are
- * dropped. Processing instructions and skipped entities have no place in the image. With
- * {@code preserveWhitespace} the sink adds no indentation and drops no whitespace.
- */
+/// The byte image of an event stream (design 22 §1, I1): the events written through
+/// [XmlByteSink], so that what the engine matches is what an indenting `XMLWriter`
+/// would have written at the same point in the pipeline.
+///
+/// Prefix mappings arrive before their element and are held until it opens; `xmlns`
+/// attributes, which some upstreams report as well, are the same declarations again and are
+/// dropped. Processing instructions and skipped entities have no place in the image. With
+/// `preserveWhitespace` the sink adds no indentation and drops no whitespace.
 final class EventImage implements ContentHandler {
 
     private static final String DECLARATION = "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n";
@@ -47,11 +45,9 @@ final class EventImage implements ContentHandler {
         this(into, false);
     }
 
-    /**
-     * @param preserveWhitespace the faithful image (design 22 phase 3): every character kept as
-     *                           it came and no indentation added, for a document whose whitespace
-     *                           is its own
-     */
+    /// @param preserveWhitespace the faithful image (design 22 phase 3): every character kept as
+    ///                           it came and no indentation added, for a document whose whitespace
+    ///                           is its own
     EventImage(final OutputStream into, final boolean preserveWhitespace) {
         this.sink = new XmlByteSink(
                 into, preserveWhitespace ? XmlByteSink.Layout.FAITHFUL : XmlByteSink.Layout.INDENTED);

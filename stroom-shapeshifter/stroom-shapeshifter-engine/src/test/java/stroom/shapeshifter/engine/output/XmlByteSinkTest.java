@@ -24,10 +24,8 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design 21 phase 2a: what {@code write} means by container, Saxon's forms, and the rule that
- * decides a wrapped start tag — pinned at the boundary, since the goldens leave 81 to 92 unseen.
- */
+/// Design 21 phase 2a: what `write` means by container, Saxon's forms, and the rule that
+/// decides a wrapped start tag — pinned at the boundary, since the goldens leave 81 to 92 unseen.
 class XmlByteSinkTest {
 
     private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -192,15 +190,13 @@ class XmlByteSinkTest {
         }
     }
 
-    /**
-     * A prefix bound by an ancestor is in scope for a descendant, which therefore does not
-     * declare it again.
-     *
-     * <p>The binding used to be a map copied down the tree; it is now a walk up the open
-     * elements, and <b>nothing tested the walk</b> — breaking it so that it only ever looked at
-     * the element itself passed the whole suite, because no fixture nests a namespaced element
-     * under another (design 33 §11's sweep).
-     */
+    /// A prefix bound by an ancestor is in scope for a descendant, which therefore does not
+    /// declare it again.
+    ///
+    /// The binding used to be a map copied down the tree; it is now a walk up the open
+    /// elements, and **nothing tested the walk** — breaking it so that it only ever looked at
+    /// the element itself passed the whole suite, because no fixture nests a namespaced element
+    /// under another (design 33 §11's sweep).
     @Test
     void prefixBoundByAnAncestorIsNotDeclaredAgain() {
         sink.startElement("outer", "urn:x");
@@ -214,7 +210,7 @@ class XmlByteSinkTest {
                 """);
     }
 
-    /** A descendant rebinding the same prefix to a different URI does declare it. */
+    /// A descendant rebinding the same prefix to a different URI does declare it.
     @Test
     void prefixReboundByADescendantIsDeclaredAgain() {
         sink.startElement("outer", "urn:x");
@@ -271,10 +267,8 @@ class XmlByteSinkTest {
                 .hasMessageContaining("no attribute open");
     }
 
-    /**
-     * The refusals name the call and its subject. They are composed where they are thrown rather
-     * than built on every write (design 29 phase 5), so what the reader sees is worth pinning.
-     */
+    /// The refusals name the call and its subject. They are composed where they are thrown rather
+    /// than built on every write (design 29 phase 5), so what the reader sees is worth pinning.
     @Test
     void callsWithNoElementOpenAreRefusedByNameAndSubject() {
         assertThatThrownBy(() -> sink.namespace("p", "urn:p"))

@@ -32,21 +32,17 @@ import org.xml.sax.XMLReader;
 
 import java.io.StringReader;
 
-/**
- * Stroom's own DS3, built the way {@code TestDS3} builds it minus the schema validation: the
- * config is fed to {@link ConfigFilter} by a plain parser, compiled, and instantiated. This is the
- * oracle the legacy goldens came from, driven live.
- */
+/// Stroom's own DS3, built the way `TestDS3` builds it minus the schema validation: the
+/// config is fed to [ConfigFilter] by a plain parser, compiled, and instantiated. This is the
+/// oracle the legacy goldens came from, driven live.
 public final class Ds3Oracle {
 
     private Ds3Oracle() {
     }
 
-    /**
-     * The config compiled once, which is what a Stroom pipeline holds: {@link #parser} then makes
-     * the per-stream instance. Split so the benchmark can pay for the compile in its setup and
-     * measure the parse, as it does for the engine's {@code Shapeshifter.compile}.
-     */
+    /// The config compiled once, which is what a Stroom pipeline holds: [#parser] then makes
+    /// the per-stream instance. Split so the benchmark can pay for the compile in its setup and
+    /// measure the parse, as it does for the engine's `Shapeshifter.compile`.
     public static RootFactory factory(final String configXml) throws Exception {
         final RootFactory factory = new RootFactory();
         final ConfigFilter filter = new ConfigFilter(factory);
@@ -59,7 +55,7 @@ public final class Ds3Oracle {
         return factory;
     }
 
-    /** A parser over a compiled config, with its own variables: one stream's worth. */
+    /// A parser over a compiled config, with its own variables: one stream's worth.
     public static XMLReader parser(final RootFactory factory) {
         return new DS3Parser(factory.newInstance(new VarMap()), RootFactory.MIN_BUFFER_SIZE, factory.getBufferSize());
     }
@@ -68,7 +64,7 @@ public final class Ds3Oracle {
         return parser(factory(configXml));
     }
 
-    /** The pipeline's error handler, which DS3 casts to and this parser recognises. */
+    /// The pipeline's error handler, which DS3 casts to and this parser recognises.
     public static ErrorHandler errorHandler(final String elementId, final LoggingErrorReceiver receiver) {
         return new ErrorHandlerAdaptor(new ElementId(elementId), new DefaultLocationFactory(), receiver);
     }

@@ -21,7 +21,7 @@ import stroom.shapeshifter.engine.function.FunctionContext;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code meta-stream-for-id}: any part's attribute map, by stream id and one-based part number. */
+/// `meta-stream-for-id`: any part's attribute map, by stream id and one-based part number.
 public final class MetaStreamForIdFunction extends MetaStreamFunction {
 
     public MetaStreamForIdFunction() {

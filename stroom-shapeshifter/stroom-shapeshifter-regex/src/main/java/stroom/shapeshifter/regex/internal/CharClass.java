@@ -19,36 +19,30 @@ package stroom.shapeshifter.regex.internal;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * A character class compiled for matching: the byte-range sequences that accept exactly its
- * members, plus a lead-byte table for fast rejection.
- * <p>
- * Matching consumes a whole character, however many bytes it occupies, so a group span can
- * never split one.
- */
+/// A character class compiled for matching: the byte-range sequences that accept exactly its
+/// members, plus a lead-byte table for fast rejection.
+///
+/// Matching consumes a whole character, however many bytes it occupies, so a group span can
+/// never split one.
 public final class CharClass {
 
-    /** 256 entries; 1 where the byte can begin an accepted character. */
+    /// 256 entries; 1 where the byte can begin an accepted character.
     private final byte[] leadTable;
 
-    /** Alternatives from {@link Utf8#sequences}, each {lo0, hi0, lo1, hi1, ...}. */
+    /// Alternatives from [Utf8#sequences], each {lo0, hi0, lo1, hi1, ...}.
     private final int[][] sequences;
 
-    /**
-     * Alternatives indexed by lead byte, so matching selects candidates rather than scanning
-     * them. A class can have many alternatives — every hole in a code-point range adds one — and
-     * walking them in order would make the cost depend on how many there are and where the
-     * matching one sits. Nearly every entry here holds a single candidate.
-     */
+    /// Alternatives indexed by lead byte, so matching selects candidates rather than scanning
+    /// them. A class can have many alternatives — every hole in a code-point range adds one — and
+    /// walking them in order would make the cost depend on how many there are and where the
+    /// matching one sits. Nearly every entry here holds a single candidate.
     private final int[][][] byLeadByte;
 
-    /** Every member is ASCII, so the lead table alone decides and a match is one byte. */
+    /// Every member is ASCII, so the lead table alone decides and a match is one byte.
     private final boolean asciiOnly;
 
-    /**
-     * Every non-ASCII code point is a member, so scanning bytes and scanning characters cover
-     * the same span. Lets {@code .*} and {@code [^,]+} stay byte-level scans.
-     */
+    /// Every non-ASCII code point is a member, so scanning bytes and scanning characters cover
+    /// the same span. Lets `.*` and `[^,]+` stay byte-level scans.
     private final boolean byteScanSafe;
 
     private final String label;
@@ -89,12 +83,10 @@ public final class CharClass {
         return leadTable;
     }
 
-    /**
-     * The one byte every match must begin with, or -1 where the class can begin with more
-     * than one. The lazy-run skip's question, answered from the compiled form so it is right
-     * for whatever encoding compiled it — the UTF-8 spelling this replaces hardcoded the
-     * encoding and sent a table pattern's skip hunting a lead byte that never occurs.
-     */
+    /// The one byte every match must begin with, or -1 where the class can begin with more
+    /// than one. The lazy-run skip's question, answered from the compiled form so it is right
+    /// for whatever encoding compiled it — the UTF-8 spelling this replaces hardcoded the
+    /// encoding and sent a table pattern's skip hunting a lead byte that never occurs.
     public int loneLeadByte() {
         int lone = -1;
         for (int b = 0; b < 256; b++) {
@@ -120,11 +112,9 @@ public final class CharClass {
         return label;
     }
 
-    /**
-     * Matches one character at {@code pos}.
-     *
-     * @return the number of bytes consumed, or -1 if no member matches there.
-     */
+    /// Matches one character at `pos`.
+    ///
+    /// @return the number of bytes consumed, or -1 if no member matches there.
     public int matchAt(final byte[] data, final int pos, final int to) {
         if (pos >= to) {
             return -1;

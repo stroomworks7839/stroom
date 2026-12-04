@@ -24,19 +24,17 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The fixture corpus and the states the suite expects of it.
- *
- * <p>{@code fixtures/status.txt} is the index: every fixture set the suite knows about has a
- * line there, and nothing is discovered by walking directories. That is deliberate — a fixture
- * that is not in the ledger is invisible rather than silently skipped, and the file that says
- * what should pass is the file a reviewer reads.
- *
- * <p>The ledger is a <b>ratchet</b>. {@code PENDING} does not mean "ignore"; it means the suite
- * asserts the fixture still fails. When a phase of the port makes one work, the build breaks
- * until the line is promoted to {@code PASS}. Progress therefore cannot happen by accident, and
- * regression cannot happen quietly.
- */
+/// The fixture corpus and the states the suite expects of it.
+///
+/// `fixtures/status.txt` is the index: every fixture set the suite knows about has a
+/// line there, and nothing is discovered by walking directories. That is deliberate — a fixture
+/// that is not in the ledger is invisible rather than silently skipped, and the file that says
+/// what should pass is the file a reviewer reads.
+///
+/// The ledger is a **ratchet**. `PENDING` does not mean "ignore"; it means the suite
+/// asserts the fixture still fails. When a phase of the port makes one work, the build breaks
+/// until the line is promoted to `PASS`. Progress therefore cannot happen by accident, and
+/// regression cannot happen quietly.
 public final class FixtureLedger {
 
     private static final String CORPUS = "fixtures/";
@@ -45,19 +43,17 @@ public final class FixtureLedger {
     private FixtureLedger() {
     }
 
-    /** What the suite expects of a fixture. */
+    /// What the suite expects of a fixture.
     public enum Status {
-        /** Must run and match its goldens. */
+        /// Must run and match its goldens.
         PASS,
-        /** Not ported yet: must still fail. */
+        /// Not ported yet: must still fail.
         PENDING,
-        /** Out of scope, with a reason. Never run. */
+        /// Out of scope, with a reason. Never run.
         SKIPPED,
-        /**
-         * In scope, but its golden is known to be wrong — see ISSUES.md.
-         * Never run, and never promoted until a corrected golden replaces it. Distinct from
-         * {@code SKIPPED} because the fixture is in scope; it is the expectation that is broken.
-         */
+        /// In scope, but its golden is known to be wrong — see ISSUES.md.
+        /// Never run, and never promoted until a corrected golden replaces it. Distinct from
+        /// `SKIPPED` because the fixture is in scope; it is the expectation that is broken.
         QUARANTINED,
         /// In scope and passing, but run by another module's tests, which have what it needs and
         /// this module does not: Parquet's reader, kept off the engine's classpath (design 42
@@ -65,27 +61,25 @@ public final class FixtureLedger {
         ELSEWHERE
     }
 
-    /** Which corpus a fixture belongs to, which decides how it is loaded and run. */
+    /// Which corpus a fixture belongs to, which decides how it is loaded and run.
     public enum Family {
-        /** DS3 XML config, input and golden output from Java Stroom's own DS3. */
+        /// DS3 XML config, input and golden output from Java Stroom's own DS3.
         LEGACY,
-        /** Hand-written {@code project.json} over the legacy inputs and goldens. */
+        /// Hand-written `project.json` over the legacy inputs and goldens.
         NATIVE,
-        /** End-to-end {@code project.json} with its own input and expected output. */
+        /// End-to-end `project.json` with its own input and expected output.
         PROJECTS
     }
 
-    /**
-     * One fixture set.
-     *
-     * @param family which corpus it belongs to
-     * @param name   the set's name, without a family prefix
-     * @param status what the suite expects of it
-     * @param note   the reason, for {@code SKIPPED} and for fixtures that need explaining
-     */
+    /// One fixture set.
+    ///
+    /// @param family which corpus it belongs to
+    /// @param name   the set's name, without a family prefix
+    /// @param status what the suite expects of it
+    /// @param note   the reason, for `SKIPPED` and for fixtures that need explaining
     public record Fixture(Family family, String name, Status status, String note) {
 
-        /** The ledger key, e.g. {@code legacy/004_simple_regex}. */
+        /// The ledger key, e.g. `legacy/004_simple_regex`.
         public String id() {
             return family.name().toLowerCase(java.util.Locale.ROOT) + "/" + name;
         }
@@ -96,7 +90,7 @@ public final class FixtureLedger {
         }
     }
 
-    /** Every fixture in the ledger, in file order. */
+    /// Every fixture in the ledger, in file order.
     public static List<Fixture> all() {
         final List<Fixture> fixtures = new ArrayList<>();
         for (final String line : text(LEDGER).lines().toList()) {
@@ -121,12 +115,12 @@ public final class FixtureLedger {
         return fixtures;
     }
 
-    /** The fixtures of one family, in file order. */
+    /// The fixtures of one family, in file order.
     public static List<Fixture> of(final Family family) {
         return all().stream().filter(f -> f.family() == family).toList();
     }
 
-    /** Read a corpus file as bytes. The path is relative to {@code fixtures/}. */
+    /// Read a corpus file as bytes. The path is relative to `fixtures/`.
     public static byte[] bytes(final String path) {
         try (InputStream in = FixtureLedger.class.getClassLoader().getResourceAsStream(CORPUS + path)) {
             if (in == null) {
@@ -140,12 +134,12 @@ public final class FixtureLedger {
         }
     }
 
-    /** True if a corpus file exists. The path is relative to {@code fixtures/}. */
+    /// True if a corpus file exists. The path is relative to `fixtures/`.
     public static boolean exists(final String path) {
         return FixtureLedger.class.getClassLoader().getResource(CORPUS + path) != null;
     }
 
-    /** Read a corpus file as UTF-8 text. The path is relative to {@code fixtures/}. */
+    /// Read a corpus file as UTF-8 text. The path is relative to `fixtures/`.
     public static String text(final String path) {
         return new String(bytes(path), StandardCharsets.UTF_8);
     }

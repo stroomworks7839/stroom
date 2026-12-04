@@ -45,17 +45,15 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 23 phase 1: the parser element streams its input through the engine's window, DS3's
- * way, holding neither the input nor — for a structured configuration — the output; and a record
- * larger than the window is fatal.
- */
+/// Design 23 phase 1: the parser element streams its input through the engine's window, DS3's
+/// way, holding neither the input nor — for a structured configuration — the output; and a record
+/// larger than the window is fatal.
 class StreamedInputTest {
 
     private static final Path LEGACY = Paths.get(
             "..", "stroom-shapeshifter-engine", "src", "test", "resources", "fixtures", "legacy");
 
-    /** A window this small forces thousands of refills across record boundaries. */
+    /// A window this small forces thousands of refills across record boundaries.
     private static final int SMALL_WINDOW = 4096;
 
     private static String withWindow(final String projectJson, final int window) {
@@ -76,7 +74,7 @@ class StreamedInputTest {
         return csv.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    /** The parser element's reader over an input source, its events recorded. */
+    /// The parser element's reader over an input source, its events recorded.
     private static EventRecorder throughReader(final String projectJson, final InputSource source,
                                                final LoggingErrorReceiver receiver) throws Exception {
         final EventRecorder recorder = new EventRecorder();
@@ -171,7 +169,7 @@ class StreamedInputTest {
         assertThat(readAtFirstCharacters[0]).isBetween(0L, (long) input.length / 4);
     }
 
-    /** An input stream that counts what has been read from it. */
+    /// An input stream that counts what has been read from it.
     private static final class CountingInput extends FilterInputStream {
 
         private long read;

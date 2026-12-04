@@ -20,22 +20,20 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.List;
 
-/**
- * A call's arguments, positional: the value at each position cast to the signature's kind,
- * or null where the reference resolved to nothing or the cast had no reading. A position is
- * {@link #miscast(int)} when something was there and the kind could not read it — what
- * Stroom's {@code getSafeString} warns about, left to the function to decide.
- *
- * <p>A {@link Kind#SEQUENCE} position holds every entry of the list its select named, in
- * order, under {@link #sequence(int)}; its {@link #value(int)} is null.
- */
+/// A call's arguments, positional: the value at each position cast to the signature's kind,
+/// or null where the reference resolved to nothing or the cast had no reading. A position is
+/// [#miscast(int)] when something was there and the kind could not read it — what
+/// Stroom's `getSafeString` warns about, left to the function to decide.
+///
+/// A [Kind#SEQUENCE] position holds every entry of the list its select named, in
+/// order, under [#sequence(int)]; its [#value(int)] is null.
 public final class Arguments {
 
     private final List<TypedValue> values;
     private final List<TypedValue> raw;
     private final List<List<TypedValue>> sequences;
 
-    /** Built by the engine for each call; a test may build one directly. */
+    /// Built by the engine for each call; a test may build one directly.
     public Arguments(final List<TypedValue> values,
                      final List<TypedValue> raw,
                      final List<List<TypedValue>> sequences) {
@@ -44,27 +42,27 @@ public final class Arguments {
         this.sequences = sequences;
     }
 
-    /** How many positions the call wrote, absent ones included. */
+    /// How many positions the call wrote, absent ones included.
     public int size() {
         return values.size();
     }
 
-    /** The cast value at a position, or null: absent, beyond what was written, or unreadable as its kind. */
+    /// The cast value at a position, or null: absent, beyond what was written, or unreadable as its kind.
     public TypedValue value(final int index) {
         return index < values.size() ? values.get(index) : null;
     }
 
-    /** The value before casting, or null when nothing was there. */
+    /// The value before casting, or null when nothing was there.
     public TypedValue raw(final int index) {
         return index < raw.size() ? raw.get(index) : null;
     }
 
-    /** True when a value was present but had no reading of the position's kind. */
+    /// True when a value was present but had no reading of the position's kind.
     public boolean miscast(final int index) {
         return raw(index) != null && value(index) == null && sequence(index) == null;
     }
 
-    /** The entries of the store a {@link Kind#SEQUENCE} position named, or null for any other kind. */
+    /// The entries of the store a [Kind#SEQUENCE] position named, or null for any other kind.
     public List<TypedValue> sequence(final int index) {
         return index < sequences.size() ? sequences.get(index) : null;
     }

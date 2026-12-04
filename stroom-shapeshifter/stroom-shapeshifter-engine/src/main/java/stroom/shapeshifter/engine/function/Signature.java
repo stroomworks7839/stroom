@@ -18,11 +18,9 @@ package stroom.shapeshifter.engine.function;
 
 import java.util.List;
 
-/**
- * A function's arity and kinds, checked at compile time (arity) and applied at run time
- * (kinds, by casting). {@code argKinds} has {@code maxArgs} entries; a call may pass fewer,
- * down to {@code minArgs}, and the missing trailing positions are absent.
- */
+/// A function's arity and kinds, checked at compile time (arity) and applied at run time
+/// (kinds, by casting). `argKinds` has `maxArgs` entries; a call may pass fewer,
+/// down to `minArgs`, and the missing trailing positions are absent.
 public record Signature(int minArgs, int maxArgs, List<Kind> argKinds, Kind result) {
 
     public Signature {
@@ -37,12 +35,12 @@ public record Signature(int minArgs, int maxArgs, List<Kind> argKinds, Kind resu
         argKinds = List.copyOf(argKinds);
     }
 
-    /** Exactly {@code kinds.length} arguments. */
+    /// Exactly `kinds.length` arguments.
     public static Signature of(final Kind result, final Kind... kinds) {
         return new Signature(kinds.length, kinds.length, List.of(kinds), result);
     }
 
-    /** From {@code minArgs} up to {@code kinds.length} arguments. */
+    /// From `minArgs` up to `kinds.length` arguments.
     public static Signature of(final int minArgs, final Kind result, final Kind... kinds) {
         return new Signature(minArgs, kinds.length, List.of(kinds), result);
     }

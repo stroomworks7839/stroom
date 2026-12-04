@@ -31,19 +31,17 @@ import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Patterns synthesised from the grammar, matched against synthesised input, and compared with
- * {@code java.util.regex}.
- * <p>
- * A hand-written corpus only contains combinations someone thought of. This covers the ones
- * nobody would: quantified groups inside alternations inside repeats, empty alternatives,
- * nested optionals, classes that overlap what follows them. Those interactions are exactly
- * where a two-tier engine can diverge, because the tier decision depends on precisely such
- * structural detail.
- * <p>
- * The alphabet is deliberately tiny, so generated patterns and generated inputs collide often.
- * A large alphabet would mostly produce non-matches, which agree trivially and prove little.
- */
+/// Patterns synthesised from the grammar, matched against synthesised input, and compared with
+/// `java.util.regex`.
+///
+/// A hand-written corpus only contains combinations someone thought of. This covers the ones
+/// nobody would: quantified groups inside alternations inside repeats, empty alternatives,
+/// nested optionals, classes that overlap what follows them. Those interactions are exactly
+/// where a two-tier engine can diverge, because the tier decision depends on precisely such
+/// structural detail.
+///
+/// The alphabet is deliberately tiny, so generated patterns and generated inputs collide often.
+/// A large alphabet would mostly produce non-matches, which agree trivially and prove little.
 class GeneratedPatternTest {
 
     private static final String[] ATOMS = {
@@ -181,7 +179,7 @@ class GeneratedPatternTest {
         return ATOMS[random.nextInt(ATOMS.length)];
     }
 
-    /** A capture inside a repetition, about to be placed inside a second one. */
+    /// A capture inside a repetition, about to be placed inside a second one.
     private static boolean containsQuantifiedCapture(final String atom) {
         if (!atom.startsWith("(") || atom.startsWith("(?:")) {
             return false;
@@ -190,7 +188,7 @@ class GeneratedPatternTest {
                || atom.contains("{");
     }
 
-    /** Uses the JDK as the oracle for whether an atom can match nothing. */
+    /// Uses the JDK as the oracle for whether an atom can match nothing.
     private static boolean matchesEmpty(final String atom) {
         try {
             return JdkOracle.compile(atom).matcher("").lookingAt();

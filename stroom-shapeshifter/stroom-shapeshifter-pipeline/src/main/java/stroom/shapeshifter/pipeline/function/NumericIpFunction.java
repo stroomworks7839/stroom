@@ -26,7 +26,7 @@ import stroom.util.net.IpAddressUtil;
 
 import java.net.UnknownHostException;
 
-/** {@code numeric-ip}: as {@code stroom.pipeline.xsltfunctions.NumericIP}, over {@link IpAddressUtil}. */
+/// `numeric-ip`: as `stroom.pipeline.xsltfunctions.NumericIP`, over [IpAddressUtil].
 public final class NumericIpFunction extends StroomFunction {
 
     public NumericIpFunction() {

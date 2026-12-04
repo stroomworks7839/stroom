@@ -31,14 +31,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The instrumentation seam, and whether what it reports is true.
- *
- * <p>An interface nobody implements is easy to get wrong, because nothing notices. So this
- * implements one and checks the numbers: that a reported offset really points at the bytes that
- * matched, that a reported output range really contains what the template wrote, and that content
- * with no position in the input is reported as having none rather than as having a plausible one.
- */
+/// The instrumentation seam, and whether what it reports is true.
+///
+/// An interface nobody implements is easy to get wrong, because nothing notices. So this
+/// implements one and checks the numbers: that a reported offset really points at the bytes that
+/// matched, that a reported output range really contains what the template wrote, and that content
+/// with no position in the input is reported as having none rather than as having a plausible one.
 class InstrumentTest {
 
     private record Match(String template, String name, long offset, int length, int index, int depth) {
@@ -77,7 +75,7 @@ class InstrumentTest {
 
     }
 
-    /** Keeps everything it is told, which is what an editor would do. */
+    /// Keeps everything it is told, which is what an editor would do.
     private static final class Recorder implements Instrument {
 
         private final List<Match> matches = new ArrayList<>();
@@ -246,7 +244,7 @@ class InstrumentTest {
         assertThat(recorder.outputs.get(1)).isEqualTo(new Output(2, 3, 3));
     }
 
-    /** Rows as elements under a root the document template opens: the deferred-start shape. */
+    /// Rows as elements under a root the document template opens: the deferred-start shape.
     private static final String STRUCTURED = """
             {
               "name": "watched", "version": 5,

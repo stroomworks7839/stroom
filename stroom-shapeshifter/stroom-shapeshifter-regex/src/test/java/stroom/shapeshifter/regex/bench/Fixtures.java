@@ -19,19 +19,17 @@ package stroom.shapeshifter.regex.bench;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
 
-/**
- * Deterministic input fixtures for the matching baseline benchmarks.
- * <p>
- * All data is pure ASCII so that byte-oriented and char-oriented implementations do exactly
- * the same amount of logical work, and any measured difference is attributable to the
- * representation rather than to decoding effort.
- */
+/// Deterministic input fixtures for the matching baseline benchmarks.
+///
+/// All data is pure ASCII so that byte-oriented and char-oriented implementations do exactly
+/// the same amount of logical work, and any measured difference is attributable to the
+/// representation rather than to decoding effort.
 final class Fixtures {
 
-    /** Field count in a {@link #csv} record. */
+    /// Field count in a [#csv] record.
     static final int CSV_FIELDS = 5;
 
-    /** Field count in a {@link #syslog} record, the last being the free-text remainder. */
+    /// Field count in a [#syslog] record, the last being the free-text remainder.
     static final int SYSLOG_FIELDS = 5;
 
     private static final String[] HOSTS = {
@@ -47,11 +45,13 @@ final class Fixtures {
     private Fixtures() {
     }
 
-    /**
-     * Comma separated records, e.g.
-     * <pre>2024-03-18T14:30:00Z,server01,ERROR,Connection failed to upstream,4213</pre>
-     * Exercises scan-until-byte matching.
-     */
+    /// Comma separated records, e.g.
+    ///
+    /// ```
+    /// 2024-03-18T14:30:00Z,server01,ERROR,Connection failed to upstream,4213
+    /// ```
+    ///
+    /// Exercises scan-until-byte matching.
     static String csv(final int lines) {
         final Random random = new Random(42);
         final StringBuilder sb = new StringBuilder(lines * 80);
@@ -66,11 +66,13 @@ final class Fixtures {
         return sb.toString();
     }
 
-    /**
-     * Whitespace delimited records with a free-text tail, e.g.
-     * <pre>Mar 18 14:30:00 server01 sshd[1234]: Failed password for user from 192.168.1.1</pre>
-     * Exercises scan-while-class matching rather than scan-until-byte.
-     */
+    /// Whitespace delimited records with a free-text tail, e.g.
+    ///
+    /// ```
+    /// Mar 18 14:30:00 server01 sshd[1234]: Failed password for user from 192.168.1.1
+    /// ```
+    ///
+    /// Exercises scan-while-class matching rather than scan-until-byte.
     static String syslog(final int lines) {
         final Random random = new Random(43);
         final StringBuilder sb = new StringBuilder(lines * 90);

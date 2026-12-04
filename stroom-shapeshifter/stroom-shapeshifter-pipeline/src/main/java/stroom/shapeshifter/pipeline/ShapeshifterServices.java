@@ -40,13 +40,11 @@ import jakarta.inject.Provider;
 
 import java.util.List;
 
-/**
- * Everything Stroom's context functions are injected with, gathered once so an element can hand
- * a document's run all of it (design 26 §5): the pipeline-scoped holders through their
- * providers, the services behind meta attributes, parts, feeds and dictionaries, reference
- * data and the HTTP clients. Null
- * where a build has none — a harness outside Stroom — and then absent from the services.
- */
+/// Everything Stroom's context functions are injected with, gathered once so an element can hand
+/// a document's run all of it (design 26 §5): the pipeline-scoped holders through their
+/// providers, the services behind meta attributes, parts, feeds and dictionaries, reference
+/// data and the HTTP clients. Null
+/// where a build has none — a harness outside Stroom — and then absent from the services.
 public class ShapeshifterServices {
 
     private final Provider<MetaHolder> metaHolder;
@@ -92,7 +90,7 @@ public class ShapeshifterServices {
         this.wordListProvider = wordListProvider;
     }
 
-    /** What one element's documents may reach: the shared services plus the element's own. */
+    /// What one element's documents may reach: the shared services plus the element's own.
     public Services forElement(final ErrorReceiverProxy errorReceiverProxy,
                                final LocationFactoryProxy locationFactory,
                                final PathCreator pathCreator,

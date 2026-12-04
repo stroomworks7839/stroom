@@ -41,30 +41,29 @@ import java.nio.charset.StandardCharsets;
 import java.util.EnumSet;
 import java.util.concurrent.TimeUnit;
 
-/**
- * The cost of an unanchored search that cannot succeed, for a pattern whose leading anchor
- * already proves it — the missing early exit on the performance plan
- * ({@code design/06-performance-plan.md} §1).
- *
- * <p>Every engine's search loop gates attempt positions on {@code Nfa.startAnchor()}: for a
- * {@code ^}-anchored pattern, no position past the region start is ever attempted. But the
- * gate only ever says {@code continue} — after the one viable attempt has failed, the loop
- * still walks the remaining region position by position, confirming at each one a decision
- * that was final at position one. {@code anchored_miss} is that case: a 256 KiB region, a
- * {@code ^}-anchored pattern that fails at the start, and — until the exit lands — a quarter
- * of a million iterations of nothing.
- *
- * <p>The other three shapes are the controls the fix must not move. {@code anchored_hit}
- * matches at the region start, so the exit is never reached. {@code line_miss} is
- * line-anchored, where later line starts are genuinely viable and the walk is honest work.
- * {@code floating_miss} has no anchor at all — every position is viable.
- *
- * <p>One operation is one whole-region search. Ops/s for {@code anchored_miss} should move by
- * orders of magnitude when the exit lands; the controls should not move at all. Run with:
- * <pre>
- * ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:jmh --args='.*AnchoredSearch.*'
- * </pre>
- */
+/// The cost of an unanchored search that cannot succeed, for a pattern whose leading anchor
+/// already proves it — the missing early exit on the performance plan
+/// (`design/06-performance-plan.md` §1).
+///
+/// Every engine's search loop gates attempt positions on `Nfa.startAnchor()`: for a
+/// `^`-anchored pattern, no position past the region start is ever attempted. But the
+/// gate only ever says `continue` — after the one viable attempt has failed, the loop
+/// still walks the remaining region position by position, confirming at each one a decision
+/// that was final at position one. `anchored_miss` is that case: a 256 KiB region, a
+/// `^`-anchored pattern that fails at the start, and — until the exit lands — a quarter
+/// of a million iterations of nothing.
+///
+/// The other three shapes are the controls the fix must not move. `anchored_hit`
+/// matches at the region start, so the exit is never reached. `line_miss` is
+/// line-anchored, where later line starts are genuinely viable and the walk is honest work.
+/// `floating_miss` has no anchor at all — every position is viable.
+///
+/// One operation is one whole-region search. Ops/s for `anchored_miss` should move by
+/// orders of magnitude when the exit lands; the controls should not move at all. Run with:
+///
+/// ```
+/// ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:jmh --args='.*AnchoredSearch.*'
+/// ```
 @Fork(5)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -73,16 +72,14 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class AnchoredSearchBenchmark {
 
-    /** One whole-region search processes this much input. */
+    /// One whole-region search processes this much input.
     private static final int TARGET_SIZE = 256 * 1024;
 
-    /**
-     * The engines that can be forced and can take the workload. The fancy tier is not
-     * separately measurable — it delegates to the tree engine with the flat backtracker as
-     * fallback. The bounded backtracker is absent by its own design: its memory bound refuses
-     * 256 KiB inputs outright, so it cannot exhibit the walk; its loop carries the same gate
-     * and exit, pinned by {@code AnchoredSearchTest} at the sizes it accepts.
-     */
+    /// The engines that can be forced and can take the workload. The fancy tier is not
+    /// separately measurable — it delegates to the tree engine with the flat backtracker as
+    /// fallback. The bounded backtracker is absent by its own design: its memory bound refuses
+    /// 256 KiB inputs outright, so it cannot exhibit the walk; its loop carries the same gate
+    /// and exit, pinned by `AnchoredSearchTest` at the sizes it accepts.
     @Param({"tree", "scan_plan", "simulate"})
     public String engine;
 

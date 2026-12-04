@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code part-no}: as {@code stroom.pipeline.xsltfunctions.PartNo}: the one-based part of the stream. */
+/// `part-no`: as `stroom.pipeline.xsltfunctions.PartNo`: the one-based part of the stream.
 public final class PartNoFunction extends StroomFunction {
 
     public PartNoFunction() {

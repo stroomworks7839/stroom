@@ -16,20 +16,18 @@
 
 package stroom.shapeshifter.engine.graph;
 
-/**
- * A variable's name, and the slot the run keeps it in (design 30 phase 5).
- *
- * <p>Every name a configuration uses is known when it compiles, so a compiled node can hold
- * <em>which</em> variable it means rather than a string to hash. The registry becomes an array
- * indexed by {@link #slot()}, and a read is an array access.
- *
- * <p>The name travels with the slot because everything that reports — messages, instrumentation,
- * a diagnostic dump — wants it, and because a slot on its own is unreadable in a stack trace.
- * Nothing at run time compares it.
- *
- * @param name the name as authored, without the sigil
- * @param slot its index in the run's variable array, dense from zero
- */
+/// A variable's name, and the slot the run keeps it in (design 30 phase 5).
+///
+/// Every name a configuration uses is known when it compiles, so a compiled node can hold
+/// *which* variable it means rather than a string to hash. The registry becomes an array
+/// indexed by [#slot()], and a read is an array access.
+///
+/// The name travels with the slot because everything that reports — messages, instrumentation,
+/// a diagnostic dump — wants it, and because a slot on its own is unreadable in a stack trace.
+/// Nothing at run time compares it.
+///
+/// @param name the name as authored, without the sigil
+/// @param slot its index in the run's variable array, dense from zero
 public record VarName(String name, int slot) {
 
     @Override

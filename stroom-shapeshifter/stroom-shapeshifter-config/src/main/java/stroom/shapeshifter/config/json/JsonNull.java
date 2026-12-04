@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.config.json;
 
-/** JSON null, one instance. */
+/// JSON null, one instance.
 public enum JsonNull implements JsonValue {
     NULL;
 

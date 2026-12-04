@@ -31,11 +31,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The client parses project text with the config module's own parser and the engine with
- * Jackson (design 43 §5): over every fixture project the two must build the same tree, and
- * the module's printer must read back as itself.
- */
+/// The client parses project text with the config module's own parser and the engine with
+/// Jackson (design 43 §5): over every fixture project the two must build the same tree, and
+/// the module's printer must read back as itself.
 class JsonTextAgreesWithJacksonTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();

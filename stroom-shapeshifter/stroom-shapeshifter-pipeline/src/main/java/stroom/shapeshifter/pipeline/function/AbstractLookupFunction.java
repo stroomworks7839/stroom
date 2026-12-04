@@ -44,13 +44,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-/**
- * What {@code lookup} and {@code bitmap-lookup} share, as {@code stroom.pipeline.xsltfunctions.
- * AbstractLookup}: the map, the key, an optional lookup time (the stream's creation time
- * otherwise), {@code ignoreWarnings} and {@code trace}; the reference data reached through the
- * element's {@code pipelineReference} properties; and the messages Stroom's lookups write. A
- * value is text: a string value as it is, an XML value serialised (design 26 ruling 4).
- */
+/// What `lookup` and `bitmap-lookup` share, as `stroom.pipeline.xsltfunctions.
+/// AbstractLookup`: the map, the key, an optional lookup time (the stream's creation time
+/// otherwise), `ignoreWarnings` and `trace`; the reference data reached through the
+/// element's `pipelineReference` properties; and the messages Stroom's lookups write. A
+/// value is text: a string value as it is, an XML value serialised (design 26 ruling 4).
 abstract class AbstractLookupFunction extends StroomFunction {
 
     AbstractLookupFunction(final String name) {
@@ -58,7 +56,7 @@ abstract class AbstractLookupFunction extends StroomFunction {
                 Purity.CONTEXT);
     }
 
-    /** The lookup itself, once the identifier is settled; null for nothing found. */
+    /// The lookup itself, once the identifier is settled; null for nothing found.
     abstract String lookup(Call call, LookupIdentifier identifier);
 
     @Override
@@ -66,7 +64,7 @@ abstract class AbstractLookupFunction extends StroomFunction {
         return new Call(context);
     }
 
-    /** One run's lookups: the default time settled once, the messages routed to the run. */
+    /// One run's lookups: the default time settled once, the messages routed to the run.
     final class Call implements FunctionCall {
 
         final FunctionContext context;
@@ -134,7 +132,7 @@ abstract class AbstractLookupFunction extends StroomFunction {
             return references == null ? List.of() : references.references();
         }
 
-        /** The reference data for an identifier, as Stroom's {@code getReferenceData}: a result to read. */
+        /// The reference data for an identifier, as Stroom's `getReferenceData`: a result to read.
         ReferenceDataResult referenceData(final LookupIdentifier identifier) {
             final ReferenceDataResult result = new ReferenceDataResult(identifier, trace, ignoreWarnings);
             final ReferenceData referenceData = context.service(ReferenceData.class);
@@ -144,12 +142,10 @@ abstract class AbstractLookupFunction extends StroomFunction {
             return referenceData.ensureReferenceDataAvailability(pipelineReferences(), identifier, result);
         }
 
-        /**
-         * A found value as text, or null: the string as it is, XML serialised, a null value absent.
-         * Read through {@code consumeBytes}, as Stroom's off-heap consumer does: the off-heap store's
-         * value is a view into its LMDB read transaction and dies with it, so the bytes are copied
-         * inside the consumer and decoded after ({@code supplyValue} would hand back the dead view).
-         */
+        /// A found value as text, or null: the string as it is, XML serialised, a null value absent.
+        /// Read through `consumeBytes`, as Stroom's off-heap consumer does: the off-heap store's
+        /// value is a view into its LMDB read transaction and dies with it, so the bytes are copied
+        /// inside the consumer and decoded after (`supplyValue` would hand back the dead view).
         String render(final RefDataValueProxy proxy) {
             final byte[] type = new byte[1];
             final byte[][] copy = new byte[1][];
@@ -172,7 +168,7 @@ abstract class AbstractLookupFunction extends StroomFunction {
             };
         }
 
-        /** Stroom's {@code logFailureReason}: why nothing was found, at the severity it earns. */
+        /// Stroom's `logFailureReason`: why nothing was found, at the severity it earns.
         void explainFailure(final ReferenceDataResult result) {
             final Severity max = maxSeverity(result);
             if (!ignoreWarnings && result.getEffectiveStreams().isEmpty()) {
@@ -198,7 +194,7 @@ abstract class AbstractLookupFunction extends StroomFunction {
             }
         }
 
-        /** Stroom's {@code logLookupValue}: found or not, and with what said on the way. */
+        /// Stroom's `logLookupValue`: found or not, and with what said on the way.
         void explainValue(final boolean found, final ReferenceDataResult result) {
             final Severity max = maxSeverity(result);
             if (max.compareTo(Severity.WARNING) >= 0) {
@@ -212,11 +208,9 @@ abstract class AbstractLookupFunction extends StroomFunction {
             }
         }
 
-        /**
-         * Stroom's {@code outputInfo}: said when tracing, when it is an error, or when it is a
-         * warning and warnings are not ignored; with the identifier, the stream the value came
-         * from and what the reference data said on the way.
-         */
+        /// Stroom's `outputInfo`: said when tracing, when it is an error, or when it is a
+        /// warning and warnings are not ignored; with the identifier, the stream the value came
+        /// from and what the reference data said on the way.
         void say(final Severity severity, final String message, final LookupIdentifier identifier,
                  final ReferenceDataResult result) {
             final boolean speak = trace || severity.compareTo(Severity.ERROR) >= 0

@@ -16,17 +16,15 @@
 
 package stroom.shapeshifter.regex;
 
-/**
- * Whether a match must begin at the given offset or may be searched for.
- * <p>
- * This is a property of the search, not of the pattern: {@code ^} is an additional assertion
- * on top, not a substitute for anchoring.
- */
+/// Whether a match must begin at the given offset or may be searched for.
+///
+/// This is a property of the search, not of the pattern: `^` is an additional assertion
+/// on top, not a substitute for anchoring.
 public enum Anchoring {
 
-    /** The match must begin at the offset given. */
+    /// The match must begin at the offset given.
     ANCHORED,
 
-    /** Search forward for the leftmost offset at which the pattern matches. */
+    /// Search forward for the leftmost offset at which the pattern matches.
     UNANCHORED
 }

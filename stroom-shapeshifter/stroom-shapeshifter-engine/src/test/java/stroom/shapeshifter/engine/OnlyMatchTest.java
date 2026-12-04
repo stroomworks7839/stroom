@@ -27,22 +27,20 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * {@code only_match}: which of a template's matches produce output.
- *
- * <p><b>This is not DS3's {@code onlyMatch}, and the names colliding is a trap.</b> A match
- * limit counts <i>this</i> template's matches, which is what this file pins. DS3's attribute
- * counts the <i>parent's</i> — "only when my parent is on its second match" — so
- * {@code Ds3Migration.onlyMatchGuard} turns it into a condition on {@code __match_idx} and leaves
- * this field null. They are different predicates that share a word, not one feature expressed
- * two ways.
- *
- * <p><b>Written because nothing tested it.</b> {@code ProjectReaderTest} pins the parsing, the
- * two fixtures named {@code *_only_match} carry the DS3 attribute and therefore compile to
- * guards, and no native fixture sets {@code match_limits.only_match} at all. Disabling the filter
- * in {@code Level} passed the entire suite, which is how the gap was found: the conversion of the
- * compiled form to an {@code int[]} would have been unverifiable without this (design 33 §11).
- */
+/// `only_match`: which of a template's matches produce output.
+///
+/// **This is not DS3's `onlyMatch`, and the names colliding is a trap.** A match
+/// limit counts *this* template's matches, which is what this file pins. DS3's attribute
+/// counts the *parent's* — "only when my parent is on its second match" — so
+/// `Ds3Migration.onlyMatchGuard` turns it into a condition on `__match_idx` and leaves
+/// this field null. They are different predicates that share a word, not one feature expressed
+/// two ways.
+///
+/// **Written because nothing tested it.** `ProjectReaderTest` pins the parsing, the
+/// two fixtures named `*_only_match` carry the DS3 attribute and therefore compile to
+/// guards, and no native fixture sets `match_limits.only_match` at all. Disabling the filter
+/// in `Level` passed the entire suite, which is how the gap was found: the conversion of the
+/// compiled form to an `int[]` would have been unverifiable without this (design 33 §11).
 class OnlyMatchTest {
 
     private static String run(final String onlyMatch, final String input) {
@@ -85,7 +83,7 @@ class OnlyMatchTest {
         assertThat(out).doesNotContain("[bb]", "[dd]");
     }
 
-    /** One index is the common case, and the one the compiled {@code int[]} is sized for. */
+    /// One index is the common case, and the one the compiled `int[]` is sized for.
     @Test
     void oneIndexIsHonoured() {
         final String out = run("[2]", "aa bb cc");
@@ -93,7 +91,7 @@ class OnlyMatchTest {
         assertThat(out).doesNotContain("[aa]", "[cc]");
     }
 
-    /** The indices are one-based, so zero selects nothing at all. */
+    /// The indices are one-based, so zero selects nothing at all.
     @Test
     void indicesAreOneBased() {
         assertThat(run("[4]", "aa bb cc")).doesNotContain("[aa]", "[bb]", "[cc]");

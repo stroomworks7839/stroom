@@ -25,45 +25,39 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 
-/**
- * The tree-walking engine: {@code java.util.regex}'s architecture over this dialect and byte
- * input.
- * <p>
- * The HIR is not lowered to a flat program. Each construct compiles to a node object with its
- * own {@code match()}, wired to its continuation, and matching is a chain of virtual calls —
- * so the JIT can inline a pattern's concrete chain and fold its constants, which is the
- * per-pattern specialisation 05-engine-benchmarks.md §10.2 describes and the flat-program
- * engines structurally cannot have. Recursion is the undo log: a node that fails returns
- * through the frames that wrote capture state, restoring as it goes, so there is no journal.
- * The exceptions are lookaround and atomic groups, which break the single recursion spine and
- * save the slot array around their sub-match instead.
- * <p>
- * Built as an experiment ({@code Engine.TREE}, D30), promoted on the evidence: since D31 the
- * compiler's primary for every fancy pattern, since D32 the first try for every ambiguous
- * search — with the flat engines as fallback where its one structural limit, recursion depth,
- * gives out ({@code Bailout}), and the simulation preserving the linear-time promise beneath
- * it. Same dialect, same byte offsets, same step budget
- * ({@link MatchLimitException}) as the flat unbounded backtracker.
- */
+/// The tree-walking engine: `java.util.regex`'s architecture over this dialect and byte
+/// input.
+///
+/// The HIR is not lowered to a flat program. Each construct compiles to a node object with its
+/// own `match()`, wired to its continuation, and matching is a chain of virtual calls —
+/// so the JIT can inline a pattern's concrete chain and fold its constants, which is the
+/// per-pattern specialisation 05-engine-benchmarks.md §10.2 describes and the flat-program
+/// engines structurally cannot have. Recursion is the undo log: a node that fails returns
+/// through the frames that wrote capture state, restoring as it goes, so there is no journal.
+/// The exceptions are lookaround and atomic groups, which break the single recursion spine and
+/// save the slot array around their sub-match instead.
+///
+/// Built as an experiment (`Engine.TREE`, D30), promoted on the evidence: since D31 the
+/// compiler's primary for every fancy pattern, since D32 the first try for every ambiguous
+/// search — with the flat engines as fallback where its one structural limit, recursion depth,
+/// gives out (`Bailout`), and the simulation preserving the linear-time promise beneath
+/// it. Same dialect, same byte offsets, same step budget
+/// ([MatchLimitException]) as the flat unbounded backtracker.
 public final class NodeTree {
 
     private static final long STEP_BUDGET = 1_000_000;
 
-    /**
-     * Loop iterations a single attempt may stack before the engine gives up structurally.
-     * Every iteration of a stateful loop adds the body's frames to the call stack — the price
-     * of recursion-as-undo-log — so a long record under {@code (?:ab)+} would eventually meet
-     * {@link StackOverflowError}, the JDK engine's own famous failure mode. This engine
-     * declines the fight instead: past the limit it raises {@link Bailout}, and the caller
-     * falls back to a flat engine that answers the same question in linear space.
-     */
+    /// Loop iterations a single attempt may stack before the engine gives up structurally.
+    /// Every iteration of a stateful loop adds the body's frames to the call stack — the price
+    /// of recursion-as-undo-log — so a long record under `(?:ab)+` would eventually meet
+    /// [StackOverflowError], the JDK engine's own famous failure mode. This engine
+    /// declines the fight instead: past the limit it raises [Bailout], and the caller
+    /// falls back to a flat engine that answers the same question in linear space.
     private static final int LOOP_DEPTH_LIMIT = 1024;
 
-    /**
-     * The tree engine giving up structurally — too deep for the call stack, as opposed to
-     * {@link MatchLimitException}'s "pathological however you execute it". Callers treat it
-     * as "use another engine", never as an answer.
-     */
+    /// The tree engine giving up structurally — too deep for the call stack, as opposed to
+    /// [MatchLimitException]'s "pathological however you execute it". Callers treat it
+    /// as "use another engine", never as an answer.
     public static final class Bailout extends RuntimeException {
 
         Bailout() {
@@ -71,7 +65,7 @@ public final class NodeTree {
         }
     }
 
-    /** A compiled pattern: the entry node plus what the search loop needs around it. */
+    /// A compiled pattern: the entry node plus what the search loop needs around it.
     public record Compiled(Node root,
                            int groupCount,
                            int slotCount,
@@ -84,7 +78,7 @@ public final class NodeTree {
 
     }
 
-    /** Search state threaded through every {@code match()} call. */
+    /// Search state threaded through every `match()` call.
     static final class Ctx {
 
         byte[] data;
@@ -100,12 +94,10 @@ public final class NodeTree {
         int end;
         ByteForm form;
 
-        /**
-         * A depth-indexed pool of slot snapshots for lookaround and atomic groups, which break
-         * the recursion spine and so cannot rely on unwinding to restore captures. Pooled and
-         * depth-indexed because the same node can be live twice — a lookaround inside a loop —
-         * and because a clone per entry was an allocation on the hottest path.
-         */
+        /// A depth-indexed pool of slot snapshots for lookaround and atomic groups, which break
+        /// the recursion spine and so cannot rely on unwinding to restore captures. Pooled and
+        /// depth-indexed because the same node can be live twice — a lookaround inside a loop —
+        /// and because a clone per entry was an allocation on the hottest path.
         private int[][] snapshots = new int[4][];
         private int depth;
 
@@ -145,12 +137,10 @@ public final class NodeTree {
 
         abstract boolean match(Ctx ctx, int pos);
 
-        /**
-         * The single byte this node must consume first, or -1 where that is not one known
-         * byte. Answered only to let a lazy run skip positions its continuation cannot
-         * start at: a filter on <i>where</i> to try, never a statement about what a try
-         * does. Anything unsure answers -1 and the filter switches off.
-         */
+        /// The single byte this node must consume first, or -1 where that is not one known
+        /// byte. Answered only to let a lazy run skip positions its continuation cannot
+        /// start at: a filter on *where* to try, never a statement about what a try
+        /// does. Anything unsure answers -1 and the filter switches off.
         int leadingByte() {
             return -1;
         }
@@ -163,7 +153,7 @@ public final class NodeTree {
     // The search loop — same contract as every other engine
     // -----------------------------------------------------------------------------------
 
-    /** A matcher-owned machine, holding the reusable per-search state. */
+    /// A matcher-owned machine, holding the reusable per-search state.
     public static final class Machine {
 
         private final Compiled compiled;
@@ -176,9 +166,7 @@ public final class NodeTree {
             ctx.locals = new int[compiled.localCount()];
         }
 
-        /**
-         * @return the match end offset, or {@link PlanRunner#NO_MATCH}.
-         */
+        /// @return the match end offset, or [PlanRunner#NO_MATCH].
         public int search(final byte[] data,
                           final int regionFrom,
                           final int start,
@@ -234,17 +222,16 @@ public final class NodeTree {
             return PlanRunner.NO_MATCH;
         }
 
-        /**
-         * Whether no match can begin at {@code at}: not an anchor position, inside a character,
-         * or on a byte the pattern cannot start with. The three tests lived in {@link #search}'s
-         * loop until 2026-09-03, when the encoding plan's form gate took that method from 321 to
-         * 330 bytecodes — over C2's {@code FreqInlineSize} of 325 — and it stopped inlining into
-         * {@code ByteMatcher.runLinear}, costing every tree search 6–11% (design 06 §1). Splitting
-         * the predicate out keeps both halves under the threshold; the JIT inlines this one back.
-         * <p>A first-byte table exists only for a non-nullable pattern, so minLength >= 1 caps the
-         * caller's loop at to - 1: at == to is unreachable and the read is in bounds (the D37
-         * audit's proof; the dropped test was the deleted edge iteration's).
-         */
+        /// Whether no match can begin at `at`: not an anchor position, inside a character,
+        /// or on a byte the pattern cannot start with. The three tests lived in [#search]'s
+        /// loop until 2026-09-03, when the encoding plan's form gate took that method from 321 to
+        /// 330 bytecodes — over C2's `FreqInlineSize` of 325 — and it stopped inlining into
+        /// `ByteMatcher.runLinear`, costing every tree search 6–11% (design 06 §1). Splitting
+        /// the predicate out keeps both halves under the threshold; the JIT inlines this one back.
+        ///
+        /// A first-byte table exists only for a non-nullable pattern, so minLength >= 1 caps the
+        /// caller's loop at to - 1: at == to is unreachable and the read is in bounds (the D37
+        /// audit's proof; the dropped test was the deleted edge iteration's).
         private boolean cannotStartAt(final byte[] data,
                                       final int regionFrom,
                                       final int to,
@@ -266,10 +253,8 @@ public final class NodeTree {
     // Compilation: HIR in, node chain out
     // -----------------------------------------------------------------------------------
 
-    /**
-     * <p>The {@code encoding} parameter, placed as phase 1's seam, is read since phase 3: it
-     * selects the {@link ByteForm} the lowering compiles against (design/19).
-     */
+    /// The `encoding` parameter, placed as phase 1's seam, is read since phase 3: it
+    /// selects the [ByteForm] the lowering compiles against (design/19).
     public static Compiled compile(final Hir root, final int groupCount, final String pattern,
                                    final Encoding encoding) {
         final ByteForm form = ByteForm.of(encoding);
@@ -307,7 +292,7 @@ public final class NodeTree {
             return node;
         }
 
-        /** Compiles {@code hir} so that success flows into {@code next}. */
+        /// Compiles `hir` so that success flows into `next`.
         Node compile(final Hir hir, final Node next) {
             return switch (hir) {
                 case Hir.Empty ignored -> next;
@@ -423,7 +408,7 @@ public final class NodeTree {
             return tail;
         }
 
-        /** Whether the body contains a capturing group anywhere. */
+        /// Whether the body contains a capturing group anywhere.
         private static boolean capturesWithin(final Hir node) {
             return switch (node) {
                 case Hir.Group group -> group.capturing() || capturesWithin(group.body());
@@ -447,7 +432,7 @@ public final class NodeTree {
     // Nodes
     // -----------------------------------------------------------------------------------
 
-    /** The end of a (sub-)pattern. Honours a lookbehind's pinned end position. */
+    /// The end of a (sub-)pattern. Honours a lookbehind's pinned end position.
     private static final class Accept extends Node {
 
         @Override
@@ -460,7 +445,7 @@ public final class NodeTree {
         }
     }
 
-    /** A literal byte sequence. */
+    /// A literal byte sequence.
     private static final class ByteSeq extends Node {
 
         private final byte[] value;
@@ -490,28 +475,24 @@ public final class NodeTree {
         }
     }
 
-    /** One character of a class, decoded rather than compiled to byte machinery. */
+    /// One character of a class, decoded rather than compiled to byte machinery.
     private static final class OneChar extends Node {
 
         private final byte[] ascii = new byte[0x80];
         private final CodePointSet set;
 
-        /**
-         * The compiled class form the scan plan already runs ({@link CharClass}): byte-range
-         * alternatives from {@link Utf8#sequences}, indexed by lead byte so wide classes cost
-         * what their matching alternative costs, not what their alternative count costs —
-         * design 19 phase 2, and the audit's correction of it. A first cut reimplemented the
-         * walk here with a linear scan; the shared form existed, already carried the lead
-         * index, and its own javadoc named the hazard. One compilation, two engines.
-         */
+        /// The compiled class form the scan plan already runs ([CharClass]): byte-range
+        /// alternatives from [Utf8#sequences], indexed by lead byte so wide classes cost
+        /// what their matching alternative costs, not what their alternative count costs —
+        /// design 19 phase 2, and the audit's correction of it. A first cut reimplemented the
+        /// walk here with a linear scan; the shared form existed, already carried the lead
+        /// index, and its own javadoc named the hazard. One compilation, two engines.
         private final CharClass form;
 
-        /**
-         * The one byte every member's encoding begins with, from the compiled form — so a
-         * single-character terminator like {@code (.*?)b} skips under any encoding, and a
-         * class whose members share one lead byte skips too. The filter walks, so a lead
-         * byte is as safe to stop on as an ASCII one.
-         */
+        /// The one byte every member's encoding begins with, from the compiled form — so a
+        /// single-character terminator like `(.*?)b` skips under any encoding, and a
+        /// class whose members share one lead byte skips too. The filter walks, so a lead
+        /// byte is as safe to stop on as an ASCII one.
         @Override
         int leadingByte() {
             return form.loneLeadByte();
@@ -533,7 +514,7 @@ public final class NodeTree {
             return advanced > 0 && next.match(ctx, pos + advanced);
         }
 
-        /** How many bytes the character at {@code pos} occupies if the class accepts it. */
+        /// How many bytes the character at `pos` occupies if the class accepts it.
         int accept(final Ctx ctx, final int pos) {
             if (pos >= ctx.to) {
                 return 0;
@@ -558,7 +539,7 @@ public final class NodeTree {
         }
     }
 
-    /** Ordered alternation: first branch that matches wins. */
+    /// Ordered alternation: first branch that matches wins.
     private static final class Branch extends Node {
 
         private final Node[] branches;
@@ -579,7 +560,7 @@ public final class NodeTree {
         }
     }
 
-    /** Records where a group's current attempt began; recursion restores it on failure. */
+    /// Records where a group's current attempt began; recursion restores it on failure.
     private static final class GroupHead extends Node {
 
         private final int group;
@@ -605,7 +586,7 @@ public final class NodeTree {
         }
     }
 
-    /** Writes the group's span; recursion restores it when the rest fails. */
+    /// Writes the group's span; recursion restores it when the rest fails.
     private static final class GroupTail extends Node {
 
         private final int group;
@@ -634,7 +615,7 @@ public final class NodeTree {
         }
     }
 
-    /** A single optional: body-first when greedy, skip-first when lazy. */
+    /// A single optional: body-first when greedy, skip-first when lazy.
     private static final class Ques extends Node {
 
         private final boolean greedy;
@@ -654,11 +635,9 @@ public final class NodeTree {
         }
     }
 
-    /**
-     * An unbounded repetition of a stateful body. The body's tail points back here, so this
-     * node is reached at the end of every iteration; a local carries the iteration's start
-     * position, which is both the empty-iteration guard and what recursion restores.
-     */
+    /// An unbounded repetition of a stateful body. The body's tail points back here, so this
+    /// node is reached at the end of every iteration; a local carries the iteration's start
+    /// position, which is both the empty-iteration guard and what recursion restores.
     private static final class Loop extends Node {
 
         private final int local;
@@ -670,7 +649,7 @@ public final class NodeTree {
             this.greedy = greedy;
         }
 
-        /** Entry from before the loop, as opposed to arrival from the body's tail. */
+        /// Entry from before the loop, as opposed to arrival from the body's tail.
         Node entry() {
             final Loop loop = this;
             return new Node() {
@@ -731,36 +710,34 @@ public final class NodeTree {
         }
     }
 
-    /**
-     * A lazy unbounded repetition of the line idiom's unit — a greedy class run followed by one
-     * byte the class rejects, {@code (?:[^\n]*\n)*?} being the case that named it — walked
-     * iteratively, one stack frame for the whole loop.
-     *
-     * <p>The general {@link Loop} recurses once per iteration and is guarded by
-     * {@link #LOOP_DEPTH_LIMIT}: a 64 KiB region of forty-byte lines is some 1,600 iterations,
-     * the guard bails, and the simulation finishes the job 8–42× slower than the JDK
-     * ({@code LazyRunBenchmark} FAR_LINE / MISS_LINE — the cliff in design 06 §1 and 07
-     * Phase 2). This node exists so that shape never reaches the guard. It is the hand-written
-     * idiom an author reached for before the dot-all spelling was fast, so a ported
-     * configuration is the likeliest thing to carry it.
-     *
-     * <p>Semantics are exactly the lazy loop's. At each iteration boundary the continuation is
-     * offered first; if it declines, one unit is consumed — the class run to its end, which must
-     * be the terminator byte, else the loop fails — and the offer repeats. A unit always
-     * consumes at least the terminator, so the loop always advances. The offer is filtered the
-     * way {@link StarClass} filters its lazy run: when the continuation must consume one known
-     * byte first ({@link Node#leadingByte()}), a boundary not carrying it is skipped without
-     * the call — every skipped offer is one that would have returned false without consuming
-     * anything. The unit's own scan is the same walk {@link StarClass#scan} does, so it stops
-     * where {@code accept} stops, whatever the bytes are.
-     *
-     * <p>Only the lazy form is compiled this way: a greedy unit loop backs off unit by unit and
-     * needs the unit boundaries kept, which the general {@link Loop} already does with its
-     * frames — and no measured row loses on it.
-     */
+    /// A lazy unbounded repetition of the line idiom's unit — a greedy class run followed by one
+    /// byte the class rejects, `(?:[^\n]*\n)*?` being the case that named it — walked
+    /// iteratively, one stack frame for the whole loop.
+    ///
+    /// The general [Loop] recurses once per iteration and is guarded by
+    /// [#LOOP_DEPTH_LIMIT]: a 64 KiB region of forty-byte lines is some 1,600 iterations,
+    /// the guard bails, and the simulation finishes the job 8–42× slower than the JDK
+    /// (`LazyRunBenchmark` FAR_LINE / MISS_LINE — the cliff in design 06 §1 and 07
+    /// Phase 2). This node exists so that shape never reaches the guard. It is the hand-written
+    /// idiom an author reached for before the dot-all spelling was fast, so a ported
+    /// configuration is the likeliest thing to carry it.
+    ///
+    /// Semantics are exactly the lazy loop's. At each iteration boundary the continuation is
+    /// offered first; if it declines, one unit is consumed — the class run to its end, which must
+    /// be the terminator byte, else the loop fails — and the offer repeats. A unit always
+    /// consumes at least the terminator, so the loop always advances. The offer is filtered the
+    /// way [StarClass] filters its lazy run: when the continuation must consume one known
+    /// byte first ([Node#leadingByte()]), a boundary not carrying it is skipped without
+    /// the call — every skipped offer is one that would have returned false without consuming
+    /// anything. The unit's own scan is the same walk [StarClass#scan] does, so it stops
+    /// where `accept` stops, whatever the bytes are.
+    ///
+    /// Only the lazy form is compiled this way: a greedy unit loop backs off unit by unit and
+    /// needs the unit boundaries kept, which the general [Loop] already does with its
+    /// frames — and no measured row loses on it.
     private static final class RunLoop extends Node {
 
-        /** The unit: a class run, then exactly this byte, which the class must reject. */
+        /// The unit: a class run, then exactly this byte, which the class must reject.
         record Unit(Hir.CharClass run, int terminator) {
         }
 
@@ -775,13 +752,11 @@ public final class NodeTree {
             this.terminator = unit.terminator();
         }
 
-        /**
-         * The unit if {@code body} has the shape, else null: a two-item concatenation of an
-         * unbounded greedy class repeat and a single ASCII byte the class does not accept. The
-         * rejection is what makes the unit boundary unambiguous — the run stops exactly at
-         * the terminator, never over it — and is why {@code [^\n]*\n} qualifies and
-         * {@code .*\n} does not.
-         */
+        /// The unit if `body` has the shape, else null: a two-item concatenation of an
+        /// unbounded greedy class repeat and a single ASCII byte the class does not accept. The
+        /// rejection is what makes the unit boundary unambiguous — the run stops exactly at
+        /// the terminator, never over it — and is why `[^\n]*\n` qualifies and
+        /// `.*\n` does not.
         static Unit unitOf(final Hir body) {
             // (?:...) parses as a non-capturing Group; a capturing one is a different shape.
             Hir inner = body;
@@ -803,8 +778,8 @@ public final class NodeTree {
             return new Unit(charClass, terminator);
         }
 
-        /** The one ASCII byte {@code node} matches, or -1: a one-byte literal, or — as the
-         * parser spells a literal inside a group — a class of exactly one code point. */
+        /// The one ASCII byte `node` matches, or -1: a one-byte literal, or — as the
+        /// parser spells a literal inside a group — a class of exactly one code point.
         private static int singleAsciiByte(final Hir node) {
             if (node instanceof Hir.Bytes bytes && bytes.value().length == 1
                 && (bytes.value()[0] & 0xFF) < 0x80) {
@@ -863,23 +838,19 @@ public final class NodeTree {
         }
     }
 
-    /**
-     * An unbounded repetition of a class: the run scans forward in a loop and backs off a
-     * character at a time, one stack frame for the whole repetition. Works for every class —
-     * a tree walker reads characters, so byte-safety never comes into it.
-     */
+    /// An unbounded repetition of a class: the run scans forward in a loop and backs off a
+    /// character at a time, one stack frame for the whole repetition. Works for every class —
+    /// a tree walker reads characters, so byte-safety never comes into it.
     private static final class StarClass extends Node {
 
         private final OneChar item;
         private final boolean greedy;
 
-        /** The item's own ASCII table, borrowed rather than built twice. */
+        /// The item's own ASCII table, borrowed rather than built twice.
         private final byte[] ascii;
 
-        /**
-         * The one byte a lazy run's continuation must consume first, or -1 for "do not
-         * filter". Resolved once, after linking, by {@link #resolveSkip()}.
-         */
+        /// The one byte a lazy run's continuation must consume first, or -1 for "do not
+        /// filter". Resolved once, after linking, by [#resolveSkip()].
         private int skipByte = -1;
 
         StarClass(final CodePointSet set, final String label, final ByteForm form,
@@ -889,36 +860,32 @@ public final class NodeTree {
             this.ascii = item.ascii;
         }
 
-        /**
-         * Resolve the skip filter. Must be called after {@code next} is linked, which is why
-         * it is a separate step rather than constructor work — and it can be, because a
-         * continuation is compiled before the node that precedes it.
-         */
+        /// Resolve the skip filter. Must be called after `next` is linked, which is why
+        /// it is a separate step rather than constructor work — and it can be, because a
+        /// continuation is compiled before the node that precedes it.
         void resolveSkip() {
             this.skipByte = greedy || next == null ? -1 : next.leadingByte();
         }
 
-        /**
-         * The next position a lazy run need bother trying: the first at or after {@code from}
-         * that either carries the continuation's leading byte, or ends the run because the
-         * class rejects it, or is the region end.
-         *
-         * <p>Two things together make this sound, and the second is the one worth stating
-         * because it is what a first draft got wrong by guarding against. First, every
-         * position skipped is one where {@code next.match} would have returned false without
-         * consuming anything, since the continuation must consume {@link #skipByte} first and
-         * that byte is not there. Second, this <b>walks</b> — same stepping rule as the loop
-         * it filters, {@code accept} for anything non-ASCII — rather than searching for the
-         * byte directly. So the positions it can stop at are by construction a subset of the
-         * ones the unfiltered loop visits, whatever the bytes are and whether or not they are
-         * valid UTF-8. It declines to offer positions; it cannot invent one.
-         *
-         * <p>An earlier version restricted the filter to ASCII lead bytes, reasoning that a
-         * non-ASCII one might coincide with a continuation byte and stop inside a character.
-         * A memchr would indeed do that. A walk cannot, and the restriction was removed once
-         * a mutation test showed nothing could tell the two apart — which is the right
-         * evidence for deleting a guard rather than keeping it because it feels safer.
-         */
+        /// The next position a lazy run need bother trying: the first at or after `from`
+        /// that either carries the continuation's leading byte, or ends the run because the
+        /// class rejects it, or is the region end.
+        ///
+        /// Two things together make this sound, and the second is the one worth stating
+        /// because it is what a first draft got wrong by guarding against. First, every
+        /// position skipped is one where `next.match` would have returned false without
+        /// consuming anything, since the continuation must consume [#skipByte] first and
+        /// that byte is not there. Second, this **walks** — same stepping rule as the loop
+        /// it filters, `accept` for anything non-ASCII — rather than searching for the
+        /// byte directly. So the positions it can stop at are by construction a subset of the
+        /// ones the unfiltered loop visits, whatever the bytes are and whether or not they are
+        /// valid UTF-8. It declines to offer positions; it cannot invent one.
+        ///
+        /// An earlier version restricted the filter to ASCII lead bytes, reasoning that a
+        /// non-ASCII one might coincide with a continuation byte and stop inside a character.
+        /// A memchr would indeed do that. A walk cannot, and the restriction was removed once
+        /// a mutation test showed nothing could tell the two apart — which is the right
+        /// evidence for deleting a guard rather than keeping it because it feels safer.
         private int skipTo(final Ctx ctx, final int from) {
             final byte[] data = ctx.data;
             final int to = ctx.to;
@@ -944,11 +911,9 @@ public final class NodeTree {
             return at;
         }
 
-        /**
-         * The run's end, scanned byte-at-a-time where the class allows it. The per-character
-         * {@code accept} call measured ~4 ns/char against ~1 for a table loop, and it was the
-         * whole of TIER1_ALTERNATION's deficit — the alternation itself cost nothing.
-         */
+        /// The run's end, scanned byte-at-a-time where the class allows it. The per-character
+        /// `accept` call measured ~4 ns/char against ~1 for a table loop, and it was the
+        /// whole of TIER1_ALTERNATION's deficit — the alternation itself cost nothing.
         private int scan(final Ctx ctx, final int pos) {
             final byte[] data = ctx.data;
             final int to = ctx.to;
@@ -1014,10 +979,8 @@ public final class NodeTree {
         }
     }
 
-    /**
-     * A bounded repetition of a class — {@code \S{1,10}} past its required minimum — scanned
-     * like {@link StarClass} but stopping at the ceiling. One frame however wide the bound.
-     */
+    /// A bounded repetition of a class — `\S{1,10}` past its required minimum — scanned
+    /// like [StarClass] but stopping at the ceiling. One frame however wide the bound.
     private static final class CountedClass extends Node {
 
         private final OneChar item;
@@ -1076,7 +1039,7 @@ public final class NodeTree {
         }
     }
 
-    /** A zero-width assertion, evaluated exactly as the flat-program engines evaluate it. */
+    /// A zero-width assertion, evaluated exactly as the flat-program engines evaluate it.
     private static final class Assert extends Node {
 
         private final Hir.Kind kind;
@@ -1095,7 +1058,7 @@ public final class NodeTree {
         }
     }
 
-    /** A backreference, with the same comparison rules as the unbounded backtracker. */
+    /// A backreference, with the same comparison rules as the unbounded backtracker.
     private static final class Backref extends Node {
 
         private final int group;
@@ -1125,10 +1088,8 @@ public final class NodeTree {
         }
     }
 
-    /**
-     * Lookaround. The sub-match breaks the recursion spine, so the slot array is saved around
-     * it — the one place this engine keeps an explicit undo.
-     */
+    /// Lookaround. The sub-match breaks the recursion spine, so the slot array is saved around
+    /// it — the one place this engine keeps an explicit undo.
     private static final class Look extends Node {
 
         private final Node sub;
@@ -1180,7 +1141,7 @@ public final class NodeTree {
             }
         }
 
-        /** A lookahead inside a lookbehind body must not inherit the pinned end position. */
+        /// A lookahead inside a lookbehind body must not inherit the pinned end position.
         private boolean matchAhead(final Ctx ctx, final int pos) {
             final int savedRequire = ctx.requireEnd;
             ctx.requireEnd = -1;
@@ -1191,21 +1152,19 @@ public final class NodeTree {
             }
         }
 
-        /**
-         * A lookbehind pins where its body must <em>end</em>, and nothing else. The view it
-         * sees stays the whole region: an assertion or a nested lookahead in the body reads the
-         * input past the cursor, exactly as it would outside — {@code (?<=a(?=bc))bc} matches
-         * and {@code (?<=a$)b} does not, both of which need bytes the cursor would have hidden.
-         * <p>
-         * Pinning the view instead of the end used to do both jobs at once, and got the second
-         * one wrong in both directions: a nested lookahead could never see its own text, and
-         * {@code $} read the cursor as the end of the input and matched there.
-         * <p>
-         * The body can overrun the cursor while exploring, though never match past it. Starts
-         * are tried from {@code cursor - min} back to {@code cursor - max}, and from any start
-         * nearer than the farthest a consuming path can overshoot the cursor by up to
-         * {@code max - min} before the end-pin fails it.
-         */
+        /// A lookbehind pins where its body must *end*, and nothing else. The view it
+        /// sees stays the whole region: an assertion or a nested lookahead in the body reads the
+        /// input past the cursor, exactly as it would outside — `(?<=a(?=bc))bc` matches
+        /// and `(?<=a$)b` does not, both of which need bytes the cursor would have hidden.
+        ///
+        /// Pinning the view instead of the end used to do both jobs at once, and got the second
+        /// one wrong in both directions: a nested lookahead could never see its own text, and
+        /// `$` read the cursor as the end of the input and matched there.
+        ///
+        /// The body can overrun the cursor while exploring, though never match past it. Starts
+        /// are tried from `cursor - min` back to `cursor - max`, and from any start
+        /// nearer than the farthest a consuming path can overshoot the cursor by up to
+        /// `max - min` before the end-pin fails it.
         private boolean matchBehind(final Ctx ctx, final int pos) {
             final int savedRequire = ctx.requireEnd;
             ctx.requireEnd = pos;
@@ -1230,7 +1189,7 @@ public final class NodeTree {
         }
     }
 
-    /** An atomic group: the sub-match's first answer is the only answer. */
+    /// An atomic group: the sub-match's first answer is the only answer.
     private static final class Atomic extends Node {
 
         private final Node sub;

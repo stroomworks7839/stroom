@@ -34,14 +34,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * What the DS3 import preserves, and what it refuses.
- *
- * <p>The golden fixtures prove the whole pipeline; these tests pin the pieces the fixtures do
- * not happen to exercise — {@code advance}, the {@code @}-form in data attributes, a group's
- * {@code ignoreErrors} in the shapes that used to lose it, and the strictness that makes an
- * unimportable configuration say so instead of importing wrong.
- */
+/// What the DS3 import preserves, and what it refuses.
+///
+/// The golden fixtures prove the whole pipeline; these tests pin the pieces the fixtures do
+/// not happen to exercise — `advance`, the `@`-form in data attributes, a group's
+/// `ignoreErrors` in the shapes that used to lose it, and the strictness that makes an
+/// unimportable configuration say so instead of importing wrong.
 class Ds3ImportTest {
 
     // -----------------------------------------------------------------------------------
@@ -355,7 +353,7 @@ class Ds3ImportTest {
                 .toList();
     }
 
-    /** Every {@link RefPart} anywhere in the project — bodies and capture bindings both. */
+    /// Every [RefPart] anywhere in the project — bodies and capture bindings both.
     private static List<RefPart> refParts(final Project project) {
         final List<RefPart> parts = new ArrayList<>();
         for (final OutputNode node : nodes(project)) {
@@ -381,7 +379,7 @@ class Ds3ImportTest {
         return parts;
     }
 
-    /** The parts read by the body-level variable of the given name. */
+    /// The parts read by the body-level variable of the given name.
     private static List<RefPart> variableReads(final Project project, final String name) {
         return nodes(project).stream()
                 .filter(node -> node instanceof OutputNode.Variable variable

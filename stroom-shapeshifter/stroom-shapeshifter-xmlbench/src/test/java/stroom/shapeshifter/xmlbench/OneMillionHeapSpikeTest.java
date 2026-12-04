@@ -20,13 +20,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The evidenced memory note (design/13, Phase 2): the ruling dropped {@code SplitFilter} on
- * the expectation that a million records fit without it, and expectations here get evidence.
- * First measured 2026-08-21: 293 MB in, 557 MB out, ~9.6 s, 824 MB of heap after collection
- * against a 6 GB ceiling. The assertion pins only the claim that matters — it fits with room
- * to spare — not the timings, which belong to the benchmark.
- */
+/// The evidenced memory note (design/13, Phase 2): the ruling dropped `SplitFilter` on
+/// the expectation that a million records fit without it, and expectations here get evidence.
+/// First measured 2026-08-21: 293 MB in, 557 MB out, ~9.6 s, 824 MB of heap after collection
+/// against a 6 GB ceiling. The assertion pins only the claim that matters — it fits with room
+/// to spare — not the timings, which belong to the benchmark.
 class OneMillionHeapSpikeTest {
 
     @Test

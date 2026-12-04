@@ -23,11 +23,9 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * A value of the stream's meta data by key, from the {@link MetaDataHolder}: what
- * {@code stroom.pipeline.xsltfunctions.Meta} does under two names, {@code meta} and
- * {@code feed-attribute}.
- */
+/// A value of the stream's meta data by key, from the [MetaDataHolder]: what
+/// `stroom.pipeline.xsltfunctions.Meta` does under two names, `meta` and
+/// `feed-attribute`.
 abstract class MetaValueFunction extends StroomFunction {
 
     MetaValueFunction(final String name) {

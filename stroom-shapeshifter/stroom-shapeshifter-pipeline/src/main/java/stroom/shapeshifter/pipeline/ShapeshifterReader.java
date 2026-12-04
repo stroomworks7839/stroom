@@ -48,32 +48,29 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * A Shapeshifter configuration as a pipeline parser: bytes in, SAX events out.
- *
- * <p>The configuration runs straight into a sink that delivers as it goes (designs 22 and 24): a
- * structured configuration's elements as element events, a text configuration's output as
- * {@code characters} events, one per emitter write. Nothing is held and nothing is re-parsed. A
- * text configuration produces a document of characters and no elements — what {@code TextWriter}
- * consumes — and anything downstream that needs XML says so in its own terms (D42: the refusal
- * is the consumer's).
- *
- * <p>The engine's own {@link Message}s — a template that did not match, content nothing consumed
- * — are the configuration speaking about the <i>input</i>, and are reported with their severity
- * after the events, because the run collects them and the events cannot wait. The document
- * locator the content handler receives is not a parser's: every event carries the input position
- * of the innermost running match at the moment it was made ({@link InputLocations}), so stepping
- * and indicators point at the record that produced it.
- *
- * <p>The input is streamed through the engine's window (design 23), never read whole — but for a
- * native template at the root, which holds it whole up to {@code Run.NATIVE_WHOLE_LIMIT} until a
- * native format streams (design 42 phase 5) — the feed's
- * bytes as they are when the pipeline hands the element a byte stream, so the configuration's
- * {@code source.encoding} is real; or, when a reader element upstream has already decoded it,
- * characters encoded to UTF-8 as they are read, which is then the only encoding the configuration
- * can truthfully declare.
-
- */
+/// A Shapeshifter configuration as a pipeline parser: bytes in, SAX events out.
+///
+/// The configuration runs straight into a sink that delivers as it goes (designs 22 and 24): a
+/// structured configuration's elements as element events, a text configuration's output as
+/// `characters` events, one per emitter write. Nothing is held and nothing is re-parsed. A
+/// text configuration produces a document of characters and no elements — what `TextWriter`
+/// consumes — and anything downstream that needs XML says so in its own terms (D42: the refusal
+/// is the consumer's).
+///
+/// The engine's own [Message]s — a template that did not match, content nothing consumed
+/// — are the configuration speaking about the *input*, and are reported with their severity
+/// after the events, because the run collects them and the events cannot wait. The document
+/// locator the content handler receives is not a parser's: every event carries the input position
+/// of the innermost running match at the moment it was made ([InputLocations]), so stepping
+/// and indicators point at the record that produced it.
+///
+/// The input is streamed through the engine's window (design 23), never read whole — but for a
+/// native template at the root, which holds it whole up to `Run.NATIVE_WHOLE_LIMIT` until a
+/// native format streams (design 42 phase 5) — the feed's
+/// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
+/// `source.encoding` is real; or, when a reader element upstream has already decoded it,
+/// characters encoded to UTF-8 as they are read, which is then the only encoding the configuration
+/// can truthfully declare.
 public class ShapeshifterReader extends AbstractParser {
 
     private static final int EXCERPT_LENGTH = 200;
@@ -88,17 +85,17 @@ public class ShapeshifterReader extends AbstractParser {
         this.compiled = Objects.requireNonNull(compiled, "compiled");
     }
 
-    /** What the run's functions may reach through their context — the element's holders, in a pipeline. */
+    /// What the run's functions may reach through their context — the element's holders, in a pipeline.
     public void setServices(final Services services) {
         this.services = Objects.requireNonNull(services, "services");
     }
 
-    /** How the run is used; {@link RunMode#PREVIEW} does not call impure functions. */
+    /// How the run is used; [RunMode#PREVIEW] does not call impure functions.
     public void setMode(final RunMode mode) {
         this.mode = Objects.requireNonNull(mode, "mode");
     }
 
-    /** The configurations this parser runs, one per reading (design 32 §4.1). */
+    /// The configurations this parser runs, one per reading (design 32 §4.1).
     public CompiledProjects compiled() {
         return compiled;
     }
@@ -131,26 +128,22 @@ public class ShapeshifterReader extends AbstractParser {
         parseLive(chosen);
     }
 
-    /**
-     * The model this stream should run under, and the stream with nothing taken from it.
-     *
-     * @param project the configuration compiled for the reading the input turned out to be in
-     * @param stream  the same input, buffered so that sniffing it consumed nothing
-     */
+    /// The model this stream should run under, and the stream with nothing taken from it.
+    ///
+    /// @param project the configuration compiled for the reading the input turned out to be in
+    /// @param stream  the same input, buffered so that sniffing it consumed nothing
     record Chosen(CompiledProject project, InputStream stream) {
 
     }
 
-    /**
-     * Settle the reading before the model is chosen (design 32 §4.1).
-     *
-     * <p>A parser is handed out before any byte exists, so this is the first moment an encoding
-     * can be known. The declaration wins when there is one — an author who has said what the feed
-     * is should not be second-guessed — and otherwise the head of the stream is sniffed.
-     *
-     * <p><b>Nothing is consumed.</b> The stream is buffered and marked, the window read, and the
-     * stream reset, so the engine sees the input from its first byte exactly as before.
-     */
+    /// Settle the reading before the model is chosen (design 32 §4.1).
+    ///
+    /// A parser is handed out before any byte exists, so this is the first moment an encoding
+    /// can be known. The declaration wins when there is one — an author who has said what the feed
+    /// is should not be second-guessed — and otherwise the head of the stream is sniffed.
+    ///
+    /// **Nothing is consumed.** The stream is buffered and marked, the window read, and the
+    /// stream reset, so the engine sees the input from its first byte exactly as before.
     Chosen choose(final InputStream input) throws IOException {
         final InputStream buffered = input.markSupported()
                 ? input
@@ -163,24 +156,19 @@ public class ShapeshifterReader extends AbstractParser {
         }
     }
 
-    /**
-     * The reading this stream should be compiled for, taking as little of it as will answer.
-     *
-     * <p><b>How much is read matters as much as what is decided.</b> The engine streams its
-     * input and never holds it whole (design 23), and pulling a window up front to sniff would
-     * break that for every run — including the ones that did not need sniffing at all. So:
-     *
-     * <ul>
-     *   <li><b>Four bytes</b> settle whether there is a byte-order mark, which is the longest one
-     *       there is plus a byte. A mark outranks the declaration — "the input is better evidence"
-     *       — and now the whole graph follows it, where before only progressive steps could.</li>
-     *   <li><b>A declaration</b> answers without reading any more. An author who has said what
-     *       the feed is has already paid for this, and their run should not.</li>
-     *   <li><b>Only an undeclared, unmarked stream</b> costs a window, because only it has a
-     *       question left. Even then it is one read of what is readily there rather than a block
-     *       until the window fills, which a slow producer — the filter's pipe — would feel.</li>
-     * </ul>
-     */
+    /// The reading this stream should be compiled for, taking as little of it as will answer.
+    ///
+    /// **How much is read matters as much as what is decided.** The engine streams its
+    /// input and never holds it whole (design 23), and pulling a window up front to sniff would
+    /// break that for every run — including the ones that did not need sniffing at all. So:
+    /// - **Four bytes** settle whether there is a byte-order mark, which is the longest one
+    ///       there is plus a byte. A mark outranks the declaration — "the input is better evidence"
+    ///       — and now the whole graph follows it, where before only progressive steps could.
+    /// - **A declaration** answers without reading any more. An author who has said what
+    ///       the feed is has already paid for this, and their run should not.
+    /// - **Only an undeclared, unmarked stream** costs a window, because only it has a
+    ///       question left. Even then it is one read of what is readily there rather than a block
+    ///       until the window fills, which a slow producer — the filter's pipe — would feel.
     private Encoding reading(final InputStream buffered) throws IOException {
         final byte[] head = new byte[4];
         final int got = Math.max(0, buffered.readNBytes(head, 0, head.length));
@@ -206,14 +194,12 @@ public class ShapeshifterReader extends AbstractParser {
         return EncodingSniffer.sniff(window, got + more, Encoding.UTF_8).encoding();
     }
 
-    /**
-     * The configuration runs straight into a sink that delivers as it goes: the event sink for a
-     * structured configuration (design 22 phase 2), the character sink for a text one (design 24)
-     * — no serialisation, no re-parse, no held output, and each event located live from the
-     * innermost running match. The engine's messages come after the events, because the run
-     * collects them and the events cannot wait. A text run has no root to end its document, so
-     * the sink is told when the run is over.
-     */
+    /// The configuration runs straight into a sink that delivers as it goes: the event sink for a
+    /// structured configuration (design 22 phase 2), the character sink for a text one (design 24)
+    /// — no serialisation, no re-parse, no held output, and each event located live from the
+    /// innermost running match. The engine's messages come after the events, because the run
+    /// collects them and the events cannot wait. A text run has no root to end its document, so
+    /// the sink is told when the run is over.
     private void parseLive(final Chosen chosen) throws SAXException {
         final ContentHandler target = getContentHandler();
         if (target == null) {
@@ -226,14 +212,12 @@ public class ShapeshifterReader extends AbstractParser {
                 new LiveLocatingHandler(target, locations, lines)));
     }
 
-    /**
-     * Run the configuration over the window, delivering to the handler as it goes — the sink by
-     * the configuration's currency — and say what the engine said. Shared with the filter, whose
-     * worker runs this and whose pipeline thread delivers (design 24 phase 2). A text run has no
-     * root to end its document, so the sink is told when the run is over; a refusal of that end
-     * is the run's last message, in the words the engine uses for a refusal mid-run, rather than
-     * an exception that would carry the messages away with it (phase 1 audit).
-     */
+    /// Run the configuration over the window, delivering to the handler as it goes — the sink by
+    /// the configuration's currency — and say what the engine said. Shared with the filter, whose
+    /// worker runs this and whose pipeline thread delivers (design 24 phase 2). A text run has no
+    /// root to end its document, so the sink is told when the run is over; a refusal of that end
+    /// is the run's last message, in the words the engine uses for a refusal mid-run, rather than
+    /// an exception that would carry the messages away with it (phase 1 audit).
     List<Message> runInto(final CompiledProject compiled,
                           final InputLocations.LineIndex lines,
                           final InputLocations locations,
@@ -257,13 +241,11 @@ public class ShapeshifterReader extends AbstractParser {
         return messages;
     }
 
-    /**
-     * A byte stream arrives with the feed's declared encoding, and the configuration declares
-     * the encoding it reads bytes by. When both are known and differ, the bytes will be read
-     * wrongly and nothing downstream will say why — so this does, once, as a warning: the
-     * configuration is the authority, and the operator is told what it disagrees with. A binary
-     * format's bytes are read by no encoding, so it is never asked.
-     */
+    /// A byte stream arrives with the feed's declared encoding, and the configuration declares
+    /// the encoding it reads bytes by. When both are known and differ, the bytes will be read
+    /// wrongly and nothing downstream will say why — so this does, once, as a warning: the
+    /// configuration is the authority, and the operator is told what it disagrees with. A binary
+    /// format's bytes are read by no encoding, so it is never asked.
     private void checkEncoding(final InputSource input) throws SAXException {
         if (input.getByteStream() == null || input.getEncoding() == null) {
             return;
@@ -293,7 +275,7 @@ public class ShapeshifterReader extends AbstractParser {
         }
     }
 
-    /** A locator whose position is set by whoever forwards the events. */
+    /// A locator whose position is set by whoever forwards the events.
     static final class LiveLocator implements Locator {
 
         private InputLocations.Position position = InputLocations.Position.NONE;
@@ -323,11 +305,9 @@ public class ShapeshifterReader extends AbstractParser {
         }
     }
 
-    /**
-     * Forwards the event sink's events as they are emitted, each located from the innermost
-     * running match at that moment — which, under the deferred start tag, is the match whose
-     * emission forced the tag (design 21 phase 4's rule, the same in this currency).
-     */
+    /// Forwards the event sink's events as they are emitted, each located from the innermost
+    /// running match at that moment — which, under the deferred start tag, is the match whose
+    /// emission forced the tag (design 21 phase 4's rule, the same in this currency).
     static final class LiveLocatingHandler implements ContentHandler {
 
         private final ContentHandler target;
@@ -417,13 +397,11 @@ public class ShapeshifterReader extends AbstractParser {
         }
     }
 
-    /**
-     * Rewrites the parser's errors into the output's terms before handing them on.
-     *
-     * <p>The parser reports a line and column in the generated text. Passed on as they are, the
-     * pipeline would show them as input positions, which they are not. So the message says where
-     * the position is and quotes the line, and the location handed on is unknown.
-     */
+    /// Rewrites the parser's errors into the output's terms before handing them on.
+    ///
+    /// The parser reports a line and column in the generated text. Passed on as they are, the
+    /// pipeline would show them as input positions, which they are not. So the message says where
+    /// the position is and quotes the line, and the location handed on is unknown.
     private final class OutputErrorHandler implements ErrorHandler {
 
         private final byte[] output;
@@ -523,11 +501,9 @@ public class ShapeshifterReader extends AbstractParser {
     // The input's bytes
     // -----------------------------------------------------------------------------------
 
-    /**
-     * The input as a stream of bytes. A byte stream is the feed itself, with the configuration's
-     * own {@code source.encoding} to read it by; a character stream was decoded upstream by a
-     * reader element and is encoded to UTF-8 as it is read, never held.
-     */
+    /// The input as a stream of bytes. A byte stream is the feed itself, with the configuration's
+    /// own `source.encoding` to read it by; a character stream was decoded upstream by a
+    /// reader element and is encoded to UTF-8 as it is read, never held.
     private static InputStream streamOf(final InputSource input) throws SAXException {
         final InputStream byteStream = input.getByteStream();
         if (byteStream != null) {
@@ -540,7 +516,7 @@ public class ShapeshifterReader extends AbstractParser {
         throw new SAXException("The input source carries neither bytes nor characters");
     }
 
-    /** A reader as a UTF-8 byte stream, encoded a chunk at a time. */
+    /// A reader as a UTF-8 byte stream, encoded a chunk at a time.
     static final class ReaderBytes extends InputStream {
 
         private final Reader reader;

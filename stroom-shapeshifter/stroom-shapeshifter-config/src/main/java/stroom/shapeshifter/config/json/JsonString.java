@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.config.json;
 
-/** A JSON string. */
+/// A JSON string.
 public record JsonString(String value) implements JsonValue {
 
     @Override

@@ -20,36 +20,32 @@ import stroom.shapeshifter.config.Severity;
 
 import java.util.Map;
 
-/**
- * What a bound function may reach (design 26 §2): the run's messages, the input position of
- * the innermost running match, a scratch map that lives for the run, and the services whoever
- * owns the engine configured — none in a bare run, the pipeline's holders in Stroom.
- */
+/// What a bound function may reach (design 26 §2): the run's messages, the input position of
+/// the innermost running match, a scratch map that lives for the run, and the services whoever
+/// owns the engine configured — none in a bare run, the pipeline's holders in Stroom.
 public interface FunctionContext {
 
-    /** A WARNING in the run's messages, prefixed with the function's name. */
+    /// A WARNING in the run's messages, prefixed with the function's name.
     void warn(String message);
 
-    /** An ERROR in the run's messages, prefixed with the function's name. */
+    /// An ERROR in the run's messages, prefixed with the function's name.
     void error(String message);
 
-    /** Where the innermost running match began in the input, or {@code Instrument.UNLOCATABLE}. */
+    /// Where the innermost running match began in the input, or `Instrument.UNLOCATABLE`.
     long inputOffset();
 
-    /** How many bytes the innermost running match covers, or -1 when nothing is running. */
+    /// How many bytes the innermost running match covers, or -1 when nothing is running.
     default long inputLength() {
         return -1;
     }
 
-    /** The number of the top-level record being processed, from 1; 0 before the first. */
+    /// The number of the top-level record being processed, from 1; 0 before the first.
     default long recordNumber() {
         return 0;
     }
 
-    /**
-     * A message of any severity, prefixed with the function's name. The default folds INFO into
-     * a warning and FATAL into an error; the engine's own context keeps the severity.
-     */
+    /// A message of any severity, prefixed with the function's name. The default folds INFO into
+    /// a warning and FATAL into an error; the engine's own context keeps the severity.
     default void message(final Severity severity, final String message) {
         switch (severity) {
             case ERROR, FATAL -> error(message);
@@ -57,9 +53,9 @@ public interface FunctionContext {
         }
     }
 
-    /** The run's scratch space, shared by every function bound to the run. */
+    /// The run's scratch space, shared by every function bound to the run.
     Map<String, Object> state();
 
-    /** A service the run was configured with, or null. */
+    /// A service the run was configured with, or null.
     <T> T service(Class<T> type);
 }

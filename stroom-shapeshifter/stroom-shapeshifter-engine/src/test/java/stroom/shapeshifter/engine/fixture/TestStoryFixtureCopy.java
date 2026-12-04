@@ -28,34 +28,32 @@ import java.security.NoSuchAlgorithmException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * A tripwire on `strict_kv`, which is copied outside this module.
- *
- * <p>`ShapeshifterEditorStories` — the workbench stories that drive Stroom's real Shapeshifter
- * editor — holds this fixture's project as a Java constant, because a story runs in a browser and
- * cannot read another module's test resource. Design 46 §3.5 accepted the copy on the condition
- * that drift be caught by a test rather than trusted not to happen, and §3 then built the
- * walkthrough's keystone assertion on it: the story drives the UI, captures what the editor saved,
- * and compares it with that constant. A constant that no longer matches this fixture is a
- * keystone that pins the wrong configuration.
- *
- * <p>The guard lives here, in the module that owns the fixture, rather than beside the stories:
- * the workbench's own JUnit tests are deliberately excluded from the build
- * (`enabled = project.hasProperty('workbenchUnitTests')`), so a test written there would never
- * run. Here it runs on every build, which is the whole point of it.
- *
- * <p>It is a hash rather than a second copy of the configuration, so that this file does not
- * become the third place one project is written down. The hash is taken over the **parsed and
- * re-printed model**, not the file's bytes, so reformatting the fixture or reordering its keys
- * does not trip it and a change of substance does. When it trips, the failure prints the
- * configuration to carry across.
- *
- * <p><b>What it does not catch:</b> an edit to the stories' constant alone. The two sides of the
- * copy are in modules that cannot see one another, so this guards the side that owns the
- * configuration. The other side is guarded by the stories themselves, which assert the editor's
- * screen and the walkthrough's saved project against this configuration and fail when the
- * constant stops describing it.
- */
+/// A tripwire on `strict_kv`, which is copied outside this module.
+///
+/// `ShapeshifterEditorStories` — the workbench stories that drive Stroom's real Shapeshifter
+/// editor — holds this fixture's project as a Java constant, because a story runs in a browser and
+/// cannot read another module's test resource. Design 46 §3.5 accepted the copy on the condition
+/// that drift be caught by a test rather than trusted not to happen, and §3 then built the
+/// walkthrough's keystone assertion on it: the story drives the UI, captures what the editor saved,
+/// and compares it with that constant. A constant that no longer matches this fixture is a
+/// keystone that pins the wrong configuration.
+///
+/// The guard lives here, in the module that owns the fixture, rather than beside the stories:
+/// the workbench's own JUnit tests are deliberately excluded from the build
+/// (`enabled = project.hasProperty('workbenchUnitTests')`), so a test written there would never
+/// run. Here it runs on every build, which is the whole point of it.
+///
+/// It is a hash rather than a second copy of the configuration, so that this file does not
+/// become the third place one project is written down. The hash is taken over the **parsed and
+/// re-printed model**, not the file's bytes, so reformatting the fixture or reordering its keys
+/// does not trip it and a change of substance does. When it trips, the failure prints the
+/// configuration to carry across.
+///
+/// **What it does not catch:** an edit to the stories' constant alone. The two sides of the
+/// copy are in modules that cannot see one another, so this guards the side that owns the
+/// configuration. The other side is guarded by the stories themselves, which assert the editor's
+/// screen and the walkthrough's saved project against this configuration and fail when the
+/// constant stops describing it.
 class TestStoryFixtureCopy {
 
     private static final String FIXTURE = "projects/strict_kv/project.json";

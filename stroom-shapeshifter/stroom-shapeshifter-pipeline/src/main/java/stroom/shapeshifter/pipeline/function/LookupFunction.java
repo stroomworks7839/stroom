@@ -20,7 +20,7 @@ import stroom.pipeline.refdata.LookupIdentifier;
 import stroom.pipeline.refdata.ReferenceDataResult;
 import stroom.pipeline.refdata.store.RefDataValueProxy;
 
-/** {@code lookup}: as {@code stroom.pipeline.xsltfunctions.Lookup}: one key in one map, at a time. */
+/// `lookup`: as `stroom.pipeline.xsltfunctions.Lookup`: one key in one map, at a time.
 public final class LookupFunction extends AbstractLookupFunction {
 
     public LookupFunction() {

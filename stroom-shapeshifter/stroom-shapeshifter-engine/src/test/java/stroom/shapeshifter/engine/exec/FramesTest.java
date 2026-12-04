@@ -23,15 +23,13 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The execution frames, and the scoping the registry used to give them by shadowing names.
- *
- * <p>The golden fixtures cover what a configuration can see; what they cannot state is the rule
- * underneath it. Three things here are load-bearing and were previously implied by which names
- * a push happened to shadow: an unopened frame reads as <b>absent</b>, an index-only push
- * <b>inherits</b> the enclosing walk's position and last, and the match frame is <b>not</b> a
- * stack — a nested level overwrites its parent's count and does not restore it.
- */
+/// The execution frames, and the scoping the registry used to give them by shadowing names.
+///
+/// The golden fixtures cover what a configuration can see; what they cannot state is the rule
+/// underneath it. Three things here are load-bearing and were previously implied by which names
+/// a push happened to shadow: an unopened frame reads as **absent**, an index-only push
+/// **inherits** the enclosing walk's position and last, and the match frame is **not** a
+/// stack — a nested level overwrites its parent's count and does not restore it.
 class FramesTest {
 
     private static Long number(final Frames frames, final EngineVars var) {

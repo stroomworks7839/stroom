@@ -22,15 +22,13 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The regex replace, which no fixture reaches.
- *
- * <p>Its expansion dialect is Rust regex's, not {@code java.util.regex}'s, and the difference is
- * silent: the same replacement string means different things under the two, so these say which.
- */
+/// The regex replace, which no fixture reaches.
+///
+/// Its expansion dialect is Rust regex's, not `java.util.regex`'s, and the difference is
+/// silent: the same replacement string means different things under the two, so these say which.
 class ReplacerTest {
 
-    /** Compile and run in one go, as the tests read; the engine compiles once and runs many. */
+    /// Compile and run in one go, as the tests read; the engine compiles once and runs many.
     private static String replace(final BytePattern pattern, final String input, final String replacement) {
         return new Replacer(pattern, replacement).replace(input);
     }

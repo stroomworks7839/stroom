@@ -23,10 +23,8 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/**
- * {@code meta-keys}: as {@code stroom.pipeline.xsltfunctions.MetaKeys}, which returns an array;
- * here the keys joined with a comma (design 26 ruling 4), for a {@code tokenize} to split.
- */
+/// `meta-keys`: as `stroom.pipeline.xsltfunctions.MetaKeys`, which returns an array;
+/// here the keys joined with a comma (design 26 ruling 4), for a `tokenize` to split.
 public final class MetaKeysFunction extends StroomFunction {
 
     public MetaKeysFunction() {

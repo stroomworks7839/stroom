@@ -26,10 +26,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
-/**
- * {@code host-address}: as {@code stroom.pipeline.xsltfunctions.HostAddress}. Impure: it resolves
- * through DNS, and a preview should not.
- */
+/// `host-address`: as `stroom.pipeline.xsltfunctions.HostAddress`. Impure: it resolves
+/// through DNS, and a preview should not.
 public final class HostAddressFunction extends StroomFunction {
 
     public HostAddressFunction() {

@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code parent-id}: as {@code stroom.pipeline.xsltfunctions.ParentId}: the stream's parent's id, if it has one. */
+/// `parent-id`: as `stroom.pipeline.xsltfunctions.ParentId`: the stream's parent's id, if it has one.
 public final class ParentIdFunction extends StroomFunction {
 
     public ParentIdFunction() {

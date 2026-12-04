@@ -28,19 +28,17 @@ import java.util.regex.Matcher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Deeply nested and overlapping alternation — the shape real DS3 configs use most, and the one
- * the one-pass analysis is most likely to reject.
- * <p>
- * Nesting itself is never a problem: an alternation whose branches have disjoint first-sets
- * compiles to a byte dispatch table however deep it is, and one whose branches overlap falls to
- * the NFA simulation, which considers every branch simultaneously. Both are checked against
- * {@code java.util.regex} here, group by group, because with nested choice the interesting
- * question is not whether it matches but <em>which branch won</em>.
- */
+/// Deeply nested and overlapping alternation — the shape real DS3 configs use most, and the one
+/// the one-pass analysis is most likely to reject.
+///
+/// Nesting itself is never a problem: an alternation whose branches have disjoint first-sets
+/// compiles to a byte dispatch table however deep it is, and one whose branches overlap falls to
+/// the NFA simulation, which considers every branch simultaneously. Both are checked against
+/// `java.util.regex` here, group by group, because with nested choice the interesting
+/// question is not whether it matches but *which branch won*.
 class NestedChoiceTest {
 
-    /** The Apache-log pattern from this repository's DS3 configs: 19 groups, 5 nested choices. */
+    /// The Apache-log pattern from this repository's DS3 configs: 19 groups, 5 nested choices.
     private static final String APACHE_LOG =
             "^([^ ]+) (\"([^\"]*)\"|([^ ]+)) (\"([^\"]*)\"|([^ ]+)) \\[([^\\]]+)\\] "
             + "(\"([^\"]+)\"|([^ ]+)) ([^ ]+) ([^ ]+) (\"([^\"]+)\"|([^ ]+)) (\"([^\"]+)\"|([^ ]+))";

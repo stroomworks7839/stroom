@@ -23,14 +23,12 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 
 import org.xml.sax.XMLReader;
 
-/**
- * Compiles a configuration once and hands out parsers over it, the way {@code DS3ParserFactory}
- * does for DS3: configuration is the expensive step and a parser is cheap.
- *
- * <p>How a factory is <i>found</i> — the document type D10 promised, the chooser beside
- * {@code DSChooser}, the Guice binding — is phase 1's, and depends on what phase 0's build
- * check says about where this module can live.
- */
+/// Compiles a configuration once and hands out parsers over it, the way `DS3ParserFactory`
+/// does for DS3: configuration is the expensive step and a parser is cheap.
+///
+/// How a factory is *found* — the document type D10 promised, the chooser beside
+/// `DSChooser`, the Guice binding — is phase 1's, and depends on what phase 0's build
+/// check says about where this module can live.
 public class ShapeshifterParserFactory implements ParserFactory {
 
     private final CompiledProjects compiled;
@@ -56,13 +54,11 @@ public class ShapeshifterParserFactory implements ParserFactory {
         return Shapeshifter.writesText(compiled.project());
     }
 
-    /**
-     * A parser over the pool rather than over one compiled model (design 32 §4.1).
-     *
-     * <p>This is handed out before any byte of the input exists, so it cannot be the place a
-     * reading is chosen — the reader sniffs when a stream arrives and asks the pool then. A run
-     * still sees exactly one immutable graph; what moved is when it is picked.
-     */
+    /// A parser over the pool rather than over one compiled model (design 32 §4.1).
+    ///
+    /// This is handed out before any byte of the input exists, so it cannot be the place a
+    /// reading is chosen — the reader sniffs when a stream arrives and asks the pool then. A run
+    /// still sees exactly one immutable graph; what moved is when it is picked.
     @Override
     public XMLReader getParser() {
         return new ShapeshifterReader(compiled);

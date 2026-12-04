@@ -32,7 +32,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The library's edits are rewrites of the project: a rename follows every ref, extract and inline are inverses. */
+/// The library's edits are rewrites of the project: a rename follows every ref, extract and inline are inverses.
 class PatternsTest {
 
     private static final PatternNode KEY = new PatternNode.TakeWhile("[a-z]", 1, PatternNode.Repeat.UNBOUNDED);

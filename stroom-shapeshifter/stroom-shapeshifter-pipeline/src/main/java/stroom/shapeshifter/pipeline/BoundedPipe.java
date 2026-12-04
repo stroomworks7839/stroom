@@ -20,15 +20,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 
-/**
- * A byte pipe between two threads with a fixed capacity: the writer blocks when it is full, the
- * reader blocks when it is empty, and either end can be failed so the other stops waiting.
- *
- * <p>Design 22 §2. The pipeline's thread writes the image into it; the engine's worker reads.
- * The capacity is the back-pressure. Not {@code PipedInputStream}, whose liveness is judged by
- * the writing thread being alive rather than by anyone saying so — a worker that has failed
- * and a pipeline thread that has moved on must each be able to tell the other.
- */
+/// A byte pipe between two threads with a fixed capacity: the writer blocks when it is full, the
+/// reader blocks when it is empty, and either end can be failed so the other stops waiting.
+///
+/// Design 22 §2. The pipeline's thread writes the image into it; the engine's worker reads.
+/// The capacity is the back-pressure. Not `PipedInputStream`, whose liveness is judged by
+/// the writing thread being alive rather than by anyone saying so — a worker that has failed
+/// and a pipeline thread that has moved on must each be able to tell the other.
 final class BoundedPipe {
 
     private final byte[] ring;
@@ -42,7 +40,7 @@ final class BoundedPipe {
         this.ring = new byte[Math.max(1, capacity)];
     }
 
-    /** Fail both ends: the reader sees the failure, the writer stops blocking. */
+    /// Fail both ends: the reader sees the failure, the writer stops blocking.
     synchronized void fail(final Throwable cause) {
         if (failure == null) {
             failure = cause;
@@ -50,18 +48,16 @@ final class BoundedPipe {
         notifyAll();
     }
 
-    /** No more bytes will be written; the reader drains what is there and then sees the end. */
+    /// No more bytes will be written; the reader drains what is there and then sees the end.
     synchronized void closeWriter() {
         writerClosed = true;
         notifyAll();
     }
 
-    /**
-     * The reader has finished with the stream: whatever the writer still has is accepted and
-     * discarded, without blocking. Design 23 phase 2 — an engine run that ended early (a FATAL,
-     * the record larger than its window) has said all it will say; the rest of the document is
-     * not an error, only unread, and the writer must reach its own end to hear the verdict.
-     */
+    /// The reader has finished with the stream: whatever the writer still has is accepted and
+    /// discarded, without blocking. Design 23 phase 2 — an engine run that ended early (a FATAL,
+    /// the record larger than its window) has said all it will say; the rest of the document is
+    /// not an error, only unread, and the writer must reach its own end to hear the verdict.
     synchronized void closeReader() {
         readerClosed = true;
         size = 0;
@@ -101,7 +97,7 @@ final class BoundedPipe {
         };
     }
 
-    /** Put what fits without waiting; zero means full. */
+    /// Put what fits without waiting; zero means full.
     synchronized int tryPut(final byte[] data, final int offset, final int length) throws IOException {
         checkFailure();
         if (readerClosed) {
@@ -120,7 +116,7 @@ final class BoundedPipe {
         return n;
     }
 
-    /** Wait for space, but not longer than the time given: the caller has other things to do. */
+    /// Wait for space, but not longer than the time given: the caller has other things to do.
     synchronized void awaitSpace(final long millis) throws IOException {
         if (size == ring.length && failure == null && !readerClosed) {
             try {

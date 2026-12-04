@@ -19,20 +19,15 @@ package stroom.shapeshifter.xmlbench;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
-/**
- * The corpus, generated — never committed as a file (design/13, Phase 1). Deterministic from
- * a fixed seed, {@code records:2} shaped (the input EVENTS.xsl was written for), and built so
- * neither contestant can cheat:
- *
- * <ul>
- *   <li>every record is unique — a sequential line number, a hash-varied user, a message
- *       carrying its own index;</li>
- *   <li>messages contain XML escapes ({@code &amp;}, {@code &lt;}) so both sides must treat
- *       escaping as real work;</li>
- *   <li>field order rotates across records, so nothing may assume position;</li>
- *   <li>an optional {@code Host} field appears on some records only, so conditionals run.</li>
- * </ul>
- */
+/// The corpus, generated — never committed as a file (design/13, Phase 1). Deterministic from
+/// a fixed seed, `records:2` shaped (the input EVENTS.xsl was written for), and built so
+/// neither contestant can cheat:
+/// - every record is unique — a sequential line number, a hash-varied user, a message
+///       carrying its own index;
+/// - messages contain XML escapes (`&amp;`, `&lt;`) so both sides must treat
+///       escaping as real work;
+/// - field order rotates across records, so nothing may assume position;
+/// - an optional `Host` field appears on some records only, so conditionals run.
 final class RecordsGenerator {
 
     private RecordsGenerator() {
@@ -74,7 +69,7 @@ final class RecordsGenerator {
         return out.toString().getBytes(StandardCharsets.UTF_8);
     }
 
-    /** Convenience for tests that want the bytes as a stream-sized sanity print. */
+    /// Convenience for tests that want the bytes as a stream-sized sanity print.
     static int approximateBytesPerRecord() {
         final ByteArrayOutputStream ignored = new ByteArrayOutputStream();
         return generate(1000).length / 1000;

@@ -25,18 +25,16 @@ import java.util.List;
 import java.util.SortedSet;
 import java.util.TreeSet;
 
-/**
- * Records a SAX stream as one line per event, in the terms two parsers can be compared in.
- *
- * <p>Three normalisations, each a finding of design 21 phase 1 rather than a convenience, and each
- * recorded there: whitespace-only character data is dropped (DS3 emits no whitespace; the migrated
- * configuration writes the indentation DS3's <i>serialiser</i> wrote); {@code xmlns} attributes are
- * dropped (DS3 puts its two declarations in the root's {@code Attributes} as well as in
- * {@code startPrefixMapping}; a namespace-aware parser reports them only as prefix mappings); and
- * {@code endPrefixMapping} is not recorded (DS3 never calls it). Adjacent character events are
- * merged, since a parser may split what a writer emitted in one piece. Attributes are sorted by
- * name, because SAX does not promise an order.
- */
+/// Records a SAX stream as one line per event, in the terms two parsers can be compared in.
+///
+/// Three normalisations, each a finding of design 21 phase 1 rather than a convenience, and each
+/// recorded there: whitespace-only character data is dropped (DS3 emits no whitespace; the migrated
+/// configuration writes the indentation DS3's *serialiser* wrote); `xmlns` attributes are
+/// dropped (DS3 puts its two declarations in the root's `Attributes` as well as in
+/// `startPrefixMapping`; a namespace-aware parser reports them only as prefix mappings); and
+/// `endPrefixMapping` is not recorded (DS3 never calls it). Adjacent character events are
+/// merged, since a parser may split what a writer emitted in one piece. Attributes are sorted by
+/// name, because SAX does not promise an order.
 final class EventRecorder implements ContentHandler {
 
     private final List<String> events = new ArrayList<>();

@@ -30,27 +30,25 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Settling how a run begins and ends, once, when the project compiles.
- *
- * <p>The document template's body is split at its apply-templates: what comes before is written
- * once at the start, what comes after once at the end, and the apply-templates itself is the loop
- * over the input. None of that depends on the input, so none of it belongs in a run — it was
- * recomputed per run, which is per stream in a pipeline processing many, and design 29 §3.5 is the
- * entry that says so.
- */
+/// Settling how a run begins and ends, once, when the project compiles.
+///
+/// The document template's body is split at its apply-templates: what comes before is written
+/// once at the start, what comes after once at the end, and the apply-templates itself is the loop
+/// over the input. None of that depends on the input, so none of it belongs in a run — it was
+/// recomputed per run, which is per stream in a pipeline processing many, and design 29 §3.5 is the
+/// entry that says so.
 final class RootPlanner {
 
-    /** Shared empty, so a level with nothing after its apply allocates no array. */
+    /// Shared empty, so a level with nothing after its apply allocates no array.
     private static final CompiledOp[] EMPTY = new CompiledOp[0];
 
-    /** Shared empty, and the array template the plan's levels collect into. */
+    /// Shared empty, and the array template the plan's levels collect into.
     private static final CompiledOp[][] NO_BODIES = new CompiledOp[0][];
 
     private RootPlanner() {
     }
 
-    /** Settle the plan for a compiled configuration. */
+    /// Settle the plan for a compiled configuration.
     static RootPlan plan(final Project project, final CompiledTemplate[] templates) {
         final CompiledTemplate source = Arrays.stream(templates)
                 .filter(t -> t.match() instanceof CompiledMatch.Source)
@@ -100,10 +98,8 @@ final class RootPlanner {
                 tails.toArray(NO_BODIES));
     }
 
-    /**
-     * The directive of the first apply-templates in a body, searched top down and inside any
-     * {@code element} that encloses it — the same descent the split makes.
-     */
+    /// The directive of the first apply-templates in a body, searched top down and inside any
+    /// `element` that encloses it — the same descent the split makes.
     static ApplyDirective applyDirective(final List<OutputNode> body) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply) {

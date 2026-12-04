@@ -16,25 +16,23 @@
 
 package stroom.shapeshifter.config.json;
 
-/**
- * A JSON value, as the mapping reads and writes it.
- *
- * <p>The mapping is shared with the GWT client (design 43 §2), which has no Jackson, and the
- * engine, which has no GWT; so it is written against this tree and each side adapts its own
- * parser's to it at the edge — {@code ProjectReader} in the engine, the JSON client library in
- * the browser — in a few dozen lines. The tree carries exactly what the format needs: the six
- * JSON kinds, insertion-ordered objects, and numbers as their literal text so that a whole
- * number stays whole across the round trip. It is not a general JSON library and has no
- * parser or printer of its own.
- *
- * <p>The {@code is} and {@code as} accessors are here rather than on each kind so that the
- * mapping reads as it did against Jackson's tree: {@code node.get("x").asString()}. Asking a
- * value for what it is not is an {@link IllegalStateException}; the mapping checks first and
- * refuses by name with a {@code ConfigException}, so the exception is a bug, not a message.
- */
+/// A JSON value, as the mapping reads and writes it.
+///
+/// The mapping is shared with the GWT client (design 43 §2), which has no Jackson, and the
+/// engine, which has no GWT; so it is written against this tree and each side adapts its own
+/// parser's to it at the edge — `ProjectReader` in the engine, the JSON client library in
+/// the browser — in a few dozen lines. The tree carries exactly what the format needs: the six
+/// JSON kinds, insertion-ordered objects, and numbers as their literal text so that a whole
+/// number stays whole across the round trip. It is not a general JSON library and has no
+/// parser or printer of its own.
+///
+/// The `is` and `as` accessors are here rather than on each kind so that the
+/// mapping reads as it did against Jackson's tree: `node.get("x").asString()`. Asking a
+/// value for what it is not is an [IllegalStateException]; the mapping checks first and
+/// refuses by name with a `ConfigException`, so the exception is a bug, not a message.
 public sealed interface JsonValue permits JsonObject, JsonArray, JsonString, JsonNumber, JsonBoolean, JsonNull {
 
-    /** The kind's name for messages: object, array, string, number, boolean, null. */
+    /// The kind's name for messages: object, array, string, number, boolean, null.
     String shape();
 
     default boolean isObject() {
@@ -65,17 +63,17 @@ public sealed interface JsonValue permits JsonObject, JsonArray, JsonString, Jso
         return false;
     }
 
-    /** A named member of an object, or null where this is not an object or has no such member. */
+    /// A named member of an object, or null where this is not an object or has no such member.
     default JsonValue get(final String field) {
         return null;
     }
 
-    /** Whether this is an object with the named member (a JSON null member counts). */
+    /// Whether this is an object with the named member (a JSON null member counts).
     default boolean has(final String field) {
         return get(field) != null;
     }
 
-    /** An object's member count or an array's length; zero for a scalar. */
+    /// An object's member count or an array's length; zero for a scalar.
     default int size() {
         return 0;
     }

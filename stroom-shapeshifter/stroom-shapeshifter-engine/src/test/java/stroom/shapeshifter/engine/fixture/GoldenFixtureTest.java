@@ -32,19 +32,17 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.fail;
 
-/**
- * The three golden suites, driven by the ledger.
- *
- * <p>Each fixture is asserted against the state {@code fixtures/status.txt} records for it,
- * which makes the suite a ratchet rather than a scoreboard: a {@code PENDING} fixture that
- * starts passing <b>fails</b>, with a message telling you to promote it. Every phase of the
- * work therefore has to move a number on purpose, and no phase can quietly lose one.
- *
- * <p>The legacy family's goldens are Stroom's own DS3 output (D41). The Parquet fixtures run in
- * the pipeline module, which has Parquet's reader; four {@code projects} goldens found wrong when
- * the corpus was first audited have since been fixed at the configuration and re-frozen under
- * review (E6–E8, E16).
- */
+/// The three golden suites, driven by the ledger.
+///
+/// Each fixture is asserted against the state `fixtures/status.txt` records for it,
+/// which makes the suite a ratchet rather than a scoreboard: a `PENDING` fixture that
+/// starts passing **fails**, with a message telling you to promote it. Every phase of the
+/// work therefore has to move a number on purpose, and no phase can quietly lose one.
+///
+/// The legacy family's goldens are Stroom's own DS3 output (D41). The Parquet fixtures run in
+/// the pipeline module, which has Parquet's reader; four `projects` goldens found wrong when
+/// the corpus was first audited have since been fixed at the configuration and re-frozen under
+/// review (E6–E8, E16).
 class GoldenFixtureTest {
 
     @TestFactory
@@ -95,12 +93,10 @@ class GoldenFixtureTest {
         }
     }
 
-    /**
-     * The count, printed every run so a build log says where the port has got to.
-     *
-     * <p>It also checks the ledger against the corpus on disk, so a fixture cannot be vendored
-     * and then forgotten, or listed and then deleted.
-     */
+    /// The count, printed every run so a build log says where the port has got to.
+    ///
+    /// It also checks the ledger against the corpus on disk, so a fixture cannot be vendored
+    /// and then forgotten, or listed and then deleted.
     @Test
     void ledgerCoversTheCorpusAndReportsProgress() {
         final List<Fixture> all = FixtureLedger.all();

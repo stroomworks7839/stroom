@@ -31,15 +31,13 @@ import org.openjdk.jmh.annotations.Warmup;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Design 37 phase 6's other question, on its own: a switch over the type with the work inline,
- * against a method on the object that does the work, against a switch that calls a small method
- * per arm — with <b>real</b> work in the arms, so that the switch method's size can cross the
- * JIT's hot-inline limit as the engine's resolver did. Fifteen numeric operations on a running
- * accumulator; the dispatch sits in a helper the hot loop calls, so inlining budgets apply to it
- * as they do to {@code Level.match} and {@code CompiledRefs.write}; arm counts of seven and
- * fifteen; receiver mixes as an interpreter sees them.
- */
+/// Design 37 phase 6's other question, on its own: a switch over the type with the work inline,
+/// against a method on the object that does the work, against a switch that calls a small method
+/// per arm — with **real** work in the arms, so that the switch method's size can cross the
+/// JIT's hot-inline limit as the engine's resolver did. Fifteen numeric operations on a running
+/// accumulator; the dispatch sits in a helper the hot loop calls, so inlining budgets apply to it
+/// as they do to `Level.match` and `CompiledRefs.write`; arm counts of seven and
+/// fifteen; receiver mixes as an interpreter sees them.
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 3, time = 1)
@@ -48,7 +46,7 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class DispatchWorkBenchmark {
 
-    /** How many kinds the stream draws from, evenly: 2, 3, 7 or 15; or 15 with one at 90%. */
+    /// How many kinds the stream draws from, evenly: 2, 3, 7 or 15; or 15 with one at 90%.
     @Param({"two", "three", "seven", "fifteen", "skewed"})
     public String mix;
 
@@ -229,7 +227,7 @@ public class DispatchWorkBenchmark {
         return acc;
     }
 
-    /** All fifteen arms, the work written in: the shape the resolver's write had at 336 bytes. */
+    /// All fifteen arms, the work written in: the shape the resolver's write had at 336 bytes.
     private static long viaSwitch(final Op op, final long acc) {
         return switch (op) {
             case final K0 k -> {
@@ -304,7 +302,7 @@ public class DispatchWorkBenchmark {
         return acc;
     }
 
-    /** The same switch, each arm one call to a small static method: the category-split shape. */
+    /// The same switch, each arm one call to a small static method: the category-split shape.
     private static long viaSwitchToMethods(final Op op, final long acc) {
         return switch (op) {
             case final K0 k -> work0(k.v(), acc);
@@ -394,7 +392,7 @@ public class DispatchWorkBenchmark {
         return acc;
     }
 
-    /** Seven arms inline and the other eight behind one call: under the hot-inline limit. */
+    /// Seven arms inline and the other eight behind one call: under the hot-inline limit.
     private static long viaSwitchSeven(final Op op, final long acc) {
         return switch (op) {
             case final K0 k -> {

@@ -43,28 +43,24 @@ import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Does the order of alternation branches affect throughput?
- * <p>
- * For a backtracking engine it does, and substantially: branches are tried in order and a failed
- * attempt is wasted work, so putting the common case last means paying for the rare ones on
- * every record. That is the received wisdom about regex performance, and it is the behaviour
- * {@code java.util.regex} has.
- * <p>
- * Neither tier here works that way, so the question is whether the received wisdom still
- * applies:
- * <ul>
- *   <li><b>Tier 0</b> compiles an alternation to a 256-entry dispatch table indexed by the next
- *       byte. One lookup selects the branch, so order should be irrelevant.</li>
- *   <li><b>Tier 1</b> advances every branch simultaneously as parallel threads. There is no
- *       "try and fail", so order should decide only <em>which</em> match wins, not the work
- *       done to find it.</li>
- * </ul>
- * Each pattern is measured with the frequently-matching branch first and last, over input where
- * that branch matches 95% of records.
- * <p>
- * Results: see {@code design/03-baseline-results.md}.
- */
+/// Does the order of alternation branches affect throughput?
+///
+/// For a backtracking engine it does, and substantially: branches are tried in order and a failed
+/// attempt is wasted work, so putting the common case last means paying for the rare ones on
+/// every record. That is the received wisdom about regex performance, and it is the behaviour
+/// `java.util.regex` has.
+///
+/// Neither tier here works that way, so the question is whether the received wisdom still
+/// applies:
+/// - **Tier 0** compiles an alternation to a 256-entry dispatch table indexed by the next
+///       byte. One lookup selects the branch, so order should be irrelevant.
+/// - **Tier 1** advances every branch simultaneously as parallel threads. There is no
+///       "try and fail", so order should decide only *which* match wins, not the work
+///       done to find it.
+/// Each pattern is measured with the frequently-matching branch first and last, over input where
+/// that branch matches 95% of records.
+///
+/// Results: see `design/03-baseline-results.md`.
 @Fork(1)
 @BenchmarkMode(Mode.Throughput)
 @OutputTimeUnit(TimeUnit.SECONDS)
@@ -75,14 +71,12 @@ public class BranchOrderBenchmark {
 
     private static final int LINES = 5_000;
 
-    /** Disjoint branches, so this compiles to a tier 0 dispatch table. */
+    /// Disjoint branches, so this compiles to a tier 0 dispatch table.
     private static final String DISJOINT_COMMON_FIRST = "^(COMMON|RARE|SELDOM|UNUSUAL|ODD) (.*)$";
     private static final String DISJOINT_COMMON_LAST = "^(RARE|SELDOM|UNUSUAL|ODD|COMMON) (.*)$";
 
-    /**
-     * Irreducibly overlapping branches, so these need the tier 1 simulation. Both begin with the
-     * same class and differ only at their end, which no amount of prefix factoring can separate.
-     */
+    /// Irreducibly overlapping branches, so these need the tier 1 simulation. Both begin with the
+    /// same class and differ only at their end, which no amount of prefix factoring can separate.
     private static final String OVERLAP_COMMON_FIRST = "^([a-z]+X|[a-z]+Y) (.*)$";
     private static final String OVERLAP_COMMON_LAST = "^([a-z]+Y|[a-z]+X) (.*)$";
 
@@ -100,10 +94,10 @@ public class BranchOrderBenchmark {
     private Pattern javaOverlapFirst;
     private Pattern javaOverlapLast;
 
-    /** The same pattern on both engines, to separate engine cost from pattern difficulty. */
+    /// The same pattern on both engines, to separate engine cost from pattern difficulty.
     private BytePattern sameAsPlan;
     private BytePattern sameAsNfa;
-    /** The same pattern with no capture groups, to isolate the cost of tracking them. */
+    /// The same pattern with no capture groups, to isolate the cost of tracking them.
     private BytePattern sameAsNfaNoCaptures;
 
     @Setup
@@ -207,7 +201,7 @@ public class BranchOrderBenchmark {
         return countMatches(javaDisjointLast, disjointText);
     }
 
-    /** The same overlapping pattern the tier 1 benchmarks use, for a like-for-like comparison. */
+    /// The same overlapping pattern the tier 1 benchmarks use, for a like-for-like comparison.
     @Benchmark
     public long javaRegexOverlapCommonFirst() {
         return countMatches(javaOverlapFirst, overlapText);
@@ -218,13 +212,13 @@ public class BranchOrderBenchmark {
         return countMatches(javaOverlapLast, overlapText);
     }
 
-    /** Identical pattern, identical data, scan plan. */
+    /// Identical pattern, identical data, scan plan.
     @Benchmark
     public long samePatternTier0() {
         return countMatches(sameAsPlan, disjointData);
     }
 
-    /** Identical pattern, identical data, NFA simulation — the difference is engine cost alone. */
+    /// Identical pattern, identical data, NFA simulation — the difference is engine cost alone.
     @Benchmark
     public long samePatternTier1() {
         return countMatches(sameAsNfa, disjointData);

@@ -27,13 +27,11 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * At configuration level: a capture that fails on a template's <i>last</i> match is absence,
- * assigned like any value (design 35 §8), so an unindexed read lands on it. Before phase 3 the
- * failed capture was simply not recorded — the store ended at the previous match and the read
- * walked back to it — and this test pinned that; phase 3 flipped it, deliberately: a read that
- * walks back is returning a value from a position the data did not fill.
- */
+/// At configuration level: a capture that fails on a template's *last* match is absence,
+/// assigned like any value (design 35 §8), so an unindexed read lands on it. Before phase 3 the
+/// failed capture was simply not recorded — the store ended at the previous match and the read
+/// walked back to it — and this test pinned that; phase 3 flipped it, deliberately: a read that
+/// walks back is returning a value from a position the data did not fill.
 class TrailingHoleReadTest {
 
     @Test
@@ -41,10 +39,8 @@ class TrailingHoleReadTest {
         assertThat(run(CONFIG.replace("TYPE", "scalar"), "1 2 x\n")).isEqualTo("[]");
     }
 
-    /**
-     * The same on a list, which is where the ruling bites: the failed final capture is an
-     * appended absence, so {@code last} is absent rather than the previous match's value.
-     */
+    /// The same on a list, which is where the ruling bites: the failed final capture is an
+    /// appended absence, so `last` is absent rather than the previous match's value.
     @Test
     void failedFinalCaptureIntoAListAppendsAbsence() {
         final String listed = CONFIG.replace("TYPE", "list")
@@ -52,7 +48,7 @@ class TrailingHoleReadTest {
         assertThat(run(listed, "1 2 x\n")).isEqualTo("[]");
     }
 
-    /** And a failed middle capture keeps the positions after it aligned with their matches. */
+    /// And a failed middle capture keeps the positions after it aligned with their matches.
     @Test
     void failedMiddleCaptureKeepsPositionsAligned() {
         final String third = CONFIG.replace("TYPE", "list").replace(

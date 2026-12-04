@@ -27,11 +27,9 @@ import stroom.util.net.IpAddressUtil;
 import java.net.UnknownHostException;
 import java.util.regex.Matcher;
 
-/**
- * {@code cidr-to-numeric-ip-range}: as {@code stroom.pipeline.xsltfunctions.CidrToNumericIPRange},
- * which returns an array of the network and broadcast addresses as numbers; here the two joined
- * with a comma (design 26 ruling 4), for a {@code tokenize} to split.
- */
+/// `cidr-to-numeric-ip-range`: as `stroom.pipeline.xsltfunctions.CidrToNumericIPRange`,
+/// which returns an array of the network and broadcast addresses as numbers; here the two joined
+/// with a comma (design 26 ruling 4), for a `tokenize` to split.
 public final class CidrToNumericIpRangeFunction extends StroomFunction {
 
     public CidrToNumericIpRangeFunction() {

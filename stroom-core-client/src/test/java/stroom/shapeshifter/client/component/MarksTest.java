@@ -26,7 +26,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The marks as a tree of spans over escaped text: nesting kept, straddling clipped, gaps inline. */
+/// The marks as a tree of spans over escaped text: nesting kept, straddling clipped, gaps inline.
 class MarksTest {
 
     private static String render(final String text, final Mark... marks) {

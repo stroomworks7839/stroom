@@ -28,10 +28,8 @@ import stroom.shapeshifter.config.Severity;
 
 import java.util.List;
 
-/**
- * The output family of the wire format: every output instruction, sorts, branches, cases,
- * entries, {@code with-param} parameters and apply directives — read and written together.
- */
+/// The output family of the wire format: every output instruction, sorts, branches, cases,
+/// entries, `with-param` parameters and apply directives — read and written together.
 final class OutputJson {
 
     private OutputJson() {
@@ -283,10 +281,8 @@ final class OutputJson {
         };
     }
 
-    /**
-     * The select list of a one-input instruction, having checked the owner's fields: every such
-     * instruction has {@code select} and {@code name} and nothing else.
-     */
+    /// The select list of a one-input instruction, having checked the owner's fields: every such
+    /// instruction has `select` and `name` and nothing else.
     private static List<RefExpression> selectList(final JsonValue body, final String owner) {
         JsonFields.checkFields(body, owner, "select", "name");
         return JsonFields.list(body.get("select"), "select", ReferenceJson::readRef);
@@ -537,7 +533,7 @@ final class OutputJson {
         return node;
     }
 
-    /** A one-input transform with one string parameter beside its select. */
+    /// A one-input transform with one string parameter beside its select.
     private static JsonObject selectAndMarker(final List<RefExpression> select,
                                               final String field,
                                               final String parameter,
@@ -582,10 +578,8 @@ final class OutputJson {
         return node;
     }
 
-    /**
-     * A mutation's target: {@code "name"} is the sugar for a declared name, {@code "target"} a
-     * reference reaching a nested collection. One or the other.
-     */
+    /// A mutation's target: `"name"` is the sugar for a declared name, `"target"` a
+    /// reference reaching a nested collection. One or the other.
     private static RefExpression target(final JsonValue body, final String what) {
         final String name = JsonFields.optionalText(body, "name");
         final JsonValue target = JsonFields.optional(body, "target");
@@ -606,7 +600,7 @@ final class OutputJson {
         return body;
     }
 
-    /** A parameter is a two-element array: the wire format spells a tuple as a {@code [name, value]} pair. */
+    /// A parameter is a two-element array: the wire format spells a tuple as a `[name, value]` pair.
     private static Param readParam(final JsonValue node) {
         if (!node.isArray() || node.size() != 2) {
             throw new ConfigException("A parameter must be a [name, value] pair");

@@ -28,7 +28,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The run's timing as shares, ratios and heat; absolutes as detail. */
+/// The run's timing as shares, ratios and heat; absolutes as detail.
 class ProfileTest {
 
     private static TraceModel trace() {

@@ -23,14 +23,12 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The fancy tier: backreferences, lookaround, atomic groups and possessive quantifiers,
- * {@code \Q...\E} and {@code \G} — the constructs beyond the RE2 subset, running on the
- * unbounded backtracker.
- * <p>
- * These are the shape checks; agreement with {@code java.util.regex} over generated inputs is
- * in {@link DifferentialTest}, which is where the semantics are actually established.
- */
+/// The fancy tier: backreferences, lookaround, atomic groups and possessive quantifiers,
+/// `\Q...\E` and `\G` — the constructs beyond the RE2 subset, running on the
+/// unbounded backtracker.
+///
+/// These are the shape checks; agreement with `java.util.regex` over generated inputs is
+/// in [DifferentialTest], which is where the semantics are actually established.
 class FancyTest {
 
     // -----------------------------------------------------------------------------------

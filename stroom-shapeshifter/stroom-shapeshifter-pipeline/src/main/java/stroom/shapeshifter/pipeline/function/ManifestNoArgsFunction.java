@@ -19,7 +19,7 @@ package stroom.shapeshifter.pipeline.function;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code manifest}: the running stream's attributes. */
+/// `manifest`: the running stream's attributes.
 public final class ManifestNoArgsFunction extends ManifestFunction {
 
     public ManifestNoArgsFunction() {

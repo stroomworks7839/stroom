@@ -21,46 +21,43 @@ import stroom.shapeshifter.regex.Encoding;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * The reverse program for an unbounded END_INPUT-anchored pattern — the start-finding half
- * of the end-anchor programme's Phase 4 ({@code design/06-performance-plan.md} §6). The
- * pattern's HIR is reversed (concatenation order, literal byte order) and compiled through
- * the ordinary {@link NfaCompiler} with captures stripped: the program answers exactly one
- * question, <em>where does a match ending at the region end begin</em>, and the forward
- * machinery then answers everything else with an anchored attempt at that start.
- *
- * <p>Assertions keep their original kinds: their predicates are positional
- * ({@link Words#assertionHolds}) and a reversed walk visits the same positions, so an
- * {@code END_INPUT} that led the reversed program is simply evaluated at the seed position.
- *
- * <h2>What v1 refuses (the owner's ruling, 2026-08-24)</h2>
- * Reversal must reach byte level. A literal's bytes reverse trivially — even multi-byte
- * UTF-8, since exact bytes are consumed in exact reverse order — but a non-ASCII character
- * class compiles to a lead-byte-first tree whose reversal is the part rust-regex calls
- * genuinely hard. v1 therefore accepts a class only where direction cannot matter: an
- * ASCII-only class (single bytes), or an unbounded repeat of a byte-safe class, which the
- * program compiles through {@link NfaCompiler#compileByteLevel} as a single-byte table —
- * order cannot matter for a table — covering the {@code .*} and {@code [^x]+} tails this
- * exists for. (The audit of the first cut proved the licence has to be enforced, not
- * assumed: compiled as ordinary character tries, the reversed walk died at the first
- * continuation byte and a non-ASCII input turned a trusted miss into a wrong answer.)
- * Everything else returns null and the search falls back to the forward scan, correct and
- * unaccelerated.
- */
+/// The reverse program for an unbounded END_INPUT-anchored pattern — the start-finding half
+/// of the end-anchor programme's Phase 4 (`design/06-performance-plan.md` §6). The
+/// pattern's HIR is reversed (concatenation order, literal byte order) and compiled through
+/// the ordinary [NfaCompiler] with captures stripped: the program answers exactly one
+/// question, *where does a match ending at the region end begin*, and the forward
+/// machinery then answers everything else with an anchored attempt at that start.
+///
+/// Assertions keep their original kinds: their predicates are positional
+/// ([Words#assertionHolds]) and a reversed walk visits the same positions, so an
+/// `END_INPUT` that led the reversed program is simply evaluated at the seed position.
+///
+/// ## What v1 refuses (the owner's ruling, 2026-08-24)
+///
+/// Reversal must reach byte level. A literal's bytes reverse trivially — even multi-byte
+/// UTF-8, since exact bytes are consumed in exact reverse order — but a non-ASCII character
+/// class compiles to a lead-byte-first tree whose reversal is the part rust-regex calls
+/// genuinely hard. v1 therefore accepts a class only where direction cannot matter: an
+/// ASCII-only class (single bytes), or an unbounded repeat of a byte-safe class, which the
+/// program compiles through [NfaCompiler#compileByteLevel] as a single-byte table —
+/// order cannot matter for a table — covering the `.*` and `[^x]+` tails this
+/// exists for. (The audit of the first cut proved the licence has to be enforced, not
+/// assumed: compiled as ordinary character tries, the reversed walk died at the first
+/// continuation byte and a non-ASCII input turned a trusted miss into a wrong answer.)
+/// Everything else returns null and the search falls back to the forward scan, correct and
+/// unaccelerated.
 public final class Reverse {
 
     private Reverse() {
     }
 
-    /**
-     * The compiled reverse program, or null when the pattern is not cleanly reversible.
-     * The caller establishes the other qualifications (END_INPUT trailing anchor, unbounded
-     * maximum, not fancy, not input-anchored at the front, no {@code \G} — the published
-     * anchorsToSearchStart fact, checked at the one qualification site).
-     *
-     * <p>The {@code encoding} decides the byte level: placed by phase 1's audit, read since
-     * phase 3, when the table shape arrived (design/19).
-     */
+    /// The compiled reverse program, or null when the pattern is not cleanly reversible.
+    /// The caller establishes the other qualifications (END_INPUT trailing anchor, unbounded
+    /// maximum, not fancy, not input-anchored at the front, no `\G` — the published
+    /// anchorsToSearchStart fact, checked at the one qualification site).
+    ///
+    /// The `encoding` decides the byte level: placed by phase 1's audit, read since
+    /// phase 3, when the table shape arrived (design/19).
     public static Nfa program(final Hir root, final boolean multiline, final String pattern,
                               final Encoding encoding) {
         final ByteForm form = ByteForm.of(encoding);

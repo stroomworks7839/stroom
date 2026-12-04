@@ -27,7 +27,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
-/** {@code hash}: as {@code stroom.pipeline.xsltfunctions.Hash}: value, algorithm (SHA-256 by default), salt. */
+/// `hash`: as `stroom.pipeline.xsltfunctions.Hash`: value, algorithm (SHA-256 by default), salt.
 public final class HashFunction extends StroomFunction {
 
     private static final String DEFAULT_ALGORITHM = "SHA-256";

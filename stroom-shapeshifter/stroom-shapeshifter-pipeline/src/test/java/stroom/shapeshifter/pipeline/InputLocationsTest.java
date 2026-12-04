@@ -36,11 +36,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 21 phase 4 (and 1b's open item): the locator the pipeline sees points into the input.
- * Fixture 001 has a header line and six records on lines 2–7; each {@code <record>} and each
- * {@code <data>} inside it must report the line of the CSV row that produced it.
- */
+/// Design 21 phase 4 (and 1b's open item): the locator the pipeline sees points into the input.
+/// Fixture 001 has a header line and six records on lines 2–7; each `<record>` and each
+/// `<data>` inside it must report the line of the CSV row that produced it.
 class InputLocationsTest {
 
     private static final Path LEGACY = Paths.get(

@@ -45,16 +45,14 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Full pipelines, the way Stroom's own {@code TestFileAppender} runs them — the same input, the
- * same goldens, the same chain downstream: record counting, splitting, schema validation, the
- * record output filter, the writer, the appender — with a Shapeshifter configuration where the
- * DS3 configuration and the stylesheet were. Three shapes: text out through a {@code TextWriter};
- * XML out through an {@code XMLWriter}; and Shapeshifter as the filter after Stroom's own DS3,
- * where the stylesheet sat. In each the configuration emits {@code Eventy} for the 59 requests of
- * {@code /bad}, as the stylesheets do, and it is the schema filter that marks them and the record
- * output filter that drops them.
- */
+/// Full pipelines, the way Stroom's own `TestFileAppender` runs them — the same input, the
+/// same goldens, the same chain downstream: record counting, splitting, schema validation, the
+/// record output filter, the writer, the appender — with a Shapeshifter configuration where the
+/// DS3 configuration and the stylesheet were. Three shapes: text out through a `TextWriter`;
+/// XML out through an `XMLWriter`; and Shapeshifter as the filter after Stroom's own DS3,
+/// where the stylesheet sat. In each the configuration emits `Eventy` for the 59 requests of
+/// `/bad`, as the stylesheets do, and it is the schema filter that marks them and the record
+/// output filter that drops them.
 class FullPipelineTest {
 
     private static final Path FIXTURES = Paths.get("src", "test", "resources", "TestFileAppender");
@@ -85,11 +83,9 @@ class FullPipelineTest {
                 events(fixture("TestFileAppender_XML.out")));
     }
 
-    /**
-     * Shapeshifter where the stylesheet was: after Stroom's own DS3 has parsed the log into its
-     * records document, the filter reads that document's image and builds the events, and the
-     * schema filter and record output filter downstream drop what the stylesheet made invalid.
-     */
+    /// Shapeshifter where the stylesheet was: after Stroom's own DS3 has parsed the log into its
+    /// records document, the filter reads that document's image and builds the events, and the
+    /// schema filter and record output filter downstream drop what the stylesheet made invalid.
     @Test
     void filterWhereTheStylesheetWasWritesStroomsXmlGolden() throws Exception {
         final Path written = run("Filter", "TestFileAppender_Filter.shapeshifter.json",
@@ -98,11 +94,9 @@ class FullPipelineTest {
                 events(fixture("TestFileAppender_XML.out")));
     }
 
-    /**
-     * Design 26 phase 2: a configuration calling Stroom's functions, through a real pipeline into
-     * a {@code TextWriter} — the registry the pool compiles against is the module's, and the
-     * element gives each document's run its services.
-     */
+    /// Design 26 phase 2: a configuration calling Stroom's functions, through a real pipeline into
+    /// a `TextWriter` — the registry the pool compiles against is the module's, and the
+    /// element gives each document's run its services.
     @Test
     void configurationCallingStroomsFunctionsRunsThroughAPipeline() throws Exception {
         final String configuration = """
@@ -156,11 +150,9 @@ class FullPipelineTest {
         assertThat(lines.getFirst()).isEqualTo("2013-04-09T00:00:50.000Z 2071690107 5d9c68c6c50ed3d02a2fcf54f63993b6");
     }
 
-    /**
-     * Design 26 phase 3: the context functions through a real pipeline — the stream's identity
-     * and feed from the element's holders, the record's number and line from the engine's own
-     * offsets, and a value put by one record and read by the next.
-     */
+    /// Design 26 phase 3: the context functions through a real pipeline — the stream's identity
+    /// and feed from the element's holders, the record's number and line from the engine's own
+    /// offsets, and a value put by one record and read by the next.
     @Test
     void configurationReadingThePipelinesContextRunsThroughAPipeline() throws Exception {
         final String configuration = """
@@ -218,7 +210,7 @@ class FullPipelineTest {
                 "APACHE-EVENTS 4242 3 3:1 prev=b");
     }
 
-    /** Build the pipeline, point its Shapeshifter element at the configuration, run the input through it. */
+    /// Build the pipeline, point its Shapeshifter element at the configuration, run the input through it.
     private Path run(final String variant, final String configuration, final String pipelineJson,
                      final String element, final byte[] input) throws IOException {
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
@@ -249,7 +241,7 @@ class FullPipelineTest {
         return output;
     }
 
-    /** The log as Stroom's DS3 parses it with the fixture's own configuration — the document the stylesheet saw. */
+    /// The log as Stroom's DS3 parses it with the fixture's own configuration — the document the stylesheet saw.
     private static byte[] recordsDocument() throws Exception {
         final XMLReader ds3 = Ds3Oracle.parser(Files.readString(FIXTURES.resolve("TestFileAppender.ds3.xml")));
         final ByteArrayOutputStream image = new ByteArrayOutputStream();
@@ -264,7 +256,7 @@ class FullPipelineTest {
         return Files.readAllBytes(FIXTURES.resolve(name));
     }
 
-    /** A document as events, whitespace between elements and namespace declarations aside. */
+    /// A document as events, whitespace between elements and namespace declarations aside.
     private static List<String> events(final byte[] xml) throws Exception {
         final XMLReader reader = SAXParserFactoryFactory.newInstance().newSAXParser().getXMLReader();
         final EventRecorder recorder = new EventRecorder();

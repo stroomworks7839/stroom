@@ -24,11 +24,9 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.pipeline.RunLocations;
 
-/**
- * Where the running match is, in lines and columns: what {@code line-from} and its siblings
- * answer from a {@code LocationHolder} in XSLT, answered here from the engine's own offsets
- * through the run's line index. {@code from} is the match's first byte, {@code to} its last.
- */
+/// Where the running match is, in lines and columns: what `line-from` and its siblings
+/// answer from a `LocationHolder` in XSLT, answered here from the engine's own offsets
+/// through the run's line index. `from` is the match's first byte, `to` its last.
 abstract class LocationFunction extends StroomFunction {
 
     enum Edge { FROM, TO }

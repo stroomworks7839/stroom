@@ -37,33 +37,29 @@ import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 
-/**
- * Reads a Data Splitter v3 XML configuration.
- *
- * <p>Strict about the things DS3 is strict about — a {@code <split>} with no delimiter, a
- * {@code <var>} with no id, an element the language does not have — because a configuration that
- * is quietly wrong produces quietly wrong records.
- *
- * <p>Attribute values carry Java-style escapes ({@code \n}, {@code \t}, {@code \\}) on the
- * delimiter and its companions, which is how a config says "split on a newline" in an XML
- * attribute. Those are unescaped here rather than at match time.
- */
+/// Reads a Data Splitter v3 XML configuration.
+///
+/// Strict about the things DS3 is strict about — a `<split>` with no delimiter, a
+/// `<var>` with no id, an element the language does not have — because a configuration that
+/// is quietly wrong produces quietly wrong records.
+///
+/// Attribute values carry Java-style escapes (`\n`, `\t`, `\\`) on the
+/// delimiter and its companions, which is how a config says "split on a newline" in an XML
+/// attribute. Those are unescaped here rather than at match time.
 public final class Ds3Parser {
 
-    /** What a configuration gets if it does not ask for a buffer size. */
+    /// What a configuration gets if it does not ask for a buffer size.
     private static final int DEFAULT_BUFFER_SIZE = 20_000;
 
-    /** However large a configuration asks for, it gets no more than this. */
+    /// However large a configuration asks for, it gets no more than this.
     private static final int MAX_BUFFER_SIZE = 100_000_000;
 
     private Ds3Parser() {
     }
 
-    /**
-     * Parse a DS3 configuration.
-     *
-     * @throws ConfigException if it is not well-formed, or not a valid DS3 configuration
-     */
+    /// Parse a DS3 configuration.
+    ///
+    /// @throws ConfigException if it is not well-formed, or not a valid DS3 configuration
     public static Ds3Config parse(final String xml) {
         final Document document;
         try {
@@ -199,15 +195,13 @@ public final class Ds3Parser {
         return colon < 0 ? tag : tag.substring(colon + 1);
     }
 
-    /**
-     * Refuse any attribute the importer does not know.
-     *
-     * <p>A misspelled attribute — {@code maxmatch} for {@code maxMatch} — would otherwise change
-     * what the configuration does without a word said, which is the quietly-wrong failure this
-     * parser exists to prevent. Namespaced attributes ({@code xmlns}, {@code xsi:schemaLocation})
-     * are XML machinery, not DS3 vocabulary, and pass. {@code matchOrder} is DS3 vocabulary the
-     * import deliberately refuses, and says so by name.
-     */
+    /// Refuse any attribute the importer does not know.
+    ///
+    /// A misspelled attribute — `maxmatch` for `maxMatch` — would otherwise change
+    /// what the configuration does without a word said, which is the quietly-wrong failure this
+    /// parser exists to prevent. Namespaced attributes (`xmlns`, `xsi:schemaLocation`)
+    /// are XML machinery, not DS3 vocabulary, and pass. `matchOrder` is DS3 vocabulary the
+    /// import deliberately refuses, and says so by name.
     private static void attributes(final Element element, final String owner, final Set<String> known) {
         final NamedNodeMap all = element.getAttributes();
         for (int i = 0; i < all.getLength(); i++) {
@@ -259,13 +253,11 @@ public final class Ds3Parser {
         }
     }
 
-    /**
-     * The buffer size, positive and capped.
-     *
-     * <p>A non-positive size is a configuration error and refused. A size above
-     * {@link #MAX_BUFFER_SIZE} is silently clamped to it — the ask was legitimate, the engine
-     * just will not allocate that much, and the parser has no channel for warnings.
-     */
+    /// The buffer size, positive and capped.
+    ///
+    /// A non-positive size is a configuration error and refused. A size above
+    /// [#MAX_BUFFER_SIZE] is silently clamped to it — the ask was legitimate, the engine
+    /// just will not allocate that much, and the parser has no channel for warnings.
     private static int bufferSize(final Element element) {
         final int size = number(element, "dataSplitter", "bufferSize", DEFAULT_BUFFER_SIZE);
         if (size <= 0) {
@@ -293,7 +285,7 @@ public final class Ds3Parser {
         return matches;
     }
 
-    /** Undo the Java-style escapes an XML attribute has to use to carry a newline or a tab. */
+    /// Undo the Java-style escapes an XML attribute has to use to carry a newline or a tab.
     private static String unescape(final String value) {
         if (value == null || value.indexOf('\\') < 0) {
             return value;

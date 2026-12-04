@@ -31,18 +31,16 @@ import org.openjdk.jmh.annotations.Warmup;
 import java.util.Random;
 import java.util.concurrent.TimeUnit;
 
-/**
- * Design 37 phase 6's theory, exercised on its own: the same seven-arm dispatch the engine's
- * hot switches have, written four ways over a sealed hierarchy of records, on a stream of
- * receivers mixed as an interpreter sees them. Nothing here touches the engine; the question
- * is whether a pattern {@code switch} (an {@code invokedynamic typeSwitch} bootstrap in front
- * of a jump table) costs anything a plain {@code tableswitch} on an {@code int} kind does not.
- *
- * <p>Four dispatches: the pattern switch; an explicit {@code instanceof} chain, commonest arm
- * first; a {@code switch} on an {@code int} record component; and a virtual call on the
- * interface, which is the shape phase 6 ruled out in advance. The mix is the parameter:
- * one class, three classes evenly, all seven evenly, and seven skewed to one at 90%.
- */
+/// Design 37 phase 6's theory, exercised on its own: the same seven-arm dispatch the engine's
+/// hot switches have, written four ways over a sealed hierarchy of records, on a stream of
+/// receivers mixed as an interpreter sees them. Nothing here touches the engine; the question
+/// is whether a pattern `switch` (an `invokedynamic typeSwitch` bootstrap in front
+/// of a jump table) costs anything a plain `tableswitch` on an `int` kind does not.
+///
+/// Four dispatches: the pattern switch; an explicit `instanceof` chain, commonest arm
+/// first; a `switch` on an `int` record component; and a virtual call on the
+/// interface, which is the shape phase 6 ruled out in advance. The mix is the parameter:
+/// one class, three classes evenly, all seven evenly, and seven skewed to one at 90%.
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.NANOSECONDS)
 @Warmup(iterations = 3, time = 1)
@@ -51,7 +49,7 @@ import java.util.concurrent.TimeUnit;
 @State(Scope.Benchmark)
 public class DispatchShapeBenchmark {
 
-    /** How many receiver classes the stream holds, and how: 1, 3, 7, or 7 skewed. */
+    /// How many receiver classes the stream holds, and how: 1, 3, 7, or 7 skewed.
     @Param({"mono", "three", "seven", "skewed"})
     public String mix;
 
@@ -141,7 +139,7 @@ public class DispatchShapeBenchmark {
         }
     }
 
-    /** The same seven as classes over a base that holds the kind in a field: no call to read it. */
+    /// The same seven as classes over a base that holds the kind in a field: no call to read it.
     abstract static class Node {
 
         final int kind;
@@ -287,7 +285,7 @@ public class DispatchShapeBenchmark {
         return sum;
     }
 
-    /** The kind read through the interface: a record component behind a seven-way virtual call. */
+    /// The kind read through the interface: a record component behind a seven-way virtual call.
     @Benchmark
     public int kindAccessorSwitch() {
         int sum = 0;
@@ -305,7 +303,7 @@ public class DispatchShapeBenchmark {
         return sum;
     }
 
-    /** The kind read from a field on the base class: no call at all before the jump. */
+    /// The kind read from a field on the base class: no call at all before the jump.
     @Benchmark
     public int kindFieldSwitch() {
         int sum = 0;

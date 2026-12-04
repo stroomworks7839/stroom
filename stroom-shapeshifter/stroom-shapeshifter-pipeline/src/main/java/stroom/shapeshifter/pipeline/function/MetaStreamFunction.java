@@ -29,18 +29,16 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.io.UncheckedIOException;
 import java.util.Map;
 
-/**
- * {@code meta-stream} and {@code meta-stream-for-id}: as {@code stroom.pipeline.xsltfunctions.MetaStream}:
- * the attribute map of a part of a stream — the running part, or any by stream id and one-based
- * part number — as a {@code meta-stream} element of {@code string} entries, as text.
- */
+/// `meta-stream` and `meta-stream-for-id`: as `stroom.pipeline.xsltfunctions.MetaStream`:
+/// the attribute map of a part of a stream — the running part, or any by stream id and one-based
+/// part number — as a `meta-stream` element of `string` entries, as text.
 abstract class MetaStreamFunction extends StroomFunction {
 
     MetaStreamFunction(final String name, final Signature signature) {
         super(name, signature, Purity.CONTEXT);
     }
 
-    /** The stream id and zero-based part index, or null. */
+    /// The stream id and zero-based part index, or null.
     abstract long[] part(FunctionContext context, Arguments arguments);
 
     @Override

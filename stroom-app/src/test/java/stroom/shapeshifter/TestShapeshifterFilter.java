@@ -51,10 +51,8 @@ import java.nio.file.Paths;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 22 phase 1's exit, in a real pipeline: Stroom's DS3 parser feeds a Shapeshifter filter,
- * which transforms the records it is given and hands XML on.
- */
+/// Design 22 phase 1's exit, in a real pipeline: Stroom's DS3 parser feeds a Shapeshifter filter,
+/// which transforms the records it is given and hands XML on.
 class TestShapeshifterFilter extends AbstractProcessIntegrationTest {
 
     private static final Path LEGACY = Paths.get(

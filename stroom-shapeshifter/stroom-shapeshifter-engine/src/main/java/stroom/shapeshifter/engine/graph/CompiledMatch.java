@@ -24,27 +24,21 @@ import stroom.shapeshifter.regex.ByteMatcher;
 import stroom.shapeshifter.regex.BytePattern;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
-/**
- * A match expression with everything it needs already worked out.
- *
- * <p>The authored {@link stroom.shapeshifter.config.MatchExpression} says what to match;
- * this says how, with patterns compiled and delimiters already encoded. The match loop should
- * not be deciding anything a compiler could have decided once.
- */
+/// A match expression with everything it needs already worked out.
+///
+/// The authored [stroom.shapeshifter.config.MatchExpression] says what to match;
+/// this says how, with patterns compiled and delimiters already encoded. The match loop should
+/// not be deciding anything a compiler could have decided once.
 public sealed interface CompiledMatch {
 
-    /**
-     * Each group's name by group number — a regex's named group, a tree's label, a part's label —
-     * null where a group has none, entry 0 the whole match; what a watched run reports a match's
-     * groups under (design 44 §2). As long as the match has groups, plus one.
-     */
+    /// Each group's name by group number — a regex's named group, a tree's label, a part's label —
+    /// null where a group has none, entry 0 the whole match; what a watched run reports a match's
+    /// groups under (design 44 §2). As long as the match has groups, plus one.
     String[] groupNames();
 
-    /**
-     * A pattern tree lowered to one plan (design 38): the regex, and per group the binary cast
-     * a labelled node carried — null where a group is plain bytes. The match is the regex arm's;
-     * the casts are applied to the groups it binds.
-     */
+    /// A pattern tree lowered to one plan (design 38): the regex, and per group the binary cast
+    /// a labelled node carried — null where a group is plain bytes. The match is the regex arm's;
+    /// the casts are applied to the groups it binds.
     final class Pattern implements CompiledMatch {
 
         private final Regex regex;
@@ -65,12 +59,12 @@ public sealed interface CompiledMatch {
             return regex;
         }
 
-        /** The cast of a group, or null. */
+        /// The cast of a group, or null.
         public BinaryCast cast(final int group) {
             return casts[group];
         }
 
-        /** Whether any group carries a cast — the common case is none, and then nothing is walked. */
+        /// Whether any group carries a cast — the common case is none, and then nothing is walked.
         public boolean anyCast() {
             return anyCast;
         }
@@ -81,36 +75,32 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /**
-     * A match sequence (design 38 §3b): patterns and the three framing verbs, run in order by
-     * the level with no backtracking across parts. Groups number across the parts in order — a
-     * pattern's after its own group 0 dropped, a take's or a read's as one — after the whole sequence's
-     * group 0.
-     */
+    /// A match sequence (design 38 §3b): patterns and the three framing verbs, run in order by
+    /// the level with no backtracking across parts. Groups number across the parts in order — a
+    /// pattern's after its own group 0 dropped, a take's or a read's as one — after the whole sequence's
+    /// group 0.
     record Parts(CompiledPart[] parts, int groupCount, String[] groupNames) implements CompiledMatch {
 
     }
 
-    /** One part of a match sequence. */
+    /// One part of a match sequence.
     sealed interface CompiledPart {
 
-        /** A pattern part; its groups 1.. land at {@code groupOffset + 1}.. in the sequence's groups. */
+        /// A pattern part; its groups 1.. land at `groupOffset + 1`.. in the sequence's groups.
         record Pattern(CompiledMatch.Pattern pattern, int groupOffset) implements CompiledPart {
 
         }
 
-        /**
-         * A pattern part that is one literal — a bare {@code tag}, labelled or not — compiled
-         * to the bytes it must find at the cursor and nothing else: no pattern, no matcher, a
-         * byte compare (design 41 §6). The protobuf fixture's fields each begin with a one-byte
-         * tag, and each cost a regex call to read it; a template that does not apply cost one
-         * to find out. {@code group} is the label's group, or 0 for none.
-         */
+        /// A pattern part that is one literal — a bare `tag`, labelled or not — compiled
+        /// to the bytes it must find at the cursor and nothing else: no pattern, no matcher, a
+        /// byte compare (design 41 §6). The protobuf fixture's fields each begin with a one-byte
+        /// tag, and each cost a regex call to read it; a template that does not apply cost one
+        /// to find out. `group` is the label's group, or 0 for none.
         record Literal(byte[] bytes, int group) implements CompiledPart {
 
         }
 
-        /** Consume a length of bytes as the sequence's group {@code group}. */
+        /// Consume a length of bytes as the sequence's group `group`.
         record Take(CompiledLength length, int group) implements CompiledPart {
 
         }
@@ -119,13 +109,13 @@ public sealed interface CompiledMatch {
 
         }
 
-        /** Read a value at the cursor as the sequence's group {@code group}, by the cast's own width (design 39). */
+        /// Read a value at the cursor as the sequence's group `group`, by the cast's own width (design 39).
         record Read(BinaryCast cast, int group) implements CompiledPart {
 
         }
     }
 
-    /** Where a take's or a seek's amount comes from at run time. */
+    /// Where a take's or a seek's amount comes from at run time.
     sealed interface CompiledLength {
 
         record Literal(int count) implements CompiledLength {
@@ -149,22 +139,20 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /**
-     * A compiled pattern, holding its own matcher.
-     *
-     * <p>The matcher is a field, not a lookup — the graph owns its state (D35). Holding one per
-     * node is safe against re-entrant dispatch because a match's groups are copied out before
-     * any body runs; it is also what makes the graph one-execution-at-a-time, which is the
-     * graph's contract.
-     *
-     * <p>Anchoring is decided here, at compile time, from the parser's published
-     * {@link LeadingAnchor} fact — that contract owns what counts as input-anchored. An
-     * input-anchored pattern is dispatched {@code ANCHORED}: one attempt at the cursor, instead
-     * of a search of the whole remaining region to prove what that one attempt would have
-     * proved. The baseline measured that difference at 3.6× on {@code win_sec_xml}
-     * (10-engine-compilation.md §5). The detection is conservative: a pattern it cannot prove
-     * anchored costs a search, never a wrong answer.
-     */
+    /// A compiled pattern, holding its own matcher.
+    ///
+    /// The matcher is a field, not a lookup — the graph owns its state (D35). Holding one per
+    /// node is safe against re-entrant dispatch because a match's groups are copied out before
+    /// any body runs; it is also what makes the graph one-execution-at-a-time, which is the
+    /// graph's contract.
+    ///
+    /// Anchoring is decided here, at compile time, from the parser's published
+    /// [LeadingAnchor] fact — that contract owns what counts as input-anchored. An
+    /// input-anchored pattern is dispatched `ANCHORED`: one attempt at the cursor, instead
+    /// of a search of the whole remaining region to prove what that one attempt would have
+    /// proved. The baseline measured that difference at 3.6× on `win_sec_xml`
+    /// (10-engine-compilation.md §5). The detection is conservative: a pattern it cannot prove
+    /// anchored costs a search, never a wrong answer.
     final class Regex implements CompiledMatch {
 
         private final BytePattern pattern;
@@ -185,30 +173,22 @@ public sealed interface CompiledMatch {
             this.matcher = pattern.matcher();
         }
 
-        /**
-         * The compiled pattern.
-         */
+        /// The compiled pattern.
         public BytePattern pattern() {
             return pattern;
         }
 
-        /**
-         * Which group's end the cursor lands on, or 0 for the end of the whole match.
-         */
+        /// Which group's end the cursor lands on, or 0 for the end of the whole match.
         public int advance() {
             return advance;
         }
 
-        /**
-         * How this node asks its question — the library's published fact, not a sniff.
-         */
+        /// How this node asks its question — the library's published fact, not a sniff.
         public Anchoring anchoring() {
             return anchoring;
         }
 
-        /**
-         * This node's matcher.
-         */
+        /// This node's matcher.
         public ByteMatcher matcher() {
             return matcher;
         }
@@ -219,19 +199,15 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /**
-     * A delimiter and its friends, encoded to bytes once; escape and the container pair are null when undeclared.
-     */
+    /// A delimiter and its friends, encoded to bytes once; escape and the container pair are null when undeclared.
     record Delimiter(byte[] delimiter,
                      byte[] escape,
                      byte[] containerStart,
                      byte[] containerEnd) implements CompiledMatch {
 
-        /**
-         * The split's three groups (see {@link stroom.shapeshifter.engine.match.MatchResult}): the
-         * segment with its delimiter, the raw field, and the field with escapes and container
-         * removed - which is the frame's content, so the segment lies outside it.
-         */
+        /// The split's three groups (see [stroom.shapeshifter.engine.match.MatchResult]): the
+        /// segment with its delimiter, the raw field, and the field with escapes and container
+        /// removed - which is the frame's content, so the segment lies outside it.
         private static final String[] GROUPS = {"segment", "raw", "field"};
 
         @Override
@@ -263,9 +239,7 @@ public sealed interface CompiledMatch {
 
     }
 
-    /**
-     * Consume everything given.
-     */
+    /// Consume everything given.
     record All() implements CompiledMatch {
 
         @Override
@@ -274,9 +248,7 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /**
-     * The document itself. Never enters the match loop; the run handles it.
-     */
+    /// The document itself. Never enters the match loop; the run handles it.
     record Source() implements CompiledMatch {
 
         @Override
@@ -285,9 +257,7 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /**
-     * Invocable only by name. Never matches.
-     */
+    /// Invocable only by name. Never matches.
     record Named() implements CompiledMatch {
 
         @Override

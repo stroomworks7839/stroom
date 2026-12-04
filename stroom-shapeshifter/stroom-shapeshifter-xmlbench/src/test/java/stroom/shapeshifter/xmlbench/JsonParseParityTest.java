@@ -39,16 +39,14 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The JSON parse head-to-head's parity gate (design 40 §5): Jackson's token stream, from
- * bytes and from a string, and the engine's field events for the same JSON lines are the
- * same records — each object's fields in order, names and values, strings decoded and
- * numbers as their text. The engine gives them twice: by a template configuration, and by
- * its native JSON reader (design 42 step 1f).
- */
+/// The JSON parse head-to-head's parity gate (design 40 §5): Jackson's token stream, from
+/// bytes and from a string, and the engine's field events for the same JSON lines are the
+/// same records — each object's fields in order, names and values, strings decoded and
+/// numbers as their text. The engine gives them twice: by a template configuration, and by
+/// its native JSON reader (design 42 step 1f).
 class JsonParseParityTest {
 
-    /** One line per record: {@code name=value;name=value;...}. */
+    /// One line per record: `name=value;name=value;...`.
     static List<String> jacksonRecords(final byte[] bytes, final String text) throws Exception {
         final JsonFactory factory = JsonFactory.builder().build();
         final List<String> records = new ArrayList<>();
@@ -117,7 +115,7 @@ class JsonParseParityTest {
                 .as("Shapeshifter's JSON reader from a string, encoded").isEqualTo(jackson);
     }
 
-    /** Turns the engine's record and field elements back into the same lines. */
+    /// Turns the engine's record and field elements back into the same lines.
     static final class Recording extends DefaultHandler {
 
         final List<String> records = new ArrayList<>();

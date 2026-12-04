@@ -16,15 +16,15 @@
 
 package stroom.shapeshifter.config;
 
-/** How much a message matters. */
+/// How much a message matters.
 public enum Severity {
 
-    /** Worth knowing. */
+    /// Worth knowing.
     INFO,
-    /** Something was probably wrong with the data or the configuration. */
+    /// Something was probably wrong with the data or the configuration.
     WARNING,
-    /** Something was wrong, and output is likely incomplete. */
+    /// Something was wrong, and output is likely incomplete.
     ERROR,
-    /** Processing cannot continue. */
+    /// Processing cannot continue.
     FATAL
 }

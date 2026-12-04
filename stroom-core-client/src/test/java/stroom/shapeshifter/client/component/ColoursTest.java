@@ -20,7 +20,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Only a colour-shaped value reaches an inline style: the palette's hex, a word, and the capture hues. */
+/// Only a colour-shaped value reaches an inline style: the palette's hex, a word, and the capture hues.
 class ColoursTest {
 
     @Test

@@ -49,15 +49,13 @@ import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.stream.StreamResult;
 import javax.xml.transform.stream.StreamSource;
 
-/**
- * The catalogue at benchmark scale: every case with a challenger, amplified by
- * {@link CaseCorpus} and run A/B — Saxon against the shapeshifter engine, whole-file,
- * single-shot, both compiled in setup per the fair-test ruling. {@code CaseAmplifierTest}
- * is the licence for these rows: it holds amplified inputs byte-identical, so a number here
- * is a measurement of the same job the correctness catalogue proved, per capability family
- * rather than one workload's blend. {@code input.length} is reported per case and size in
- * the JSON output's params for MiB/s arithmetic offline.
- */
+/// The catalogue at benchmark scale: every case with a challenger, amplified by
+/// [CaseCorpus] and run A/B — Saxon against the shapeshifter engine, whole-file,
+/// single-shot, both compiled in setup per the fair-test ruling. `CaseAmplifierTest`
+/// is the licence for these rows: it holds amplified inputs byte-identical, so a number here
+/// is a measurement of the same job the correctness catalogue proved, per capability family
+/// rather than one workload's blend. `input.length` is reported per case and size in
+/// the JSON output's params for MiB/s arithmetic offline.
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3)

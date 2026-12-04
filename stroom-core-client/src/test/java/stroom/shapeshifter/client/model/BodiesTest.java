@@ -45,7 +45,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The body editor's rewrites: paths into branches, holders keeping their heads, every result readable. */
+/// The body editor's rewrites: paths into branches, holders keeping their heads, every result readable.
 class BodiesTest {
 
     private static final Text A = new Text("a");

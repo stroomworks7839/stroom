@@ -21,28 +21,27 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Case folding for {@code (?i)}, applied to code points at compile time.
- * <p>
- * Folding at compile time is what keeps case-insensitivity free at match time: the class already
- * contains every spelling, so the matcher never converts anything. It is also the only way to do
- * it in a byte engine, since the cases of a character can differ in length once encoded.
- *
- * <h2>Why the equivalence classes are not just upper/lower pairs</h2>
- * Most letters fold in pairs, but not all. {@code K} and {@code k} also fold with the Kelvin sign
- * {@code K} (U+212A); {@code s} folds with the long s {@code ſ} (U+017F); Greek sigma has three
- * spellings. A pattern of {@code [a-z]} with {@code (?i)} is expected to match all of them, and a
- * pairwise conversion silently misses the third member. So the table below groups code points
- * into <em>equivalence classes</em>, keyed by lower-casing the upper case of each — which brings
- * the odd spellings back to the ordinary letter — and a folded class takes the whole group.
- * <p>
- * The groups are derived from the JDK's own case mappings rather than shipped as a table, for the
- * same reason {@link UnicodeClasses} is: it keeps this engine and {@code java.util.regex} saying
- * the same thing about the same input, which is what the differential tests depend on.
- */
+/// Case folding for `(?i)`, applied to code points at compile time.
+///
+/// Folding at compile time is what keeps case-insensitivity free at match time: the class already
+/// contains every spelling, so the matcher never converts anything. It is also the only way to do
+/// it in a byte engine, since the cases of a character can differ in length once encoded.
+///
+/// ## Why the equivalence classes are not just upper/lower pairs
+///
+/// Most letters fold in pairs, but not all. `K` and `k` also fold with the Kelvin sign
+/// `K` (U+212A); `s` folds with the long s `ſ` (U+017F); Greek sigma has three
+/// spellings. A pattern of `[a-z]` with `(?i)` is expected to match all of them, and a
+/// pairwise conversion silently misses the third member. So the table below groups code points
+/// into *equivalence classes*, keyed by lower-casing the upper case of each — which brings
+/// the odd spellings back to the ordinary letter — and a folded class takes the whole group.
+///
+/// The groups are derived from the JDK's own case mappings rather than shipped as a table, for the
+/// same reason [UnicodeClasses] is: it keeps this engine and `java.util.regex` saying
+/// the same thing about the same input, which is what the differential tests depend on.
 public final class CaseFolding {
 
-    /** Built on first use: one sweep of the code space, kept for the life of the JVM. */
+    /// Built on first use: one sweep of the code space, kept for the life of the JVM.
     private static final class Table {
 
         private static final int[] MEMBERS;
@@ -83,17 +82,15 @@ public final class CaseFolding {
     private CaseFolding() {
     }
 
-    /**
-     * The set with every case variant of every member added.
-     * <p>
-     * Applied before any negation, which is what makes {@code (?i)[^x]} fail to match {@code X}:
-     * the class is "not x and not X", not "not x".
-     *
-     * @param unicode false under {@code (?-u)}, where folding stays inside ASCII — so
-     *                {@code (?i)(?-u)[a-z]} matches {@code K} but not the Kelvin sign. Folding
-     *                follows the same switch as the shorthands, because an "ASCII mode" that
-     *                quietly went on folding across the whole of Unicode would not be one.
-     */
+    /// The set with every case variant of every member added.
+    ///
+    /// Applied before any negation, which is what makes `(?i)[^x]` fail to match `X`:
+    /// the class is "not x and not X", not "not x".
+    ///
+    /// @param unicode false under `(?-u)`, where folding stays inside ASCII — so
+    ///                `(?i)(?-u)[a-z]` matches `K` but not the Kelvin sign. Folding
+    ///                follows the same switch as the shorthands, because an "ASCII mode" that
+    ///                quietly went on folding across the whole of Unicode would not be one.
     public static CodePointSet closure(final CodePointSet set, final boolean unicode) {
         final CodePointSet.Builder builder = new CodePointSet.Builder();
         builder.add(set);

@@ -18,24 +18,22 @@ package stroom.shapeshifter.regex.internal;
 
 import java.util.Arrays;
 
-/**
- * Runs a {@link Reverse} program backwards over the input to find where a match ending at
- * the region end begins — a Pike-style simulation ({@link PikeVm}'s discipline: all threads
- * advance together, each program state visited at most once per position, so the walk is
- * {@code O(input × program)}) that consumes bytes right to left, seeded exactly once at the
- * region end. For a tail like {@code ([^\\]+)$} it touches only the match's own bytes and
- * stops at the first backslash, where the forward search would seed a candidate at every
- * position in the region.
- *
- * <p>Priority does not exist here: this is pure reachability. Every position where the
- * program's MATCH state is live is the start of some match ending at the region end, and
- * the smallest such position that does not split a character is the leftmost start — the
- * one leftmost-first semantics wants. The forward anchored attempt at that start then
- * produces the authoritative match and captures. A miss is trusted: reachability over a
- * cleanly-reversible program is exact, and the differential suite is the warrant.
- *
- * <p>Not thread safe: one instance per {@code ByteMatcher}, like every engine.
- */
+/// Runs a [Reverse] program backwards over the input to find where a match ending at
+/// the region end begins — a Pike-style simulation ([PikeVm]'s discipline: all threads
+/// advance together, each program state visited at most once per position, so the walk is
+/// `O(input × program)`) that consumes bytes right to left, seeded exactly once at the
+/// region end. For a tail like `([^\\]+)$` it touches only the match's own bytes and
+/// stops at the first backslash, where the forward search would seed a candidate at every
+/// position in the region.
+///
+/// Priority does not exist here: this is pure reachability. Every position where the
+/// program's MATCH state is live is the start of some match ending at the region end, and
+/// the smallest such position that does not split a character is the leftmost start — the
+/// one leftmost-first semantics wants. The forward anchored attempt at that start then
+/// produces the authoritative match and captures. A miss is trusted: reachability over a
+/// cleanly-reversible program is exact, and the differential suite is the warrant.
+///
+/// Not thread safe: one instance per `ByteMatcher`, like every engine.
 public final class ReverseScanner {
 
     private final Nfa nfa;
@@ -51,11 +49,9 @@ public final class ReverseScanner {
         this.next = new ThreadList(nfa.size());
     }
 
-    /**
-     * The smallest offset in {@code [from, to]} at which a match ending at {@code to}
-     * begins, or -1 for none. The character-boundary probe reads the array's own end, as the
-     * forward start gates do.
-     */
+    /// The smallest offset in `[from, to]` at which a match ending at `to`
+    /// begins, or -1 for none. The character-boundary probe reads the array's own end, as the
+    /// forward start gates do.
     public int findStart(final byte[] data,
                          final int regionFrom,
                          final int from,
@@ -109,9 +105,9 @@ public final class ReverseScanner {
         return best;
     }
 
-    /** {@link PikeVm}'s addThread, without the capture rows the finder does not keep. The
-     * assertion kinds are the original pattern's — their predicates are positional and the
-     * reversed walk visits the same positions, so they are evaluated unchanged. */
+    /// [PikeVm]'s addThread, without the capture rows the finder does not keep. The
+    /// assertion kinds are the original pattern's — their predicates are positional and the
+    /// reversed walk visits the same positions, so they are evaluated unchanged.
     private void addThread(final ThreadList list,
                            final int pc,
                            final byte[] data,
@@ -146,7 +142,7 @@ public final class ReverseScanner {
         }
     }
 
-    /** {@link PikeVm}'s thread list, without slots — the finder carries no captures. */
+    /// [PikeVm]'s thread list, without slots — the finder carries no captures.
     private static final class ThreadList {
 
         private final int[] pcs;

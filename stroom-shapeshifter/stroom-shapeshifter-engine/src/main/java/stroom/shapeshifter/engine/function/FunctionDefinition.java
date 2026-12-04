@@ -19,23 +19,21 @@ package stroom.shapeshifter.engine.function;
 import java.util.Objects;
 import java.util.function.Function;
 
-/**
- * A function as the registry knows it (design 26 §2): its name, its signature, its purity, and
- * how to bind it to a run. The counterpart of Stroom's {@code StroomExtensionFunctionDefinition}.
- */
+/// A function as the registry knows it (design 26 §2): its name, its signature, its purity, and
+/// how to bind it to a run. The counterpart of Stroom's `StroomExtensionFunctionDefinition`.
 public interface FunctionDefinition {
 
-    /** The name a configuration calls: {@code "hex-to-dec"}. */
+    /// The name a configuration calls: `"hex-to-dec"`.
     String name();
 
     Signature signature();
 
     Purity purity();
 
-    /** Once per run: the instance the run's calls go to. */
+    /// Once per run: the instance the run's calls go to.
     FunctionCall bind(FunctionContext context);
 
-    /** A definition from its parts, for functions with no state of their own. */
+    /// A definition from its parts, for functions with no state of their own.
     static FunctionDefinition of(final String name,
                                  final Signature signature,
                                  final Purity purity,

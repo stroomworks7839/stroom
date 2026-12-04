@@ -36,10 +36,8 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Design 26 phase 4: the HTTP pair against a server on this machine, through a client the way
- * Stroom's own client cache would hand it out.
- */
+/// Design 26 phase 4: the HTTP pair against a server on this machine, through a client the way
+/// Stroom's own client cache would hand it out.
 class HttpFunctionsTest {
 
     private final ContextFunctionsTest.Fixed context = new ContextFunctionsTest.Fixed();

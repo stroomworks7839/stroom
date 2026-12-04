@@ -9,16 +9,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Phase 1 of the encoding plan (design/19): the {@link Encoding} parameter exists, only
- * {@link Encoding#UTF_8} exists to pass, and passing it changes nothing — the same spans from
- * the same machines. The value of the phase is the seam, so what these tests pin is that the
- * seam is inert: when the table and RAW shapes arrive, their tests assert differences, and
- * this one keeps asserting UTF-8's identity.
- */
+/// Phase 1 of the encoding plan (design/19): the [Encoding] parameter exists, only
+/// [Encoding#UTF_8] exists to pass, and passing it changes nothing — the same spans from
+/// the same machines. The value of the phase is the seam, so what these tests pin is that the
+/// seam is inert: when the table and RAW shapes arrive, their tests assert differences, and
+/// this one keeps asserting UTF-8's identity.
 class EncodingSeamTest {
 
-    /** One pattern per tier: one-pass (plan), ambiguous (tree + simulation), fancy. */
+    /// One pattern per tier: one-pass (plan), ambiguous (tree + simulation), fancy.
     private static final List<String> PATTERNS = List.of(
             "^([^,]+),([^,]+)$",
             "(.*?)é",

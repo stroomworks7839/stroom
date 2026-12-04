@@ -29,17 +29,15 @@ import java.util.HexFormat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The pattern tree and the match sequence, pinned (design 38, D52): what the step interpreter's
- * two test files pinned, re-expressed on the composition that replaced it. Every outcome below
- * is the one the interpreter gave, except where D52 names a widening — a repeat that gives
- * back — and that case is pinned to its new outcome.
- */
+/// The pattern tree and the match sequence, pinned (design 38, D52): what the step interpreter's
+/// two test files pinned, re-expressed on the composition that replaced it. Every outcome below
+/// is the one the interpreter gave, except where D52 names a widening — a repeat that gives
+/// back — and that case is pinned to its new outcome.
 class PatternTreeTest {
 
     private static final HexFormat HEX = HexFormat.of();
 
-    /** One template over the whole input, in the encoding given, its body writing what the parts say. */
+    /// One template over the whole input, in the encoding given, its body writing what the parts say.
     private static String run(final String match, final String encoding, final byte[] input, final String... parts) {
         final StringBuilder body = new StringBuilder("[{\"text\": \"[\"}");
         for (final String part : parts) {
@@ -167,11 +165,9 @@ class PatternTreeTest {
     // The match sequence
     // -----------------------------------------------------------------------------------
 
-    /**
-     * A read binds what the cast would have bound from a pattern's labelled take: the same
-     * table, the same value, with no pattern run (design 39, D56). Varints in both signs, a
-     * fixed width, a flag, a position; an unlabelled read consumes and binds nothing.
-     */
+    /// A read binds what the cast would have bound from a pattern's labelled take: the same
+    /// table, the same value, with no pattern run (design 39, D56). Varints in both signs, a
+    /// fixed width, a flag, a position; an unlabelled read consumes and binds nothing.
     @Test
     void readBindsTheCastsValueWithoutAPattern() {
         final String reads = """
@@ -198,10 +194,8 @@ class PatternTreeTest {
                 .isEqualTo(raw(reads, hex, parts));
     }
 
-    /**
-     * A bare tag part compiles to a byte compare, not a pattern (design 41 §6); it must bind
-     * exactly what the pattern did — nothing, or its label — and fail exactly where it did.
-     */
+    /// A bare tag part compiles to a byte compare, not a pattern (design 41 §6); it must bind
+    /// exactly what the pattern did — nothing, or its label — and fail exactly where it did.
     @Test
     void bareTagPartBindsAndFailsAsThePatternDid() {
         final String tags = """
@@ -297,7 +291,7 @@ class PatternTreeTest {
         assertThat(run(match, "!", whole())).as("below its minimum").isEqualTo("");
     }
 
-    /** D52's one widening: under PEG the repeat kept everything and the sequence failed; now it gives back. */
+    /// D52's one widening: under PEG the repeat kept everything and the sequence failed; now it gives back.
     @Test
     void repeatGivesBackWhatTheRestOfTheSequenceNeeds() {
         final String match = """

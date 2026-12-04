@@ -26,17 +26,15 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The decision table, one case per rule and one per thing the rules must not do.
- *
- * <p>The certainty is asserted everywhere the encoding is, because it carries as much of the
- * answer: this is a component that guesses, and a caller has to be able to tell a guess from a
- * fact. A test that only pinned the encoding would pass just as happily if every answer became
- * a guess.
- */
+/// The decision table, one case per rule and one per thing the rules must not do.
+///
+/// The certainty is asserted everywhere the encoding is, because it carries as much of the
+/// answer: this is a component that guesses, and a caller has to be able to tell a guess from a
+/// fact. A test that only pinned the encoding would pass just as happily if every answer became
+/// a guess.
 class EncodingSnifferTest {
 
-    /** The fallback a caller supplies; design 32 §6 has not ruled what it should be. */
+    /// The fallback a caller supplies; design 32 §6 has not ruled what it should be.
     private static final Encoding FALLBACK = Encoding.UTF_8;
 
     private static Sniff sniff(final byte... bytes) {
@@ -191,7 +189,7 @@ class EncodingSnifferTest {
     // The multi-byte encodings, checked against what the JDK actually produces
     // -----------------------------------------------------------------------------------
 
-    /** Real bytes, so the grammars are tested against an encoder rather than against my reading of a spec. */
+    /// Real bytes, so the grammars are tested against an encoder rather than against my reading of a spec.
     private static byte[] encoded(final String text, final Encoding encoding) {
         return text.getBytes(java.nio.charset.Charset.forName(encoding.label()));
     }
@@ -294,7 +292,7 @@ class EncodingSnifferTest {
                 .isEqualTo(FALLBACK);
     }
 
-    /** Whether {@code encoding}'s grammar accepts text written in {@code written}. */
+    /// Whether `encoding`'s grammar accepts text written in `written`.
     private static boolean fitsGrammar(final String text,
                                        final Encoding written,
                                        final Encoding grammar) {
@@ -340,7 +338,7 @@ class EncodingSnifferTest {
         assertThat(sniff.certainty()).isEqualTo(Certainty.ASSUMED);
     }
 
-    /** A window written as unsigned ints, because {@code (byte) 0xFF} everywhere is unreadable. */
+    /// A window written as unsigned ints, because `(byte) 0xFF` everywhere is unreadable.
     private static byte[] bytes(final int... values) {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         for (final int value : values) {

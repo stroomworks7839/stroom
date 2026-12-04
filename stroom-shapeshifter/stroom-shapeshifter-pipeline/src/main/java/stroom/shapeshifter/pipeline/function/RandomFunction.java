@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** {@code random}: as {@code stroom.pipeline.xsltfunctions.Random}: a double in [0, 1). */
+/// `random`: as `stroom.pipeline.xsltfunctions.Random`: a double in \[0, 1).
 public final class RandomFunction extends StroomFunction {
 
     public RandomFunction() {

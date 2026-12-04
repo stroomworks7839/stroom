@@ -38,16 +38,14 @@ import javax.xml.transform.stream.StreamSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The A/B correctness catalogue (design/13): each case is a directory of
- * {@code input.xml}, {@code transform.xsl} and {@code challenger.project.json}, and the
- * contract is byte-identical output — Saxon and the shapeshifter engine run live against
- * each other, no goldens to go stale. Cases are listed explicitly so a broken resource path
- * fails loudly rather than silently shrinking the suite.
- */
+/// The A/B correctness catalogue (design/13): each case is a directory of
+/// `input.xml`, `transform.xsl` and `challenger.project.json`, and the
+/// contract is byte-identical output — Saxon and the shapeshifter engine run live against
+/// each other, no goldens to go stale. Cases are listed explicitly so a broken resource path
+/// fails loudly rather than silently shrinking the suite.
 class CaseCatalogueTest {
 
-    /** The catalogue. Grows with every capability the comparison should protect. */
+    /// The catalogue. Grows with every capability the comparison should protect.
     private static final List<String> CASES = List.of(
             "nasty_xml",
             "computed_names",
@@ -66,12 +64,10 @@ class CaseCatalogueTest {
             "keys_grouping",
             "keys_lookup");
 
-    /**
-     * The walls: cases whose stylesheet runs but for which no challenger exists — executable
-     * documentation of a capability gap (design/14). A wall test fails the day someone adds a
-     * challenger config without promoting the case to {@link #CASES}, so a solved wall cannot
-     * stay quietly misfiled.
-     */
+    /// The walls: cases whose stylesheet runs but for which no challenger exists — executable
+    /// documentation of a capability gap (design/14). A wall test fails the day someone adds a
+    /// challenger config without promoting the case to [#CASES], so a solved wall cannot
+    /// stay quietly misfiled.
     private static final List<String> WALLS = List.of(
             "dual_output");
 

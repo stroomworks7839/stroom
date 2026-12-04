@@ -27,23 +27,21 @@ import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * What a value pattern sees when a UTF-8 feed carries bytes that are not UTF-8 (E45).
- *
- * <p>Nothing validates them. {@code TypedValue.of(bytes, encoding)} wraps a UTF-8-compatible
- * feed's bytes as they were read, because design 25 decided a value is not decoded until a
- * consumer asks for text — so "a value's internal form is UTF-8" is an assumption about the feed
- * rather than a checked invariant, and a real log with a truncated write or a stray byte breaks
- * it.
- *
- * <p>D38 ruled that <b>undecodable bytes match nothing</b>, and leniency comes only from
- * composition. A condition that decodes its subject before matching cannot honour that: the
- * replacement character it produces is a character, and a pattern can match it. This pins the
- * ruling on the one path that was quietly deciding otherwise.
- */
+/// What a value pattern sees when a UTF-8 feed carries bytes that are not UTF-8 (E45).
+///
+/// Nothing validates them. `TypedValue.of(bytes, encoding)` wraps a UTF-8-compatible
+/// feed's bytes as they were read, because design 25 decided a value is not decoded until a
+/// consumer asks for text — so "a value's internal form is UTF-8" is an assumption about the feed
+/// rather than a checked invariant, and a real log with a truncated write or a stray byte breaks
+/// it.
+///
+/// D38 ruled that **undecodable bytes match nothing**, and leniency comes only from
+/// composition. A condition that decodes its subject before matching cannot honour that: the
+/// replacement character it produces is a character, and a pattern can match it. This pins the
+/// ruling on the one path that was quietly deciding otherwise.
 class MalformedBytesTest {
 
-    /** A lone {@code 0xFF}: valid in no UTF-8 sequence, and U+FFFD once decoded. */
+    /// A lone `0xFF`: valid in no UTF-8 sequence, and U+FFFD once decoded.
     private static final byte BAD = (byte) 0xFF;
 
     @Test

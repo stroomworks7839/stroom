@@ -25,11 +25,9 @@ import stroom.util.shared.Clearable;
 
 import com.google.inject.AbstractModule;
 
-/**
- * The document type, its REST resource and the compiled-configuration pool. The pipeline element
- * itself is bound by {@link ShapeshifterPipelineElementModule}, because element modules are
- * installed separately from service modules in every Stroom assembly.
- */
+/// The document type, its REST resource and the compiled-configuration pool. The pipeline element
+/// itself is bound by [ShapeshifterPipelineElementModule], because element modules are
+/// installed separately from service modules in every Stroom assembly.
 public class ShapeshifterModule extends AbstractModule {
 
     @Override

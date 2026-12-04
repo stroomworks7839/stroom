@@ -21,35 +21,33 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.Arrays;
 
-/**
- * The execution context: where the engine keeps its own variables (design 30 phase 4).
- *
- * <p>{@link EngineVars} were in the {@link VarRegistry} because it was the mechanism to hand,
- * not because they are variables. They are three frames — the match, the iteration and the
- * group — and the registry was giving those frames their nesting by shadowing eight names at
- * every push. Here each frame holds its own fields, so a write is an assignment and a read is
- * a field.
- *
- * <p><b>What the counting found</b> (design 30 §5.3): on {@code ausearch} 72% and on
- * {@code element_storm} 100% of all name resolutions were engine variables, almost all of them
- * {@code matchCount()} and {@code matchIndex()} written per match by {@code Level} — and
- * {@code element_storm}'s configuration reads neither. That traffic is not resolving
- * references; it is a hash per match to store two numbers nobody asks for. The group's members
- * followed in design 35 phase 5, once a frame could hold a list.
- *
- * <p><b>The stacks are exact, not approximate.</b> An iteration frame inherits its enclosing
- * frame's position and last at the push, because the two index-only pushes — a grouping's
- * filing walk and an ordering's key evaluation — deliberately leave those reading the
- * enclosing walk's values, which is what shadowing only {@code index()} used to say. Nothing
- * is allocated per push after the first: the frame objects are reused down the stack.
- *
- * <p><b>Values are made on the read, not on the write.</b> A frame keeps a {@code long} and
- * remembers the {@link TypedValue} it was last asked for. A configuration that never reads
- * {@code matchCount()} never builds one.
- */
+/// The execution context: where the engine keeps its own variables (design 30 phase 4).
+///
+/// [EngineVars] were in the [VarRegistry] because it was the mechanism to hand,
+/// not because they are variables. They are three frames — the match, the iteration and the
+/// group — and the registry was giving those frames their nesting by shadowing eight names at
+/// every push. Here each frame holds its own fields, so a write is an assignment and a read is
+/// a field.
+///
+/// **What the counting found** (design 30 §5.3): on `ausearch` 72% and on
+/// `element_storm` 100% of all name resolutions were engine variables, almost all of them
+/// `matchCount()` and `matchIndex()` written per match by `Level` — and
+/// `element_storm`'s configuration reads neither. That traffic is not resolving
+/// references; it is a hash per match to store two numbers nobody asks for. The group's members
+/// followed in design 35 phase 5, once a frame could hold a list.
+///
+/// **The stacks are exact, not approximate.** An iteration frame inherits its enclosing
+/// frame's position and last at the push, because the two index-only pushes — a grouping's
+/// filing walk and an ordering's key evaluation — deliberately leave those reading the
+/// enclosing walk's values, which is what shadowing only `index()` used to say. Nothing
+/// is allocated per push after the first: the frame objects are reused down the stack.
+///
+/// **Values are made on the read, not on the write.** A frame keeps a `long` and
+/// remembers the [TypedValue] it was last asked for. A configuration that never reads
+/// `matchCount()` never builds one.
 public final class Frames {
 
-    /** Whether any level has counted a match yet; before that the match frame is absent. */
+    /// Whether any level has counted a match yet; before that the match frame is absent.
     private boolean matched;
     private long matchCount;
     private TypedValue matchCountValue;
@@ -61,13 +59,11 @@ public final class Frames {
     private Group[] groups = new Group[4];
     private int groupDepth;
 
-    /**
-     * Count a match, which is what {@code matchCount()} and {@code matchIndex()} both read.
-     *
-     * <p>One field for two names: the index is the count less one, so there is nothing to keep
-     * consistent. The match frame is <b>not</b> a stack, which is the behaviour it replaces —
-     * a nested level overwrites its parent's count and does not restore it on the way out.
-     */
+    /// Count a match, which is what `matchCount()` and `matchIndex()` both read.
+    ///
+    /// One field for two names: the index is the count less one, so there is nothing to keep
+    /// consistent. The match frame is **not** a stack, which is the behaviour it replaces —
+    /// a nested level overwrites its parent's count and does not restore it on the way out.
     public void match(final long count) {
         matched = true;
         matchCount = count;
@@ -75,7 +71,7 @@ public final class Frames {
         matchIndexValue = null;
     }
 
-    /** Open an iteration frame, inheriting the enclosing one's position and last. */
+    /// Open an iteration frame, inheriting the enclosing one's position and last.
     public void pushIteration() {
         if (iterationDepth == iterations.length) {
             iterations = Arrays.copyOf(iterations, iterations.length * 2);
@@ -89,12 +85,12 @@ public final class Frames {
         iterationDepth++;
     }
 
-    /** Close the innermost iteration frame. */
+    /// Close the innermost iteration frame.
     public void popIteration() {
         iterationDepth--;
     }
 
-    /** The entry this iteration is on, as a list index (design/16 §4.3). */
+    /// The entry this iteration is on, as a list index (design/16 §4.3).
     public void index(final long index) {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.index = index;
@@ -102,7 +98,7 @@ public final class Frames {
         frame.indexValue = null;
     }
 
-    /** The 1-based position this iteration is at, which follows any ordering. */
+    /// The 1-based position this iteration is at, which follows any ordering.
     public void position(final long position) {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.position = position;
@@ -110,7 +106,7 @@ public final class Frames {
         frame.positionValue = null;
     }
 
-    /** How many entries the iteration will run, known before the first body does. */
+    /// How many entries the iteration will run, known before the first body does.
     public void last(final long last) {
         final Iteration frame = iterations[iterationDepth - 1];
         frame.last = last;
@@ -118,7 +114,7 @@ public final class Frames {
         frame.lastValue = null;
     }
 
-    /** Open a group frame. Its key and size are absent until the group sets them. */
+    /// Open a group frame. Its key and size are absent until the group sets them.
     public void pushGroup() {
         if (groupDepth == groups.length) {
             groups = Arrays.copyOf(groups, groups.length * 2);
@@ -135,22 +131,22 @@ public final class Frames {
         groupDepth++;
     }
 
-    /** Close the innermost group frame. */
+    /// Close the innermost group frame.
     public void popGroup() {
         groupDepth--;
     }
 
-    /** The key this group was formed on, or null for the group of entries that had none. */
+    /// The key this group was formed on, or null for the group of entries that had none.
     public void groupKey(final TypedValue key) {
         groups[groupDepth - 1].key = key;
     }
 
-    /** The members of this group, as a list of 1-based positions into what was grouped. */
+    /// The members of this group, as a list of 1-based positions into what was grouped.
     public void groupMembers(final TypedValue.List members) {
         groups[groupDepth - 1].members = members;
     }
 
-    /** How many members this group has. */
+    /// How many members this group has.
     public void groupSize(final long size) {
         final Group frame = groups[groupDepth - 1];
         frame.size = size;
@@ -158,10 +154,8 @@ public final class Frames {
         frame.sizeValue = null;
     }
 
-    /**
-     * What an engine variable currently reads as, or null when its frame is not open — the
-     * absence that {@code position()} outside a {@code for-each} has always had.
-     */
+    /// What an engine variable currently reads as, or null when its frame is not open — the
+    /// absence that `position()` outside a `for-each` has always had.
     public TypedValue value(final EngineVars var) {
         final Iteration iteration = iterationDepth == 0 ? null : iterations[iterationDepth - 1];
         final Group group = groupDepth == 0 ? null : groups[groupDepth - 1];
@@ -193,7 +187,7 @@ public final class Frames {
         return matchIndexValue;
     }
 
-    /** One walk's frame: the entry it is on, and where that entry sits in the walk. */
+    /// One walk's frame: the entry it is on, and where that entry sits in the walk.
     private static final class Iteration {
 
         private long index;
@@ -208,11 +202,9 @@ public final class Frames {
         private boolean hasLast;
         private TypedValue lastValue;
 
-        /**
-         * Start this frame from the one enclosing it. The index never carries — every push
-         * that opens a frame binds its own — while position and last do, because the two
-         * index-only pushes read the enclosing walk's.
-         */
+        /// Start this frame from the one enclosing it. The index never carries — every push
+        /// that opens a frame binds its own — while position and last do, because the two
+        /// index-only pushes read the enclosing walk's.
         private void inherit(final Iteration parent) {
             hasIndex = false;
             indexValue = null;
@@ -253,7 +245,7 @@ public final class Frames {
         }
     }
 
-    /** One grouping's frame: the key, the members and the size. */
+    /// One grouping's frame: the key, the members and the size.
     private static final class Group {
 
         private TypedValue key;

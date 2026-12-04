@@ -36,21 +36,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * A pattern tree to one plan (design 38 §5): the configuration's {@link PatternNode} maps node
- * for node onto the regex library's own composition, the library lowers it and chooses a tier,
- * and the labels come back as group numbers — the library numbers them, in tree order with a
- * regex leaf's own groups interleaved, exactly as it numbers parentheses.
- *
- * <p>Two nodes have no library form and lower here. A {@code take_until} whose terminator is
- * more than one character is a regex leaf, a lazy run of anything up to a lookahead of the
- * terminator, so the library gains nothing for it. And the binary casts never reach the
- * library at all: a labelled node's {@link BinaryCast} is kept by group number and applied when
- * the match binds its groups (design 38 §3).
- */
+/// A pattern tree to one plan (design 38 §5): the configuration's [PatternNode] maps node
+/// for node onto the regex library's own composition, the library lowers it and chooses a tier,
+/// and the labels come back as group numbers — the library numbers them, in tree order with a
+/// regex leaf's own groups interleaved, exactly as it numbers parentheses.
+///
+/// Two nodes have no library form and lower here. A `take_until` whose terminator is
+/// more than one character is a regex leaf, a lazy run of anything up to a lookahead of the
+/// terminator, so the library gains nothing for it. And the binary casts never reach the
+/// library at all: a labelled node's [BinaryCast] is kept by group number and applied when
+/// the match binds its groups (design 38 §3).
 final class PatternCompiler {
 
-    /** What a tree compiled to: the pattern, its labels by group, and each labelled group's cast. */
+    /// What a tree compiled to: the pattern, its labels by group, and each labelled group's cast.
     record Compiled(BytePattern pattern, Map<String, Integer> labels, BinaryCast[] casts) {
 
     }
@@ -62,11 +60,9 @@ final class PatternCompiler {
     private PatternCompiler() {
     }
 
-    /**
-     * A project pattern may not take a standard-library name (design 44 §3, Q3): a {@code ref}
-     * would then mean two things, and the standard entries would stop being what their
-     * documentation says. Checked once per project, used or not.
-     */
+    /// A project pattern may not take a standard-library name (design 44 §3, Q3): a `ref`
+    /// would then mean two things, and the standard entries would stop being what their
+    /// documentation says. Checked once per project, used or not.
     static void refuseShadowing(final Map<String, PatternNode> patterns) {
         for (final String name : patterns.keySet()) {
             if (STANDARD.get(name) != null) {
@@ -76,10 +72,8 @@ final class PatternCompiler {
         }
     }
 
-    /**
-     * @param patterns the project's own library (design 44 §3): what a {@code ref} in the tree
-     *                 names before the standard library is tried
-     */
+    /// @param patterns the project's own library (design 44 §3): what a `ref` in the tree
+    ///                 names before the standard library is tried
     static Compiled compile(final PatternNode root,
                             final Encoding encoding,
                             final String templateName,
@@ -107,12 +101,10 @@ final class PatternCompiler {
         return new Compiled(pattern, labels, casts);
     }
 
-    /**
-     * The library this tree compiles against: the standard one alone when the tree names
-     * nothing of the project's, else the standard one with the project parts the tree reaches —
-     * only those, lowered here, so that their labels' casts are this compile's and a label in a
-     * part the tree never names cannot collide with one of its own.
-     */
+    /// The library this tree compiles against: the standard one alone when the tree names
+    /// nothing of the project's, else the standard one with the project parts the tree reaches —
+    /// only those, lowered here, so that their labels' casts are this compile's and a label in a
+    /// part the tree never names cannot collide with one of its own.
     private MatcherLibrary library(final PatternNode root, final Map<String, PatternNode> patterns) {
         if (patterns.isEmpty()) {
             return STANDARD;
@@ -129,7 +121,7 @@ final class PatternCompiler {
         return library;
     }
 
-    /** The project parts a tree names, directly or through one another; a cycle is left to the library to report. */
+    /// The project parts a tree names, directly or through one another; a cycle is left to the library to report.
     private static void reach(final PatternNode node,
                               final Map<String, PatternNode> patterns,
                               final Map<String, PatternNode> reached) {
@@ -184,15 +176,13 @@ final class PatternCompiler {
         };
     }
 
-    /**
-     * A sequence, with one fusion: an exclusive {@code take_until} of a multi-character
-     * terminator followed by the {@code tag} of that terminator is a lazy run and then the
-     * literal — the same leftmost-first meaning as the run-to-a-lookahead and the tag, but
-     * without the lookahead, which is what sends a pattern to the backtracking tier. The
-     * `progressive_text` row read that at 762 tree instructions on tier 4 where the fused form
-     * is an NFA (design 38 §8, the parts-path census); a config that names its terminator and
-     * then consumes it — the common shape — pays the lookahead for nothing.
-     */
+    /// A sequence, with one fusion: an exclusive `take_until` of a multi-character
+    /// terminator followed by the `tag` of that terminator is a lazy run and then the
+    /// literal — the same leftmost-first meaning as the run-to-a-lookahead and the tag, but
+    /// without the lookahead, which is what sends a pattern to the backtracking tier. The
+    /// `progressive_text` row read that at 762 tree instructions on tier 4 where the fused form
+    /// is an NFA (design 38 §8, the parts-path census); a config that names its terminator and
+    /// then consumes it — the common shape — pays the lookahead for nothing.
     private Matcher lowerSequence(final List<PatternNode> items) {
         final List<Matcher> lowered = new ArrayList<>(items.size());
         for (int i = 0; i < items.size(); i++) {
@@ -212,7 +202,7 @@ final class PatternCompiler {
         return new Matcher.Sequence(lowered);
     }
 
-    /** The node as an exclusive take-until of more than one character, through a label; null otherwise. */
+    /// The node as an exclusive take-until of more than one character, through a label; null otherwise.
     private static PatternNode.TakeUntil exclusiveMultiCharUntil(final PatternNode node) {
         final PatternNode body = node instanceof final PatternNode.Labelled labelled ? labelled.body() : node;
         if (body instanceof final PatternNode.TakeUntil until && !until.inclusive()
@@ -230,11 +220,9 @@ final class PatternCompiler {
         return body.label(labelled.label());
     }
 
-    /**
-     * A one-character terminator is the library's own {@code takeUntil}; a longer one is a lazy
-     * run up to a lookahead of it, which the regex engine has and the library's vocabulary
-     * does not name.
-     */
+    /// A one-character terminator is the library's own `takeUntil`; a longer one is a lazy
+    /// run up to a lookahead of it, which the regex engine has and the library's vocabulary
+    /// does not name.
     private static Matcher lowerUntil(final PatternNode.TakeUntil until) {
         final String terminator = until.terminator();
         if (terminator.codePointCount(0, terminator.length()) == 1) {

@@ -23,12 +23,10 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
-/**
- * A project to run over a sample, once, whole, recording everything (design 43 §5). The sample is
- * supplied, never stored (design 18 Q2): either the text itself — pasted — or the record it is
- * to be read from, which the server reads from the stream store under the caller's permissions
- * (design 44 §5). One or the other; the text wins if both are given.
- */
+/// A project to run over a sample, once, whole, recording everything (design 43 §5). The sample is
+/// supplied, never stored (design 18 Q2): either the text itself — pasted — or the record it is
+/// to be read from, which the server reads from the stream store under the caller's permissions
+/// (design 44 §5). One or the other; the text wins if both are given.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterPreviewRequest {
 
@@ -68,15 +66,13 @@ public class ShapeshifterPreviewRequest {
         return sample;
     }
 
-    /**
-     * The charset the sample text is to be encoded in, or null for UTF-8: a trace's input encoding
-     * where the text was taken from a trace, so it is the bytes it was shown from.
-     */
+    /// The charset the sample text is to be encoded in, or null for UTF-8: a trace's input encoding
+    /// where the text was taken from a trace, so it is the bytes it was shown from.
     public String getSampleEncoding() {
         return sampleEncoding;
     }
 
-    /** The record the sample is read from, or null when the sample is the text above. */
+    /// The record the sample is read from, or null when the sample is the text above.
     public SourceLocation getSourceLocation() {
         return sourceLocation;
     }

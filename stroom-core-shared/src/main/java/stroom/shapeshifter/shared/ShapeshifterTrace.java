@@ -23,30 +23,26 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 
-/**
- * What one run did (design 18 §5, 43 §5): the frames as a tree by explicit parent ids, every
- * capture with its type, every output span in the sink's currency, the attempts with where they
- * were tried, per-template timing always, the messages, the input and the output. The same shape
- * in the document mount and the stepping mount.
- *
- * <p>Every offset and length is in <b>characters</b> of the text it is an offset into - the
- * input, a frame's content, the output - converted on the server from the engine's bytes; an
- * output span in {@code EVENTS} counts event ordinals, as its unit says.
- */
+/// What one run did (design 18 §5, 43 §5): the frames as a tree by explicit parent ids, every
+/// capture with its type, every output span in the sink's currency, the attempts with where they
+/// were tried, per-template timing always, the messages, the input and the output. The same shape
+/// in the document mount and the stepping mount.
+///
+/// Every offset and length is in **characters** of the text it is an offset into - the
+/// input, a frame's content, the output - converted on the server from the engine's bytes; an
+/// output span in `EVENTS` counts event ordinals, as its unit says.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterTrace {
 
-    /** The content offset of a frame that is not a slice of its parent's; its bytes are in {@code content}. */
+    /// The content offset of a frame that is not a slice of its parent's; its bytes are in `content`.
     public static final int NOT_A_SLICE = -1;
 
     @JsonProperty
     private final boolean compiled;
-    /**
-     * Whether the sample could be read. False is not a failed project: the configuration may be
-     * perfectly sound and the stream simply gone, or not this caller's to see. Published as its
-     * own fact rather than folded into {@link #compiled}, so the editor can tell the author which
-     * of the two happened instead of reading it out of a message (design 44 §5j).
-     */
+    /// Whether the sample could be read. False is not a failed project: the configuration may be
+    /// perfectly sound and the stream simply gone, or not this caller's to see. Published as its
+    /// own fact rather than folded into [#compiled], so the editor can tell the author which
+    /// of the two happened instead of reading it out of a message (design 44 §5j).
     @JsonProperty
     private final boolean sampleRead;
     @JsonProperty
@@ -78,7 +74,7 @@ public class ShapeshifterTrace {
     @JsonProperty
     private final String inputEncoding;
 
-    /** A trace whose input is shown as UTF-8. */
+    /// A trace whose input is shown as UTF-8.
     public ShapeshifterTrace(final boolean compiled,
                              final boolean sampleRead,
                              final String input,
@@ -133,12 +129,12 @@ public class ShapeshifterTrace {
         this.inputEncoding = inputEncoding;
     }
 
-    /** Whether the project compiled; when it did not, only the messages are meaningful. */
+    /// Whether the project compiled; when it did not, only the messages are meaningful.
     public boolean isCompiled() {
         return compiled;
     }
 
-    /** Whether the sample could be read; false leaves every other field empty. */
+    /// Whether the sample could be read; false leaves every other field empty.
     public boolean isSampleRead() {
         return sampleRead;
     }
@@ -179,7 +175,7 @@ public class ShapeshifterTrace {
         return instructions;
     }
 
-    /** How many attempts there were; the list holds up to the recorder's cap. */
+    /// How many attempts there were; the list holds up to the recorder's cap.
     public long getAttemptsSeen() {
         return attemptsSeen;
     }
@@ -196,16 +192,14 @@ public class ShapeshifterTrace {
         return runNanos;
     }
 
-    /**
-     * The charset the input is shown in (design 46 §6.5): the project's declared encoding, UTF-8,
-     * or ISO-8859-1 for a binary input shown a byte to a character. Text taken from the input and
-     * sent back as a sample is encoded in it, to be the bytes it was shown from. Null is UTF-8.
-     */
+    /// The charset the input is shown in (design 46 §6.5): the project's declared encoding, UTF-8,
+    /// or ISO-8859-1 for a binary input shown a byte to a character. Text taken from the input and
+    /// sent back as a sample is encoded in it, to be the bytes it was shown from. Null is UTF-8.
     public String getInputEncoding() {
         return inputEncoding;
     }
 
-    /** A match: a frame, its parent by id (0 is the document), and where its content is. */
+    /// A match: a frame, its parent by id (0 is the document), and where its content is.
     @JsonInclude(Include.NON_NULL)
     public static class Frame {
 
@@ -221,17 +215,17 @@ public class ShapeshifterTrace {
         private final int matchIndex;
         @JsonProperty
         private final int depth;
-        /** Where the match begins in the input, in characters, or -1 when it has no place there. */
+        /// Where the match begins in the input, in characters, or -1 when it has no place there.
         @JsonProperty
         private final long inputOffset;
         @JsonProperty
         private final int inputLength;
-        /** Where the frame's content begins in its parent's content, or {@link #NOT_A_SLICE}. */
+        /// Where the frame's content begins in its parent's content, or [#NOT_A_SLICE].
         @JsonProperty
         private final int contentOffset;
         @JsonProperty
         private final int contentLength;
-        /** The content itself, only when it is not a slice of the parent's. */
+        /// The content itself, only when it is not a slice of the parent's.
         @JsonProperty
         private final String content;
 
@@ -305,11 +299,9 @@ public class ShapeshifterTrace {
         }
     }
 
-    /**
-     * A capture as bound in a frame, with where its bytes lie in the frame's content when they
-     * are a slice of it - the tint the content pane paints (design 18 §5.3) - or
-     * {@link #NOT_A_SLICE} for a value read from a variable or a key-value pair.
-     */
+    /// A capture as bound in a frame, with where its bytes lie in the frame's content when they
+    /// are a slice of it - the tint the content pane paints (design 18 §5.3) - or
+    /// [#NOT_A_SLICE] for a value read from a variable or a key-value pair.
     @JsonInclude(Include.NON_NULL)
     public static class Capture {
 
@@ -366,11 +358,9 @@ public class ShapeshifterTrace {
         }
     }
 
-    /**
-     * One group of a frame's match, bound to a capture or not: its number, its name where the
-     * match names it, and where it lies in the frame's content in characters, or
-     * {@link #NOT_A_SLICE} for a group that did not take part or that the content does not hold.
-     */
+    /// One group of a frame's match, bound to a capture or not: its number, its name where the
+    /// match names it, and where it lies in the frame's content in characters, or
+    /// [#NOT_A_SLICE] for a group that did not take part or that the content does not hold.
     @JsonInclude(Include.NON_NULL)
     public static class Group {
 
@@ -419,7 +409,7 @@ public class ShapeshifterTrace {
         }
     }
 
-    /** What a frame wrote: offset and length in the sink's currency, bytes or events. */
+    /// What a frame wrote: offset and length in the sink's currency, bytes or events.
     @JsonInclude(Include.NON_NULL)
     public static class OutputSpan {
 
@@ -460,7 +450,7 @@ public class ShapeshifterTrace {
         }
     }
 
-    /** A guard's verdict for a template as a frame's body began dispatching (design 18 §5.6). */
+    /// A guard's verdict for a template as a frame's body began dispatching (design 18 §5.6).
     @JsonInclude(Include.NON_NULL)
     public static class Guard {
 
@@ -493,10 +483,8 @@ public class ShapeshifterTrace {
         }
     }
 
-    /**
-     * What one top-level instruction of a frame's body wrote: the instruction by its index in
-     * the template's body, and its output in the sink's currency (design 18 §5.5).
-     */
+    /// What one top-level instruction of a frame's body wrote: the instruction by its index in
+    /// the template's body, and its output in the sink's currency (design 18 §5.5).
     @JsonInclude(Include.NON_NULL)
     public static class Instruction {
 
@@ -545,7 +533,7 @@ public class ShapeshifterTrace {
         }
     }
 
-    /** A template tried at a place in a frame's content, and whether it matched. */
+    /// A template tried at a place in a frame's content, and whether it matched.
     @JsonInclude(Include.NON_NULL)
     public static class Attempt {
 
@@ -602,7 +590,7 @@ public class ShapeshifterTrace {
         }
     }
 
-    /** A template's totals: every run profiles (design 18 §5.8). */
+    /// A template's totals: every run profiles (design 18 §5.8).
     @JsonInclude(Include.NON_NULL)
     public static class Timing {
 

@@ -23,11 +23,9 @@ import org.xml.sax.helpers.AttributesImpl;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * The document the meta functions build, as {@code StroomExtensionMetaFunctionCall} builds it:
- * an element in the {@code stroom-meta} namespace holding one {@code string} element per entry,
- * keyed by attribute, sorted by key; and the {@code source} element's numbered parts. As text.
- */
+/// The document the meta functions build, as `StroomExtensionMetaFunctionCall` builds it:
+/// an element in the `stroom-meta` namespace holding one `string` element per entry,
+/// keyed by attribute, sorted by key; and the `source` element's numbered parts. As text.
 final class MetaXml {
 
     static final String URI = "stroom-meta";

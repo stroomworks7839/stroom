@@ -40,47 +40,41 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Turns an authored configuration into one that can run.
- *
- * <p>Compilation is where a configuration's mistakes are found. A pattern that will not compile
- * is an error now, with the template's name attached, rather than a surprise on the ten
- * thousandth record — which is the whole reason this is a separate pass rather than something
- * the match loop does lazily.
- *
- * <p>This class is the pipeline; the passes are their own classes. In order: the source
- * encoding is settled; each template is refused for what a template alone can be wrong about,
- * its match compiled by {@link MatchCompiler} and its body by {@link BodyCompiler#compile}; the
- * names templates call and apply to are collected once by {@link TemplateUses}, resolved, and
- * read by D36's dispatch lint against the compiled matches; and the body checks —
- * {@link ReferenceCheck} and {@link StructureCheck}, zipped per template — run last, the
- * reference refusals judged once every template has been seen. The order is observable, in
- * which error a doubly faulty configuration reports and in which warning comes first, and it
- * is kept exactly.
- */
+/// Turns an authored configuration into one that can run.
+///
+/// Compilation is where a configuration's mistakes are found. A pattern that will not compile
+/// is an error now, with the template's name attached, rather than a surprise on the ten
+/// thousandth record — which is the whole reason this is a separate pass rather than something
+/// the match loop does lazily.
+///
+/// This class is the pipeline; the passes are their own classes. In order: the source
+/// encoding is settled; each template is refused for what a template alone can be wrong about,
+/// its match compiled by [MatchCompiler] and its body by [BodyCompiler#compile]; the
+/// names templates call and apply to are collected once by [TemplateUses], resolved, and
+/// read by D36's dispatch lint against the compiled matches; and the body checks —
+/// [ReferenceCheck] and [StructureCheck], zipped per template — run last, the
+/// reference refusals judged once every template has been seen. The order is observable, in
+/// which error a doubly faulty configuration reports and in which warning comes first, and it
+/// is kept exactly.
 public final class Compiler {
 
     private Compiler() {
     }
 
-    /**
-     * Compile a configuration.
-     *
-     * @throws ConfigException if anything in it cannot be compiled
-     */
+    /// Compile a configuration.
+    ///
+    /// @throws ConfigException if anything in it cannot be compiled
     public static CompiledProject compile(final Project project) {
         return compile(project, FunctionRegistry.EMPTY);
     }
 
-    /**
-     * Compile a configuration against the functions it may call (design 26 §3): an unknown name
-     * or a wrong arity is a {@link ConfigException}, by name.
-     *
-     * <p>The source's declared encoding is used, and {@code auto} resolves to UTF-8 — because
-     * there is no input here to look at, and design 32 §6 ruled UTF-8 the default. A caller that
-     * <em>has</em> the input should settle the encoding itself and use
-     * {@link #compile(Project, FunctionRegistry, Encoding)}.
-     */
+    /// Compile a configuration against the functions it may call (design 26 §3): an unknown name
+    /// or a wrong arity is a [ConfigException], by name.
+    ///
+    /// The source's declared encoding is used, and `auto` resolves to UTF-8 — because
+    /// there is no input here to look at, and design 32 §6 ruled UTF-8 the default. A caller that
+    /// *has* the input should settle the encoding itself and use
+    /// [#compile(Project, FunctionRegistry, Encoding)].
     public static CompiledProject compile(final Project project, final FunctionRegistry registry) {
         final Encoding declared = encoding(project.source().encoding());
         return compile(project, registry, declared == Encoding.AUTO ? Encoding.UTF_8 : declared);
@@ -96,21 +90,19 @@ public final class Compiler {
         return StructureCheck.writesText(project);
     }
 
-    /**
-     * Compile a configuration <b>for a reading</b> (design 32).
-     *
-     * <p>A compiled model is compiled for one encoding: its patterns are interned under keys that
-     * carry it, its delimiters are pre-encoded. So the encoding is settled before anything here
-     * runs, and this refuses {@link Encoding#AUTO} rather than accepting an instruction where a
-     * reading belongs.
-     *
-     * <p>That refusal is the invariant, not a formality: {@code AUTO} reaching a compiler is how
-     * a graph ends up unable to say what it was built for, which is the defect design 32 exists
-     * to remove. The orchestration resolves it — from the declaration, or by sniffing the input —
-     * and pools a model per reading it needs.
-     *
-     * @param source the reading the input is in; never {@code AUTO}
-     */
+    /// Compile a configuration **for a reading** (design 32).
+    ///
+    /// A compiled model is compiled for one encoding: its patterns are interned under keys that
+    /// carry it, its delimiters are pre-encoded. So the encoding is settled before anything here
+    /// runs, and this refuses [Encoding#AUTO] rather than accepting an instruction where a
+    /// reading belongs.
+    ///
+    /// That refusal is the invariant, not a formality: `AUTO` reaching a compiler is how
+    /// a graph ends up unable to say what it was built for, which is the defect design 32 exists
+    /// to remove. The orchestration resolves it — from the declaration, or by sniffing the input —
+    /// and pools a model per reading it needs.
+    ///
+    /// @param source the reading the input is in; never `AUTO`
     public static CompiledProject compile(final Project project,
                                           final FunctionRegistry registry,
                                           final Encoding source) {
@@ -220,7 +212,7 @@ public final class Compiler {
                 RootPlanner.plan(project, compiled));
     }
 
-    /** What a template's captures alone can be wrong about. */
+    /// What a template's captures alone can be wrong about.
     private static void refuseCaptures(final Template template) {
         // An eater's matches do not count, so its captures would have no index to bind
         // at — and a binding would trip the first-match restart of a list (D36, §8b).
@@ -231,12 +223,10 @@ public final class Compiler {
         }
     }
 
-    /**
-     * E3: a template's declared encoding overrides the source's — for the byte form of its
-     * delimiters at compile time, and for reading its captures at run time.
-     *
-     * @return the override, or null when the template reads the source's encoding
-     */
+    /// E3: a template's declared encoding overrides the source's — for the byte form of its
+    /// delimiters at compile time, and for reading its captures at run time.
+    ///
+    /// @return the override, or null when the template reads the source's encoding
     private static Encoding declaredEncoding(final Template template, final Encoding transcodeFrom) {
         if (template.encoding() == null) {
             return null;
@@ -274,15 +264,13 @@ public final class Compiler {
         return declared;
     }
 
-    /**
-     * Every check that reads a template body, in one walk each (E27): the reference check's
-     * walk collects and lints as it goes, the structure check's judges as it goes, zipped per
-     * template so that which error a doubly faulty template reports is decided by their order
-     * within the template, as it always was; the reference refusals are judged last, once every
-     * template has been seen.
-     *
-     * @return whether any template writes structure (design 20 §7)
-     */
+    /// Every check that reads a template body, in one walk each (E27): the reference check's
+    /// walk collects and lints as it goes, the structure check's judges as it goes, zipped per
+    /// template so that which error a doubly faulty template reports is decided by their order
+    /// within the template, as it always was; the reference refusals are judged last, once every
+    /// template has been seen.
+    ///
+    /// @return whether any template writes structure (design 20 §7)
     private static boolean bodyChecks(final Project project, final List<Message> warnings) {
         final ReferenceCheck references = new ReferenceCheck(project, warnings);
         boolean structured = false;
@@ -294,12 +282,10 @@ public final class Compiler {
         return structured;
     }
 
-    /**
-     * The encoding a configuration's label names.
-     *
-     * <p>An unknown name is a configuration error, and so is a known name this build has no
-     * charset for — better to say so now than to read a stream as something it is not.
-     */
+    /// The encoding a configuration's label names.
+    ///
+    /// An unknown name is a configuration error, and so is a known name this build has no
+    /// charset for — better to say so now than to read a stream as something it is not.
     private static Encoding encoding(final String label) {
         if (label == null || label.isBlank()) {
             return Encoding.AUTO;
@@ -314,15 +300,13 @@ public final class Compiler {
         return encoding;
     }
 
-    /**
-     * The match indices whose bodies run, as a sorted {@code int[]}, or null for all of them.
-     *
-     * <p>The authored form is a {@code Set<Integer>} and stays one — the model stays the model
-     * (D35) — but {@code Level} tests it on <b>every match</b>, up to 569,199 times per operation
-     * on the strict Windows-event row, and a hash lookup that boxes an {@code Integer} to ask
-     * "is this the second match?" is the wrong shape for that. Sorted so the array is
-     * deterministic; a set's iteration order is not.
-     */
+    /// The match indices whose bodies run, as a sorted `int[]`, or null for all of them.
+    ///
+    /// The authored form is a `Set<Integer>` and stays one — the model stays the model
+    /// (D35) — but `Level` tests it on **every match**, up to 569,199 times per operation
+    /// on the strict Windows-event row, and a hash lookup that boxes an `Integer` to ask
+    /// "is this the second match?" is the wrong shape for that. Sorted so the array is
+    /// deterministic; a set's iteration order is not.
     private static int[] onlyMatch(final Template template) {
         final Set<Integer> only = template.matchLimits().onlyMatch();
         if (only == null) {
@@ -331,12 +315,10 @@ public final class Compiler {
         return only.stream().mapToInt(Integer::intValue).sorted().toArray();
     }
 
-    /**
-     * Compile a template, deciding here everything the match loop would otherwise ask the
-     * authored {@link Template} for on every candidate, every match and every level entry
-     * (design 29 §3.1, D51). The model stays the model, carried for names, identifiers and
-     * messages; the loop reads the fields beside it.
-     */
+    /// Compile a template, deciding here everything the match loop would otherwise ask the
+    /// authored [Template] for on every candidate, every match and every level entry
+    /// (design 29 §3.1, D51). The model stays the model, carried for names, identifiers and
+    /// messages; the loop reads the fields beside it.
     private static CompiledTemplate template(final Template template,
                                              final CompiledMatch match,
                                              final CompiledOp[] body,

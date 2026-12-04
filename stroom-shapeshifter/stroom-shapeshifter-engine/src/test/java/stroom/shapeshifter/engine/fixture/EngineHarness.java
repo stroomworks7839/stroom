@@ -31,17 +31,15 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.List;
 
-/**
- * The single place the fixture suites touch the engine.
- *
- * <p>Every golden runner goes through these four methods, so the production API can take
- * whatever shape each phase of the port decides without the corpus tests moving. The ones the
- * port has not reached yet throw {@link PortPendingException}, so that "not written" and
- * "written and wrong" stay different words.
- *
- * <p>Filling these in is what each phase of the work does; the ledger in
- * {@code src/test/resources/fixtures/status.txt} records where it stands.
- */
+/// The single place the fixture suites touch the engine.
+///
+/// Every golden runner goes through these four methods, so the production API can take
+/// whatever shape each phase of the port decides without the corpus tests moving. The ones the
+/// port has not reached yet throw [PortPendingException], so that "not written" and
+/// "written and wrong" stay different words.
+///
+/// Filling these in is what each phase of the work does; the ledger in
+/// `src/test/resources/fixtures/status.txt` records where it stands.
 public final class EngineHarness {
 
     /// The native formats a fixture may read (design 42 P5): the formats module's, as a pipeline
@@ -52,7 +50,7 @@ public final class EngineHarness {
     private EngineHarness() {
     }
 
-    /** A message the engine emitted during a run — severity and text, in emission order. */
+    /// A message the engine emitted during a run — severity and text, in emission order.
     public record Message(String severity, String text) {
 
         @Override
@@ -61,14 +59,12 @@ public final class EngineHarness {
         }
     }
 
-    /** What a run produced: the output bytes, and the messages raised on the way. */
+    /// What a run produced: the output bytes, and the messages raised on the way.
     public record Outcome(byte[] output, List<Message> messages) {
     }
 
-    /**
-     * Run a {@code project.json} configuration over streamed input, as the engine would in a
-     * pipeline: fixed-size chunks, matches never spanning a chunk boundary (D33).
-     */
+    /// Run a `project.json` configuration over streamed input, as the engine would in a
+    /// pipeline: fixed-size chunks, matches never spanning a chunk boundary (D33).
     public static Outcome runProject(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(
@@ -78,11 +74,9 @@ public final class EngineHarness {
         return outcome(output, messages);
     }
 
-    /**
-     * Run a {@code project.json} configuration over the whole input as a single buffer. The
-     * binary fixtures need this: absolute seeks and positions are only meaningful when the
-     * whole input is addressable.
-     */
+    /// Run a `project.json` configuration over the whole input as a single buffer. The
+    /// binary fixtures need this: absolute seeks and positions are only meaningful when the
+    /// whole input is addressable.
     public static Outcome runProjectWholeBuffer(final String projectJson, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.runWhole(
@@ -103,7 +97,7 @@ public final class EngineHarness {
         return outcome(output, messages);
     }
 
-    /** Import a DS3 XML configuration and run it over streamed input. */
+    /// Import a DS3 XML configuration and run it over streamed input.
     public static Outcome runDs3(final String ds3Xml, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(
@@ -113,10 +107,8 @@ public final class EngineHarness {
         return outcome(output, messages);
     }
 
-    /**
-     * Import a DS3 XML configuration and discard it. Used by the one fixture whose expectation
-     * is that the config is rejected, so there is nothing to run.
-     */
+    /// Import a DS3 XML configuration and discard it. Used by the one fixture whose expectation
+    /// is that the config is rejected, so there is nothing to run.
     public static void importDs3(final String ds3Xml) {
         Ds3Migration.importXml(ds3Xml);
     }
@@ -135,7 +127,7 @@ public final class EngineHarness {
                         .toList());
     }
 
-    /** The goldens spell severities the way the Rust engine's message dump does. */
+    /// The goldens spell severities the way the Rust engine's message dump does.
     private static String name(final stroom.shapeshifter.config.Severity severity) {
         final String name = severity.name();
         return name.charAt(0) + name.substring(1).toLowerCase(java.util.Locale.ROOT);

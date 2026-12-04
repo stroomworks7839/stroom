@@ -25,11 +25,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * The date pair (design/17 §9), tested directly — the phase plan's list: the nanosecond
- * round trip, offset inertness, the format-date zone precedence, the nearest-year rule at
- * both year boundaries, and the yearless refusal.
- */
+/// The date pair (design/17 §9), tested directly — the phase plan's list: the nanosecond
+/// round trip, offset inertness, the format-date zone precedence, the nearest-year rule at
+/// both year boundaries, and the yearless refusal.
 class DatesTest {
 
     private static TypedValue.Instant parse(final String pattern,

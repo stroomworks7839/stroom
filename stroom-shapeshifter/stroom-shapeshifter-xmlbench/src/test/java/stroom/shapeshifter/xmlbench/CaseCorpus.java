@@ -25,19 +25,17 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Amplifies a catalogue case's input to benchmark scale. Each case's input is a prologue
- * (declaration and root open), a run of repeating units (records, events, batches — the
- * shape the case's own templates dispatch over), and an epilogue (root close). Amplification
- * repeats the original units cyclically, unchanged: content variety stays whatever the case
- * authored, which is disclosed in design/13 — repetition measures throughput, not branch
- * surprise. {@code CaseAmplifierTest} holds the guarantee that matters: an amplified input
- * still passes Saxon/challenger byte-parity, so the benchmark and the correctness catalogue
- * cannot drift apart.
- */
+/// Amplifies a catalogue case's input to benchmark scale. Each case's input is a prologue
+/// (declaration and root open), a run of repeating units (records, events, batches — the
+/// shape the case's own templates dispatch over), and an epilogue (root close). Amplification
+/// repeats the original units cyclically, unchanged: content variety stays whatever the case
+/// authored, which is disclosed in design/13 — repetition measures throughput, not branch
+/// surprise. `CaseAmplifierTest` holds the guarantee that matters: an amplified input
+/// still passes Saxon/challenger byte-parity, so the benchmark and the correctness catalogue
+/// cannot drift apart.
 final class CaseCorpus {
 
-    /** The cases with challengers, each with the pattern matching one repeating unit. */
+    /// The cases with challengers, each with the pattern matching one repeating unit.
     static final Map<String, Pattern> UNITS = Map.ofEntries(
             Map.entry("nasty_xml", Pattern.compile("(?s)  <batch [^\n]*\n.*?\n  </batch>\n")),
             Map.entry("computed_names", Pattern.compile("  <(?:item|raw)\\b[^\n]*\n")),
@@ -59,19 +57,17 @@ final class CaseCorpus {
     private CaseCorpus() {
     }
 
-    /** The benchmarkable case names, alphabetical for stable JMH param order. */
+    /// The benchmarkable case names, alphabetical for stable JMH param order.
     static List<String> names() {
         return UNITS.keySet().stream().sorted().toList();
     }
 
-    /**
-     * The case's input amplified to about {@code totalUnits} units — rounded down to whole
-     * cycles of the original unit run, because a partial cycle can end the document in a
-     * shape the case never authored. Found the hard way: cutting {@code adjacent_groups}
-     * after a header leaves a trailing empty group, which Saxon serializes self-closed while
-     * the challenger has already emitted the open tag — a real idiom limit, recorded in
-     * design/14, but not this corpus's question. The benchmark measures the proven job.
-     */
+    /// The case's input amplified to about `totalUnits` units — rounded down to whole
+    /// cycles of the original unit run, because a partial cycle can end the document in a
+    /// shape the case never authored. Found the hard way: cutting `adjacent_groups`
+    /// after a header leaves a trailing empty group, which Saxon serializes self-closed while
+    /// the challenger has already emitted the open tag — a real idiom limit, recorded in
+    /// design/14, but not this corpus's question. The benchmark measures the proven job.
     static byte[] amplify(final String name, final int totalUnits) {
         final String input = new String(read(name, "input.xml"), StandardCharsets.UTF_8);
         final Matcher matcher = UNITS.get(name).matcher(input);

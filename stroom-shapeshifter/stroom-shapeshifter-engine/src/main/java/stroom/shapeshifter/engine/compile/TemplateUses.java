@@ -35,14 +35,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * What one template's body refers to — the templates it calls and the applies it makes —
- * collected in one walk per body, and the two checks that read the collection: every name
- * must exist, and D36's dispatch lint must know which modes are strict.
- */
+/// What one template's body refers to — the templates it calls and the applies it makes —
+/// collected in one walk per body, and the two checks that read the collection: every name
+/// must exist, and D36's dispatch lint must know which modes are strict.
 record TemplateUses(Template template, List<String> calls, List<OutputNode.ApplyDirective> applies) {
 
-    /** One walk per body for both kinds of reference; name resolution and the dispatch lint read it. */
+    /// One walk per body for both kinds of reference; name resolution and the dispatch lint read it.
     static List<TemplateUses> of(final Project project) {
         final List<TemplateUses> uses = new ArrayList<>(project.templates().size());
         for (final Template template : project.templates()) {
@@ -76,15 +74,13 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    /**
-     * Resolve every name that points at a template — a {@code call-template}'s target — against
-     * the templates that exist.
-     *
-     * <p>Compilation is where a configuration's mistakes are found. Left to run time, a name
-     * with a typo in it finds nothing, and finding nothing is spelt the same as a template that
-     * legitimately wrote nothing: the run completes, the output is short, and the configuration
-     * looks correct.
-     */
+    /// Resolve every name that points at a template — a `call-template`'s target — against
+    /// the templates that exist.
+    ///
+    /// Compilation is where a configuration's mistakes are found. Left to run time, a name
+    /// with a typo in it finds nothing, and finding nothing is spelt the same as a template that
+    /// legitimately wrote nothing: the run completes, the output is short, and the configuration
+    /// looks correct.
     static void resolveNames(final Project project, final List<TemplateUses> uses) {
         final Set<String> names = new HashSet<>();
         for (final Template template : project.templates()) {
@@ -124,11 +120,9 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    /**
-     * D36's dispatch lint: a line-anchored pattern in a strict or lexer level draws a warning —
-     * the anchored question means it matches at the cursor only, and a line anchor does not
-     * make it search line starts. It reads the compiled matches, so it runs after them.
-     */
+    /// D36's dispatch lint: a line-anchored pattern in a strict or lexer level draws a warning —
+    /// the anchored question means it matches at the cursor only, and a line anchor does not
+    /// make it search line starts. It reads the compiled matches, so it runs after them.
     static void lintDispatch(final Project project,
                              final List<CompiledTemplate> templates,
                              final List<TemplateUses> uses,

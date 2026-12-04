@@ -33,19 +33,17 @@ import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 import java.util.Random;
 
-/**
- * The {@code avro_users} container amplified by the Avro Java library, and its expected output
- * read back by the same library — an independent writer and reader for the engine's
- * library-free parse (design 38 §4), as Saxon is for the XSLT catalogue.
- *
- * <p>Deterministic: the same seed writes the same bytes, so the benchmark row and the parity
- * test see one file. Records are written in blocks of a fixed count, which is what makes the
- * container exercise the block template more than the fixture's one block of three does; a
- * block's size in bytes varies with its names, so the length-prefixed take varies too.
- */
+/// The `avro_users` container amplified by the Avro Java library, and its expected output
+/// read back by the same library — an independent writer and reader for the engine's
+/// library-free parse (design 38 §4), as Saxon is for the XSLT catalogue.
+///
+/// Deterministic: the same seed writes the same bytes, so the benchmark row and the parity
+/// test see one file. Records are written in blocks of a fixed count, which is what makes the
+/// container exercise the block template more than the fixture's one block of three does; a
+/// block's size in bytes varies with its names, so the length-prefixed take varies too.
 public final class AvroContainers {
 
-    /** The fixture's schema, as the container embeds it. */
+    /// The fixture's schema, as the container embeds it.
     private static final Schema USER = new Schema.Parser().parse("""
             {"type":"record","name":"User","fields":[
               {"name":"name","type":"string"},
@@ -60,18 +58,14 @@ public final class AvroContainers {
     private AvroContainers() {
     }
 
-    /**
-     * @param bytes    the container
-     * @param expected what the fixture's configuration writes for it, one {@code user} element
-     *                 per record as the library read them back
-     */
+    /// @param bytes    the container
+    /// @param expected what the fixture's configuration writes for it, one `user` element
+    ///                 per record as the library read them back
     public record Amplified(byte[] bytes, String expected) {
 
     }
 
-    /**
-     * A container of {@code users} records in blocks of {@code perBlock}, from a fixed seed.
-     */
+    /// A container of `users` records in blocks of `perBlock`, from a fixed seed.
     public static Amplified amplify(final int users, final int perBlock, final long seed) {
         final byte[] bytes = write(users, perBlock, seed);
         return new Amplified(bytes, readBack(bytes));
@@ -99,12 +93,10 @@ public final class AvroContainers {
         return out.toByteArray();
     }
 
-    /**
-     * A container just past {@code targetBytes}, as the benchmark's repeated inputs are just
-     * past theirs: one op is the same volume on every row. Sized in two passes because a
-     * record's bytes grow with its ordinal — the names carry it — so a small sample under-reads
-     * the rate; the second pass corrects with the rate at full size and lands within a block.
-     */
+    /// A container just past `targetBytes`, as the benchmark's repeated inputs are just
+    /// past theirs: one op is the same volume on every row. Sized in two passes because a
+    /// record's bytes grow with its ordinal — the names carry it — so a small sample under-reads
+    /// the rate; the second pass corrects with the rate at full size and lands within a block.
     public static Amplified sized(final int targetBytes, final int perBlock, final long seed) {
         final int sample = 1000;
         final int users = targetBytes / (write(sample, perBlock, seed).length / sample);
@@ -112,7 +104,7 @@ public final class AvroContainers {
         return amplify(corrected, perBlock, seed);
     }
 
-    /** What the fixture's body writes, from the records as the library reads them. */
+    /// What the fixture's body writes, from the records as the library reads them.
     private static String readBack(final byte[] bytes) {
         // The fixture's format-number picture, in the root locale as the engine applies it.
         final DecimalFormat score = new DecimalFormat("0.0##", DecimalFormatSymbols.getInstance(Locale.ROOT));

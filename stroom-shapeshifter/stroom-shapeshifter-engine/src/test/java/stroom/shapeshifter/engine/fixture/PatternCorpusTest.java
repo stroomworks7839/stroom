@@ -40,24 +40,22 @@ import javax.xml.parsers.DocumentBuilderFactory;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Every regex in the fixture corpus must compile in the matching layer.
- *
- * <p>This is the port's foundation stated as a test. The corpus was written for Rust's
- * {@code regex} and {@code fancy-regex}, and D19 chose that dialect for the matching layer for
- * exactly this reason — but "chose it" and "it works" are different claims, and this is the one
- * that gets checked on every build. Run once by hand before the port was planned, it found 207
- * of 208 patterns compiling, the exception being a literal that is not a regex at all (D33).
- * Keeping it as a test means a dialect regression cannot reach the engine unnoticed.
- *
- * <p>It also prints the tier distribution, which is a second signal: if the corpus started
- * landing overwhelmingly on one engine, that is worth knowing before the benchmarks say so.
- */
+/// Every regex in the fixture corpus must compile in the matching layer.
+///
+/// This is the port's foundation stated as a test. The corpus was written for Rust's
+/// `regex` and `fancy-regex`, and D19 chose that dialect for the matching layer for
+/// exactly this reason — but "chose it" and "it works" are different claims, and this is the one
+/// that gets checked on every build. Run once by hand before the port was planned, it found 207
+/// of 208 patterns compiling, the exception being a literal that is not a regex at all (D33).
+/// Keeping it as a test means a dialect regression cannot reach the engine unnoticed.
+///
+/// It also prints the tier distribution, which is a second signal: if the corpus started
+/// landing overwhelmingly on one engine, that is worth knowing before the benchmarks say so.
 class PatternCorpusTest {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    /** A regex found in a config, with where it came from and how it was flagged. */
+    /// A regex found in a config, with where it came from and how it was flagged.
     private record FoundPattern(String source, String pattern, Set<Flag> flags) {
 
     }
@@ -106,13 +104,11 @@ class PatternCorpusTest {
         return found;
     }
 
-    /**
-     * Walk a {@code project.json} tree for the three places a regex can appear.
-     *
-     * <p>Deliberately not "every field called {@code pattern}": {@code replace} carries a
-     * pattern that is a plain literal unless {@code is_regex} says otherwise, and treating it as
-     * a regex is what produced the single failure in the original hand-run probe.
-     */
+    /// Walk a `project.json` tree for the three places a regex can appear.
+    ///
+    /// Deliberately not "every field called `pattern`": `replace` carries a
+    /// pattern that is a plain literal unless `is_regex` says otherwise, and treating it as
+    /// a regex is what produced the single failure in the original hand-run probe.
     private static void harvestJson(final String path, final List<FoundPattern> found) {
         walk(MAPPER.readTree(FixtureLedger.bytes(path)), path, found);
     }
@@ -151,7 +147,7 @@ class PatternCorpusTest {
         found.add(new FoundPattern(source, holder.get("pattern").asString(), flags));
     }
 
-    /** Pull the {@code pattern} attribute off every {@code regex} element in a DS3 config. */
+    /// Pull the `pattern` attribute off every `regex` element in a DS3 config.
     private static void harvestXml(final String path, final List<FoundPattern> found) {
         final Document document;
         try {

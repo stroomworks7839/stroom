@@ -25,15 +25,13 @@ import org.xml.sax.Locator;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * SAX events onto {@link XmlByteSink}, the way design 21 phase 3's migration drives it: prefix
- * mappings arrive before the element they belong to and are held until it opens; DS3's
- * {@code xmlns} attributes are the same declarations again and are dropped.
- *
- * <p>One copy, because two would be two answers to the same question. The golden test uses it to
- * prove DS3's events serialise to Stroom's own bytes; the head-to-head benchmark uses it so both
- * engines end in the same serialiser, and what it measures is the parse rather than the writing.
- */
+/// SAX events onto [XmlByteSink], the way design 21 phase 3's migration drives it: prefix
+/// mappings arrive before the element they belong to and are held until it opens; DS3's
+/// `xmlns` attributes are the same declarations again and are dropped.
+///
+/// One copy, because two would be two answers to the same question. The golden test uses it to
+/// prove DS3's events serialise to Stroom's own bytes; the head-to-head benchmark uses it so both
+/// engines end in the same serialiser, and what it measures is the parse rather than the writing.
 public final class SaxToSink implements ContentHandler {
 
     public static final String DECLARATION = "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n";

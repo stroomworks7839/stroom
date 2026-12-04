@@ -23,10 +23,8 @@ import stroom.shapeshifter.config.RefExpression;
 
 
 
-/**
- * The condition family of the wire format: conditions, the six comparisons, operands — read
- * and written together.
- */
+/// The condition family of the wire format: conditions, the six comparisons, operands — read
+/// and written together.
 final class ConditionJson {
 
     private ConditionJson() {

@@ -22,13 +22,11 @@ import java.util.EnumSet;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * Pins for the published trailing anchor — the mirror of {@link LeadingAnchorTest}. The
- * INPUT conclusion is what lets a dispatching caller refuse an edge-touching match on a
- * partial buffer outright, and what licenses the end-anchor programme's search shortcuts,
- * so the pins include every conservatism: a wrong NONE loses a fast path; a wrong INPUT
- * would lose a match.
- */
+/// Pins for the published trailing anchor — the mirror of [LeadingAnchorTest]. The
+/// INPUT conclusion is what lets a dispatching caller refuse an edge-touching match on a
+/// partial buffer outright, and what licenses the end-anchor programme's search shortcuts,
+/// so the pins include every conservatism: a wrong NONE loses a fast path; a wrong INPUT
+/// would lose a match.
 class TrailingAnchorTest {
 
     private static TrailingAnchor of(final String pattern) {

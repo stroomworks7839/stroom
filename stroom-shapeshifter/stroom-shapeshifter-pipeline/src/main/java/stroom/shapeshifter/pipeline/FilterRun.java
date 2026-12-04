@@ -33,23 +33,21 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
 
-/**
- * One document through the filter (design 22 §2): the image written into a bounded pipe on the
- * caller's thread, the engine reading it on a worker, and what the engine produces delivered
- * downstream on the caller's thread.
- *
- * <p>One path, whatever the configuration's currency (design 24 phase 2): the worker runs the
- * engine into a sink that delivers as it goes — element events for structure, characters for
- * text — and enqueues each event, located live; the caller's thread drains the queue between
- * the input events it pushes, and while it waits on a full input pipe, so neither thread can
- * hold the other. That is what makes both ends stream, and nothing is held for the end.
- *
- * <p>Separated from the element so that the mechanics — back-pressure both ways, the join,
- * failure in either direction — can be tested without a pipeline.
- */
+/// One document through the filter (design 22 §2): the image written into a bounded pipe on the
+/// caller's thread, the engine reading it on a worker, and what the engine produces delivered
+/// downstream on the caller's thread.
+///
+/// One path, whatever the configuration's currency (design 24 phase 2): the worker runs the
+/// engine into a sink that delivers as it goes — element events for structure, characters for
+/// text — and enqueues each event, located live; the caller's thread drains the queue between
+/// the input events it pushes, and while it waits on a full input pipe, so neither thread can
+/// hold the other. That is what makes both ends stream, and nothing is held for the end.
+///
+/// Separated from the element so that the mechanics — back-pressure both ways, the join,
+/// failure in either direction — can be tested without a pipeline.
 final class FilterRun {
 
-    /** How far the engine may run ahead of delivery, in events. */
+    /// How far the engine may run ahead of delivery, in events.
     static final int EVENT_QUEUE_CAPACITY = 1024;
     private static final long WAIT_MILLIS = 20;
 
@@ -85,12 +83,12 @@ final class FilterRun {
         this.worker.start();
     }
 
-    /** Where the document's events go. */
+    /// Where the document's events go.
     ContentHandler input() {
         return image;
     }
 
-    /** How many events have been delivered downstream so far. */
+    /// How many events have been delivered downstream so far.
     int delivered() {
         return delivered;
     }
@@ -115,10 +113,8 @@ final class FilterRun {
         }
     }
 
-    /**
-     * The document has ended: close the image, deliver what the engine produces until it is done,
-     * then report its messages — all on this thread, which is the pipeline's.
-     */
+    /// The document has ended: close the image, deliver what the engine produces until it is done,
+    /// then report its messages — all on this thread, which is the pipeline's.
     void finish() throws IOException, SAXException {
         pipe.closeWriter();
         try {
@@ -149,16 +145,14 @@ final class FilterRun {
         reader.reportAll(messages);
     }
 
-    /**
-     * Abandon the document: fail the pipe so the worker's read ends, and mark the run so a
-     * worker waiting on the output queue — which nobody will drain again — stops waiting too.
-     */
+    /// Abandon the document: fail the pipe so the worker's read ends, and mark the run so a
+    /// worker waiting on the output queue — which nobody will drain again — stops waiting too.
     void abandon(final Throwable cause) {
         abandoned = true;
         pipe.fail(cause);
     }
 
-    /** Whether the worker has finished, waiting up to the time given. */
+    /// Whether the worker has finished, waiting up to the time given.
     boolean workerDone(final long millis) throws InterruptedException {
         worker.join(millis);
         return !worker.isAlive();
@@ -168,7 +162,7 @@ final class FilterRun {
     // Delivery, on the caller's thread
     // -----------------------------------------------------------------------------------
 
-    /** Deliver every event the worker has queued so far. */
+    /// Deliver every event the worker has queued so far.
     private void drain() throws SAXException {
         Event event;
         while ((event = events.poll()) != null) {
@@ -182,7 +176,7 @@ final class FilterRun {
         }
     }
 
-    /** The image's output stream: writes into the pipe, delivering output while the pipe is full. */
+    /// The image's output stream: writes into the pipe, delivering output while the pipe is full.
     private final class Draining extends OutputStream {
 
         private final BoundedPipe pipe;
@@ -221,7 +215,7 @@ final class FilterRun {
     // The worker's side: events, located live, queued
     // -----------------------------------------------------------------------------------
 
-    /** An event as the worker produced it, with the input position behind it. */
+    /// An event as the worker produced it, with the input position behind it.
     private record Event(Kind kind, String uri, String localName, String qName, Attributes atts,
                          char[] chars, String prefix, InputLocations.Position position) {
 

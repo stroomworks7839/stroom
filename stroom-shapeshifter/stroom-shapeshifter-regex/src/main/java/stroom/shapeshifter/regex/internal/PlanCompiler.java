@@ -25,21 +25,19 @@ import java.util.Arrays;
 import java.util.BitSet;
 import java.util.List;
 
-/**
- * Lowers a one-pass {@link Hir} into a {@link Plan}.
- * <p>
- * Because the pattern is known to be one-pass before this runs, every decision point can be
- * settled by looking at a single upcoming byte: alternation becomes a dispatch table, and a
- * repetition becomes a scan loop that stops exactly where the following construct begins. No
- * position ever needs revisiting, which is what removes the automaton.
- * <p>
- * Class tests are specialised by cardinality, which measurement showed matters more than
- * dispatch overhead: a single byte becomes an equality test, the complement of a single byte
- * becomes a scan-until, and only the general case uses a lookup table.
- */
+/// Lowers a one-pass [Hir] into a [Plan].
+///
+/// Because the pattern is known to be one-pass before this runs, every decision point can be
+/// settled by looking at a single upcoming byte: alternation becomes a dispatch table, and a
+/// repetition becomes a scan loop that stops exactly where the following construct begins. No
+/// position ever needs revisiting, which is what removes the automaton.
+///
+/// Class tests are specialised by cardinality, which measurement showed matters more than
+/// dispatch overhead: a single byte becomes an equality test, the complement of a single byte
+/// becomes a scan-until, and only the general case uses a lookup table.
 public final class PlanCompiler {
 
-    /** Bound on unrolling a bounded repetition of a compound body, to cap plan size. */
+    /// Bound on unrolling a bounded repetition of a compound body, to cap plan size.
     private static final int MAX_UNROLL = 64;
 
     private final String pattern;
@@ -59,10 +57,8 @@ public final class PlanCompiler {
         this.multiline = multiline;
     }
 
-    /**
-     * <p>The {@code encoding} parameter, placed as phase 1's seam, is read since phase 3: it
-     * selects the {@link ByteForm} the lowering compiles against (design/19).
-     */
+    /// The `encoding` parameter, placed as phase 1's seam, is read since phase 3: it
+    /// selects the [ByteForm] the lowering compiles against (design/19).
     public static Plan compile(final Hir root,
                                final int groupCount,
                                final boolean multiline,
@@ -163,10 +159,8 @@ public final class PlanCompiler {
         }
     }
 
-    /**
-     * Alternation compiles to a single dispatch on the next byte. One-pass guarantees the
-     * branches' first-sets are disjoint, so the byte identifies at most one branch.
-     */
+    /// Alternation compiles to a single dispatch on the next byte. One-pass guarantees the
+    /// branches' first-sets are disjoint, so the byte identifies at most one branch.
     private void emitAlternation(final Hir.Alt alt) {
         // The table is held by reference, so filling it in as branches are emitted is live.
         final int[] table = new int[257];
@@ -251,20 +245,19 @@ public final class PlanCompiler {
         }
     }
 
-    /**
-     * Emits the scan op for a repeated character class, specialised as far as the class allows.
-     * <p>
-     * Byte-level scanning is used when it provably covers the same span as character-level
-     * scanning: either every member is one byte, or every non-ASCII code point is a member — the
-     * case for {@code .} and for negated ASCII classes such as {@code [^,]}, where a continuation
-     * byte is never one of the excluded ASCII bytes. Counted repetition is excluded because
-     * {@code X{2}} means two characters, which is not two bytes.
-     * <p>The equivalence proof assumes validly encoded input, and D38 makes that the caller's
-     * contract rather than this compiler's problem: on undecodable bytes these ops are
-     * deliberately permissive where the dialect's ruled semantics is strict — the licensed
-     * deviation recorded in design/05 §3.2 and pinned by {@code GreedyRunRawBytesTest}.
-     * Composition supplies validity where a feed cannot promise it.
-     */
+    /// Emits the scan op for a repeated character class, specialised as far as the class allows.
+    ///
+    /// Byte-level scanning is used when it provably covers the same span as character-level
+    /// scanning: either every member is one byte, or every non-ASCII code point is a member — the
+    /// case for `.` and for negated ASCII classes such as `[^,]`, where a continuation
+    /// byte is never one of the excluded ASCII bytes. Counted repetition is excluded because
+    /// `X{2}` means two characters, which is not two bytes.
+    ///
+    /// The equivalence proof assumes validly encoded input, and D38 makes that the caller's
+    /// contract rather than this compiler's problem: on undecodable bytes these ops are
+    /// deliberately permissive where the dialect's ruled semantics is strict — the licensed
+    /// deviation recorded in design/05 §3.2 and pinned by `GreedyRunRawBytesTest`.
+    /// Composition supplies validity where a feed cannot promise it.
     private void emitScan(final Hir.CharClass charClass, final int min, final int max) {
         final boolean unbounded = max == Hir.Repeat.UNBOUNDED;
         // Under a single-byte form every class byte-scans, counted repeats included — one byte
@@ -302,7 +295,7 @@ public final class PlanCompiler {
         }
     }
 
-    /** The class for a node that always matches exactly one character, else null. */
+    /// The class for a node that always matches exactly one character, else null.
     private static Hir.CharClass asCharClass(final Hir node) {
         return switch (node) {
             case Hir.CharClass charClass -> charClass;

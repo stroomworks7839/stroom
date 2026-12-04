@@ -19,24 +19,20 @@ package stroom.shapeshifter.engine.exec;
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/**
- * A labelled run of bytes as the value its cast names (design 38 §3): the reading the old
- * {@code ReadNumeric}, {@code ReadVarint} and {@code Tell} steps did inside the matcher, done
- * once when a match binds its groups — or, for a {@code read} part (design 39, D56), at the
- * cursor as the sequence runs, with the width the cast's own and no pattern in between. The
- * bytes are read where they lie — a slice's range over its array — and nothing is copied. A
- * run of the wrong width for a fixed-width cast, or a varint that never terminates, is absent
- * rather than a wrong number when a pattern bound it, and fails the match when a read did.
- */
+/// A labelled run of bytes as the value its cast names (design 38 §3): the reading the old
+/// `ReadNumeric`, `ReadVarint` and `Tell` steps did inside the matcher, done
+/// once when a match binds its groups — or, for a `read` part (design 39, D56), at the
+/// cursor as the sequence runs, with the width the cast's own and no pattern in between. The
+/// bytes are read where they lie — a slice's range over its array — and nothing is copied. A
+/// run of the wrong width for a fixed-width cast, or a varint that never terminates, is absent
+/// rather than a wrong number when a pattern bound it, and fails the match when a read did.
 final class BinaryCasts {
 
     private BinaryCasts() {
     }
 
-    /**
-     * @param value    the group's bytes, as the match bound them
-     * @param position the group's offset from the match's start, for {@link BinaryCast#POSITION}
-     */
+    /// @param value    the group's bytes, as the match bound them
+    /// @param position the group's offset from the match's start, for [BinaryCast#POSITION]
     static TypedValue apply(final BinaryCast cast, final TypedValue value, final int position) {
         if (cast == BinaryCast.POSITION) {
             return new TypedValue.Integer(position);
@@ -60,12 +56,10 @@ final class BinaryCasts {
         return apply(cast, a, from, n);
     }
 
-    /**
-     * A read at the cursor (design 39, D56): the cast's width measured from the bytes where
-     * they lie — a varint's by its high bits, the rest fixed — and its value made from them
-     * into {@code into[group]}. Returns the cursor after it, or −1 when the bytes do not reach:
-     * a truncated record, which fails the match as a short take does.
-     */
+    /// A read at the cursor (design 39, D56): the cast's width measured from the bytes where
+    /// they lie — a varint's by its high bits, the rest fixed — and its value made from them
+    /// into `into[group]`. Returns the cursor after it, or −1 when the bytes do not reach:
+    /// a truncated record, which fails the match as a short take does.
     static int read(final BinaryCast cast, final byte[] a, final int cursor, final int from, final int to,
                     final TypedValue[] into, final int group) {
         final int width;
@@ -109,7 +103,7 @@ final class BinaryCasts {
         };
     }
 
-    /** The fixed-width casts no corpus format is hot on. */
+    /// The fixed-width casts no corpus format is hot on.
     private static TypedValue applyRare(final BinaryCast cast, final byte[] a, final int from, final int n) {
         return switch (cast) {
             case INT8 -> n == 1 ? new TypedValue.Integer(a[from]) : null;
@@ -146,7 +140,7 @@ final class BinaryCasts {
         return v;
     }
 
-    /** LEB128: seven bits a byte, low group first, the high bit saying another follows; ten bytes at most. */
+    /// LEB128: seven bits a byte, low group first, the high bit saying another follows; ten bytes at most.
     private static TypedValue varint(final byte[] a, final int from, final int n, final boolean zigzag) {
         if (n == 0 || n > 10) {
             return null;

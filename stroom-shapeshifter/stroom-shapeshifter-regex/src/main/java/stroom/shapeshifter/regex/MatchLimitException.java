@@ -16,20 +16,18 @@
 
 package stroom.shapeshifter.regex;
 
-/**
- * A backtracking search exhausted its step budget.
- * <p>
- * The fancy constructs are where the linear-time guarantee does not hold — backreference
- * matching is NP-complete, so no engine could restore it — and this exception is the
- * containment: a pathological pattern-input pair costs a bounded amount of work and then fails
- * loudly, rather than hanging a pipeline thread. Both unbounded engines
- * ({@link Engine#TREE} and {@link Engine#FANCY}) enforce the same budget; a pinned tree
- * engine also reports its recursion-depth limit this way. Patterns without fancy constructs
- * never surface it unpinned: their searches fall back to the linear simulation instead.
- * <p>
- * Raised per search, so a caller may catch it and treat the record as unmatched; the matcher
- * remains usable afterwards.
- */
+/// A backtracking search exhausted its step budget.
+///
+/// The fancy constructs are where the linear-time guarantee does not hold — backreference
+/// matching is NP-complete, so no engine could restore it — and this exception is the
+/// containment: a pathological pattern-input pair costs a bounded amount of work and then fails
+/// loudly, rather than hanging a pipeline thread. Both unbounded engines
+/// ([Engine#TREE] and [Engine#FANCY]) enforce the same budget; a pinned tree
+/// engine also reports its recursion-depth limit this way. Patterns without fancy constructs
+/// never surface it unpinned: their searches fall back to the linear simulation instead.
+///
+/// Raised per search, so a caller may catch it and treat the record as unmatched; the matcher
+/// remains usable afterwards.
 public final class MatchLimitException extends RuntimeException {
 
     public MatchLimitException(final String message) {

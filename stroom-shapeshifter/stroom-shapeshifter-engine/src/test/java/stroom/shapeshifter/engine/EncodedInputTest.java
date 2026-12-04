@@ -35,17 +35,15 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Input that is not UTF-8, run end to end.
- *
- * <p>{@link stroom.shapeshifter.engine.text.EncodingTest} shows the conversions are right;
- * this shows they are actually reached. Every configuration in the fixture corpus is UTF-8 or
- * {@code auto}, so without these the whole encoding path could be wired up backwards and every
- * fixture would still pass.
- */
+/// Input that is not UTF-8, run end to end.
+///
+/// [stroom.shapeshifter.engine.text.EncodingTest] shows the conversions are right;
+/// this shows they are actually reached. Every configuration in the fixture corpus is UTF-8 or
+/// `auto`, so without these the whole encoding path could be wired up backwards and every
+/// fixture would still pass.
 class EncodedInputTest {
 
-    /** A configuration that splits on a comma and writes each field out. */
+    /// A configuration that splits on a comma and writes each field out.
     private static String config(final String encoding) {
         return """
                 {
@@ -77,11 +75,9 @@ class EncodedInputTest {
         return runConfig(config(encoding), input);
     }
 
-    /**
-     * Run a configuration compiled <b>for a reading</b> (design 32): the caller settles the
-     * encoding, because a graph carries it in every pattern, delimiter and step and cannot follow
-     * the input to another one.
-     */
+    /// Run a configuration compiled **for a reading** (design 32): the caller settles the
+    /// encoding, because a graph carries it in every pattern, delimiter and step and cannot follow
+    /// the input to another one.
     private static String runFor(final String config, final byte[] input, final Encoding source) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         Shapeshifter.run(
@@ -250,12 +246,10 @@ class EncodedInputTest {
     // honours the declaration.
     // ------------------------------------------------------------------------------------
 
-    /**
-     * Phase 0 refused this exact configuration; phase 3 is what the refusal was holding the
-     * door for (design 19). The regex compiles for the table, so its classes mean 1252
-     * characters: {@code [^\n]} consumes the {@code E9} byte as the character é, and the
-     * capture decodes through the same table on the way out.
-     */
+    /// Phase 0 refused this exact configuration; phase 3 is what the refusal was holding the
+    /// door for (design 19). The regex compiles for the table, so its classes mean 1252
+    /// characters: `[^\n]` consumes the `E9` byte as the character é, and the
+    /// capture decodes through the same table on the way out.
     @Test
     void matchesWithARegexUnderADeclaredSingleByteEncoding() {
         final String config = """
@@ -281,11 +275,9 @@ class EncodedInputTest {
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[é“]"); // U+201C, left double quotation mark
     }
 
-    /**
-     * Phase 6 (design 19): a transcode-family source is decoded whole to UTF-8 before the
-     * window machinery reads it, so a UTF-16LE feed compiles and matches as a UTF-8 feed —
-     * regex included. Spans are offsets into the transcoded bytes, by 01 §4.0's own trade.
-     */
+    /// Phase 6 (design 19): a transcode-family source is decoded whole to UTF-8 before the
+    /// window machinery reads it, so a UTF-16LE feed compiles and matches as a UTF-8 feed —
+    /// regex included. Spans are offsets into the transcoded bytes, by 01 §4.0's own trade.
     @Test
     void utf16SourceIsTranscodedAndMatchesEndToEnd() {
         final String config = """
@@ -378,12 +370,10 @@ class EncodedInputTest {
                 .hasMessageContaining("declare it on the source");
     }
 
-    /**
-     * The phase-3 audit's model: conditions match resolved values, whose internal form is
-     * UTF-8 whatever the feed's encoding — so a {@code matches} under RAW compiles and is
-     * not the match vocabulary's business. Phase 0 refused this conservatively; the audit
-     * split the domains.
-     */
+    /// The phase-3 audit's model: conditions match resolved values, whose internal form is
+    /// UTF-8 whatever the feed's encoding — so a `matches` under RAW compiles and is
+    /// not the match vocabulary's business. Phase 0 refused this conservatively; the audit
+    /// split the domains.
     @Test
     void matchesConditionCompilesUnderRawBecauseValuesAreInternal() {
         final String config = """
@@ -402,11 +392,9 @@ class EncodedInputTest {
         assertThat(Shapeshifter.compile(ProjectReader.read(config))).isNotNull();
     }
 
-    /**
-     * Phase 4 (design 19): RAW lowers as the identity table, so a regex match over binary
-     * bytes works — every byte its own character, byte spans, no text pretence. The capture
-     * decodes through the engine's RAW reading (byte as code point) on the way out.
-     */
+    /// Phase 4 (design 19): RAW lowers as the identity table, so a regex match over binary
+    /// bytes works — every byte its own character, byte spans, no text pretence. The capture
+    /// decodes through the engine's RAW reading (byte as code point) on the way out.
     @Test
     void matchesWithARegexUnderRaw() {
         final String config = """
@@ -433,13 +421,11 @@ class EncodedInputTest {
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[\u0093é]");
     }
 
-    /**
-     * Found by the phase-0 audit, and the refusal was the smaller half: the step interpreter's
-     * walkers saw a library reference where the steps saw the inlined sequence, so a regex
-     * inside a referenced pattern was never interned — every use crashed at match time. The
-     * library is the regex library's own now (design 38), inlined as it lowers; this pins that
-     * a reference runs under the template's encoding and the one below pins the refusal.
-     */
+    /// Found by the phase-0 audit, and the refusal was the smaller half: the step interpreter's
+    /// walkers saw a library reference where the steps saw the inlined sequence, so a regex
+    /// inside a referenced pattern was never interned — every use crashed at match time. The
+    /// library is the regex library's own now (design 38), inlined as it lowers; this pins that
+    /// a reference runs under the template's encoding and the one below pins the refusal.
     @Test
     void referencedLibraryPatternRuns() {
         final String config = """
@@ -482,13 +468,11 @@ class EncodedInputTest {
                 .hasMessageContaining("declare it on the source");
     }
 
-    /**
-     * Found by the phase-3 audit: guards were evaluated with the run's project-level
-     * encoding while their patterns were interned under the template-effective one, so a
-     * guard's {@code matches} on an encoding-overridden template missed the map at run time
-     * and died with "Pattern was not compiled". The guard now evaluates under the same
-     * effective encoding its patterns were compiled for.
-     */
+    /// Found by the phase-3 audit: guards were evaluated with the run's project-level
+    /// encoding while their patterns were interned under the template-effective one, so a
+    /// guard's `matches` on an encoding-overridden template missed the map at run time
+    /// and died with "Pattern was not compiled". The guard now evaluates under the same
+    /// effective encoding its patterns were compiled for.
     @Test
     void guardMatchesConditionHonoursTheTemplateEncodingOverride() {
         final String config = """
@@ -517,12 +501,10 @@ class EncodedInputTest {
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[é]");
     }
 
-    /**
-     * The phase-6 audit's rule: E3's per-template encodings describe rows of a mixed byte
-     * stream, and a transcoded source has none left — every template sees the decoder's
-     * UTF-8. An override that would compile a machine for bytes no template can see is
-     * refused, not silently mis-aimed.
-     */
+    /// The phase-6 audit's rule: E3's per-template encodings describe rows of a mixed byte
+    /// stream, and a transcoded source has none left — every template sees the decoder's
+    /// UTF-8. An override that would compile a machine for bytes no template can see is
+    /// refused, not silently mis-aimed.
     @Test
     void refusesAnyTemplateEncodingOverrideUnderATranscodedSource() {
         final String config = """
@@ -541,12 +523,10 @@ class EncodedInputTest {
                 .hasMessageContaining("windows-1252");
     }
 
-    /**
-     * Astral characters through the whole pipeline, end to end. The audit note that keeps
-     * this honest: {@code InputStreamReader} never splits a pair across reads, so this test
-     * cannot reach the transcoder's hold-back — {@code TranscodeTest} pins that directly,
-     * with a reader that splits pairs on purpose. This one pins the pipeline.
-     */
+    /// Astral characters through the whole pipeline, end to end. The audit note that keeps
+    /// this honest: `InputStreamReader` never splits a pair across reads, so this test
+    /// cannot reach the transcoder's hold-back — `TranscodeTest` pins that directly,
+    /// with a reader that splits pairs on purpose. This one pins the pipeline.
     @Test
     void surrogatePairsSurviveTheTranscoderChunkBoundary() {
         final String config = """
@@ -580,7 +560,7 @@ class EncodedInputTest {
     // until a consumer asks
     // -----------------------------------------------------------------------------------
 
-    /** Keeps what each capture was bound to. */
+    /// Keeps what each capture was bound to.
     private static final class CaptureRecorder implements Instrument {
 
         private final List<TypedValue> bound = new ArrayList<>();
@@ -629,10 +609,8 @@ class EncodedInputTest {
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[\u0093é]");
     }
 
-    /**
-     * The case E3's write-path split answered by provenance and the tag now answers by itself:
-     * a value captured under one template's encoding, written by a template with another.
-     */
+    /// The case E3's write-path split answered by provenance and the tag now answers by itself:
+    /// a value captured under one template's encoding, written by a template with another.
     @Test
     void valueCapturedUnderOneEncodingIsWrittenRightByAnother() {
         final String config = """

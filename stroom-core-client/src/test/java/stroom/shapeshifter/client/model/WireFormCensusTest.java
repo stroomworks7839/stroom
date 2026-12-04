@@ -40,36 +40,32 @@ import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * How many instructions the editor can show as fields, and how many fall to the wire form, over
- * every fixture project (design 44 §5v). A ratchet in the spirit of the fixture ledger: the
- * number that fall to the wire may go down and not up, so modelling a construct is a change
- * someone has to make on purpose, and regressing one fails the build.
- *
- * <p>It also holds the invariant the form rests on: a spelling the form offers must read back as
- * the reference it came from, or pressing OK rewrites the author's configuration.
- */
+/// How many instructions the editor can show as fields, and how many fall to the wire form, over
+/// every fixture project (design 44 §5v). A ratchet in the spirit of the fixture ledger: the
+/// number that fall to the wire may go down and not up, so modelling a construct is a change
+/// someone has to make on purpose, and regressing one fails the build.
+///
+/// It also holds the invariant the form rests on: a spelling the form offers must read back as
+/// the reference it came from, or pressing OK rewrites the author's configuration.
 class WireFormCensusTest {
 
     private static final Path FIXTURES = Paths.get(
             "..", "stroom-shapeshifter", "stroom-shapeshifter-engine", "src", "test", "resources", "fixtures");
 
-    /**
-     * What still opens as JSON. **Zero since 2026-11-12**, when the last transform got a form
-     * (design 46 §8.3): the wire form is now the editor's escape for a construct the model
-     * grows and the forms have not caught up with, and not somewhere an author is sent for
-     * ordinary work.
-     *
-     * <p>What it was. It was 0 while 504 translates opened as the wire form, because
-     * this counted only whether the form could <i>spell</i> an instruction's references and
-     * never whether the form offers that kind at all: a transform is not in
-     * {@link Instructions#FORM_KINDS}, so `InstructionEditController` shows it as its wire form
-     * whatever its references say. Corrected 2026-11-12 to ask both questions, which is what the
-     * method's name always claimed.
-     *
-     * <p>It may go down and not up, so the remaining transforms are a count rather than an
-     * impression: this is design 18 Q20's work, measured.
-     */
+    /// What still opens as JSON. **Zero since 2026-11-12**, when the last transform got a form
+    /// (design 46 §8.3): the wire form is now the editor's escape for a construct the model
+    /// grows and the forms have not caught up with, and not somewhere an author is sent for
+    /// ordinary work.
+    ///
+    /// What it was. It was 0 while 504 translates opened as the wire form, because
+    /// this counted only whether the form could *spell* an instruction's references and
+    /// never whether the form offers that kind at all: a transform is not in
+    /// [Instructions#FORM_KINDS], so `InstructionEditController` shows it as its wire form
+    /// whatever its references say. Corrected 2026-11-12 to ask both questions, which is what the
+    /// method's name always claimed.
+    ///
+    /// It may go down and not up, so the remaining transforms are a count rather than an
+    /// impression: this is design 18 Q20's work, measured.
     private static final int WIRE_FORM_CEILING = 0;
 
     @Test
@@ -337,7 +333,7 @@ class WireFormCensusTest {
         assertThat(checked).as("references checked").isGreaterThan(500);
     }
 
-    /** Why an instruction has no form: the first thing about it the form cannot show. */
+    /// Why an instruction has no form: the first thing about it the form cannot show.
     private static String whyOf(final OutputNode node) {
         if (node instanceof final OutputNode.ForEach forEach && !forEach.sort().isEmpty()) {
             return "a for-each with a sort";
@@ -361,7 +357,7 @@ class WireFormCensusTest {
         return "the kind itself is not modelled";
     }
 
-    /** Every reference an instruction holds, in the order the form would show them. */
+    /// Every reference an instruction holds, in the order the form would show them.
     private static List<RefExpression> refsOf(final OutputNode node) {
         if (node instanceof OutputNode.StringJoin j) {
             return j.select();
@@ -449,12 +445,12 @@ class WireFormCensusTest {
         return List.of();
     }
 
-    /** A list that tolerates the nulls an optional reference leaves. */
+    /// A list that tolerates the nulls an optional reference leaves.
     private static List<RefExpression> refs(final RefExpression... found) {
         return Arrays.asList(found);
     }
 
-    /** Why a reference has no field spelling, named by the construct rather than the value. */
+    /// Why a reference has no field spelling, named by the construct rather than the value.
     private static String shapeOf(final RefExpression ref) {
         final RefPart part = ref.parts().get(0);
         if (part instanceof final RefPart.Capture capture) {
@@ -501,7 +497,7 @@ class WireFormCensusTest {
         return found;
     }
 
-    /** Every instruction, at every depth: a holder's branches are instructions too. */
+    /// Every instruction, at every depth: a holder's branches are instructions too.
     private static void collect(final List<OutputNode> body, final List<OutputNode> into) {
         for (final OutputNode node : body) {
             into.add(node);

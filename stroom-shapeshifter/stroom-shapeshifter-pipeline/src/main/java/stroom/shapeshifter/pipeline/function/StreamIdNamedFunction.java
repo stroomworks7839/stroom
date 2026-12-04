@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.pipeline.function;
 
-/** {@code stream-id}: the stream's id, under the name Stroom binds {@code SourceId} to as well. */
+/// `stream-id`: the stream's id, under the name Stroom binds `SourceId` to as well.
 public final class StreamIdNamedFunction extends StreamIdFunction {
 
     public StreamIdNamedFunction() {

@@ -16,29 +16,24 @@
 
 package stroom.shapeshifter.regex.bench;
 
-/**
- * Two prototype tier 0 plan interpreters, measured against the hand-written scanners in
- * {@link Scanners}.
- * <p>
- * The design claims a deterministic pattern can be compiled to a straight-line scan plan
- * rather than an automaton, and that this is where the performance comes from. The
- * hand-written scanners establish what a specialised implementation achieves; these show what
- * survives once the same operations are driven from a <em>data structure</em> instead of
- * being written out by hand. The gap between them is the interpreter's dispatch overhead, and
- * it decides whether tier 0 can be interpreted at all or has to generate bytecode per plan.
- * <p>
- * Two shapes are measured because they represent the realistic choices:
- * <ul>
- *   <li>{@link #runSealed} — ops as records behind a sealed interface, dispatched with a
- *       pattern-matching switch. The readable, idiomatic Java 25 version.</li>
- *   <li>{@link #runFlat} — ops as parallel {@code int[]} arrays, dispatched with a switch on
- *       an opcode. No per-op objects, no type checks, poor readability.</li>
- * </ul>
- * <p>
- * The plans here are hand-built, since the point is to measure execution rather than
- * compilation. They mirror what the compiler is specified to emit for the two benchmark
- * patterns.
- */
+/// Two prototype tier 0 plan interpreters, measured against the hand-written scanners in
+/// [Scanners].
+///
+/// The design claims a deterministic pattern can be compiled to a straight-line scan plan
+/// rather than an automaton, and that this is where the performance comes from. The
+/// hand-written scanners establish what a specialised implementation achieves; these show what
+/// survives once the same operations are driven from a *data structure* instead of
+/// being written out by hand. The gap between them is the interpreter's dispatch overhead, and
+/// it decides whether tier 0 can be interpreted at all or has to generate bytecode per plan.
+///
+/// Two shapes are measured because they represent the realistic choices:
+/// - [#runSealed] — ops as records behind a sealed interface, dispatched with a
+///       pattern-matching switch. The readable, idiomatic Java 25 version.
+/// - [#runFlat] — ops as parallel `int[]` arrays, dispatched with a switch on
+///       an opcode. No per-op objects, no type checks, poor readability.
+/// The plans here are hand-built, since the point is to measure execution rather than
+/// compilation. They mirror what the compiler is specified to emit for the two benchmark
+/// patterns.
 final class Plans {
 
     // Opcodes for the flat interpreter.
@@ -59,17 +54,17 @@ final class Plans {
 
     }
 
-    /** Consume up to, but not including, {@code value}. Captures. */
+    /// Consume up to, but not including, `value`. Captures.
     record ScanUntilByte(byte value) implements Op {
 
     }
 
-    /** Consume exactly {@code value} or fail. Does not capture. */
+    /// Consume exactly `value` or fail. Does not capture.
     record ExpectByte(byte value) implements Op {
 
     }
 
-    /** Consume while the byte is in the 256-bit set. Captures. */
+    /// Consume while the byte is in the 256-bit set. Captures.
     record ScanWhileClass(long[] bitSet) implements Op {
 
         boolean contains(final byte b) {
@@ -78,7 +73,7 @@ final class Plans {
         }
     }
 
-    /** Consume to the next {@code \n} or end of input. Captures. */
+    /// Consume to the next `\n` or end of input. Captures.
     record TakeToLineEnd() implements Op {
 
     }
@@ -87,7 +82,7 @@ final class Plans {
     // Plans, mirroring what the compiler is specified to emit
     // -----------------------------------------------------------------------------------
 
-    /** {@code ^([^,\n]*),([^,\n]*),([^,\n]*),([^,\n]*),([^,\n]*)$} */
+    /// `^([^,\n]*),([^,\n]*),([^,\n]*),([^,\n]*),([^,\n]*)$`
     static Op[] csvPlan() {
         return new Op[]{
                 new ScanUntilByte((byte) ','), new ExpectByte((byte) ','),
@@ -97,7 +92,7 @@ final class Plans {
                 new TakeToLineEnd()};
     }
 
-    /** {@code ^(\S+) (\S+) (\S+) (\S+) (.*)$} */
+    /// `^(\S+) (\S+) (\S+) (\S+) (.*)$`
     static Op[] syslogPlan() {
         final long[] nonSpace = nonWhitespaceClass();
         return new Op[]{
@@ -108,7 +103,7 @@ final class Plans {
                 new TakeToLineEnd()};
     }
 
-    /** The same plans, encoded for the flat interpreter. */
+    /// The same plans, encoded for the flat interpreter.
     static int[] csvCode() {
         return new int[]{
                 OP_SCAN_UNTIL_BYTE, OP_EXPECT_BYTE,
@@ -139,10 +134,8 @@ final class Plans {
         return new long[][]{nonWhitespaceClass()};
     }
 
-    /**
-     * The syslog plan with class membership expressed as a 256-entry lookup table rather than
-     * a 256-bit set — one array load per byte instead of load, two shifts and a mask.
-     */
+    /// The syslog plan with class membership expressed as a 256-entry lookup table rather than
+    /// a 256-bit set — one array load per byte instead of load, two shifts and a mask.
     static int[] syslogCodeTable() {
         final int[] code = syslogCode();
         for (int i = 0; i < code.length; i++) {
@@ -175,7 +168,7 @@ final class Plans {
         return new long[][]{};
     }
 
-    /** ASCII {@code \S} — every byte except space, tab, newline, vertical tab, form feed, CR. */
+    /// ASCII `\S` — every byte except space, tab, newline, vertical tab, form feed, CR.
     static long[] nonWhitespaceClass() {
         final long[] bits = new long[4];
         for (int i = 0; i < 256; i++) {

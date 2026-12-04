@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 
-/** {@code feed-name}: as {@code stroom.pipeline.xsltfunctions.FeedName}, from the {@link FeedHolder}. */
+/// `feed-name`: as `stroom.pipeline.xsltfunctions.FeedName`, from the [FeedHolder].
 public final class FeedNameFunction extends StroomFunction {
 
     public FeedNameFunction() {

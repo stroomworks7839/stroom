@@ -32,11 +32,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Design/17 §10's diagnostics and §7's version gate, phase 5: the unknown-reference
- * refusal (which found the win_sec family's dead reads on its first corpus run), the
- * opt-in strict_values warning, and substring going 1-based behind version 5.
- */
+/// Design/17 §10's diagnostics and §7's version gate, phase 5: the unknown-reference
+/// refusal (which found the win_sec family's dead reads on its first corpus run), the
+/// opt-in strict_values warning, and substring going 1-based behind version 5.
 class DiagnosticsTest {
 
     private static String config(final int version, final String sourceExtra, final String body) {

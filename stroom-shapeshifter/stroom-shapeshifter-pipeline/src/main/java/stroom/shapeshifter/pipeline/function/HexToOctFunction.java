@@ -23,7 +23,7 @@ import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/** {@code hex-to-oct}: as {@code stroom.pipeline.xsltfunctions.HexToOct}. */
+/// `hex-to-oct`: as `stroom.pipeline.xsltfunctions.HexToOct`.
 public final class HexToOctFunction extends StroomFunction {
 
     public HexToOctFunction() {
