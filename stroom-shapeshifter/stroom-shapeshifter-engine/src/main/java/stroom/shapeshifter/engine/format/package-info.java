@@ -20,7 +20,9 @@
 /// whole is handed a stream's bytes, [WholeStream].
 ///
 /// **A format may use this package, and of the rest of the engine only `TypedValue`,
-/// `StreamSource` and `Encoding`** (P2), with the model's `Route`. From design 50's step 1b, a test
-/// in each format's module holds it to that.
+/// `StreamSource` and `Encoding`** (P2), with the model's `Route`, and shows the world its
+/// [RecordFormat] and, at most, a Guice module of it. The engine's `formatSeam` task holds every
+/// `stroom-shapeshifter-format-*` module the build includes to that, reading its compiled classes,
+/// and each format module's `check` runs it.
 
 package stroom.shapeshifter.engine.format;

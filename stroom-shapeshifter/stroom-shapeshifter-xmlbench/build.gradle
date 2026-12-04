@@ -23,9 +23,10 @@ ext.moduleName = 'stroom.shapeshifter.xmlbench'
 dependencies {
     testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')
     testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-regex')
-    // The engine's native JSON reader (design 42), a row beside the template one in the JSON
-    // parse head-to-head.
-    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-formats')
+    // The JSON and XML formats (design 42, design 50 §5a), rows beside the template ones in the
+    // parse head-to-heads.
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-json')
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-xml')
     testImplementation libs.saxon.he
     // The second XML parser in the parse head-to-head (design 40): a StAX implementation the
     // JDK's own SAX parser is not, so the comparison has two independent incumbents.

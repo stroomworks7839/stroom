@@ -24,8 +24,8 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
-import stroom.shapeshifter.formats.json.JsonFormat;
-import stroom.shapeshifter.formats.xml.XmlFormat;
+import stroom.shapeshifter.format.json.JsonFormat;
+import stroom.shapeshifter.format.xml.XmlFormat;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -42,8 +42,8 @@ import java.util.List;
 /// `src/test/resources/fixtures/status.txt` records where it stands.
 public final class EngineHarness {
 
-    /// The native formats a fixture may read (design 42 P5): the formats module's, as a pipeline
-    /// registers them. Parquet's are run in the pipeline module instead (PQ4).
+    /// The native formats a fixture may read (design 42 P5): JSON and XML, each from its format's
+    /// module (design 50 §5a), as a pipeline registers them. Parquet's are run in the pipeline module instead (PQ4).
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
             .register(new JsonFormat())
             .register(new XmlFormat())

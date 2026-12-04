@@ -17,9 +17,9 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.formats.json.JsonFormat;
-import stroom.shapeshifter.formats.parquet.ParquetFormat;
-import stroom.shapeshifter.formats.xml.XmlFormat;
+import stroom.shapeshifter.format.json.JsonFormat;
+import stroom.shapeshifter.format.parquet.ParquetFormat;
+import stroom.shapeshifter.format.xml.XmlFormat;
 
 /// The native formats a configuration may read under Stroom (design 42 §4, §9b step 1d, §9d step
 /// 2d, §9e step 3c): every reader the formats modules have, registered once, and compiled against wherever a

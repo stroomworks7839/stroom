@@ -22,7 +22,7 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.SaxEventSink;
-import stroom.shapeshifter.formats.xml.XmlFormat;
+import stroom.shapeshifter.format.xml.XmlFormat;
 
 import com.ctc.wstx.stax.WstxInputFactory;
 import org.junit.jupiter.api.Test;

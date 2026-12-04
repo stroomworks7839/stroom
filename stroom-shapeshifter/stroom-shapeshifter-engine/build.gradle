@@ -47,12 +47,57 @@ dependencies {
     // messages generically from its descriptor, and the writer of the amplified corpus.
     testImplementation libs.protobuf.java
     // The native readers (design 42 P5), so that the fixture corpus and the benchmark can hold
-    // native rows beside the byte ones. Test scope, so there is no cycle: the formats module
+    // native rows beside the byte ones. Test scope, so there is no cycle: a format's module
     // depends on the engine's main code, and the engine's main code on nothing of it.
-    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-formats')
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-json')
+    testImplementation project(':stroom-shapeshifter:stroom-shapeshifter-format-xml')
 
     testImplementation libs.bundles.common.test.implementation
     testRuntimeOnly libs.bundles.common.test.runtime
+}
+
+// The seam held (design 50 S9, P2): TestFormatSeam reads the compiled classes of every format
+// module settings.gradle includes, each named `stroom-shapeshifter-format-*`, so a format added
+// later is held without a test of its own. A task of its own, which each format module's `check`
+// depends on, so that checking a format checks its seam; the engine's `test` leaves it to this.
+final def formatProjects = rootProject.allprojects.findAll { it.name.startsWith('stroom-shapeshifter-format-') }
+tasks.named('test', Test) {
+    exclude 'stroom/shapeshifter/engine/format/TestFormatSeam*'
+}
+final def formatSeam = tasks.register('formatSeam', Test) {
+    group = 'verification'
+    description = 'Holds every format module to the engine seam (design 50 S9, P2)'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter {
+        includeTestsMatching 'stroom.shapeshifter.engine.format.TestFormatSeam'
+    }
+    // Each format's compiled classes, asked of its source set when the task runs, so that where a
+    // format writes them is the format's own business
+    final def classes = formatProjects.collectEntries { format ->
+        [(format.name): files { format.sourceSets.main.output.classesDirs }]
+    }
+    formatProjects.each { format -> dependsOn("${format.path}:classes") }
+    classes.each { name, dirs ->
+        inputs.files(dirs).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("classes-${name}")
+    }
+    // Module=directory, one entry a directory, `|` between: a character no path here holds, where
+    // the path separator may be in one
+    jvmArgumentProviders.add({
+        ['-Dstroom.shapeshifter.format.classes=' + classes.collectMany { name, dirs ->
+            dirs.files.collect { dir -> "${name}=${dir.absolutePath}" }
+        }.join('|')]
+    } as CommandLineArgumentProvider)
+    // As the build's own test task, so that what broke the seam is on the console
+    testLogging {
+        events "failed"
+        exceptionFormat = 'full'
+        showStackTraces = true
+    }
+}
+tasks.named('check') {
+    dependsOn formatSeam
 }
 
 // Runs the engine benchmarks. The discipline is the regex module's (D21): every run writes its

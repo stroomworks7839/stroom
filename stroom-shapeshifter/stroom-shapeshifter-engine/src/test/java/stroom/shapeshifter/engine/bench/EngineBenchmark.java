@@ -27,8 +27,8 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
-import stroom.shapeshifter.formats.json.JsonFormat;
-import stroom.shapeshifter.formats.xml.XmlFormat;
+import stroom.shapeshifter.format.json.JsonFormat;
+import stroom.shapeshifter.format.xml.XmlFormat;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;

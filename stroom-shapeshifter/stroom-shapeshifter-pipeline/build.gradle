@@ -25,11 +25,12 @@ dependencies {
     implementation project(':stroom-pipeline')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-config')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')
-    // The native formats' readers (design 42 §4), registered wherever a configuration compiles:
-    // JSON, and Parquet in a module of its own, which brings Hadoop's jars this module already
-    // has through stroom-pipeline (ruling 3, §9d).
-    implementation project(':stroom-shapeshifter:stroom-shapeshifter-formats')
-    implementation project(':stroom-shapeshifter:stroom-shapeshifter-formats-parquet')
+    // The formats (design 42 §4, design 50 §5a), registered wherever a configuration compiles,
+    // each a module of its own: Parquet's brings Hadoop's jars, which this module already has
+    // through stroom-pipeline (ruling 3, §9d).
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-json')
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-parquet')
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-xml')
     // ErrorHandlerAdaptor's Severity and ElementId, and the hardened SAXParserFactory every
     // Stroom parser is built from.
     implementation project(':stroom-util')

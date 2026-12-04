@@ -1,0 +1,53 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.format.parquet;
+
+import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.value.TypedValue;
+
+import java.util.List;
+
+/// A parquet template's reader: its route and the fields it reads, fixed when the template
+/// compiles; each region it is opened on a [ParquetRecords] of its own. Nothing is shared between
+/// readings but these, which are immutable.
+final class ParquetReader implements RecordReader, WholeStream.Opener {
+
+    private final Route.Step[] route;
+    private final List<String> fields;
+
+    /// A reader for one template.
+    ///
+    /// @param route  where the records are within each row
+    /// @param fields the fields the template reads, in group order from 1
+    ParquetReader(final Route route, final List<String> fields) {
+        this.route = route.steps().toArray(new Route.Step[0]);
+        this.fields = List.copyOf(fields);
+    }
+
+    @Override
+    public Records open(final TypedValue.Stream stream) {
+        return WholeStream.open(stream, this);
+    }
+
+    @Override
+    public Records open(final byte[] data, final int from, final int to) {
+        return new ParquetRecords(new ParquetBuffer(data, from, to), route, fields);
+    }
+}

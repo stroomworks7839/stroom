@@ -1,0 +1,38 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+ext.moduleName = 'stroom.shapeshifter.format.xml'
+
+dependencies {
+
+    // XML as a format (design 42 §9e, design 50 §5a): a module of its own, its library its own
+    // dependency and nobody else's (S9). `api` because its one public class implements the
+    // engine's RecordFormat, which is in its signature.
+    api project(':stroom-shapeshifter:stroom-shapeshifter-engine')
+
+    // Woodstox (X1), for the run of documents an input may be (X4) and the places a record is
+    // found at. New to Stroom's distribution, with stax2-api, its extension of StAX, which it
+    // brings: 1.8 MB.
+    implementation libs.woodstox.core
+
+    testImplementation libs.bundles.common.test.implementation
+    testRuntimeOnly libs.bundles.common.test.runtime
+}
+
+// The seam this format is held to (design 50 S9, P2), checked whenever the format is
+tasks.named('check') {
+    dependsOn ':stroom-shapeshifter:stroom-shapeshifter-engine:formatSeam'
+}
