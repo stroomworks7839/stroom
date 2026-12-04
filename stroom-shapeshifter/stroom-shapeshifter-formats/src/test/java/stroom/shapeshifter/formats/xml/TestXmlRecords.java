@@ -112,6 +112,9 @@ class TestXmlRecords {
         assertThat(names.get(0).start()).isEqualTo(3);
         assertThat(names.get(0).end()).isEqualTo(3 + "<p Name=\"a\"/>".length());
         assertThat(texts).extracting(read -> read.groups()[0]).containsExactly(TypedValue.of("t"));
+        // An element's own text, its runs joined round children whose own text is theirs
+        assertThat(groupZeros("<w>a<c>inner<d>deep</d></c>b</w>", "#text")).containsExactly("ab");
+        assertThat(groupZeros("<w>\n  <c>inner</c>\n</w>", "#text")).isEmpty();
         assertThat(groupZeros(input, "p[*].@Name.x")).isEmpty();
         assertThat(groupZeros(input, "p[*].@Name[1]")).isEmpty();
     }

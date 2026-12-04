@@ -300,14 +300,23 @@ public sealed interface MatchExpression {
         /// @param select the route within each root element, or [Route#ROOT] (or null) for each
         ///               root element itself
         /// @param fields the fields declared, or empty to take them from the labels read
-        /// @throws ConfigException where a field or a step of the route names a prefixed name
+        /// @throws ConfigException where a field or a step of the route names a prefixed name, or the
+        ///                         route goes on past an attribute or `#text`, which hold no members
         record Xml(Route select, List<String> fields) implements Native {
 
             public Xml {
                 select = select == null ? Route.ROOT : select;
+                boolean text = false;
                 for (final Route.Step step : select.steps()) {
+                    if (text && (step instanceof Route.Step.Member
+                                 || step instanceof final Route.Step.Index index && index.index() != 0)) {
+                        throw new ConfigException("An xml route reaches nothing past an attribute or an "
+                                                  + "element's #text, which are text and hold no members: "
+                                                  + select.text());
+                    }
                     if (step instanceof final Route.Step.Member member) {
                         unprefixed(member.name(), "route " + select.text());
+                        text = member.name().startsWith("@") || "#text".equals(member.name());
                     }
                 }
                 fields = checkedFields("xml", fields);

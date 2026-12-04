@@ -194,6 +194,24 @@ class TestMatchJson {
     }
 
     @Test
+    void anXmlRouteThatGoesOnPastAnAttributeOrItsTextIsRefused() {
+        // 3e's review: an attribute or #text is text, so a step after it reached nothing in silence
+        assertThatThrownBy(() -> read("{\"xml\": {\"select\": \"Event[*].@Id.Value\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("An xml route reaches nothing past an attribute or an element's #text, which are "
+                            + "text and hold no members: Event[*].@Id.Value");
+        assertThatThrownBy(() -> read("{\"xml\": {\"select\": \"Data.#text[1]\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageEndingWith(": Data.#text[1]");
+        // Over one value, [*] and [0] are that value, so they may follow
+        assertThat(read("{\"xml\": {\"select\": \"Data.@Name[*][0]\"}}"))
+                .isEqualTo(new MatchExpression.Native.Xml(Route.parse("Data.@Name[*][0]"), List.of()));
+        // A json member named so is a member like any other
+        assertThat(read("{\"json\": {\"select\": \"[\\\"@Id\\\"].Value\"}}"))
+                .isEqualTo(new MatchExpression.Native.Json(Route.parse("[\"@Id\"].Value"), List.of()));
+    }
+
+    @Test
     void anXmlNameWithAPrefixIsRefusedForALaterRuling() {
         // X7: a name is its local name; a prefix is kept free to mean something later
         assertThatThrownBy(() -> read("{\"xml\": {\"fields\": [\"EventID\", \"ev:Level\"]}}"))

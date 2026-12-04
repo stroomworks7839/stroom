@@ -18,8 +18,11 @@ package stroom.shapeshifter.xmlbench;
 
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.SaxEventSink;
+import stroom.shapeshifter.formats.xml.XmlFormat;
 
 import com.ctc.wstx.stax.WstxInputFactory;
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.helpers.DefaultHandler;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -92,6 +96,22 @@ class XmlParseParityTest {
         return handler.done();
     }
 
+    /// The configuration that reads the corpus with the engine's XML reader (design 42 step 3e):
+    /// each `record` a record, its `data` children a list a body walks, writing the template
+    /// configuration's events from what the reader read.
+    ///
+    /// @return the compiled configuration, the XML reader registered
+    /// @throws Exception when the configuration cannot be read
+    static CompiledProject compileNativeParser() throws Exception {
+        try (InputStream config = XmlParseParityTest.class.getResourceAsStream(
+                "/xmlbench/xml-parse-native.project.json")) {
+            return Shapeshifter.compile(
+                    ProjectReader.read(new String(config.readAllBytes(), StandardCharsets.UTF_8)),
+                    FunctionRegistry.EMPTY,
+                    XmlFormat.register(FormatRegistry.builder()).build());
+        }
+    }
+
     static CompiledProject compileParser() throws Exception {
         try (var config = XmlParseParityTest.class.getResourceAsStream("/xmlbench/parse.project.json")) {
             return Shapeshifter.compile(ProjectReader.read(new String(config.readAllBytes(), StandardCharsets.UTF_8)));
@@ -114,6 +134,11 @@ class XmlParseParityTest {
         assertThat(shapeshifterEvents(parser, bytes)).as("Shapeshifter from bytes").isEqualTo(xerces);
         assertThat(shapeshifterEvents(parser, text.getBytes(StandardCharsets.UTF_8)))
                 .as("Shapeshifter from a string, encoded").isEqualTo(xerces);
+        final CompiledProject nativeParser = compileNativeParser();
+        assertThat(shapeshifterEvents(nativeParser, bytes)).as("Shapeshifter's XML reader from bytes")
+                .isEqualTo(xerces);
+        assertThat(shapeshifterEvents(nativeParser, text.getBytes(StandardCharsets.UTF_8)))
+                .as("Shapeshifter's XML reader from a string, encoded").isEqualTo(xerces);
     }
 
     /** Records events as lines, coalescing text and dropping whitespace-only runs. */

@@ -1175,7 +1175,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 | 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. **Built 2026-11-29** (below) | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
 | 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | an xml project through the parser and through `preview` |
 | 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
-| 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. | the engine's benchmark, xmlbench | the full suite, read against the base |
+| 3e | **Parity and the speed reading.** `EngineBenchmark` gains an `xml_native` workload beside `win_sec_xml`'s regex one, on the same input; design 13's XML rows read beside it. The point is taken whichever way it falls: a native reader slower than the regex configuration on the feed Stroom reads most is a finding for §6. **Built 2026-12-04** (below) | the engine's benchmark, xmlbench | the full suite, read against the base |
 | 3f | **The editor.** The xml kind offered in the match editor and on the match line, in `ReaderMatch`'s form (2f's shape: a route and fields); and, unlike parquet, **tried on a sample**, as json is, the sample being text. | `MatchKind`, `Routes`, `MatchLine`, `SampleTrial`, `SampleController` | client tests; stories, under the leak check |
 
 **Rulings, 2026-11-29**: each as proposed.
@@ -1328,6 +1328,59 @@ says: nothing, but for `xml_in_json_string_native`'s one error, its place and Wo
 A review found the comma `xml_to_json_native` first wrote before every field but `name`, the
 namespace the prefix and the default shared, and template ids two fixtures shared with others;
 each new fixture's ids are now its own.
+
+**3e as built, 2026-12-04.** `EngineBenchmark` gains `xml_native`, a standing row: 3d's
+`win_sec_xml_native` over `win_sec_xml`'s input repeated to the target, compiled with the XML
+reader registered, beside `win_sec_xml`, its regex twin. `XmlParseBenchmark` gains
+`shapeshifterNativeBytes` and `shapeshifterNativeString` over design 13's corpus, through
+`xml-parse-native.project.json`: each `record` a record, its `data` children a list a body walks
+with `for-each` and `get`, writing the template configuration's events. `XmlParseParityTest` holds
+the two new rows to Xerces's events, as it holds the other six, and they were the same on their
+first run.
+
+**No base point.** Phase 3 changed nothing the engine runs: `Level`, `Body` and `Run` are as phase
+2 left them at `2a4f74a5b7`, and the one engine change, 3c's in `Compiler.compile`, is a loop over
+the templates once per compile. A full suite at the base and the head could show the run rows
+nothing but noise, so the cheap check stood in for it, and the quiet box went to the rows that
+are new. Both readings are on one build, `dfaf9980e0` with this step's benchmark changes, the box
+four minutes after a reboot, its load under 0.7, JMH on cpus 4–15
+(`benchmarks/2026-12-04-1055-dfaf9980e0-3e-engine.json`, `…-1059-…-3e-xmlparse.json`).
+
+**On the feed: the native reader does `win_sec_xml`'s job 4.2 times as fast.** `xml_native` reads
+467 ± 10 ops/s, about 117 MiB/s of Windows security events, against `win_sec_xml`'s 111 ± 3: one
+reading of each event in place of 55 regexes over its lines. `json_native`, run beside them as the
+box's check, reads 1554 ± 21 against 1f's 1522 ± 45.
+
+**On design 13's corpus: half the template configuration's speed.** At 100k records the native
+rows take 232 ± 6 ms from bytes and 232 ± 4 from a string, against the template configuration's
+121 ± 23 and 116 ± 8, Xerces's 124 ± 15 and Woodstox's own 59 ± 7; the incumbents read as they
+did on 2026-09-17 (`2026-09-17-0809-5aba21c683-xmlparse.json`), within their intervals at every
+size. Split by a probe, best of twelve at 100k: the reader's walk alone, each record its slice,
+65 ms, a tenth over Woodstox's; building each record's `data`, a list of a map per element, 58
+more; the body, a `for-each` and two `get`s per element and 600,000 element writes, 100 more. The
+corpus is the case the template configuration was built for, small records of attributes it
+captures as slices; the cost the native rows pay is §2's value model, a map made for each element
+and read again by a generic body, not the reader. That is §10's "A record's maps reused" and the
+interned member name the reader does not yet keep (`@` and a name made for every attribute read),
+and it is §6's to weigh: the feed is where the native reader wins, and the corpus where it does
+not.
+
+**At 1M records the native rows measured nothing.** The corpus is 293 MB there, over the 256 MiB a
+native root holds whole until phase 5 streams, and each run was refused with its FATAL, which the
+rows' 108 ± 205 and 216 ± 262 ms timed. Those two rows are taken out of the filed results, which
+hold 22 of the run's 24, so that nothing that reads them takes a refusal for a parse. The native
+rows of both parse benchmarks now fail where the run says anything, and at 1M the XML ones fail
+every run until phase 5; JSON's 1M corpus is 151 MB and its 1f readings stand.
+
+A review found three more things, fixed with it. `EngineBenchmark`'s native rows, `xml_native`'s
+behind the 4.2 among them, are run once at setup, outside the measured code, and refused there if
+the run says anything: `win_sec_xml_native` runs under `ignore_errors`, so a record a reader could
+not read would be dropped in silence and the row read faster. From 3b, a route ending `#text` built
+its element's whole value to read one member of it, every map beneath it with it; it now reads the
+element's own text and skips its children unbuilt, as a record's `#text` field does. From 3a, the
+model took an xml route that goes on past an attribute or `#text`, which are text and hold no
+members, and the reader then matched nothing in silence; such a route is refused when the model is
+read, where `[*]` and `[0]`, which over one value are that value, may still follow.
 
 ## 10. Possible future work
 

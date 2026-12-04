@@ -441,7 +441,7 @@ final class XmlRecords implements Records {
         final int at = startOf();
         final TypedValue value;
         if (TEXT.equals(name)) {
-            value = value() instanceof final TypedValue.Map map ? map.get(TEXT_KEY) : null;
+            value = ownText();
         } else {
             value = attribute(name.substring(1));
             reader.skipElement();
@@ -454,6 +454,27 @@ final class XmlRecords implements Records {
         start = at;
         end = endOf();
         return true;
+    }
+
+    // The #text of the element the parser starts (X2), its children skipped unbuilt; null where it
+    // has none. The parser is left at its end.
+    private TypedValue ownText() throws XMLStreamException {
+        final boolean attributes = reader.getAttributeCount() > 0;
+        final StringBuilder text = new StringBuilder();
+        boolean children = false;
+        while (reader.next() != XMLStreamConstants.END_ELEMENT) {
+            switch (reader.getEventType()) {
+                case XMLStreamConstants.START_ELEMENT -> {
+                    children = true;
+                    reader.skipElement();
+                }
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> text.append(reader.getText());
+                default -> {
+                    // Comments and instructions are nothing
+                }
+            }
+        }
+        return holdsText(text, attributes, children) ? TypedValue.of(text.toString()) : null;
     }
 
     // The attribute of a local name, the last where two in different namespaces share it, as a

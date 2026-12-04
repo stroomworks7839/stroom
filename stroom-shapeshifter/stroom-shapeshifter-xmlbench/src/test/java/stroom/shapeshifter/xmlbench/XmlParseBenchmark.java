@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.xmlbench;
 
+import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.graph.CompiledProject;
@@ -40,6 +41,7 @@ import org.xml.sax.helpers.DefaultHandler;
 import java.io.ByteArrayInputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import javax.xml.parsers.SAXParserFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -54,8 +56,9 @@ import javax.xml.stream.XMLStreamReader;
  * Woodstox's StAX — and the third is the engine running a configuration that tokenises
  * <em>this corpus's shape</em>: elements, attributes and text, entities decoded; no CDATA,
  * comments, processing instructions or DTD. It is a comparison for this document shape, not
- * a claim that the engine is an XML parser. {@link XmlParseParityTest} holds all six rows to
- * identical events.
+ * a claim that the engine is an XML parser. Its native rows read the corpus with the engine's
+ * XML reader (design 42 step 3e), which is one, Woodstox's: the same events, written by a body
+ * over the reader's fields. {@link XmlParseParityTest} holds all eight rows to identical events.
  *
  * <p>The engine is byte-native, so its string row is a UTF-8 encode and then the byte parse,
  * and the encode is inside the measured region: that is what handing it a string costs. The
@@ -79,6 +82,7 @@ public class XmlParseBenchmark {
     private SAXParserFactory saxFactory;
     private WstxInputFactory staxFactory;
     private CompiledProject parser;
+    private CompiledProject nativeParser;
 
     @Setup
     public void setup() throws Exception {
@@ -91,6 +95,7 @@ public class XmlParseBenchmark {
             parser = Shapeshifter.compile(ProjectReader.read(
                     new String(config.readAllBytes(), StandardCharsets.UTF_8)));
         }
+        nativeParser = XmlParseParityTest.compileNativeParser();
     }
 
     @Benchmark
@@ -131,6 +136,35 @@ public class XmlParseBenchmark {
         Shapeshifter.run(parser, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
                 new SaxEventSink(handler));
         return handler.total();
+    }
+
+    /// The engine's XML reader, from bytes.
+    ///
+    /// @return the count of elements, attributes and characters
+    @Benchmark
+    public long shapeshifterNativeBytes() {
+        final Counting handler = new Counting();
+        said(Shapeshifter.run(nativeParser, new ByteArrayInputStream(bytes), new SaxEventSink(handler)));
+        return handler.total();
+    }
+
+    /// The engine's XML reader, from a string: the encode is measured, as in [#shapeshifterString].
+    ///
+    /// @return the count of elements, attributes and characters
+    @Benchmark
+    public long shapeshifterNativeString() {
+        final Counting handler = new Counting();
+        said(Shapeshifter.run(nativeParser, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
+                new SaxEventSink(handler)));
+        return handler.total();
+    }
+
+    // A native run that says anything was refused or cut short, and timed no parse: past 256 MiB
+    // its root holds no input until a native format streams (design 42 phase 5, step 3e)
+    private static void said(final List<Message> messages) {
+        if (!messages.isEmpty()) {
+            throw new IllegalStateException("The native parse was refused, so nothing was measured: " + messages);
+        }
     }
 
     private static long stax(final XMLStreamReader reader) throws Exception {

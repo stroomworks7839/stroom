@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.xmlbench;
 
+import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.graph.CompiledProject;
@@ -41,6 +42,7 @@ import tools.jackson.core.json.JsonFactory;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -121,7 +123,7 @@ public class JsonParseBenchmark {
     @Benchmark
     public long shapeshifterNativeBytes() {
         final Counting handler = new Counting();
-        Shapeshifter.run(nativeParser, new ByteArrayInputStream(bytes), new SaxEventSink(handler));
+        said(Shapeshifter.run(nativeParser, new ByteArrayInputStream(bytes), new SaxEventSink(handler)));
         return handler.total();
     }
 
@@ -131,9 +133,17 @@ public class JsonParseBenchmark {
     @Benchmark
     public long shapeshifterNativeString() {
         final Counting handler = new Counting();
-        Shapeshifter.run(nativeParser, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
-                new SaxEventSink(handler));
+        said(Shapeshifter.run(nativeParser, new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)),
+                new SaxEventSink(handler)));
         return handler.total();
+    }
+
+    // A native run that says anything was refused or cut short, and timed no parse: past 256 MiB
+    // its root holds no input until a native format streams (design 42 phase 5, step 3e)
+    private static void said(final List<Message> messages) {
+        if (!messages.isEmpty()) {
+            throw new IllegalStateException("The native parse was refused, so nothing was measured: " + messages);
+        }
     }
 
     private static long tokens(final JsonParser json) throws Exception {

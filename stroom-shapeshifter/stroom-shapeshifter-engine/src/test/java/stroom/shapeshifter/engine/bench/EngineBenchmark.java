@@ -28,6 +28,7 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.match.FormatRegistry;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.formats.json.JsonFormat;
+import stroom.shapeshifter.formats.xml.XmlFormat;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -74,7 +75,10 @@ import java.util.concurrent.TimeUnit;
  * keys and sequences, so what it measures is variable resolution and the engine's own
  * iteration variables (design 30). {@code json_native} is the native JSON reader (design 42):
  * JSON lines read as records by Jackson and written by a body over their fields, the same job
- * and output as {@code json_to_xml}, its regex twin, which runs by name.
+ * and output as {@code json_to_xml}, its regex twin, which runs by name. {@code xml_native} is
+ * the native XML reader (design 42 step 3e): Windows security events read as records by
+ * Woodstox, each {@code Data} by its name, the same job and output as {@code win_sec_xml}, its
+ * regex twin, which stands beside it.
  *
  * <p>{@code compile} is measured too, because a configuration that compiles per stream would be
  * paying it per stream — and because the compilation stage is where the optimisation work is
@@ -101,7 +105,7 @@ public class EngineBenchmark {
      */
     @Param({"regex_lines", "csv_header", "ausearch", "ausearch_dispatch", "apache_httpd",
             "win_sec", "win_sec_strict", "win_sec_xml", "progressive_text", "avro_users",
-            "log_sessions", "element_storm", "json_native"})
+            "log_sessions", "element_storm", "json_native", "xml_native"})
     public String workload;
 
     private Project project;
@@ -194,9 +198,28 @@ public class EngineBenchmark {
                 streamed("projects/json_to_xml_native/project.json",
                         FixtureLedger.bytes("projects/json_to_xml_native/input.txt"));
             }
+            // Windows security events read by the native reader, and the same job by regex, which
+            // stands as win_sec_xml: the twins write the same output from the same input (design
+            // 42 step 3d).
+            case "xml_native" -> {
+                formats = XmlFormat.register(FormatRegistry.builder()).build();
+                streamed("projects/win_sec_xml_native/project.json",
+                        FixtureLedger.bytes("projects/win_sec_xml_native/input.xml"));
+            }
             case "json_to_xml" -> streamed("projects/json_to_xml/project.json",
                     FixtureLedger.bytes("projects/json_to_xml/input.txt"));
             default -> throw new IllegalArgumentException(workload);
+        }
+        if (formats != FormatRegistry.EMPTY) {
+            // A native row is checked once, outside the measured code: under ignore_errors a
+            // record a reader cannot read is dropped in silence, and a row that drops records reads
+            // faster (design 42 step 3e's review)
+            final List<Message> said = Shapeshifter.run(compiled, new ByteArrayInputStream(input),
+                    new XmlByteSink(OutputStream.nullOutputStream()));
+            if (!said.isEmpty()) {
+                throw new IllegalStateException(workload + " says something over its input, so would time "
+                                                + "less than its job: " + said);
+            }
         }
     }
 
