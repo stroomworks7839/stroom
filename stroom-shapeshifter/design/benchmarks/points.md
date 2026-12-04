@@ -1053,6 +1053,57 @@ paid once per configuration.
 forks each (`2026-11-28-1532-b6ef4b9de0-json-pair.json`), the native reader does the same job
 to the same bytes at 1464 ± 107 ops/s against the regex configuration's 822 ± 26: 1.8 times.
 
+## Design 50 phase 0 — 2026-12-04, run 18:06 to 21:00
+
+Two points, the full suite each: `3d651684aa`, the last code before design 50 (design 42 step
+3f), and `41b4e8f400`, phase 0 done (steps 0a to 0c, the doc comments' conversion, which changes
+no class, and S19). Files `2026-12-04-1806-3d651684aa-full.json` and
+`2026-12-04-1827-41b4e8f400-full.json`; the box quiet, Friday evening, load under 0.7 before each
+run. Run rows, ops/s, ± the 99.9% interval:
+
+| Workload | 3d651684aa | 41b4e8f400 | Δ |
+|---|---|---|---|
+| regex_lines | 936 ± 18 | 941 ± 10 | +0.6% |
+| csv_header | 349 ± 2 | 335 ± 3 | −4.0% |
+| apache_httpd | 362 ± 6 | 359 ± 2 | −0.9% |
+| ausearch | 405 ± 12 | 400 ± 14 | −1.2% |
+| ausearch_dispatch | 524 ± 12 | 512 ± 10 | −2.3% |
+| win_sec | 69.3 ± 2.1 | 69.7 ± 2.2 | +0.5% |
+| win_sec_strict | 49.4 ± 2.0 | 48.9 ± 2.0 | −1.0% |
+| win_sec_xml | 113 ± 4 | 112 ± 4 | −0.7% |
+| progressive_text | 1748 ± 12 | 1732 ± 6 | −0.9% |
+| element_storm | 167 ± 3 | 163 ± 7 | −2.1% |
+| log_sessions | 150 ± 12 | 155 ± 8 | +4.0% |
+| avro_users | 403 ± 6 | 390 ± 14 | −3.3% |
+| json_native | 1555 ± 28 | 1567 ± 30 | +0.8% |
+| xml_native | 463 ± 18 | 469 ± 18 | +1.2% |
+
+The sequence flagged five run rows and twelve of the fourteen compile rows, so both were
+interleaved, three rounds, the order alternating within each
+(`2026-12-04-1847-0d-interleave-run.json`, `-compile.json`). **The run rows hold**: of
+`csv_header`, `avro_users`, `ausearch_dispatch`, `element_storm` and the control `json_native`,
+none keeps a sign across the rounds but `json_native`'s −0.4 to −1.1%, inside every interval, and
+one reading in fifteen has its intervals apart. The sequence's −4.0% on `csv_header` reads +0.4%
+interleaved: the box's drift.
+
+**The compile rows do not.** `csv_header` read −3.4, −4.5 and −7.8%, `log_sessions` −0.2, −2.6
+and −2.8%, `ausearch_dispatch` −0.7, −2.8 and −2.0%, while the large `win_sec_xml` and the
+control `element_storm` stayed flat: a fixed cost per compile, the larger the smaller the
+configuration. Bisected over 0a, 0b, 0c and S19, interleaved, the order rotated each round
+(`2026-12-04-2010-0d-bisect-compile.json`): **step 0b carries it**, `csv_header` −4.2 to −6.1%
+and `log_sessions` −2.5 to −2.9% against the base in every round, 0a flat, 0c and S19 adding
+nothing measurable. Step 0b's compile change is `ReferenceCheck`'s: every read now records whether
+a stream may stand there and into what, captures with a cast are collected for a check, and a
+variable with a body owes a typed use. `-prof gc` puts its allocation at +436 bytes a compile on
+`csv_header` (+3.0%) and +1,312 on `log_sessions` (+1.4%).
+
+One suspect was probed and refuted: the lookup of whether a name is bound in place, which 0b
+hoisted out of an `&&` and so made on every read. Made lazy again it recovered nothing
+(`2026-12-04-2050-0d-probe-lazy-implicit.json`: `csv_header` −4.2 to −6.1% beside the head's −5.1
+to −5.8%), and was taken back out. The cost is about 100 nanoseconds a compile, paid once per
+configuration where a configuration's records are paid per record; it is recorded here, not
+chased further, unless a compile row comes to matter.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter
