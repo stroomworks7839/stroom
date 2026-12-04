@@ -445,7 +445,8 @@ body written against the canonical image is the body written against the text. A
    namespace prefix that no regex configuration reads right — the phase's reason.
 4. **Avro** with a reader schema; **protobuf** from a descriptor. Each with a fixture whose
    configuration needs what the reader adds, so the phase has a reason.
-5. **Streaming** a framed native format through the window — owed, not on demand (ruling
+5. **Streaming** — *superseded 2026-12-04 by design 50 (S8), whose phase 3 it is: readers named
+   at the dispatch and read from a stream, the native arms removed.* As first written: streaming a framed native format through the window — owed, not on demand (ruling
    5): large inputs cannot be held whole. The contract is design 23's for text applied to a
    record: the window holds a record's bytes until its templates are done with it. With plain values that is group 0's
    image alone: what a reader filled holds nothing of the window, and what a configuration keeps
