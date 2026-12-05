@@ -234,7 +234,7 @@ class TestXmlRecords {
         final List<Read> reads = readAll(new XmlReader(Route.ROOT, List.of()), data, 0, data.length, 1);
 
         assertThat(reads).extracting(Read::answer, Read::start, Read::end)
-                .containsExactly(tuple(Records.RECORD, 3, 11));
+                .containsExactly(tuple(Records.RECORD, 3L, 11L));
     }
 
     @Test
@@ -243,7 +243,7 @@ class TestXmlRecords {
 
         final List<Read> reads = readAll(new XmlReader(Route.ROOT, List.of("x")), data, 0, data.length, 2);
 
-        assertThat(reads).extracting(Read::answer, Read::start).containsExactly(tuple(Records.UNREADABLE, 3));
+        assertThat(reads).extracting(Read::answer, Read::start).containsExactly(tuple(Records.UNREADABLE, 3L));
         assertThat(reads.get(0).problem()).isEqualTo("the XML cannot be read at byte 3 of its content (line 1, "
                                                      + "character 4 of the line): its bytes are not UTF-8, which XML "
                                                      + "is read as here");
@@ -388,8 +388,8 @@ class TestXmlRecords {
 
         final List<Read> reads = readAll(new XmlReader(Route.parse("e[*]"), List.of()), data, 0, data.length, 1);
 
-        assertThat(reads).extracting(Read::start, Read::end).containsExactly(tuple(3, 3 + 3 + 4 + 4),
-                tuple(14, 22));
+        assertThat(reads).extracting(Read::start, Read::end).containsExactly(tuple(3L, 3L + 3 + 4 + 4),
+                tuple(14L, 22L));
         assertThat(reads.get(1).groups()[0]).isEqualTo(TypedValue.of("<e>x</e>"));
     }
 
@@ -446,7 +446,7 @@ class TestXmlRecords {
     }
 
     /// One answer of [Records#next], and what came with it.
-    private record Read(int answer, TypedValue[] groups, int start, int end, String problem) {
+    private record Read(int answer, TypedValue[] groups, long start, long end, String problem) {
 
     }
 }

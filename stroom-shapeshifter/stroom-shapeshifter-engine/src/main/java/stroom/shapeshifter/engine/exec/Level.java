@@ -614,7 +614,7 @@ final class Level {
         int ordinal = 0;
         int untaken = 0;
         int firstUntaken = 0;
-        int stuckAt = Records.NOWHERE;
+        long stuckAt = Records.NOWHERE;
         while (!limited || open > 0) {
             final int read = records.next(union);
             if (read == Records.END) {
@@ -622,20 +622,20 @@ final class Level {
             }
             ordinal++;
             // The reader counts from the stream's start, which is the region's
-            final int at = records.start();
-            final int start = at == Records.NOWHERE ? Records.NOWHERE : from + at;
-            final long inputOffset = start == Records.NOWHERE
+            final long at = records.start();
+            final int index = indexOf(at, data, from);
+            final long inputOffset = at == Records.NOWHERE
                     ? Instrument.UNLOCATABLE
-                    : locate(inputBase, start - from);
+                    : locate(inputBase, at);
             if (read != Records.RECORD) {
-                if (start != Records.NOWHERE && start == stuckAt) {
+                if (at != Records.NOWHERE && at == stuckAt) {
                     messages.add(new Message(Severity.ERROR, Body.modeName(mode, true)
                                                              + " could not read past content offset "
-                                                             + (start - from) + "; the level cannot make progress."));
+                                                             + at + "; the level cannot make progress."));
                     break;
                 }
                 unreadable(templates, level, records, inputBase, ignoreErrors, mode);
-                stuckAt = start;
+                stuckAt = at;
                 continue;
             }
             stuckAt = Records.NOWHERE;
@@ -653,8 +653,7 @@ final class Level {
                 fill(union, indexes[i], groups[i]);
                 final MatchResult match = matches[i];
                 final boolean takes = guarded(candidate, match, counts[i] + 1, parentMatch, depth);
-                attempted(depth, candidate.template().id(), timing, takes, inputOffset,
-                        start == Records.NOWHERE ? Instrument.NOT_A_SLICE : start);
+                attempted(depth, candidate.template().id(), timing, takes, inputOffset, index);
                 if (!takes) {
                     continue;
                 }
@@ -662,7 +661,7 @@ final class Level {
                 // What the body dispatches is placed from the record, and only when the record's
                 // image is the input's own bytes where the reader says the record lies: a serialised
                 // image, or none, is no part of the input to point into (design 18 §7 G2).
-                final long base = inInput(match, data, start) ? inputOffset : Instrument.UNLOCATABLE;
+                final long base = inInput(match, data, index) ? inputOffset : Instrument.UNLOCATABLE;
                 if (candidate.consume()) {
                     enter(candidate);
                     body.body(candidate.body(), match, 1, image(match), out, base, ignoreErrors, depth);
@@ -777,12 +776,29 @@ final class Level {
         }
     }
 
+    /// Where a record lies in the array the reading is over: a reader counts from the stream's start,
+    /// and a stream's offsets may pass 2 GiB (design 50 step 3a), where no array reaches.
+    ///
+    /// @param at   the record's offset from the region's start, or [Records#NOWHERE]; no offset below 0, a
+    ///             reader's fault, lies in it
+    /// @param data the array the region lies in, or null where it lies in none
+    /// @param from where the region starts in it
+    /// @return the record's index in the array, or [Instrument#NOT_A_SLICE] where it lies in none
+    private static int indexOf(final long at, final byte[] data, final int from) {
+        return at < 0 || data == null || at > data.length - from
+                ? Instrument.NOT_A_SLICE
+                : (int) (from + at);
+    }
+
     /// Whether a record's image is the input's own bytes, where the reader says the record lies.
-    private static boolean inInput(final MatchResult match, final byte[] data, final int start) {
-        return start != Records.NOWHERE
+    ///
+    /// @param index where the record lies in the array the reading is over, or
+    ///              [Instrument#NOT_A_SLICE] where it lies in none
+    private static boolean inInput(final MatchResult match, final byte[] data, final int index) {
+        return index != Instrument.NOT_A_SLICE
                && match.group(0) instanceof final TypedValue.Bytes image
                && image.readArray() == data
-               && image.readOffset() == start;
+               && image.readOffset() == index;
     }
 
     /// A record's counted match: what [#processMatch] does for a byte match, less the skip report,
@@ -845,7 +861,10 @@ final class Level {
         final int contentOffset = locateBase == Instrument.UNLOCATABLE
                 ? Instrument.NOT_A_SLICE
                 : contentOffset(depth, content, inputOffset);
-        final int length = records.start() == Records.NOWHERE ? 0 : records.end() - records.start();
+        // A record's length as the trace counts it, which no record a level offers reaches
+        final int length = records.start() == Records.NOWHERE
+                ? 0
+                : (int) Math.min(Integer.MAX_VALUE, records.end() - records.start());
         instrument.onMatch(frameId, parentFrame(depth), template.id(), template.name(), inputOffset,
                 length, contentOffset, contentLength(content), matchCount, depth);
         if (instrument != Instrument.NONE) {
@@ -1535,7 +1554,7 @@ final class Level {
     }
 
     /// An absolute input offset, unless the base says the content cannot be located.
-    static long locate(final long base, final int offset) {
+    static long locate(final long base, final long offset) {
         return base >= Instrument.UNLOCATABLE ? Instrument.UNLOCATABLE : base + offset;
     }
 }

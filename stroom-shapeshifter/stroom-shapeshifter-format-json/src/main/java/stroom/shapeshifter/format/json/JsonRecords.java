@@ -93,8 +93,8 @@ final class JsonRecords implements Records {
     private final int[] elements;
 
     private boolean done;
-    private int start = NOWHERE;
-    private int end = NOWHERE;
+    private long start = NOWHERE;
+    private long end = NOWHERE;
     private String problem;
 
     /// A reading of a region.
@@ -148,12 +148,12 @@ final class JsonRecords implements Records {
 
     // Held in the array's terms, and said from the stream's start, which is the region's
     @Override
-    public int start() {
+    public long start() {
         return start == NOWHERE ? NOWHERE : start - from;
     }
 
     @Override
-    public int end() {
+    public long end() {
         return end == NOWHERE ? NOWHERE : end - from;
     }
 
@@ -238,7 +238,7 @@ final class JsonRecords implements Records {
     private void read(final TypedValue[] groups) {
         Arrays.fill(groups, null);
         final JsonToken first = parser.currentToken();
-        start = from + (int) parser.currentTokenLocation().getByteOffset();
+        start = from + parser.currentTokenLocation().getByteOffset();
         final JsonGenerator out = image ? imageWriter() : null;
         if (first == JsonToken.START_OBJECT && !fields.isEmpty()) {
             if (out != null) {
@@ -404,12 +404,12 @@ final class JsonRecords implements Records {
 
     // Where the record ends, the parser being at its last token: just past a container's close,
     // and past a scalar's text, which for a string Jackson has read once it is asked for.
-    private int end(final JsonToken first) {
+    private long end(final JsonToken first) {
         return switch (first) {
-            case START_OBJECT, START_ARRAY -> from + (int) parser.currentTokenLocation().getByteOffset() + 1;
+            case START_OBJECT, START_ARRAY -> from + parser.currentTokenLocation().getByteOffset() + 1;
             case VALUE_STRING -> {
                 parser.getString();
-                yield from + (int) parser.currentLocation().getByteOffset();
+                yield from + parser.currentLocation().getByteOffset();
             }
             case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT -> start + parser.getString().length();
             case VALUE_TRUE -> start + "true".length();
@@ -422,10 +422,10 @@ final class JsonRecords implements Records {
         final TokenStreamLocation at = e.getLocation();
         final String why = START_MARKER.matcher(e.getOriginalMessage()).replaceAll("");
         if (at == null || at.getByteOffset() < 0) {
-            start = from + (int) (parser == null ? 0 : Math.max(0, parser.currentLocation().getByteOffset()));
+            start = from + (parser == null ? 0 : Math.max(0, parser.currentLocation().getByteOffset()));
             problem = "the JSON cannot be read: " + why;
         } else {
-            start = from + (int) at.getByteOffset();
+            start = from + at.getByteOffset();
             // Jackson's column counts bytes in a UTF-8 document, so it is called a byte here, and
             // from 0 as the content's byte is, where Jackson counts it from 1.
             problem = "the JSON cannot be read at byte " + at.getByteOffset() + " of its content (line "

@@ -39,7 +39,7 @@ class TestJsonRecords {
         assertThat(reads).extracting(read -> read.groups()[1])
                 .containsExactly(integer(1), integer(2), integer(3));
         assertThat(reads).extracting(Read::start, Read::end)
-                .containsExactly(tuple(0, 8), tuple(9, 17), tuple(20, 28));
+                .containsExactly(tuple(0L, 8L), tuple(9L, 17L), tuple(20L, 28L));
     }
 
     @Test
@@ -53,7 +53,7 @@ class TestJsonRecords {
         // The é is two bytes, so the first record's ten characters are eleven bytes. The region
         // starts at 5, which is the stream's start (design 50 §14, 1a).
         assertThat(reads).extracting(Read::start, Read::end)
-                .containsExactly(tuple(0, 11), tuple(12, 20));
+                .containsExactly(tuple(0L, 11L), tuple(12L, 20L));
         assertThat(new String(data, 5, 11, StandardCharsets.UTF_8)).isEqualTo("{\"a\": \"é\"}");
     }
 
@@ -177,7 +177,7 @@ class TestJsonRecords {
         assertThat(reads).extracting(read -> read.groups()[0].asString())
                 .containsExactly("[1,2]", "\"text\"", "12.50", "true", "false", "null");
         assertThat(reads).extracting(Read::start, Read::end).containsExactly(
-                tuple(0, 6), tuple(7, 13), tuple(14, 19), tuple(20, 24), tuple(25, 30), tuple(31, 35));
+                tuple(0L, 6L), tuple(7L, 13L), tuple(14L, 19L), tuple(20L, 24L), tuple(25L, 30L), tuple(31L, 35L));
     }
 
     @Test
@@ -255,7 +255,7 @@ class TestJsonRecords {
                 2);
 
         assertThat(reads).extracting(Read::answer, Read::start, Read::end, Read::problem)
-                .containsExactly(tuple(Records.UNREADABLE, 0, 0, utf16));
+                .containsExactly(tuple(Records.UNREADABLE, 0L, 0L, utf16));
         assertThat(nul).extracting(Read::answer, Read::problem).containsExactly(tuple(Records.UNREADABLE, utf16));
     }
 
@@ -393,7 +393,7 @@ class TestJsonRecords {
     }
 
     /// One answer of [Records#next], and what came with it.
-    private record Read(int answer, TypedValue[] groups, int start, int end, String problem) {
+    private record Read(int answer, TypedValue[] groups, long start, long end, String problem) {
 
     }
 }

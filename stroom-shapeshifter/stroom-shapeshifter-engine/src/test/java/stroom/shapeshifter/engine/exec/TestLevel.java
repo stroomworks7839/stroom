@@ -223,6 +223,48 @@ class TestLevel {
     }
 
     @Test
+    void aRecordPastTwoGibibytesIsPlacedThere() {
+        // A stream read forward may pass 2 GiB (design 50 step 3a): its records are placed where
+        // the reader says, in no array, and a reader stuck there is named stuck there.
+        final long far = 3L << 30;
+        final Fixed stuck = new Fixed(far + 10, far + 10, null);
+        final Reader reader = new Reader(
+                record(far, far + 3, null, utf8("ann"), null),
+                stuck,
+                stuck);
+        reader.unreadable(stuck);
+        final TraceRecorder trace = new TraceRecorder();
+        final CompiledProject compiled = compile(config(template("people", ROW, ", \"ignore_errors\": true")),
+                Map.of("people", reader));
+        final List<Message> messages = Shapeshifter.runWhole(compiled, "abc".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), trace);
+
+        assertThat(trace.frames()).extracting(TraceRecorder.Frame::inputOffset, TraceRecorder.Frame::inputLength,
+                        TraceRecorder.Frame::contentOffset)
+                .containsExactly(tuple(far, 3, Instrument.NOT_A_SLICE));
+        assertThat(trace.attempts()).extracting(TraceRecorder.Attempt::inputOffset,
+                        TraceRecorder.Attempt::contentOffset)
+                .contains(tuple(far, Instrument.NOT_A_SLICE));
+        assertThat(messages).last().isEqualTo(new Message(Severity.ERROR,
+                "Mode 'records' could not read past content offset " + (far + 10)
+                + "; the level cannot make progress."));
+    }
+
+    @Test
+    void aRecordBeforeItsRegionLiesInNoArray() {
+        // An offset below 0 is a reader's fault, an int that wrapped: the record is no slice of
+        // the input, wherever the offset would take it.
+        final Reader reader = new Reader(record(-5, -2, null, utf8("ann"), null));
+        final TraceRecorder trace = new TraceRecorder();
+        final CompiledProject compiled = compile(config(template("people", ROW, "")), Map.of("people", reader));
+        Shapeshifter.runWhole(compiled, "abc".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), trace);
+
+        assertThat(trace.attempts()).extracting(TraceRecorder.Attempt::contentOffset)
+                .containsExactly(Instrument.NOT_A_SLICE);
+    }
+
+    @Test
     void whatARecordDispatchesIsPlacedFromTheRecord() {
         // Each record's image is its bytes in the input, and its body hands the image to a byte
         // mode: what matches there lies within the record, so the second record's word is at 3.
@@ -740,7 +782,7 @@ class TestLevel {
         return TypedValue.utf8(text.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static Fixed record(final int start, final int end, final TypedValue image, final TypedValue... fields) {
+    private static Fixed record(final long start, final long end, final TypedValue image, final TypedValue... fields) {
         final TypedValue[] groups = new TypedValue[fields.length + 1];
         groups[0] = image;
         System.arraycopy(fields, 0, groups, 1, fields.length);
@@ -753,7 +795,7 @@ class TestLevel {
     }
 
     /// One record a test reader hands out, its groups as the reader fills them.
-    private record Fixed(int start, int end, TypedValue[] groups) {
+    private record Fixed(long start, long end, TypedValue[] groups) {
 
     }
 
@@ -772,6 +814,7 @@ class TestLevel {
 
         private final List<Fixed> records;
         private final List<String> opened = new ArrayList<>();
+        private final List<Fixed> unreadable = new ArrayList<>();
         private int asked;
         private int closed;
 
@@ -786,6 +829,11 @@ class TestLevel {
                     .map(value -> new Fixed(Records.NOWHERE, Records.NOWHERE,
                             new TypedValue[]{null, shared, TypedValue.of(key), TypedValue.of(value)}))
                     .toList();
+        }
+
+        /// Make a record of this reader's unreadable where it is read, placed where it says.
+        void unreadable(final Fixed record) {
+            unreadable.add(record);
         }
 
         @Override
@@ -816,7 +864,7 @@ class TestLevel {
                     }
                     asked++;
                     last = records.get(next++);
-                    if (last == UNREADABLE_RECORD) {
+                    if (last == UNREADABLE_RECORD || unreadable.contains(last)) {
                         return UNREADABLE;
                     }
                     Arrays.fill(groups, null);
@@ -830,11 +878,11 @@ class TestLevel {
                         groups[0] = null;
                     }
                     if (groups[0] == SLICE) {
-                        groups[0] = TypedValue.slice(data, last.start(), last.end(), Encoding.UTF_8);
+                        groups[0] = TypedValue.slice(data, (int) last.start(), (int) last.end(), Encoding.UTF_8);
                     }
                     for (int i = 1; i < groups.length; i++) {
                         if (groups[i] == TAIL) {
-                            groups[i] = TypedValue.slice(data, (last.start() + last.end()) / 2, last.end(),
+                            groups[i] = TypedValue.slice(data, (int) (last.start() + last.end()) / 2, (int) last.end(),
                                     Encoding.UTF_8);
                         }
                     }
@@ -842,12 +890,12 @@ class TestLevel {
                 }
 
                 @Override
-                public int start() {
+                public long start() {
                     return last.start() == NOWHERE ? NOWHERE : last.start() - from;
                 }
 
                 @Override
-                public int end() {
+                public long end() {
                     return last.end() == NOWHERE ? NOWHERE : last.end() - from;
                 }
 
@@ -858,7 +906,7 @@ class TestLevel {
 
                 @Override
                 public String problem() {
-                    return last == UNREADABLE_RECORD ? "a broken record" : null;
+                    return last == UNREADABLE_RECORD || unreadable.contains(last) ? "a broken record" : null;
                 }
             };
         }

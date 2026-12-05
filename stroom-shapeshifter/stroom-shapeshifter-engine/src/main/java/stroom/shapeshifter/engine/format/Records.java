@@ -55,7 +55,7 @@ public interface Records extends AutoCloseable {
 
     /// [#start] and [#end] for a format with no bytes that are this record: a container's, a
     /// columnar file's. Such a record is located by its count alone.
-    int NOWHERE = -1;
+    long NOWHERE = -1;
 
     /// Read the next record into `groups`.
     ///
@@ -65,16 +65,17 @@ public interface Records extends AutoCloseable {
 
     /// Where the record last read begins, an unreadable one included.
     ///
-    /// @return its offset from the start of the stream the reader was opened on, or [#NOWHERE]. An
+    /// @return its offset from the start of the stream the reader was opened on, or [#NOWHERE]: a
+    ///         `long`, since a stream read forward may pass 2 GiB (design 50 step 3a). An
     ///         unreadable record answered twice at the same offset is a reader that has stopped
     ///         moving, and the level stops reading it
-    int start();
+    long start();
 
     /// Where the record last read ends.
     ///
     /// @return its end, from the start of the stream the reader was opened on, exclusive, or
     ///         [#NOWHERE]
-    int end();
+    long end();
 
     /// Why the last record could not be read.
     ///

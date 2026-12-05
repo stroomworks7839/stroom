@@ -40,6 +40,10 @@
                       }
                     ]
                   },
+                  "read": {
+                    "format": "xml",
+                    "route": "record[*]"
+                  },
                   "mode": "record"
                 }
               }
@@ -53,8 +57,7 @@
       "name": "record",
       "mode": "record",
       "match": {
-        "xml": {
-          "select": "record[*]",
+        "record": {
           "fields": [
             "data"
           ]

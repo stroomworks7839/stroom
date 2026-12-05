@@ -29,6 +29,9 @@
            }
           ]
          },
+         "read": {
+          "format": "json"
+         },
          "mode": "record",
          "max_depth": 64
         }
@@ -43,7 +46,7 @@
    "name": "record",
    "mode": "record",
    "match": {
-    "json": {
+    "record": {
      "fields": [
       "date",
       "time",

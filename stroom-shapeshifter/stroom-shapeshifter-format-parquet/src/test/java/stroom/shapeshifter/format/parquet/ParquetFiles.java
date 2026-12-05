@@ -157,7 +157,7 @@ final class ParquetFiles {
     /// @param problem what [Records#problem] said
     /// @param start   what [Records#start] said
     /// @param end     what [Records#end] said
-    record Read(int answer, TypedValue[] groups, String problem, int start, int end) {
+    record Read(int answer, TypedValue[] groups, String problem, long start, long end) {
 
         @Override
         public String toString() {

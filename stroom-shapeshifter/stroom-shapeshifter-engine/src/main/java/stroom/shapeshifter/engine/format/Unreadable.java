@@ -41,12 +41,12 @@ final class Unreadable implements Records {
     }
 
     @Override
-    public int start() {
+    public long start() {
         return NOWHERE;
     }
 
     @Override
-    public int end() {
+    public long end() {
         return NOWHERE;
     }
 

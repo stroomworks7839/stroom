@@ -671,6 +671,62 @@ moves to phase 3 with it.
 | Q-P8 | What does the document's body do in a stream root, its input a stream (2b)? | **It runs once, whole, over the input**: a document template that captures group 0, or whose apply-templates reads, holds the input as a stream that seeks, up to the native limit, as its group 0; its captures bind first, and each apply-templates is a dispatch like any other's, with no split around a loop. E37 is lifted for a stream root alone, its body reading group 0 and nothing else of the match. *Ruled 2026-12-05.* |
 | Q-P9 | Are a stream root's bytes decoded first? | **No: as stored.** A stream root's input is never transcoded and its byte-order mark is not skipped, as a binary native root's is now: what the bytes mean is the format's, or the configuration's, to say, and sizes, slices and offsets are the file's. *Ruled 2026-12-05.* |
 
+## 16. Phase 3, in steps — proposed and ruled 2026-12-05
+
+Streaming. One commit a step. The corpus holds byte for byte throughout, and a stream over memory
+is read where it lies as now, so the format rows pay nothing for a reader that can also read
+forward: only a stream that is not over memory is read forward.
+
+**What the root becomes.** A stream root that reads its input once and does nothing else with it
+— every apply-templates over group 0 reads, there is one, and the document captures nothing — is
+handed the input as the forward stream it is, read once, held nowhere. Any other stream root needs
+its input to seek: a capture of group 0 slices it, and a second read reads it again. That input is
+spilled (S4), copied once to a file up to the spill's bound, and the stream over the file seeks as
+the stream over memory did. Either way `Run.STREAM_ROOT_LIMIT` and the held input go, and the run's
+memory no longer grows with its input: what bounds a stream root is the disk the spill may use.
+A format that seeks handed a forward stream is spilled the same way (1d), so Parquet at a forward
+root is read as it is read at a spilled one; E9 is that.
+
+**What a reader is handed.** A forward stream, whose offsets can pass 2 GiB: `Records.start` and
+`end` become `long`, as the instrument's places already are. JSON reads forward through Jackson's
+byte parser, its image its compact form as now. XML reads forward through Woodstox over a UTF-8
+decoder of the format's own that refuses a byte that is no UTF-8 where it lies (X6, D38) and counts
+the bytes each character took, so a place is in bytes for what Woodstox still holds buffered, not
+for the region; its group 0, the record's own bytes (X5), is copied from the stream as the record is
+read, and only where a template reads it, and placed in the input where it lay. A text stream in an
+encoding that is not UTF-8 is decoded as it is read, not first, its records unplaced as now.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 3a | **Offsets past 2 GiB.** `Records.start` and `end` are `long`, and the level's arithmetic on them with it; a stream over memory still says where its bytes lie in the array it is over. | engine `format`, `Level`; each format's records | engine and formats `check`; a test reader whose records lie past 2 GiB, placed there |
+| 3b | **JSON forward.** A stream not over memory is read by Jackson's byte parser on its `InputStream`; over memory, as now. Unreadable once and then the end, as P3 rules; a source that fails to read is the input's failure, as 1a ruled. | `format-json` | formats `check`; JSON read forward from a source that hands a byte at a time, its records and places the ones read in place; a 3 GiB generated stream read in a small heap |
+| 3c | **XML forward.** Woodstox over the format's counting UTF-8 decoder; `CharOffsets` goes; group 0 copied as read where it is asked for (Q-S2). | `format-xml` | formats `check`; XML read forward against in place, the same records, images and places; a byte that is no UTF-8 refused where it lies |
+| 3d | **Text decoded as it is read.** `WholeStream.openText` decodes a stream in another encoding as it reads it, for a forward stream as for one over memory. `WholeStream` is left to what reads whole, Parquet over memory. | engine `format` | the encoding tests of 2c, forward |
+| 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
+| 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
+| 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. | design/benchmarks; a memory test in the xmlbench module | those rows; the memory test |
+
+**Built, 3a (2026-12-05).** `Records.start`, `end` and `NOWHERE` are `long`. The level places a
+record from its offset alone, and asks for an index into the array only where the record lies in
+one; a reader stuck past 2 GiB is named stuck there. XML keeps an index of its own, `NO_INDEX`,
+until 3c reads it forward. The xmlbench module's two native configurations still used the match
+arms 2d took out, and their parity tests had failed since 2d: they read on the dispatch now, as 2c
+spelt the engine's fixtures. Nothing in the build ties a benchmark's configuration to the step
+that changes its syntax: xmlbench's `check` is to be run with the engine's and the formats' at each
+step from here. JSON's offsets are Jackson's `long` throughout, with no `int` between them and the
+level, so 3b has no cast to find; and a record whose offset is below 0, a reader's fault, is placed
+in no array.
+
+**Ruled 2026-12-05, each as proposed:**
+
+| # | Question | Ruling |
+|---|---|---|
+| Q-S1 | A stream root whose input must seek, one that captures group 0 or reads it twice: spilled, or held in memory up to today's limit? | **Spilled**: the limit goes, as §7 says; memory never grows with the input, and the disk's bound is configured, as S4's is. |
+| Q-S2 | XML's group 0 read forward: the record's own bytes, copied as read, or Woodstox's serialisation of it? | **Its own bytes, copied** where a template reads group 0, and placed where they lay: X5 holds, and no golden moves. |
+| Q-S3 | The spill's bound and directory in Stroom? | **Stroom's temporary directory, and a bound of 10 GiB** by a config property, `stroom.shapeshifter.spillLimit` beside the parser's others; an engine run outside Stroom is given its own, the engine having no default. |
+| Q-S4 | The editor's sample of a binary record, read whole up to `STREAM_ROOT_LIMIT` (2e of design 42): what bounds it once the limit goes? | **A bound of its own in the pipeline**, the same 256 MiB, until phase 5 reads Stroom's sources as streams. |
+| Q-S5 | A binary read below the root's own dispatch: detected where? | **Anywhere in the project**: a project reads binary where any read in it names a binary format. Conservative where a binary read is unreachable from the root, which a project has no reason to hold. |
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |

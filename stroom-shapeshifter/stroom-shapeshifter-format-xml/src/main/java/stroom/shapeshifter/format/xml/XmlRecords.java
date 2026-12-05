@@ -91,6 +91,9 @@ final class XmlRecords implements Records {
     // it reuses: the region's characters are never held, only checked
     private static final int DECODE_CHUNK = 8192;
 
+    // [Records#NOWHERE] as an index into the array
+    private static final int NO_INDEX = (int) NOWHERE;
+
     private static final byte[] BYTE_ORDER_MARK = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
     private final XMLInputFactory factory;
@@ -128,8 +131,9 @@ final class XmlRecords implements Records {
     private int cut;
 
     private boolean done;
-    private int start = NOWHERE;
-    private int end = NOWHERE;
+    // Where the record last read lies in the array, or nowhere: an index, as the region is held
+    private int start = NO_INDEX;
+    private int end = NO_INDEX;
     private String problem;
 
     /// A reading of a region.
@@ -220,13 +224,13 @@ final class XmlRecords implements Records {
 
     // Held in the array's terms, and said from the stream's start, which is the region's
     @Override
-    public int start() {
-        return start == NOWHERE ? NOWHERE : start - from;
+    public long start() {
+        return start == NO_INDEX ? NOWHERE : start - from;
     }
 
     @Override
-    public int end() {
-        return end == NOWHERE ? NOWHERE : end - from;
+    public long end() {
+        return end == NO_INDEX ? NOWHERE : end - from;
     }
 
     @Override
