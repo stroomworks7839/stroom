@@ -32,7 +32,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /// What one template's body refers to — the templates it calls and the applies it makes —
@@ -193,6 +195,76 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
             throw new ConfigException("The document dispatches its input into " + modeName(rootMode)
                                       + ", whose templates are records: the input is bytes, and a record is"
                                       + " handed a value");
+        }
+    }
+
+    /// A read hands a mode records (design 50 §15): a mode a read reaches holds `record`
+    /// templates, and the named or document templates a mode may share. And a dispatch into a mode
+    /// of records is strict, lax or classify (Q-P7): `any` excises and `lexer` takes the longest
+    /// match, and both are about bytes at a cursor, where a record is offered whole.
+    ///
+    /// @param project the configuration
+    /// @param uses    each template's applies
+    /// @throws ConfigException naming the template a read cannot hand records to, or the dispatch
+    static void refuseReads(final Project project, final List<TemplateUses> uses) {
+        final Map<String, String> kinds = BodyCompiler.modeKinds(project);
+        for (final TemplateUses use : uses) {
+            for (final OutputNode.ApplyDirective directive : use.applies()) {
+                final String mode = directive.mode();
+                if (directive.read() != null) {
+                    refuseDocumentRead(use.template(), directive);
+                    refuseNonRecords(project, use.template(), directive);
+                }
+                if (directive.read() == null && !BodyCompiler.RECORD.equals(kinds.get(mode))) {
+                    continue;
+                }
+                final Dispatch effective = Dispatch.effective(directive.dispatch(), project);
+                if (effective == Dispatch.ANY || effective == Dispatch.LEXER) {
+                    final String as = "'" + effective.name().toLowerCase(Locale.ROOT) + "'";
+                    throw new ConfigException("Template '" + use.template().name() + "' dispatches into "
+                                              + modeName(mode) + ", whose templates are records, as "
+                                              + (directive.dispatch() == null
+                                                      ? as + ", the source's default"
+                                                      : as)
+                                              + ": a record is offered whole, and any and lexer are about bytes"
+                                              + " at a cursor; strict, lax or classify choose between records"
+                                              + (directive.dispatch() == null
+                                                      ? ", and one set on the apply-templates overrides the"
+                                                        + " default"
+                                                      : ""));
+                }
+            }
+        }
+    }
+
+    // A read on the document template's dispatch, which reads the input as bytes until the root
+    // becomes a stream (design 50 §15, step 2b)
+    private static void refuseDocumentRead(final Template reading, final OutputNode.ApplyDirective directive) {
+        if (reading.match() instanceof MatchExpression.Source) {
+            throw new ConfigException("Template '" + reading.name() + "' reads " + directive.read().format()
+                                      + " on the document's apply-templates, which cannot read yet: the"
+                                      + " document hands its modes the input's bytes, and a template it hands"
+                                      + " them to can read them");
+        }
+    }
+
+    // A template in the mode a read reaches that is not a record, nor a named or the document's
+    private static void refuseNonRecords(final Project project,
+                                         final Template reading,
+                                         final OutputNode.ApplyDirective directive) {
+        for (final Template template : project.templates()) {
+            final MatchExpression match = template.match();
+            if (Objects.equals(template.mode(), directive.mode())
+                && !(match instanceof MatchExpression.Record)
+                && !(match instanceof MatchExpression.Source)
+                && !(match instanceof MatchExpression.Named)) {
+                final String kind = kindOf(match);
+                throw new ConfigException("Template '" + template.name() + "' "
+                                          + (kind == null ? "matches bytes" : "reads " + kind) + " in "
+                                          + modeName(directive.mode()) + ", which template '" + reading.name()
+                                          + "' reads " + directive.read().format() + " into: a read hands a"
+                                          + " mode records, and only record templates match them");
+            }
         }
     }
 

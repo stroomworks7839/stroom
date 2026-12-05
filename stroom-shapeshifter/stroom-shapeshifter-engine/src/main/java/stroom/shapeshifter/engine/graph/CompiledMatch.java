@@ -235,7 +235,9 @@ public sealed interface CompiledMatch {
     /// @param keys       each field's key, by group from 1, made once here so that a record's fill
     ///                   allocates none; entry 0 unused
     /// @param groupNames each group's field name, entry 0 the record itself
-    record Record(TypedValue[] keys, String[] groupNames) implements CompiledMatch {
+    /// @param image      whether the template reads group 0, the record's image where a reader read
+    ///                   it, so that a read on the dispatch makes one only where it is read
+    record Record(TypedValue[] keys, String[] groupNames, boolean image) implements CompiledMatch {
 
     }
 

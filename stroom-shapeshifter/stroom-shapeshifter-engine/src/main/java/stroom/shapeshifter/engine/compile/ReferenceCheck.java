@@ -97,8 +97,8 @@ final class ReferenceCheck {
 
     /// What a stream may be used for, said where a use is refused (design 50 S3, S11).
     private static final String STREAM_USES = ": a stream is captured into another stream, handed to a byte mode"
-                                              + " by apply-templates, measured with size, cut with slice, or read with"
-                                              + " bytes and a limit (design 50 S3).";
+                                              + " by apply-templates or read as a format on one, measured with size,"
+                                              + " cut with slice, or read with bytes and a limit (design 50 S3).";
 
     /// Whether the reference being read must produce text — a collection there is refused.
     private boolean asText = true;
@@ -253,10 +253,11 @@ final class ReferenceCheck {
             }
             case OutputNode.ApplyTemplates value -> {
                 inApplySelect = true;
-                // A byte mode is handed a stream and reads it through a window (design 50 0c); a
-                // reader's mode is handed one in phase 2, and is refused it until then
+                // A byte mode is handed a stream and reads it through a window (design 50 0c), and
+                // a read on the dispatch reads one (§15); a mode of records or a format's arm
+                // handed one without a read is refused it
                 final String mode = value.directive().mode();
-                streamOk = !modeKinds.containsKey(mode);
+                streamOk = !modeKinds.containsKey(mode) || value.directive().read() != null;
                 handedTo = streamOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
                 read(value.directive().select());
                 streamOk = false;
@@ -847,8 +848,8 @@ final class ReferenceCheck {
     /// Where a stream was read that it may not go, as a refusal says it.
     private static String where(final Read read) {
         if (read.handedTo() != null) {
-            return "to hand to " + read.handedTo() + ", which reads records or a format and is handed a"
-                   + " stream from design 50's phase 2";
+            return "to hand to " + read.handedTo() + ", which reads records or a format, with no read on the"
+                   + " dispatch to read a stream";
         }
         return read.asText() ? "where text is wanted" : "as a value";
     }
@@ -905,8 +906,8 @@ final class ReferenceCheck {
     /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
     /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
     /// judged once every declaration is known.
-    /// A stream handed to a reader's mode (`handedTo`, its name) is refused, as a reader is handed
-    /// one in phase 2.
+    /// A stream handed to a mode of records or a format's arm with no read on the dispatch
+    /// (`handedTo`, its name) is refused, as nothing there reads it.
     private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
                         String streamTarget, String handedTo) {
 

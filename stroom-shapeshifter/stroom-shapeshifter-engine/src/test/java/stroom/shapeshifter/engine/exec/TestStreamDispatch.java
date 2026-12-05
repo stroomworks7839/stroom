@@ -160,7 +160,7 @@ class TestStreamDispatch {
     }
 
     @Test
-    void aStreamThatReachesAReadersModeAtRunTimeEndsTheRunSayingSo() {
+    void aStreamThatReachesAReadersModeWithNoReadAtRunTimeEndsTheRunSayingSo() {
         // 0c's review: the compile refuses a declared stream, but a function's value bound to a
         // scalar reached the reader and threw out of the run
         for (final String mode : new String[]{"rows", "docs"}) {
@@ -171,7 +171,7 @@ class TestStreamDispatch {
 
             assertThat(outcome.messages()).extracting(Message::text).as(mode).containsExactly(
                     "Reading a stream: Mode '" + mode + "' reads records or a format, and was handed stream of 10 "
-                    + "bytes from byte 0 of generated letters, which a reader is handed from design 50's phase 2");
+                    + "bytes from byte 0 of generated letters, with no read on the dispatch to read it");
         }
     }
 
@@ -231,7 +231,7 @@ class TestStreamDispatch {
     }
 
     @Test
-    void aStreamIsNotHandedToAModeOfRecordsUntilPhaseTwo() {
+    void aStreamIsNotHandedToAModeOfRecordsWithNoRead() {
         final String body = APPLY.replace("SELECT", PAYLOAD).replace("MODE", "rows");
         final String rows = """
                 {"id": "00000000-0000-0000-0000-000000000006", "name": "row", "mode": "rows",
@@ -239,9 +239,10 @@ class TestStreamDispatch {
 
         assertThatThrownBy(() -> compile(project(4096, body, rows))).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' reads 'payload', which is declared as a stream, to hand to mode 'rows', "
-                            + "which reads records or a format and is handed a stream from design 50's phase 2: a "
-                            + "stream is captured into another stream, handed to a byte mode by apply-templates, "
-                            + "measured with size, cut with slice, or read with bytes and a limit (design 50 S3).");
+                            + "which reads records or a format, with no read on the dispatch to read a stream: a "
+                            + "stream is captured into another stream, handed to a byte mode by apply-templates or "
+                            + "read as a format on one, measured with size, cut with slice, or read with bytes and "
+                            + "a limit (design 50 S3).");
     }
 
     @Test
@@ -266,7 +267,7 @@ class TestStreamDispatch {
     private static final String GENERATE = "[{\"call\": {\"function\": \"generated\", \"select\": [{\"parts\": "
                                            + "[{\"text\": \"COUNT\"}]}], \"name\": \"raw\"}}";
 
-    // A mode of records and a mode a format reads, neither of which is handed a stream until phase 2
+    // A mode of records and a mode a format reads, neither of which is handed a stream without a read
     private static final String READERS = """
             {"id": "00000000-0000-0000-0000-000000000008", "name": "row", "mode": "rows",
              "match": {"record": {"fields": []}}, "body": []},

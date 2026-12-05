@@ -146,7 +146,7 @@ class ReferenceCheckBindingsTest {
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
                         "doc", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
-                        null))),
+                        null, null))),
                 null, false);
         return new Project("t", 5, Project.SourceConfig.defaults(), List.of(source, line), null);
     }
@@ -173,7 +173,7 @@ class ReferenceCheckBindingsTest {
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
                         "doc", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
-                        null))),
+                        null, null))),
                 null, false);
         return new Project("t", 5, Project.SourceConfig.defaults(), List.of(source, line), null);
     }

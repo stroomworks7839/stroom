@@ -25,6 +25,7 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.Arguments;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
@@ -34,6 +35,7 @@ import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.MatchResult;
 import stroom.shapeshifter.engine.output.XmlByteSink;
@@ -285,7 +287,7 @@ final class Body {
                           final int depth) {
         switch (op) {
             case final CompiledOp.ApplyRecords value ->
-                applyRecords(value.apply(), match, matchCount, content, out, ignoreErrors, depth);
+                applyRecords(value.apply(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
             case final CompiledOp.ApplyNative value ->
                 applyNative(value.apply(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
             case final CompiledOp.Switch value -> {
@@ -1320,14 +1322,16 @@ final class Body {
                 : Instrument.UNLOCATABLE;
     }
 
-    /// Hand a value to a mode of records (design 42 §3): a list's elements are its records, and
-    /// anything else is one, a map read and any other value said to be no record. Nothing here is
-    /// in the input, so nothing beneath is placed in it.
+    /// Hand a mode of records its records (design 50 §15): with a read on the dispatch, one reading
+    /// of what is selected, a stream as it is and anything else over its bytes; without one, the
+    /// values handed, a list's elements or the one value. Either way the records are offered to the
+    /// mode's templates by its strategy ([Level#offer]).
     private void applyRecords(final CompiledOp.Apply op,
                               final MatchResult match,
                               final int matchCount,
                               final TypedValue parentContent,
                               final Output out,
+                              final long parentBase,
                               final boolean inheritedIgnoreErrors,
                               final int depth) {
         final ApplyDirective directive = op.directive();
@@ -1336,16 +1340,56 @@ final class Body {
             return;
         }
         final TypedValue selected = handed(op, match, matchCount, parentContent);
-        // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
-        // says so by having no records or no fields.
-        if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
+        final boolean gated = inheritedIgnoreErrors || directive.ignoreErrors();
+        final RecordLevel records = op.records();
+        final String mode = modeName(directive.mode());
+        if (directive.read() == null) {
+            // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
+            // says so by having no records or no fields.
+            if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
+                return;
+            }
+            if (selected instanceof final TypedValue.Stream stream) {
+                throw readerHandedA(directive, stream);
+            }
+            try (Records values = new ValueRecords(selected, records.keys())) {
+                level.offer(op.candidates(), records, values, null, 0, out, Instrument.UNLOCATABLE, gated,
+                        depth + 1, op.dispatch(), encoding, mode);
+            }
+            return;
+        }
+        if (selected instanceof final TypedValue.Collection collection) {
+            // A collection has no bytes, empty or not: said as a record that cannot be read is, an
+            // error under the gate and the end of the run without it.
+            final String said = mode + " is handed what is read as " + directive.read().format() + ", and was"
+                                + " handed a " + collection.kind() + ", which has no bytes to read";
+            messages.add(new Message(gated ? Severity.ERROR : Severity.FATAL, said));
+            if (!gated) {
+                throw new AbortRun();
+            }
+            return;
+        }
+        if (selected == null || selected.isEmpty()) {
             return;
         }
         if (selected instanceof final TypedValue.Stream stream) {
-            throw readerHandedA(directive, stream);
+            // A stream is read as it is; where it lies in the input is design 50's phase 2b
+            try (Records read = records.reader().open(stream)) {
+                level.offer(op.candidates(), records, read, null, 0, out, Instrument.UNLOCATABLE, gated, depth + 1,
+                        op.dispatch(), encoding, mode);
+            }
+            return;
         }
-        level.values(op.candidates(), selected, out, inheritedIgnoreErrors || directive.ignoreErrors(),
-                depth + 1, encoding);
+        final TypedValue.Bytes content = selected instanceof final TypedValue.Bytes bytes
+                ? bytes
+                : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
+        final long childBase = op.locatable() ? childBase(op, match, content, parentBase) : Instrument.UNLOCATABLE;
+        final int from = content.readOffset();
+        final byte[] data = content.readArray();
+        try (Records read = records.reader().open(TypedValue.Stream.of(data, from, from + content.readLength()))) {
+            level.offer(op.candidates(), records, read, data, from, out, childBase, gated, depth + 1, op.dispatch(),
+                    encoding, mode);
+        }
     }
 
     /// Hand bytes to a mode a format's reader reads (design 42 §3), each template's reader opened
@@ -1404,12 +1448,12 @@ final class Body {
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
     }
 
-    /// A stream that reached a mode of records or a format at run time, as a function's value bound
-    /// to a scalar can, where the compile refuses a declared one: a reader is handed a stream from
-    /// design 50's phase 2.
+    /// A stream that reached a mode of records or a format's arm at run time with no read on the
+    /// dispatch, as a function's value bound to a scalar can, where the compile refuses a declared
+    /// one: nothing there reads a stream.
     private static StreamRefused readerHandedA(final ApplyDirective directive, final TypedValue.Stream stream) {
         return new StreamRefused(modeName(directive.mode()) + " reads records or a format, and was handed "
-                                 + stream + ", which a reader is handed from design 50's phase 2");
+                                 + stream + ", with no read on the dispatch to read it");
     }
 
     /// An apply that would go deeper than its directive's `max_depth`: the chain stops here, and

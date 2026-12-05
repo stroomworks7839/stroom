@@ -1,0 +1,479 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.engine.exec;
+
+import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.engine.Instrument;
+import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.fixture.FakeFormat;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
+import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.format.json.JsonFormat;
+import stroom.shapeshifter.format.xml.XmlFormat;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/// A read on a dispatch and the mode of records it reaches (design 50 §15, step 2a): one reading
+/// for the dispatch, the union of the mode's fields, and each record offered by the mode's strategy,
+/// a guard evaluated for each record (Q-P6, Q-P7).
+class TestRecordLevel {
+
+    // Three records, one of each kind, read from the line's `items`
+    private static final String ITEMS = "{\"items\": [{\"kind\": \"a\", \"v\": \"1\"}, {\"kind\": \"b\", \"v\": \"2\"},"
+                                        + " {\"kind\": \"c\", \"v\": \"3\"}]}\n";
+
+    private static final String JSON_ITEMS = "{\"format\": \"json\", \"route\": \"items[*]\"}";
+
+    @Test
+    void aStrictModeGivesEachRecordToTheFirstTemplateWhoseGuardTakesIt() {
+        final String templates = record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v")
+                                 + ",\n" + record("tb", "[\"kind\", \"v\"]", kindIs("b"), "B", "v")
+                                 + ",\n" + record("any", "[\"kind\", \"v\"]", null, "*", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "strict"), templates), ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;B2;*3;\n");
+    }
+
+    @Test
+    void aStrictModeSaysTheRecordsNoTemplateTook() {
+        final String templates = record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "strict"), templates), ITEMS);
+
+        assertThat(outcome.output()).isEqualTo("A1;\n");
+        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
+                "Error\tNo template in mode 'events' took 2 records, the first of them record 2");
+    }
+
+    @Test
+    void aStrictModeSaysTheOneRecordNoTemplateTook() {
+        final String templates = record("ta", "[\"kind\", \"v\"]", "{\"ne\": {\"left\": " + operand("kind")
+                                                                   + ", \"right\": {\"value\": \"b\"}}}", "A", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "strict"), templates), ITEMS);
+
+        assertThat(outcome.output()).isEqualTo("A1;A3;\n");
+        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
+                "Error\tNo template in mode 'events' took record 2");
+    }
+
+    @Test
+    void aGatedStrictModeSaysNothingOfTheRecordsNoTemplateTook() {
+        final String templates = record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v");
+        final String apply = read(JSON_ITEMS, "strict").replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+
+        final Outcome outcome = run(project(apply, templates), ITEMS);
+
+        assertThat(outcome.output()).isEqualTo("A1;\n");
+        assertThat(outcome.messages()).isEmpty();
+    }
+
+    @Test
+    void aLaxModeTakesTheSameRecordsInSilence() {
+        final String templates = record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v")
+                                 + ",\n" + record("tb", "[\"kind\", \"v\"]", kindIs("b"), "B", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "lax"), templates), ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;B2;\n");
+    }
+
+    @Test
+    void classifyGivesEachRecordToEveryTemplateThatTakesIt() {
+        final String templates = record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v")
+                                 + ",\n" + record("every", "[\"kind\", \"v\"]", null, "*", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "classify"), templates), ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;*1;*2;*3;\n");
+    }
+
+    @Test
+    void aTemplateAtItsMaxMatchTakesNoMoreAndTheNextIsOffered() {
+        final String limited = record("first", "[\"kind\", \"v\"]", null, "F", "v")
+                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1}, \"match\"");
+        final String templates = limited + ",\n" + record("rest", "[\"kind\", \"v\"]", null, "R", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "strict"), templates), ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("F1;R2;R3;\n");
+    }
+
+    @Test
+    void theReaderIsToldTheUnionOfTheFieldsAndEachTemplateSeesItsOwn() {
+        // `tb` reads its fields in another order and one `ta` does not: the union is kind, v, w,
+        // and tb's groups are union groups 3 and 1
+        final List<List<String>> told = new ArrayList<>();
+        final FormatRegistry formats = FormatRegistry.builder()
+                .register(new FakeFormat("fake", (route, fields, image) -> {
+                    told.add(List.copyOf(fields));
+                    return new JsonFormat().reader(Route.parse("items[*]"), Map.of(), fields, image);
+                }))
+                .build();
+        final String templates = record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v")
+                                 + ",\n" + record("tb", "[\"w\", \"kind\"]", null, "B", "w");
+        final String input = "{\"items\": [{\"kind\": \"a\", \"v\": \"1\", \"w\": \"x\"},"
+                             + " {\"kind\": \"b\", \"v\": \"2\", \"w\": \"y\"}]}\n";
+
+        final Outcome outcome = run(compile(project(read("{\"format\": \"fake\"}", "strict"), templates), formats),
+                input);
+
+        assertThat(told).containsExactly(List.of("kind", "v", "w"));
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;By;\n");
+    }
+
+    @Test
+    void theReaderMakesAnImageOnlyWhereATemplateReadsGroupZero() {
+        final List<Boolean> asked = new ArrayList<>();
+        final FormatRegistry formats = FormatRegistry.builder()
+                .register(new FakeFormat("fake", (route, fields, image) -> {
+                    asked.add(image);
+                    return new JsonFormat().reader(Route.ROOT, Map.of(), fields, image);
+                }))
+                .build();
+        final String apply = read("{\"format\": \"fake\"}", "strict");
+        final String plain = record("ta", "[\"v\"]", null, "A", "v");
+        final String whole = record("ta", "[\"v\"]", null, "A", "v")
+                .replace(ref("v"), "{\"parts\": [{\"capture\": {\"group\": 0}}]}");
+
+        compile(project(apply, plain), formats);
+        compile(project(apply, whole), formats);
+
+        assertThat(asked).containsExactly(false, true);
+    }
+
+    @Test
+    void aGuardReadingTheRecordIsDecidedForEachRecord() {
+        // Q-P6: the guard sees the record's fields; at level entry it would see none and take nothing
+        final String templates = record("tb", "[\"kind\", \"v\"]", kindIs("b"), "B", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "lax"), templates), ITEMS);
+
+        assertThat(outcome.output()).isEqualTo("B2;\n");
+    }
+
+    @Test
+    void aReadIsOfAStreamAsItIs() {
+        // The line's group 1 captured into a stream, read where it is held
+        final String project = project(read(JSON_ITEMS, "strict"), record("t", "[\"v\"]", null, "", "v"))
+                .replace("\"match\": {\"regex\"",
+                        "\"declarations\": [{\"name\": \"payload\", \"type\": \"stream\"}],"
+                        + " \"captures\": [{\"name\": \"payload\", \"select\": {\"group\": 1}}],"
+                        + " \"match\": {\"regex\"")
+                .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}");
+
+        final Outcome outcome = run(project, ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("1;2;3;\n");
+    }
+
+    @Test
+    void aReadOfXmlIsOfTheCapturedBytes() {
+        final String apply = read("{\"format\": \"xml\", \"route\": \"e[*]\"}", "strict");
+        final String templates = record("t", "[\"@k\", \"v\"]", null, "[{\"value-of\": " + ref("v")
+                + "}, {\"text\": \"=\"}, {\"value-of\": " + ref("@k") + "}, {\"text\": \";\"}]");
+
+        final Outcome outcome = run(project(apply, templates),
+                "<r><e k=\"x\"><v>1</v></e><e k=\"y\"><v>2</v></e></r>\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("1=x;2=y;\n");
+    }
+
+    @Test
+    void aRecordThatCannotBeReadIsSaidByTheModeWhereMoreThanOneTemplateReads() {
+        final String templates = record("ta", "[\"v\"]", null, "A", "v")
+                                 + ",\n" + record("tb", "[\"v\"]", null, "B", "v");
+        final String apply = read("{\"format\": \"json\"}", "strict")
+                .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+
+        final Outcome outcome = run(project(apply, templates), "{\"v\": \"1\"\n");
+
+        assertThat(outcome.messages()).extracting(Message::severity).containsOnly(Severity.ERROR);
+        assertThat(outcome.messages().getFirst().text()).startsWith("Mode 'events' could not read a record: ");
+    }
+
+    @Test
+    void aModeOfRecordsHandedValuesTakesTheSameStrategy() {
+        // The document's record hands its `items` list on: each element a record, offered by the
+        // mode's strategy and guarded for each, as a read's are
+        final String apply = read("{\"format\": \"json\"}", "strict");
+        final String doc = """
+                {"id": "00000000-0000-0000-0000-000000000020", "name": "doc", "mode": "events",
+                 "match": {"record": {"fields": ["items"]}},
+                 "body": [{"apply-templates": {"select": LABEL, "mode": "items", "dispatch": "lax"}}]}"""
+                .replace("LABEL", ref("items"));
+        final String templates = doc + ",\n" + record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v")
+                .replace("\"mode\": \"events\"", "\"mode\": \"items\"")
+                                 + ",\n" + record("tc", "[\"kind\", \"v\"]", kindIs("c"), "C", "v")
+                .replace("\"mode\": \"events\"", "\"mode\": \"items\"");
+
+        final Outcome outcome = run(project(apply, templates), ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;C3;\n");
+    }
+
+    @Test
+    void aGuardReadsTheParentsMatchCountForEveryRecord() {
+        // The line is the parent's first match: `ta`'s guard sees 1 for every record, not the count
+        // its own second record left
+        final String count = "{\"ref\": {\"parts\": [{\"function\": {\"name\": \"matchCount\"}}]}, \"as\": \"number\"}";
+        final String templates = record("ta", "[\"kind\", \"v\"]",
+                "{\"eq\": {\"left\": " + count + ", \"right\": {\"value\": 1}}}", "A", "v")
+                                 + ",\n" + record("tb", "[\"kind\", \"v\"]", null, "B", "v");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "strict"), templates), ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;A2;A3;\n");
+    }
+
+    @Test
+    void theReadingStopsQuietlyOnceEveryTemplateIsAtItsMaxMatch() {
+        // The records past the limit are not read, so a strict mode says nothing of them, and the
+        // malformed tail is never reached
+        final String templates = record("first", "[\"kind\", \"v\"]", null, "F", "v")
+                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1}, \"match\"");
+
+        final Outcome outcome = run(project(read(JSON_ITEMS, "strict"), templates),
+                "{\"items\": [{\"kind\": \"a\", \"v\": \"1\"}, {\"kind\": \"b\", \"v\": \"2\"}, {\"kind\":}]}\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("F1;\n");
+    }
+
+    @Test
+    void aRecordThatCannotBeReadEndsTheRunWhereNoTemplateReadsRecords() {
+        // No record template can have set ignore_errors, so nothing gates it
+        final String named = """
+                {"id": "00000000-0000-0000-0000-000000000023", "name": "helper", "mode": "events",
+                 "match": "named", "body": []}""";
+
+        final Outcome outcome = run(project(read("{\"format\": \"json\"}", "strict"), named), "{\"v\": \"1\"\n");
+
+        assertThat(outcome.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
+        assertThat(outcome.messages().getFirst().text()).startsWith("Mode 'events' could not read a record: ");
+    }
+
+    @Test
+    void aReadOnTheDocumentsDispatchIsRefused() {
+        final String project = project(read(JSON_ITEMS, "strict"), record("t", "[\"v\"]", null, "", "v"))
+                .replace("\"mode\": \"lines\"}}]}", "\"read\": {\"format\": \"json\"}, \"mode\": \"lines\"}}]}");
+
+        assertThatThrownBy(() -> compile(project, formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' reads json on the document's apply-templates, which cannot read yet:"
+                            + " the document hands its modes the input's bytes, and a template it hands them to"
+                            + " can read them");
+    }
+
+    @Test
+    void anyInheritedFromTheSourceIsRefusedSayingWhereItCameFrom() {
+        final String project = project(read(JSON_ITEMS, "strict").replace(", \"dispatch\": \"strict\"", ""),
+                record("t", "[\"v\"]", null, "", "v"))
+                .replace("\"encoding\": \"utf-8\"}", "\"encoding\": \"utf-8\", \"dispatch\": \"any\"}");
+
+        assertThatThrownBy(() -> compile(project, formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' dispatches into mode 'events', whose templates are records, as 'any',"
+                            + " the source's default: a record is offered whole, and any and lexer are about bytes"
+                            + " at a cursor; strict, lax or classify choose between records, and one set on the"
+                            + " apply-templates overrides the default");
+    }
+
+    @Test
+    void anUnregisteredFormatIsRefused() {
+        assertThatThrownBy(() -> compile(project(read("{\"format\": \"avro\"}", "strict"),
+                record("t", "[\"v\"]", null, "", "v")), FormatRegistry.EMPTY))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' reads 'avro' on an apply-templates, and no avro reader is registered "
+                            + "with this compile");
+    }
+
+    @Test
+    void anOptionTheFormatDoesNotTakeIsRefusedByTheFormat() {
+        assertThatThrownBy(() -> compile(project(read("{\"format\": \"json\", \"options\": {\"strict\": \"yes\"}}",
+                "strict"), record("t", "[\"v\"]", null, "", "v")), formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' reads json on an apply-templates: The json format takes no option "
+                            + "'strict'");
+    }
+
+    @Test
+    void aByteTemplateInAModeAReadReachesIsRefused() {
+        final String bytes = """
+                {"id": "00000000-0000-0000-0000-000000000021", "name": "bytes", "mode": "events",
+                 "match": {"regex": {"pattern": "x"}}, "body": []}""";
+
+        assertThatThrownBy(() -> compile(project(read(JSON_ITEMS, "strict"), bytes), formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'bytes' matches bytes in mode 'events', which template 'line' reads json "
+                            + "into: a read hands a mode records, and only record templates match them");
+    }
+
+    @Test
+    void aFormatsArmInAModeAReadReachesIsRefused() {
+        final String arm = """
+                {"id": "00000000-0000-0000-0000-000000000021", "name": "arm", "mode": "events",
+                 "match": "json", "body": []}""";
+
+        assertThatThrownBy(() -> compile(project(read(JSON_ITEMS, "strict"), arm), formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'arm' reads json in mode 'events', which template 'line' reads json "
+                            + "into: a read hands a mode records, and only record templates match them");
+    }
+
+    @Test
+    void anyAndLexerAreRefusedIntoAModeOfRecords() {
+        for (final String dispatch : new String[]{"any", "lexer"}) {
+            assertThatThrownBy(() -> compile(project(read(JSON_ITEMS, dispatch),
+                    record("t", "[\"v\"]", null, "", "v")), formats()))
+                    .as(dispatch)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage("Template 'line' dispatches into mode 'events', whose templates are records, as '"
+                                + dispatch + "': a record is offered whole, and any and lexer are about bytes at a "
+                                + "cursor; strict, lax or classify choose between records");
+        }
+    }
+
+    @Test
+    void anyIsRefusedIntoAModeOfRecordsHandedValues() {
+        final String doc = """
+                {"id": "00000000-0000-0000-0000-000000000020", "name": "doc", "mode": "events",
+                 "match": {"record": {"fields": ["items"]}},
+                 "body": [{"apply-templates": {"select": LABEL, "mode": "items", "dispatch": "any"}}]},
+                {"id": "00000000-0000-0000-0000-000000000022", "name": "item", "mode": "items",
+                 "match": {"record": {"fields": ["v"]}}, "body": []}"""
+                .replace("LABEL", ref("items"));
+
+        assertThatThrownBy(() -> compile(project(read("{\"format\": \"json\"}", "strict"), doc), formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'doc' dispatches into mode 'items', whose templates are records, "
+                                        + "as 'any'");
+    }
+
+    // The document dispatching each line, the line reading its group 1 as SELECT says into mode
+    // `events`
+    private static final String PROJECT = """
+            {"name": "read", "version": 5,
+             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+               "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
+               "body": [APPLY, {"text": "\\n"}]},
+              TEMPLATES
+             ]}
+            """;
+
+    private static String project(final String apply, final String templates) {
+        return PROJECT.replace("APPLY", apply).replace("TEMPLATES", templates);
+    }
+
+    // An apply of the line's group 1 (or LINE_SELECT, where a test replaces it) with a read
+    private static String read(final String read, final String dispatch) {
+        return "{\"apply-templates\": {\"select\": LINE_SELECT, \"read\": " + read + ", \"dispatch\": \"" + dispatch
+               + "\", \"mode\": \"events\"}}";
+    }
+
+    // A record template in mode `events` writing its prefix, its field `field` and a semicolon
+    private static String record(final String name,
+                                 final String fields,
+                                 final String guard,
+                                 final String prefix,
+                                 final String field) {
+        return record(name, fields, guard, "[{\"text\": \"" + prefix + "\"}, {\"value-of\": " + ref(field)
+                                           + "}, {\"text\": \";\"}]");
+    }
+
+    // A record template in mode `events` with the body given
+    private static String record(final String name, final String fields, final String guard, final String body) {
+        return "{\"id\": \"" + id(name) + "\", \"name\": \"" + name + "\", \"mode\": \"events\","
+               + (guard == null ? "" : " \"guard\": " + guard + ",")
+               + " \"match\": {\"record\": {\"fields\": " + fields + "}}, \"body\": " + body + "}";
+    }
+
+    // A template id made from its name, which is unique in each test
+    private static String id(final String name) {
+        return "00000000-0000-0000-0000-" + String.format("%012x", Math.abs(name.hashCode()) % 0xffffffffffL);
+    }
+
+    private static String kindIs(final String kind) {
+        return "{\"eq\": {\"left\": " + operand("kind") + ", \"right\": {\"value\": \"" + kind + "\"}}}";
+    }
+
+    // A label as a comparison's operand
+    private static String operand(final String label) {
+        return "{\"ref\": " + ref(label) + "}";
+    }
+
+    private static String ref(final String label) {
+        return "{\"parts\": [{\"capture\": {\"label\": \"" + label + "\"}}]}";
+    }
+
+    private static FormatRegistry formats() {
+        return FormatRegistry.builder().register(new JsonFormat()).register(new XmlFormat()).build();
+    }
+
+    private static CompiledProject compile(final String project, final FormatRegistry formats) {
+        return Shapeshifter.compile(ProjectReader.read(project.replace("LINE_SELECT",
+                "{\"parts\": [{\"capture\": {\"group\": 1}}]}")), FunctionRegistry.EMPTY, formats);
+    }
+
+    private static Outcome run(final String project, final String input) {
+        return run(compile(project, formats()), input);
+    }
+
+    private static Outcome run(final CompiledProject project, final String input) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Run.stream(project,
+                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), new XmlByteSink(output),
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
+        return new Outcome(output.toString(StandardCharsets.UTF_8), messages);
+    }
+
+    private record Outcome(String output, List<Message> messages) {
+
+    }
+}

@@ -21,12 +21,16 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.Param;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.SwitchCase;
 import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.RefExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /// The output family of the wire format: every output instruction, sorts, branches, cases,
 /// entries, `with-param` parameters and apply directives — read and written together.
@@ -619,7 +623,7 @@ final class OutputJson {
 
     private static ApplyDirective readApply(final JsonValue node) {
         JsonFields.checkFields(node, "apply-templates", "select", "mode", "with-param", "max_depth",
-                "ignore_errors", "dispatch");
+                "ignore_errors", "dispatch", "read");
         return new ApplyDirective(
                 ReferenceJson.readRef(JsonFields.required(node, "select", "apply-templates")),
                 JsonFields.optionalText(node, "mode"),
@@ -627,7 +631,47 @@ final class OutputJson {
                 JsonFields.integer(node, "max_depth", "apply-templates",
                         ApplyDirective.DEFAULT_MAX_DEPTH),
                 JsonFields.flag(node, "ignore_errors"),
-                JsonFields.readDispatch(node));
+                JsonFields.readDispatch(node),
+                readRead(JsonFields.optional(node, "read")));
+    }
+
+    // {"format": "xml", "route": "Event[*]", "options": {"name": "value"}}, route and options
+    // optional (design 50 §4.1)
+    private static ReadFormat readRead(final JsonValue node) {
+        if (node == null) {
+            return null;
+        }
+        JsonFields.checkFields(node, "read", "format", "route", "options");
+        final String route = JsonFields.optionalText(node, "route");
+        final JsonValue optionsNode = JsonFields.optional(node, "options");
+        final Map<String, String> options = new LinkedHashMap<>();
+        if (optionsNode != null) {
+            if (!optionsNode.isObject()) {
+                throw new ConfigException("A read's options are an object of names and values, not "
+                                          + optionsNode.shape());
+            }
+            for (final Map.Entry<String, JsonValue> option : ((JsonObject) optionsNode).entries()) {
+                options.put(option.getKey(), JsonFields.text(option.getValue(), "read option '" + option.getKey()
+                                                                               + "'"));
+            }
+        }
+        return new ReadFormat(JsonFields.text(node, "format", "read"),
+                route == null ? Route.ROOT : Route.parse(route), options);
+    }
+
+    private static JsonObject writeRead(final ReadFormat read) {
+        final JsonObject node = new JsonObject().put("format", read.format());
+        if (!read.route().isRoot()) {
+            node.put("route", read.route().text());
+        }
+        if (!read.options().isEmpty()) {
+            final JsonObject options = new JsonObject();
+            for (final Map.Entry<String, String> option : read.options().entrySet()) {
+                options.put(option.getKey(), option.getValue());
+            }
+            node.put("options", options);
+        }
+        return node;
     }
 
     private static JsonObject writeApply(final ApplyDirective directive) {
@@ -642,6 +686,9 @@ final class OutputJson {
             node.put("ignore_errors", true);
         }
         JsonFields.writeDispatch(node, directive.dispatch());
+        if (directive.read() != null) {
+            node.put("read", writeRead(directive.read()));
+        }
         return node;
     }
 }

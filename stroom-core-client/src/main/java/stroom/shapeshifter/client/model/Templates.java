@@ -331,7 +331,7 @@ public final class Templates {
     /// row — must produce the same thing.
     public static Template document() {
         final OutputNode apply = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                null, null, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
+                null, null, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null, null));
         return withBody(withMatch(create("document", null, false), new MatchExpression.Source()),
                 List.of(apply));
     }

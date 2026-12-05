@@ -112,6 +112,7 @@ public sealed interface CompiledOp {
         private final Dispatch dispatch;
         private final String template;
         private CompiledTemplate[] candidates = EMPTY_CANDIDATES;
+        private RecordLevel records;
 
         /// Match templates against some content.
         ///
@@ -187,11 +188,28 @@ public sealed interface CompiledOp {
             return candidates;
         }
 
+        /// Bind the mode of records this apply enters, once its candidates are linked: the union
+        /// of their fields, and the reader where the apply reads a format (design 50 §15).
+        ///
+        /// @param records the mode as a reading enters it
+        public void linkRecords(final RecordLevel records) {
+            this.records = records;
+        }
+
+        /// The mode of records this apply enters, where it enters one.
+        ///
+        /// @return the mode as a reading enters it; null for an apply into bytes or a format's arm
+        public RecordLevel records() {
+            return records;
+        }
+
     }
 
-    /// An apply-templates into a mode of records (design 42 §3): its select is a value, and the
-    /// level is handed the value rather than bytes, a list's elements or the one map. An
-    /// instruction of its own, so the byte apply gains no test.
+    /// An apply-templates into a mode of records (design 42 §3), or one that reads a format (design
+    /// 50 §15). With no read, its select is a value, and the level is handed the value rather than
+    /// bytes, a list's elements or the one map; with a read, what it selects, bytes or a stream, is
+    /// read once and the level offered each record. An instruction of its own, so the byte apply
+    /// gains no test.
     ///
     /// @param apply the apply as compiled and linked: its directive, select and candidates
     record ApplyRecords(Apply apply) implements CompiledOp {

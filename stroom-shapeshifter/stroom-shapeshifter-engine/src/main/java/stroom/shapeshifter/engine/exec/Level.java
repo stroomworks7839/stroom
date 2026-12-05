@@ -28,6 +28,7 @@ import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.graph.CompiledCapture;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.MatchResult;
 import stroom.shapeshifter.engine.match.Splitter;
@@ -594,40 +595,240 @@ final class Level {
         report(templates, counts, ignoreErrors, data, to, to);
     }
 
-    /// A level of records (design 42 §3): the native loop over values rather than a region, each
-    /// template reading every value it was handed in turn, a list's elements or the one value, a
-    /// map's members of its fields' names the groups. A value that is not a map is a record that
-    /// cannot be read, said as a reader's is. Values are no part of the input, so nothing here is
-    /// placed in it.
+    /// A level of records (design 50 §15): one reading for the dispatch, a format's over what was
+    /// selected or the values it was handed, and each record offered to the mode's templates by the
+    /// mode's strategy (S5). Strict and lax give a record to the first template in order whose
+    /// guard, evaluated for that record (Q-P6), takes it, and which is short of its `max_match`; a
+    /// strict level then says how many records none took, as it says unmatched bytes. `classify`
+    /// gives it to every such template (Q-P7). A template's groups are its own indexes into the
+    /// union the reading fills, so its body sees what it would were it alone. The reading stops,
+    /// saying nothing of what it left unread, once every template that reads records is at its
+    /// `max_match`.
     ///
-    /// @param templates    the level's templates, every one of them a record
-    /// @param selected     what was handed: a list, whose elements are the records, or one value
+    /// @param templates    the mode's templates, in the apply's candidate order
+    /// @param level        the mode as the apply enters it: the union and each template's indexes
+    /// @param records      the reading, which the caller closes
+    /// @param data         the bytes the reading is over, where a record's image may be a slice of
+    ///                     them; null for a stream or values
+    /// @param from         where in `data` the reading starts
     /// @param out          where the bodies write
+    /// @param inputBase    where the reading starts in the input, or [Instrument#UNLOCATABLE]
     /// @param ignoreErrors the level's gate, as for [#dispatch]
     /// @param depth        the level's depth
+    /// @param dispatch     the mode's strategy: strict, lax or classify, the compile having refused
+    ///                     the others
     /// @param encoding     the run's encoding in force, as for [#dispatch]
-    void values(final CompiledTemplate[] templates,
-                final TypedValue selected,
-                final Output out,
-                final boolean ignoreErrors,
-                final int depth,
-                final Encoding encoding) {
+    /// @param mode         the mode as a message names it at the start of a sentence
+    void offer(final CompiledTemplate[] templates,
+               final RecordLevel level,
+               final Records records,
+               final byte[] data,
+               final int from,
+               final Output out,
+               final long inputBase,
+               final boolean ignoreErrors,
+               final int depth,
+               final Dispatch dispatch,
+               final Encoding encoding,
+               final String mode) {
         this.encoding = encoding;
-        enterLevel(depth, Instrument.UNLOCATABLE);
+        enterLevel(depth, inputBase);
         final int[] counts = new int[templates.length];
-        final boolean[] allowed = guards(templates, depth);
+        final int[][] indexes = level.indexes();
+        // One array for the reading and one for each template that copies out of it, every record
+        // refilling them: the reader clears what it does not fill, and captures take the values
+        // out, never the arrays.
+        final TypedValue[] union = new TypedValue[level.width()];
+        final TypedValue[][] groups = new TypedValue[templates.length][];
+        final MatchResult[] matches = new MatchResult[templates.length];
         for (int i = 0; i < templates.length; i++) {
-            // As in records(): a named or the document's template in the mode reads nothing.
-            if ((allowed == null || allowed[i])
-                && templates[i].match() instanceof final CompiledMatch.Record compiled) {
-                final CompiledTemplate candidate = templates[i];
-                try (Records records = new ValueRecords(selected, compiled.keys())) {
-                    counts[i] = read(candidate, compiled.groupNames().length, records, null, 0, out,
-                            Instrument.UNLOCATABLE, ignoreErrors, depth);
+            if (indexes[i] != null) {
+                groups[i] = indexes[i] == RecordLevel.SAME ? union : new TypedValue[indexes[i].length];
+                matches[i] = new MatchResult(groups[i], 0, 0);
+            }
+        }
+        // The parent's count, which each record's guards read (Q-P6), and which the records before
+        // it and their nested levels overwrite
+        final long parentMatch = vars.frames().savedMatch();
+        // The record templates that can still take a record: none left, the reading stops, as one
+        // template's reading stopped at its max_match before the read moved to the dispatch
+        boolean limited = false;
+        int open = 0;
+        for (int i = 0; i < templates.length; i++) {
+            if (indexes[i] != null) {
+                limited = true;
+                if (templates[i].consume() || templates[i].maxMatch() != 0) {
+                    open++;
                 }
             }
         }
+        int ordinal = 0;
+        int untaken = 0;
+        int firstUntaken = 0;
+        int stuckAt = Records.NOWHERE;
+        while (!limited || open > 0) {
+            final int read = records.next(union);
+            if (read == Records.END) {
+                break;
+            }
+            ordinal++;
+            // The reader counts from the stream's start, which is the region's
+            final int at = records.start();
+            final int start = at == Records.NOWHERE ? Records.NOWHERE : from + at;
+            final long inputOffset = start == Records.NOWHERE
+                    ? Instrument.UNLOCATABLE
+                    : locate(inputBase, start - from);
+            if (read != Records.RECORD) {
+                if (start != Records.NOWHERE && start == stuckAt) {
+                    messages.add(new Message(Severity.ERROR, mode + " could not read past content offset "
+                                                             + (start - from) + "; the level cannot make progress."));
+                    break;
+                }
+                unreadable(templates, level, records, inputBase, ignoreErrors, mode);
+                stuckAt = start;
+                continue;
+            }
+            stuckAt = Records.NOWHERE;
+            boolean taken = false;
+            for (int i = 0; i < templates.length; i++) {
+                if (matches[i] == null) {
+                    continue;
+                }
+                final CompiledTemplate candidate = templates[i];
+                final int maxMatch = candidate.maxMatch();
+                if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch) {
+                    continue;
+                }
+                final long timing = instrument.startTiming();
+                fill(union, indexes[i], groups[i]);
+                final MatchResult match = matches[i];
+                final boolean takes = guarded(candidate, match, counts[i] + 1, parentMatch, depth);
+                attempted(depth, candidate.template().id(), timing, takes, inputOffset,
+                        start == Records.NOWHERE ? Instrument.NOT_A_SLICE : start);
+                if (!takes) {
+                    continue;
+                }
+                taken = true;
+                // What the body dispatches is placed from the record, and only when the record's
+                // image is the input's own bytes where the reader says the record lies: a serialised
+                // image, or none, is no part of the input to point into (design 18 §7 G2).
+                final long base = inInput(match, data, start) ? inputOffset : Instrument.UNLOCATABLE;
+                if (candidate.consume()) {
+                    enter(candidate);
+                    body.body(candidate.body(), match, 1, image(match), out, base, ignoreErrors, depth);
+                    exit(candidate);
+                } else {
+                    counts[i]++;
+                    processRecord(candidate, match, counts[i], records, inputOffset, base, out, ignoreErrors,
+                            depth);
+                    if (maxMatch >= 0 && counts[i] == maxMatch) {
+                        open--;
+                    }
+                }
+                if (dispatch != Dispatch.CLASSIFY) {
+                    break;
+                }
+            }
+            if (!taken && untaken++ == 0) {
+                firstUntaken = ordinal;
+            }
+        }
+        reportRecords(templates, counts, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0, firstUntaken,
+                mode);
+    }
+
+    /// A template's groups filled from the union, where they are not the union's own array.
+    private static void fill(final TypedValue[] union, final int[] indexes, final TypedValue[] groups) {
+        if (indexes == RecordLevel.SAME) {
+            return;
+        }
+        for (int group = 0; group < indexes.length; group++) {
+            groups[group] = union[indexes[group]];
+        }
+    }
+
+    /// Whether a template's guard takes a record, evaluated against its fields with the parent's
+    /// captures and variables in scope (design 50 Q-P6); unguarded, it takes every record.
+    ///
+    /// @param matchCount  the count the record would have, were it taken
+    /// @param parentMatch the parent's match frame, as [Frames#savedMatch] gave it at the level's start
+    private boolean guarded(final CompiledTemplate candidate,
+                            final MatchResult match,
+                            final int matchCount,
+                            final long parentMatch,
+                            final int depth) {
+        if (candidate.guard() == null) {
+            return true;
+        }
+        vars.frames().restoreMatch(parentMatch);
+        final boolean takes = Conditions.evaluate(candidate.guard(), match, matchCount, vars);
+        instrument.onGuard(parentFrame(depth), candidate.template().id(), takes);
+        return takes;
+    }
+
+    /// A record that could not be read, in a level of one reading: said as [#unreadable] says it,
+    /// naming the one template that reads records where the mode has one, and the mode where it has
+    /// more; gated by the level, or by every template that would have been offered the record.
+    private void unreadable(final CompiledTemplate[] templates,
+                            final RecordLevel level,
+                            final Records records,
+                            final long inputBase,
+                            final boolean ignoreErrors,
+                            final String mode) {
+        // Gated by the templates only where there are some to gate it: a mode of named templates
+        // alone has none that would have been offered the record
+        boolean any = false;
+        boolean all = true;
+        for (int i = 0; i < templates.length; i++) {
+            if (level.indexes()[i] != null) {
+                any = true;
+                all &= templates[i].template().ignoreErrors();
+            }
+        }
+        final boolean gated = ignoreErrors || any && all;
+        final String where = inputBase > 0 && inputBase < Instrument.UNLOCATABLE
+                ? "; the content starts at input byte " + inputBase
+                : "";
+        final String who = level.reads() == null ? mode : "Template '" + level.reads() + "'";
+        final String said = who + " could not read a record: " + records.problem() + where;
+        if (gated) {
+            messages.add(new Message(Severity.ERROR, said));
+            return;
+        }
+        messages.add(new Message(Severity.FATAL, said));
+        throw new AbortRun();
+    }
+
+    /// What a level of records says at its end: every template short of its minimum match count,
+    /// as [#report] says it, and then, in a strict level, the records no template took, said once
+    /// for the level as unmatched content is, unless a minimum-match error already said what was
+    /// wrong.
+    ///
+    /// @param untaken      how many records no template took, counted only in a strict level
+    /// @param firstUntaken the first such record, counted from 1
+    private void reportRecords(final CompiledTemplate[] templates,
+                               final int[] counts,
+                               final boolean ignoreErrors,
+                               final int untaken,
+                               final int firstUntaken,
+                               final String mode) {
         report(templates, counts, ignoreErrors, NO_BYTES, 0, 0);
+        boolean minMatchFailed = false;
+        for (int i = 0; i < templates.length; i++) {
+            final int minMatch = templates[i].template().matchLimits().minMatch();
+            minMatchFailed |= minMatch > 0 && counts[i] < minMatch;
+        }
+        if (!minMatchFailed && !ignoreErrors && untaken > 0) {
+            messages.add(new Message(Severity.ERROR, untaken == 1
+                    ? "No template in " + lower(mode) + " took record " + firstUntaken
+                    : "No template in " + lower(mode) + " took " + untaken + " records, the first of them record "
+                      + firstUntaken));
+        }
+    }
+
+    // A mode's name, said at the start of a sentence, said within one
+    private static String lower(final String mode) {
+        return Character.toLowerCase(mode.charAt(0)) + mode.substring(1);
     }
 
     /// One template's reading of a region: its records, each a match, until the reader has no

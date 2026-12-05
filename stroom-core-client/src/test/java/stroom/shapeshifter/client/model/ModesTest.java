@@ -42,12 +42,12 @@ class ModesTest {
 
     private static ApplyTemplates apply(final String mode) {
         return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
-                ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
+                ApplyDirective.DEFAULT_MAX_DEPTH, false, null, null));
     }
 
     private static ApplyTemplates apply(final String mode, final Dispatch dispatch) {
         return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
-                ApplyDirective.DEFAULT_MAX_DEPTH, false, dispatch));
+                ApplyDirective.DEFAULT_MAX_DEPTH, false, dispatch, null));
     }
 
     private static Template template(final String name, final String mode, final List<OutputNode> body) {

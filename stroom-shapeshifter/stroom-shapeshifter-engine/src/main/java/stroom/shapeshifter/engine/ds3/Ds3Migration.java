@@ -224,7 +224,7 @@ public final class Ds3Migration {
                                 literalAttribute("version", RECORDS_VERSION),
                                 new OutputNode.ApplyTemplates(new ApplyDirective(
                                         RefExpression.group(0), ROOT_MODE, List.of(),
-                                        ApplyDirective.DEFAULT_MAX_DEPTH, false, null))))),
+                                        ApplyDirective.DEFAULT_MAX_DEPTH, false, null, null))))),
                 null,
                 false);
     }
@@ -337,7 +337,7 @@ public final class Ds3Migration {
                             // is where all of them live.
                             body.add(new OutputNode.ApplyTemplates(new ApplyDirective(
                                     RefExpression.group(0), subMode, List.of(),
-                                    ApplyDirective.DEFAULT_MAX_DEPTH, false, null)));
+                                    ApplyDirective.DEFAULT_MAX_DEPTH, false, null, null)));
                             dispatched = true;
                         }
                     }
@@ -406,7 +406,7 @@ public final class Ds3Migration {
         // flattening.
         into.add(new OutputNode.ApplyTemplates(new ApplyDirective(
                 group.value() == null ? RefExpression.group(0) : indexed(LegacyRefs.parse(group.value())),
-                subMode, List.of(), ApplyDirective.DEFAULT_MAX_DEPTH, group.ignoreErrors(), null)));
+                subMode, List.of(), ApplyDirective.DEFAULT_MAX_DEPTH, group.ignoreErrors(), null, null)));
         for (int i = 0; i < members.size(); i++) {
             final Ds3Config child = members.get(i);
             if (!child.isExpression()) {

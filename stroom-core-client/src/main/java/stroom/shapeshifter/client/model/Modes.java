@@ -433,7 +433,7 @@ public final class Modes {
         }
         final List<OutputNode> body = mapApply(document.body(), directive -> directive.mode() == null
                 ? new ApplyDirective(directive.select(), mode, directive.withParam(), directive.maxDepth(),
-                directive.ignoreErrors(), directive.dispatch())
+                directive.ignoreErrors(), directive.dispatch(), directive.read())
                 : directive);
         return Templates.replace(project, Templates.withBody(document, body));
     }
@@ -451,7 +451,7 @@ public final class Modes {
             final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
                                                                            && directive.dispatch() != dispatch
                     ? new ApplyDirective(directive.select(), directive.mode(), directive.withParam(),
-                    directive.maxDepth(), directive.ignoreErrors(), dispatch)
+                    directive.maxDepth(), directive.ignoreErrors(), dispatch, directive.read())
                     : directive);
             templates.add(body == t.body()
                     ? t
@@ -469,7 +469,7 @@ public final class Modes {
                     : t.mode();
             final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), from)
                     ? new ApplyDirective(directive.select(), to, directive.withParam(), directive.maxDepth(),
-                    directive.ignoreErrors(), directive.dispatch())
+                    directive.ignoreErrors(), directive.dispatch(), directive.read())
                     : directive);
             templates.add(new Template(t.id(), t.name(), mode, t.consume(), t.guard(), t.param(), t.declarations(),
                     t.match(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors()));
@@ -485,7 +485,7 @@ public final class Modes {
         for (final Template t : project.templates()) {
             final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
                     ? new ApplyDirective(directive.select(), null, directive.withParam(), directive.maxDepth(),
-                    directive.ignoreErrors(), directive.dispatch())
+                    directive.ignoreErrors(), directive.dispatch(), directive.read())
                     : directive);
             templates.add(new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(),
                     t.declarations(), t.match(), t.matchLimits(), t.captures(), body, t.encoding(),

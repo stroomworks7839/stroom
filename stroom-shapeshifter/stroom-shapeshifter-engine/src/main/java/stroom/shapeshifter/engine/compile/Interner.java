@@ -101,7 +101,8 @@ final class Interner {
 
     /// Set aside what the current template has read of group 0, for a guard to compile without
     /// adding to it: a guard is decided before any record is read (`Level.guards`), so group 0 is
-    /// empty to it, and no reason to make an image.
+    /// empty to it, and no reason to make an image. A `record` template's guard is the exception:
+    /// it is decided for each record (design 50 Q-P6), and what it reads of group 0 is kept.
     ///
     /// @return what had been read, for [#restoreWholeRead]
     boolean setAsideWholeRead() {

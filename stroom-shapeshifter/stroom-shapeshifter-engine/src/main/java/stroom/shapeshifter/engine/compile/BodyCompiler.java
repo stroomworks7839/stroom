@@ -27,12 +27,16 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Signature;
+import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.Replacer;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.Codecs;
@@ -47,6 +51,7 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -75,6 +80,13 @@ final class BodyCompiler {
     private final List<CompiledOp.Apply> applies = new ArrayList<>();
     private final List<CompiledOp.CallTemplate> calls = new ArrayList<>();
 
+    /// The applies into a mode of records, each with the format it reads or null for one handed
+    /// values, in the order they were built: [#link] gives each its level (design 50 §15).
+    private final Map<CompiledOp.Apply, RecordFormat> recordApplies = new LinkedHashMap<>();
+
+    /// The formats a read on a dispatch may name (design 50 S7).
+    private final FormatRegistry formats;
+
     /// What each mode's templates read, where it is not bytes: [#RECORD], or a format's name.
     private final Map<String, String> modeKinds;
 
@@ -83,14 +95,17 @@ final class BodyCompiler {
 
     /// @param patterns the project's interned patterns, already collected — a regex replace
     ///                 resolves its [BytePattern] here, once
+    /// @param formats  the formats registered with this compile, which a read names
     BodyCompiler(final Map<PatternKey, BytePattern> patterns,
                  final Project project,
                  final Functions functions,
-                 final Interner names) {
+                 final Interner names,
+                 final FormatRegistry formats) {
         this.patterns = patterns;
         this.project = project;
         this.functions = functions;
         this.names = names;
+        this.formats = formats;
         this.modeKinds = modeKinds(project);
     }
 
@@ -125,10 +140,87 @@ final class BodyCompiler {
                     .toArray(new CompiledTemplate[0]);
             apply.link(candidates);
         }
+        for (final Map.Entry<CompiledOp.Apply, RecordFormat> apply : recordApplies.entrySet()) {
+            apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue()));
+        }
         for (final CompiledOp.CallTemplate call : calls) {
             final CompiledTemplate target = byName.get(call.name());
             call.link(target, target == null ? CompiledOp.EMPTY_PARAMS : params(call, target));
         }
+    }
+
+    /// The format a read names, found in the registry and asked whether it takes the read's route
+    /// and options (design 50 §4.1): an unregistered name is refused as an unregistered function
+    /// is.
+    ///
+    /// @param read the read on a dispatch, or null for none
+    /// @return the format, or null where there is no read
+    private RecordFormat readFormat(final OutputNode.ReadFormat read) {
+        if (read == null) {
+            return null;
+        }
+        final RecordFormat format = formats.format(read.format());
+        if (format == null) {
+            throw new ConfigException("Template '" + template + "' reads '" + read.format()
+                                      + "' on an apply-templates, and no " + read.format()
+                                      + " reader is registered with this compile");
+        }
+        final String refused = format.check(read.route(), read.options());
+        if (refused != null) {
+            throw new ConfigException("Template '" + template + "' reads " + read.format()
+                                      + " on an apply-templates: " + refused);
+        }
+        return format;
+    }
+
+    /// A mode of records as an apply enters it: the union of the fields its templates read, in the
+    /// order they are first read, template by template; each template's groups as indexes into it;
+    /// and, where the apply reads a format, the reader, told the union and asked for an image
+    /// where any template reads group 0 (design 50 §4.3).
+    private static RecordLevel recordLevel(final CompiledOp.Apply apply, final RecordFormat format) {
+        final CompiledTemplate[] candidates = apply.candidates();
+        final Map<String, Integer> union = new LinkedHashMap<>();
+        boolean image = false;
+        String reads = null;
+        int readers = 0;
+        for (final CompiledTemplate candidate : candidates) {
+            if (candidate.match() instanceof final CompiledMatch.Record record) {
+                final String[] groupNames = record.groupNames();
+                for (int group = 1; group < groupNames.length; group++) {
+                    union.putIfAbsent(groupNames[group], union.size() + 1);
+                }
+                image |= record.image();
+                reads = candidate.template().name();
+                readers++;
+            }
+        }
+        final int[][] indexes = new int[candidates.length][];
+        for (int i = 0; i < candidates.length; i++) {
+            if (candidates[i].match() instanceof final CompiledMatch.Record record) {
+                indexes[i] = indexes(record.groupNames(), union);
+            }
+        }
+        final List<String> fields = new ArrayList<>(union.keySet());
+        final TypedValue[] keys = new TypedValue[fields.size() + 1];
+        for (int i = 0; i < fields.size(); i++) {
+            keys[i + 1] = TypedValue.of(fields.get(i));
+        }
+        final OutputNode.ReadFormat read = apply.directive().read();
+        return new RecordLevel(keys, indexes,
+                format == null ? null : format.reader(read.route(), read.options(), fields, image),
+                readers == 1 ? reads : null);
+    }
+
+    /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in
+    /// order, as a mode of one template's are, so that it copies nothing.
+    private static int[] indexes(final String[] groupNames, final Map<String, Integer> union) {
+        final int[] indexes = new int[groupNames.length];
+        boolean same = groupNames.length == union.size() + 1;
+        for (int group = 1; group < groupNames.length; group++) {
+            indexes[group] = union.get(groupNames[group]);
+            same &= indexes[group] == group;
+        }
+        return same ? RecordLevel.SAME : indexes;
     }
 
     /// What each mode's templates read, from the model, so that an apply-templates is compiled to
@@ -197,13 +289,16 @@ final class BodyCompiler {
                     applies.add(applyOp);
                     // The mode's kind chooses the instruction, once, here: a level of readers or
                     // of records is entered by an instruction of its own, so the byte apply
-                    // gains no test (design 42 §3).
+                    // gains no test (design 42 §3). A read hands records whatever the mode holds;
+                    // a mode it reaches that holds anything else is refused once every template
+                    // is known (TemplateUses.refuseReads).
                     final String kind = modeKinds.get(apply.directive().mode());
-                    if (kind == null) {
-                        yield applyOp;
+                    if (apply.directive().read() != null || RECORD.equals(kind)) {
+                        recordApplies.put(applyOp, readFormat(apply.directive().read()));
+                        yield new CompiledOp.ApplyRecords(applyOp);
                     }
-                    yield RECORD.equals(kind)
-                            ? new CompiledOp.ApplyRecords(applyOp)
+                    yield kind == null
+                            ? applyOp
                             : new CompiledOp.ApplyNative(applyOp);
                 }
                 case final OutputNode.EmitError value ->

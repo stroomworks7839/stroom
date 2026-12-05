@@ -52,6 +52,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -256,7 +257,12 @@ class EveryVariantTest {
                         List.of(new OutputNode.Text("default"))),
                 new OutputNode.ApplyTemplates(new ApplyDirective(
                         ref(), "row", List.of(new Param("depth", ref())), 32, true,
-                        Dispatch.CLASSIFY)),
+                        Dispatch.CLASSIFY, null)),
+                // A read on the dispatch, its route and options written (design 50 §4.1)
+                new OutputNode.ApplyTemplates(new ApplyDirective(
+                        ref(), "events", List.of(), ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
+                        new OutputNode.ReadFormat("xml", Route.parse("Event[*]"),
+                                Map.of("schema", "events.xsd")))),
                 new OutputNode.EmitError(Severity.WARNING, ref()),
                 new OutputNode.CallTemplate("named", List.of(new Param("depth", ref()))),
                 new OutputNode.Variable("bound", List.of(new OutputNode.Text("value"))),

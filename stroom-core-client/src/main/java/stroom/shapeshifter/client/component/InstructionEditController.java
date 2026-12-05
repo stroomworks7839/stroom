@@ -1143,7 +1143,9 @@ public class InstructionEditController extends Controller {
                 return new ApplyTemplates(new ApplyDirective(
                         refOrNull(v.getField(0)), blankToNull(v.getMode()),
                         params(v.getMulti()), integer(v.getField(2), ApplyDirective.DEFAULT_MAX_DEPTH,
-                                "max depth"), v.getFlag(0), v.getDispatch()));
+                                "max depth"), v.getFlag(0), v.getDispatch(),
+                        // The card has no form for a read until design 50's phase 4: kept as it was
+                        original instanceof final ApplyTemplates applied ? applied.directive().read() : null));
             case "call-template":
                 return new CallTemplate(required(v.getField(0), "call-template needs a template name"),
                         params(v.getMulti()));

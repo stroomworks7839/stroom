@@ -175,7 +175,7 @@ public final class Compiler {
         final List<CompiledTemplate> templates = new ArrayList<>(project.templates().size());
         final List<Message> warnings = new ArrayList<>();
 
-        final BodyCompiler bodies = new BodyCompiler(matches.patterns(), project, functions, names);
+        final BodyCompiler bodies = new BodyCompiler(matches.patterns(), project, functions, names, formats);
         for (final Template template : project.templates()) {
             refuseCaptures(template);
             final Encoding declared = declaredEncoding(template, transcodeFrom);
@@ -184,10 +184,15 @@ public final class Compiler {
             final CompiledOp[] body = bodies.compile(template.name(), template.body());
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
             // The guard's patterns were interned by the match compile above. What it reads of
-            // group 0 is not a reason for a reader to make an image: it is decided before a record is.
+            // group 0 is not a reason for a format's arm to make an image: it is decided before a
+            // record is. A record template's guard is decided for each record (design 50 Q-P6), so
+            // what it reads, it reads of the record.
+            final boolean perRecord = template.match() instanceof MatchExpression.Record;
             final boolean read = names.setAsideWholeRead();
             final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
-            names.restoreWholeRead(read);
+            if (!perRecord) {
+                names.restoreWholeRead(read);
+            }
             // A native match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),
@@ -197,6 +202,9 @@ public final class Compiler {
         TemplateUses.resolveNames(project, uses);
         TemplateUses.refuseReservedMode(uses);
         TemplateUses.lintDispatch(project, templates, uses, warnings);
+        // A read's refusals first: a read on the document's dispatch is refused for what it is, not
+        // for the record mode it reaches
+        TemplateUses.refuseReads(project, uses);
         TemplateUses.refuseMixedModes(project);
         final boolean structured = bodyChecks(project, warnings);
         // The bodies were compiled before the templates they name existed; now they do. This

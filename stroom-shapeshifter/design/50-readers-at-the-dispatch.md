@@ -558,7 +558,8 @@ and a scalar capture keeps the last.
 | Phase | Scenarios | Gate |
 |---|---|---|
 | 0c | G1's adjustment (S16); then E1, E3, E4, E5 and E7, over a stream captured from a small document holding the binary as its payload, a memory source | engine tests, the fixtures' goldens |
-| 2 | E1 to E7 over the input as a stream (`read` on the document's dispatch), E2 once G2 is answered, E9's spill; E6 against the native Parquet reader | the corpus, the fixtures |
+| 2 | E1 to E7 over the input as a stream (`read` on the document's dispatch), E2 once G2 is answered; E6 against the native Parquet reader | the corpus, the fixtures |
+| 3 | E9's spill, over the input as a forward stream (Q-P5) | engine tests |
 | 5 | E8 over a seekable test source, then over Stroom's stream store | the bytes-read count, a heap bound; an `EngineBenchmark` row, `trailer_seek`, at 1 MiB, 100 MiB and 1 GiB, whose time is flat across the three, filed in `design/benchmarks` |
 
 **Rulings, 2026-12-04**: each as proposed.
@@ -566,7 +567,7 @@ and a scalar capture keeps the last.
 | # | Question | Ruling |
 |---|---|---|
 | S16 | How does a configuration say a length that counts its own header (G1)? | **An adjustment on the length**, `{"label": "len", "minus": 2}`, a literal judged at compile time; a length adjusted below zero fails the match, as a negative one does now. It lands in 0c, so E3 and E4 walk a JPEG's segments as the format spells them. General arithmetic in a length was declined, because it would turn the match vocabulary into an expression language. |
-| S17 | When are the scenarios written? | **Each with its phase** (§13.4): E1, E3, E4, E5 and E7 in 0c's tests, E2, E6 and E9 in phase 2, E8 and `trailer_seek` in phase 5, each part of that phase's gate. |
+| S17 | When are the scenarios written? | **Each with its phase** (§13.4): E1, E3, E4, E5 and E7 in 0c's tests, E2, E6 and E9 in phase 2, E8 and `trailer_seek` in phase 5, each part of that phase's gate. *Amended 2026-12-05 (Q-P5): E9 moves to phase 3, where the root is first a forward stream and the spill is wired.* |
 | S18 | Does `slice` take a negative `from`, counting from the end (G3)? | **No**: `size`, `subtract`, then `slice`. A read says plainly where it reads (S10's spirit), and a negative offset out of bad data is refused rather than silently reading the end. |
 
 ### 13.5 A chain that reaches the depth limit — proposed and ruled 2026-12-04
@@ -622,6 +623,49 @@ Records' offsets, `start` and `end`, are from the stream's start.
 | P1 | Does a reader read its stream whole in phase 1? | **Yes, JSON and XML until phase 3**: they ask the seam for the stream's bytes held, the array itself for a stream over memory, so the parse rows pay nothing; streaming is phase 3's, with its memory test and the 1M rows. |
 | P2 | What may a format import? | **The seam package and a named few**: `engine.format`, and `TypedValue`, `StreamSource`, `Encoding` and the model's `Route`, nothing moved; the test scans each format's sources for imports, no new dependency. |
 | P3 | When is the spill built? | **In phase 1, wired in phase 3**: 1d builds it as S4 rules, tested directly, and phase 3 wires it where the root becomes a stream. |
+
+## 15. Phase 2, in steps — proposed and ruled 2026-12-05
+
+The read on the dispatch, and the native arms gone. One commit a step. The corpus holds byte for
+byte throughout: until 2c the fixtures still spell their formats on templates, and from 2c they
+spell them on the dispatch, their inputs and goldens unchanged.
+
+**What a mode reached by a read is.** Its templates are `record` matches, and the named or document
+templates a mode may share; a byte template there is refused, naming the mode and the read that
+reaches it. One reading per dispatch (§4.2): the format's reader is opened once on what is selected,
+and each record is offered to the mode's templates by the mode's dispatch strategy (S5), the first
+in order whose guard, evaluated for that record (Q-P6), takes it. A strict mode says a record none
+took, as it says unmatched bytes; a lax one does not; `classify` runs every template that takes it
+(Q-P7). The reader is told the union of the fields the mode's templates read (§4.3), in
+the order they are first read, template by template, and each template's labels are its own
+indexes into that union, so a template's groups are what they were; the image is made where any of
+them reads group 0. A `record` mode reached by a dispatch with no read is the value loop it is now,
+by the same strategy, so a record template means one thing whatever handed it the record.
+
+**What the root is, in this phase.** The input becomes a stream a configuration reaches (S12): the
+document template's `apply-templates` over group 0 with a `read`, and a capture of group 0 into a
+stream. It is held whole, a stream over memory up to the 256 MiB a native root holds now
+(`Run.NATIVE_WHOLE_LIMIT`), so it seeks, and every reader and slice over it reads in place. Phase 3
+makes it a forward stream with the limit gone, and that is where a format that seeks is first handed
+one that cannot: so the spill is wired there, as P3 ruled, and E9, the spill over a forward input,
+moves to phase 3 with it.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 2a | **The read.** `ApplyDirective.read`: a format's name, a route, its options; read and written, `EveryVariantTest`. The compile finds the format in the registry, refusing an unregistered name as it refuses an unregistered function, has it check the route and options, refuses a mode a read reaches that holds a byte template, and works out the union of fields. The run opens one reading per dispatch over a stream of what is selected, a stream as it is and anything else over its bytes, and offers each record to the mode by its strategy. A `record` mode reached by values takes the same strategy. The native arms stay, compiling as in phase 1. | config (GWT compiles it); `BodyCompiler`, `MatchCompiler`, `Body`'s apply, `Level`'s record loop | config and engine `check`; engine tests of the strategy, strict and lax, the union, the refusals, a read of each format over a capture and over a stream; the corpus |
+| 2b | **The root as a stream** (S12). A read on the document's dispatch reads the input, held whole up to the native limit; a capture of group 0 into a stream holds it so. §13's E1, E3, E4, E5 and E7 over the input as a stream, as well as over a capture; E2, its dictionary read into a declared map steering the records' decoding (G2); E6, Parquet's footer by configuration against the native reader on a corpus file. | `Run`, `Body`'s root | engine tests, the scenarios; the corpus |
+| 2c | **The fixtures rewritten** (S8). The ten configurations that spell a format on a template spell it on the dispatch, their templates `record` matches, their inputs and goldens unchanged; the pipeline's and the workbench's twins with them (`TestShapeshifterFormats`, `ShapeshifterJsonNativeStories`). Where a fixture's templates each read every record, the rewrite is the one that keeps its golden, and says so. | the corpus, the pipeline tests, the stories' projects | the corpus byte for byte; pipeline `check`; the stories |
+| 2d | **The arms go** (S8, §4.5). `MatchExpression.Native` and its three arms, their JSON, `CompiledMatch.Native`, `Level.records`' loop of a reading per template, the rule that a mode is all one format; each arm's route check moves into its format's `check`, where the editor will ask for it in phase 4. The client as Q-P4 rules. | config, engine compile and `Level`; the formats' `check`; the client | config, engine, formats and pipeline `check`; client tests; the stories under the leak check |
+| 2e | **The gate.** `json_native`, `xml_native` and `json_in_log_line`, interleaved against phase 1's head (`8a88265bf8`), each within its interval: one reading a dispatch where there was one a template should cost the one-template rows nothing. | design/benchmarks | those rows |
+
+**Ruled 2026-12-05, each as proposed:**
+
+| # | Question | Ruling |
+|---|---|---|
+| Q-P4 | The client builds its reader kinds on the arms (`MatchKind`, `MatchLine`, `ReaderMatchController`, `Routes`, `SampleTrial`, the strip): what does it do when they go in 2d, two phases before the read's form (phase 4)? | **Its reader kinds go with the arms**, and the `apply-templates` card shows a read as a line of its own, format and route, read-only, so a configuration opens and saves as it was (S13's rule: a configuration the editor cannot show is one it cannot open). Authoring a read is phase 4's form. The native stories show the line. |
+| Q-P5 | Where are the spill's wiring and E9? | **Phase 3, with the forward root** (above): in phase 2 the root is held whole and seeks, so nothing yet hands a seeking format a forward stream. S17 is amended, E9 moving to phase 3. |
+| Q-P6 | A guard is evaluated once at level entry, against an empty match (design 09, fixture 018's `onlyMatch`), so it never sees a record's fields: how does a mode choose between records? | **Per record, in a mode of records**: each template's guard is evaluated for each record against its fields, the parent's captures and variables in scope as now. A byte mode's guards stay at level entry. No fixture has a guarded or many-template record mode, so no golden moves. |
+| Q-P7 | What do the other strategies mean over records? | **`classify` runs every template whose guard takes the record**, today's every-template reading kept as a choice an author makes; **`any` and `lexer` are refused** on a dispatch into a mode of records, naming the mode: excising and the longest match are about bytes at a cursor. |
 
 ## 10. Possible future work
 

@@ -47,6 +47,9 @@ import java.util.Arrays;
 /// `matchCount()` never builds one.
 public final class Frames {
 
+    /// What [#savedMatch] returns where no level has counted a match yet.
+    public static final long NO_MATCH = -1;
+
     /// Whether any level has counted a match yet; before that the match frame is absent.
     private boolean matched;
     private long matchCount;
@@ -69,6 +72,28 @@ public final class Frames {
         matchCount = count;
         matchCountValue = null;
         matchIndexValue = null;
+    }
+
+    /// The match frame as it stands, for [#restoreMatch] to put back: a level of records offers
+    /// each record to guards that read the parent's count, which the records before it and their
+    /// nested levels overwrite (design 50 Q-P6).
+    ///
+    /// @return the count, or [#NO_MATCH] where no level has counted a match yet
+    public long savedMatch() {
+        return matched ? matchCount : NO_MATCH;
+    }
+
+    /// Put back a match frame [#savedMatch] returned.
+    ///
+    /// @param saved what [#savedMatch] returned
+    public void restoreMatch(final long saved) {
+        if (saved == NO_MATCH) {
+            matched = false;
+            matchCountValue = null;
+            matchIndexValue = null;
+        } else if (!matched || matchCount != saved) {
+            match(saved);
+        }
     }
 
     /// Open an iteration frame, inheriting the enclosing one's position and last.

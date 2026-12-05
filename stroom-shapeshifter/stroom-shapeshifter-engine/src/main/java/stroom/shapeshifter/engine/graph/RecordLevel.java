@@ -1,0 +1,48 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.engine.graph;
+
+import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.value.TypedValue;
+
+/// A mode of records as an apply enters it (design 50 §15): one reading for the dispatch, its
+/// records offered to the mode's templates. What is read is the union of the fields the mode's
+/// templates read, in the order they are first read, template by template; each template's groups
+/// are indexes into it, so a template's groups are what they would be were it alone.
+///
+/// @param keys    each field of the union's key, by group from 1, which a value's member is looked
+///                up by; entry 0 unused
+/// @param indexes for each of the mode's templates, in the apply's candidate order, the union group
+///                each of its groups is, entry 0 the record's image; [#SAME] where its groups are the
+///                union's own, and null for a template that reads no records, a named or the
+///                document's
+/// @param reader  the reader a read on the dispatch reads with, told the union; null for a dispatch
+///                with no read, whose records are the values it is handed
+/// @param reads   the one template that reads records, whose name says a record that cannot be read
+///                as it did when every template read for itself; null where there are more or none
+public record RecordLevel(TypedValue[] keys, int[][] indexes, RecordReader reader, String reads) {
+
+    /// The indexes of a template whose groups are the union's own, needing no copy.
+    public static final int[] SAME = new int[0];
+
+    /// How many groups a record of the union has, the image included.
+    ///
+    /// @return the union's width
+    public int width() {
+        return keys.length;
+    }
+}

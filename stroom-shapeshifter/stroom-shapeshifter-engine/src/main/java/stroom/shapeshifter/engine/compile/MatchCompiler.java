@@ -235,7 +235,7 @@ final class MatchCompiler {
             for (int i = 0; i < fields.size(); i++) {
                 keys[i + 1] = TypedValue.of(fields.get(i));
             }
-            return new CompiledMatch.Record(keys, groupNames(fields));
+            return new CompiledMatch.Record(keys, groupNames(fields), names.wholeRead());
         }
         return compiled;
     }
