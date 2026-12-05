@@ -16,10 +16,12 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
@@ -71,7 +73,13 @@ final class RootPlanner {
 
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES);
+                    new CompiledOp.Element[0], NO_BODIES, null);
+        }
+        if (streamRoot(source.template())) {
+            // The configuration's own flag alone: each apply-templates in the body adds its own, as
+            // any template's does, rather than the first one's gating them all
+            return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
+                    new CompiledOp.Element[0], NO_BODIES, source);
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -95,7 +103,40 @@ final class RootPlanner {
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES));
+                tails.toArray(NO_BODIES), null);
+    }
+
+    /// Whether a document template is a stream root (design 50 §15, Q-P8): it captures its group 0,
+    /// the input, or one of its apply-templates reads a format. Its body then runs once, whole,
+    /// over the input held as a stream, and its apply-templates are dispatches like any other's;
+    /// any other document template's apply-templates is the loop over the input's bytes.
+    ///
+    /// @param document the document template
+    /// @return whether it is a stream root
+    static boolean streamRoot(final Template document) {
+        for (final CaptureBinding capture : document.captures()) {
+            if (capture.select() instanceof final CaptureBinding.CaptureSource.Group group && group.group() == 0) {
+                return true;
+            }
+        }
+        return reads(document.body());
+    }
+
+    // Whether a body, any element or branch within it, holds an apply-templates that reads
+    private static boolean reads(final List<OutputNode> body) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
+                return true;
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (reads(inner)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /// The directive of the first apply-templates in a body, searched top down and inside any

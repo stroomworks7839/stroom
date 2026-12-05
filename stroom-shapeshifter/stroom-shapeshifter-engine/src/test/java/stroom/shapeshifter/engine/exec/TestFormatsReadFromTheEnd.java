@@ -18,7 +18,8 @@ package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.engine.fixture.EngineHarness;
 
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -34,8 +35,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// Binary formats read from the end (design 50 §13, S17): a configuration finds the end with
 /// `size`, works out a place with `subtract`, jumps there with `slice`, reads what lies there by
 /// handing the slice to a byte mode whose sequence `read`s it, and jumps back the same way. The
-/// file is captured whole into a stream, held in memory, which 0c's dispatch reads where it lies.
-/// Each input is built here, byte by byte, as its format spells it.
+/// file is captured whole into a stream, held in memory, which 0c's dispatch reads where it lies:
+/// by a byte template the document hands its input to, and by the document itself, the input a
+/// stream root (design 50 §15, step 2b), each scenario run both ways. Each input is built here,
+/// byte by byte, as its format spells it.
 class TestFormatsReadFromTheEnd {
 
     // The document hands the whole input to the file's mode, whose one template captures it
@@ -48,6 +51,19 @@ class TestFormatsReadFromTheEnd {
               {"id": "00000000-0000-0000-0000-000000000002", "name": "file", "mode": "file", "encoding": "raw",
                "declarations": [DECLARATIONS],
                "match": {"regex": {"pattern": "(?s).+"}},
+               "captures": [{"name": "file", "select": {"group": 0}}],
+               "body": BODY},
+              TEMPLATES
+             ]}
+            """;
+
+    // The document holds the whole input as a stream and runs the file's body itself (Q-P8)
+    private static final String STREAM_ROOT = """
+            {"name": "from_the_end", "version": 5,
+             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "declarations": [DECLARATIONS],
                "captures": [{"name": "file", "select": {"group": 0}}],
                "body": BODY},
               TEMPLATES
@@ -84,13 +100,14 @@ class TestFormatsReadFromTheEnd {
     private static final String TRAILER_DECLARATIONS = """
             {"name": "file", "type": "stream"}, {"name": "at", "type": "scalar"}""";
 
-    @Test
-    void e1ATrailerLongSaysWhereTheDictionaryIs() {
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e1ATrailerLongSaysWhereTheDictionaryIs(final Root root) {
         final byte[] records = ascii("alpha\nbeta\ngamma\n");
         final byte[] dictionary = ascii("name=demo\nversion=3\n");
         final byte[] file = concat(records, dictionary, int64le(records.length));
 
-        final EngineHarness.Outcome outcome = run(TRAILER_DECLARATIONS, TRAILER_BODY, TRAILER_TEMPLATES, file);
+        final EngineHarness.Outcome outcome = run(root, TRAILER_DECLARATIONS, TRAILER_BODY, TRAILER_TEMPLATES, file);
 
         assertThat(outcome.messages()).isEmpty();
         assertThat(text(outcome)).isEqualTo("""
@@ -99,6 +116,70 @@ class TestFormatsReadFromTheEnd {
                 record alpha
                 record beta
                 record gamma
+                """);
+    }
+
+    // E2: fixed-width rows whose fields are said only by the dictionary after them, each line a
+    // field's name, offset and width. The dictionary is read first, into the document's declared
+    // list and maps from the template it is dispatched to (G2), and the rows are then cut by them
+    private static final String DICTIONARY_DECLARATIONS = """
+            {"name": "file", "type": "stream"}, {"name": "at", "type": "scalar"},
+            {"name": "names", "type": "list"}, {"name": "widths", "type": "list"},
+            {"name": "offset_of", "type": "map"}, {"name": "width_of", "type": "map"},
+            {"name": "row_width", "type": "scalar"}""";
+
+    private static final String DICTIONARY_TEMPLATES = """
+            {"id": "00000000-0000-0000-0000-000000000003", "name": "trailer", "mode": "trailer", "encoding": "raw",
+             "declarations": [{"name": "length", "type": "scalar"}],
+             "match": {"parts": [{"read": {"as": "int64le", "label": "off"}}]},
+             "body": [
+              {"subtract": {"select": [{"parts": [{"capture": {"var_id": "at"}}]},
+                {"parts": [{"capture": {"label": "off"}}]}], "name": "length"}},
+              {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
+                "from": {"parts": [{"capture": {"label": "off"}}]},
+                "length": {"parts": [{"capture": {"var_id": "length"}}]}}}]}, "mode": "dictionary"}},
+              {"variable": {"name": "row_width", "body": [{"value-of": {"parts": [{"sum": {"of": "widths"}}]}}]}},
+              {"apply-templates": {"select": {"parts": [{"slice": {"of": "file", "from": 0,
+                "length": {"parts": [{"capture": {"label": "off"}}]}}}]}, "mode": "rows"}}]},
+            {"id": "00000000-0000-0000-0000-000000000004", "name": "field", "mode": "dictionary",
+             "match": {"regex": {"pattern": "([^,\\n]*),([0-9]+),([0-9]+)\\n"}},
+             "captures": [{"name": "names", "select": {"group": 1}},
+              {"name": "widths", "select": {"group": 3}},
+              {"name": "offset_of", "select": {"key-value": {"key_ref": {"parts": [{"capture": {"group": 1}}]},
+                "value_ref": {"parts": [{"capture": {"group": 2}}]}}}},
+              {"name": "width_of", "select": {"key-value": {"key_ref": {"parts": [{"capture": {"group": 1}}]},
+                "value_ref": {"parts": [{"capture": {"group": 3}}]}}}}],
+             "body": []},
+            {"id": "00000000-0000-0000-0000-000000000005", "name": "row", "mode": "rows", "encoding": "raw",
+             "declarations": [{"name": "row", "type": "stream"}],
+             "match": {"parts": [{"take": {"length": {"var": "row_width"}}}]},
+             "captures": [{"name": "row", "select": {"group": 0}}],
+             "body": [
+              {"for-each": {"select": "names", "as": "name", "body": [
+               {"value-of": {"parts": [{"capture": {"var_id": "name"}}, {"text": "="}]}},
+               {"apply-templates": {"select": {"parts": [{"slice": {"of": "row",
+                 "from": {"parts": [{"get": {"of": "offset_of", "key": {"parts": [{"capture": {"var_id": "name"}}]}}}]},
+                 "length": {"parts": [{"get": {"of": "width_of",
+                   "key": {"parts": [{"capture": {"var_id": "name"}}]}}}]}}}]}, "mode": "cell"}}]}},
+              {"value-of": {"parts": [{"text": "\\n"}]}}]},
+            {"id": "00000000-0000-0000-0000-000000000006", "name": "cell", "mode": "cell",
+             "match": {"regex": {"pattern": "(?s)(.*[^ ]) *"}},
+             "body": [{"value-of": {"parts": [{"capture": {"group": 1}}, {"text": ";"}]}}]}""";
+
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e2ADictionaryAtTheEndSaysHowTheRowsAtTheStartAreRead(final Root root) {
+        final byte[] rows = ascii("alice  042bob    007");
+        final byte[] dictionary = ascii("name,0,7\nage,7,3\n");
+        final byte[] file = concat(rows, dictionary, int64le(rows.length));
+
+        final EngineHarness.Outcome outcome = run(root, DICTIONARY_DECLARATIONS, TRAILER_BODY, DICTIONARY_TEMPLATES,
+                file);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(text(outcome)).isEqualTo("""
+                name=alice;age=042;
+                name=bob;age=007;
                 """);
     }
 
@@ -111,9 +192,10 @@ class TestFormatsReadFromTheEnd {
     private static final String JPEG_DECLARATIONS = """
             {"name": "file", "type": "stream"}""";
 
-    @Test
-    void e3ExifIsReadThroughItsOffsetsInALittleEndianFile() {
-        final EngineHarness.Outcome outcome = run(JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e3ExifIsReadThroughItsOffsetsInALittleEndianFile(final Root root) {
+        final EngineHarness.Outcome outcome = run(root, JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
                 jpeg(ByteOrder.LITTLE_ENDIAN, 0, MAKE_AT));
 
         assertThat(outcome.messages()).isEmpty();
@@ -124,9 +206,10 @@ class TestFormatsReadFromTheEnd {
                 """);
     }
 
-    @Test
-    void e4ExifIsReadThroughItsOffsetsInABigEndianFile() {
-        final EngineHarness.Outcome outcome = run(JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e4ExifIsReadThroughItsOffsetsInABigEndianFile(final Root root) {
+        final EngineHarness.Outcome outcome = run(root, JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
                 jpeg(ByteOrder.BIG_ENDIAN, 0, MAKE_AT));
 
         assertThat(outcome.messages()).isEmpty();
@@ -156,9 +239,10 @@ class TestFormatsReadFromTheEnd {
                "from": {"parts": [{"capture": {"var_id": "directory_at"}}]},
                "length": {"parts": [{"capture": {"var_id": "directory_size"}}]}}}]}, "mode": "directory"}}]""";
 
-    @Test
-    void e5AZipsCentralDirectoryIsFoundFromItsEnd() throws IOException {
-        final EngineHarness.Outcome outcome = run(ZIP_DECLARATIONS, ZIP_BODY, zipTemplates(), zip());
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e5AZipsCentralDirectoryIsFoundFromItsEnd(final Root root) throws IOException {
+        final EngineHarness.Outcome outcome = run(root, ZIP_DECLARATIONS, ZIP_BODY, zipTemplates(), zip());
 
         assertThat(outcome.messages()).isEmpty();
         assertThat(text(outcome)).isEqualTo("""
@@ -171,22 +255,30 @@ class TestFormatsReadFromTheEnd {
                 """);
     }
 
-    @Test
-    void e7aAnIfdThatPointsAtItselfEndsAtTheDepthLimit() {
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e7aAnIfdThatPointsAtItselfEndsAtTheDepthLimit(final Root root) {
         // IFD0's next IFD is IFD0: the chain loops, and apply-templates' depth limit ends it
-        final EngineHarness.Outcome outcome = run(JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
+        final EngineHarness.Outcome outcome = run(root, JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
                 jpeg(ByteOrder.LITTLE_ENDIAN, IFD0_AT, MAKE_AT));
 
-        // Each turn of the loop is two levels, the IFD and its next, from four levels down: 30
-        // turns reach the default depth of 64, and the chain stops there, saying so (S19). Two IFDs
-        // stand at the limit, the looping IFD0 and the EXIF IFD its pointer entry leads to, and
-        // each says so for both its dispatches
-        final String said = "Error\tTemplate 'ifd_le' reached apply-templates' max_depth of 64 dispatching to "
+        // Each turn of the loop is two levels, the IFD and its next, from four levels down where a
+        // byte template captured the file: 30 turns reach the default depth of 64, and the chain
+        // stops there, saying so (S19). Two IFDs stand at the limit, the looping IFD0 and the EXIF
+        // IFD its pointer entry leads to, and each says so for both its dispatches. Where the
+        // document holds the file, the chain starts a level higher, and the limit falls between
+        // the turns: the two templates that lead to an IFD say so instead
+        final String said = "Error\tTemplate '%s' reached apply-templates' max_depth of 64 dispatching to "
                             + "mode '%s': what it would have dispatched is not read";
-        assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                said.formatted("entries_le"), said.formatted("next_le"),
-                said.formatted("entries_le"), said.formatted("next_le"));
-        assertThat(text(outcome).split("Make Canon", -1).length - 1).isEqualTo(30);
+        if (root == Root.CAPTURED) {
+            assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
+                    said.formatted("ifd_le", "entries_le"), said.formatted("ifd_le", "next_le"),
+                    said.formatted("ifd_le", "entries_le"), said.formatted("ifd_le", "next_le"));
+        } else {
+            assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
+                    said.formatted("exif_ifd_le", "ifd_le"), said.formatted("next_le", "ifd_le"));
+        }
+        assertThat(text(outcome).split("Make Canon", -1).length - 1).isEqualTo(root == Root.CAPTURED ? 30 : 31);
         assertThat(text(outcome)).startsWith("""
                 Make Canon
                 Model EOS
@@ -195,9 +287,10 @@ class TestFormatsReadFromTheEnd {
                 """);
     }
 
-    @Test
-    void e7bAnOffsetPastTheEndEndsTheRunSayingSo() {
-        final EngineHarness.Outcome outcome = run(JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e7bAnOffsetPastTheEndEndsTheRunSayingSo(final Root root) {
+        final EngineHarness.Outcome outcome = run(root, JPEG_DECLARATIONS, JPEG_BODY, exifTemplates(),
                 jpeg(ByteOrder.LITTLE_ENDIAN, 0, 1000));
 
         // What the value-of wrote before its read was refused stands, as a run's output does
@@ -207,14 +300,15 @@ class TestFormatsReadFromTheEnd {
                 + "1000");
     }
 
-    @Test
-    void e7cADirectoryLargerThanItsFileEndsTheRunSayingSo() throws IOException {
+    @ParameterizedTest
+    @EnumSource(Root.class)
+    void e7cADirectoryLargerThanItsFileEndsTheRunSayingSo(final Root root) throws IOException {
         final byte[] file = zip();
         // The end record's directory size, 12 bytes into it, made larger than the file
         final int end = file.length - 22 - COMMENT.length();
         ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN).putInt(end + 12, 100_000);
 
-        final EngineHarness.Outcome outcome = run(ZIP_DECLARATIONS, ZIP_BODY, zipTemplates(), file);
+        final EngineHarness.Outcome outcome = run(root, ZIP_DECLARATIONS, ZIP_BODY, zipTemplates(), file);
 
         assertThat(text(outcome)).isEmpty();
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
@@ -435,12 +529,17 @@ class TestFormatsReadFromTheEnd {
         return bytes;
     }
 
-    private static EngineHarness.Outcome run(final String declarations,
+    private static EngineHarness.Outcome run(final Root root,
+                                             final String declarations,
                                              final String body,
                                              final String templates,
                                              final byte[] input) {
-        return EngineHarness.runProjectWholeBuffer(PROJECT.replace("DECLARATIONS", declarations)
-                .replace("BODY", body).replace("TEMPLATES", templates), input);
+        final String project = (root == Root.CAPTURED ? PROJECT : STREAM_ROOT).replace("DECLARATIONS", declarations)
+                .replace("BODY", body).replace("TEMPLATES", templates);
+        // The stream root is run streamed, so the input it holds is bounded as a pipeline's is
+        return root == Root.CAPTURED
+                ? EngineHarness.runProjectWholeBuffer(project, input)
+                : EngineHarness.runProject(project, input);
     }
 
     private static String text(final EngineHarness.Outcome outcome) {
@@ -461,5 +560,12 @@ class TestFormatsReadFromTheEnd {
             out.writeBytes(part);
         }
         return out.toByteArray();
+    }
+
+    /// How the file reaches the configuration: captured by a byte template the document hands it
+    /// to, or held by the document as a stream root.
+    enum Root {
+        CAPTURED,
+        INPUT
     }
 }

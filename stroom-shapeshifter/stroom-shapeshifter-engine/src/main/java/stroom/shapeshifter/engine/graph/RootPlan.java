@@ -38,11 +38,15 @@ import stroom.shapeshifter.config.Dispatch;
 /// @param prologues        each level's ops before the apply-templates, outermost first
 /// @param opened           the elements enclosing the apply-templates, outermost first
 /// @param tails            each level's ops after the apply-templates, outermost first
+/// @param stream           the document template of a stream root (design 50 Q-P8), whose body runs
+///                         once, whole, over the input held as a stream, its group 0; null for a
+///                         root that loops over the input's bytes, as the rest of the plan says
 public record RootPlan(Dispatch dispatch,
                        CompiledTemplate[] roots,
                        boolean ignoreErrors,
                        CompiledOp[][] prologues,
                        CompiledOp.Element[] opened,
-                       CompiledOp[][] tails) {
+                       CompiledOp[][] tails,
+                       CompiledTemplate stream) {
 
 }

@@ -375,6 +375,38 @@ class TestShapeshifterFormats {
                 .doesNotContain("not a Parquet file");
     }
 
+    /// A document that reads JSON from its input as a stream (design 50 step 2b) reads text: a
+    /// reader element before the parser hands it the text, which is checked as any text is, and
+    /// not refused as a binary format's bytes decoded.
+    ///
+    /// @throws Exception when the parser fails
+    @Test
+    void aStreamRootReadingTextReadsWhatAReaderElementDecoded() throws Exception {
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = parser("""
+                {"name": "json_root", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "items", "body": [{"apply-templates": {
+                     "select": {"parts": [{"capture": {"group": 0}}]},
+                     "read": {"format": "json", "route": "items[*]"}, "mode": "items"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "mode": "items",
+                   "match": {"record": {"fields": ["v"]}},
+                   "body": [{"element": {"name": "v",
+                     "body": [{"value-of": {"parts": [{"capture": {"label": "v"}}]}}]}}]}
+                 ]}
+                """);
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+
+        parser.parse(new InputSource(new StringReader("{\"items\": [{\"v\": \"1\"}, {\"v\": \"2\"}]}")));
+
+        assertThat(receiver.toString()).doesNotContain("binary");
+        assertThat(recorder.events()).contains("characters \"1\"", "characters \"2\"");
+    }
+
     /// The editor's Run over a stream's record, which reaches it as its bytes (PQ5): a frame for
     /// each row, which lies nowhere in the input.
     ///

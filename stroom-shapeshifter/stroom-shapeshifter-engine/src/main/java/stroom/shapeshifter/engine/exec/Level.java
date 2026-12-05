@@ -62,6 +62,10 @@ final class Level {
     /// A level of values' region, for the end-of-level report, which has no bytes to look at.
     private static final byte[] NO_BYTES = new byte[0];
 
+    /// The depth a stream root's document body runs at: above the root level, so that the levels
+    /// it dispatches start at depth 0, as a byte root's do.
+    private static final int ABOVE_THE_ROOT = -1;
+
     private final Instrument instrument;
     private final List<Message> messages;
     private final VarRegistry vars;
@@ -1151,6 +1155,24 @@ final class Level {
         exit(candidate);
         instrument.onOutput(frameId, template.id(), matchCount, before, out.sink().position() - before,
                 out.sink().unit());
+    }
+
+    /// The document template of a stream root (design 50 Q-P8), its body run once, whole, over the
+    /// input: its captures bound, as a template's are when it matches, and its body run above the
+    /// root level, so that what it dispatches is the root level, at depth 0, in the document's
+    /// frame, as a byte root's is. Its declarations are the run's, which [Body#enterSource] made.
+    ///
+    /// @param document     the document template
+    /// @param match        the input as the document's match, its group 0 the stream
+    /// @param out          where the body writes
+    /// @param ignoreErrors the root's gate
+    void document(final CompiledTemplate document,
+                  final MatchResult match,
+                  final Output out,
+                  final boolean ignoreErrors) {
+        final TypedValue content = match.group(0);
+        bindCaptures(document, match, 1, Instrument.ROOT_FRAME, content);
+        body.body(document.body(), match, 1, content, out, 0L, ignoreErrors, ABOVE_THE_ROOT);
     }
 
     // -----------------------------------------------------------------------------------

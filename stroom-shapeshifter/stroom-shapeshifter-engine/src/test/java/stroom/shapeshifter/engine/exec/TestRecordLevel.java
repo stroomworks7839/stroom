@@ -296,18 +296,6 @@ class TestRecordLevel {
     }
 
     @Test
-    void aReadOnTheDocumentsDispatchIsRefused() {
-        final String project = project(read(JSON_ITEMS, "strict"), record("t", "[\"v\"]", null, "", "v"))
-                .replace("\"mode\": \"lines\"}}]}", "\"read\": {\"format\": \"json\"}, \"mode\": \"lines\"}}]}");
-
-        assertThatThrownBy(() -> compile(project, formats()))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' reads json on the document's apply-templates, which cannot read yet:"
-                            + " the document hands its modes the input's bytes, and a template it hands them to"
-                            + " can read them");
-    }
-
-    @Test
     void anyInheritedFromTheSourceIsRefusedSayingWhereItCameFrom() {
         final String project = project(read(JSON_ITEMS, "strict").replace(", \"dispatch\": \"strict\"", ""),
                 record("t", "[\"v\"]", null, "", "v"))

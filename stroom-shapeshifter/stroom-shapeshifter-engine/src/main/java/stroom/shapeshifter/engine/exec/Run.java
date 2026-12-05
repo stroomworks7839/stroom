@@ -158,9 +158,10 @@ public final class Run {
     /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
     /// 19 phase 6): reported by default, replaced under `ignore_errors`. A root that reads a
     /// binary format reads the bytes as stored, which no encoding describes, so they are never
-    /// transcoded: decoded and encoded again, a Parquet file would be other bytes.
+    /// transcoded: decoded and encoded again, a Parquet file would be other bytes. Nor is a stream
+    /// root's (design 50 Q-P9), which the compile refuses over a transcode-family source.
     private static InputStream transcoded(final CompiledProject compiled, final InputStream input) {
-        return compiled.transcodeFrom() != null && !compiled.readsBytes()
+        return compiled.transcodeFrom() != null && !compiled.readsBytes() && compiled.rootPlan().stream() == null
                 ? Transcode.wrap(input, compiled.transcodeFrom().charset(), compiled.project().source().ignoreErrors())
                 : input;
     }
@@ -225,7 +226,11 @@ public final class Run {
             }
         }
 
-        dispatchInput(roots, rootDispatch, rootIgnoreErrors, input, wholeBuffer);
+        if (plan.stream() != null) {
+            streamRoot(plan.stream(), rootIgnoreErrors, input, wholeBuffer);
+        } else {
+            dispatchInput(roots, rootDispatch, rootIgnoreErrors, input, wholeBuffer);
+        }
 
         // And what comes after it, closing the opened elements on the way back up.
         for (int i = plan.tails().length - 1; i >= 0; i--) {
@@ -237,6 +242,37 @@ public final class Run {
             }
         }
         body.leaveSource();
+    }
+
+    /// A stream root (design 50 §15, Q-P8): the input held whole, up to [#wholeLimit] where the run
+    /// streams, as a stream over memory, which seeks, so every reader and slice over it reads in
+    /// place; and the document's body run once over it, its group 0. The bytes are as stored (Q-P9):
+    /// what a byte-order mark means, or whether one is a mark at all, is the configuration's to say.
+    /// Phase 3 makes it a forward stream, with the limit gone.
+    private void streamRoot(final CompiledTemplate document,
+                            final boolean rootIgnoreErrors,
+                            final TypedValue.Stream stream,
+                            final boolean wholeBuffer) {
+        final InputStream input = stream.open();
+        final byte[] all = wholeBuffer ? InputWindow.read(input, Integer.MAX_VALUE) : held(input);
+        final byte[] bytes = all == null ? new byte[0] : all;
+        final MatchResult match = new MatchResult(new TypedValue[]{TypedValue.Stream.of(bytes, 0, bytes.length)},
+                bytes.length, 0);
+        level.document(document, match, out, rootIgnoreErrors);
+    }
+
+    /// The input held whole for a stream root, up to [#wholeLimit], past which the run ends.
+    private byte[] held(final InputStream input) {
+        final byte[] all = InputWindow.readUpTo(input, wholeLimit);
+        if (all != null && all.length > wholeLimit) {
+            messages.add(new Message(Severity.FATAL, "The input is larger than the " + wholeLimit
+                    + " bytes a document template that reads its input as a stream can hold: until the input"
+                    + " is a stream read in order (design 50 phase 3), it is held whole. A document template"
+                    + " that neither captures its group 0 nor reads on its apply-templates streams its input,"
+                    + " whatever its size, through the byte mode it hands it to."));
+            throw new AbortRun();
+        }
+        return all;
     }
 
     /// Whether the root's templates are a format's readers: any one of them is, since a mode is

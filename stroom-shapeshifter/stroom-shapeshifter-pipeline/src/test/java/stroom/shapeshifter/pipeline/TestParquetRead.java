@@ -33,9 +33,9 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// A read of Parquet on a dispatch (design 50 §15, step 2a), over what a template captured and over
-/// a stream it captured into: `parquet_cities`' input, read by a `record` template, writes the
-/// fixture's golden as its native arm does.
+/// A read of Parquet on a dispatch (design 50 §15, steps 2a and 2b), over what a template captured,
+/// over a stream it captured into, and by the document over the input itself: `parquet_cities`'
+/// input, read by a `record` template, writes the fixture's golden as its native arm does.
 class TestParquetRead {
 
     private static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"))
@@ -61,19 +61,30 @@ class TestParquetRead {
 
     @Test
     void aReadOfWhatWasCapturedWritesTheArmsGolden() throws IOException {
-        assertGolden("{\"parts\": [{\"capture\": {\"group\": 0}}]}");
+        assertGolden(PROJECT.replace("SELECT", "{\"parts\": [{\"capture\": {\"group\": 0}}]}"));
     }
 
     @Test
     void aReadOfAStreamWritesTheArmsGolden() throws IOException {
-        assertGolden("{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}");
+        assertGolden(PROJECT.replace("SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}"));
     }
 
-    private static void assertGolden(final String select) throws IOException {
+    @Test
+    void aReadOnTheDocumentsDispatchWritesTheArmsGolden() throws IOException {
+        // The document reads the input itself, a stream root: no template between it and the rows
+        final String document = "\"body\": [{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": "
+                                + "{\"group\": 0}}]}, \"read\": {\"format\": \"parquet\"}, \"mode\": \"rows\"}}]}";
+
+        assertGolden(PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": "
+                                     + "{\"group\": 0}}]}, \"mode\": \"file\"}}]}", document)
+                .replace("SELECT", "{\"parts\": [{\"capture\": {\"group\": 0}}]}"));
+    }
+
+    private static void assertGolden(final String project) throws IOException {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
 
         final List<Message> messages = Shapeshifter.runWhole(
-                Shapeshifter.compile(ProjectReader.read(PROJECT.replace("SELECT", select)), FunctionRegistry.EMPTY,
+                Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,
                         InstalledFormats.REGISTRY),
                 Files.readAllBytes(CITIES.resolve("input.bin")), new XmlByteSink(output));
 

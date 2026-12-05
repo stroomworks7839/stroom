@@ -155,6 +155,9 @@ public final class Compiler {
                                        || readsNativeText(project) && decodesToUtf8(source)
                 ? source
                 : null;
+        if (transcodeFrom != null) {
+            refuseStreamRoot(project, transcodeFrom);
+        }
         final Encoding encoding = transcodeFrom != null
                 ? Encoding.UTF_8
                 : source;
@@ -202,10 +205,11 @@ public final class Compiler {
         TemplateUses.resolveNames(project, uses);
         TemplateUses.refuseReservedMode(uses);
         TemplateUses.lintDispatch(project, templates, uses, warnings);
-        // A read's refusals first: a read on the document's dispatch is refused for what it is, not
-        // for the record mode it reaches
+        // A read's refusals first: a mode a read reaches is refused for what the read finds there,
+        // before the mode's kinds are compared
         TemplateUses.refuseReads(project, uses);
         TemplateUses.refuseMixedModes(project);
+        TemplateUses.refuseDocumentCaptures(project);
         final boolean structured = bodyChecks(project, warnings);
         // The bodies were compiled before the templates they name existed; now they do. This
         // runs before the graph is built rather than after, because linking interns the last
@@ -377,6 +381,21 @@ public final class Compiler {
                 clear.toArray(VarName[]::new),
                 declared.toArray(VarName[]::new),
                 initial.toArray(TypedValue[]::new));
+    }
+
+    // A stream root reads the input's bytes as stored (design 50 Q-P9), and a source decoded to
+    // UTF-8 first has its byte modes compiled for UTF-8: handed the stored bytes, they would match
+    // nothing, and say nothing of why
+    private static void refuseStreamRoot(final Project project, final Encoding transcodeFrom) {
+        for (final Template template : project.templates()) {
+            if (template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template)) {
+                throw new ConfigException("Template '" + template.name() + "' reads its input as a stream, its"
+                                          + " bytes as stored, but the source is " + transcodeFrom.label()
+                                          + ", which is decoded to UTF-8 before it is read, and every byte mode"
+                                          + " compiled for that: a document that hands its input to a byte mode"
+                                          + " reads it decoded");
+            }
+        }
     }
 
     // Whether any template reads a native format that is text, whose reader reads UTF-8

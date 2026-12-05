@@ -84,11 +84,20 @@ final class ReferenceCheck {
     /// A named template the document template calls runs over the same no-match, so the
     /// refusal follows call-template edges from the document template (E37).
     private boolean inDocumentTemplate;
+    /// Whether the document template is a stream root (design 50 Q-P8), whose body runs over the
+    /// input as its group 0, which it may read there, and nothing else.
+    private boolean streamRoot;
     private boolean inApplySelect;
     private final Set<String> ownCaptures = new HashSet<>();
     /// This template's captures that declare a kind (design 25 §9), by name.
     private final Map<String, Cast> ownCasts = new HashMap<>();
     private final List<String> documentTemplates = new ArrayList<>();
+    /// The document template where it is a stream root, its group 0 the input as a stream; null
+    /// where it is not.
+    private String streamRootTemplate;
+    /// The first read in each template of a group other than 0 or a label, which a stream root's
+    /// match never fills, for the refusal that follows its calls.
+    private final Map<String, String> otherThanInputByTemplate = new HashMap<>();
     private final Map<String, Set<String>> callsByTemplate = new HashMap<>();
     /// The first match read in each template, for the message that names it.
     private final Map<String, String> matchReadByTemplate = new HashMap<>();
@@ -158,8 +167,12 @@ final class ReferenceCheck {
     void template(final Template template) {
         templateName = template.name();
         inDocumentTemplate = template.match() instanceof MatchExpression.Source;
-        if (inDocumentTemplate) {
+        streamRoot = inDocumentTemplate && RootPlanner.streamRoot(template);
+        if (inDocumentTemplate && !streamRoot) {
             documentTemplates.add(template.name());
+        }
+        if (streamRoot) {
+            streamRootTemplate = template.name();
         }
         for (final Declaration declaration : template.declarations()) {
             final String before = declaredIn.putIfAbsent(declaration.name(), template.name());
@@ -636,7 +649,12 @@ final class ReferenceCheck {
                         : capture.label() != null
                                 ? "label '" + capture.label() + "'"
                                 : "capture group " + capture.group();
-                if (inDocumentTemplate && !inApplySelect) {
+                if (streamRoot && capture.varId() == null && (capture.label() != null || capture.group() != 0)) {
+                    throw new ConfigException("Template '" + templateName + "' reads " + read
+                            + ", but the document template's match is the input, its group 0, and"
+                            + " holds nothing else: the reference would be empty forever.");
+                }
+                if (inDocumentTemplate && !streamRoot && !inApplySelect) {
                     throw new ConfigException("Template '" + templateName + "' reads " + read
                             + " in its body, but the document template has no match: its body"
                             + " runs once around the apply-templates, over no match, so the"
@@ -645,6 +663,9 @@ final class ReferenceCheck {
                 }
                 if (!inDocumentTemplate) {
                     matchReadByTemplate.putIfAbsent(templateName, read);
+                    if (capture.varId() == null && (capture.label() != null || capture.group() != 0)) {
+                        otherThanInputByTemplate.putIfAbsent(templateName, read);
+                    }
                 }
             }
         }
@@ -715,7 +736,15 @@ final class ReferenceCheck {
     /// the refusals first, the substring warning last.
     void report() {
         for (final String document : documentTemplates) {
-            refuseMatchReadsCalledFrom(document, document, new HashSet<>(), new StringBuilder());
+            refuseMatchReadsCalledFrom(document, document, new HashSet<>(), new StringBuilder(), matchReadByTemplate,
+                    ": a call from the document template's body runs over no match, so the reference would be empty"
+                    + " forever.");
+        }
+        if (streamRootTemplate != null) {
+            refuseMatchReadsCalledFrom(streamRootTemplate, streamRootTemplate, new HashSet<>(), new StringBuilder(),
+                    otherThanInputByTemplate, ": a call from the document template's body runs over its match, which"
+                                              + " is the input, its group 0, and holds nothing else, so the reference"
+                                              + " would be empty forever.");
         }
         {
             // Design 35's rule: a bound name is a declared name.
@@ -774,22 +803,25 @@ final class ReferenceCheck {
     /// through other calls, runs its body over the caller's no-match, so a match read in it is
     /// as empty as one in the document template's own body, and is refused with the chain of
     /// calls that reaches it. A template a matching template also calls is still refused —
-    /// the call from the document template is empty whoever else makes it.
+    /// the call from the document template is empty whoever else makes it. A stream root's
+    /// match holds the input, so there what is refused is a read of anything else of it.
+    ///
+    /// @param reads each template's first read the document's match cannot fill
+    /// @param why   what the refusal says of it, after the read
     private void refuseMatchReadsCalledFrom(final String document, final String caller,
-                                            final Set<String> visited, final StringBuilder chain) {
+                                            final Set<String> visited, final StringBuilder chain,
+                                            final Map<String, String> reads, final String why) {
         for (final String called : callsByTemplate.getOrDefault(caller, Set.of())) {
             if (!visited.add(called)) {
                 continue;
             }
             final int mark = chain.length();
             chain.append(chain.isEmpty() ? " calls '" : ", which calls '").append(called).append('\'');
-            final String read = matchReadByTemplate.get(called);
+            final String read = reads.get(called);
             if (read != null) {
-                throw new ConfigException("Template '" + document + "'" + chain + ", which reads " + read
-                        + ": a call from the document template's body runs over no match, so"
-                        + " the reference would be empty forever.");
+                throw new ConfigException("Template '" + document + "'" + chain + ", which reads " + read + why);
             }
-            refuseMatchReadsCalledFrom(document, called, visited, chain);
+            refuseMatchReadsCalledFrom(document, called, visited, chain, reads, why);
             chain.setLength(mark);
         }
     }
@@ -837,6 +869,12 @@ final class ReferenceCheck {
                         requireType(new NamedUse(read.templateName(), capture.varId()),
                                 Declaration.Type.LIST, "indexes into");
                     }
+                }
+                if (capture.varId() == null && capture.label() == null && capture.group() == 0
+                    && read.templateName().equals(streamRootTemplate) && !streamWanted(read)) {
+                    // A stream root's group 0 is the input as a stream, which goes where a stream goes
+                    throw new ConfigException("Template '" + read.templateName() + "' reads capture group 0, the"
+                            + " input as a stream, " + where(read) + STREAM_USES);
                 }
                 if (capture.matchIndex() != null && capture.matchIndex().varRef() != null) {
                     declaredAndWritten(read.templateName(), capture.matchIndex().varRef(), "indexes by");

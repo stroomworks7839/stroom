@@ -16,7 +16,9 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
@@ -152,8 +154,9 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     }
 
     /// A mode is all byte templates, all records, or all native templates of one format (design 42
-    /// §3), since a level of readers or of records runs a loop of its own; and the document's input
-    /// is bytes, so the root's mode is not one of records, which are handed values.
+    /// §3), since a level of readers or of records runs a loop of its own; and a document's input
+    /// it loops over is bytes, so that root's mode is not one of records, which are handed values. A
+    /// stream root's dispatches are any template's (design 50 Q-P8), and checked as theirs are.
     ///
     /// @param project the configuration
     /// @throws ConfigException naming the template that mixes a mode, or the root's mode
@@ -183,11 +186,15 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                                           + described(mode.getValue()) + ": a mode reads one kind");
             }
         }
-        final OutputNode.ApplyDirective root = project.templates().stream()
+        final Template document = project.templates().stream()
                 .filter(template -> template.match() instanceof MatchExpression.Source)
                 .findFirst()
-                .map(source -> RootPlanner.applyDirective(source.body()))
                 .orElse(null);
+        if (document != null && RootPlanner.streamRoot(document)) {
+            // A stream root's apply-templates are dispatches like any other's (design 50 Q-P8)
+            return;
+        }
+        final OutputNode.ApplyDirective root = document == null ? null : RootPlanner.applyDirective(document.body());
         // With no document template, or none that applies templates, the input goes to the
         // default mode, as the root plan sends it.
         final String rootMode = root == null ? null : root.mode();
@@ -212,7 +219,6 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
             for (final OutputNode.ApplyDirective directive : use.applies()) {
                 final String mode = directive.mode();
                 if (directive.read() != null) {
-                    refuseDocumentRead(use.template(), directive);
                     refuseNonRecords(project, use.template(), directive);
                 }
                 if (directive.read() == null && !BodyCompiler.RECORD.equals(kinds.get(mode))) {
@@ -237,15 +243,41 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    // A read on the document template's dispatch, which reads the input as bytes until the root
-    // becomes a stream (design 50 §15, step 2b)
-    private static void refuseDocumentRead(final Template reading, final OutputNode.ApplyDirective directive) {
-        if (reading.match() instanceof MatchExpression.Source) {
-            throw new ConfigException("Template '" + reading.name() + "' reads " + directive.read().format()
-                                      + " on the document's apply-templates, which cannot read yet: the"
-                                      + " document hands its modes the input's bytes, and a template it hands"
-                                      + " them to can read them");
+    /// A stream root's input is captured only into a stream (design 50 Q-P8): into a scalar or a list
+    /// it would be read whole as text, which is what holding it as a stream is for not doing.
+    ///
+    /// @param project the configuration
+    /// @throws ConfigException naming the document template and what it captures the input into
+    static void refuseDocumentCaptures(final Project project) {
+        for (final Template template : project.templates()) {
+            if (!(template.match() instanceof MatchExpression.Source)) {
+                continue;
+            }
+            for (final CaptureBinding capture : template.captures()) {
+                if (!(capture.select() instanceof final CaptureBinding.CaptureSource.Group group)
+                    || group.group() != 0) {
+                    continue;
+                }
+                // A name is declared once, by whichever template, so its declaration is looked for in all
+                for (final Declaration declaration : declarations(project)) {
+                    if (declaration.name().equals(capture.name()) && declaration.type() != Declaration.Type.STREAM) {
+                        throw new ConfigException("Template '" + template.name() + "' captures group 0 into "
+                                                  + declaration.type().name().toLowerCase(Locale.ROOT) + " '"
+                                                  + capture.name() + "': the document's group 0 is the input,"
+                                                  + " which is captured into a stream, read where it lies");
+                    }
+                }
+            }
         }
+    }
+
+    // Every template's declarations
+    private static List<Declaration> declarations(final Project project) {
+        final List<Declaration> declarations = new ArrayList<>();
+        for (final Template template : project.templates()) {
+            declarations.addAll(template.declarations());
+        }
+        return declarations;
     }
 
     // A template in the mode a read reaches that is not a record, nor a named or the document's
