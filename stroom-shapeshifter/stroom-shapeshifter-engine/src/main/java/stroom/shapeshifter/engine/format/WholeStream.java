@@ -38,8 +38,10 @@ public final class WholeStream {
     ///
     /// @param stream the stream
     /// @param opener what opens the records on the bytes
-    /// @return the records; [Records#unreadable] where the stream is longer than [#LIMIT] or its
-    ///         source cannot be read
+    /// @return the records; [Records#unreadable] where the stream is longer than [#LIMIT], or its
+    ///         source has been read past it or ends short of it
+    /// @throws UncheckedIOException where the source fails to read: the input's failure, not the
+    ///                              content's, which ends the run rather than being skipped
     public static Records open(final TypedValue.Stream stream, final Opener opener) {
         return open(stream, opener, LIMIT);
     }
@@ -50,6 +52,7 @@ public final class WholeStream {
     /// @param opener what opens the records on the bytes
     /// @param limit  the most bytes to read of a stream not over memory
     /// @return the records
+    /// @throws UncheckedIOException where the source fails to read
     static Records open(final TypedValue.Stream stream, final Opener opener, final int limit) {
         if (stream.source() instanceof final StreamSource.Memory memory) {
             final int from = memory.from() + (int) stream.start();
@@ -61,7 +64,7 @@ public final class WholeStream {
         final byte[] bytes;
         try {
             bytes = stream.read(limit);
-        } catch (final IllegalStateException | UncheckedIOException e) {
+        } catch (final IllegalStateException e) {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
         if (bytes == null) {

@@ -32,7 +32,9 @@ import java.nio.ByteBuffer;
 /// A stream that seeks, as the file parquet-java reads (design 50 S4, step 1d): a file a stream
 /// read in order was copied to, and Stroom's stream store from phase 5. Nothing of it is held: the
 /// footer is read from the end, then each column chunk from where the footer places it, each seek
-/// opening the stream again at its place.
+/// opening the stream again at its place. A source that fails to read is thrown as an
+/// [UncheckedIOException], which parquet-java passes through and cannot take for a file that is not
+/// Parquet: it is the input's failure, and ends the run.
 final class ParquetStream extends ParquetInput {
 
     /// How much is read at a time into a buffer that has no array of its own.
@@ -105,7 +107,12 @@ final class ParquetStream extends ParquetInput {
             if (position >= getLength()) {
                 return -1;
             }
-            final int count = in().read(bytes, offset, length);
+            final int count;
+            try {
+                count = in().read(bytes, offset, length);
+            } catch (final IOException e) {
+                throw new UncheckedIOException(e);
+            }
             if (count > 0) {
                 position += count;
             }
@@ -178,13 +185,9 @@ final class ParquetStream extends ParquetInput {
         }
 
         // The stream opened at the place, the first time it is read there
-        private InputStream in() throws IOException {
+        private InputStream in() {
             if (in == null) {
-                try {
-                    in = stream.slice(position, StreamSource.UNKNOWN).open();
-                } catch (final UncheckedIOException e) {
-                    throw e.getCause();
-                }
+                in = stream.slice(position, StreamSource.UNKNOWN).open();
             }
             return in;
         }

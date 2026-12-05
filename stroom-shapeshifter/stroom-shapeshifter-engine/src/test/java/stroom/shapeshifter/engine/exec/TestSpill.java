@@ -25,6 +25,7 @@ import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,7 +37,10 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -196,6 +200,25 @@ class TestSpill {
         assertThat(files()).isEmpty();
         spill.close();
         assertThat(messages).extracting(Message::severity).containsExactly(Severity.INFO, Severity.INFO);
+    }
+
+    @Test
+    void aFileThatWillNotBeDeletedIsWarnedOfOnce() throws IOException {
+        // A directory that cannot be written to keeps its files, but not from the superuser
+        Assumptions.assumeFalse("root".equals(System.getProperty("user.name")));
+        final Spill spill = new Spill(directory, 1000, messages);
+        spill.seekable(forward(TEXT), "parquet");
+        final Set<PosixFilePermission> was = Files.getPosixFilePermissions(directory);
+        Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("r-x------"));
+        try {
+            spill.close();
+            spill.close();
+        } finally {
+            Files.setPosixFilePermissions(directory, was);
+        }
+
+        assertThat(messages).extracting(Message::severity).containsExactly(Severity.INFO, Severity.WARNING);
+        assertThat(messages.get(1).text()).startsWith("The temporary file " + directory);
     }
 
     @Test

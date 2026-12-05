@@ -1104,6 +1104,30 @@ to −5.8%), and was taken back out. The cost is about 100 nanoseconds a compile
 configuration where a configuration's records are paid per record; it is recorded here, not
 chased further, unless a compile row comes to matter.
 
+## Design 50 phase 1 — 2026-12-05, run 08:09 to 08:26
+
+Step 1e's gate: the rows that read a format, interleaved, three rounds, the order alternating
+within each, between `57ecdd80ee` (phase 0 and its review fixes) and `48ac552b29` (phase 1's
+steps 1a to 1d: the seam, a module per format, the Guice multibinding, the spill). File
+`2026-12-05-0809-1e-interleave-run.json`; the box quiet, Saturday morning, load under 0.7 before
+each run. ops/s, ± the 99.9% interval, the head's change from the base in its round:
+
+| Workload | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|
+| json_native | 1569 ± 27 vs 1554 ± 42, +1.0% | 1569 ± 30 vs 1582 ± 23, −0.8% | 1547 ± 22 vs 1564 ± 26, −1.1% |
+| xml_native | 465 ± 11 vs 471 ± 9, −1.3% | 466 ± 18 vs 479 ± 3, −2.6% | 473 ± 6 vs 468 ± 19, +0.9% |
+| json_in_log_line | 348 ± 4 vs 346 ± 2, +0.6% | 347 ± 3 vs 347 ± 2, −0.1% | 344 ± 6 vs 346 ± 3, −0.4% |
+
+**Every row holds**: no sign is kept across the rounds, and every reading's intervals overlap.
+`json_in_log_line` is a row of this step's (a native reader opened on a capture, so a stream over
+a slice of the line, phase 1's path through `Level.records`), added to `EngineBenchmark` and, for
+the measurement only, patched into the base's worktree as the same code under the base's
+registration call. A one-second smoke run before the gate read 214 against 252 ops/s; the gate
+reads them equal, which is the sequence's rule again. There is no Parquet row: the only Parquet
+fixture is one file of 1 KB, which cannot be repeated to a row's size, and the seeking reader
+of step 1d is reached by no run until phase 3, where a generated file and the spill give it a
+row of its own.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter

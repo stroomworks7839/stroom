@@ -29,6 +29,7 @@ import org.apache.parquet.schema.MessageType;
 import org.apache.parquet.schema.Type;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -126,6 +127,11 @@ final class ParquetRecords implements Records {
             fill(groups, reached.poll());
             problem = null;
             return RECORD;
+        } catch (final UncheckedIOException e) {
+            // The source failing to read, which is the input's failure and not the content's
+            // (ParquetStream): thrown on, to end the run rather than be skipped as a bad file
+            finish();
+            throw e;
         } catch (final IOException | RuntimeException | LinkageError e) {
             // A codec's native library that will not load is a LinkageError, and no reason to
             // throw through the level

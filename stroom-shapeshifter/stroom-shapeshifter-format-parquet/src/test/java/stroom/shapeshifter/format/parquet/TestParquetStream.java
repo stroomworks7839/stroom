@@ -101,19 +101,53 @@ class TestParquetStream {
     }
 
     @Test
-    void aStreamThatCannotBeOpenedIsUnreadableNotThrownThroughTheLevel() {
+    void aSourceThatCannotBeOpenedIsTheInputsFailureAndIsThrown() {
         final StreamSource failing = new Recording(wide(CompressionCodecName.UNCOMPRESSED)) {
             @Override
             public InputStream open(final long position) {
                 throw new UncheckedIOException(new IOException("the disk went away"));
             }
         };
+        final Records records = new ParquetReader(Route.ROOT, List.of("id")).open(TypedValue.Stream.over(failing));
+
+        assertThatThrownBy(() -> records.next(new TypedValue[2]))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("the disk went away");
+        assertThat(records.next(new TypedValue[2])).isEqualTo(Records.END);
+    }
+
+    @Test
+    void aSourceThatFailsPartWayIsTheInputsFailureAndIsThrown() {
+        // The footer's length and magic read, at the file's end; nothing before them does
+        final byte[] file = wide(CompressionCodecName.UNCOMPRESSED);
+        final StreamSource failing = new Recording(file) {
+            @Override
+            public InputStream open(final long position) {
+                final InputStream in = super.open(position);
+                return position >= file.length - 8 ? in : new FilterInputStream(in) {
+                    @Override
+                    public int read(final byte[] buffer, final int offset, final int length) throws IOException {
+                        throw new IOException("the disk went away");
+                    }
+                };
+            }
+        };
+        final Records records = new ParquetReader(Route.ROOT, List.of("id")).open(TypedValue.Stream.over(failing));
+
+        assertThatThrownBy(() -> records.next(new TypedValue[2]))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("the disk went away");
+    }
+
+    @Test
+    void aFileThatIsNotParquetIsStillUnreadableNotThrown() {
+        final byte[] file = wide(CompressionCodecName.UNCOMPRESSED);
+        final byte[] truncated = Arrays.copyOf(file, file.length - 20);
 
         final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, List.of("id"))
-                .open(TypedValue.Stream.over(failing)), 1);
+                .open(TypedValue.Stream.over(new Recording(truncated))), 1);
 
         assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE, Records.END);
-        assertThat(reads.getFirst().problem()).contains("the disk went away");
     }
 
     @Test

@@ -120,7 +120,8 @@ final class Spill implements AutoCloseable {
         return TypedValue.Stream.over(new StreamSource.File(file, copied)).in(stream.encoding());
     }
 
-    /// Delete every file the spill made. A file that cannot be deleted is a WARNING naming it.
+    /// Delete every file the spill made and has not tried to already. A file that cannot be
+    /// deleted is a WARNING naming it, once.
     @Override
     public void close() {
         for (final Path file : List.copyOf(files)) {
@@ -164,10 +165,11 @@ final class Spill implements AutoCloseable {
                                                  + "order, " + why + ": it is not read"));
     }
 
+    // Tried once: a file that will not go is warned of here, and not again when the spill closes
     private void delete(final Path file) {
+        files.remove(file);
         try {
             Files.deleteIfExists(file);
-            files.remove(file);
         } catch (final IOException e) {
             messages.add(new Message(Severity.WARNING, "The temporary file " + file + " could not be deleted: "
                                                        + e));

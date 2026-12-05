@@ -24,11 +24,13 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// A stream's bytes handed whole to a reader that reads so (design 50 P1): a stream over memory as
 /// the region it is over, never copied, and any other read up to a limit.
@@ -96,7 +98,7 @@ class TestWholeStream {
     }
 
     @Test
-    void aSourceThatCannotBeReadIsOneRecordThatCannotBeReadNotAThrow() {
+    void aSourceThatFailsToReadIsTheInputsFailureAndIsThrown() {
         final InputStream failing = new InputStream() {
             @Override
             public int read() throws IOException {
@@ -104,11 +106,11 @@ class TestWholeStream {
             }
         };
 
-        final Records records = WholeStream.open(TypedValue.Stream.over(StreamSource.forward(failing)), opener);
-
+        // Not content that will not read, which ignore_errors may skip: the run ends (design 50 S4)
+        assertThatThrownBy(() -> WholeStream.open(TypedValue.Stream.over(StreamSource.forward(failing)), opener))
+                .isInstanceOf(UncheckedIOException.class)
+                .hasMessageContaining("the disk went away");
         assertThat(opened).isEmpty();
-        assertThat(records.next(new TypedValue[1])).isEqualTo(Records.UNREADABLE);
-        assertThat(records.problem()).startsWith("the content cannot be read: ").contains("the disk went away");
     }
 
     private static byte[] bytes(final String text) {

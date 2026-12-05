@@ -77,7 +77,9 @@ import java.util.concurrent.TimeUnit;
 /// and output as `json_to_xml`, its regex twin, which runs by name. `xml_native` is
 /// the native XML reader (design 42 step 3e): Windows security events read as records by
 /// Woodstox, each `Data` by its name, the same job and output as `win_sec_xml`, its
-/// regex twin, which stands beside it.
+/// regex twin, which stands beside it. `json_in_log_line` is a native reader opened on a capture
+/// (design 50 step 1e): each log line split by regex, its JSON tail captured and read by
+/// Jackson as a stream over that slice of the line.
 ///
 /// `compile` is measured too, because a configuration that compiles per stream would be
 /// paying it per stream — and because the compilation stage is where the optimisation work is
@@ -101,7 +103,7 @@ public class EngineBenchmark {
     /// live comparison and the map row keeps its history.
     @Param({"regex_lines", "csv_header", "ausearch", "ausearch_dispatch", "apache_httpd",
             "win_sec", "win_sec_strict", "win_sec_xml", "progressive_text", "avro_users",
-            "log_sessions", "element_storm", "json_native", "xml_native"})
+            "log_sessions", "element_storm", "json_native", "xml_native", "json_in_log_line"})
     public String workload;
 
     private Project project;
@@ -202,6 +204,13 @@ public class EngineBenchmark {
                 streamed("projects/win_sec_xml_native/project.json",
                         FixtureLedger.bytes("projects/win_sec_xml_native/input.xml"));
             }
+            // A capture read natively (design 50 step 1e): the fixture without its fourth line,
+            // whose JSON is cut short to show the error, since a row must say nothing
+            case "json_in_log_line" -> {
+                formats = FormatRegistry.builder().register(new JsonFormat()).build();
+                streamed("projects/json_in_log_line/project.json",
+                        withoutLine(FixtureLedger.bytes("projects/json_in_log_line/input.txt"), 4));
+            }
             case "json_to_xml" -> streamed("projects/json_to_xml/project.json",
                     FixtureLedger.bytes("projects/json_to_xml/input.txt"));
             default -> throw new IllegalArgumentException(workload);
@@ -223,6 +232,31 @@ public class EngineBenchmark {
         project = ProjectReader.read(FixtureLedger.text(configPath));
         compiled = compile();
         input = repeat(unit, new byte[0]);
+    }
+
+    /// The lines of a unit but one.
+    ///
+    /// @param unit the lines, each ended by a line feed but perhaps the last
+    /// @param line which to leave out, from 1
+    /// @return the rest, in order
+    static byte[] withoutLine(final byte[] unit, final int line) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream(unit.length);
+        int start = 0;
+        int number = 1;
+        for (int i = 0; i < unit.length; i++) {
+            if (unit[i] == '\n') {
+                if (number != line) {
+                    out.write(unit, start, i + 1 - start);
+                }
+                start = i + 1;
+                number++;
+            }
+        }
+        // A last line with no line feed of its own
+        if (number != line) {
+            out.write(unit, start, unit.length - start);
+        }
+        return out.toByteArray();
     }
 
     /// Repeat a unit to the target size.
