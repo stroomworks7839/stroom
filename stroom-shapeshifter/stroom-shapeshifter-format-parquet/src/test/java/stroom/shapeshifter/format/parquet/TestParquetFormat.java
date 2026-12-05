@@ -36,7 +36,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Parquet as a format (design 50 §5): what it says of itself, and its reader opened on a
-/// stream, whole, a slice of one, or one not over memory.
+/// stream, whole, a slice of one, or one read in order. One that seeks is [TestParquetStream]'s.
 class TestParquetFormat {
 
     private static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"),
@@ -85,7 +85,7 @@ class TestParquetFormat {
     }
 
     @Test
-    void aStreamNotOverMemoryIsReadWhole() throws IOException {
+    void aStreamReadInOrderIsReadWhole() throws IOException {
         final TypedValue.Stream stream = TypedValue.Stream.over(StreamSource.forward(
                 new ByteArrayInputStream(Files.readAllBytes(CITIES))));
         final TypedValue[] groups = new TypedValue[2];

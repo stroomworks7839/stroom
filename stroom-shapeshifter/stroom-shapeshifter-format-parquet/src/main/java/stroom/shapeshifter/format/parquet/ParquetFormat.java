@@ -27,8 +27,8 @@ import java.util.Map;
 /// Parquet as a format (design 42 §9d step 2c, design 50 §5): one of the two classes of the package
 /// anything outside it can name, the other its Guice module, [ParquetFormatModule]. The reader is
 /// parquet-java's, and it and everything it does are the package's own (ruling 3). It seeks,
-/// reading its footer first; until a stream that cannot seek is spilled to a file for it (S4, step
-/// 1d), it holds a stream whole as JSON and XML do.
+/// reading its footer first, in a stream that seeks ([ParquetStream]); a stream read once in order
+/// it holds whole, as JSON and XML do, until phase 3 spills one to a file for it (S4).
 public final class ParquetFormat implements RecordFormat {
 
     /// The format, as Stroom's Guice or a test's registry makes it: it holds nothing, so one serves

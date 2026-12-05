@@ -16,14 +16,9 @@
 
 package stroom.shapeshifter.format.parquet;
 
-import org.apache.parquet.ParquetReadOptions;
-import org.apache.parquet.conf.PlainParquetConfiguration;
-import org.apache.parquet.hadoop.ParquetFileReader;
-import org.apache.parquet.io.InputFile;
 import org.apache.parquet.io.SeekableInputStream;
 
 import java.io.EOFException;
-import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
@@ -33,7 +28,7 @@ import java.util.Objects;
 /// whole-buffer first), so the file is that region, read in place, and no Hadoop `FileSystem` is
 /// involved.
 // Not final, so that a test can have opening it fail as a codec's native library failing to load does
-class ParquetBuffer implements InputFile {
+class ParquetBuffer extends ParquetInput {
 
     private final byte[] data;
     private final int from;
@@ -50,25 +45,6 @@ class ParquetBuffer implements InputFile {
         this.data = data;
         this.from = from;
         this.to = to;
-    }
-
-    /// The file opened for reading, its footer read. Its options are parquet-java's plain
-    /// configuration, not Hadoop's: Hadoop's `Configuration` loads its defaults from XML through
-    /// Woodstox, which `stroom-hadoop`'s non-transitive classpath does not carry and a file in
-    /// memory has no use for. Its pages are decompressed by [ParquetCodecs], for the same reason.
-    ///
-    /// @return The reader, which the caller closes.
-    /// @throws IOException where the file is no Parquet file, or its footer cannot be read.
-    ParquetFileReader open() throws IOException {
-        return ParquetFileReader.open(this, ParquetReadOptions.builder(new PlainParquetConfiguration())
-                .withCodecFactory(ParquetCodecs.CODECS)
-                .build());
-    }
-
-    // What parquet-java calls the file in what it says of it
-    @Override
-    public String toString() {
-        return "the content";
     }
 
     @Override

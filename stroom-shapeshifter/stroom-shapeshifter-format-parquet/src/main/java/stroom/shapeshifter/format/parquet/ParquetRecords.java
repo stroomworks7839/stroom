@@ -63,7 +63,7 @@ final class ParquetRecords implements Records {
 
     private static final TypedValue.Map NO_FIELDS = new TypedValue.Map();
 
-    private final ParquetBuffer file;
+    private final ParquetInput file;
     private final Route.Step[] route;
     private final List<String> fields;
 
@@ -95,7 +95,7 @@ final class ParquetRecords implements Records {
     /// @param file   the region, as the file parquet-java reads
     /// @param route  the steps from each row to its records
     /// @param fields the fields the template reads, in group order from 1
-    ParquetRecords(final ParquetBuffer file, final Route.Step[] route, final List<String> fields) {
+    ParquetRecords(final ParquetInput file, final Route.Step[] route, final List<String> fields) {
         this.file = file;
         this.route = route;
         this.fields = fields;
@@ -263,7 +263,9 @@ final class ParquetRecords implements Records {
             try {
                 reader.close();
             } catch (final IOException e) {
-                // Nothing is held open but the region's bytes, which the engine owns
+                // The records are finished, so a failure has nowhere to be said. What is held open
+                // is the region's bytes, which the engine owns, or a channel on a file, which the
+                // run's spill deletes as the run ends (design 50 S4)
             }
             reader = null;
         }

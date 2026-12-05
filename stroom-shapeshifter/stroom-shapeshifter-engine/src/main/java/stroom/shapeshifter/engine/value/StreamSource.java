@@ -20,15 +20,21 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 
 /// Where a stream's bytes come from (design 50 §3): read for a run, and never held by the stream
 /// that reads it. A source says whether it can be read from any place any number of times, or
 /// once and in order, and how long it is where it knows.
 ///
-/// Two sources are the engine's own: bytes already in memory, which a stream over a held value
-/// reads, and an input read once in order, which the run's input is where nothing better is
-/// handed to it. A source that seeks over a file or Stroom's stream store is design 50's phase 5.
+/// Three sources are the engine's own: bytes already in memory, which a stream over a held value
+/// reads; an input read once in order, which the run's input is where nothing better is handed to
+/// it; and a file, which is what an input read in order is copied to for a reader that seeks
+/// (S4). A source that seeks over Stroom's stream store is design 50's phase 5.
 public interface StreamSource {
 
     /// A length a source does not know: an input read in order says how long it was only at its
@@ -70,6 +76,19 @@ public interface StreamSource {
     /// @return the source, its length unknown
     static StreamSource forward(final InputStream input) {
         return new Forward(Objects.requireNonNull(input, "input"));
+    }
+
+    /// A source over a file: seekable, its length what the file holds when the source is made.
+    ///
+    /// @param path the file, which nothing may change while the source is read
+    /// @return the source
+    /// @throws UncheckedIOException where the file's length cannot be read
+    static StreamSource file(final Path path) {
+        try {
+            return new File(path, Files.size(path));
+        } catch (final IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /// How a source can be read.
@@ -130,6 +149,59 @@ public interface StreamSource {
         @Override
         public String toString() {
             return "memory of " + length() + " bytes";
+        }
+    }
+
+    /// A file, read from any place as often as asked, each reader a channel of its own.
+    ///
+    /// @param path   the file
+    /// @param length how many bytes of it the source holds
+    record File(Path path, long length) implements StreamSource {
+
+        /// A file and its length, checked however it is made.
+        ///
+        /// @throws IllegalArgumentException where the length is negative
+        public File {
+            Objects.requireNonNull(path, "path");
+            if (length < 0) {
+                throw new IllegalArgumentException("A file holds a count of bytes, not " + length);
+            }
+        }
+
+        @Override
+        public Access access() {
+            return Access.SEEKABLE;
+        }
+
+        @Override
+        public InputStream open(final long position) {
+            if (position < 0 || position > length) {
+                throw new IllegalArgumentException("A source of " + length + " bytes has no place " + position);
+            }
+            final FileChannel channel;
+            try {
+                channel = FileChannel.open(path, StandardOpenOption.READ);
+            } catch (final IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            try {
+                channel.position(position);
+            } catch (final IOException e) {
+                try {
+                    channel.close();
+                } catch (final IOException suppressed) {
+                    e.addSuppressed(suppressed);
+                }
+                throw new UncheckedIOException(e);
+            }
+            // Closing the reader closes the channel. It stops at the source's length, as a memory
+            // source stops at its region's end, however long the file has grown
+            return new BoundedInput(Channels.newInputStream(channel), length - position);
+        }
+
+        @Override
+        public String toString() {
+            return "a file of " + length + " bytes";
         }
     }
 

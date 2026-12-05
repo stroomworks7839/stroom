@@ -881,7 +881,7 @@ public sealed interface TypedValue {
         /// @throws IllegalStateException where the source is read once and has passed the start
         public java.io.InputStream open() {
             final java.io.InputStream from = source.open(start);
-            return length == StreamSource.UNKNOWN ? from : new Bounded(from, length);
+            return length == StreamSource.UNKNOWN ? from : new BoundedInput(from, length);
         }
 
         /// The stream's bytes, read whole where there are no more than a limit (S10). Where the
@@ -960,72 +960,6 @@ public sealed interface TypedValue {
         public String toString() {
             return "stream of " + (length == StreamSource.UNKNOWN ? "unknown length" : length + " bytes")
                    + " from byte " + start + " of " + source;
-        }
-
-        // A reader that stops at a stream's end, short of its source's
-        private static final class Bounded extends java.io.FilterInputStream {
-
-            private long left;
-
-            private Bounded(final java.io.InputStream in, final long left) {
-                super(in);
-                this.left = left;
-            }
-
-            @Override
-            public int read() throws java.io.IOException {
-                if (left <= 0) {
-                    return -1;
-                }
-                final int b = super.read();
-                if (b >= 0) {
-                    left--;
-                }
-                return b;
-            }
-
-            @Override
-            public int read(final byte[] buffer, final int offset, final int count) throws java.io.IOException {
-                if (count == 0) {
-                    return 0;
-                }
-                if (left <= 0) {
-                    return -1;
-                }
-                final int n = super.read(buffer, offset, (int) Math.min(count, left));
-                if (n > 0) {
-                    left -= n;
-                }
-                return n;
-            }
-
-            @Override
-            public long skip(final long n) throws java.io.IOException {
-                final long skipped = super.skip(Math.min(n, left));
-                left -= skipped;
-                return skipped;
-            }
-
-            @Override
-            public int available() throws java.io.IOException {
-                return (int) Math.min(super.available(), left);
-            }
-
-            // No mark: a reset would give back bytes the window has counted as read
-            @Override
-            public boolean markSupported() {
-                return false;
-            }
-
-            @Override
-            public synchronized void mark(final int readLimit) {
-                // Not supported, as markSupported says
-            }
-
-            @Override
-            public synchronized void reset() throws java.io.IOException {
-                throw new java.io.IOException("A stream's reader has no mark to go back to");
-            }
         }
     }
 

@@ -110,10 +110,18 @@ final class ParquetFiles {
     /// @param fields the fields read, in group order from 1
     /// @return each answer, the last [Records#END]
     static List<Read> read(final byte[] file, final String route, final String... fields) {
-        final Records records = new ParquetReader(route.isEmpty() ? Route.ROOT : Route.parse(route),
-                List.of(fields)).open(file, 0, file.length);
+        return read(new ParquetReader(route.isEmpty() ? Route.ROOT : Route.parse(route), List.of(fields))
+                .open(file, 0, file.length), fields.length);
+    }
+
+    /// Every answer a reading gives, with the groups of each record.
+    ///
+    /// @param records the reading, which is closed at its end
+    /// @param fields  how many fields it reads
+    /// @return each answer, the last [Records#END]
+    static List<Read> read(final Records records, final int fields) {
         final List<Read> reads = new ArrayList<>();
-        final TypedValue[] groups = new TypedValue[fields.length + 1];
+        final TypedValue[] groups = new TypedValue[fields + 1];
         int answer;
         do {
             answer = records.next(groups);

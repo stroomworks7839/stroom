@@ -18,17 +18,21 @@
 package stroom.shapeshifter.engine.value;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// Where a stream's bytes come from (design 50 §3): memory read as often as asked, and an input
-/// read once, in order.
+/// Where a stream's bytes come from (design 50 §3): memory and a file read as often as asked, and
+/// an input read once, in order.
 class TestStreamSource {
 
     @Test
@@ -92,6 +96,49 @@ class TestStreamSource {
         assertThatThrownBy(first::read)
                 .isInstanceOf(IOException.class)
                 .hasMessage("This reader of an input read in order was superseded by one opened after it");
+    }
+
+    @Test
+    void aFileIsSeekableOfItsLengthAndOpensAsOftenAsAsked(@TempDir final Path directory) throws IOException {
+        final Path path = Files.write(directory.resolve("held"), bytes("hello world"));
+        final StreamSource source = StreamSource.file(path);
+
+        assertThat(source.access()).isEqualTo(StreamSource.Access.SEEKABLE);
+        assertThat(source.length()).isEqualTo(11);
+        assertThat(read(source.open(6))).isEqualTo("world");
+        assertThat(read(source.open(0))).isEqualTo("hello world");
+        assertThat(read(source.open(11))).isEmpty();
+        assertThatThrownBy(() -> source.open(12)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> source.open(-1)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void aFileSourceStopsAtItsLengthHoweverLongTheFile(@TempDir final Path directory) throws IOException {
+        final Path path = Files.write(directory.resolve("held"), bytes("0123456789"));
+        final StreamSource source = new StreamSource.File(path, 3);
+
+        assertThat(read(source.open(0))).isEqualTo("012");
+        assertThat(read(source.open(1))).isEqualTo("12");
+        assertThat(read(source.open(3))).isEmpty();
+    }
+
+    @Test
+    void aStreamOverAFileReadsItsWindowAlone(@TempDir final Path directory) throws IOException {
+        final Path path = Files.write(directory.resolve("held"), bytes("xxhello worldyy"));
+        final TypedValue.Stream slice = TypedValue.Stream.over(StreamSource.file(path)).slice(2, 11);
+
+        assertThat(read(slice.open())).isEqualTo("hello world");
+        assertThat(read(slice.slice(6, 5).open())).isEqualTo("world");
+    }
+
+    @Test
+    void aFileThatIsNotThereIsRefusedAsItIsMadeAndOpened(@TempDir final Path directory) {
+        final Path missing = directory.resolve("missing");
+
+        assertThatThrownBy(() -> StreamSource.file(missing)).isInstanceOf(UncheckedIOException.class);
+        assertThatThrownBy(() -> new StreamSource.File(missing, 3).open(0))
+                .isInstanceOf(UncheckedIOException.class);
+        assertThatThrownBy(() -> new StreamSource.File(missing, -1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     private static String read(final InputStream in) throws IOException {

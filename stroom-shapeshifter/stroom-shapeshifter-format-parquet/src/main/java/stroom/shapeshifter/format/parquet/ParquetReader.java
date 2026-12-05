@@ -20,6 +20,7 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.List;
@@ -41,9 +42,17 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
         this.fields = List.copyOf(fields);
     }
 
+    /// The records of a stream: one held in memory read in place, one that seeks read by seeking
+    /// in it ([ParquetStream]), and one read once in order held whole, until phase 3 spills it to
+    /// a file for this reader to seek in (S4).
     @Override
     public Records open(final TypedValue.Stream stream) {
-        return WholeStream.open(stream, this);
+        if (stream.source() instanceof StreamSource.Memory
+            || stream.source().access() != StreamSource.Access.SEEKABLE
+            || stream.length() == StreamSource.UNKNOWN) {
+            return WholeStream.open(stream, this);
+        }
+        return new ParquetRecords(new ParquetStream(stream), route, fields);
     }
 
     @Override

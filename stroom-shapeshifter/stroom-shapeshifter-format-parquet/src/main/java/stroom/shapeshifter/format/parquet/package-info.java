@@ -18,8 +18,8 @@
 /// its own.
 ///
 /// [ParquetFormat] and its Guice module, [ParquetFormatModule], are the classes anything outside
-/// can name; the reader, its reading of a file held in memory, and the codecs it decompresses with
-/// are the package's own (ruling 3), and reach the engine through its seam alone, which the
-/// engine's `TestFormatSeam` holds it to.
+/// can name; the reader, its reading of a file held in memory or sought in, and the codecs it
+/// decompresses with are the package's own (ruling 3), and reach the engine through its seam
+/// alone, which the engine's `TestFormatSeam` holds it to.
 
 package stroom.shapeshifter.format.parquet;
