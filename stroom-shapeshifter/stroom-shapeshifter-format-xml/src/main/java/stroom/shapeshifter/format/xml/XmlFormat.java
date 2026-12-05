@@ -92,8 +92,9 @@ public final class XmlFormat implements RecordFormat {
                                final Map<String, String> options,
                                final List<String> fields,
                                final boolean image) {
-        // Group 0 is always the record's own bytes (X5), so whether the template reads it is not asked
-        return new XmlReader(route, fields);
+        // Group 0 is the record's own bytes (X5): free over a region held, and copied as read, where
+        // the template reads it, over a stream read forward (Q-S2)
+        return new XmlReader(route, fields, image);
     }
 
     // Whether a name has a prefix, which a local name has not (X7)

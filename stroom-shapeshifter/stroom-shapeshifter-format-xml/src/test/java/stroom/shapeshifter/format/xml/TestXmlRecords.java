@@ -19,19 +19,27 @@ package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// The XML reader against the [Records] contract, case by case (design 42 §9e step 3b, rulings
-/// X2–X7), as JSON's and Parquet's readers were.
+/// X2–X7), as JSON's and Parquet's readers were. Each case is read twice, in place and forward
+/// from a stream that hands over a byte at a time (design 50 step 3c), and the two readings must be
+/// the same, a held record's image a slice and a forward one's a copy of the same bytes.
 class TestXmlRecords {
 
     @Test
@@ -52,7 +60,7 @@ class TestXmlRecords {
         final byte[] data = bytes("xx<r><e id=\"1\">é</e><e id=\"2\"/></r>yy");
         final TypedValue[] groups = new TypedValue[1];
 
-        try (Records records = new XmlReader(Route.parse("e[*]"), List.of()).open(data, 2, data.length - 2)) {
+        try (Records records = new XmlReader(Route.parse("e[*]"), List.of(), true).open(data, 2, data.length - 2)) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
             // Placed from the region's start, 2; the image is where it lies in the array
             assertThat(records.start()).isEqualTo(3);
@@ -231,7 +239,7 @@ class TestXmlRecords {
     void aByteOrderMarkIsPassedOverAndTheRecordPlacedAfterIt() {
         final byte[] data = bytes("﻿<r>x</r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, List.of()), data, 0, data.length, 1);
+        final List<Read> reads = readAll(new XmlReader(Route.ROOT, List.of(), true), data, 0, data.length, 1);
 
         assertThat(reads).extracting(Read::answer, Read::start, Read::end)
                 .containsExactly(tuple(Records.RECORD, 3L, 11L));
@@ -241,7 +249,7 @@ class TestXmlRecords {
     void bytesThatAreNoUtf8AreUnreadableOnceWhereTheyLieAndThenTheEnd() {
         final byte[] data = {'<', 'r', '>', (byte) 0xC3, '(', '<', '/', 'r', '>'};
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, List.of("x")), data, 0, data.length, 2);
+        final List<Read> reads = readAll(new XmlReader(Route.ROOT, List.of("x"), true), data, 0, data.length, 2);
 
         assertThat(reads).extracting(Read::answer, Read::start).containsExactly(tuple(Records.UNREADABLE, 3L));
         assertThat(reads.get(0).problem()).isEqualTo("the XML cannot be read at byte 3 of its content (line 1, "
@@ -258,7 +266,7 @@ class TestXmlRecords {
         System.arraycopy(bytes("<e>x</e></r>"), 0, data, good.length, data.length - good.length);
         data[good.length + 3] = (byte) 0xFF;
 
-        final List<Read> reads = readAll(new XmlReader(Route.parse("e"), List.of()), data, 0, data.length, 1);
+        final List<Read> reads = readAll(new XmlReader(Route.parse("e"), List.of(), true), data, 0, data.length, 1);
 
         assertThat(reads).hasSize(2001);
         assertThat(reads.subList(0, 2000)).extracting(Read::answer).containsOnly(Records.RECORD);
@@ -360,7 +368,7 @@ class TestXmlRecords {
 
     @Test
     void eachOpenIsAReadingOfItsOwn() {
-        final XmlReader reader = new XmlReader(Route.parse("u[*]"), List.of("@n"));
+        final XmlReader reader = new XmlReader(Route.parse("u[*]"), List.of("@n"), true);
         final byte[] outer = bytes("<r><u n=\"a\"/><u n=\"b\"/></r>");
         final byte[] inner = bytes("<r><u n=\"x\"/></r>");
         final TypedValue[] groups = new TypedValue[2];
@@ -386,11 +394,184 @@ class TestXmlRecords {
     void aCharacterOutsideTheBasicPlaneIsCountedAsTheTwoJavaCountsAndTheFourBytesItIs() {
         final byte[] data = bytes("<r><e>😀</e><e>x</e></r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.parse("e[*]"), List.of()), data, 0, data.length, 1);
+        final List<Read> reads = readAll(new XmlReader(Route.parse("e[*]"), List.of(), true), data, 0, data.length, 1);
 
         assertThat(reads).extracting(Read::start, Read::end).containsExactly(tuple(3L, 3L + 3 + 4 + 4),
                 tuple(14L, 22L));
         assertThat(reads.get(1).groups()[0]).isEqualTo(TypedValue.of("<e>x</e>"));
+    }
+
+    @Test
+    void aStreamReadForwardGivesARecordsBytesOnlyWhereTheTemplateReadsThem() {
+        final byte[] data = bytes("<r><e>1</e><e>é</e></r>");
+
+        final List<Read> wanted = readStream(new XmlReader(Route.parse("e[*]"), List.of(), true), forward(data), 1);
+        final List<Read> unwanted = readStream(new XmlReader(Route.parse("e[*]"), List.of(), false), forward(data), 1);
+
+        assertThat(wanted).extracting(read -> read.groups()[0])
+                .containsExactly(TypedValue.of("<e>1</e>"), TypedValue.of("<e>é</e>"));
+        assertThat(unwanted).extracting(Read::answer, Read::start, Read::end)
+                .containsExactly(tuple(Records.RECORD, 3L, 11L), tuple(Records.RECORD, 11L, 20L));
+        assertThat(unwanted).extracting(read -> read.groups()[0]).containsOnlyNulls();
+    }
+
+    @Test
+    void aSourceThatFailsToReadIsTheInputsFailureNotAnUnreadableRecord() {
+        // Woodstox reads ahead of the records it gives, so the failure comes at whichever is asked
+        // for once it has read that far: never as an unreadable record
+        final InputStream failing = new Trickle(new ByteArrayInputStream(bytes("<r><e>1</e><e>2</e></r>")), 12);
+        final TypedValue[] groups = new TypedValue[1];
+        try (Records records = new XmlReader(Route.parse("e[*]"), List.of(), true)
+                .open(TypedValue.Stream.over(StreamSource.forward(failing)))) {
+
+            assertThatThrownBy(() -> {
+                int answer;
+                do {
+                    answer = records.next(groups);
+                    assertThat(answer).isNotEqualTo(Records.UNREADABLE);
+                } while (answer != Records.END);
+            }).isInstanceOf(UncheckedIOException.class).hasMessageContaining("the source failed");
+        }
+    }
+
+    @Test
+    void aStreamWhoseSourceEndsShortOfItsLengthIsUnreadableAtItsEnd() {
+        final String cut = "the content cannot be read: The stream's source ended %d bytes into it, short of its 60";
+        final XmlReader reader = new XmlReader(Route.ROOT, List.of(), true);
+
+        final List<Read> between = readStream(reader, forward(bytes("<r>1</r>\n<r>2</r>")).slice(0, 60), 1);
+        final List<Read> within = readStream(reader, forward(bytes("<r>1</r>\n<r>2")).slice(0, 60), 1);
+
+        assertThat(between).extracting(Read::answer, Read::start, Read::problem)
+                .containsExactly(tuple(Records.RECORD, 0L, null), tuple(Records.RECORD, 9L, null),
+                        tuple(Records.UNREADABLE, 17L, cut.formatted(17)));
+        assertThat(within).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, cut.formatted(13)));
+    }
+
+    @Test
+    void aStreamWhoseSourceEndsShortIsThatNotWhatItCutShort() {
+        // Cut within a character, which is then no UTF-8; within an entity, which Woodstox then
+        // finds a fault in; and after a record, the character cut short following it: each is the
+        // source's ending short, as held whole it is
+        final String cut = "the content cannot be read: The stream's source ended %d bytes into it, short of its 60";
+        final XmlReader reader = new XmlReader(Route.ROOT, List.of(), true);
+        final byte[] character = Arrays.copyOf(bytes("<r>é"), 4);
+        final byte[] after = Arrays.copyOf(bytes("<r/>\né"), 6);
+
+        final List<Read> inCharacter = readStream(reader, forward(character).slice(0, 60), 1);
+        final List<Read> inEntity = readStream(reader, forward(bytes("<r>&am")).slice(0, 60), 1);
+        final List<Read> afterRecord = readStream(reader, forward(after).slice(0, 60), 1);
+
+        assertThat(inCharacter).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.UNREADABLE, cut.formatted(4)));
+        assertThat(inEntity).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.UNREADABLE, cut.formatted(6)));
+        assertThat(afterRecord).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, cut.formatted(6)));
+    }
+
+    @Test
+    void aStreamsSourceIsClosedWhereNoParserWasMade() {
+        // Woodstox reads the declaration making its parser, and refuses this one there; and a
+        // reading closed before it is asked for a record never makes one
+        final Opened refused = new Opened(bytes("<?xml version=\"9.9\"?><r/>"));
+        final Opened unasked = new Opened(bytes("<r/>"));
+        final XmlReader reader = new XmlReader(Route.ROOT, List.of(), true);
+
+        final List<Read> reads = readStream(reader, TypedValue.Stream.over(refused), 1);
+        reader.open(TypedValue.Stream.over(unasked)).close();
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(refused.closed).isTrue();
+        assertThat(unasked.closed).isTrue();
+    }
+
+    @Test
+    void aStreamReadPastItsStartIsUnreadable() throws IOException {
+        final StreamSource source = StreamSource.forward(new ByteArrayInputStream(bytes("xx<r>1</r>")));
+        try (InputStream ahead = source.open(0)) {
+            ahead.readNBytes(3);
+        }
+
+        final List<Read> reads = readStream(new XmlReader(Route.ROOT, List.of(), true),
+                TypedValue.Stream.over(source).slice(2, StreamSource.UNKNOWN), 1);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(reads.getFirst().problem()).startsWith("the content cannot be read: ");
+    }
+
+    @Test
+    void aRecordPastTwoGibibytesIsPlacedThereAndWhatWasPassedOverIsNotHeld() {
+        // Three GiB of text in an element passed over and a record after it, read forward: the
+        // record is placed past where an int could count, and the text was never held
+        final long padding = 3L << 30;
+        final byte[] head = bytes("<r><pad>");
+        final byte[] tail = bytes("</pad><e>é</e></r>");
+
+        final List<Read> reads = readStream(new XmlReader(Route.parse("e"), List.of("#text"), false),
+                TypedValue.Stream.over(StreamSource.forward(new Padded(head, padding, tail))), 2);
+
+        final long at = head.length + padding + bytes("</pad>").length;
+        assertThat(reads).extracting(Read::answer, Read::start, Read::end)
+                .containsExactly(tuple(Records.RECORD, at, at + bytes("<e>é</e>").length));
+    }
+
+    @Test
+    void aRecordsBytesAreKeptPastTextPassedOverLongerThanTheLimit() {
+        // The bytes kept for images are bounded, and what was passed over lets them go: a record
+        // after what is longer than the limit, passed over, still has its own bytes. Each run of
+        // text is shorter than the limit, which Woodstox counts a text passed over against a
+        // buffer at a time, so that a limit this small would refuse one longer.
+        final XmlReader reader = new XmlReader(Route.parse("e"), List.of(), true, 64);
+        final byte[] data = bytes("<r><pad>" + "x".repeat(50) + "<i/>" + "y".repeat(50) + "</pad><e>1</e></r>");
+
+        final List<Read> reads = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                new Trickle(new ByteArrayInputStream(data)))), 1);
+
+        assertThat(reads).extracting(Read::answer, read -> read.groups()[0], Read::problem)
+                .containsExactly(tuple(Records.RECORD, TypedValue.of("<e>1</e>"), null));
+    }
+
+    @Test
+    void aRecordWhoseBytesAreMoreThanTheLimitIsUnreadableReadForward() {
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of(), true, 64);
+        final byte[] data = bytes("<r><e>" + "<i/>".repeat(20) + "</e><e>2</e></r>");
+
+        final List<Read> reads = readStream(reader, forward(data), 1);
+
+        assertThat(reads).extracting(Read::answer, Read::start, Read::end, Read::problem)
+                .containsExactly(tuple(Records.UNREADABLE, 3L, 90L, "the XML cannot be read at byte 3 of its content "
+                        + "(line 1, character 4 of the line): the record's bytes are more than 64, the most a "
+                        + "record's image holds"));
+    }
+
+    @Test
+    void aRecordWhoseBytesAreMoreThanTheLimitIsNamedBeforeABadByteReadAheadOfIt() {
+        // Woodstox and the reader read ahead of the record, to the byte that is no UTF-8 after it:
+        // the record is still what cannot be read, and where it lies
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of(), true, 64);
+        final byte[] head = bytes("<r><e>" + "<i/>".repeat(20) + "</e><e>");
+        final byte[] data = Arrays.copyOf(head, head.length + 9);
+        data[head.length] = (byte) 0xFF;
+        System.arraycopy(bytes("</e></r>"), 0, data, head.length + 1, 8);
+
+        final List<Read> reads = readStream(reader, forward(data), 1);
+
+        assertThat(reads).extracting(Read::answer, Read::start, Read::end)
+                .containsExactly(tuple(Records.UNREADABLE, 3L, 90L));
+        assertThat(reads.getFirst().problem()).contains("the record's bytes are more than 64");
+    }
+
+    @Test
+    void aTextLongerThanTheLimitIsUnreadable() {
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of("#text"), false, 64);
+        final byte[] data = bytes("<r><e>" + "x".repeat(65) + "</e><e>2</e></r>");
+
+        final List<Read> reads = readAll(reader, data, 0, data.length, 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(reads.getFirst().problem()).contains("64");
     }
 
     // The last answer's problem, for the text before and after a byte that is no UTF-8
@@ -401,7 +582,8 @@ class TestXmlRecords {
         System.arraycopy(head, 0, data, 0, head.length);
         data[head.length] = (byte) 0xE9;
         System.arraycopy(tail, 0, data, head.length + 1, tail.length);
-        final List<Read> reads = readAll(new XmlReader(Route.parse(route), List.of(field)), data, 0, data.length, 2);
+        final XmlReader reader = new XmlReader(Route.parse(route), List.of(field), true);
+        final List<Read> reads = readAll(reader, data, 0, data.length, 2);
         return reads.get(reads.size() - 1).problem();
     }
 
@@ -417,7 +599,7 @@ class TestXmlRecords {
 
     private static List<Read> readAll(final String xml, final Route route, final List<String> fields) {
         final byte[] data = bytes(xml);
-        return readAll(new XmlReader(route, fields), data, 0, data.length, fields.size() + 1);
+        return readAll(new XmlReader(route, fields, true), data, 0, data.length, fields.size() + 1);
     }
 
     private static List<Read> readAll(final XmlReader reader,
@@ -425,9 +607,26 @@ class TestXmlRecords {
                                       final int from,
                                       final int to,
                                       final int groupCount) {
-        final List<Read> reads = new ArrayList<>();
+        final List<Read> held = new ArrayList<>();
         final TypedValue[] groups = new TypedValue[groupCount];
         try (Records records = reader.open(data, from, to)) {
+            int answer;
+            while ((answer = records.next(groups)) != Records.END) {
+                held.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
+                        records.problem()));
+            }
+        }
+        final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                new Trickle(new ByteArrayInputStream(data, from, to - from)))), groupCount);
+        assertThat(forward.stream().map(Read::compared).toList()).as("read forward, a byte at a time")
+                .isEqualTo(held.stream().map(Read::compared).toList());
+        return held;
+    }
+
+    private static List<Read> readStream(final XmlReader reader, final TypedValue.Stream stream, final int groupCount) {
+        final List<Read> reads = new ArrayList<>();
+        final TypedValue[] groups = new TypedValue[groupCount];
+        try (Records records = reader.open(stream)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
                 reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
@@ -435,6 +634,10 @@ class TestXmlRecords {
             }
         }
         return reads;
+    }
+
+    private static TypedValue.Stream forward(final byte[] data) {
+        return TypedValue.Stream.over(StreamSource.forward(new ByteArrayInputStream(data)));
     }
 
     private static byte[] bytes(final String text) {
@@ -448,5 +651,174 @@ class TestXmlRecords {
     /// One answer of [Records#next], and what came with it.
     private record Read(int answer, TypedValue[] groups, long start, long end, String problem) {
 
+        /// What the reading says, its groups by value: a slice and a copy of the same bytes the same.
+        ///
+        /// @return the answer, the groups, the start, the end and the problem
+        List<Object> compared() {
+            return Arrays.asList(answer, Arrays.asList(groups), start, end, problem);
+        }
+
+    }
+
+    /// A stream that hands over a byte at a time, as a slow source may, and fails once it has
+    /// handed over a given count, as a source may too.
+    private static final class Trickle extends InputStream {
+
+        private final InputStream source;
+        private final long failAt;
+        private long handed;
+
+        /// A byte at a time, never failing.
+        ///
+        /// @param source the bytes
+        Trickle(final InputStream source) {
+            this(source, Long.MAX_VALUE);
+        }
+
+        /// A byte at a time, failing once some have been handed over.
+        ///
+        /// @param source the bytes
+        /// @param failAt how many are handed over before it fails
+        Trickle(final InputStream source, final long failAt) {
+            this.source = source;
+            this.failAt = failAt;
+        }
+
+        /// The next byte, or a failure where as many have been handed over as it fails at.
+        ///
+        /// @return the byte, or -1 at the end
+        /// @throws IOException where it fails
+        @Override
+        public int read() throws IOException {
+            if (handed == failAt) {
+                throw new IOException("the source failed");
+            }
+            final int b = source.read();
+            if (b >= 0) {
+                handed++;
+            }
+            return b;
+        }
+
+        /// One byte, however many are asked for.
+        ///
+        /// @param buffer where it goes
+        /// @param offset where in the buffer
+        /// @param length the most asked for
+        /// @return 1, 0 where none were asked for, or -1 at the end
+        /// @throws IOException where it fails
+        @Override
+        public int read(final byte[] buffer, final int offset, final int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            final int b = read();
+            if (b < 0) {
+                return -1;
+            }
+            buffer[offset] = (byte) b;
+            return 1;
+        }
+    }
+
+    /// A source read forward that says whether the reader opened on it was closed.
+    private static final class Opened implements StreamSource {
+
+        private final byte[] data;
+        private boolean closed;
+
+        /// A source of bytes.
+        ///
+        /// @param data the bytes
+        Opened(final byte[] data) {
+            this.data = data;
+        }
+
+        /// Read forward.
+        ///
+        /// @return [StreamSource.Access#FORWARD]
+        @Override
+        public Access access() {
+            return Access.FORWARD;
+        }
+
+        /// Its length, which it says.
+        ///
+        /// @return the bytes' count
+        @Override
+        public long length() {
+            return data.length;
+        }
+
+        /// A reader of the bytes, which notes its closing.
+        ///
+        /// @param position where to start
+        /// @return the reader
+        @Override
+        public InputStream open(final long position) {
+            return new ByteArrayInputStream(data, (int) position, data.length - (int) position) {
+                @Override
+                public void close() {
+                    closed = true;
+                }
+            };
+        }
+    }
+
+    /// A head, a run of `x` and a tail, made as it is read and never held.
+    private static final class Padded extends InputStream {
+
+        private final byte[] head;
+        private final long padding;
+        private final byte[] tail;
+        private long at;
+
+        /// The bytes it is made of.
+        ///
+        /// @param head    the bytes first
+        /// @param padding how many `x` follow them
+        /// @param tail    the bytes last
+        Padded(final byte[] head, final long padding, final byte[] tail) {
+            this.head = head;
+            this.padding = padding;
+            this.tail = tail;
+        }
+
+        /// The next byte.
+        ///
+        /// @return the byte, or -1 at the end
+        @Override
+        public int read() {
+            final byte[] one = new byte[1];
+            return read(one, 0, 1) < 0 ? -1 : one[0] & 0xFF;
+        }
+
+        /// As many bytes as are asked for and are left.
+        ///
+        /// @param buffer where they go
+        /// @param offset where in the buffer
+        /// @param length the most asked for
+        /// @return how many, or -1 at the end
+        @Override
+        public int read(final byte[] buffer, final int offset, final int length) {
+            final long total = head.length + padding + tail.length;
+            if (at >= total) {
+                return -1;
+            }
+            final int n;
+            if (at < head.length) {
+                n = (int) Math.min(length, head.length - at);
+                System.arraycopy(head, (int) at, buffer, offset, n);
+            } else if (at < head.length + padding) {
+                n = (int) Math.min(length, head.length + padding - at);
+                Arrays.fill(buffer, offset, offset + n, (byte) 'x');
+            } else {
+                final int from = (int) (at - head.length - padding);
+                n = Math.min(length, tail.length - from);
+                System.arraycopy(tail, from, buffer, offset, n);
+            }
+            at += n;
+            return n;
+        }
     }
 }

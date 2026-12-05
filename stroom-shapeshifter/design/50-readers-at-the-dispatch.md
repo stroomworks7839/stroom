@@ -743,6 +743,39 @@ forward input only to a root that reads it once (Q-S1). Nothing in a run
 reaches the forward reading yet: the root still holds its input until 3e, so the heap the reading
 needs is shown by 3g's memory test, not by a test in a JVM whose heap is the build's.
 
+**Built, 3c (2026-12-05).** XML reads a stream that is not over memory forward, as JSON does
+from 3b, through a reader of its own, `Utf8Reader`, which Woodstox reads characters from. It
+decodes with the JDK's strict decoder (X6, D38), as the reading held whole did, and ends the
+characters at the first byte that is no UTF-8, so the scan for that byte before Woodstox read any
+goes; it passes over a byte order mark. It notes the bytes it decoded, eight at a time where none
+is wide or a line feed, before they leave its buffer or as a place is asked for: where each run of
+characters of one width starts, which places a character among the bytes, and where each line
+starts, which places a byte on its line. It lets go of both at each element the reading passes,
+its own loop over what is not on the route in place of Woodstox's `skipElement`; so `CharOffsets`
+goes, and a reading holds the notes of what lies between two elements, not the region. Within one
+text or record, however long, no more than 65,536 runs and as many line starts are noted, the
+older half let go past that: a place is only asked for near what Woodstox is reading, and one
+further back than the notes is said to be, not guessed. A record whose own bytes are more than the
+limit is unreadable where it lies, and a stream whose source ends short is that, whatever it cut
+short. A region held is read through the same decoder, its records' images slices of it as
+before; read forward, a record's image is a copy of its own bytes (Q-S2), kept as they are read
+from the last element passed, only where the template reads group 0, now asked of the XML
+format as of JSON's, and a record whose bytes are more than 256 MiB is unreadable. Woodstox's
+text limit is `WholeStream.LIMIT`: it counts a text passed over against it a buffer at a time,
+so it bounds a text read, and 300 MiB, 2.1 GB and 4.4 GB of text passed over were read under it.
+A source that fails, a stream that ends short and one read past its start are as JSON's are.
+Every case of `TestXmlRecords` is read held and forward a byte at a time, and must read the same,
+an image a slice held and a copy forward; `TestUtf8Reader` holds the decoder to the JDK's strict
+one over 2000 samples of every width with bytes that are no UTF-8 among them, read into buffers
+of one to seven characters, a surrogate pair split between two reads.
+
+Its first decoder was its own, a byte at a time, and cost `xml_native` 7.1% (467 to 434 ops/s,
+three interleaved rounds, every round down); the stack profiler put 5% of the run in its loop,
+where the JDK's decoder had not shown at all and `CharOffsets` took 3%. Letting go at each
+element cost nothing measurable, and a loop the compiler could widen a block at a time gained 1%.
+With the JDK decoding and the noting eight bytes at a time, three interleaved rounds read 462.9
+ops/s at 3b's head and 457.0 with 3c, −1.3%, within the rounds' spread.
+
 **Ruled 2026-12-05, each as proposed:**
 
 | # | Question | Ruling |

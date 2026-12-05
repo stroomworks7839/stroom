@@ -20,12 +20,15 @@ package stroom.shapeshifter.format.xml;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.UncheckedInput;
 import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import com.ctc.wstx.api.WstxInputProperties;
 import com.ctc.wstx.stax.WstxInputFactory;
 
+import java.io.ByteArrayInputStream;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,8 +39,13 @@ import javax.xml.stream.XMLInputFactory;
 ///
 /// The Woodstox factory is the one thing shared, configured once and never again, which is what
 /// makes it safe to share: what a reading is in the middle of, its parser and its place on the
-/// route, is the reading's. Group 0 is always the record's own bytes (X5), which cost nothing to
-/// give, so whether the template reads it is not asked.
+/// route, is the reading's.
+///
+/// **Held or forward** (design 50 step 3c). A stream over memory is read where it lies, its records'
+/// images slices of it that cost nothing to give, whether the template reads them or not; and so
+/// is one whose text is decoded first, until 3d decodes as it reads. Any other stream is read
+/// forward, held nowhere, each record's image a copy of its bytes made only where the template
+/// reads group 0 (Q-S2). A value's text and a record's image are bounded, as JSON's are.
 final class XmlReader implements RecordReader, WholeStream.Opener {
 
     /// How deep a document may nest before it is unreadable: JSON's bound, so that building a
@@ -49,16 +57,37 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     /// document that declares one is refused by the reading, which sees it first. The documents
     /// of an input are read in turn (X4); names are local, a namespace bound but not part of one
     /// (X7); text, CDATA and entities are one run of text.
-    private static final XMLInputFactory FACTORY = factory();
+    private static final XMLInputFactory FACTORY = factory(WholeStream.LIMIT);
 
+    private final XMLInputFactory factory;
+    private final int limit;
     private final Route.Step[] route;
     private final Map<String, Integer> groups;
+    private final boolean image;
 
     /// A reader for one template.
     ///
     /// @param route  where the records are within each document's root element
     /// @param fields the fields the template reads, in group order from 1
-    XmlReader(final Route route, final List<String> fields) {
+    /// @param image  whether the template reads group 0, so that a record read forward is given its
+    ///               bytes
+    XmlReader(final Route route, final List<String> fields, final boolean image) {
+        this(route, fields, image, WholeStream.LIMIT);
+    }
+
+    /// A reader for one template, its text and images bounded by a limit of the caller's, so that a
+    /// test can pass one less than the heap.
+    ///
+    /// @param route  where the records are within each document's root element
+    /// @param fields the fields the template reads, in group order from 1
+    /// @param image  whether the template reads group 0, so that a record read forward is given its
+    ///               bytes
+    /// @param limit  the most a text and a record's image read forward may be, past which the
+    ///               record is unreadable
+    XmlReader(final Route route, final List<String> fields, final boolean image, final int limit) {
+        this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
+        this.limit = limit;
+        this.image = image;
         this.route = route.steps().toArray(new Route.Step[0]);
         this.groups = new HashMap<>();
         for (int i = 0; i < fields.size(); i++) {
@@ -68,15 +97,33 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        return WholeStream.openText(stream, this);
+        if (stream.source() instanceof StreamSource.Memory || stream.encoding().decodesToUtf8()) {
+            return WholeStream.openText(stream, this);
+        }
+        // Opened now, so that the source is this reading's from the start, and a stream read past
+        // its start is refused as one held whole is; a source that fails to read is the input's
+        // failure, which Woodstox must not take for the content's (design 50 §14, 1a)
+        final UncheckedInput input;
+        try {
+            input = UncheckedInput.open(stream);
+        } catch (final IllegalStateException e) {
+            return Records.unreadable("the content cannot be read: " + e.getMessage());
+        }
+        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::shortfall, image, limit,
+                route, groups);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
-        return new XmlRecords(FACTORY, data, from, to, route, groups);
+        return new XmlRecords(factory, new Utf8Reader(new ByteArrayInputStream(data, from, to - from), false, limit),
+                data, from, () -> null, false, limit, route, groups);
     }
 
-    private static XMLInputFactory factory() {
+    // Woodstox's factory, the most text it reads at once this limit. Woodstox counts a text it passes
+    // over against the limit a buffer at a time, so the limit bounds a text read, not one passed
+    // over: 300 MiB, 2.1 GB and 4.4 GB of text in an element passed over were read under the
+    // 256 MiB limit (design 50 step 3c), as JSON passes over a string of any length unheld
+    private static XMLInputFactory factory(final int limit) {
         final WstxInputFactory factory = new WstxInputFactory();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
@@ -84,6 +131,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         factory.setProperty(XMLInputFactory.IS_COALESCING, true);
         factory.setProperty(WstxInputProperties.P_INPUT_PARSING_MODE, WstxInputProperties.PARSING_MODE_DOCUMENTS);
         factory.setProperty(WstxInputProperties.P_MAX_ELEMENT_DEPTH, MAX_DEPTH);
+        factory.setProperty(WstxInputProperties.P_MAX_TEXT_LENGTH, limit);
         return factory;
     }
 }
