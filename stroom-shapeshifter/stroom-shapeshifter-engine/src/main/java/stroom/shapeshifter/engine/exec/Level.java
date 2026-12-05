@@ -567,7 +567,7 @@ final class Level {
     /// @param dispatch     the mode's strategy: strict, lax or classify, the compile having refused
     ///                     the others
     /// @param encoding     the run's encoding in force, as for [#dispatch]
-    /// @param mode         the mode as a message names it at the start of a sentence
+    /// @param mode         the mode, or null for the default one, which a message names
     void offer(final CompiledTemplate[] templates,
                final RecordLevel level,
                final Records records,
@@ -629,7 +629,8 @@ final class Level {
                     : locate(inputBase, start - from);
             if (read != Records.RECORD) {
                 if (start != Records.NOWHERE && start == stuckAt) {
-                    messages.add(new Message(Severity.ERROR, mode + " could not read past content offset "
+                    messages.add(new Message(Severity.ERROR, Body.modeName(mode, true)
+                                                             + " could not read past content offset "
                                                              + (start - from) + "; the level cannot make progress."));
                     break;
                 }
@@ -738,7 +739,7 @@ final class Level {
         final String where = inputBase > 0 && inputBase < Instrument.UNLOCATABLE
                 ? "; the content starts at input byte " + inputBase
                 : "";
-        final String who = level.reads() == null ? mode : "Template '" + level.reads() + "'";
+        final String who = level.reads() == null ? Body.modeName(mode, true) : "Template '" + level.reads() + "'";
         final String said = who + " could not read a record: " + records.problem() + where;
         if (gated) {
             messages.add(new Message(Severity.ERROR, said));
@@ -769,15 +770,11 @@ final class Level {
         }
         if (!minMatchFailed && !ignoreErrors && untaken > 0) {
             messages.add(new Message(Severity.ERROR, untaken == 1
-                    ? "No template in " + lower(mode) + " took record " + firstUntaken
-                    : "No template in " + lower(mode) + " took " + untaken + " records, the first of them record "
+                    ? "No template in " + Body.modeName(mode, false) + " took record " + firstUntaken
+                    : "No template in " + Body.modeName(mode, false) + " took " + untaken
+                      + " records, the first of them record "
                       + firstUntaken));
         }
-    }
-
-    // A mode's name, said at the start of a sentence, said within one
-    private static String lower(final String mode) {
-        return Character.toLowerCase(mode.charAt(0)) + mode.substring(1);
     }
 
     /// Whether a record's image is the input's own bytes, where the reader says the record lies.

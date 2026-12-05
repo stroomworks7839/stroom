@@ -221,6 +221,26 @@ class TestRecordLevel {
     }
 
     @Test
+    void theDefaultModeIsNamedAsSuchWhenItReadsRecords() {
+        // Its records' messages name the mode only when one is said (design 50 step 2e), and the
+        // default mode has no name of its own to say
+        final String onlyA = inDefaultMode(record("ta", "[\"kind\", \"v\"]", kindIs("a"), "A", "v"));
+        final String two = inDefaultMode(record("ta", "[\"v\"]", null, "A", "v")
+                                         + ",\n" + record("tb", "[\"v\"]", null, "B", "v"));
+        final String strict = inDefaultMode(read(JSON_ITEMS, "strict"));
+        final String gated = inDefaultMode(read("{\"format\": \"json\"}", "strict"))
+                .replace("\"dispatch\"", "\"ignore_errors\": true, \"dispatch\"");
+
+        final Outcome untaken = run(project(strict, onlyA), ITEMS);
+        final Outcome unreadable = run(project(gated, two), "{\"v\": \"1\"\n");
+
+        assertThat(untaken.messages()).extracting(Message::toString).containsExactly(
+                "Error\tNo template in the default mode took 2 records, the first of them record 2");
+        assertThat(unreadable.messages().getFirst().text())
+                .startsWith("The default mode could not read a record: ");
+    }
+
+    @Test
     void aRecordThatCannotBeReadIsSaidByTheModeWhereMoreThanOneTemplateReads() {
         final String templates = record("ta", "[\"v\"]", null, "A", "v")
                                  + ",\n" + record("tb", "[\"v\"]", null, "B", "v");
@@ -426,6 +446,11 @@ class TestRecordLevel {
         return "{\"id\": \"" + id(name) + "\", \"name\": \"" + name + "\", \"mode\": \"events\","
                + (guard == null ? "" : " \"guard\": " + guard + ",")
                + " \"match\": {\"record\": {\"fields\": " + fields + "}}, \"body\": " + body + "}";
+    }
+
+    // An apply or template as given, moved from mode `events` to the default mode
+    private static String inDefaultMode(final String json) {
+        return json.replace(", \"mode\": \"events\"", "");
     }
 
     // A template id made from its name, which is unique in each test

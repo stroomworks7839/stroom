@@ -18,6 +18,7 @@
 package stroom.shapeshifter.engine.value;
 
 import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.text.Encoding;
 
 import org.junit.jupiter.api.Test;
 
@@ -207,5 +208,17 @@ class TestStream {
         try (in) {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
+    }
+
+    @Test
+    void aStreamReadInTheEncodingItIsAlreadyReadInIsItself() {
+        // A capture handed on is read once for every line that hands it on (design 50 step 2e)
+        final TypedValue.Stream stream = TypedValue.Stream.of("abc".getBytes(StandardCharsets.UTF_8), 0, 3);
+
+        assertThat(stream.in(stream.encoding())).isSameAs(stream);
+        final TypedValue.Stream latin = stream.in(Encoding.LATIN_1);
+        assertThat(latin).isNotSameAs(stream);
+        assertThat(latin.encoding()).isEqualTo(Encoding.LATIN_1);
+        assertThat(latin.in(Encoding.LATIN_1)).isSameAs(latin);
     }
 }

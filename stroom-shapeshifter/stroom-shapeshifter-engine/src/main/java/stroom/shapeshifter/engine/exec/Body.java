@@ -1362,7 +1362,9 @@ final class Body {
         final TypedValue selected = handed(op, match, matchCount, parentContent);
         final boolean gated = inheritedIgnoreErrors || directive.ignoreErrors();
         final RecordLevel records = op.records();
-        final String mode = modeName(directive.mode());
+        // The mode as the level's messages name it is made only when one is said: an apply runs
+        // once for every line a byte template hands on, and the name is for errors alone
+        final String mode = directive.mode();
         if (directive.read() == null) {
             // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
             // says so by having no records or no fields.
@@ -1381,7 +1383,7 @@ final class Body {
         if (selected instanceof final TypedValue.Collection collection) {
             // A collection has no bytes, empty or not: said as a record that cannot be read is, an
             // error under the gate and the end of the run without it.
-            final String said = mode + " is handed what is read as " + directive.read().format() + ", and was"
+            final String said = modeName(mode) + " is handed what is read as " + directive.read().format() + ", and was"
                                 + " handed a " + collection.kind() + ", which has no bytes to read";
             messages.add(new Message(gated ? Severity.ERROR : Severity.FATAL, said));
             if (!gated) {
@@ -1509,8 +1511,12 @@ final class Body {
         return modeName(mode, true);
     }
 
-    // A mode as a message names it, at the start of a sentence or within one
-    private static String modeName(final String mode, final boolean opening) {
+    /// A mode as a message names it, at the start of a sentence or within one.
+    ///
+    /// @param mode    the mode, or null for the default one
+    /// @param opening whether the name starts the sentence
+    /// @return the name
+    static String modeName(final String mode, final boolean opening) {
         if (mode == null) {
             return opening ? "The default mode" : "the default mode";
         }

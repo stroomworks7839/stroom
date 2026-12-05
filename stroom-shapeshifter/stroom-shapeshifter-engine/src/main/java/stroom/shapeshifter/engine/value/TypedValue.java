@@ -824,9 +824,10 @@ public sealed interface TypedValue {
         /// in, so that reading them back with `bytes` gives the text they were.
         ///
         /// @param text the encoding the bytes are text in
-        /// @return the stream so read
+        /// @return the stream so read: this one where it is already read in that encoding, since a
+        ///         capture handed on is read once for every line that hands it on
         public Stream in(final Encoding text) {
-            return new Stream(source, start, length, text);
+            return text == encoding ? this : new Stream(source, start, length, text);
         }
 
         /// @return the encoding the stream's bytes are text in, when they are read as bytes

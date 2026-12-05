@@ -1128,6 +1128,54 @@ fixture is one file of 1 KB, which cannot be repeated to a row's size, and the s
 of step 1d is reached by no run until phase 3, where a generated file and the spill give it a
 row of its own.
 
+## Design 50 phase 2 — 2026-12-05, run 15:33 to 16:55
+
+Step 2e's gate: the rows that read a format, interleaved against `8a88265bf8` (phase 1's head),
+the order alternating within each round; the box quiet, load under 0.7 before each run. **The
+gate does not hold, and the cost is accepted** (ruled 2026-12-05): the read on the dispatch costs
+a line-by-line read about 2% and a stream root's read about 1%.
+
+**Phase 2 as built** (`2831bbbf39`, file `2026-12-05-1533-2e-interleave-run.json`, six rounds,
+the last three on two rows): `xml_native` holds (+0.5%, −0.9%, +0.3%). `json_in_log_line` is
+lower in all six rounds, −0.7% to −2.7%, two of them apart. `json_native` reads lower in all six
+by fork medians, −0.0% to −4.8%, its first round's −6.7% one fork at 1265.
+
+**The diagnosis.** `-prof gc`, three forks a side: `json_in_log_line` allocated 13.12 MB an op
+against the base's 12.85, about 98 bytes more for each of its ~2,760 lines; `json_native`
+allocated slightly less. Two of those bytes' sources were the read path's: the mode's name for
+messages, made on every apply and used only by an error, and `Stream.in` making a second stream
+in the encoding it already had. `-XX:+PrintInlining` on `json_native` shows the same hot verdicts
+on both sides (`processRecord`, `attempted`, `inInput` inlined; `JsonRecords::next` not), so no
+cliff: `Level.offer` is 707 bytes against the base's per-template `read` at 343, both past
+`FreqInlineSize`, and what each inlines is the same.
+
+**The fixes, and a probe** (`2026-12-05-1613-2e-probe-run.json`, three rounds, three points):
+the name made only when a message is said and `in` returning the stream itself cut the extra
+allocation to 12.97 MB an op, about 45 bytes a line (the rest is `offer`'s arrays of a template's
+groups and matches, which one template's reading never needed). A probe that worked out the
+templates that can take a record once per level, not per record, gained nothing and was
+discarded.
+
+**The fixed head** (file `2026-12-05-1632-2e-fixed-interleave-run.json`, six rounds), ops/s, ±
+the 99.9% interval, the head's change from the base in its round:
+
+| Round | json_native | json_in_log_line |
+|---|---|---|
+| 1 | 1535 ± 24 vs 1549 ± 19, −0.9% | 336 ± 8 vs 346 ± 4, −2.8% |
+| 2 | 1534 ± 26 vs 1563 ± 17, −1.9% | 333 ± 7 vs 342 ± 3, −2.6% |
+| 3 | 1554 ± 16 vs 1553 ± 21, +0.1% | 340 ± 3 vs 345 ± 4, −1.4% |
+| 4 | 1548 ± 15 vs 1572 ± 14, −1.5% | 339 ± 2 vs 347 ± 3, −2.1% (apart) |
+| 5 | 1555 ± 18 vs 1573 ± 28, −1.1% | 343 ± 3 vs 348 ± 2, −1.4% |
+| 6 | 1546 ± 29 vs 1555 ± 16, −0.6% | 341 ± 5 vs 350 ± 1, −2.4% (apart) |
+
+`json_in_log_line` −2.1% on the mean, every round lower; `json_native` −1.0%, five rounds of six
+lower and every interval overlapping. Halving the allocation did not move the timing: at about
+1 µs a line the cost is some 20 ns an apply, spread over the read path's per-apply steps (the
+handed value's checks, the level's setup over its templates, the saved match frame, the reports
+at its end), none of which stands out. It is the price of one path that offers records to a
+mode's templates in place of a reading per template; phase 3's spill and seeking reader are
+measured against these readings.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter
