@@ -18,6 +18,7 @@ package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -405,6 +406,71 @@ class TestJsonRecords {
     }
 
     @Test
+    void textInAnotherEncodingIsDecodedAsItIsReadOverMemoryAndForward() {
+        // Its records are those of its text as UTF-8, counted in what was decoded, whether the
+        // stream is held or read forward a byte at a time
+        final String json = "{\"a\": \"café\"} {\"a\": \"naïve\"}";
+        final JsonReader reader = reader(Route.ROOT, List.of("a"), true);
+        final List<Read> utf8 = readAll(reader, bytes(json), 0, bytes(json).length, 2);
+
+        for (final Encoding encoding : List.of(Encoding.WINDOWS_1252, Encoding.UTF_16LE, Encoding.UTF_16BE)) {
+            final byte[] data = json.getBytes(encoding.charset());
+            final List<Read> memory = readStream(reader, TypedValue.Stream.of(data, 0, data.length).in(encoding), 2);
+            final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                    new Trickle(new ByteArrayInputStream(data)))).in(encoding), 2);
+
+            assertThat(memory).as("%s over memory", encoding).usingRecursiveFieldByFieldElementComparator()
+                    .isEqualTo(utf8);
+            assertThat(forward).as("%s forward", encoding).usingRecursiveFieldByFieldElementComparator()
+                    .isEqualTo(utf8);
+        }
+    }
+
+    @Test
+    void bytesThatAreNotTextInTheEncodingAreUnreadableAfterTheRecordsBeforeThem() {
+        // 0x81 is no character in windows-1252: between records, and within one
+        final String notText = "the content is not windows-1252 text: Input length = 1";
+        final JsonReader reader = reader(Route.ROOT, List.of("a"), false);
+
+        final List<Read> between = readStream(reader, windows1252("{\"a\": 1} ", "{\"a\": 2}"), 2);
+        final List<Read> within = readStream(reader, windows1252("{\"a\": 1} {\"a\": 2", "}"), 2);
+
+        assertThat(between).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, notText));
+        assertThat(within).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, notText));
+    }
+
+    @Test
+    void aFaultBeforeBytesThatAreNotTextIsJacksonsOwnAndOneTheyCutShortIsTheirs() {
+        // Jackson reads ahead past the token it cannot read to the bytes that are not text: the
+        // token is still what cannot be read; a token their end cut short is theirs
+        final JsonReader reader = reader(Route.ROOT, List.of("a"), false);
+
+        final List<Read> before = readStream(reader, windows1252("{\"a\": 1} {\"a\": tru} {\"a\": 3}", ""), 2);
+        final List<Read> cut = readStream(reader, windows1252("{\"a\": 1} {\"a\": tru", ""), 2);
+
+        assertThat(before).extracting(Read::answer).containsExactly(Records.RECORD, Records.UNREADABLE);
+        assertThat(before.get(1).problem()).startsWith("the JSON cannot be read at byte ").contains("tru");
+        assertThat(cut).extracting(Read::answer, Read::problem).containsExactly(tuple(Records.RECORD, null),
+                tuple(Records.UNREADABLE, "the content is not windows-1252 text: Input length = 1"));
+    }
+
+    @Test
+    void textInAnotherEncodingLongerThanAStreamWasHeldWholeIsRead() {
+        // Three hundred MiB passed over, more than the 256 MiB text in another encoding was held to
+        // whole before it was decoded as it was read,
+        // and the record after them read: windows-1252's ASCII is ASCII's bytes
+        final List<Read> reads = readStream(reader(Route.ROOT, List.of("a"), false),
+                TypedValue.Stream.over(StreamSource.forward(new Padded(bytes("{\"pad\": \""), 300L << 20,
+                        bytes("\", \"a\": 1}"))))
+                        .in(Encoding.WINDOWS_1252), 2);
+
+        assertThat(reads).extracting(Read::answer, read -> read.groups()[1])
+                .containsExactly(tuple(Records.RECORD, integer(1)));
+    }
+
+    @Test
     void aValueLongerThanTheLimitIsUnreadableAndOnePassedOverIsNot() {
         final String longer = "x".repeat(65);
         final JsonReader reader = new JsonReader(Route.ROOT, List.of("a"), false, 64);
@@ -519,6 +585,16 @@ class TestJsonRecords {
 
     private static JsonReader reader(final Route route, final List<String> fields, final boolean image) {
         return new JsonReader(route, fields, image);
+    }
+
+    // A stream of windows-1252 text with a byte between two parts that is no character in it
+    private static TypedValue.Stream windows1252(final String before, final String after) {
+        final byte[] head = before.getBytes(Encoding.WINDOWS_1252.charset());
+        final byte[] tail = after.getBytes(Encoding.WINDOWS_1252.charset());
+        final byte[] data = Arrays.copyOf(head, head.length + 1 + tail.length);
+        data[head.length] = (byte) 0x81;
+        System.arraycopy(tail, 0, data, head.length + 1, tail.length);
+        return TypedValue.Stream.of(data, 0, data.length).in(Encoding.WINDOWS_1252);
     }
 
     private static byte[] bytes(final String text) {

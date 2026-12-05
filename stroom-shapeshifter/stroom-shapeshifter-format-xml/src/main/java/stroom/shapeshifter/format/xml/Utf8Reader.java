@@ -236,6 +236,14 @@ final class Utf8Reader extends Reader {
         return notUtf8;
     }
 
+    /// Whether the characters have ended: at the region's end, or at its first byte that is no
+    /// UTF-8.
+    ///
+    /// @return true once they have
+    boolean ended() {
+        return ended;
+    }
+
     /// How many of the region's bytes the characters were read from: all of them, once the
     /// characters have ended, but a byte that is no UTF-8 and those after it.
     ///

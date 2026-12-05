@@ -19,6 +19,7 @@ package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -31,7 +32,7 @@ import org.codehaus.stax2.XMLStreamReader2;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
-import java.util.function.Supplier;
+import java.util.function.LongFunction;
 import java.util.regex.Pattern;
 import javax.xml.stream.Location;
 import javax.xml.stream.XMLInputFactory;
@@ -89,7 +90,7 @@ final class XmlRecords implements Records {
     private final Utf8Reader characters;
     private final byte[] data;
     private final int from;
-    private final Supplier<String> shortfall;
+    private final LongFunction<String> shortfall;
     private final boolean image;
     private final int limit;
     private final Route.Step[] route;
@@ -121,8 +122,10 @@ final class XmlRecords implements Records {
     /// @param data      the array the region lies in, where it is held, its records' images slices
     ///                  of it; null where it is read forward
     /// @param from      where the region starts in the array, where it is held
-    /// @param shortfall why the region cannot be read where it ended short of its length, or null
-    ///                  where it did not: asked at its end, and where Woodstox ran out
+    /// @param shortfall why the region cannot be read past where its text ended ([TextInput#problemAt]),
+    ///                  asked with the most a place can be: its source short of its length, or
+    ///                  bytes not text in its encoding; or null where it ended whole. Asked at its
+    ///                  end, where Woodstox ran out, and for a fault in what the end cut short
     /// @param image     whether a record read forward is given its own bytes as group 0, which
     ///                  the text then keeps as they are read
     /// @param limit     the most bytes a record's image read forward may be
@@ -132,7 +135,7 @@ final class XmlRecords implements Records {
                final Utf8Reader characters,
                final byte[] data,
                final int from,
-               final Supplier<String> shortfall,
+               final LongFunction<String> shortfall,
                final boolean image,
                final int limit,
                final Route.Step[] route,
@@ -160,7 +163,7 @@ final class XmlRecords implements Records {
                 open();
             }
             if (!seek(groups)) {
-                if (shortfall.get() != null) {
+                if (textEnded() != null) {
                     return endedShort();
                 }
                 if (characters.notUtf8() >= 0) {
@@ -194,7 +197,7 @@ final class XmlRecords implements Records {
     // it cut short is no UTF-8 for; at the byte that is no UTF-8, which it was not given; between
     // documents, which is the end of them; or in a document cut short
     private int ranOut(final WstxEOFException e) {
-        if (shortfall.get() != null) {
+        if (textEnded() != null) {
             return endedShort();
         }
         if (characters.notUtf8() >= 0) {
@@ -210,20 +213,29 @@ final class XmlRecords implements Records {
         return UNREADABLE;
     }
 
-    // A fault Woodstox found: the source's, where it ended short of its length and so cut what
-    // Woodstox read short; the byte that is no UTF-8's, where it lies in the markup or text that
-    // byte cut short, which Woodstox may call a missing semicolon or a bad name; its own elsewhere
+    // A fault Woodstox found where the characters ended, in the markup or text their end cut short,
+    // which Woodstox may call a missing semicolon or a bad name, or with no place: the end's, the
+    // text's where its source ended short or its bytes were not text in its encoding, else the byte
+    // that is no UTF-8's. Before that, the fault is Woodstox's own.
     private int fault(final XMLStreamException e) {
-        if (shortfall.get() != null) {
-            return endedShort();
-        }
         final Location at = e.getLocation();
-        if (characters.notUtf8() >= 0 && (at == null || at.getCharacterOffset() < 0
-                                    || characters.byteAt(at.getCharacterOffset()) >= characters.cut())) {
-            return notUtf8();
+        final boolean unplaced = at == null || at.getCharacterOffset() < 0;
+        if (characters.ended() && (unplaced || characters.byteAt(at.getCharacterOffset()) >= characters.cut())) {
+            if (textEnded() != null) {
+                return endedShort();
+            }
+            if (characters.notUtf8() >= 0) {
+                return notUtf8();
+            }
         }
         unreadable(e, at);
         return UNREADABLE;
+    }
+
+    // Why the text cannot be read past where it ended, or null where it ended whole: asked once
+    // Woodstox has read all of it, as it has at its end and in what its end cut short
+    private String textEnded() {
+        return shortfall.apply(Long.MAX_VALUE);
     }
 
     // Counted from the region's start, which is the stream's, as the text counts its bytes
@@ -269,7 +281,7 @@ final class XmlRecords implements Records {
     private int endedShort() {
         start = characters.decoded();
         end = start;
-        problem = shortfall.get();
+        problem = textEnded();
         finish();
         return UNREADABLE;
     }

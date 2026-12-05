@@ -149,7 +149,7 @@ public final class Compiler {
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
         // design 19 §4.0's accepted trade for the encodings that never preserved offsets anyway.
-        // A text format read on a dispatch decodes what it reads itself (WholeStream.openText, X6).
+        // A text format read on a dispatch decodes what it reads itself (TextInput, X6).
         final Encoding transcodeFrom = RegexEncodings.needsTranscode(source)
                 ? source
                 : null;

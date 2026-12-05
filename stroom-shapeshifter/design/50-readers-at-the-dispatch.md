@@ -701,7 +701,7 @@ encoding that is not UTF-8 is decoded as it is read, not first, its records unpl
 | 3a | **Offsets past 2 GiB.** `Records.start` and `end` are `long`, and the level's arithmetic on them with it; a stream over memory still says where its bytes lie in the array it is over. | engine `format`, `Level`; each format's records | engine and formats `check`; a test reader whose records lie past 2 GiB, placed there |
 | 3b | **JSON forward.** A stream not over memory is read by Jackson's byte parser on its `InputStream`; over memory, as now. Unreadable once and then the end, as P3 rules; a source that fails to read is the input's failure, as 1a ruled. | `format-json` | formats `check`; JSON read forward from a source that hands a byte at a time, its records and places the ones read in place; a 3 GiB generated stream read in a small heap |
 | 3c | **XML forward.** Woodstox over the format's counting UTF-8 decoder; `CharOffsets` goes; group 0 copied as read where it is asked for (Q-S2). | `format-xml` | formats `check`; XML read forward against in place, the same records, images and places; a byte that is no UTF-8 refused where it lies |
-| 3d | **Text decoded as it is read.** `WholeStream.openText` decodes a stream in another encoding as it reads it, for a forward stream as for one over memory. `WholeStream` is left to what reads whole, Parquet over memory. | engine `format` | the encoding tests of 2c, forward |
+| 3d | **Text decoded as it is read.** A stream in another encoding is decoded as it is read, for a forward stream as for one over memory. *As built:* by `TextInput`, the engine's; `WholeStream.openText` goes, and `WholeStream` is left to what reads whole, Parquet, and JSON and XML over memory in UTF-8. | engine `format` | the encoding tests of 2c, forward |
 | 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
 | 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
 | 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. | design/benchmarks; a memory test in the xmlbench module | those rows; the memory test |
@@ -775,6 +775,28 @@ where the JDK's decoder had not shown at all and `CharOffsets` took 3%. Letting 
 element cost nothing measurable, and a loop the compiler could widen a block at a time gained 1%.
 With the JDK decoding and the noting eight bytes at a time, three interleaved rounds read 462.9
 ops/s at 3b's head and 457.0 with 3c, −1.3%, within the rounds' spread.
+
+**Built, 3d (2026-12-05).** Text in an encoding other than UTF-8 is decoded as it is read, by
+`TextInput`, the engine's: the JDK's strict decoder for the stream's encoding, a chunk at a time,
+its characters handed on as UTF-8, held nowhere, over memory as forward. `WholeStream.openText`
+goes, and with it the copy of the whole stream and of its decoding, and the 256 MiB a stream
+decoded first was held to: 300 MiB of windows-1252 are read forward by both formats. A stream
+over memory whose text is UTF-8 is still read where it lies; every other stream JSON and XML read
+is read forward through `TextInput`, which hands UTF-8 on as it is. Bytes that are not text in the
+encoding end the text there, the records before them read, and the reading is unreadable with the
+words the held decoding gave, `the content is not windows-1252 text: Input length = 1`, where it
+refused the whole stream before; a source that ends short of its length is that, whatever
+character it cut. The records are counted in what was decoded and placed nowhere in the input, as
+they were. `TestTextInput` holds the decoding to the JDK's over seven encodings, Shift_JIS,
+GB18030 and ISO-2022-JP among them, in text longer than its buffers handed over a few bytes at a
+time; each format reads windows-1252 and UTF-16 over memory and forward as it reads the same text
+in UTF-8. The format rows read UTF-8 over memory, which this does not touch, so no row was run.
+
+A review found that a parser reads ahead to where the text ends, so a fault of the parser's own
+before it was reported as the end's. The end is now what a fault is only where it lies in what the
+end cut short: for JSON, where Jackson had read all the text (`TextInput.problemAt`); for XML, as
+a byte that is no UTF-8 already was, in the markup or text the end cut, once the characters have
+ended, which matters where Woodstox's first buffer, some 110 characters, ends inside a tag.
 
 **Ruled 2026-12-05, each as proposed:**
 

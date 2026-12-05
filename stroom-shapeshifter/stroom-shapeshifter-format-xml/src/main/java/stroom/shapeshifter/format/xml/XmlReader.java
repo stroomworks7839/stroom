@@ -20,7 +20,7 @@ package stroom.shapeshifter.format.xml;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.UncheckedInput;
+import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -41,11 +41,12 @@ import javax.xml.stream.XMLInputFactory;
 /// makes it safe to share: what a reading is in the middle of, its parser and its place on the
 /// route, is the reading's.
 ///
-/// **Held or forward** (design 50 step 3c). A stream over memory is read where it lies, its records'
-/// images slices of it that cost nothing to give, whether the template reads them or not; and so
-/// is one whose text is decoded first, until 3d decodes as it reads. Any other stream is read
-/// forward, held nowhere, each record's image a copy of its bytes made only where the template
-/// reads group 0 (Q-S2). A value's text and a record's image are bounded, as JSON's are.
+/// **Held or forward** (design 50 step 3c). A stream over memory whose text is UTF-8 is read where
+/// it lies, its records' images slices of it that cost nothing to give, whether the template
+/// reads them or not. Any other stream is read forward, held nowhere, each record's image a copy
+/// of its bytes made only where the template reads group 0 (Q-S2); text in another encoding is
+/// decoded as it is read ([TextInput], 3d), over memory too. A value's text and a record's image
+/// are bounded, as JSON's are.
 final class XmlReader implements RecordReader, WholeStream.Opener {
 
     /// How deep a document may nest before it is unreadable: JSON's bound, so that building a
@@ -97,26 +98,27 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        if (stream.source() instanceof StreamSource.Memory || stream.encoding().decodesToUtf8()) {
-            return WholeStream.openText(stream, this);
+        if (stream.source() instanceof StreamSource.Memory && !stream.encoding().decodesToUtf8()) {
+            return WholeStream.open(stream, this);
         }
         // Opened now, so that the source is this reading's from the start, and a stream read past
         // its start is refused as one held whole is; a source that fails to read is the input's
-        // failure, which Woodstox must not take for the content's (design 50 §14, 1a)
-        final UncheckedInput input;
+        // failure, which Woodstox must not take for the content's (design 50 §14, 1a). Text in
+        // another encoding is decoded as it is read (3d), over memory too.
+        final TextInput input;
         try {
-            input = UncheckedInput.open(stream);
+            input = TextInput.open(stream);
         } catch (final IllegalStateException e) {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
-        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::shortfall, image, limit,
+        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, image, limit,
                 route, groups);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new XmlRecords(factory, new Utf8Reader(new ByteArrayInputStream(data, from, to - from), false, limit),
-                data, from, () -> null, false, limit, route, groups);
+                data, from, at -> null, false, limit, route, groups);
     }
 
     // Woodstox's factory, the most text it reads at once this limit. Woodstox counts a text it passes

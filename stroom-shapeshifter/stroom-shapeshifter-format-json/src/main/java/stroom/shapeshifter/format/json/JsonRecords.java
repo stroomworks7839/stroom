@@ -18,6 +18,7 @@ package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -37,7 +38,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
-import java.util.function.Supplier;
+import java.util.function.LongFunction;
 import java.util.regex.Pattern;
 
 /// One region read as JSON (design 42 §9b step 1c, rulings P2–P4): each top-level value in turn,
@@ -80,7 +81,7 @@ final class JsonRecords implements Records {
 
     private final JsonFactory factory;
     private final Function<JsonFactory, JsonParser> source;
-    private final Supplier<String> shortfall;
+    private final LongFunction<String> shortfall;
     private final Route.Step[] route;
     private final Map<String, Integer> fields;
     private final boolean image;
@@ -108,16 +109,18 @@ final class JsonRecords implements Records {
     ///                  bytes, or a stream's read in order (design 50 step 3b), whose source failing
     ///                  to read throws unchecked, through the parser and out of [#next], the input's
     ///                  failure and not the content's
-    /// @param shortfall why the region cannot be read where it ended short of its length, or null
-    ///                  where it did not: asked at its end, and where Jackson cannot read it, which
-    ///                  a region cut short in a value is
+    /// @param shortfall why the region cannot be read past where its text ended, where Jackson has
+    ///                  read to a place in it ([TextInput#problemAt]): its source short of its
+    ///                  length, or bytes not text in its encoding; or null where it ended whole, or
+    ///                  past the place. Asked at its end, and where Jackson cannot read it, which a
+    ///                  region cut short in a value is
     /// @param route     the steps from each top-level value to its records
     /// @param fields    the group of each field the template reads, by name
     /// @param image     whether each record's compact form is made, as group 0
     /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
                 final Function<JsonFactory, JsonParser> source,
-                final Supplier<String> shortfall,
+                final LongFunction<String> shortfall,
                 final Route.Step[] route,
                 final Map<String, Integer> fields,
                 final boolean image,
@@ -148,8 +151,11 @@ final class JsonRecords implements Records {
             problem = null;
             return RECORD;
         } catch (final JacksonException e) {
+            // Where Jackson had read to: the text's end, where the fault is what ended it; before
+            // it, Jackson's own
+            final long reached = parser == null ? 0 : parser.currentLocation().getByteOffset();
             unreadable(e);
-            final String cut = shortfall.get();
+            final String cut = shortfall.apply(reached);
             if (cut != null) {
                 problem = cut;
             }
@@ -449,7 +455,7 @@ final class JsonRecords implements Records {
     // The region's end: the end of the records, or unreadable once where its source ended short of
     // the length it knows, as a region held whole is, and then the end
     private int ended() {
-        final String cut = shortfall.get();
+        final String cut = shortfall.apply(Long.MAX_VALUE);
         if (cut == null) {
             finish();
             return END;

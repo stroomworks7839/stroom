@@ -19,7 +19,7 @@ package stroom.shapeshifter.format.json;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
-import stroom.shapeshifter.engine.format.UncheckedInput;
+import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -38,10 +38,11 @@ import java.util.Map;
 /// The Jackson factory is the one thing shared, and it is immutable: what a reading is in the
 /// middle of, its parser and its place on the route, is the reading's.
 ///
-/// **Held or forward** (design 50 step 3b). A stream over memory is read where it lies, as it
-/// always was, and so is one whose text is decoded first, until 3d decodes as it reads. Any other
-/// stream is read forward by Jackson's byte parser on the stream itself, held nowhere, so a
-/// reading's memory is its record's and Jackson's buffer, whatever the stream's length.
+/// **Held or forward** (design 50 step 3b). A stream over memory whose text is UTF-8 is read where
+/// it lies, as it always was. Any other stream is read forward by Jackson's byte parser on the
+/// stream itself, held nowhere, so a reading's memory is its record's and Jackson's buffer,
+/// whatever the stream's length; text in another encoding is decoded as it is read ([TextInput],
+/// 3d), over memory too.
 final class JsonReader implements RecordReader, WholeStream.Opener {
 
     /// How deep a document may nest before it is unreadable: Jackson's own default, named here so
@@ -93,26 +94,27 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        if (stream.source() instanceof StreamSource.Memory || stream.encoding().decodesToUtf8()) {
-            return WholeStream.openText(stream, this);
+        if (stream.source() instanceof StreamSource.Memory && !stream.encoding().decodesToUtf8()) {
+            return WholeStream.open(stream, this);
         }
         // Opened now, so that the source is this reading's from the start, and a stream read past
         // its start is refused as one held whole is; a source that fails to read is the input's
-        // failure, which Jackson must not take for the content's (design 50 §14, 1a)
-        final UncheckedInput input;
+        // failure, which Jackson must not take for the content's (design 50 §14, 1a). Text in
+        // another encoding is decoded as it is read (3d), over memory too.
+        final TextInput input;
         try {
-            input = UncheckedInput.open(stream);
+            input = TextInput.open(stream);
         } catch (final IllegalStateException e) {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), input),
-                input::shortfall, route, groups, image, limit);
+                input::problemAt, route, groups, image, limit);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), data, from,
-                to - from), () -> null, route, groups, image, limit);
+                to - from), at -> null, route, groups, image, limit);
     }
 
     // Jackson's factory, its limits these

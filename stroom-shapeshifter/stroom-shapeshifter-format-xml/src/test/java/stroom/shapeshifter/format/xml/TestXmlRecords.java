@@ -19,6 +19,7 @@ package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -488,6 +489,88 @@ class TestXmlRecords {
     }
 
     @Test
+    void textInAnotherEncodingIsDecodedAsItIsReadOverMemoryAndForward() {
+        // Its records and images are those of its text as UTF-8, counted in what was decoded,
+        // whether the stream is held or read forward a byte at a time
+        final String xml = "<r><e a=\"café\">naïve</e><e>1</e></r>";
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of("@a", "#text"), true);
+        final List<Object> utf8 = compared(readStream(reader, forward(bytes(xml)), 3));
+
+        for (final Encoding encoding : List.of(Encoding.WINDOWS_1252, Encoding.UTF_16LE, Encoding.UTF_16BE)) {
+            final byte[] data = xml.getBytes(encoding.charset());
+            final List<Read> memory = readStream(reader, TypedValue.Stream.of(data, 0, data.length).in(encoding), 3);
+            final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                    new Trickle(new ByteArrayInputStream(data)))).in(encoding), 3);
+
+            assertThat(compared(memory)).as("%s over memory", encoding).isEqualTo(utf8);
+            assertThat(compared(forward)).as("%s forward", encoding).isEqualTo(utf8);
+        }
+    }
+
+    @Test
+    void bytesThatAreNotTextInTheEncodingAreUnreadableAfterTheRecordsBeforeThem() {
+        // 0x81 is no character in windows-1252: between records, and within one
+        final String notText = "the content is not windows-1252 text: Input length = 1";
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of(), true);
+
+        final List<Read> between = readStream(reader, windows1252("<r><e>1</e>", "<e>2</e></r>"), 1);
+        final List<Read> within = readStream(reader, windows1252("<r><e>1</e><e>2", "</e></r>"), 1);
+
+        assertThat(between).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, notText));
+        assertThat(within).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, notText));
+    }
+
+    @Test
+    void aFaultBeforeBytesThatAreNotTextIsWoodstoxsOwnAndOneTheyCutShortIsTheirs() {
+        // Woodstox reads ahead past the end tag it cannot match to the bytes that are not text: the
+        // end tag is still what cannot be read; an entity their end cut short is theirs
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of(), true);
+
+        final List<Read> before = readStream(reader, windows1252("<r><e>1</e><e>2</x><e>3</e></r>", ""), 1);
+        final List<Read> cut = readStream(reader, windows1252("<r><e>1</e><e>&am", ""), 1);
+
+        assertThat(before).extracting(Read::answer).containsExactly(Records.RECORD, Records.UNREADABLE);
+        assertThat(before.get(1).problem()).startsWith("the XML cannot be read at byte ").contains("x");
+        assertThat(cut).extracting(Read::answer, Read::problem).containsExactly(tuple(Records.RECORD, null),
+                tuple(Records.UNREADABLE, "the content is not windows-1252 text: Input length = 1"));
+    }
+
+    @Test
+    void aFaultInMarkupWoodstoxHasNotReadToTheEndOfIsItsOwn() {
+        // A start tag with an attribute that has no value, slid across where Woodstox's first
+        // buffer of characters ends, some 110 of them, and bytes that are not text after it: the markup is open
+        // where the characters handed over end, but they have not ended, so the fault is not
+        // what their end cut short
+        final XmlReader reader = new XmlReader(Route.parse("e[*]"), List.of(), true);
+        for (int padding = 90; padding < 120; padding++) {
+            final List<Read> reads = readStream(reader, windows1252("<r><p>" + "x".repeat(padding)
+                                                                    + "</p><e a=\"1\" b c=\"2\"/></r>", ""), 1);
+
+            assertThat(reads).as("padding %d", padding).extracting(Read::answer)
+                    .containsExactly(Records.UNREADABLE);
+            assertThat(reads.getFirst().problem()).as("padding %d", padding)
+                    .startsWith("the XML cannot be read at byte ");
+        }
+    }
+
+    @Test
+    void textInAnotherEncodingLongerThanAStreamWasHeldWholeIsRead() {
+        // Three hundred MiB passed over, more than the 256 MiB text in another encoding was held to
+        // whole before it was decoded as it was read,
+        // and the record after them read: windows-1252's ASCII is ASCII's bytes
+        final long padding = 300L << 20;
+        final List<Read> reads = readStream(new XmlReader(Route.parse("e"), List.of(), false),
+                TypedValue.Stream.over(StreamSource.forward(new Padded(bytes("<r><pad>"), padding,
+                        bytes("</pad><e>1</e></r>")))).in(Encoding.WINDOWS_1252), 1);
+
+        final long at = bytes("<r><pad>").length + padding + bytes("</pad>").length;
+        assertThat(reads).extracting(Read::answer, Read::start)
+                .containsExactly(tuple(Records.RECORD, at));
+    }
+
+    @Test
     void aStreamReadPastItsStartIsUnreadable() throws IOException {
         final StreamSource source = StreamSource.forward(new ByteArrayInputStream(bytes("xx<r>1</r>")));
         try (InputStream ahead = source.open(0)) {
@@ -634,6 +717,21 @@ class TestXmlRecords {
             }
         }
         return reads;
+    }
+
+    // What readings say, their groups by value
+    private static List<Object> compared(final List<Read> reads) {
+        return reads.stream().<Object>map(Read::compared).toList();
+    }
+
+    // A stream of windows-1252 text with a byte between two parts that is no character in it
+    private static TypedValue.Stream windows1252(final String before, final String after) {
+        final byte[] head = before.getBytes(Encoding.WINDOWS_1252.charset());
+        final byte[] tail = after.getBytes(Encoding.WINDOWS_1252.charset());
+        final byte[] data = Arrays.copyOf(head, head.length + 1 + tail.length);
+        data[head.length] = (byte) 0x81;
+        System.arraycopy(tail, 0, data, head.length + 1, tail.length);
+        return TypedValue.Stream.of(data, 0, data.length).in(Encoding.WINDOWS_1252);
     }
 
     private static TypedValue.Stream forward(final byte[] data) {

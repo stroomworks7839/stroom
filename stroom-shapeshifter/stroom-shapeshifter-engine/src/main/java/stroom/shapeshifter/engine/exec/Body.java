@@ -1398,7 +1398,7 @@ final class Body {
             && stream.source() instanceof final StreamSource.Memory memory && stream.length() != StreamSource.UNKNOWN) {
             // A stream over bytes held is read where they lie, so that a record's image is a slice of
             // them, and placed in the input where they are a stream root's (design 50 §15); unless
-            // they are text a format decodes first, whose records lie in what it decoded
+            // they are text a format decodes as it reads, whose records lie in what it decoded
             final int from = memory.from() + (int) stream.start();
             final boolean asStored = !stream.encoding().decodesToUtf8();
             try (Records read = records.reader().open(stream)) {
