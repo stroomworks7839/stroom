@@ -717,6 +717,32 @@ step from here. JSON's offsets are Jackson's `long` throughout, with no `int` be
 level, so 3b has no cast to find; and a record whose offset is below 0, a reader's fault, is placed
 in no array.
 
+**Built, 3b (2026-12-05).** JSON reads a stream that is not over memory forward: Jackson's byte
+parser on the stream itself, held nowhere, every place a byte from the stream's start as over an
+array. A stream over memory is read where it lies, as before, and one in an encoding decoded first
+is held and decoded until 3d. Jackson calls a failure of its source its own, and calls a prefix it
+cannot decode one too, so the stream it is handed throws unchecked (`UncheckedInput`, the engine's,
+for XML's 3c too): a source that fails passes through the reading as the input's failure (1a),
+and the prefix stays an unreadable record. A stream read past its start is unreadable, as a stream
+held whole is. Every case of `TestJsonRecords` is now read twice, in place and forward from a
+source that hands over a byte at a time, and must read the same; three GiB of a string passed over
+are read forward in half a second, the record after them placed past 3 GiB.
+
+A review found four more things, fixed with it. A stream that knows its length and whose source
+ends short of it, refused when held whole, ended quietly read forward: `UncheckedInput` counts what
+it hands over, and the reading is unreadable where the stream ended, with the held reading's
+words, whether the cut falls between records or in one. Jackson's limits on a string, a name and a
+number were lifted because the held input bounded them; read forward nothing did, so they are
+`WholeStream.LIMIT`, 256 MiB, and a record's compact form is bounded by it too, a record past
+either unreadable rather than the heap gone. A string passed over is not held and not bounded,
+which the 3 GiB test reads under the real limit. The source is opened as the reading is, not at its
+first record, so a stream read past its start is refused there, as `WholeStream` refuses it, and
+nothing else Jackson throws is taken for it. Opening it then does not keep another reader of the
+same source from superseding this one while it reads: that is 3e's to rule out, by handing a
+forward input only to a root that reads it once (Q-S1). Nothing in a run
+reaches the forward reading yet: the root still holds its input until 3e, so the heap the reading
+needs is shown by 3g's memory test, not by a test in a JVM whose heap is the build's.
+
 **Ruled 2026-12-05, each as proposed:**
 
 | # | Question | Ruling |

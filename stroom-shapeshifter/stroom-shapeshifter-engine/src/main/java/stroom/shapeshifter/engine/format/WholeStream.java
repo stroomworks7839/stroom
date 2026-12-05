@@ -26,8 +26,9 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
-/// A stream's bytes held whole, for a reader that reads them so (design 50 P1): JSON and XML until
-/// they read as they go, in phase 3. A stream over memory is held already, and is handed on as the
+/// A stream's bytes held whole, for a reader that reads them so (design 50 P1): XML until it reads
+/// as it goes (phase 3, step 3c), and JSON over memory or in an encoding decoded first (3d); JSON
+/// reads any other stream forward (3b). A stream over memory is held already, and is handed on as the
 /// region of the array it is over, never copied, so a reader that reads whole pays nothing for
 /// being opened on a stream. Any other stream is read, up to [#LIMIT]. Opened as text, a stream
 /// whose bytes are text in an encoding other than UTF-8 is decoded to UTF-8 first, which JSON's and

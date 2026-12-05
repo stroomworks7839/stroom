@@ -19,9 +19,12 @@ package stroom.shapeshifter.format.json;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.UncheckedInput;
 import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.StreamReadConstraints;
 import tools.jackson.core.json.JsonFactory;
 
@@ -34,6 +37,11 @@ import java.util.Map;
 ///
 /// The Jackson factory is the one thing shared, and it is immutable: what a reading is in the
 /// middle of, its parser and its place on the route, is the reading's.
+///
+/// **Held or forward** (design 50 step 3b). A stream over memory is read where it lies, as it
+/// always was, and so is one whose text is decoded first, until 3d decodes as it reads. Any other
+/// stream is read forward by Jackson's byte parser on the stream itself, held nowhere, so a
+/// reading's memory is its record's and Jackson's buffer, whatever the stream's length.
 final class JsonReader implements RecordReader, WholeStream.Opener {
 
     /// How deep a document may nest before it is unreadable: Jackson's own default, named here so
@@ -41,20 +49,16 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     /// recurses, can never go deeper than this.
     static final int MAX_DEPTH = 500;
 
-    // Jackson's other limits, on a number's length, a name's and a string's, are lifted: the
-    // input bounds them already (Run.STREAM_ROOT_LIMIT at the root, the content handed on
-    // elsewhere), and past one Jackson refuses the document, where P4 reads a number no long
-    // holds as its text. Lifting them opens no slow path: a big integer is kept as its text and
-    // never made a BigInteger, and a long decimal is read by the JDK's linear parser.
-    private static final JsonFactory FACTORY = JsonFactory.builder()
-            .streamReadConstraints(StreamReadConstraints.builder()
-                    .maxNestingDepth(MAX_DEPTH)
-                    .maxNumberLength(Integer.MAX_VALUE)
-                    .maxNameLength(Integer.MAX_VALUE)
-                    .maxStringLength(Integer.MAX_VALUE)
-                    .build())
-            .build();
+    // Jackson's other limits, on a number's length, a name's and a string's, are raised to
+    // WholeStream.LIMIT, the most a held input ever was: past Jackson's defaults P4 reads a number
+    // no long holds as its text, and past the limit a value is unreadable, where a stream read
+    // forward would otherwise have it take the heap. A string passed over is not held, and is not
+    // bounded. Raising them opens no slow path: a big integer is kept as its text and never made a
+    // BigInteger, and a long decimal is read by the JDK's linear parser.
+    private static final JsonFactory FACTORY = factory(WholeStream.LIMIT);
 
+    private final JsonFactory factory;
+    private final int limit;
     private final Route.Step[] route;
     private final Map<String, Integer> groups;
     private final boolean image;
@@ -65,6 +69,20 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     /// @param fields the fields the template reads, in group order from 1
     /// @param image  whether the template reads group 0, so that each record's compact form is made
     JsonReader(final Route route, final List<String> fields, final boolean image) {
+        this(route, fields, image, WholeStream.LIMIT);
+    }
+
+    /// A reader for one template, its values and images bounded by a limit of the caller's, so that
+    /// a test can pass one less than the heap.
+    ///
+    /// @param route  where the records are within each top-level value
+    /// @param fields the fields the template reads, in group order from 1
+    /// @param image  whether the template reads group 0, so that each record's compact form is made
+    /// @param limit  the most a value's text and a record's image may be, past which the record is
+    ///               unreadable
+    JsonReader(final Route route, final List<String> fields, final boolean image, final int limit) {
+        this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
+        this.limit = limit;
         this.route = route.steps().toArray(new Route.Step[0]);
         this.groups = new HashMap<>();
         for (int i = 0; i < fields.size(); i++) {
@@ -75,11 +93,37 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        return WholeStream.openText(stream, this);
+        if (stream.source() instanceof StreamSource.Memory || stream.encoding().decodesToUtf8()) {
+            return WholeStream.openText(stream, this);
+        }
+        // Opened now, so that the source is this reading's from the start, and a stream read past
+        // its start is refused as one held whole is; a source that fails to read is the input's
+        // failure, which Jackson must not take for the content's (design 50 §14, 1a)
+        final UncheckedInput input;
+        try {
+            input = UncheckedInput.open(stream);
+        } catch (final IllegalStateException e) {
+            return Records.unreadable("the content cannot be read: " + e.getMessage());
+        }
+        return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), input),
+                input::shortfall, route, groups, image, limit);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
-        return new JsonRecords(FACTORY, data, from, to, route, groups, image);
+        return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), data, from,
+                to - from), () -> null, route, groups, image, limit);
+    }
+
+    // Jackson's factory, its limits these
+    private static JsonFactory factory(final int limit) {
+        return JsonFactory.builder()
+                .streamReadConstraints(StreamReadConstraints.builder()
+                        .maxNestingDepth(MAX_DEPTH)
+                        .maxNumberLength(limit)
+                        .maxNameLength(limit)
+                        .maxStringLength(limit)
+                        .build())
+                .build();
     }
 }

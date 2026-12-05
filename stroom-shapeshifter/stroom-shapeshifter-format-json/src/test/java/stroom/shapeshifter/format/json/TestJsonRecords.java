@@ -18,18 +18,26 @@ package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// The JSON reader against the [Records] contract, case by case (design 42 §9b step 1c).
+/// The JSON reader against the [Records] contract, case by case (design 42 §9b step 1c). Each case
+/// is read twice, in place and forward from a stream that hands over a byte at a time (design 50
+/// step 3b), and the two readings must be the same.
 class TestJsonRecords {
 
     @Test
@@ -345,6 +353,114 @@ class TestJsonRecords {
         first.close();
     }
 
+    @Test
+    void aStreamReadForwardIsReadAsItIsHeld() {
+        final byte[] data = bytes("{\"a\": 1} {\"a\": \"é\"} {\"a\": x}");
+        final JsonReader reader = reader(Route.ROOT, List.of("a"), true);
+
+        final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                new Trickle(new ByteArrayInputStream(data)))), 2);
+
+        assertThat(forward).extracting(Read::answer, Read::start, Read::end)
+                .containsExactly(tuple(Records.RECORD, 0L, 8L), tuple(Records.RECORD, 9L, 20L),
+                        tuple(Records.UNREADABLE, 27L, 27L));
+        assertThat(forward.get(1).groups()).containsExactly(TypedValue.utf8(bytes("{\"a\":\"é\"}")),
+                TypedValue.utf8(bytes("é")));
+    }
+
+    @Test
+    void aSourceThatFailsToReadIsTheInputsFailureNotAnUnreadableRecord() {
+        // The source fails after the first record: Jackson would call it its own I/O failure and
+        // the level skip it as content; it is the input's, and passes through the reading.
+        final InputStream failing = new Trickle(new ByteArrayInputStream(bytes("{\"a\": 1} {\"a\": 2}")), 9);
+        final TypedValue[] groups = new TypedValue[2];
+        try (Records records = reader(Route.ROOT, List.of("a"), false)
+                .open(TypedValue.Stream.over(StreamSource.forward(failing)))) {
+
+            assertThat(records.next(groups)).isEqualTo(Records.RECORD);
+            assertThatThrownBy(() -> records.next(groups))
+                    .isInstanceOf(UncheckedIOException.class)
+                    .hasMessageContaining("the source failed");
+        }
+    }
+
+    @Test
+    void aStreamWhoseSourceEndsShortOfItsLengthIsUnreadableAtItsEnd() {
+        // Forty bytes are known, and the source holds fewer: read whole, the stream is refused;
+        // read forward, its records are read, and then it is unreadable where it ended, as a cut
+        // in a value is.
+        final String cut = "the content cannot be read: The stream's source ended %d bytes into it, short of its 40";
+        final List<Read> between = readStream(reader(Route.ROOT, List.of("a"), false),
+                TypedValue.Stream.over(StreamSource.forward(new ByteArrayInputStream(bytes("{\"a\": 1} {\"a\":2}"))))
+                        .slice(0, 40), 2);
+        final List<Read> within = readStream(reader(Route.ROOT, List.of("a"), false),
+                TypedValue.Stream.over(StreamSource.forward(new ByteArrayInputStream(bytes("{\"a\": 1} {\"a\": "))))
+                        .slice(0, 40), 2);
+
+        assertThat(between).extracting(Read::answer, Read::start, Read::problem)
+                .containsExactly(tuple(Records.RECORD, 0L, null), tuple(Records.RECORD, 9L, null),
+                        tuple(Records.UNREADABLE, 16L, cut.formatted(16)));
+        assertThat(within).extracting(Read::answer, Read::problem)
+                .containsExactly(tuple(Records.RECORD, null), tuple(Records.UNREADABLE, cut.formatted(15)));
+    }
+
+    @Test
+    void aValueLongerThanTheLimitIsUnreadableAndOnePassedOverIsNot() {
+        final String longer = "x".repeat(65);
+        final JsonReader reader = new JsonReader(Route.ROOT, List.of("a"), false, 64);
+
+        final List<Read> read = readBoth(reader, "{\"a\": \"" + longer + "\"} {\"a\": 2}", 2);
+        final List<Read> passed = readBoth(reader, "{\"pad\": \"" + longer + "\", \"a\": 1}", 2);
+
+        assertThat(read).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(read.getFirst().problem()).contains("String value length").contains("64");
+        assertThat(passed).extracting(read1 -> read1.groups()[1]).containsExactly(integer(1));
+    }
+
+    @Test
+    void aRecordWhoseImageIsLongerThanTheLimitIsUnreadable() {
+        final JsonReader reader = new JsonReader(Route.ROOT, List.of("a"), true, 64);
+        final String many = "1, ".repeat(30) + "1";
+
+        final List<Read> reads = readBoth(reader, "{\"a\": [" + many + "]} {\"a\": 2}", 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(reads.getFirst().problem())
+                .contains("the record's compact form is more than 64 bytes, the most a record's image holds");
+    }
+
+    @Test
+    void aStreamReadPastItsStartIsUnreadableAndThenTheEnd() throws IOException {
+        final StreamSource source = StreamSource.forward(new ByteArrayInputStream(bytes("xx{\"a\": 1}")));
+        try (InputStream ahead = source.open(0)) {
+            ahead.readNBytes(3);
+        }
+
+        final List<Read> reads = readStream(reader(Route.ROOT, List.of("a"), false),
+                TypedValue.Stream.over(source).slice(2, StreamSource.UNKNOWN), 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(reads.getFirst().problem()).startsWith("the content cannot be read: ");
+    }
+
+    @Test
+    void aRecordPastTwoGibibytesIsPlacedThere() {
+        // Three GiB of a string passed over and a record after it, read forward and never held:
+        // the record is placed past where an int could count (design 50 step 3a).
+        final long padding = 3L << 30;
+        final byte[] head = bytes("{\"pad\": \"");
+        final byte[] tail = bytes("\", \"r\": {\"a\": 1}}");
+        final InputStream input = new Padded(head, padding, tail);
+
+        final List<Read> reads = readStream(reader(Route.parse("r"), List.of("a"), false),
+                TypedValue.Stream.over(StreamSource.forward(input)), 2);
+
+        final long at = head.length + padding + bytes("\", \"r\": ").length;
+        assertThat(reads).extracting(Read::answer, Read::start, Read::end)
+                .containsExactly(tuple(Records.RECORD, at, at + bytes("{\"a\": 1}").length));
+        assertThat(reads.getFirst().groups()[1]).isEqualTo(integer(1));
+    }
+
     private static List<String> names(final String json, final String route) {
         return readAll(json, route.isEmpty() ? Route.ROOT : Route.parse(route), List.of("name"), false).stream()
                 .map(read -> read.groups()[1].asString())
@@ -355,8 +471,33 @@ class TestJsonRecords {
                                       final Route route,
                                       final List<String> fields,
                                       final boolean image) {
+        return readBoth(reader(route, fields, image), json, fields.size() + 1);
+    }
+
+    // Read in place and forward, a byte at a time, which must read the same: the reading in place
+    private static List<Read> readBoth(final JsonReader reader, final String json, final int groupCount) {
         final byte[] data = bytes(json);
-        return readAll(reader(route, fields, image), data, 0, data.length, fields.size() + 1);
+        final List<Read> held = readAll(reader, data, 0, data.length, groupCount);
+        final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                new Trickle(new ByteArrayInputStream(data)))), groupCount);
+        assertThat(forward).as("read forward, a byte at a time").usingRecursiveFieldByFieldElementComparator()
+                .isEqualTo(held);
+        return held;
+    }
+
+    private static List<Read> readStream(final JsonReader reader,
+                                         final TypedValue.Stream stream,
+                                         final int groupCount) {
+        final List<Read> reads = new ArrayList<>();
+        final TypedValue[] groups = new TypedValue[groupCount];
+        try (Records records = reader.open(stream)) {
+            int answer;
+            while ((answer = records.next(groups)) != Records.END) {
+                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
+                        records.problem()));
+            }
+        }
+        return reads;
     }
 
     private static List<Read> readAll(final JsonReader reader,
@@ -395,5 +536,91 @@ class TestJsonRecords {
     /// One answer of [Records#next], and what came with it.
     private record Read(int answer, TypedValue[] groups, long start, long end, String problem) {
 
+    }
+
+    /// A stream that hands over a byte at a time, as a slow source may, and fails once it has
+    /// handed over a given count, as a source may too.
+    private static final class Trickle extends InputStream {
+
+        private final InputStream source;
+        private final long failAt;
+        private long handed;
+
+        Trickle(final InputStream source) {
+            this(source, Long.MAX_VALUE);
+        }
+
+        Trickle(final InputStream source, final long failAt) {
+            this.source = source;
+            this.failAt = failAt;
+        }
+
+        @Override
+        public int read() throws IOException {
+            if (handed == failAt) {
+                throw new IOException("the source failed");
+            }
+            final int b = source.read();
+            if (b >= 0) {
+                handed++;
+            }
+            return b;
+        }
+
+        @Override
+        public int read(final byte[] buffer, final int offset, final int length) throws IOException {
+            if (length == 0) {
+                return 0;
+            }
+            final int b = read();
+            if (b < 0) {
+                return -1;
+            }
+            buffer[offset] = (byte) b;
+            return 1;
+        }
+    }
+
+    /// A head, a run of `x` and a tail, made as it is read and never held.
+    private static final class Padded extends InputStream {
+
+        private final byte[] head;
+        private final long padding;
+        private final byte[] tail;
+        private long at;
+
+        Padded(final byte[] head, final long padding, final byte[] tail) {
+            this.head = head;
+            this.padding = padding;
+            this.tail = tail;
+        }
+
+        @Override
+        public int read() {
+            final byte[] one = new byte[1];
+            return read(one, 0, 1) < 0 ? -1 : one[0] & 0xFF;
+        }
+
+        @Override
+        public int read(final byte[] buffer, final int offset, final int length) {
+            final long total = head.length + padding + tail.length;
+            if (at >= total) {
+                return -1;
+            }
+            final int n;
+            if (at < head.length) {
+                n = (int) Math.min(length, head.length - at);
+                System.arraycopy(head, (int) at, buffer, offset, n);
+            } else if (at < head.length + padding) {
+                n = (int) Math.min(length, head.length + padding - at);
+                Arrays.fill(buffer, offset, offset + n, (byte) 'x');
+            } else {
+                final int from = (int) (at - head.length - padding);
+                n = Math.min(length, tail.length - from);
+                System.arraycopy(tail, from, buffer, offset, n);
+            }
+            at += n;
+            return n;
+        }
     }
 }

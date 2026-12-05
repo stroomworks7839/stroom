@@ -18,22 +18,26 @@ package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonGenerator;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
-import tools.jackson.core.ObjectReadContext;
 import tools.jackson.core.ObjectWriteContext;
 import tools.jackson.core.TokenStreamLocation;
 import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.core.json.JsonFactory;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /// One region read as JSON (design 42 §9b step 1c, rulings P2–P4): each top-level value in turn,
@@ -75,13 +79,12 @@ final class JsonRecords implements Records {
     private static final Pattern START_MARKER = Pattern.compile(" \\(start marker at \\[Source: [^\\]]*\\]\\)");
 
     private final JsonFactory factory;
-    private final byte[] data;
-    private final int from;
-    private final int to;
+    private final Function<JsonFactory, JsonParser> source;
+    private final Supplier<String> shortfall;
     private final Route.Step[] route;
     private final Map<String, Integer> fields;
     private final boolean image;
-    private final ByteArrayOutputStream compact;
+    private final Image compact;
 
     /// Made at the first [#next], where what Jackson throws making it is an answer, not a throw.
     private JsonParser parser;
@@ -97,30 +100,35 @@ final class JsonRecords implements Records {
     private long end = NOWHERE;
     private String problem;
 
-    /// A reading of a region.
+    /// A reading of a region, held or read forward: the parser is made from what is read, and
+    /// every place it gives is a byte from the region's start, whichever it is.
     ///
-    /// @param factory what makes the parser
-    /// @param data    the bytes
-    /// @param from    where the region starts
-    /// @param to      where it ends, exclusive
-    /// @param route   the steps from each top-level value to its records
-    /// @param fields  the group of each field the template reads, by name
-    /// @param image   whether each record's compact form is made, as group 0
+    /// @param factory   what makes the parser and the image's writer
+    /// @param source    what makes the parser on the region, given the factory: over an array's
+    ///                  bytes, or a stream's read in order (design 50 step 3b), whose source failing
+    ///                  to read throws unchecked, through the parser and out of [#next], the input's
+    ///                  failure and not the content's
+    /// @param shortfall why the region cannot be read where it ended short of its length, or null
+    ///                  where it did not: asked at its end, and where Jackson cannot read it, which
+    ///                  a region cut short in a value is
+    /// @param route     the steps from each top-level value to its records
+    /// @param fields    the group of each field the template reads, by name
+    /// @param image     whether each record's compact form is made, as group 0
+    /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
-                final byte[] data,
-                final int from,
-                final int to,
+                final Function<JsonFactory, JsonParser> source,
+                final Supplier<String> shortfall,
                 final Route.Step[] route,
                 final Map<String, Integer> fields,
-                final boolean image) {
+                final boolean image,
+                final int limit) {
         this.factory = factory;
-        this.data = data;
-        this.from = from;
-        this.to = to;
+        this.source = source;
+        this.shortfall = shortfall;
         this.route = route;
         this.fields = fields;
         this.image = image;
-        this.compact = image ? new ByteArrayOutputStream() : null;
+        this.compact = image ? new Image(limit) : null;
         this.elements = new int[route.length];
     }
 
@@ -134,27 +142,30 @@ final class JsonRecords implements Records {
                 return UNREADABLE;
             }
             if (!seek()) {
-                finish();
-                return END;
+                return ended();
             }
             read(groups);
             problem = null;
             return RECORD;
         } catch (final JacksonException e) {
             unreadable(e);
+            final String cut = shortfall.get();
+            if (cut != null) {
+                problem = cut;
+            }
             return UNREADABLE;
         }
     }
 
-    // Held in the array's terms, and said from the stream's start, which is the region's
+    // Counted from the region's start, which is the stream's, as Jackson counts its bytes
     @Override
     public long start() {
-        return start == NOWHERE ? NOWHERE : start - from;
+        return start;
     }
 
     @Override
     public long end() {
-        return end == NOWHERE ? NOWHERE : end - from;
+        return end;
     }
 
     @Override
@@ -170,10 +181,10 @@ final class JsonRecords implements Records {
     // Make the parser, and refuse a region Jackson reads as other than UTF-8: its parser for those
     // counts characters, and has no byte offset to give.
     private boolean opened() {
-        parser = factory.createParser(ObjectReadContext.empty(), data, from, to - from);
+        parser = source.apply(factory);
         if (parser.currentLocation().getByteOffset() < 0) {
-            start = from;
-            end = from;
+            start = 0;
+            end = 0;
             problem = "the JSON cannot be read: its first bytes are UTF-16 or UTF-32, and JSON is read as UTF-8";
             finish();
             return false;
@@ -238,7 +249,7 @@ final class JsonRecords implements Records {
     private void read(final TypedValue[] groups) {
         Arrays.fill(groups, null);
         final JsonToken first = parser.currentToken();
-        start = from + parser.currentTokenLocation().getByteOffset();
+        start = parser.currentTokenLocation().getByteOffset();
         final JsonGenerator out = image ? imageWriter() : null;
         if (first == JsonToken.START_OBJECT && !fields.isEmpty()) {
             if (out != null) {
@@ -406,10 +417,10 @@ final class JsonRecords implements Records {
     // and past a scalar's text, which for a string Jackson has read once it is asked for.
     private long end(final JsonToken first) {
         return switch (first) {
-            case START_OBJECT, START_ARRAY -> from + parser.currentTokenLocation().getByteOffset() + 1;
+            case START_OBJECT, START_ARRAY -> parser.currentTokenLocation().getByteOffset() + 1;
             case VALUE_STRING -> {
                 parser.getString();
-                yield from + parser.currentLocation().getByteOffset();
+                yield parser.currentLocation().getByteOffset();
             }
             case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT -> start + parser.getString().length();
             case VALUE_TRUE -> start + "true".length();
@@ -422,10 +433,10 @@ final class JsonRecords implements Records {
         final TokenStreamLocation at = e.getLocation();
         final String why = START_MARKER.matcher(e.getOriginalMessage()).replaceAll("");
         if (at == null || at.getByteOffset() < 0) {
-            start = from + (parser == null ? 0 : Math.max(0, parser.currentLocation().getByteOffset()));
+            start = parser == null ? 0 : Math.max(0, parser.currentLocation().getByteOffset());
             problem = "the JSON cannot be read: " + why;
         } else {
-            start = from + at.getByteOffset();
+            start = at.getByteOffset();
             // Jackson's column counts bytes in a UTF-8 document, so it is called a byte here, and
             // from 0 as the content's byte is, where Jackson counts it from 1.
             problem = "the JSON cannot be read at byte " + at.getByteOffset() + " of its content (line "
@@ -435,10 +446,66 @@ final class JsonRecords implements Records {
         finish();
     }
 
+    // The region's end: the end of the records, or unreadable once where its source ended short of
+    // the length it knows, as a region held whole is, and then the end
+    private int ended() {
+        final String cut = shortfall.get();
+        if (cut == null) {
+            finish();
+            return END;
+        }
+        start = Math.max(0, parser.currentLocation().getByteOffset());
+        end = start;
+        problem = cut;
+        finish();
+        return UNREADABLE;
+    }
+
     private void finish() {
         done = true;
         if (parser != null) {
             parser.close();
+        }
+    }
+
+    /// A record's image as it is written, refused past a limit, [WholeStream#LIMIT] but in tests: a
+    /// record read forward is bounded by nothing else, and one past it is unreadable, where it would
+    /// otherwise take the heap. The refusal is an I/O failure of the writer, which Jackson makes its
+    /// own exception.
+    private static final class Image extends OutputStream {
+
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final int limit;
+
+        Image(final int limit) {
+            this.limit = limit;
+        }
+
+        @Override
+        public void write(final int b) throws IOException {
+            room(1);
+            bytes.write(b);
+        }
+
+        @Override
+        public void write(final byte[] buffer, final int offset, final int length) throws IOException {
+            room(length);
+            bytes.write(buffer, offset, length);
+        }
+
+        byte[] toByteArray() {
+            return bytes.toByteArray();
+        }
+
+        void reset() {
+            bytes.reset();
+        }
+
+        private void room(final int length) throws IOException {
+            if (length > limit - bytes.size()) {
+                throw new IOException("the record's compact form is more than " + limit
+                                      + " bytes, the most a record's image holds");
+            }
         }
     }
 }
