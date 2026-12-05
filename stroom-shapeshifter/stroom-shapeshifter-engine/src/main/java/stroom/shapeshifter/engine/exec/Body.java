@@ -309,8 +309,6 @@ final class Body {
         switch (op) {
             case final CompiledOp.ApplyRecords value ->
                 applyRecords(value.apply(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
-            case final CompiledOp.ApplyNative value ->
-                applyNative(value.apply(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
             case final CompiledOp.Switch value -> {
                 final String selected = textOf(value.select(), match, matchCount);
                 final CompiledOp[] taken = value.cases().get(selected);
@@ -1434,51 +1432,7 @@ final class Body {
         }
     }
 
-    /// Hand bytes to a mode a format's reader reads (design 42 §3), each template's reader opened
-    /// on them as the root's are on the input: [#apply] for a level of readers. A collection has
-    /// no bytes to open, and says so.
-    private void applyNative(final CompiledOp.Apply op,
-                             final MatchResult match,
-                             final int matchCount,
-                             final TypedValue parentContent,
-                             final Output out,
-                             final long parentBase,
-                             final boolean inheritedIgnoreErrors,
-                             final int depth) {
-        final ApplyDirective directive = op.directive();
-        if (depth >= directive.maxDepth()) {
-            tooDeep(op, match, matchCount, parentContent, inheritedIgnoreErrors, true);
-            return;
-        }
-        final TypedValue selected = handed(op, match, matchCount, parentContent);
-        final boolean gated = inheritedIgnoreErrors || directive.ignoreErrors();
-        if (selected instanceof final TypedValue.Collection collection) {
-            // A collection has no bytes, empty or not: said as a record a reader cannot read is,
-            // an error under the gate and the end of the run without it.
-            final String said = modeName(directive.mode()) + " reads a format, and was handed a "
-                                + collection.kind() + ", which has no bytes to read";
-            messages.add(new Message(gated ? Severity.ERROR : Severity.FATAL, said));
-            if (!gated) {
-                throw new AbortRun();
-            }
-            return;
-        }
-        if (selected == null || selected.isEmpty()) {
-            return;
-        }
-        if (selected instanceof final TypedValue.Stream stream) {
-            throw readerHandedA(directive, stream);
-        }
-        final TypedValue.Bytes content = selected instanceof final TypedValue.Bytes bytes
-                ? bytes
-                : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
-        final long childBase = op.locatable() ? childBase(op, match, content, parentBase) : Instrument.UNLOCATABLE;
-        final int from = content.readOffset();
-        level.records(op.candidates(), content.readArray(), from, from + content.readLength(), out, childBase,
-                gated, depth + 1, encoding);
-    }
-
-    /// What an apply into records or a format is handed. The whole parent content is the frame's,
+    /// What an apply into records is handed. The whole parent content is the frame's,
     /// as for [#apply], except where the frame has none: a record's, whose group 0 is a map, or a
     /// reader's whose image is a value. There group 0 is read itself.
     private TypedValue handed(final CompiledOp.Apply op,
@@ -1490,11 +1444,11 @@ final class Body {
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
     }
 
-    /// A stream that reached a mode of records or a format's arm at run time with no read on the
-    /// dispatch, as a function's value bound to a scalar can, where the compile refuses a declared
-    /// one: nothing there reads a stream.
+    /// A stream that reached a mode of records at run time with no read on the dispatch, as a
+    /// function's value bound to a scalar can, where the compile refuses a declared one: nothing
+    /// there reads a stream.
     private static StreamRefused readerHandedA(final ApplyDirective directive, final TypedValue.Stream stream) {
-        return new StreamRefused(modeName(directive.mode()) + " reads records or a format, and was handed "
+        return new StreamRefused(modeName(directive.mode()) + " reads records, and was handed "
                                  + stream + ", with no read on the dispatch to read it");
     }
 

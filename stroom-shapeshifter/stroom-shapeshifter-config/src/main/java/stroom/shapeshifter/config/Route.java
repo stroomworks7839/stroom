@@ -19,7 +19,7 @@ package stroom.shapeshifter.config;
 import java.util.ArrayList;
 import java.util.List;
 
-/// A route through a tree to the nodes a native template reads (design 42 §2a, ruling 8): a
+/// A route through a tree to the records a read on a dispatch reads (design 42 §2a, ruling 8): a
 /// position, never a query. Each step is a member by name, every element of an array, or one
 /// element by index, and that is the whole grammar, grown only by a ruling.
 ///

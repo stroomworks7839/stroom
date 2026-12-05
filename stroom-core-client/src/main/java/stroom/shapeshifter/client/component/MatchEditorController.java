@@ -45,9 +45,9 @@ import java.util.function.IntConsumer;
 
 /// The match editor (design 44 §1): the match's **kind** as one choice, and beneath it the
 /// form that kind has — regex, pattern tree, parts, delimiter — or, for source, all and named,
-/// a sentence saying what the kind means, since they have nothing to set. A json, parquet or record
-/// match (design 42 §9c, step 2f) is a kind like the others, chosen here, arriving blank and edited in the
-/// reader's form. The body always shows
+/// a sentence saying what the kind means, since they have nothing to set. A record match (design
+/// 42 §9c, step 2f) is a kind like the others, chosen here, arriving blank and edited in the record
+/// form. The body always shows
 /// the template's match as the model holds it; choosing another kind converts the match to that
 /// kind where the engine can say what it means — a regex explodes into the tree (`explode`),
 /// the tree prints back to a regex (`print`), either wraps into a one-part sequence, and
@@ -67,7 +67,7 @@ public class MatchEditorController extends Controller {
     private final PatternTreeController treeForm;
     private final PartsController partsForm;
     private final DelimiterController delimiterForm;
-    private final ReaderMatchController readerForm;
+    private final RecordMatchController recordForm;
 
     private ProjectHost host;
     /// What each kind last held for this subject (design 44 §1): the picker is a choice among
@@ -88,7 +88,7 @@ public class MatchEditorController extends Controller {
                                 final PatternTreeController treeForm,
                                 final PartsController partsForm,
                                 final DelimiterController delimiterForm,
-                                final ReaderMatchController readerForm) {
+                                final RecordMatchController recordForm) {
         super(eventBus);
         this.view = view;
         initWidget(view);
@@ -102,20 +102,13 @@ public class MatchEditorController extends Controller {
         this.treeForm = own(treeForm);
         this.partsForm = own(partsForm);
         this.delimiterForm = own(delimiterForm);
-        this.readerForm = own(readerForm);
+        this.recordForm = own(recordForm);
         regexForm.setOnExplode(() -> convert(MatchKind.TREE));
     }
 
-    /// Takes what has been typed into the regex, or a reader's route, and not committed yet.
+    /// Takes what has been typed into the regex and not committed yet.
     public void flush() {
         regexForm.flush();
-        readerForm.flush();
-    }
-
-    /// @return Whether a reader's route box holds text that is no route, which nothing has
-    ///         written: typing an undo or a redo must not take away.
-    public boolean isTyped() {
-        return readerForm.isTyped();
     }
 
     /// Told the group the regex map isolates, [RegexController#NO_GROUP] for none.
@@ -188,12 +181,11 @@ public class MatchEditorController extends Controller {
         treeForm.setHost(host);
         partsForm.setHost(host);
         delimiterForm.setHost(host);
-        readerForm.setHost(host);
+        recordForm.setHost(host);
     }
 
     /// A part of the library as the subject (design 44 §3): a tree, so the tree form and no kind to choose.
     public void setPattern(final String name) {
-        readerForm.forget();
         this.templateId = null;
         shown = null;
         kept.clear();
@@ -213,10 +205,6 @@ public class MatchEditorController extends Controller {
             return;
         }
         final MatchKind kind = MatchKind.of(template.match());
-        if (moved || form(kind) != readerForm) {
-            // A reader's form not shown for this subject holds nothing of it
-            readerForm.forget();
-        }
         // Every reading of the subject refreshes the draft of the kind it is in, so what a
         // kind holds is what it last held here, edits and all.
         kept.put(kind, template.match());
@@ -249,11 +237,8 @@ public class MatchEditorController extends Controller {
                 return partsForm;
             case DELIMITER:
                 return delimiterForm;
-            case JSON:
-            case PARQUET:
-            case XML:
             case RECORD:
-                return readerForm;
+                return recordForm;
             default:
                 return null;
         }
@@ -386,9 +371,6 @@ public class MatchEditorController extends Controller {
 
     /// The workbench closed: the drafts of the kinds not chosen go with it.
     public void forget() {
-        // A route typed and not yet read is taken first, as leaving its box would take it
-        readerForm.flush();
-        readerForm.forget();
         kept.clear();
     }
 

@@ -115,11 +115,11 @@ final class ReferenceCheck {
     /// Whether the reference being read is a stream accessor's stream, which a stream may be.
     private boolean streamOk;
 
-    /// The mode of records or a format an apply's select is handed to, where a stream may not go yet.
+    /// The mode of records an apply's select is handed to with no read, where a stream may not go.
     private String handedTo;
 
-    /// Each mode that is not bytes, with what its templates read (`BodyCompiler.modeKinds`).
-    private final Map<String, String> modeKinds;
+    /// The modes whose templates are records (`BodyCompiler.recordModes`).
+    private final Set<String> recordModes;
 
     /// The capture whose select is being read, where a stream may be what it captures.
     private String streamTarget;
@@ -137,7 +137,7 @@ final class ReferenceCheck {
 
     ReferenceCheck(final Project project, final List<Message> warnings) {
         this.project = project;
-        this.modeKinds = BodyCompiler.modeKinds(project);
+        this.recordModes = BodyCompiler.recordModes(project);
         this.warnings = warnings;
     }
 
@@ -267,10 +267,10 @@ final class ReferenceCheck {
             case OutputNode.ApplyTemplates value -> {
                 inApplySelect = true;
                 // A byte mode is handed a stream and reads it through a window (design 50 0c), and
-                // a read on the dispatch reads one (§15); a mode of records or a format's arm
-                // handed one without a read is refused it
+                // a read on the dispatch reads one (§15); a mode of records handed one without a
+                // read is refused it
                 final String mode = value.directive().mode();
-                streamOk = !modeKinds.containsKey(mode) || value.directive().read() != null;
+                streamOk = !recordModes.contains(mode) || value.directive().read() != null;
                 handedTo = streamOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
                 read(value.directive().select());
                 streamOk = false;
@@ -944,7 +944,7 @@ final class ReferenceCheck {
     /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
     /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
     /// judged once every declaration is known.
-    /// A stream handed to a mode of records or a format's arm with no read on the dispatch
+    /// A stream handed to a mode of records with no read on the dispatch
     /// (`handedTo`, its name) is refused, as nothing there reads it.
     private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
                         String streamTarget, String handedTo) {

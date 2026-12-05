@@ -51,10 +51,12 @@ import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 /// The compiler of bodies: every authored instruction to its compiled form, against the compile
@@ -87,11 +89,8 @@ final class BodyCompiler {
     /// The formats a read on a dispatch may name (design 50 S7).
     private final FormatRegistry formats;
 
-    /// What each mode's templates read, where it is not bytes: [#RECORD], or a format's name.
-    private final Map<String, String> modeKinds;
-
-    /// [#modeKinds]' word for a mode of records.
-    static final String RECORD = "record";
+    /// The modes whose templates are records, which an apply into enters by a level of records.
+    private final Set<String> recordModes;
 
     /// @param patterns the project's interned patterns, already collected — a regex replace
     ///                 resolves its [BytePattern] here, once
@@ -106,7 +105,7 @@ final class BodyCompiler {
         this.functions = functions;
         this.names = names;
         this.formats = formats;
-        this.modeKinds = modeKinds(project);
+        this.recordModes = recordModes(project);
     }
 
     // The template whose body is compiling
@@ -206,6 +205,11 @@ final class BodyCompiler {
             keys[i + 1] = TypedValue.of(fields.get(i));
         }
         final OutputNode.ReadFormat read = apply.directive().read();
+        final String refused = format == null ? null : format.checkFields(fields);
+        if (refused != null) {
+            throw new ConfigException("Template '" + apply.template() + "' reads " + read.format()
+                                      + " on an apply-templates: " + refused);
+        }
         return new RecordLevel(keys, indexes,
                 format == null ? null : format.reader(read.route(), read.options(), fields, image),
                 readers == 1 ? reads : null);
@@ -223,22 +227,20 @@ final class BodyCompiler {
         return same ? RecordLevel.SAME : indexes;
     }
 
-    /// What each mode's templates read, from the model, so that an apply-templates is compiled to
-    /// its instruction before the templates it names have compiled: a mode of records, a format,
-    /// or, absent, bytes. Whether a mode mixes them is [TemplateUses]'s to refuse.
+    /// The modes whose templates are records, from the model, so that an apply-templates is
+    /// compiled to its instruction before the templates it names have compiled; every other mode
+    /// is bytes. Whether a mode mixes them is [TemplateUses]'s to refuse.
     ///
     /// @param project the project, its templates' matches and modes as the model holds them
-    /// @return each mode that is not bytes, with what its templates read
-    static Map<String, String> modeKinds(final Project project) {
-        final Map<String, String> kinds = new HashMap<>();
+    /// @return each mode that holds a record template
+    static Set<String> recordModes(final Project project) {
+        final Set<String> modes = new HashSet<>();
         for (final Template template : project.templates()) {
-            if (template.match() instanceof final MatchExpression.Native match) {
-                kinds.putIfAbsent(template.mode(), match.format());
-            } else if (template.match() instanceof MatchExpression.Record) {
-                kinds.putIfAbsent(template.mode(), RECORD);
+            if (template.match() instanceof MatchExpression.Record) {
+                modes.add(template.mode());
             }
         }
-        return kinds;
+        return modes;
     }
 
     /// How an arithmetic instruction's select count is checked.
@@ -287,19 +289,15 @@ final class BodyCompiler {
                             Dispatch.effective(apply.directive().dispatch(), project),
                             template);
                     applies.add(applyOp);
-                    // The mode's kind chooses the instruction, once, here: a level of readers or
-                    // of records is entered by an instruction of its own, so the byte apply
-                    // gains no test (design 42 §3). A read hands records whatever the mode holds;
-                    // a mode it reaches that holds anything else is refused once every template
-                    // is known (TemplateUses.refuseReads).
-                    final String kind = modeKinds.get(apply.directive().mode());
-                    if (apply.directive().read() != null || RECORD.equals(kind)) {
+                    // The mode chooses the instruction, once, here: a level of records is entered
+                    // by an instruction of its own, so the byte apply gains no test (design 42 §3).
+                    // A read hands records whatever the mode holds; a mode it reaches that holds
+                    // anything else is refused once every template is known (TemplateUses.refuseReads).
+                    if (apply.directive().read() != null || recordModes.contains(apply.directive().mode())) {
                         recordApplies.put(applyOp, readFormat(apply.directive().read()));
                         yield new CompiledOp.ApplyRecords(applyOp);
                     }
-                    yield kind == null
-                            ? applyOp
-                            : new CompiledOp.ApplyNative(applyOp);
+                    yield applyOp;
                 }
                 case final OutputNode.EmitError value ->
                     new CompiledOp.EmitError(value.severity(), RefCompiler.compile(value.message(), names));

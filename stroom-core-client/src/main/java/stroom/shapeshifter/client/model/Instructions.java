@@ -30,6 +30,7 @@ import stroom.shapeshifter.config.OutputNode.ForEach;
 import stroom.shapeshifter.config.OutputNode.ForEachGroup;
 import stroom.shapeshifter.config.OutputNode.If;
 import stroom.shapeshifter.config.OutputNode.Namespace;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.Switch;
 import stroom.shapeshifter.config.OutputNode.Text;
 import stroom.shapeshifter.config.OutputNode.Transform;
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /// What a card says about its instruction: the kind, spelt as the wire format spells it; a
 /// one-line summary; and the category the add menu groups it under (design 18 §5.6: output,
@@ -174,7 +176,10 @@ public final class Instructions {
         } else if (node instanceof EmitError e) {
             return e.severity().name().toLowerCase(Locale.ROOT) + ": " + ref(e.message());
         } else if (node instanceof ApplyTemplates a) {
-            return "select " + ref(a.directive().select()) + " in mode " + Modes.label(a.directive().mode());
+            final String read = readLine(a.directive().read());
+            return "select " + ref(a.directive().select()) + (read == null
+                    ? ""
+                    : " read as " + read) + " in mode " + Modes.label(a.directive().mode());
         } else if (node instanceof CallTemplate c) {
             return c.name();
         } else if (node instanceof If i) {
@@ -1069,6 +1074,25 @@ public final class Instructions {
             }
         }
         return !text.isEmpty();
+    }
+
+    /// A read on a dispatch as an apply-templates card shows it (design 50 §15, Q-P4): its format,
+    /// its route where it has one, and its options, read-only until phase 4 gives it a form.
+    ///
+    /// @param read The read, or null for none.
+    /// @return The read in a line, or null for none.
+    public static String readLine(final ReadFormat read) {
+        if (read == null) {
+            return null;
+        }
+        final StringBuilder line = new StringBuilder(read.format());
+        if (!read.route().isRoot()) {
+            line.append(' ').append(read.route().text());
+        }
+        for (final Map.Entry<String, String> option : new TreeMap<>(read.options()).entrySet()) {
+            line.append(' ').append(option.getKey()).append('=').append(option.getValue());
+        }
+        return line.toString();
     }
 
     private static String quote(final String text) {

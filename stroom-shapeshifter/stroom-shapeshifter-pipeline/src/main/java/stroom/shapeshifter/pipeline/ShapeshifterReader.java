@@ -65,8 +65,8 @@ import java.util.Objects;
 /// and indicators point at the record that produced it.
 ///
 /// The input is streamed through the engine's window (design 23), never read whole — but for a
-/// native template at the root, which holds it whole up to `Run.NATIVE_WHOLE_LIMIT` until a
-/// native format streams (design 42 phase 5) — the feed's
+/// document that reads its input as a stream, which holds it whole up to `Run.STREAM_ROOT_LIMIT`
+/// until the input is a stream read in order (design 50 phase 3) — the feed's
 /// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
 /// `source.encoding` is real; or, when a reader element upstream has already decoded it,
 /// characters encoded to UTF-8 as they are read, which is then the only encoding the configuration
@@ -103,7 +103,7 @@ public class ShapeshifterReader extends AbstractParser {
     @Override
     public void parse(final InputSource input) throws IOException, SAXException {
         // Design 23: the input is streamed through the engine's window, never read whole bar a
-        // native root, up to its limit — a byte stream as it is, a reader encoded to UTF-8 as it
+        // stream root, up to its limit — a byte stream as it is, a reader encoded to UTF-8 as it
         // is read.
         final InputStream stream = streamOf(input);
         final Chosen chosen = choose(stream);

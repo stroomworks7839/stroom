@@ -24,7 +24,6 @@ import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
-import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
@@ -57,12 +56,12 @@ public final class Run {
     /// What a prologue or a tail works on: nothing.
     private static final TypedValue NO_CONTENT = TypedValue.utf8(new byte[0]);
 
-    /// How much input a streamed run whose root reads records may hold whole: 256 MiB (design 42
-    /// §3, ruling 5). Streaming a native format through the window is phase 5; until then its
-    /// root reads the input whole, and this bounds that, so a feed too large to hold ends the run
-    /// with a fatal error rather than taking the node's memory. A whole-buffer run's input is its
-    /// caller's already, and is not bounded.
-    public static final int NATIVE_WHOLE_LIMIT = WholeStream.LIMIT;
+    /// How much input a streamed run whose document reads its input as a stream may hold whole:
+    /// 256 MiB (design 42 ruling 5, design 50 Q-P8). Until the input is a stream read in order
+    /// (design 50 phase 3), a stream root holds it whole, and this bounds that, so a feed too large
+    /// to hold ends the run with a fatal error rather than taking the node's memory. A whole-buffer
+    /// run's input is its caller's already, and is not bounded.
+    public static final int STREAM_ROOT_LIMIT = WholeStream.LIMIT;
 
     private final MessageLog messages;
     /// The functions bound to this run, and what they may reach (design 26).
@@ -78,7 +77,7 @@ public final class Run {
     private final Encoding encoding;
     /// Whether the run is watched: a watched root slices its groups so the trace can place captures.
     private final boolean watched;
-    /// The most a streamed run whose root reads records holds whole, [#NATIVE_WHOLE_LIMIT] but in tests.
+    /// The most a streamed stream root holds whole, [#STREAM_ROOT_LIMIT] but in tests.
     private final int wholeLimit;
 
     private Run(final CompiledProject compiled,
@@ -112,11 +111,11 @@ public final class Run {
                                        final Instrument instrument,
                                        final RunMode mode,
                                        final Services services) {
-        return stream(compiled, input, sink, instrument, mode, services, NATIVE_WHOLE_LIMIT);
+        return stream(compiled, input, sink, instrument, mode, services, STREAM_ROOT_LIMIT);
     }
 
     /// [#stream(CompiledProject, InputStream, OutputSink, Instrument, RunMode, Services)] with the
-    /// bound on what a root that reads records holds whole set, so that a test can reach it.
+    /// bound on what a stream root holds whole set, so that a test can reach it.
     ///
     /// @param compiled   the configuration
     /// @param input      the input
@@ -124,7 +123,7 @@ public final class Run {
     /// @param instrument what watches the run
     /// @param mode       normal, or a preview
     /// @param services   what the functions bound to this run may reach
-    /// @param wholeLimit the most a root that reads records holds whole, in bytes; less than
+    /// @param wholeLimit the most a stream root holds whole, in bytes; less than
     ///                   [Integer#MAX_VALUE]
     /// @return everything the engine had to say, in the order it said it
     static List<Message> stream(final CompiledProject compiled,
@@ -156,12 +155,11 @@ public final class Run {
     }
 
     /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
-    /// 19 phase 6): reported by default, replaced under `ignore_errors`. A root that reads a
-    /// binary format reads the bytes as stored, which no encoding describes, so they are never
-    /// transcoded: decoded and encoded again, a Parquet file would be other bytes. Nor is a stream
-    /// root's (design 50 Q-P9), which the compile refuses over a transcode-family source.
+    /// 19 phase 6): reported by default, replaced under `ignore_errors`. Never a stream root's
+    /// input, which stays as stored (design 50 Q-P9): one that reads a binary format reads bytes no
+    /// encoding describes, and the compile refuses any other over a transcode-family source.
     private static InputStream transcoded(final CompiledProject compiled, final InputStream input) {
-        return compiled.transcodeFrom() != null && !compiled.readsBytes() && compiled.rootPlan().stream() == null
+        return compiled.transcodeFrom() != null && compiled.rootPlan().stream() == null
                 ? Transcode.wrap(input, compiled.transcodeFrom().charset(), compiled.project().source().ignoreErrors())
                 : input;
     }
@@ -279,17 +277,6 @@ public final class Run {
         return all;
     }
 
-    /// Whether the root's templates are a format's readers: any one of them is, since a mode is
-    /// all native or none of it bar the named templates, which read nothing.
-    private static boolean readsRecords(final CompiledTemplate[] roots) {
-        for (final CompiledTemplate root : roots) {
-            if (root.match() instanceof CompiledMatch.Native) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /// Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the
     /// roots that do not slide — classify, which consumes nothing, and any, which excises from a
     /// working copy — work chunk at a time.
@@ -301,29 +288,19 @@ public final class Run {
                                final TypedValue.Stream stream,
                                final boolean wholeBuffer) {
         final InputStream input = stream.open();
-        // A level of readers reads the input whole, whatever the run asked for: streaming a
-        // native format through the window is design 42's phase 5. A mode is all native or none
-        // of it, a named template aside, which may sit in any mode and be listed first, so any
-        // native template says which.
-        final boolean records = readsRecords(roots);
-        final boolean whole = wholeBuffer || records;
-        // Held whole for its readers, not handed whole by its caller: what is held is bounded.
-        final boolean bounded = records && !wholeBuffer;
-        final int bufferSize = whole
+        final int bufferSize = wholeBuffer
                 ? Integer.MAX_VALUE
                 : Math.max(1, compiled.project().source().bufferSize());
         final boolean chunked = rootDispatch == Dispatch.CLASSIFY || rootDispatch == Dispatch.ANY;
-        body.chunkedRoot(!whole && chunked);
-        if (whole || chunked) {
+        body.chunkedRoot(!wholeBuffer && chunked);
+        if (wholeBuffer || chunked) {
             boolean first = true;
             long read = 0;
-            for (byte[] chunk = next(input, bufferSize, bounded);
+            for (byte[] chunk = InputWindow.read(input, bufferSize);
                  chunk != null;
-                 chunk = next(input, bufferSize, bounded)) {
+                 chunk = InputWindow.read(input, bufferSize)) {
                 int from = 0;
-                // A reader is handed the bytes as they are: what a byte-order mark means, or
-                // whether what looks like one is a length or a tag, is its format's to say.
-                if (first && !records) {
+                if (first) {
                     first = false;
                     final Encoding.ByteOrderMark mark = InputWindow.byteOrderMark(chunk, chunk.length);
                     if (mark != null) {
@@ -336,19 +313,14 @@ public final class Run {
                 if (from >= chunk.length) {
                     continue;
                 }
-                if (records) {
-                    // What a reader fills is its own, so there is no source to choose.
-                    level.records(roots, chunk, from, chunk.length, out, read, rootIgnoreErrors, 0, encoding);
-                } else {
-                    // A chunk is read once and never reused, but it is the root: the root copies
-                    // (design 37 §5), and whether it need not is phase 3d's question. A watched run
-                    // slices: the trace places a capture by its group's offset in the content's
-                    // array (design 18 §5.3), which a copy has not got, and the chunk permits it.
-                    level.dispatch(roots, chunk, from, chunk.length, out, read,
-                            rootIgnoreErrors, 0, rootDispatch, encoding, watched
-                                    ? new ByteSource.Slicing(chunk)
-                                    : new ByteSource.Copying(chunk));
-                }
+                // A chunk is read once and never reused, but it is the root: the root copies
+                // (design 37 §5), and whether it need not is phase 3d's question. A watched run
+                // slices: the trace places a capture by its group's offset in the content's
+                // array (design 18 §5.3), which a copy has not got, and the chunk permits it.
+                level.dispatch(roots, chunk, from, chunk.length, out, read,
+                        rootIgnoreErrors, 0, rootDispatch, encoding, watched
+                                ? new ByteSource.Slicing(chunk)
+                                : new ByteSource.Copying(chunk));
                 read += chunk.length - from;
             }
         } else {
@@ -358,23 +330,6 @@ public final class Run {
             }
             level.stream(roots, window, out, rootIgnoreErrors, rootDispatch, encoding, 0, true);
         }
-    }
-
-    /// The next piece of an input read in pieces that never slide: a buffer, or the whole input, or
-    /// the whole input up to [#wholeLimit] where it is held for its readers, past which the run ends.
-    private byte[] next(final InputStream input, final int bufferSize, final boolean bounded) {
-        if (!bounded) {
-            return InputWindow.read(input, bufferSize);
-        }
-        final byte[] all = InputWindow.readUpTo(input, wholeLimit);
-        if (all != null && all.length > wholeLimit) {
-            messages.add(new Message(Severity.FATAL, "The input is larger than the " + wholeLimit
-                    + " bytes a native template at the root can read: until a native format streams "
-                    + "(design 42 phase 5), its root holds the input whole. A byte template at the root "
-                    + "that finds each record and dispatches it to the native mode reads any size."));
-            throw new AbortRun();
-        }
-        return all;
     }
 
     /// What a byte-order mark at the front of the input means for the run.

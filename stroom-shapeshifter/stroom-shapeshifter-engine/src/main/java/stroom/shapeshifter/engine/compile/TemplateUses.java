@@ -31,11 +31,9 @@ import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -153,37 +151,20 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    /// A mode is all byte templates, all records, or all native templates of one format (design 42
-    /// §3), since a level of readers or of records runs a loop of its own; and a document's input
-    /// it loops over is bytes, so that root's mode is not one of records, which are handed values. A
-    /// stream root's dispatches are any template's (design 50 Q-P8), and checked as theirs are.
+    /// A mode is all byte templates or all records (design 42 §3), since a level of records runs a
+    /// loop of its own; and a document's input it loops over is bytes, so that root's mode is not
+    /// one of records, which are handed values. A stream root's dispatches are any template's
+    /// (design 50 Q-P8), and checked as theirs are.
     ///
     /// @param project the configuration
     /// @throws ConfigException naming the template that mixes a mode, or the root's mode
     static void refuseMixedModes(final Project project) {
-        final Map<String, String> kinds = new HashMap<>();
-        final Map<String, String> byteTemplates = new HashMap<>();
+        final Set<String> recordModes = BodyCompiler.recordModes(project);
         for (final Template template : project.templates()) {
-            final String mode = template.mode();
-            final String kind = kindOf(template.match());
-            if (kind != null) {
-                final String before = kinds.putIfAbsent(mode, kind);
-                if (before != null && !before.equals(kind)) {
-                    throw new ConfigException("Template '" + template.name() + "' reads " + described(kind)
-                                              + " in " + modeName(mode) + ", whose other templates read "
-                                              + described(before) + ": a mode reads one kind");
-                }
-            } else if (!(template.match() instanceof MatchExpression.Source)
-                       && !(template.match() instanceof MatchExpression.Named)) {
-                byteTemplates.putIfAbsent(mode, template.name());
-            }
-        }
-        for (final Map.Entry<String, String> mode : kinds.entrySet()) {
-            final String byteTemplate = byteTemplates.get(mode.getKey());
-            if (byteTemplate != null) {
-                throw new ConfigException("Template '" + byteTemplate + "' matches bytes in "
-                                          + modeName(mode.getKey()) + ", whose other templates read "
-                                          + described(mode.getValue()) + ": a mode reads one kind");
+            if (recordModes.contains(template.mode()) && matchesBytes(template.match())) {
+                throw new ConfigException("Template '" + template.name() + "' matches bytes in "
+                                          + modeName(template.mode()) + ", whose other templates read records:"
+                                          + " a mode reads one kind");
             }
         }
         final Template document = project.templates().stream()
@@ -198,7 +179,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         // With no document template, or none that applies templates, the input goes to the
         // default mode, as the root plan sends it.
         final String rootMode = root == null ? null : root.mode();
-        if (BodyCompiler.RECORD.equals(kinds.get(rootMode))) {
+        if (recordModes.contains(rootMode)) {
             throw new ConfigException("The document dispatches its input into " + modeName(rootMode)
                                       + ", whose templates are records: the input is bytes, and a record is"
                                       + " handed a value");
@@ -214,14 +195,14 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     /// @param uses    each template's applies
     /// @throws ConfigException naming the template a read cannot hand records to, or the dispatch
     static void refuseReads(final Project project, final List<TemplateUses> uses) {
-        final Map<String, String> kinds = BodyCompiler.modeKinds(project);
+        final Set<String> recordModes = BodyCompiler.recordModes(project);
         for (final TemplateUses use : uses) {
             for (final OutputNode.ApplyDirective directive : use.applies()) {
                 final String mode = directive.mode();
                 if (directive.read() != null) {
                     refuseNonRecords(project, use.template(), directive);
                 }
-                if (directive.read() == null && !BodyCompiler.RECORD.equals(kinds.get(mode))) {
+                if (directive.read() == null && !recordModes.contains(mode)) {
                     continue;
                 }
                 final Dispatch effective = Dispatch.effective(directive.dispatch(), project);
@@ -285,14 +266,8 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                                          final Template reading,
                                          final OutputNode.ApplyDirective directive) {
         for (final Template template : project.templates()) {
-            final MatchExpression match = template.match();
-            if (Objects.equals(template.mode(), directive.mode())
-                && !(match instanceof MatchExpression.Record)
-                && !(match instanceof MatchExpression.Source)
-                && !(match instanceof MatchExpression.Named)) {
-                final String kind = kindOf(match);
-                throw new ConfigException("Template '" + template.name() + "' "
-                                          + (kind == null ? "matches bytes" : "reads " + kind) + " in "
+            if (Objects.equals(template.mode(), directive.mode()) && matchesBytes(template.match())) {
+                throw new ConfigException("Template '" + template.name() + "' matches bytes in "
                                           + modeName(directive.mode()) + ", which template '" + reading.name()
                                           + "' reads " + directive.read().format() + " into: a read hands a"
                                           + " mode records, and only record templates match them");
@@ -300,16 +275,12 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    /// What a match reads, where it is not bytes: a format's name, or records.
-    private static String kindOf(final MatchExpression match) {
-        if (match instanceof final MatchExpression.Native format) {
-            return format.format();
-        }
-        return match instanceof MatchExpression.Record ? BodyCompiler.RECORD : null;
-    }
-
-    private static String described(final String kind) {
-        return BodyCompiler.RECORD.equals(kind) ? "records" : kind;
+    // Whether a template matches bytes: neither a record, nor the document's, nor a named one,
+    // which read nothing and may share any mode
+    private static boolean matchesBytes(final MatchExpression match) {
+        return !(match instanceof MatchExpression.Record)
+               && !(match instanceof MatchExpression.Source)
+               && !(match instanceof MatchExpression.Named);
     }
 
     private static String modeName(final String mode) {

@@ -51,6 +51,12 @@
                             helpText="The mode this dispatches into; default is the templates with no mode, which the document itself dispatches to.">
                 <l:SelectionBox ui:field="mode" addStyleNames="w-100"/>
             </form:FormGroup>
+            <!-- A read on the dispatch (design 50 §15, Q-P4): shown, never edited, until phase 4
+                 gives it a form, so that a configuration that reads opens and saves as it was. -->
+            <form:FormGroup ui:field="readGroup" addStyleNames="instruction-edit__group" identity="ssInstrRead" label="Read"
+                            helpText="The format what is dispatched is read as, and the route to its records within it: each record is offered to the mode's record templates. Written in the configuration itself until the editor has a form for it.">
+                <t:Label ui:field="read" styleName="edit-form__hint"/>
+            </form:FormGroup>
             <form:FormGroup ui:field="severityGroup" addStyleNames="instruction-edit__group" identity="ssInstrSeverity" label="Severity">
                 <l:SelectionBox ui:field="severity" addStyleNames="w-100"/>
             </form:FormGroup>

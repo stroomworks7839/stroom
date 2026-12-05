@@ -544,61 +544,6 @@ final class Level {
         }
     }
 
-    /// A level of native templates (design 42 §3): sources of records, not patterns. Each
-    /// template's reader is opened on the region in turn, in authored order, and every record it
-    /// reads is one of that template's matches, its fields the groups. There is no cursor, so
-    /// there is no choice between templates and nothing left unmatched: what a level of readers
-    /// can leave behind is a record that could not be read, and that is said record by record.
-    ///
-    /// A loop of its own, not an arm of [#dispatch]: the byte loop is the hottest code the engine
-    /// has, and a mode is all native or none of it, so the choice is made by the caller once and
-    /// the byte loop gains no test.
-    ///
-    /// A record that cannot be read is skipped with an error under the level's gate, and ends the
-    /// run without it (design 42 §3, D36's per-record rule): a reader that cannot read has lost the
-    /// input's shape, which is not content to step past. A reader that answers so twice at the same
-    /// place has stopped moving, and the level stops with it.
-    ///
-    /// @param templates    the level's templates, every one of them native
-    /// @param data         the array the region lies in
-    /// @param from         where the region starts in `data`
-    /// @param to           where it ends, exclusive
-    /// @param out          where the bodies write
-    /// @param inputBase    the region's start as an absolute input offset, or
-    ///                     [Instrument#UNLOCATABLE]
-    /// @param ignoreErrors the level's gate, as for [#dispatch]
-    /// @param depth        the level's depth, zero at the root
-    /// @param encoding     the run's encoding in force, as for [#dispatch]
-    void records(final CompiledTemplate[] templates,
-                 final byte[] data,
-                 final int from,
-                 final int to,
-                 final Output out,
-                 final long inputBase,
-                 final boolean ignoreErrors,
-                 final int depth,
-                 final Encoding encoding) {
-        this.encoding = encoding;
-        enterLevel(depth, inputBase);
-        final int[] counts = new int[templates.length];
-        final boolean[] allowed = guards(templates, depth);
-        for (int i = 0; i < templates.length; i++) {
-            // A named template may share the mode, and the document's sits in the default one:
-            // neither reads, as neither matches in a byte level.
-            if ((allowed == null || allowed[i])
-                && templates[i].match() instanceof final CompiledMatch.Native compiled) {
-                final CompiledTemplate candidate = templates[i];
-                // Closed however the reading ends: at its last record, at max_match, or by a
-                // fatal error ending the run.
-                try (Records records = compiled.reader().open(TypedValue.Stream.of(data, from, to))) {
-                    counts[i] = read(candidate, compiled.groupNames().length, records, data, from, out, inputBase,
-                            ignoreErrors, depth);
-                }
-            }
-        }
-        report(templates, counts, ignoreErrors, data, to, to);
-    }
-
     /// A level of records (design 50 §15): one reading for the dispatch, a format's over what was
     /// selected or the values it was handed, and each record offered to the mode's templates by the
     /// mode's strategy (S5). Strict and lax give a record to the first template in order whose
@@ -835,98 +780,12 @@ final class Level {
         return Character.toLowerCase(mode.charAt(0)) + mode.substring(1);
     }
 
-    /// One template's reading of a region: its records, each a match, until the reader has no
-    /// more, the template its `max_match`, or the reader stops moving.
-    ///
-    /// @return how many records counted
-    private int read(final CompiledTemplate candidate,
-                     final int groupCount,
-                     final Records records,
-                     final byte[] data,
-                     final int from,
-                     final Output out,
-                     final long inputBase,
-                     final boolean ignoreErrors,
-                     final int depth) {
-        // One array for every record of this reading: the reader clears what it does not
-        // fill, and captures take the values out of it, never the array.
-        final TypedValue[] groups = new TypedValue[groupCount];
-        final MatchResult match = new MatchResult(groups, 0, 0);
-        final int maxMatch = candidate.maxMatch();
-        int count = 0;
-        int stuckAt = Records.NOWHERE;
-        while (candidate.consume() || maxMatch < 0 || count < maxMatch) {
-            final long timing = instrument.startTiming();
-            final int read = records.next(groups);
-            if (read == Records.END) {
-                break;
-            }
-            // The reader counts from the stream's start, which is the region's
-            final int at = records.start();
-            final int start = at == Records.NOWHERE ? Records.NOWHERE : from + at;
-            final long inputOffset = start == Records.NOWHERE
-                    ? Instrument.UNLOCATABLE
-                    : locate(inputBase, start - from);
-            attempted(depth, candidate.template().id(), timing, read == Records.RECORD, inputOffset,
-                    start == Records.NOWHERE ? Instrument.NOT_A_SLICE : start);
-            if (read != Records.RECORD) {
-                if (start != Records.NOWHERE && start == stuckAt) {
-                    messages.add(new Message(Severity.ERROR, "Template '" + candidate.template().name()
-                            + "' could not read past content offset " + (start - from)
-                            + "; the level cannot make progress."));
-                    break;
-                }
-                unreadable(candidate, records, inputBase, ignoreErrors);
-                stuckAt = start;
-                continue;
-            }
-            stuckAt = Records.NOWHERE;
-            // What the body dispatches is placed from the record, and only when the record's
-            // image is the input's own bytes where the reader says the record lies: a serialised
-            // image, or none, is no part of the input to point into (design 18 §7 G2).
-            final long base = inInput(match, data, start) ? inputOffset : Instrument.UNLOCATABLE;
-            if (candidate.consume()) {
-                enter(candidate);
-                body.body(candidate.body(), match, 1, image(match), out, base, ignoreErrors, depth);
-                exit(candidate);
-                continue;
-            }
-            count++;
-            processRecord(candidate, match, count, records, inputOffset, base, out, ignoreErrors, depth);
-        }
-        return count;
-    }
-
     /// Whether a record's image is the input's own bytes, where the reader says the record lies.
     private static boolean inInput(final MatchResult match, final byte[] data, final int start) {
         return start != Records.NOWHERE
                && match.group(0) instanceof final TypedValue.Bytes image
                && image.readArray() == data
                && image.readOffset() == start;
-    }
-
-    /// A record a reader could not read: an error, and the next record, under the level's gate or
-    /// the template's; without either, a fatal error and the end of the run.
-    ///
-    /// A reader places its problem in the content it was handed, which is the input only at its
-    /// start; content handed on from further in says where it starts, so that the place can be
-    /// found in the input.
-    private void unreadable(final CompiledTemplate candidate,
-                            final Records records,
-                            final long inputBase,
-                            final boolean ignoreErrors) {
-        final Template template = candidate.template();
-        final String where = inputBase > 0 && inputBase < Instrument.UNLOCATABLE
-                ? "; the content starts at input byte " + inputBase
-                : "";
-        final String said = "Template '" + template.name() + "' could not read a record: " + records.problem()
-                            + where;
-        if (ignoreErrors || template.ignoreErrors()) {
-            messages.add(new Message(Severity.ERROR, said));
-            return;
-        }
-        messages.add(new Message(Severity.FATAL, said));
-        throw new AbortRun();
     }
 
     /// A record's counted match: what [#processMatch] does for a byte match, less the skip report,
@@ -1324,8 +1183,6 @@ final class Level {
                     new TypedValue[]{source.slice(from, to, effective(compiledTemplate))}, to - from, 0);
             case final CompiledMatch.Source ignored -> null;
             case final CompiledMatch.Named ignored -> null;
-            // A reader's level runs its own loop, records(), and a byte level never holds one.
-            case final CompiledMatch.Native ignored -> null;
             case final CompiledMatch.Record ignored -> null;
         };
     }

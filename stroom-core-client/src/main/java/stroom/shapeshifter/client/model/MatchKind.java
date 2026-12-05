@@ -37,16 +37,12 @@ public enum MatchKind {
     SOURCE("source", "source", "the document itself, matched once"),
     ALL("all", "all", "everything handed to this template"),
     NAMED("named", "named", "invoked by name only"),
-    JSON("json", "json", "records a JSON reader selects by a route, each record's fields its labels"),
-    RECORD("record", "record", "a map handed to it as a value, its members the labels"),
-    PARQUET("parquet", "parquet", "records a Parquet reader selects by a route within each row, each "
-                                  + "record's fields its labels"),
-    XML("xml", "xml", "records an XML reader selects by a route within each document's root element, each "
-                      + "record's fields its labels");
+    RECORD("record", "record", "a record a read on a dispatch read, or a map handed to it as a value, its "
+                               + "members the labels");
 
-    /// The kinds the match editor's picker offers, in its order: every one, the readers' together.
+    /// The kinds the match editor's picker offers, in its order: every one.
     public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,
-            JSON, PARQUET, XML, RECORD);
+            RECORD);
 
     private final String spelling;
     private final String label;
@@ -89,14 +85,8 @@ public enum MatchKind {
             return SOURCE;
         } else if (match instanceof MatchExpression.All) {
             return ALL;
-        } else if (match instanceof MatchExpression.Native.Json) {
-            return JSON;
         } else if (match instanceof MatchExpression.Record) {
             return RECORD;
-        } else if (match instanceof MatchExpression.Native.Parquet) {
-            return PARQUET;
-        } else if (match instanceof MatchExpression.Native.Xml) {
-            return XML;
         }
         return NAMED;
     }

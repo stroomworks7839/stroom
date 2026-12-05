@@ -160,19 +160,17 @@ class TestStreamDispatch {
     }
 
     @Test
-    void aStreamThatReachesAReadersModeWithNoReadAtRunTimeEndsTheRunSayingSo() {
+    void aStreamThatReachesAModeOfRecordsWithNoReadAtRunTimeEndsTheRunSayingSo() {
         // 0c's review: the compile refuses a declared stream, but a function's value bound to a
-        // scalar reached the reader and threw out of the run
-        for (final String mode : new String[]{"rows", "docs"}) {
-            final String body = GENERATE.replace("COUNT", "10") + ", {\"apply-templates\": {\"select\": " + RAW
-                                + ", \"mode\": \"" + mode + "\"}}]";
+        // scalar reached the mode and threw out of the run
+        final String body = GENERATE.replace("COUNT", "10") + ", {\"apply-templates\": {\"select\": " + RAW
+                            + ", \"mode\": \"rows\"}}]";
 
-            final Outcome outcome = run(project(4096, body, READERS), "<p></p>\n");
+        final Outcome outcome = run(project(4096, body, READERS), "<p></p>\n");
 
-            assertThat(outcome.messages()).extracting(Message::text).as(mode).containsExactly(
-                    "Reading a stream: Mode '" + mode + "' reads records or a format, and was handed stream of 10 "
-                    + "bytes from byte 0 of generated letters, with no read on the dispatch to read it");
-        }
+        assertThat(outcome.messages()).extracting(Message::text).containsExactly(
+                "Reading a stream: Mode 'rows' reads records, and was handed stream of 10 bytes from byte 0 of"
+                + " generated letters, with no read on the dispatch to read it");
     }
 
     @Test
@@ -270,9 +268,7 @@ class TestStreamDispatch {
     // A mode of records and a mode a format reads, neither of which is handed a stream without a read
     private static final String READERS = """
             {"id": "00000000-0000-0000-0000-000000000008", "name": "row", "mode": "rows",
-             "match": {"record": {"fields": []}}, "body": []},
-            {"id": "00000000-0000-0000-0000-000000000009", "name": "doc", "mode": "docs",
-             "match": "json", "body": []}""";
+             "match": {"record": {"fields": []}}, "body": []}""";
 
     private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}";
 

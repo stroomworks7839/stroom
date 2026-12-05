@@ -82,9 +82,9 @@ class TestTemplateUses {
 
     /// The document dispatches to mode `records`, whose templates are those given; `words` is a
     /// byte mode that a `records` template may dispatch into, or be dispatched from.
-    private static String nativeProject(final String... templates) {
+    private static String projectOf(final String... templates) {
         return """
-                {"name": "native", "version": 5,
+                {"name": "modes", "version": 5,
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
@@ -94,7 +94,7 @@ class TestTemplateUses {
                 """.formatted(String.join(",\n", templates));
     }
 
-    private static String nativeTemplate(final String id, final String name, final String mode, final String match,
+    private static String template(final String id, final String name, final String mode, final String match,
                                          final String body) {
         return """
                 {"id": "00000000-0000-0000-0000-00000000000%s", "name": "%s", "mode": "%s",
@@ -106,51 +106,39 @@ class TestTemplateUses {
                + "\"mode\": \"" + mode + "\"}}";
     }
 
-    private static void compileNative(final String json) {
+    private static void compileWithJson(final String json) {
         Shapeshifter.compile(ProjectReader.read(json), FunctionRegistry.EMPTY, JSON);
     }
 
     @Test
-    void aFormatIsReadAtTheRootAndItsRecordsDispatchIntoBytes() {
-        compileNative(nativeProject(
-                nativeTemplate("2", "people", "records", "\"json\"", dispatchTo("words")),
-                nativeTemplate("3", "word", "words", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", "")));
+    void aModeMixingRecordsWithBytesIsRefusedWhicheverIsListedFirst() {
+        for (final boolean bytesFirst : new boolean[]{false, true}) {
+            final String item = template("3", "item", "items", "\"record\"", "");
+            final String other = template("4", "other", "items", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", "");
+            assertThatThrownBy(() -> compileWithJson(projectOf(
+                    template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
+                            dispatchTo("items")),
+                    bytesFirst ? other : item,
+                    bytesFirst ? item : other)))
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage("Template 'other' matches bytes in mode 'items', whose other templates read records:"
+                                + " a mode reads one kind");
+        }
     }
 
     @Test
-    void aModeMixingAFormatWithBytesIsRefused() {
-        assertThatThrownBy(() -> compileNative(nativeProject(
-                nativeTemplate("2", "people", "records", "\"json\"", ""),
-                nativeTemplate("3", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", ""))))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' matches bytes in mode 'records', whose other templates read json:"
-                            + " a mode reads one kind");
-    }
-
-    @Test
-    void aBodyMayDispatchIntoAFormatOrIntoRecords() {
-        compileNative(nativeProject(
-                nativeTemplate("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
-                        dispatchTo("inner")),
-                nativeTemplate("3", "people", "inner", "\"json\"", dispatchTo("items")),
-                nativeTemplate("4", "item", "items", "\"record\"", "")));
-    }
-
-    @Test
-    void aModeMixingRecordsWithAFormatIsRefused() {
-        assertThatThrownBy(() -> compileNative(nativeProject(
-                nativeTemplate("2", "people", "records", "\"json\"", dispatchTo("items")),
-                nativeTemplate("3", "item", "items", "\"record\"", ""),
-                nativeTemplate("4", "other", "items", "\"json\"", ""))))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'other' reads json in mode 'items', whose other templates read records:"
-                            + " a mode reads one kind");
+    void aBodyMayReadAFormatAndItsRecordsDispatchIntoRecords() {
+        compileWithJson(projectOf(
+                template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
+                        dispatchTo("inner").replace("\"mode\"", "\"read\": {\"format\": \"json\"}, \"mode\"")),
+                template("3", "people", "inner", "\"record\"", dispatchTo("items")),
+                template("4", "item", "items", "\"record\"", "")));
     }
 
     @Test
     void theDocumentsInputIsNotHandedToRecords() {
-        assertThatThrownBy(() -> compileNative(nativeProject(
-                nativeTemplate("2", "item", "records", "\"record\"", ""))))
+        assertThatThrownBy(() -> compileWithJson(projectOf(
+                template("2", "item", "records", "\"record\"", ""))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("The document dispatches its input into mode 'records', whose templates are records:"
                             + " the input is bytes, and a record is handed a value");
@@ -158,8 +146,8 @@ class TestTemplateUses {
 
     @Test
     void withNoDocumentTemplateTheInputStillGoesToTheDefaultMode() {
-        assertThatThrownBy(() -> compileNative("""
-                {"name": "native", "version": 5,
+        assertThatThrownBy(() -> compileWithJson("""
+                {"name": "modes", "version": 5,
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "match": "record", "body": []}]}

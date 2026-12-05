@@ -64,7 +64,7 @@ final class Interner {
         this.wholeRead = false;
     }
 
-    /// Leave the current template's labels open (design 42 §2): a native template that lists no
+    /// Leave the current template's labels open (design 42 §2): a record template that lists no
     /// fields reads the ones its body and captures name, each label the next group as it is first
     /// named. The same walk that compiles them finds them.
     void openLabels() {

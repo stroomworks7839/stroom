@@ -26,11 +26,15 @@ import stroom.gwt.workbench.framework.client.story.StoryRegistry;
 
 import java.util.List;
 
-/// Design 46's seventh rung, `json_to_xml_native` (design 42 §9c, F4): the native JSON reader's
-/// fixture built from a blank project in the editor, a story and a screenshot per step, on the
-/// mechanism in [Walkthrough]. It is the evidence that the json match's form (F2) and its trial on
-/// the sample (F3) make the kind authorable: until this rung, a json template could be shown and
-/// edited, but no author had been walked from nothing to one that runs.
+/// Design 46's seventh rung, `json_to_xml_native` (design 42 §9c, F4; design 50 step 2d): the native
+/// JSON reader's fixture built in the editor, a story and a screenshot per step, on the mechanism in
+/// [Walkthrough]. It is the evidence that a record template is authorable from what a read hands
+/// it: its kind chosen on the line, its fields listed, its body written over them.
+///
+/// **It starts from the read.** Since design 50 a format is read on a dispatch, and the editor shows
+/// a read on the `apply-templates` card, read-only, until phase 4 gives it a form (Q-P4). So the
+/// document opens holding [#START], the one thing the editor cannot yet make: its dispatch into
+/// `records`, reading JSON. The walk makes the rest, and step 4 shows the read where it is.
 ///
 /// **The keystone is the project as the editor writes it.** The fixture's record template writes
 /// its line as one `value-of` of seventeen parts; the editor writes a typed line as the cards it
@@ -38,9 +42,8 @@ import java.util.List;
 /// same, byte for byte, and `TestShapeshifterFormats` pins that against the server, so the
 /// keystone compares with [#PROJECT], which is the fixture in the editor's own shape.
 ///
-/// **The trial is served what the server answers.** The workbench's sample page tries the json
-/// match alone on the sample (F3), and this rung is the first whose walk includes that, so its
-/// trials are answered with [#TRIAL] while the document's runs get the empty trace until the end.
+/// A record has nothing in a sample to try (it is handed what the read reads), so no trial is
+/// served: the document's runs get the empty trace until the end.
 public final class ShapeshifterJsonNativeStories {
 
     private static final String TITLE = "App/Shapeshifter/ShapeshifterJsonNative";
@@ -58,9 +61,6 @@ public final class ShapeshifterJsonNativeStories {
     // The output pane's text, read whole: each instruction is marked as its own span
     private static final String OUTPUT_BOX = ".output-pane__box";
 
-    // A record the sample page marks
-    private static final String SAMPLE_MARK = ".sample__read .mark";
-
     // The fields the fixture lists, in its order, which is their groups' order
     private static final List<String> FIELDS = List.of("name", "age", "city", "role", "department");
 
@@ -77,10 +77,11 @@ public final class ShapeshifterJsonNativeStories {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
                 {"text": "<records>\\n"},
-                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "records"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                  "read": {"format": "json"}, "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": {"json": {"fields": ["name", "age", "city", "role", "department"]}},
+               "match": {"record": {"fields": ["name", "age", "city", "role", "department"]}},
                "body": [
                 {"text": "<record><name>"},
                 {"value-of": {"parts": [{"capture": {"label": "name"}}]}},
@@ -93,6 +94,20 @@ public final class ShapeshifterJsonNativeStories {
                 {"text": "</role><department>"},
                 {"value-of": {"parts": [{"capture": {"label": "department"}}]}},
                 {"text": "</department></record>\\n"}]}
+             ]
+            }""";
+
+    // What the document holds when it opens: the document, its dispatch reading the input as JSON
+    // into records, which the editor shows and cannot yet make (design 50 Q-P4)
+    private static final String START = """
+            {
+             "name": "project",
+             "version": 5,
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
+               "body": [
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                  "read": {"format": "json"}, "mode": "records"}}]}
              ]
             }""";
 
@@ -201,81 +216,14 @@ public final class ShapeshifterJsonNativeStories {
               "inputEncoding": "UTF-8"
             }""";
 
-    // ShapeshifterResource.preview() of the record template's trial over SAMPLE_TEXT, as the
-    // server answered it: its match alone at the root, each record placed where it lies
-    private static final String TRIAL = """
-            {
-              "compiled": true,
-              "sampleRead": true,
-              "input": "{\\"name\\":\\"Alice\\",\\"age\\":\\"30\\",\\"city\\":\\"London\\",\\"role\\":\\"engine\
-            er\\",\\"department\\":\\"platform\\"}\\n{\\"name\\":\\"Bob\\",\\"age\\":\\"25\\",\\"city\\":\\"Par\
-            is\\",\\"role\\":\\"designer\\",\\"department\\":\\"product\\"}\\n{\\"name\\":\\"Carol\\",\\"age\\"\
-            :\\"35\\",\\"city\\":\\"Berlin\\",\\"role\\":\\"manager\\",\\"department\\":\\"engineering\\"}",
-              "output": "",
-              "frames": [
-                {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "templateName": \
-            "record", "matchIndex": 1, "depth": 0, "inputOffset": 0, "inputLength": 85, "contentOffset": -1, "c\
-            ontentLength": 0, "content": ""},
-                {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "templateName": \
-            "record", "matchIndex": 2, "depth": 0, "inputOffset": 86, "inputLength": 81, "contentOffset": -1, "\
-            contentLength": 0, "content": ""},
-                {"id": 3, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "templateName": \
-            "record", "matchIndex": 3, "depth": 0, "inputOffset": 168, "inputLength": 87, "contentOffset": -1, \
-            "contentLength": 0, "content": ""}
-              ],
-              "captures": [],
-              "groups": [
-                {"frameId": 1, "index": 0, "contentOffset": -1, "contentLength": 0},
-                {"frameId": 1, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 1, "index": 2, "name": "age", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 1, "index": 3, "name": "city", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 1, "index": 4, "name": "role", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 1, "index": 5, "name": "department", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 2, "index": 0, "contentOffset": -1, "contentLength": 0},
-                {"frameId": 2, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 2, "index": 2, "name": "age", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 2, "index": 3, "name": "city", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 2, "index": 4, "name": "role", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 2, "index": 5, "name": "department", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 3, "index": 0, "contentOffset": -1, "contentLength": 0},
-                {"frameId": 3, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 3, "index": 2, "name": "age", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 3, "index": 3, "name": "city", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 3, "index": 4, "name": "role", "contentOffset": -1, "contentLength": 0},
-                {"frameId": 3, "index": 5, "name": "department", "contentOffset": -1, "contentLength": 0}
-              ],
-              "outputs": [
-                {"frameId": 1, "offset": 0, "length": 0, "unit": "BYTES"},
-                {"frameId": 2, "offset": 0, "length": 0, "unit": "BYTES"},
-                {"frameId": 3, "offset": 0, "length": 0, "unit": "BYTES"}
-              ],
-              "attempts": [
-                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true, "in\
-            putOffset": 0, "contentOffset": 0, "nanos": 0},
-                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true, "in\
-            putOffset": 86, "contentOffset": 86, "nanos": 0},
-                {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true, "in\
-            putOffset": 168, "contentOffset": 168, "nanos": 0}
-              ],
-              "guards": [],
-              "instructions": [],
-              "attemptsSeen": 3,
-              "timings": [
-                {"templateId": "00000000-0000-0000-0000-000000000002", "attempts": 3, "matched": 3, "nanos": 0}
-              ],
-              "messages": [],
-              "runNanos": 1000,
-              "inputEncoding": "UTF-8"
-            }""";
-
     private static final List<Walkthrough.Stage> STAGES = List.of(
             new Walkthrough.Stage("Jn01Settings", ShapeshifterJsonNativeStories::settings),
             new Walkthrough.Stage("Jn02Sample", ShapeshifterJsonNativeStories::sample),
             new Walkthrough.Stage("Jn03RootRenamed", ShapeshifterJsonNativeStories::rootRenamed),
-            new Walkthrough.Stage("Jn04RecordTemplate", ShapeshifterJsonNativeStories::recordTemplate),
-            new Walkthrough.Stage("Jn05JsonKind", ShapeshifterJsonNativeStories::jsonKind),
-            new Walkthrough.Stage("Jn06Fields", ShapeshifterJsonNativeStories::fields),
-            new Walkthrough.Stage("Jn07Trial", ShapeshifterJsonNativeStories::trial),
+            new Walkthrough.Stage("Jn04Read", ShapeshifterJsonNativeStories::read),
+            new Walkthrough.Stage("Jn05RecordTemplate", ShapeshifterJsonNativeStories::recordTemplate),
+            new Walkthrough.Stage("Jn06RecordKind", ShapeshifterJsonNativeStories::recordKind),
+            new Walkthrough.Stage("Jn07Fields", ShapeshifterJsonNativeStories::fields),
             new Walkthrough.Stage("Jn08RecordBody", ShapeshifterJsonNativeStories::recordBody),
             new Walkthrough.Stage("Jn09OpenTag", ShapeshifterJsonNativeStories::openTag),
             new Walkthrough.Stage("Jn10Dispatch", ShapeshifterJsonNativeStories::dispatch),
@@ -291,8 +239,8 @@ public final class ShapeshifterJsonNativeStories {
     /// @param registry The registry to add to.
     public static void addTo(final StoryRegistry registry) {
         Walkthrough.register(registry, TITLE, ShapeshifterJsonNativeStories.class, STAGES,
-                Walkthrough.routes(Walkthrough.emptyTrace(SAMPLE_TEXT), TRIAL),
-                Walkthrough.routes(TRACE, TRIAL));
+                Walkthrough.startingFrom(Walkthrough.emptyTrace(SAMPLE_TEXT), START),
+                Walkthrough.startingFrom(TRACE, START));
     }
 
     /// Step 1. The project's name and its encoding.
@@ -308,7 +256,7 @@ public final class ShapeshifterJsonNativeStories {
     }
 
     /// Step 2. Three records in front of the author: JSON lines, each a top-level value, which
-    /// is what a json match with no route reads (ruling P2).
+    /// is what a read of JSON with no route reads (ruling P2).
     private static void sample(final Play play, final Play screen) {
         ShapeshifterEditorStories.openSamplePage(play);
         play.click(play.querySelector(ACE_CONTENT));
@@ -329,42 +277,49 @@ public final class ShapeshifterJsonNativeStories {
                 ShapeshifterEditorStories.STRIP_NAME)).toBeInTheDocument());
     }
 
-    /// Step 4. The `records` mode, dispatched from the document where it is made (design 47 C),
-    /// and `record` in it. The template arrives with an empty regex and its match line open;
-    /// Escape leaves the line, since its match is not to be a pattern at all.
+    /// Step 4. The read the document opened with, on its dispatch: shown on the card as its
+    /// format, which reads each top-level value with no route, and not edited there (Q-P4).
+    /// Opened and dismissed: the author is reading, not editing.
+    private static void read(final Play play, final Play screen) {
+        play.expect(play.getByText(TextMatch.containing("read as json in mode records"), ".body-card__literal"))
+                .toBeVisible();
+        play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
+        final Play card = ShapeshifterEditorStories.cardEditor(play);
+        play.waitFor(() -> play.expect(card.querySelector("#ssInstrRead")).toHaveTextContent("json"));
+        play.click(card.getByRole("button", StroomDom.button("Cancel")));
+        ShapeshifterEditorStories.expectNoCardOpen(play);
+    }
+
+    /// Step 5. `record`, in the `records` mode the read dispatches into, which is listed for its
+    /// dispatch before it has a template. The template arrives with an empty regex and its match
+    /// line open; Escape leaves the line, since its match is not to be a pattern at all.
     private static void recordTemplate(final Play play, final Play screen) {
-        Walkthrough.addMode(play, "records");
-        Walkthrough.dispatchFromDocument(play, screen, null);
-        play.click(Walkthrough.modeAddLink(play));
+        play.click(play.getByTitle("Click to add a template to mode records"));
         Walkthrough.named(play, "record");
         play.waitFor(() -> play.expect(play.getByLabelText("Match pattern")).toHaveFocus());
         play.keyboard("{Escape}");
     }
 
-    /// Step 5. The kind, chosen on the match line (F5): json arrives as each top-level value, with
-    /// its fields as read, which for JSON lines is already the right route (F2). Enter takes it,
-    /// and replacing a regex no one had written is not asked about. The body being empty, Enter
-    /// goes on into it with a card open (design 47 B); the fields come first, so it is closed.
-    private static void jsonKind(final Play play, final Play screen) {
+    /// Step 6. The kind, chosen on the match line (F5): a record, its fields as read. Choosing it
+    /// takes it, and replacing a regex no one had written is not asked about. The body being
+    /// empty, the keyboard goes on into it with a card open (design 47 B); the fields come
+    /// first, so it is closed.
+    private static void recordKind(final Play play, final Play screen) {
         play.click(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN));
         play.waitFor(() -> play.expect(play.getByLabelText("Match pattern")).toHaveFocus());
-        ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText("Kind of match"), "json");
-        play.waitFor(() -> play.expect(play.getByLabelText("Match route")).toHaveFocus());
-        play.expect(play.getByLabelText("Match route")).toHaveValue("");
-        play.keyboard("{Enter}");
+        ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText("Kind of match"), "record");
         play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
         play.keyboard("{Escape}");
         play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
-                .toHaveTextContent("select each top-level value · fields as read"));
+                .toHaveTextContent("fields as read"));
         play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
     }
 
-    /// Step 6. The five fields, in the fixture's order, each through the name prompt in the
-    /// workbench, where a reader's fields are listed (F2).
+    /// Step 7. The five fields, in the fixture's order, each through the name prompt in the
+    /// workbench, where a record's fields are listed (F2).
     private static void fields(final Play play, final Play screen) {
         play.click(ShapeshifterEditorStories.workbenchButton(play));
-        play.waitFor(() -> play.expect(play.getByLabelText("Match kind")).toHaveValue("json"));
-        play.expect(play.getByText("each top-level value", ".edit-form__hint")).toBeVisible();
+        play.waitFor(() -> play.expect(play.getByLabelText("Match kind")).toHaveValue("record"));
         play.expect(play.getByText(TextMatch.regex("None listed: the fields are the labels the body reads")))
                 .toBeVisible();
         for (final String field : FIELDS) {
@@ -375,14 +330,6 @@ public final class ShapeshifterJsonNativeStories {
             play.waitFor(() -> play.expect(play.getByRole("button", field)).toBeVisible());
         }
         play.expect(play.getByText("$5")).toBeVisible();
-    }
-
-    /// Step 7. The match tried on the sample (F3): every record the reader reads is marked where it
-    /// lies, before a line of output is written.
-    private static void trial(final Play play, final Play screen) {
-        play.waitFor(() -> play.expect(play.querySelector(SAMPLE_MARK)).toBeVisible());
-        play.waitFor(() -> play.expect(play.getByRole("button", TextMatch.regex("^Sample 3 matches")))
-                .toBeVisible());
     }
 
     /// Step 8. The record's line, typed as one and split into its cards (design 47 A): the five
@@ -408,9 +355,11 @@ public final class ShapeshifterJsonNativeStories {
         play.click(play.getByRole("button", "Move the selected instruction up"));
     }
 
-    /// Step 10. The dispatch, made from the mode at step 4: the card says where it goes.
+    /// Step 10. The dispatch the document opened with, now wrapped: the card says what it reads and
+    /// where it goes.
     private static void dispatch(final Play play, final Play screen) {
-        play.expect(play.getByText(TextMatch.containing("in mode records"), ".body-card__literal")).toBeVisible();
+        play.expect(play.getByText(TextMatch.containing("read as json in mode records"), ".body-card__literal"))
+                .toBeVisible();
     }
 
     /// Step 11. The closing tag, which lands at the end where it belongs.

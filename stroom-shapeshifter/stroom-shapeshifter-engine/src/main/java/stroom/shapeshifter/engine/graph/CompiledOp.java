@@ -198,7 +198,7 @@ public sealed interface CompiledOp {
 
         /// The mode of records this apply enters, where it enters one.
         ///
-        /// @return the mode as a reading enters it; null for an apply into bytes or a format's arm
+        /// @return the mode as a reading enters it; null for an apply into bytes
         public RecordLevel records() {
             return records;
         }
@@ -213,14 +213,6 @@ public sealed interface CompiledOp {
     ///
     /// @param apply the apply as compiled and linked: its directive, select and candidates
     record ApplyRecords(Apply apply) implements CompiledOp {
-
-    }
-
-    /// An apply-templates into a mode a format's reader reads (design 42 §3): the selected bytes
-    /// are opened by each template's reader. An instruction of its own, as [ApplyRecords] is.
-    ///
-    /// @param apply the apply as compiled and linked: its directive, select and candidates
-    record ApplyNative(Apply apply) implements CompiledOp {
 
     }
 

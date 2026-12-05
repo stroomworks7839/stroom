@@ -70,13 +70,13 @@ class TestBody {
             {"id": "00000000-0000-0000-0000-000000000004", "name": "row", "mode": "rows",
              "match": {"record": {"fields": []}}, "body": []},
             {"id": "00000000-0000-0000-0000-000000000005", "name": "doc", "mode": "docs",
-             "match": "json", "body": []},
+             "match": "record", "body": []},
             {"id": "00000000-0000-0000-0000-000000000006", "name": "reader", "mode": "readers",
              "match": {"regex": {"pattern": "(?s).+"}},
              "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows",
                        "max_depth": 1}},
                       {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "docs",
-                       "max_depth": 1}}]}""";
+                       "read": {"format": "json"}, "max_depth": 1}}]}""";
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
             .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {

@@ -53,6 +53,7 @@ import stroom.shapeshifter.config.OutputNode.Order;
 import stroom.shapeshifter.config.OutputNode.Param;
 import stroom.shapeshifter.config.OutputNode.ParseDate;
 import stroom.shapeshifter.config.OutputNode.Put;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.Remove;
 import stroom.shapeshifter.config.OutputNode.Replace;
 import stroom.shapeshifter.config.OutputNode.Sort;
@@ -425,6 +426,7 @@ public class InstructionEditController extends Controller {
         v.setMultiVisible(false);
         v.setSeverityVisible(false);
         v.setModeVisible(false);
+        v.setRead(null);
         v.setDispatchVisible(false);
         v.setConditionVisible(false);
         v.setSortVisible(false);
@@ -595,6 +597,9 @@ public class InstructionEditController extends Controller {
                     modeOffered = true;
                 }
                 field(2, "Max depth", "how deep recursion goes before the engine calls it a runaway");
+                // Shown whenever the card is this kind, as OK keeps it: a kind changed and changed
+                // back must not hide what is saved
+                v.setRead(Instructions.readLine(originalRead()));
                 flag(0, "Ignore errors");
                 v.setDispatchVisible(true);
                 v.setMultiVisible(true);
@@ -688,6 +693,14 @@ public class InstructionEditController extends Controller {
     private void flag(final int index, final String label) {
         view.setFlagVisible(index, true);
         view.setFlagLabel(index, label);
+    }
+
+    // The read of the card as it was opened, which the card shows and keeps: it has no form for a
+    // read until design 50's phase 4. Null for none, or for a card that was another kind.
+    private ReadFormat originalRead() {
+        return original instanceof final ApplyTemplates applied
+                ? applied.directive().read()
+                : null;
     }
 
     private void fill(final OutputNode node) {
@@ -1144,8 +1157,7 @@ public class InstructionEditController extends Controller {
                         refOrNull(v.getField(0)), blankToNull(v.getMode()),
                         params(v.getMulti()), integer(v.getField(2), ApplyDirective.DEFAULT_MAX_DEPTH,
                                 "max depth"), v.getFlag(0), v.getDispatch(),
-                        // The card has no form for a read until design 50's phase 4: kept as it was
-                        original instanceof final ApplyTemplates applied ? applied.directive().read() : null));
+                        originalRead()));
             case "call-template":
                 return new CallTemplate(required(v.getField(0), "call-template needs a template name"),
                         params(v.getMulti()));

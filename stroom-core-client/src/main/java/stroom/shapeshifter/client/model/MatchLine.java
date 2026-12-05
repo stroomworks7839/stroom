@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.client.model;
 
-import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 
 import java.util.List;
@@ -24,10 +23,9 @@ import java.util.List;
 /// A template's match as the strip's Match line holds it, open (design 47 G): its kind, and that
 /// kind's fields as they are spelt there. A regex is its pattern. A delimiter is its character
 /// and the container that makes it literal, spelt as [ControlEscapes] spells them, so the
-/// newline a delimiter starts as is a text box's `\n`. A reader's match, json, parquet or xml, is its route, as
-/// its form in the workbench spells it ([Routes]), and a record match is its kind alone (design
-/// 42 §9c, F5, step 2f): the fields any of them lists are the workbench's. Every other kind of match has no one-line
-/// spelling, and is the workbench's.
+/// newline a delimiter starts as is a text box's `\n`. A record match is its kind alone (design 42
+/// §9c, F5, step 2f): the fields it lists are the workbench's. Every other kind of match has no
+/// one-line spelling, and is the workbench's.
 ///
 /// The line holds every kind's fields at once, so a kind chosen and then given up comes back as
 /// it was left. Only the chosen kind's are taken.
@@ -37,17 +35,14 @@ import java.util.List;
 /// @param delimiter      The delimiter, escaped.
 /// @param containerStart What opens a container, escaped, or empty for none.
 /// @param containerEnd   What closes it, escaped, or empty for none.
-/// @param route          A reader's match's route, empty for where its records start.
 public record MatchLine(MatchKind kind,
                         String pattern,
                         String delimiter,
                         String containerStart,
-                        String containerEnd,
-                        String route) {
+                        String containerEnd) {
 
     /// The kinds the line offers, in the order its kind box lists them.
-    public static final List<MatchKind> KINDS = List.of(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.JSON,
-            MatchKind.PARQUET, MatchKind.XML, MatchKind.RECORD);
+    public static final List<MatchKind> KINDS = List.of(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.RECORD);
 
     /// Why a delimiter with no separator is refused, wherever it is typed.
     public static final String NO_DELIMITER = "A delimiter match needs its delimiter";
@@ -60,18 +55,14 @@ public record MatchLine(MatchKind kind,
     public static MatchLine of(final MatchExpression match) {
         final MatchExpression.Delimiter blank = (MatchExpression.Delimiter) Templates.blank(MatchKind.DELIMITER);
         final MatchLine blankLine = new MatchLine(MatchKind.of(match), "", ControlEscapes.escape(blank.delimiter()),
-                ControlEscapes.escape(blank.containerStart()), ControlEscapes.escape(blank.containerEnd()), "");
+                ControlEscapes.escape(blank.containerStart()), ControlEscapes.escape(blank.containerEnd()));
         if (match instanceof MatchExpression.Regex regex) {
             return blankLine.withPattern(regex.pattern());
         }
         if (match instanceof MatchExpression.Delimiter delimiter) {
             return new MatchLine(MatchKind.DELIMITER, "", ControlEscapes.escape(delimiter.delimiter()),
                     ControlEscapes.escape(delimiter.containerStart()),
-                    ControlEscapes.escape(delimiter.containerEnd()), "");
-        }
-        if (match instanceof MatchExpression.Native reader) {
-            return new MatchLine(MatchKind.of(match), blankLine.pattern(), blankLine.delimiter(),
-                    blankLine.containerStart(), blankLine.containerEnd(), Routes.written(reader.select()));
+                    ControlEscapes.escape(delimiter.containerEnd()));
         }
         if (match instanceof MatchExpression.Record) {
             return blankLine;
@@ -110,27 +101,17 @@ public record MatchLine(MatchKind kind,
     }
 
     /// The match the line makes of what was there. A regex keeps the flags and advance it had, a
-    /// delimiter the escape it had, and a reader's or record match the fields it listed:
-    /// those are the workbench's to change.
+    /// delimiter the escape it had, and a record match the fields it listed: those are the
+    /// workbench's to change.
     ///
     /// @param was The template's match before.
-    /// @return The match, or null where the line holds no match: a delimiter with nothing to
-    ///         split on, or a route that is no route, or none its kind takes. [#refusal()] says
-    ///         which.
+    /// @return The match, or null where the line holds no match: a delimiter with nothing to split
+    ///         on, which [#refusal()] says.
     public MatchExpression toMatch(final MatchExpression was) {
         if (kind == MatchKind.REGEX) {
             return was instanceof MatchExpression.Regex regex
                     ? new MatchExpression.Regex(pattern, regex.flags(), regex.advance())
                     : new MatchExpression.Regex(pattern, null, 0);
-        }
-        if (reads(kind)) {
-            try {
-                return Routes.match(kind, Routes.read(route), MatchKind.of(was) == kind
-                        ? ((MatchExpression.Native) was).fields()
-                        : List.of());
-            } catch (final ConfigException e) {
-                return null;
-            }
         }
         if (kind == MatchKind.RECORD) {
             return was instanceof MatchExpression.Record
@@ -149,11 +130,8 @@ public record MatchLine(MatchKind kind,
     ///
     /// @return The reason, or null where [#toMatch] makes one.
     public String refusal() {
-        if (kind == MatchKind.DELIMITER && ControlEscapes.unescape(delimiter).isEmpty()) {
-            return NO_DELIMITER;
-        }
-        return reads(kind)
-                ? Routes.refusal(kind, route)
+        return kind == MatchKind.DELIMITER && ControlEscapes.unescape(delimiter).isEmpty()
+                ? NO_DELIMITER
                 : null;
     }
 
@@ -171,7 +149,7 @@ public record MatchLine(MatchKind kind,
     /// @param pattern The regex's pattern.
     /// @return The line with that pattern.
     public MatchLine withPattern(final String pattern) {
-        return new MatchLine(kind, pattern, delimiter, containerStart, containerEnd, route);
+        return new MatchLine(kind, pattern, delimiter, containerStart, containerEnd);
     }
 
     /// @param kind The kind, or null where none is chosen.
@@ -179,15 +157,7 @@ public record MatchLine(MatchKind kind,
     public MatchLine withKind(final MatchKind kind) {
         return kind == null
                 ? this
-                : new MatchLine(kind, pattern, delimiter, containerStart, containerEnd, route);
-    }
-
-    /// Whether a kind is a reader's, which the line gives a route.
-    ///
-    /// @param kind The kind.
-    /// @return Whether it is json, parquet or xml.
-    public static boolean reads(final MatchKind kind) {
-        return kind == MatchKind.JSON || kind == MatchKind.PARQUET || kind == MatchKind.XML;
+                : new MatchLine(kind, pattern, delimiter, containerStart, containerEnd);
     }
 
     private static String blankToNull(final String text) {

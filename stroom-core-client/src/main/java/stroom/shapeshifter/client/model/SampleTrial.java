@@ -31,34 +31,27 @@ public final class SampleTrial {
     private SampleTrial() {
     }
 
-    /// Whether a match can be tried on a sample, which is text: a pattern's kinds, a delimiter, and
-    /// the readers of text, json and xml (design 42 step 3f). Not a parquet match, which reads a
-    /// binary file (PQ5), nor a record, which is handed values, nor a kind with no pattern.
+    /// Whether a match can be tried on a sample, which is text: a pattern's kinds and a delimiter.
+    /// Not a record, which is handed what a read on a dispatch read, nor a kind with no pattern.
     ///
     /// @param match The match.
     /// @return Whether the sample page runs it.
     public static boolean tries(final MatchExpression match) {
         return match instanceof MatchExpression.Regex || match instanceof MatchExpression.Pattern
-               || match instanceof MatchExpression.Parts || match instanceof MatchExpression.Delimiter
-               || match instanceof final MatchExpression.Native reader && !reader.binary();
+               || match instanceof MatchExpression.Parts || match instanceof MatchExpression.Delimiter;
     }
 
-    /// Why a match cannot be tried on a sample: a record is handed values, a parquet match reads a
-    /// binary file (PQ5: a sample is text), and the kinds with no pattern have nothing to try.
+    /// Why a match cannot be tried on a sample: a record is handed records or values, and the kinds
+    /// with no pattern have nothing to try.
     ///
     /// @param match The match.
     /// @return What the sample page says.
     public static String nothingToTry(final MatchExpression match) {
         if (match instanceof MatchExpression.Record) {
-            return "A record match is handed values, never text: there is nothing in a sample to try it on.";
+            return "A record match is handed the records a read on a dispatch read, or values, never text: there "
+                   + "is nothing in a sample to try it on.";
         }
-        if (match instanceof MatchExpression.Native.Parquet) {
-            return "A parquet match reads a Parquet file, and a sample is text: there is nothing in a sample to "
-                   + "try it on. Run it over a stream's record instead.";
-        }
-        final String said = MatchExpression.Native.article(Templates.kind(match));
-        return Character.toUpperCase(said.charAt(0)) + said.substring(1)
-               + " match has no pattern to try against a sample.";
+        return "A " + Templates.kind(match) + " match has no pattern to try against a sample.";
     }
 
     /// How many matches the trial found: every top-level frame, placed or not.

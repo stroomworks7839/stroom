@@ -73,14 +73,6 @@ final class Walkthrough {
     private static final DocRef BLANK_REF =
             new DocRef(ShapeshifterDoc.TYPE, "ss-blank", "New Project");
 
-    private static final String BLANK_DOC = "{\n"
-                                            + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
-                                            + " \"uuid\": \"ss-blank\", \"name\": \"New Project\",\n"
-                                            + "  \"description\": null,\n"
-                                            + "  \"data\": \"\",\n"
-                                            + "  \"sampleText\": null,\n"
-                                            + "  \"sampleKind\": \"PASTED\"\n"
-                                            + "}";
 
     // ShapeshifterResource.explode(), for a template's empty regex turned into a pattern tree:
     // the engine's explosion of an empty pattern is an empty regex leaf, which is what the tree
@@ -129,10 +121,34 @@ final class Walkthrough {
     /// @param trial The preview reply for a trial of a template's match on the sample.
     /// @return The routes.
     static RestFixtures routes(final String trace, final String trial) {
+        return routes(trace, trial, "");
+    }
+
+    /// The routes of a rung that starts from a project the editor cannot yet author, rather than
+    /// from blank text: what it holds is the part of the fixture that is not the editor's to make
+    /// (design 50 Q-P4: a read on a dispatch, until phase 4 gives it a form), and the walk makes
+    /// the rest.
+    ///
+    /// @param trace The preview reply for a run of the document.
+    /// @param start The project the document holds when it opens, as JSON.
+    /// @return The routes.
+    static RestFixtures startingFrom(final String trace, final String start) {
+        return routes(trace, trace, start);
+    }
+
+    private static RestFixtures routes(final String trace, final String trial, final String start) {
+        final String doc = "{\n"
+                           + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
+                           + " \"uuid\": \"ss-blank\", \"name\": \"New Project\",\n"
+                           + "  \"description\": null,\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(start) + ",\n"
+                           + "  \"sampleText\": null,\n"
+                           + "  \"sampleKind\": \"PASTED\"\n"
+                           + "}";
         return TreeFixtures.explorerRoutes(
                         new ExplorerFixture(ExplorerFixture.folder("System",
                                 ExplorerFixture.doc("New Project", ShapeshifterDoc.TYPE))))
-                .get("/shapeshifter/v1/ss-blank", RestReply.json(BLANK_DOC))
+                .get("/shapeshifter/v1/ss-blank", RestReply.json(doc))
                 .post(ShapeshifterEditorStories.VALIDATE_PATH,
                         RestReply.json(ShapeshifterEditorStories.VALIDATION))
                 .post(PREVIEW_PATH, request -> RestReply.json(withWalkedIds(isExperiment(

@@ -125,6 +125,10 @@ public class InstructionEdit extends Component {
     @UiField
     SelectionBox<String> mode;
     @UiField
+    FormGroup readGroup;
+    @UiField
+    Label read;
+    @UiField
     FormGroup severityGroup;
     @UiField
     SelectionBox<Severity> severity;
@@ -369,6 +373,17 @@ public class InstructionEdit extends Component {
 
     public void setModeVisible(final boolean visible) {
         modeGroup.setVisible(visible);
+    }
+
+    /// Shows a dispatch's read, which the card does not edit, or hides the line where there is none.
+    ///
+    /// @param text The read as [stroom.shapeshifter.client.model.Instructions#readLine] spells it, or
+    ///             null for none.
+    public void setRead(final String text) {
+        read.setText(text == null
+                ? ""
+                : text);
+        readGroup.setVisible(text != null);
     }
 
     public void setForced(final boolean forced) {

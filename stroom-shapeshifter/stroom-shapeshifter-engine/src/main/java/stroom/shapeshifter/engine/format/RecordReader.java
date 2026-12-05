@@ -18,12 +18,13 @@ package stroom.shapeshifter.engine.format;
 
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/// One template's reader of a format, as a source of records (design 42 §3, design 50 §5): made
-/// once when the template compiles, by its [RecordFormat], with the records it selects and the
-/// fields the template uses, and then opened once for each stream dispatched to it.
+/// A read's reader of a format, as a source of records (design 42 §3, design 50 §5): made once
+/// when the apply-templates that reads compiles, by its [RecordFormat], with the records its route
+/// selects and the fields the mode's record templates use, and then opened once for each value
+/// the apply-templates dispatches.
 ///
-/// A native template does not try a pattern at a cursor: it asks its reader for records, and
-/// each record is one match.
+/// A read on a dispatch does not try a pattern at a cursor: it asks its reader for records, and
+/// offers each record to the mode's record templates (design 50 §15).
 ///
 /// A reader belongs to a compiled graph, which runs one execution at a time, but within it a
 /// reader can be opened again before an earlier stream is done: a record's body may hand a field

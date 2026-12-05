@@ -358,18 +358,6 @@ class TestRecordLevel {
     }
 
     @Test
-    void aFormatsArmInAModeAReadReachesIsRefused() {
-        final String arm = """
-                {"id": "00000000-0000-0000-0000-000000000021", "name": "arm", "mode": "events",
-                 "match": "json", "body": []}""";
-
-        assertThatThrownBy(() -> compile(project(read(JSON_ITEMS, "strict"), arm), formats()))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'arm' reads json in mode 'events', which template 'line' reads json "
-                            + "into: a read hands a mode records, and only record templates match them");
-    }
-
-    @Test
     void anyAndLexerAreRefusedIntoAModeOfRecords() {
         for (final String dispatch : new String[]{"any", "lexer"}) {
             assertThatThrownBy(() -> compile(project(read(JSON_ITEMS, dispatch),

@@ -22,7 +22,6 @@ import stroom.shapeshifter.client.component.Regex;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.PatternNode;
-import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
@@ -43,18 +42,15 @@ class TestMatchKind {
         assertThat(Templates.blank(MatchKind.DELIMITER))
                 .as("a delimiter needs one, and a line is the usual")
                 .isEqualTo(new MatchExpression.Delimiter("\n", null, null, null));
-        assertThat(Templates.blank(MatchKind.JSON))
-                .as("each top-level value, its fields the labels its body reads")
-                .isEqualTo(new MatchExpression.Native.Json(Route.ROOT, List.of()));
         assertThat(Templates.blank(MatchKind.RECORD)).isEqualTo(new MatchExpression.Record(List.of()));
     }
 
     @Test
     void theKindsWithoutAPatternAreLeftBehindWhenOneIsChosen() {
-        // Source, all, named and a reader's kinds hold no pattern to carry, so switching to a pattern kind starts
+        // Source, all, named and a record hold no pattern to carry, so switching to a pattern kind starts
         // blank rather than being refused - which is what switching away from one already did.
         for (final MatchKind kind : new MatchKind[]{MatchKind.SOURCE, MatchKind.ALL, MatchKind.NAMED,
-                MatchKind.DELIMITER, MatchKind.JSON, MatchKind.RECORD}) {
+                MatchKind.DELIMITER, MatchKind.RECORD}) {
             final MatchExpression match = Templates.blank(kind);
             assertThat(Templates.singlePattern(match)).as(kind.label()).isNull();
             assertThat(Templates.holdsPattern(match)).as(kind.label()).isFalse();
@@ -89,73 +85,19 @@ class TestMatchKind {
     }
 
     @Test
-    void aReadersKindsAreNamedForWhatTheyAre() {
-        assertThat(MatchKind.of(new MatchExpression.Native.Json(Route.parse("people[*]"), List.of("name"))))
-                .isEqualTo(MatchKind.JSON);
+    void aRecordIsNamedForWhatItIsAndDescribedByItsFields() {
         assertThat(MatchKind.of(new MatchExpression.Record(List.of()))).isEqualTo(MatchKind.RECORD);
         assertThat(Templates.kind(new MatchExpression.Record(List.of("sku")))).isEqualTo("record");
-    }
-
-    @Test
-    void aReadersMatchIsDescribedByWhatItSelectsAndItsFields() {
-        // Its kind word alone would read "json json" in the strip, naming nothing.
-        assertThat(Templates.describe(
-                new MatchExpression.Native.Json(Route.parse("people[*]"), List.of("name", "items"))))
-                .isEqualTo("select people[*] · fields name, items");
-        assertThat(Templates.describe(new MatchExpression.Native.Json(null, List.of())))
-                .isEqualTo("select each top-level value · fields as read");
         assertThat(Templates.describe(new MatchExpression.Record(List.of("sku")))).isEqualTo("fields sku");
         assertThat(Templates.describe(new MatchExpression.Record(List.of()))).isEqualTo("fields as read");
+        assertThat(Templates.holdsPattern(new MatchExpression.Record(List.of()))).isFalse();
+        assertThat(MatchLine.spells(new MatchExpression.Record(List.of()))).isTrue();
     }
 
     @Test
-    void aReadersChipStartsWhereItsCrumbsDo() {
-        // Design 42 2f's review: the chip wrote each kind's start out itself, beside the crumbs'
-        for (final MatchExpression.Native reader : List.<MatchExpression.Native>of(
-                new MatchExpression.Native.Json(null, List.of()),
-                new MatchExpression.Native.Parquet(null, List.of()),
-                new MatchExpression.Native.Xml(null, List.of()))) {
-            final MatchKind kind = MatchKind.of(reader);
-            assertThat(Templates.describe(reader)).as(kind.name())
-                    .isEqualTo("select " + Routes.crumbs(kind, reader.select()).get(0) + " · fields as read");
-        }
-    }
-
-    @Test
-    void aParquetMatchIsItsOwnKindAndNeverNamed() {
-        // Design 42 2b's review: taken for named, it was said never to be dispatched to, and a
-        // named draft kept for it brought the parquet match back
-        final MatchExpression parquet = new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of("sku"));
-        assertThat(MatchKind.of(parquet)).isEqualTo(MatchKind.PARQUET);
-        assertThat(Templates.kind(parquet)).isEqualTo("parquet");
-        assertThat(Templates.describe(parquet)).isEqualTo("select orders[*] · fields sku");
-        assertThat(Templates.describe(new MatchExpression.Native.Parquet(null, List.of())))
-                .isEqualTo("select each row · fields as read");
-        assertThat(Templates.holdsPattern(parquet)).isFalse();
-        assertThat(MatchLine.spells(parquet)).as("the line's, as json is (step 2f)").isTrue();
-    }
-
-    @Test
-    void anXmlMatchIsItsOwnKindAndOfferedAsTheOtherReadersAre() {
-        // Design 42 3a modelled it, never taken for another kind; 3f offers it in the picker and on
-        // the line
-        final MatchExpression xml = new MatchExpression.Native.Xml(Route.parse("EventData.Data[*]"),
-                List.of("@Name"));
-        assertThat(MatchKind.of(xml)).isEqualTo(MatchKind.XML);
-        assertThat(Templates.kind(xml)).isEqualTo("xml");
-        assertThat(Templates.describe(xml)).isEqualTo("select EventData.Data[*] · fields @Name");
-        assertThat(Templates.describe(new MatchExpression.Native.Xml(null, List.of())))
-                .isEqualTo("select each root element · fields as read");
-        assertThat(Templates.holdsPattern(xml)).isFalse();
-        assertThat(MatchKind.OFFERED).contains(MatchKind.XML);
-        assertThat(MatchLine.spells(xml)).isTrue();
-    }
-
-    @Test
-    void thePickerOffersEveryKindTheReadersTogether() {
+    void thePickerOffersEveryKind() {
+        // Design 50 step 2d: a format is read on a dispatch, so it is no kind of match
         assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
-        assertThat(MatchKind.OFFERED.subList(MatchKind.OFFERED.indexOf(MatchKind.JSON),
-                MatchKind.OFFERED.indexOf(MatchKind.JSON) + 4))
-                .containsExactly(MatchKind.JSON, MatchKind.PARQUET, MatchKind.XML, MatchKind.RECORD);
+        assertThat(MatchKind.OFFERED).last().isEqualTo(MatchKind.RECORD);
     }
 }

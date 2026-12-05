@@ -31,7 +31,6 @@ import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
@@ -458,8 +457,7 @@ public final class Templates {
 
     /// The match a kind starts as when there is nothing to carry into it (design 44 §1): the
     /// picker says what kind this match *is*, so choosing one always arrives at that kind —
-    /// an empty pattern, a newline delimiter, a reader's match where its records start (each
-    /// top-level value, row or root element), a record with its fields as read, or the kinds that
+    /// an empty pattern, a newline delimiter, a record with its fields as read, or the kinds that
     /// hold nothing at all.
     public static MatchExpression blank(final MatchKind kind) {
         switch (kind) {
@@ -476,14 +474,8 @@ public final class Templates {
                 return new MatchExpression.Source();
             case ALL:
                 return new MatchExpression.All();
-            case JSON:
-                return new MatchExpression.Native.Json(Route.ROOT, List.of());
             case RECORD:
                 return new MatchExpression.Record(List.of());
-            case PARQUET:
-                return new MatchExpression.Native.Parquet(Route.ROOT, List.of());
-            case XML:
-                return new MatchExpression.Native.Xml(Route.ROOT, List.of());
             default:
                 return new MatchExpression.Named();
         }
@@ -491,7 +483,7 @@ public final class Templates {
 
     /// The one pattern a match holds, or null: a tree's node, a one-part sequence's, and a
     /// regex's as a leaf. Null means either that the match holds no pattern at all — source,
-    /// all, named, delimiter, json, record — or that it holds more than one, which [#holdsPattern] tells
+    /// all, named, delimiter, record — or that it holds more than one, which [#holdsPattern] tells
     /// apart.
     public static PatternNode singlePattern(final MatchExpression match) {
         if (match instanceof MatchExpression.Pattern pattern) {
@@ -538,19 +530,13 @@ public final class Templates {
             // collapses to a space — which reads as "split on a space", the wrong answer to the
             // question the chip is there to answer.
             return "split on " + quote(ControlEscapes.escape(delimiter.delimiter()));
-        } else if (match instanceof MatchExpression.Native reader) {
-            // The route and fields are what tell one reader's template from another (design
-            // 42 §2); an empty route is where the kind's records start.
-            return "select " + (reader.select().isRoot()
-                    ? Routes.start(MatchKind.of(match))
-                    : reader.select().text()) + " · " + describeFields(reader.fields());
         } else if (match instanceof MatchExpression.Record record) {
             return describeFields(record.fields());
         }
         return kind(match);
     }
 
-    /// A native or record match's declared fields, for a chip.
+    /// A record match's declared fields, for a chip.
     ///
     /// @param fields the fields declared, empty when they are taken from the labels read
     /// @return the fields comma-separated, or a phrase saying they are the labels read

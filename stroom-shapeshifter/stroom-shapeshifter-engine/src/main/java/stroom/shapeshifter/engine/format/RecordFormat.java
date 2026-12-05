@@ -91,14 +91,25 @@ public interface RecordFormat {
         return null;
     }
 
-    /// A reader for one template, made once when the template compiles and given only what
-    /// [#check] took.
+    /// Why the fields a read fills are no good for the format, said at compile time: the fields are
+    /// the labels of the record templates the read is offered to, known once they have compiled,
+    /// after [#check] has taken the route and options. By default any name will do.
+    ///
+    /// @param fields the fields the read fills, in group order from 1
+    /// @return why they are refused, in words for the person who wrote them; null where they will do
+    default String checkFields(final List<String> fields) {
+        return null;
+    }
+
+    /// A reader for one read on a dispatch, made once when the apply-templates that holds it
+    /// compiles and given only what [#check] and [#checkFields] took. It is shared by every record
+    /// template in the mode the read dispatches into, so it holds nothing of any one of them.
     ///
     /// @param route   where the records are within each value read
-    /// @param options the options the template gives, by name
-    /// @param fields  the fields the template reads, in group order from 1; only these are to be
-    ///                read, and every other member skipped
-    /// @param image   whether the template reads group 0. An image that has to be made, a
+    /// @param options the options the read gives, by name
+    /// @param fields  the fields the mode's record templates read, together, in group order from 1;
+    ///                only these are to be read, and every other member skipped
+    /// @param image   whether any of them reads group 0. An image that has to be made, a
     ///                serialisation of what was read, is made only where it is; one that costs
     ///                nothing, the record's own bytes in the stream, is given either way, since it
     ///                is what places the record and what its body hands on (design 42 §3)

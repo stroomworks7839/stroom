@@ -18,14 +18,19 @@ package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.Text;
 import stroom.shapeshifter.config.OutputNode.ValueOf;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
+import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -198,5 +203,28 @@ class TestInstructionCards {
 
     private static OutputNode group(final int group) {
         return new ValueOf(RefExpression.group(group));
+    }
+
+    @Test
+    void aReadIsShownAsItsFormatRouteAndOptionsAndNoneIsNothing() {
+        // Design 50 Q-P4: the card shows a read, read-only, so a configuration opens as it was
+        assertThat(Instructions.readLine(null)).isNull();
+        assertThat(Instructions.readLine(new ReadFormat("json", Route.ROOT, Map.of()))).isEqualTo("json");
+        assertThat(Instructions.readLine(new ReadFormat("xml", Route.parse("Event[*]"),
+                Map.of("z", "2", "a", "1")))).as("options in name order, whatever order they were given")
+                .isEqualTo("xml Event[*] a=1 z=2");
+    }
+
+    @Test
+    void anApplyTemplatesSummarySaysWhatItReads() {
+        final ApplyDirective plain = new ApplyDirective(null, "rows", List.of(), ApplyDirective.DEFAULT_MAX_DEPTH,
+                false, null, null);
+        final ApplyDirective reads = new ApplyDirective(null, "rows", List.of(), ApplyDirective.DEFAULT_MAX_DEPTH,
+                false, null, new ReadFormat("json", Route.parse("people[*]"), Map.of()));
+
+        assertThat(Instructions.describe(new ApplyTemplates(reads)))
+                .isEqualTo(Instructions.describe(new ApplyTemplates(plain)).replace(" in mode ",
+                        " read as json people[*] in mode "));
+        assertThat(Instructions.describe(new ApplyTemplates(plain))).doesNotContain("read as");
     }
 }

@@ -115,7 +115,7 @@ public final class Compiler {
     ///
     /// @param project   the configuration
     /// @param functions the functions it may call
-    /// @param formats   the readers its native templates may use: a format with no reader here
+    /// @param formats   the formats its reads may name: a format with no reader here
     ///                  is refused by name
     /// @return the graph
     /// @throws ConfigException if anything in it cannot be compiled
@@ -131,7 +131,7 @@ public final class Compiler {
     ///
     /// @param project  the configuration
     /// @param registry the functions it may call
-    /// @param formats  the readers its native templates may use
+    /// @param formats  the formats its reads may name
     /// @param source   the reading the input is in; never `AUTO`
     /// @return the graph
     /// @throws ConfigException if anything in it cannot be compiled
@@ -149,10 +149,8 @@ public final class Compiler {
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
         // design 19 §4.0's accepted trade for the encodings that never preserved offsets anyway.
-        // So is a single-byte source a native text format reads (design 42 §9e, 3c's review): JSON's
-        // and XML's readers read UTF-8, and the feed's encoding is what decodes their text (X6).
+        // A text format read on a dispatch decodes what it reads itself (WholeStream.openText, X6).
         final Encoding transcodeFrom = RegexEncodings.needsTranscode(source)
-                                       || readsNativeText(project) && source.decodesToUtf8()
                 ? source
                 : null;
         if (transcodeFrom != null) {
@@ -174,7 +172,7 @@ public final class Compiler {
             }
         }
         PatternCompiler.refuseShadowing(project.patterns());
-        final MatchCompiler matches = new MatchCompiler(project.patterns(), formats);
+        final MatchCompiler matches = new MatchCompiler(project.patterns());
         final List<CompiledTemplate> templates = new ArrayList<>(project.templates().size());
         final List<Message> warnings = new ArrayList<>();
 
@@ -186,17 +184,17 @@ public final class Compiler {
             final CompiledMatch match = matches.compile(template, matchEncoding, names);
             final CompiledOp[] body = bodies.compile(template.name(), template.body());
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
-            // The guard's patterns were interned by the match compile above. What it reads of
-            // group 0 is not a reason for a format's arm to make an image: it is decided before a
-            // record is. A record template's guard is decided for each record (design 50 Q-P6), so
-            // what it reads, it reads of the record.
+            // The guard's patterns were interned by the match compile above. A record template's
+            // guard is decided for each record (design 50 Q-P6), so what it reads of group 0 it
+            // reads of the record, and is a reason for a reading to make an image; any other
+            // template's guard is decided before its match is, and is not.
             final boolean perRecord = template.match() instanceof MatchExpression.Record;
             final boolean read = names.setAsideWholeRead();
             final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
             if (!perRecord) {
                 names.restoreWholeRead(read);
             }
-            // A native match is finished last: its fields are the labels the body and captures
+            // A record match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),
                     body, declared, captures, guard, names));
@@ -400,15 +398,4 @@ public final class Compiler {
             }
         }
     }
-
-    // Whether any template reads a native format that is text, whose reader reads UTF-8
-    private static boolean readsNativeText(final Project project) {
-        for (final Template template : project.templates()) {
-            if (template.match() instanceof final MatchExpression.Native format && !format.binary()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
 }

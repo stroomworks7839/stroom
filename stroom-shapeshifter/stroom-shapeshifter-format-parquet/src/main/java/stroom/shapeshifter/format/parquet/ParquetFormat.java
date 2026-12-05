@@ -56,6 +56,19 @@ public final class ParquetFormat implements RecordFormat {
         return true;
     }
 
+    /// A row is a struct and never a list, so a route starts with a column's name (ruling PQ1).
+    @Override
+    public String check(final Route route, final Map<String, String> options) {
+        final String refused = RecordFormat.super.check(route, options);
+        if (refused != null) {
+            return refused;
+        }
+        if (!route.isRoot() && !(route.steps().get(0) instanceof Route.Step.Member)) {
+            return "A parquet route starts with a column's name, since a row is never a list: " + route.text();
+        }
+        return null;
+    }
+
     @Override
     public RecordReader reader(final Route route,
                                final Map<String, String> options,

@@ -674,7 +674,7 @@ pipeline's parser, `validate` and `preview`; with the registry emptied, all thre
 
 Registering JSON made reachable what §3's whole-buffer rule leaves open in production: a json root
 reads its stream whole, and nothing bounded that. A streamed run whose root reads records now holds
-its input whole up to `Run.NATIVE_WHOLE_LIMIT`, 256 MiB (ruled 2026-11-28), read as it arrives so a
+its input whole up to `Run.STREAM_ROOT_LIMIT`, 256 MiB (ruled 2026-11-28), read as it arrives so a
 larger input costs the limit and no more, and past it the run ends with a fatal error that names
 phase 5 and the way round it: a byte template at the root that finds each record and dispatches it
 to the native mode, which streams. A whole-buffer run (`runWhole`, the editor's Run) is its
@@ -1041,7 +1041,7 @@ root reads one says so (`CompiledProject.readsBytes()`). Three things follow fro
 - **Run reads such a record whole.** The editor's sample of a stream was its first
   `maxCharactersPerFetch` bytes, 80,000 by default (`SourceConfig`). Parquet is read from its
   footer, at the end, so any larger file was unreadable in Run. The preview now compiles before it
-  reads, and a binary root's record is read whole, up to `Run.NATIVE_WHOLE_LIMIT`, the limit a
+  reads, and a binary root's record is read whole, up to `Run.STREAM_ROOT_LIMIT`, the limit a
   pipeline holds a native root to. A text record is still read no further than the viewer shows.
   Only the run sees it whole: the trace's input text is cut at the viewer's fetch limit, with
   an INFO that says how much was run over, since a row lies nowhere in it (2e's review).
@@ -1208,7 +1208,7 @@ until 3f. The sample page says an xml match has nothing to try until then. A sto
 
 A review of the branch after 3a found three things in this design's steps, fixed together:
 - **The editor's Run decoded a Parquet record whole to show its first megabyte (2e).** The record
-  is read whole, up to `Run.NATIVE_WHOLE_LIMIT`, and the input's text and its character index,
+  is read whole, up to `Run.STREAM_ROOT_LIMIT`, and the input's text and its character index,
   four bytes to each byte, were made of all of it before the part shown was cut. They are now made
   of the part shown alone; no row's frame lies in the input, so none points past it. A test pins
   that the text is decoded from the bytes shown and never from the record whole.

@@ -42,7 +42,7 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     static final int MAX_DEPTH = 500;
 
     // Jackson's other limits, on a number's length, a name's and a string's, are lifted: the
-    // input bounds them already (Run.NATIVE_WHOLE_LIMIT at the root, the content handed on
+    // input bounds them already (Run.STREAM_ROOT_LIMIT at the root, the content handed on
     // elsewhere), and past one Jackson refuses the document, where P4 reads a number no long
     // holds as its text. Lifting them opens no slow path: a big integer is kept as its text and
     // never made a BigInteger, and a long decimal is read by the JDK's linear parser.

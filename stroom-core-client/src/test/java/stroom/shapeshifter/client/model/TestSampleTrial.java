@@ -108,29 +108,21 @@ class TestSampleTrial {
     }
 
     @Test
-    void aParquetMatchHasNothingInASampleToTryItOn() {
-        // A sample is text (PQ5), and a Parquet file is not: it is run over a stream's record
-        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.PARQUET)))
-                .isEqualTo("A parquet match reads a Parquet file, and a sample is text: there is nothing in a "
-                           + "sample to try it on. Run it over a stream's record instead.");
-    }
-
-    @Test
     void aRecordMatchIsHandedValuesAndTheOthersHaveNoPattern() {
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.RECORD)))
-                .isEqualTo("A record match is handed values, never text: there is nothing in a sample to try it on.");
+                .isEqualTo("A record match is handed the records a read on a dispatch read, or values, never text:"
+                           + " there is nothing in a sample to try it on.");
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.SOURCE)))
                 .isEqualTo("A source match has no pattern to try against a sample.");
     }
 
     @Test
-    void aSampleTriesThePatternsADelimiterAndTheReadersOfText() {
-        // Design 42 3f: xml is text, as json is; parquet is a binary file (PQ5)
+    void aSampleTriesThePatternsAndADelimiter() {
         for (final MatchKind kind : new MatchKind[]{MatchKind.REGEX, MatchKind.TREE, MatchKind.PARTS,
-                MatchKind.DELIMITER, MatchKind.JSON, MatchKind.XML}) {
+                MatchKind.DELIMITER}) {
             assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isTrue();
         }
-        for (final MatchKind kind : new MatchKind[]{MatchKind.PARQUET, MatchKind.RECORD, MatchKind.SOURCE,
+        for (final MatchKind kind : new MatchKind[]{MatchKind.RECORD, MatchKind.SOURCE,
                 MatchKind.ALL, MatchKind.NAMED}) {
             assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isFalse();
         }

@@ -20,7 +20,6 @@ import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.MatchLine;
 import stroom.shapeshifter.client.model.MatchRole;
-import stroom.shapeshifter.client.model.Routes;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.component.client.Component;
@@ -131,8 +130,6 @@ public class TemplateStrip extends Component {
     @UiField
     TextBox matchField;
     @UiField
-    TextBox routeField;
-    @UiField
     FlowPanel delimiterFields;
     @UiField
     TextBox delimiterField;
@@ -186,8 +183,7 @@ public class TemplateStrip extends Component {
         workbench.setOnClick(() -> openWorkbench());
         // Enter in any of the line's fields takes it, and Escape anywhere in it puts it back.
         // The kind box's own Enter opens its list, so it is not one of the fields.
-        for (final TextBox field : List.of(matchField, routeField, delimiterField, containerStartField,
-                containerEndField)) {
+        for (final TextBox field : List.of(matchField, delimiterField, containerStartField, containerEndField)) {
             field.addKeyDownHandler(event -> {
                 if (event.getNativeKeyCode() == KeyCodes.KEY_ENTER) {
                     event.preventDefault();
@@ -258,7 +254,6 @@ public class TemplateStrip extends Component {
         }
         matchOpen = true;
         matchField.setText(line.pattern());
-        routeField.setText(line.route());
         delimiterField.setText(line.delimiter());
         containerStartField.setText(line.containerStart());
         containerEndField.setText(line.containerEnd());
@@ -305,34 +300,14 @@ public class TemplateStrip extends Component {
 
     private void showLineKind(final MatchKind kind) {
         matchField.setVisible(kind == MatchKind.REGEX);
-        routeField.setVisible(MatchLine.reads(kind));
-        if (MatchLine.reads(kind)) {
-            // Where an empty route starts: each top-level value, each row, or each root element
-            routeField.setPlaceholder(Routes.start(kind));
-            routeField.setTitle(routeTitle(kind));
-        }
         delimiterFields.setVisible(kind == MatchKind.DELIMITER);
         focusLine(kind);
-    }
-
-    // What the line's route box says it holds, for the kind it reads
-    private static String routeTitle(final MatchKind kind) {
-        switch (kind) {
-            case PARQUET:
-                return "Where the records are, from each row: orders[*] is each element of its orders column";
-            case XML:
-                return "Where the records are, from each root element: Event[*] is each of its Event children";
-            default:
-                return "Where the records are, from each top-level value: people[*] is each element of people";
-        }
     }
 
     private void focusLine(final MatchKind kind) {
         if (kind == MatchKind.DELIMITER) {
             delimiterField.setFocus(true);
             delimiterField.selectAll();
-        } else if (MatchLine.reads(kind)) {
-            routeField.setFocus(true);
         } else if (kind == MatchKind.RECORD) {
             // No field: the keyboard stays on the kind
             matchKindBox.focus();
@@ -347,7 +322,7 @@ public class TemplateStrip extends Component {
                 ? MatchKind.REGEX
                 : line.kind();
         return new MatchLine(opened, matchField.getText(), delimiterField.getText(),
-                containerStartField.getText(), containerEndField.getText(), routeField.getText())
+                containerStartField.getText(), containerEndField.getText())
                 .withKind(matchKindBox.getValue());
     }
 
@@ -396,8 +371,8 @@ public class TemplateStrip extends Component {
         setMatchError(null);
     }
 
-    /// Says what is wrong with the open line — a regex that does not compile, a delimiter with
-    /// nothing to split on, a route that is no route — or that nothing is. The field of the kind
+    /// Says what is wrong with the open line — a regex that does not compile, or a delimiter with
+    /// nothing to split on — or that nothing is. The field of the kind
     /// shown is the one marked.
     ///
     /// @param error The reason, or null when nothing is wrong or nothing is open.
@@ -410,10 +385,8 @@ public class TemplateStrip extends Component {
         final MatchKind kind = getMatchLine().kind();
         final TextBox marked = kind == MatchKind.DELIMITER
                 ? delimiterField
-                : MatchLine.reads(kind)
-                        ? routeField
-                        : matchField;
-        for (final TextBox field : List.of(matchField, routeField, delimiterField)) {
+                : matchField;
+        for (final TextBox field : List.of(matchField, delimiterField)) {
             if (invalid && field == marked) {
                 field.getElement().setAttribute("aria-invalid", "true");
             } else {

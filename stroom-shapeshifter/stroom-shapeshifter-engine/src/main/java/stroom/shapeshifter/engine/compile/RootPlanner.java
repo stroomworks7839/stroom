@@ -130,8 +130,7 @@ final class RootPlanner {
     }
 
     // Whether a body, any element or branch within it, holds an apply-templates that reads a binary
-    // format: a stream root's whose does is handed its input as the bytes stored, as a binary
-    // format's arm was
+    // format: a stream root's whose does is handed its input as the bytes stored
     private static boolean readsBinary(final List<OutputNode> body, final FormatRegistry formats) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
@@ -226,9 +225,8 @@ final class RootPlanner {
         return false;
     }
 
-    /// An apply-templates in any of its instructions: into bytes, a format or records.
+    /// An apply-templates in either of its instructions: into bytes, or into records.
     private static boolean isApply(final CompiledOp op) {
-        return op instanceof CompiledOp.Apply || op instanceof CompiledOp.ApplyNative
-               || op instanceof CompiledOp.ApplyRecords;
+        return op instanceof CompiledOp.Apply || op instanceof CompiledOp.ApplyRecords;
     }
 }

@@ -1,0 +1,17 @@
+<!DOCTYPE ui:UiBinder SYSTEM "http://dl.google.com/gwt/DTD/xhtml.ent">
+<ui:UiBinder xmlns:ui="urn:ui:com.google.gwt.uibinder"
+             xmlns:t="urn:import:stroom.widget.text.client"
+             xmlns:g="urn:import:com.google.gwt.user.client.ui"
+             xmlns:ss="urn:import:stroom.shapeshifter.client.component">
+    <!-- A record match (design 42 §9c, design 50 §15): its fields. Where its records come from is
+         the read on the apply-templates that dispatches to its mode. -->
+    <g:FlowPanel styleName="workbench-form__right">
+        <g:FlowPanel styleName="workbench-form__section">
+            <ss:DefinitionList ui:field="fields" heading="Fields" kind="field"/>
+            <t:Label ui:field="fieldsNote" styleName="edit-form__description"/>
+        </g:FlowPanel>
+        <g:FlowPanel styleName="workbench-form__section">
+            <t:Label ui:field="description" styleName="edit-form__description"/>
+        </g:FlowPanel>
+    </g:FlowPanel>
+</ui:UiBinder>

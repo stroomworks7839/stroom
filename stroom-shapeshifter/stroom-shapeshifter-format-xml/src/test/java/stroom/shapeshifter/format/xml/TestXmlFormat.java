@@ -16,10 +16,14 @@
 
 package stroom.shapeshifter.format.xml;
 
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -31,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// XML as a format (design 50 §5): what it says of itself, and its reader opened on a stream,
 /// whole, a slice of one, or one not over memory.
@@ -91,6 +96,60 @@ class TestXmlFormat {
             assertThat(groups[1]).isEqualTo(TypedValue.of("ann"));
             assertThat(records.next(groups)).isEqualTo(Records.END);
         }
+    }
+
+    @Test
+    void aRouteThatGoesOnPastAnAttributeOrItsTextIsRefused() {
+        // 3e's review, moved from the xml match in step 2d: an attribute or #text is text, so a
+        // step after it reached nothing in silence
+        final XmlFormat xml = new XmlFormat();
+
+        assertThat(xml.check(Route.parse("Event[*].@Id.Value"), Map.of()))
+                .isEqualTo("An xml route reaches nothing past an attribute or an element's #text, which are text"
+                           + " and hold no members: Event[*].@Id.Value");
+        assertThat(xml.check(Route.parse("Data.#text[1]"), Map.of())).endsWith(": Data.#text[1]");
+        // Over one value, [*] and [0] are that value, so they may follow
+        assertThat(xml.check(Route.parse("Data.@Name[*][0]"), Map.of())).isNull();
+        assertThat(xml.check(Route.parse("System.Provider.@Name"), Map.of())).isNull();
+        // An element's children may be one or many, so a route may start at an element too
+        assertThat(xml.check(Route.parse("[*]"), Map.of())).isNull();
+    }
+
+    @Test
+    void aNameWithAPrefixIsRefusedForALaterRuling() {
+        // X7: a name is its local name; a prefix is kept free to mean something later
+        final XmlFormat xml = new XmlFormat();
+
+        assertThat(xml.check(Route.parse("System.ev:Provider"), Map.of()))
+                .isEqualTo("An xml read names elements and attributes by their local name, without a prefix, so"
+                           + " 'ev:Provider' in its route System.ev:Provider names nothing: write it without the"
+                           + " prefix");
+        assertThat(xml.check(Route.parse("[\"xsi:type\"]"), Map.of())).contains("'xsi:type'");
+        assertThat(xml.checkFields(List.of("EventID", "ev:Level")))
+                .isEqualTo("An xml read names elements and attributes by their local name, without a prefix, so"
+                           + " 'ev:Level' in the fields its record templates read names nothing: write it without"
+                           + " the prefix");
+        assertThat(xml.checkFields(List.of("@Name", "#text"))).isNull();
+    }
+
+    @Test
+    void aPrefixedFieldIsRefusedAtCompileNamingTheTemplateThatReads() {
+        final String project = """
+                {"name": "prefixed", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                     "read": {"format": "xml"}, "mode": "events"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
+                   "match": {"record": {"fields": ["ev:Level"]}}, "body": []}]}
+                """;
+
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,
+                FormatRegistry.builder().register(new XmlFormat()).build()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'source' reads xml on an apply-templates: An xml read names"
+                                        + " elements and attributes by their local name");
     }
 
     private static RecordReader reader() {

@@ -35,7 +35,7 @@ import java.nio.charset.StandardCharsets;
 public final class WholeStream {
 
     /// The most a reader holds whole of a stream not over memory: 256 MiB, the bound design 42
-    /// put on a native root (ruling 5).
+    /// put on reading the input whole (ruling 5).
     public static final int LIMIT = 256 * 1024 * 1024;
 
     private WholeStream() {
@@ -55,7 +55,7 @@ public final class WholeStream {
 
     /// Open a stream's records from its bytes held whole, as text a reader reads as UTF-8: a stream
     /// whose bytes are text in another encoding, a single-byte one or UTF-16, is decoded to UTF-8
-    /// first (design 42 X6), as a source in it was decoded for a text format's arm, and its records
+    /// first (design 42 X6), as a source in it once was transcoded for a format's read, and its records
     /// are counted in what was decoded. A binary format opens with [#open(TypedValue.Stream, Opener)],
     /// its bytes as stored.
     ///
@@ -99,7 +99,7 @@ public final class WholeStream {
 
     // A stream whose bytes are text in another encoding than UTF-8, a single-byte one or UTF-16,
     // decoded to UTF-8 for a reader that reads UTF-8 (design 42 X6), as a source in it was decoded
-    // for a format's arm; its records are counted in what was decoded
+    // for a format's read; its records are counted in what was decoded
     private static Records decoded(final TypedValue.Stream stream, final Opener opener, final int limit) {
         final byte[] bytes;
         try {

@@ -56,6 +56,20 @@ class TestParquetFormat {
     }
 
     @Test
+    void aRouteStartsWithAColumnSinceNoRowIsAList() {
+        // Ruling PQ1, moved from the parquet match in step 2d
+        final ParquetFormat parquet = new ParquetFormat();
+
+        assertThat(parquet.check(Route.parse("[*]"), Map.of()))
+                .isEqualTo("A parquet route starts with a column's name, since a row is never a list: [*]");
+        assertThat(parquet.check(Route.parse("[0].a"), Map.of()))
+                .startsWith("A parquet route starts with a column's name");
+        assertThat(parquet.check(Route.parse("orders[*]"), Map.of())).isNull();
+        assertThat(parquet.check(Route.ROOT, Map.of())).isNull();
+        assertThat(parquet.check(Route.ROOT, Map.of("x", "1"))).isEqualTo("The parquet format takes no option 'x'");
+    }
+
+    @Test
     void itsReaderReadsAStreamNeverMakingAnImage() throws IOException {
         final byte[] data = Files.readAllBytes(CITIES);
         final TypedValue[] groups = new TypedValue[2];

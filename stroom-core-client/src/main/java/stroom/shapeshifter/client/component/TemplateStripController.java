@@ -690,9 +690,8 @@ public class TemplateStripController extends Controller {
 
     /// The match line taken (design 47 B, reassessed 2026-11-18, and G; design 42 F5): a
     /// regex's pattern is what was typed, and its flags and advance are as they were; a
-    /// delimiter's character and container are, and its escape is as it was; a reader's match's
-    /// route is, and its fields are as they were, or as read where it was another kind — those
-    /// are the workbench's. A record is its kind alone, taken as it is chosen. Another kind
+    /// delimiter's character and container are, and its escape is as it was. A record is its kind
+    /// alone, taken as it is chosen, its fields as they were — those are the workbench's. Another kind
     /// chosen on the line replaces the match, after asking where that throws away something the
     /// author wrote; a record refused there closes the line, as it has nothing to put right.
     ///
@@ -727,7 +726,8 @@ public class TemplateStripController extends Controller {
             afterMatch(id, entered);
             return;
         }
-        final String question = "Make the match " + MatchExpression.Native.article(line.kind().label()) + "? The "
+        // Every kind the line offers is said with "a": a regex, a delimiter, a record
+        final String question = "Make the match a " + line.kind().label() + "? The "
                                 + Templates.kind(template.match()) + " it holds, "
                                 + Templates.describe(template.match()) + ", goes.";
         asking = true;

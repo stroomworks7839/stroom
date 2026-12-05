@@ -74,21 +74,23 @@ class TestShapeshifterFormats {
     private static final String INPUT = "{\"people\": [{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"},\n"
                                         + "            {\"name\": \"Bob\", \"age\": 7}]}";
 
-    /// The workbench's trial of the person template: its match alone at the root, with no body,
-    /// as `Templates.experiment` makes it.
-    private static final String TRIAL = """
+    /// A read of `people[*]` and nothing done with what it reads: the document reading its input
+    /// into one record template with no body.
+    private static final String READ_ALONE = """
             {"name": "people", "version": 5,
              "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "person",
-               "match": {"json": {"select": "people[*]"}}}
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                 "read": {"format": "json", "route": "people[*]"}, "mode": "people"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record"}
              ]}
             """;
 
     /// `json_to_xml_native` as the editor writes it (design 46's seventh rung): `text` cards for the
-    /// envelope, and the record's line as the cards a typed line splits into. The twin of
-    /// `ShapeshifterJsonNativeStories.PROJECT`, which the walkthrough builds: the client module
-    /// cannot be read from here, so a change to either is made to both.
+    /// envelope, and the record's line as the cards a typed line splits into, the document reading
+    /// its input as JSON (design 50 §15). The twin of `ShapeshifterJsonNativeStories.PROJECT`: the
+    /// client module cannot be read from here, so a change to either is made to both.
     private static final String AS_THE_EDITOR_WRITES_IT = """
             {
              "name": "json_to_xml_native",
@@ -98,10 +100,11 @@ class TestShapeshifterFormats {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
                 {"text": "<records>\\n"},
-                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "records"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                  "read": {"format": "json"}, "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": {"json": {"fields": ["name", "age", "city", "role", "department"]}},
+               "match": {"record": {"fields": ["name", "age", "city", "role", "department"]}},
                "body": [
                 {"text": "<record><name>"},
                 {"value-of": {"parts": [{"capture": {"label": "name"}}]}},
@@ -207,12 +210,12 @@ class TestShapeshifterFormats {
                 .containsExactly("person", "person");
     }
 
-    /// The workbench's trial of a json match (design 42 §9c, F3): the match alone at the root,
-    /// with no body, as `Templates.experiment` makes it. Each record is a frame placed where it
-    /// lies in the sample, which is what the sample page marks.
+    /// A read of JSON with nothing done with what it reads (design 42 §9c, F3, design 50 §15):
+    /// each record is a frame placed where it lies in the sample, which is what the sample page
+    /// marks.
     @Test
-    void aJsonMatchTriedAloneIsPlacedWhereItsRecordsLie() {
-        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(TRIAL, INPUT));
+    void aJsonReadAloneIsPlacedWhereItsRecordsLie() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(READ_ALONE, INPUT));
 
         assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
         assertThat(trace.getMessages()).isEmpty();
@@ -224,16 +227,16 @@ class TestShapeshifterFormats {
                         tuple((long) INPUT.indexOf(bob), bob.length()));
     }
 
-    /// A sample the reader cannot read says so in the trial's messages, for the sample page to
+    /// A sample the reader cannot read says so in the preview's messages, for the sample page to
     /// show: the records before the fault are read, and none after it.
     @Test
-    void aJsonTrialOfASampleThatIsNoJsonSaysWhy() {
+    void aJsonReadOfASampleThatIsNoJsonSaysWhy() {
         final String broken = "{\"people\": [{\"name\": \"Ann\"}, {\"name\": ]}";
-        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(TRIAL, broken));
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(READ_ALONE, broken));
 
         assertThat(trace.isCompiled()).isTrue();
         assertThat(trace.getFrames()).hasSize(1);
-        // Fatal, as the trial's project does not ignore errors
+        // Fatal, as the project does not ignore errors
         assertThat(trace.getMessages()).singleElement().satisfies(message -> {
             assertThat(message.getSeverity()).isEqualTo("FATAL");
             assertThat(message.getText()).contains("the JSON cannot be read");

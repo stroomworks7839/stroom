@@ -46,15 +46,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// its module, with nothing in the pipeline naming it.
 class TestStroomFormats {
 
-    /// One template reading `people[*]` of a json input.
+    /// The document reading `people[*]` of a json input into one record template.
     private static final String PEOPLE = """
             {"name": "people", "version": 5,
              "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "people"}}]},
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                 "read": {"format": "json", "route": "people[*]"}, "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
-               "match": {"json": {"select": "people[*]"}}}
+               "match": "record"}
              ]}
             """;
 
@@ -68,13 +69,14 @@ class TestStroomFormats {
     }
 
     @Test
-    void aStroomThatInstallsNoFormatHasNoneAndRefusesATemplateThatReadsOne() {
+    void aStroomThatInstallsNoFormatHasNoneAndRefusesAReadOfOne() {
         final StroomFormats none = Guice.createInjector(DECLARED).getInstance(StroomFormats.class);
 
         assertThat(none.registry().names()).isEmpty();
         assertThatThrownBy(() -> compile(none))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'person' reads json, and no json reader is registered with this compile");
+                .hasMessage("Template 'root' reads 'json' on an apply-templates, and no json reader is registered with"
+                            + " this compile");
     }
 
     @Test

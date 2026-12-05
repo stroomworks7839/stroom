@@ -22,7 +22,6 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 
@@ -76,24 +75,5 @@ class SampleExperimentTest {
         assertThat(bare.body()).isEmpty();
         // And it is a project the reader accepts, since that is how it travels.
         assertThat(ProjectText.parse(ProjectText.print(experiment)).templates().get(0).match()).isEqualTo(rich.match());
-    }
-
-    @Test
-    void aJsonMatchIsTriedWithItsRouteAndFieldsAtTheRoot() {
-        // Design 42 §9c, F3: what the trial keeps of a json match is the match whole, route and
-        // fields, so the records it marks are the ones the template's own route reaches
-        final MatchExpression json = new MatchExpression.Native.Json(Route.parse("people[*]"), List.of("name"));
-        final Template person = Templates.withBody(
-                Templates.withMatch(Templates.create("person", "people", false), json),
-                List.of(new OutputNode.Text("x")));
-        final Project project = new Project("p", 3, null, List.of(person), null);
-
-        final Template bare = Templates.experiment(project, person).templates().get(0);
-
-        assertThat(bare.match()).isEqualTo(json);
-        assertThat(bare.mode()).as("at the root, where the sample is the input").isNull();
-        assertThat(bare.body()).isEmpty();
-        assertThat(ProjectText.parse(ProjectText.print(Templates.experiment(project, person)))
-                .templates().get(0).match()).isEqualTo(json);
     }
 }

@@ -50,6 +50,43 @@ public final class XmlFormat implements RecordFormat {
         return true;
     }
 
+    /// A route is JSON's grammar, but an attribute or `#text` holds no members, so no step after one
+    /// reaches anything but that one value (3e's review); and a name is an element's or attribute's
+    /// local name (X7), so one with a prefix is refused, to be free to mean something later.
+    @Override
+    public String check(final Route route, final Map<String, String> options) {
+        final String refused = RecordFormat.super.check(route, options);
+        if (refused != null) {
+            return refused;
+        }
+        boolean text = false;
+        for (final Route.Step step : route.steps()) {
+            if (text && (step instanceof Route.Step.Member
+                         || step instanceof final Route.Step.Index index && index.index() != 0)) {
+                return "An xml route reaches nothing past an attribute or an element's #text, which are text and"
+                       + " hold no members: " + route.text();
+            }
+            if (step instanceof final Route.Step.Member member) {
+                if (prefixed(member.name())) {
+                    return unprefixed(member.name(), "its route " + route.text());
+                }
+                text = member.name().startsWith("@") || "#text".equals(member.name());
+            }
+        }
+        return null;
+    }
+
+    /// A field is an element's or attribute's local name (X7), so one with a prefix is refused.
+    @Override
+    public String checkFields(final List<String> fields) {
+        for (final String field : fields) {
+            if (prefixed(field)) {
+                return unprefixed(field, "the fields its record templates read");
+            }
+        }
+        return null;
+    }
+
     @Override
     public RecordReader reader(final Route route,
                                final Map<String, String> options,
@@ -57,5 +94,16 @@ public final class XmlFormat implements RecordFormat {
                                final boolean image) {
         // Group 0 is always the record's own bytes (X5), so whether the template reads it is not asked
         return new XmlReader(route, fields);
+    }
+
+    // Whether a name has a prefix, which a local name has not (X7)
+    private static boolean prefixed(final String name) {
+        return name.indexOf(':') >= 0;
+    }
+
+    // Why a prefixed name names nothing
+    private static String unprefixed(final String name, final String where) {
+        return "An xml read names elements and attributes by their local name, without a prefix, so '" + name
+               + "' in " + where + " names nothing: write it without the prefix";
     }
 }

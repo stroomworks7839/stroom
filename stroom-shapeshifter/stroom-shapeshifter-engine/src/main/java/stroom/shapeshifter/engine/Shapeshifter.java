@@ -63,13 +63,13 @@ public final class Shapeshifter {
         return Compiler.compile(project, registry, source);
     }
 
-    /// Compile a configuration against the functions it may call and the formats its native
-    /// templates may read (design 42 §4): a format with no reader registered is a
+    /// Compile a configuration against the functions it may call and the formats its reads may
+    /// name (design 42 §4, design 50 §15): a format with no reader registered is a
     /// [ConfigException], by name.
     ///
     /// @param project   the configuration
     /// @param functions the functions it may call
-    /// @param formats   the readers its native templates may use
+    /// @param formats   the formats its reads may name
     /// @return the graph
     public static CompiledProject compile(final Project project,
                                           final FunctionRegistry functions,
@@ -78,11 +78,11 @@ public final class Shapeshifter {
     }
 
     /// Compile a configuration for a reading, against the functions it may call and the formats
-    /// its native templates may read: [#compile(Project, FunctionRegistry, Encoding)] with readers.
+    /// its reads may name: [#compile(Project, FunctionRegistry, Encoding)] with readers.
     ///
     /// @param project   the configuration
     /// @param functions the functions it may call
-    /// @param formats   the readers its native templates may use
+    /// @param formats   the formats its reads may name
     /// @param source    the reading the input is in; never `auto`
     /// @return the graph
     public static CompiledProject compile(final Project project,

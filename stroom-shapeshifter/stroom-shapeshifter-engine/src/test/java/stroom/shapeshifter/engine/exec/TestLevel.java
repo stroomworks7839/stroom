@@ -43,17 +43,14 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-/// A level of native templates (design 42 §3, phase 0 step 0a), run over a test reader of fixed
-/// records, since nothing in the model can name a reader yet. Each configuration is compiled with
-/// `json` templates whose reader is the test's, registered for the compile: each template's `select`
-/// names the reader it gets.
+/// A level of records read on a dispatch (design 42 §3, design 50 §15), run over a test reader of
+/// fixed records. Each configuration is compiled with a `json` format whose reader is the test's,
+/// registered for the compile: each read's `route` names the reader it gets.
 class TestLevel {
 
     private static final String ROW = "{\"value-of\": {\"parts\": [{\"text\": \"[\"}, "
@@ -98,20 +95,6 @@ class TestLevel {
     }
 
     @Test
-    void theTemplatesOfALevelEachReadTheWholeRegionInTurn() {
-        // There is no cursor to choose between them: each reader is opened on the region and
-        // every record it reads is its template's, the first template's all before the second's.
-        final Reader first = new Reader(
-                record(0, 1, null, utf8("a"), null),
-                record(1, 2, null, utf8("b"), null));
-        final Reader second = new Reader(record(0, 2, null, utf8("c"), null));
-        final Ran ran = runWhole(config(template("first", ROW, ""), template("second", ROW, "")),
-                Map.of("first", first, "second", second), "ab");
-
-        assertThat(ran.output()).isEqualTo("[a:][b:][c:]");
-    }
-
-    @Test
     void maxMatchStopsAskingForRecords() {
         final Reader reader = new Reader(
                 record(0, 1, null, utf8("a"), null),
@@ -141,8 +124,8 @@ class TestLevel {
     @Test
     void aReadersStructuredFieldIsCopiedWhenItIsCaptured() {
         // The reader fills one map for every record, as a reader reusing its maps would. The
-        // first template keeps the first record's map, and the second template's records then
-        // rebind the reader's map: what was kept is the configuration's own copy (design 42 §2).
+        // first template keeps the first record's map, and the records the second template takes
+        // then rebind the reader's map: what was kept is the configuration's own copy (design 42 §2).
         final TypedValue.Map shared = new TypedValue.Map();
         final Reader reader = new Reader(shared, "k", "a", "b", "c");
         final String keep = template("keep", "{\"text\": \"\"}", ", \"match_limits\": {\"max_match\": 1},"
@@ -150,10 +133,11 @@ class TestLevel {
         final String show = template("show", "{\"value-of\": {\"parts\": [{\"get\": {\"of\": {\"parts\": "
                 + "[{\"get\": {\"of\": \"seen\", \"key\": 1}}]}, \"key\": \"k\"}}]}}", "");
         final Ran ran = runWhole(declaring("{\"name\": \"seen\", \"type\": \"list\"}", keep, show),
-                Map.of("keep", reader, "show", reader), "x");
+                Map.of("people", reader), "x");
 
         assertThat(ran.messages()).isEmpty();
-        assertThat(ran.output()).isEqualTo("aaa");
+        // Not "bc": the second and third records rebound the reader's map after it was kept
+        assertThat(ran.output()).isEqualTo("aa");
     }
 
     @Test
@@ -197,8 +181,8 @@ class TestLevel {
 
     @Test
     void aStreamedRunHandsTheReaderTheWholeInput() {
-        // Streaming a native format is design 42's phase 5; until then its level reads the
-        // input whole, however small the configuration's buffer.
+        // A document that reads its input holds it whole until the input is a stream read in
+        // order (design 50 phase 3), however small the configuration's buffer.
         final Reader reader = new Reader(record(0, 6, null, utf8("a"), null));
         final CompiledProject compiled = compile(config(template("people", ROW, "")), Map.of("people", reader));
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -318,7 +302,7 @@ class TestLevel {
         assertThat(ran.messages()).containsExactly(
                 new Message(Severity.ERROR, "Template 'people' could not read a record: a broken record"),
                 new Message(Severity.ERROR,
-                        "Template 'people' could not read past content offset 0; the level cannot make progress."));
+                        "Mode 'records' could not read past content offset 0; the level cannot make progress."));
         assertThat(reader.asked).isEqualTo(2);
     }
 
@@ -346,7 +330,7 @@ class TestLevel {
         final String line = """
                 {"id": "%s", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "[a-z]+\\n?"}},
-                 "body": [%s]}""".formatted(id("line"), dispatch("records", "{\"group\": 0}"));
+                 "body": [%s]}""".formatted(id("line"), read("records", "{\"group\": 0}", "people"));
         final Ran ran = runWhole(rooted("lines", line, template("people", ROW, "")),
                 Map.of("people", reader), "ab\ncd\n");
 
@@ -363,7 +347,7 @@ class TestLevel {
         final String line = """
                 {"id": "%s", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "[a-z]+\\n?"}},
-                 "body": [%s]}""".formatted(id("line"), dispatch("records", "{\"group\": 0}"));
+                 "body": [%s]}""".formatted(id("line"), read("records", "{\"group\": 0}", "people"));
         final Ran ran = runWhole(rooted("lines", line, template("people", ROW, ", \"ignore_errors\": true")),
                 Map.of("people", reader), "ab\ncd\n");
 
@@ -429,20 +413,20 @@ class TestLevel {
         final Reader inner = new Reader(record(0, 1, null, utf8("never"), null));
         final String innerTemplate = template("inner", ROW, "").replace("\"mode\": \"records\"", "\"mode\": \"inner\"");
 
-        final Ran ended = runWhole(config(template("people", dispatch("inner", "{\"label\": \"age\"}"), ""),
+        final Ran ended = runWhole(config(template("people", read("inner", "{\"label\": \"age\"}", "inner"), ""),
                         innerTemplate),
                 Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
                         "inner", inner), "x");
         assertThat(ended.messages()).containsExactly(new Message(Severity.FATAL,
-                "Mode 'inner' reads a format, and was handed a list, which has no bytes to read"));
+                "Mode 'inner' is handed what is read as json, and was handed a list, which has no bytes to read"));
 
-        final String gated = dispatch("inner", "{\"label\": \"age\"}")
+        final String gated = read("inner", "{\"label\": \"age\"}", "inner")
                 .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
         final Ran skipped = runWhole(config(template("people", gated, ""), innerTemplate),
                 Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
                         "inner", inner), "x");
         assertThat(skipped.messages()).containsExactly(new Message(Severity.ERROR,
-                "Mode 'inner' reads a format, and was handed a list, which has no bytes to read"));
+                "Mode 'inner' is handed what is read as json, and was handed a list, which has no bytes to read"));
         assertThat(inner.opened).isEmpty();
     }
 
@@ -464,9 +448,9 @@ class TestLevel {
     }
 
     @Test
-    void aNamedTemplateListedFirstAtTheRootLeavesTheRootAReaders() {
-        // The root's templates are its mode's, a named one among them where it shares the mode:
-        // listed first, it must not send the input down the byte path, where nothing would match.
+    void aNamedTemplateListedFirstInAModeAReadReachesReadsNothing() {
+        // A read is offered to its mode's templates, a named one among them where it shares the
+        // mode: listed first, it is passed over, and the record template still takes every record.
         final String helper = """
                 {"id": "00000000-0000-0000-0000-000000000098", "name": "helper", "mode": "records",
                  "match": "named", "body": [{"text": "!"}]}""";
@@ -561,10 +545,11 @@ class TestLevel {
                 record(2, 4, null, utf8("bob"), null));
         final String inner = """
                 {"id": "%s", "name": "inner", "mode": "inner",
-                 "match": {"json": {"select": "inner", "fields": ["name", "age"]}},
+                 "match": {"record": {"fields": ["name", "age"]}},
                  "body": [{"value-of": {"parts": [{"text": "<"}, {"capture": {"label": "name"}}, {"text": ">"}]}}]}"""
                 .formatted(id("inner"));
-        final Ran ran = runWhole(config(template("people", ROW + ", " + dispatch("inner", "{\"label\": \"name\"}"), ""),
+        final String handOn = read("inner", "{\"label\": \"name\"}", "inner");
+        final Ran ran = runWhole(config(template("people", ROW + ", " + handOn, ""),
                         inner),
                 Map.of("people", reader, "inner", reader), "abcd");
 
@@ -642,11 +627,16 @@ class TestLevel {
                + "\"mode\": \"" + mode + "\"}}";
     }
 
-    /// A configuration whose source dispatches its input to `rootMode`.
+    /// An apply-templates reading `json` from what the capture reference `capture` names into
+    /// `mode`, its reader the one registered under `route`.
+    private static String read(final String mode, final String capture, final String route) {
+        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": " + capture + "}]}, "
+               + "\"read\": {\"format\": \"json\", \"route\": \"" + route + "\"}, \"mode\": \"" + mode + "\"}}";
+    }
+
+    /// A configuration whose document hands its input to byte mode `rootMode`, reading nothing.
     private static String rooted(final String rootMode, final String... templates) {
-        // The document's dispatch is the first in the configuration; a template's may follow.
-        return declaring("", templates).replaceFirst(Pattern.quote("\"mode\": \"records\"}}]}"),
-                Matcher.quoteReplacement("\"mode\": \"" + rootMode + "\"}}]}"));
+        return document("", dispatch(rootMode, "{\"group\": 0}"), templates);
     }
 
     /// A watched whole-buffer run of a level whose records hand their image to a byte mode,
@@ -682,37 +672,42 @@ class TestLevel {
         final String[] all = Arrays.copyOf(templates, templates.length + 1);
         all[templates.length] = WORD;
         final TraceRecorder trace = new TraceRecorder();
-        Shapeshifter.runWhole(compile(config(all), Map.of()), input.getBytes(StandardCharsets.UTF_8),
+        Shapeshifter.runWhole(compile(rooted("records", all), Map.of()), input.getBytes(StandardCharsets.UTF_8),
                 new XmlByteSink(new ByteArrayOutputStream()), trace);
         return trace;
     }
 
-    /// A configuration whose source dispatches its whole input to mode `records`.
+    /// A configuration whose document reads its whole input into mode `records` with the reader
+    /// registered as `people`.
     private static String config(final String... templates) {
         return declaring("", templates);
     }
 
-    /// The same, with the source declaring what `declarations` holds, which lasts the run.
+    /// The same, with the document declaring what `declarations` holds, which lasts the run.
     private static String declaring(final String declarations, final String... templates) {
+        return document(declarations, read("records", "{\"group\": 0}", "people"), templates);
+    }
+
+    /// A configuration whose document declares `declarations` and holds the one apply-templates `apply`.
+    private static String document(final String declarations, final String apply, final String... templates) {
         return """
-                {"name": "native", "version": 5,
+                {"name": "records", "version": 5,
                  "source": {"buffer_size": 2, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "declarations": [%s],
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                 "mode": "records"}}]},
+                   "body": [%s]},
                   %s]}
-                """.formatted(declarations, String.join(",\n", templates));
+                """.formatted(declarations, apply, String.join(",\n", templates));
     }
 
-    /// A `json` template in mode `records`, its fields `name` and `age` and its reader the one
-    /// registered under its own name; `more` is added to its JSON object.
+    /// A record template in mode `records`, its fields `name` and `age`; `more` is added to its
+    /// JSON object.
     private static String template(final String name, final String body, final String more) {
         return """
                 {"id": "%s", "name": "%s", "mode": "records",
-                 "match": {"json": {"select": "%s", "fields": ["name", "age"]}}%s,
-                 "body": [%s]}""".formatted(id(name), name, name, more, body);
+                 "match": {"record": {"fields": ["name", "age"]}}%s,
+                 "body": [%s]}""".formatted(id(name), name, more, body);
     }
 
     private static String id(final String name) {
@@ -727,8 +722,8 @@ class TestLevel {
         return new Ran(output.toString(StandardCharsets.UTF_8), messages);
     }
 
-    /// The configuration compiled with a `json` reader that hands each template the reader named
-    /// by its `select`, told whether the template reads group 0.
+    /// The configuration compiled with a `json` format that hands each read the reader named by
+    /// its `route`, told whether a template it reads for reads group 0.
     private static CompiledProject compile(final String json, final Map<String, RecordReader> readers) {
         final FormatRegistry formats = FormatRegistry.builder()
                 .register(new FakeFormat("json", (route, fields, image) -> {

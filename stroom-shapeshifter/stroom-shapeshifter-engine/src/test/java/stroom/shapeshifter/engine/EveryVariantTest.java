@@ -156,14 +156,7 @@ class EveryVariantTest {
                 new MatchExpression.Delimiter(",", "\\", "\"", "\""),
                 new MatchExpression.Source(),
                 new MatchExpression.Named(),
-                // A format a library reads (design 42), with all it can say and with nothing,
-                // which is written as the bare name
-                new MatchExpression.Native.Json(Route.parse("users[*]"), List.of("name", "age")),
-                new MatchExpression.Native.Json(Route.ROOT, List.of()),
-                new MatchExpression.Native.Parquet(Route.parse("orders[*]"), List.of("sku", "qty")),
-                new MatchExpression.Native.Parquet(Route.ROOT, List.of()),
-                new MatchExpression.Native.Xml(Route.parse("EventData.Data[*]"), List.of("@Name", "#text")),
-                new MatchExpression.Native.Xml(Route.ROOT, List.of()),
+                // A record, with its fields and with none, which is written as the bare name
                 new MatchExpression.Record(List.of("sku", "qty")),
                 new MatchExpression.Record(List.of()),
                 // The pattern tree, every node once (design 38)

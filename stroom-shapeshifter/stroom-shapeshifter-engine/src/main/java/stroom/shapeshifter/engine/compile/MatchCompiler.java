@@ -22,8 +22,6 @@ import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.engine.text.Encoding;
@@ -51,13 +49,10 @@ final class MatchCompiler {
 
     private final Map<PatternKey, BytePattern> patterns = new HashMap<>();
     private final Map<String, PatternNode> library;
-    private final FormatRegistry formats;
 
     /// @param library the project's own pattern parts (design 44 §3), what a tree's `ref` names first
-    /// @param formats the readers a native match may use (design 42 §4)
-    MatchCompiler(final Map<String, PatternNode> library, final FormatRegistry formats) {
+    MatchCompiler(final Map<String, PatternNode> library) {
         this.library = library;
-        this.formats = formats;
     }
 
     /// Every pattern interned so far, keyed by text, flags and encoding.
@@ -174,12 +169,8 @@ final class MatchCompiler {
             case final MatchExpression.All ignored -> new CompiledMatch.All();
             case final MatchExpression.Source ignored -> new CompiledMatch.Source();
             case final MatchExpression.Named ignored -> new CompiledMatch.Named();
-            // Their fields are their labels, and which those are is known only once the body and
+            // Its fields are its labels, and which those are is known only once the body and
             // captures have compiled, unless they are listed: finish() completes the match then.
-            case final MatchExpression.Native match -> {
-                fieldLabels(match.fields(), names);
-                yield null;
-            }
             case final MatchExpression.Record match -> {
                 fieldLabels(match.fields(), names);
                 yield null;
@@ -187,7 +178,7 @@ final class MatchCompiler {
         };
     }
 
-    /// A native or record template's labels: the fields it lists, or a table left open for the
+    /// A record template's labels: the fields it lists, or a table left open for the
     /// labels its body and captures name.
     private static void fieldLabels(final List<String> fields, final Interner names) {
         if (fields.isEmpty()) {
@@ -202,32 +193,15 @@ final class MatchCompiler {
     }
 
     /// Finish a template's match once its body and captures have compiled. Every match but a
-    /// native or a record one was finished by [#compile]; those are finished now, with the fields
-    /// the template reads (design 42 §2): the ones it lists, or else the labels its body and
-    /// captures named, in the order they first named them. A native match gets its reader, and a
-    /// record its fields' keys.
+    /// record one was finished by [#compile]; that is finished now, with the fields the template
+    /// reads (design 42 §2): the ones it lists, or else the labels its body and captures named, in
+    /// the order they first named them, and their keys.
     ///
     /// @param template the template whose match it is
-    /// @param compiled what [#compile] returned for the template, null for a native or record match
+    /// @param compiled what [#compile] returned for the template, null for a record match
     /// @param names    the interner, holding the labels the template's body and captures named
     /// @return the template's match, finished
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
-        if (template.match() instanceof final MatchExpression.Native match) {
-            final List<String> fields = fields(match.fields(), names);
-            final RecordFormat format = formats.format(match.format());
-            if (format == null) {
-                throw new ConfigException("Template '" + template.name() + "' reads " + match.format()
-                                          + ", and no " + match.format() + " reader is registered with this compile");
-            }
-            // The arms take no options; phase 2's read on the dispatch brings them
-            final Map<String, String> options = Map.of();
-            final String refused = format.check(match.select(), options);
-            if (refused != null) {
-                throw new ConfigException("Template '" + template.name() + "': " + refused);
-            }
-            return new CompiledMatch.Native(format.reader(match.select(), options, fields, names.wholeRead()),
-                    groupNames(fields));
-        }
         if (template.match() instanceof final MatchExpression.Record match) {
             final List<String> fields = fields(match.fields(), names);
             // The keys a record's members are looked up by, made here once rather than per record.

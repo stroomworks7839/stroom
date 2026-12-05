@@ -17,7 +17,6 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template.RegexFlags;
 
 import org.junit.jupiter.api.Test;
@@ -31,8 +30,7 @@ class TestMatchLine {
 
     private static final MatchExpression.Delimiter NEWLINE = new MatchExpression.Delimiter("\n", null, null, null);
 
-    private static final MatchExpression.Native.Json PEOPLE = new MatchExpression.Native.Json(Route.parse("people[*]"),
-            List.of("name", "items"));
+    private static final MatchExpression.Regex PAIR = new MatchExpression.Regex("(a)=(b)", null, 0);
 
     @Test
     void aRegexOpensAsItsPatternWithADelimiterReadyBehindIt() {
@@ -76,11 +74,11 @@ class TestMatchLine {
     @Test
     void aDelimiterIsWrittenFromItsSpellingAndKeepsItsEscape() {
         final MatchExpression.Delimiter was = new MatchExpression.Delimiter("|", "\\", null, null);
-        final MatchLine line = new MatchLine(MatchKind.DELIMITER, "", "\\t", "\"", "\"", "");
+        final MatchLine line = new MatchLine(MatchKind.DELIMITER, "", "\\t", "\"", "\"");
 
         assertThat(line.toMatch(was)).isEqualTo(new MatchExpression.Delimiter("\t", "\\", "\"", "\""));
         // A container left empty is none
-        assertThat(new MatchLine(MatchKind.DELIMITER, "", ",", "", "", "").toMatch(was))
+        assertThat(new MatchLine(MatchKind.DELIMITER, "", ",", "", "").toMatch(was))
                 .isEqualTo(new MatchExpression.Delimiter(",", "\\", null, null));
         // Made from a regex, there is no escape to keep
         assertThat(line.toMatch(new MatchExpression.Regex("a", null, 0)))
@@ -89,15 +87,15 @@ class TestMatchLine {
 
     @Test
     void aDelimiterWithNothingToSplitOnIsNotAMatch() {
-        assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "", "").toMatch(NEWLINE)).isNull();
+        assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "").toMatch(NEWLINE)).isNull();
     }
 
     @Test
     void onlyAKindChangeThatThrowsAwayWorkIsAskedAbout() {
         final MatchExpression.Regex written = new MatchExpression.Regex("(a)", null, 0);
         final MatchExpression.Regex empty = new MatchExpression.Regex("", null, 0);
-        final MatchLine toDelimiter = new MatchLine(MatchKind.DELIMITER, "", "|", "", "", "");
-        final MatchLine toRegex = new MatchLine(MatchKind.REGEX, "x", "\\n", "", "", "");
+        final MatchLine toDelimiter = new MatchLine(MatchKind.DELIMITER, "", "|", "", "");
+        final MatchLine toRegex = new MatchLine(MatchKind.REGEX, "x", "\\n", "", "");
 
         assertThat(toDelimiter.replacesWork(written)).isTrue();
         // A template just made has an empty regex: nothing is lost
@@ -109,109 +107,18 @@ class TestMatchLine {
     }
 
     @Test
-    void theLineSpellsARegexADelimiterAJsonMatchAParquetMatchAndARecordMatch() {
+    void theLineSpellsARegexADelimiterAndARecordMatch() {
         assertThat(MatchLine.spells(NEWLINE)).isTrue();
-        assertThat(MatchLine.spells(new MatchExpression.Regex("a", null, 0))).isTrue();
-        assertThat(MatchLine.spells(PEOPLE)).isTrue();
+        assertThat(MatchLine.spells(PAIR)).isTrue();
         assertThat(MatchLine.spells(Templates.blank(MatchKind.RECORD))).isTrue();
         assertThat(MatchLine.spells(new MatchExpression.Source())).isFalse();
         assertThat(MatchLine.spells(Templates.blank(MatchKind.PARTS))).isFalse();
-    }
-
-    @Test
-    void aJsonMatchOpensAsItsRouteWithTheOtherKindsReadyBehindIt() {
-        final MatchLine line = MatchLine.of(PEOPLE);
-
-        assertThat(line.kind()).isEqualTo(MatchKind.JSON);
-        assertThat(line.route()).isEqualTo("people[*]");
-        assertThat(line.delimiter()).isEqualTo("\\n");
-        // Each top-level value is the empty box, as in the workbench's form
-        assertThat(MatchLine.of(Templates.blank(MatchKind.JSON)).route()).isEmpty();
-    }
-
-    @Test
-    void aJsonMatchIsWrittenFromItsRouteAndKeepsItsFields() {
-        final MatchLine line = MatchLine.of(PEOPLE).withKind(MatchKind.JSON);
-        final MatchLine moved = new MatchLine(MatchKind.JSON, "", "\\n", "", "", "people[*].orders[*]");
-
-        assertThat(moved.toMatch(PEOPLE)).isEqualTo(new MatchExpression.Native.Json(
-                Route.parse("people[*].orders[*]"), List.of("name", "items")));
-        assertThat(line.toMatch(PEOPLE)).isEqualTo(PEOPLE);
-        // Made from a regex, it lists none, and an empty route is each top-level value
-        assertThat(new MatchLine(MatchKind.JSON, "a", "\\n", "", "", " ").toMatch(new MatchExpression.Regex("a",
-                null, 0))).isEqualTo(Templates.blank(MatchKind.JSON));
-    }
-
-    @Test
-    void aRouteThatIsNoRouteIsNotAMatchAndSaysWhy() {
-        final MatchLine line = new MatchLine(MatchKind.JSON, "", "\\n", "", "", "people[?(@.age)]");
-
-        assertThat(line.toMatch(PEOPLE)).isNull();
-        assertThat(line.refusal()).isEqualTo(Routes.refusal(MatchKind.JSON, "people[?(@.age)]")).isNotNull();
-        assertThat(MatchLine.of(PEOPLE).refusal()).isNull();
-    }
-
-    @Test
-    void aParquetMatchIsWrittenFromItsRouteAsAJsonOneIs() {
-        final MatchExpression.Native.Parquet orders = new MatchExpression.Native.Parquet(Route.parse("orders[*]"),
-                List.of("sku"));
-        final MatchLine line = MatchLine.of(orders);
-
-        assertThat(MatchLine.spells(orders)).isTrue();
-        assertThat(line.kind()).isEqualTo(MatchKind.PARQUET);
-        assertThat(line.route()).isEqualTo("orders[*]");
-        assertThat(line.toMatch(orders)).isEqualTo(orders);
-        // Its fields are kept; a json match's are not a parquet match's to keep
-        assertThat(new MatchLine(MatchKind.PARQUET, "", "\\n", "", "", "items[*]").toMatch(orders))
-                .isEqualTo(new MatchExpression.Native.Parquet(Route.parse("items[*]"), List.of("sku")));
-        assertThat(line.toMatch(PEOPLE)).isEqualTo(new MatchExpression.Native.Parquet(Route.parse("orders[*]"),
-                List.of()));
-        assertThat(line.withKind(MatchKind.JSON).toMatch(orders))
-                .isEqualTo(new MatchExpression.Native.Json(Route.parse("orders[*]"), List.of()));
-    }
-
-    @Test
-    void aParquetRouteThatStartsWithAListIsNotAMatchAndSaysWhy() {
-        final MatchLine line = new MatchLine(MatchKind.PARQUET, "", "\\n", "", "", "[*]");
-
-        assertThat(line.toMatch(Templates.blank(MatchKind.PARQUET))).isNull();
-        assertThat(line.refusal()).startsWith("A parquet route starts with a column's name");
-        assertThat(line.withKind(MatchKind.JSON).refusal()).isNull();
-    }
-
-    @Test
-    void anXmlMatchIsWrittenFromItsRouteAsTheOtherReadersAre() {
-        // Design 42 3f
-        final MatchExpression.Native.Xml events = new MatchExpression.Native.Xml(Route.parse("Event[*]"),
-                List.of("@id"));
-        final MatchLine line = MatchLine.of(events);
-
-        assertThat(MatchLine.spells(events)).isTrue();
-        assertThat(MatchLine.reads(MatchKind.XML)).isTrue();
-        assertThat(line.kind()).isEqualTo(MatchKind.XML);
-        assertThat(line.route()).isEqualTo("Event[*]");
-        assertThat(line.toMatch(events)).isEqualTo(events);
-        // Its fields are kept; a json match's are not an xml match's to keep
-        assertThat(new MatchLine(MatchKind.XML, "", "\\n", "", "", "Entry[*]").toMatch(events))
-                .isEqualTo(new MatchExpression.Native.Xml(Route.parse("Entry[*]"), List.of("@id")));
-        assertThat(line.toMatch(PEOPLE)).isEqualTo(new MatchExpression.Native.Xml(Route.parse("Event[*]"),
-                List.of()));
-    }
-
-    @Test
-    void anXmlRouteTheModelRefusesIsNotAMatchAndSaysWhy() {
-        final MatchLine prefixed = new MatchLine(MatchKind.XML, "", "\\n", "", "", "ev:Event[*]");
-        final MatchLine pastText = new MatchLine(MatchKind.XML, "", "\\n", "", "", "Event.@id.x");
-
-        assertThat(prefixed.toMatch(Templates.blank(MatchKind.XML))).isNull();
-        assertThat(prefixed.refusal()).startsWith("An xml match names elements and attributes by their local name");
-        assertThat(pastText.refusal()).startsWith("An xml route reaches nothing past an attribute");
-        assertThat(pastText.withKind(MatchKind.JSON).refusal()).isNull();
+        assertThat(MatchLine.KINDS).containsExactly(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.RECORD);
     }
 
     @Test
     void aDelimiterWithNothingToSplitOnSaysSo() {
-        assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "", "").refusal()).isEqualTo(MatchLine.NO_DELIMITER);
+        assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "").refusal()).isEqualTo(MatchLine.NO_DELIMITER);
         assertThat(MatchLine.of(NEWLINE).refusal()).isNull();
     }
 
@@ -222,10 +129,10 @@ class TestMatchLine {
 
         assertThat(line.kind()).isEqualTo(MatchKind.RECORD);
         assertThat(line.toMatch(listed)).isEqualTo(listed);
-        assertThat(line.toMatch(PEOPLE)).isEqualTo(Templates.blank(MatchKind.RECORD));
-        // A json match with fields listed is work a record would throw away
-        assertThat(line.replacesWork(PEOPLE)).isTrue();
-        assertThat(line.replacesWork(Templates.blank(MatchKind.JSON))).isFalse();
+        assertThat(line.toMatch(PAIR)).isEqualTo(Templates.blank(MatchKind.RECORD));
+        // A regex with a pattern is work a record would throw away, and an empty one is not
+        assertThat(line.replacesWork(PAIR)).isTrue();
+        assertThat(line.replacesWork(Templates.blank(MatchKind.REGEX))).isFalse();
     }
 
     @Test
