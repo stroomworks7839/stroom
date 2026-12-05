@@ -43,6 +43,11 @@ import stroom.shapeshifter.config.Dispatch;
 ///                         root that loops over the input's bytes, as the rest of the plan says
 /// @param readsBinary      whether the stream root's document reads a binary format, whose input
 ///                         is its bytes as stored
+/// @param readsOnce        whether the stream root's document reads its input once and does nothing
+///                         else with it (design 50 Q-S1): it captures nothing, has no guard,
+///                         and its one apply-templates, run once, reads its group 0. Its input is then handed
+///                         to it read once in order, held nowhere; any other stream root's is
+///                         spilled, to seek in
 public record RootPlan(Dispatch dispatch,
                        CompiledTemplate[] roots,
                        boolean ignoreErrors,
@@ -50,6 +55,7 @@ public record RootPlan(Dispatch dispatch,
                        CompiledOp.Element[] opened,
                        CompiledOp[][] tails,
                        CompiledTemplate stream,
-                       boolean readsBinary) {
+                       boolean readsBinary,
+                       boolean readsOnce) {
 
 }

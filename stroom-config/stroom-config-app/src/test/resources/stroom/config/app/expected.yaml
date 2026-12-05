@@ -1340,6 +1340,8 @@ appConfig:
     httpOnly: true
     sameSite: "STRICT"
     secure: true
+  shapeshifter:
+    spillLimit: "10G"
   solr:
     indexCache:
       expireAfterAccess: null

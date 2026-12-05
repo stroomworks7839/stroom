@@ -23,7 +23,6 @@ import stroom.data.store.api.Store;
 import stroom.pipeline.shared.SourceLocation;
 import stroom.security.api.SecurityContext;
 import stroom.security.shared.AppPermission;
-import stroom.shapeshifter.engine.exec.Run;
 import stroom.ui.config.shared.SourceConfig;
 
 import jakarta.inject.Inject;
@@ -49,6 +48,11 @@ import java.util.Arrays;
 /// of it than the viewer would fetch, cut where a character ends.
 class StreamSamples {
 
+    /// The most of a record read whole for the editor's sample: 256 MiB (design 50 Q-S4). A run
+    /// spills what it must seek in to a file, bounded by `stroom.shapeshifter.spillLimit`; a sample
+    /// is held in memory to be sent to the editor, and keeps its own bound.
+    static final int WHOLE_LIMIT = 256 * 1024 * 1024;
+
     private final Store store;
     private final SecurityContext securityContext;
     private final Provider<SourceConfig> sourceConfigProvider;
@@ -65,15 +69,15 @@ class StreamSamples {
     /// The bytes of the record a location names.
     ///
     /// @param location The record.
-    /// @param whole Whether the record is wanted whole, up to the limit a run holds a stream root
-    ///        to ([Run#STREAM_ROOT_LIMIT]), as a binary format's is: Parquet is read from its
-    ///        end, so the first of it is none of it. Otherwise no more than the viewer fetches.
+    /// @param whole Whether the record is wanted whole, up to [#WHOLE_LIMIT], as a binary
+    ///        format's is: Parquet is read from its end, so the first of it is none of it. Otherwise
+    ///        no more than the viewer fetches.
     /// @return Its bytes, and whether there were more than the limit allowed.
     /// @throws UncheckedIOException When the record cannot be read.
     Sample read(final SourceLocation location, final boolean whole) {
         final long fetched = sourceConfigProvider.get().getMaxCharactersPerFetch();
         final long limit = whole
-                ? Run.STREAM_ROOT_LIMIT
+                ? WHOLE_LIMIT
                 : fetched;
         final Sample read = securityContext.secureResult(AppPermission.VIEW_DATA_PERMISSION, () ->
                 securityContext.useAsReadResult(() -> readPermitted(location, limit)));

@@ -34,7 +34,9 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                with no read, whose records are the values it is handed
 /// @param reads   the one template that reads records, whose name says a record that cannot be read
 ///                as it did when every template read for itself; null where there are more or none
-public record RecordLevel(TypedValue[] keys, int[][] indexes, RecordReader reader, String reads) {
+/// @param seeks   whether the read's format must seek, as Parquet must: a stream read once in order
+///                is spilled for it to seek in (design 50 S4)
+public record RecordLevel(TypedValue[] keys, int[][] indexes, RecordReader reader, String reads, boolean seeks) {
 
     /// The indexes of a template whose groups are the union's own, needing no copy.
     public static final int[] SAME = new int[0];

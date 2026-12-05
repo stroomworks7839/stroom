@@ -61,6 +61,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /// The body interpreter: what a template's body does with a match — the switch over the
 /// compiled instruction vocabulary, and everything an instruction reaches for: the variable
@@ -94,10 +95,15 @@ final class Body {
     /// one chunk, and is therefore fine.
     private boolean chunkedRoot;
 
-    /// A stream root's input, held whole (design 50 §15): a stream over it, or a slice of one, lies in
-    /// the input where its window does, and what is dispatched from it is placed there. Null for a
-    /// byte root, whose input is never a stream a configuration reaches.
-    private byte[] streamRootInput;
+    /// A stream root's input's source (design 50 §15): held whole, read once in order, or spilled to
+    /// a file (3e). A stream over it, or a slice of one, lies in the input where it starts, and what
+    /// is read or dispatched from it is placed there. Null for a byte root, whose input is never a
+    /// stream a configuration reaches.
+    private StreamSource streamRootSource;
+
+    /// Where a stream read once in order is copied for a format that seeks (design 50 S4); null
+    /// where the run was given no place to copy to.
+    private Spill spill;
 
     /// The run's encoding in force, told by the run, which a nested dispatch is handed.
     private final Encoding encoding;
@@ -139,20 +145,56 @@ final class Body {
         return level;
     }
 
-    /// The input a stream root holds, for what is dispatched from it to be placed in it; set by the
-    /// run before the document's body runs.
+    /// The source of a stream root's input, for what is read or dispatched from it to be placed in
+    /// it; set by the run before the document's body runs.
     ///
-    /// @param input the input, held whole
-    void streamRootInput(final byte[] input) {
-        this.streamRootInput = input;
+    /// @param source the input's source: memory, the input read once in order, or its spill
+    void streamRootSource(final StreamSource source) {
+        this.streamRootSource = source;
     }
 
-    // Where a stream over memory lies in a stream root's input: its window's start, where its bytes
-    // are the input's own array; nowhere for any other
-    private long placed(final CompiledOp.Apply op, final StreamSource.Memory memory, final int from) {
-        return op.locatable() && streamRootInput != null && memory.array() == streamRootInput
-                ? from
-                : Instrument.UNLOCATABLE;
+    /// Where a stream read once in order is copied for a format that seeks; set by the run.
+    ///
+    /// @param spill the run's spill, or null where it was given no place to copy to
+    void spill(final Spill spill) {
+        this.spill = spill;
+    }
+
+
+    // Where a stream lies in a stream root's input: where it starts, where it is the input or a
+    // slice of it; nowhere for any other
+    private long placed(final CompiledOp.Apply op, final TypedValue.Stream stream) {
+        if (!op.locatable() || streamRootSource == null || stream.source() != streamRootSource) {
+            return Instrument.UNLOCATABLE;
+        }
+        return stream.source() instanceof final StreamSource.Memory memory
+                ? memory.from() + stream.start()
+                : stream.start();
+    }
+
+    // A stream a format that seeks can read: itself where it seeks, else its spill (S4), which an
+    // INFO says; null where it cannot be had, which an ERROR says
+    private TypedValue.Stream seekable(final TypedValue.Stream stream, final String format) {
+        final String needs = "The " + format + " format seeks";
+        if (stream.source().access() == StreamSource.Access.SEEKABLE && stream.length() != StreamSource.UNKNOWN) {
+            return stream;
+        }
+        return spill(needs).seekable(stream, needs);
+    }
+
+    /// The run's spill, for what must seek in a stream read once in order; where the run was given
+    /// no place to copy to, the run ends with a FATAL that says so (design 50 Q-S3).
+    ///
+    /// @param needs what must seek, as the message says it
+    /// @return the spill
+    Spill spill(final String needs) {
+        if (spill == null) {
+            messages.add(new Message(Severity.FATAL, needs + ", and its input is read once in order: it must be "
+                                                     + "copied to a temporary file, and the run was given no place "
+                                                     + "for one, no SpillPlace among its services"));
+            throw new AbortRun();
+        }
+        return spill;
     }
 
     /// Whether the root reads its input in pieces whose counters restart; set by the run before the loop.
@@ -1285,7 +1327,7 @@ final class Body {
             && stream.length() != StreamSource.UNKNOWN) {
             final int from = memory.from() + (int) stream.start();
             level.dispatch(op.candidates(), memory.array(), from, from + (int) stream.length(), out,
-                    placed(op, memory, from), ignoreErrors, depth, op.dispatch(), encoding,
+                    placed(op, stream), ignoreErrors, depth, op.dispatch(), encoding,
                     new ByteSource.Slicing(memory.array()));
             return;
         }
@@ -1309,7 +1351,9 @@ final class Body {
         try (reader) {
             final InputWindow window = InputWindow.handed(reader,
                     Math.max(1, compiled.project().source().bufferSize()));
-            level.stream(op.candidates(), window, out, ignoreErrors, op.dispatch(), encoding, depth, false);
+            // Placed where the window's offsets are the input's: the stream root's input whole
+            final boolean root = placed(op, stream) == 0;
+            level.stream(op.candidates(), window, out, ignoreErrors, op.dispatch(), encoding, depth, root);
         } catch (final IOException e) {
             throw new StreamRefused(e.getMessage());
         }
@@ -1403,15 +1447,25 @@ final class Body {
             final boolean asStored = !stream.encoding().decodesToUtf8();
             try (Records read = records.reader().open(stream)) {
                 level.offer(op.candidates(), records, read, asStored ? memory.array() : null, from, out,
-                        asStored ? placed(op, memory, from) : Instrument.UNLOCATABLE, gated, depth + 1, op.dispatch(),
+                        asStored ? placed(op, stream) : Instrument.UNLOCATABLE, gated, depth + 1, op.dispatch(),
                         encoding, mode);
             }
             return;
         }
-        if (selected instanceof final TypedValue.Stream stream) {
-            // Any other stream is read as it is, and lies nowhere in the input
-            try (Records read = records.reader().open(stream)) {
-                level.offer(op.candidates(), records, read, null, 0, out, Instrument.UNLOCATABLE, gated, depth + 1,
+        if (selected instanceof final TypedValue.Stream given) {
+            // Any other stream is read as it is, placed in the input where it is the stream root's
+            // or a slice of it, unless it is text decoded as it is read; a format that seeks is
+            // handed it spilled where it is read once in order (S4), or not at all
+            final long base = given.encoding().decodesToUtf8() ? Instrument.UNLOCATABLE : placed(op, given);
+            final TypedValue.Stream stream = records.seeks()
+                    ? refusing(() -> seekable(given, directive.read().format()))
+                    : given;
+            if (stream == null || stream.isEmpty()) {
+                // Spilled, an empty stream is seen to be empty, as one held is above
+                return;
+            }
+            try (Records read = refusing(() -> records.reader().open(stream))) {
+                level.offer(op.candidates(), records, read, null, 0, out, base, gated, depth + 1,
                         op.dispatch(), encoding, mode);
             }
             return;
@@ -1431,6 +1485,19 @@ final class Body {
                 .in(content.encoding()))) {
             level.offer(op.candidates(), records, read, asStored ? data : null, from, out, childBase, gated, depth + 1,
                     op.dispatch(), encoding, mode);
+        }
+    }
+
+    // What opening a stream gives, or the run's end where it cannot be read from its start: a source
+    // read once, in order, and already read past it, or one failing on its way there (design 50
+    // S10), as for a stream handed to a byte mode
+    private static <T> T refusing(final Supplier<T> open) {
+        try {
+            return open.get();
+        } catch (final IllegalStateException e) {
+            throw new StreamRefused(e.getMessage());
+        } catch (final UncheckedIOException e) {
+            throw new StreamRefused(e.getCause().getMessage());
         }
     }
 

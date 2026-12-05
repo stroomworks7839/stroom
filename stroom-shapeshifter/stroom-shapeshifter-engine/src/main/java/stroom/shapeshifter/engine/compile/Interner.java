@@ -54,14 +54,15 @@ final class Interner {
     /// Whether a label not yet in the table is the next group rather than a refusal.
     private boolean open;
 
-    /// Whether the current template reads its match's group 0 (design 42 §3): a reader whose image
-    /// of a record has to be made is told, so that it makes one only where it is read.
-    private boolean wholeRead;
+    /// How often the current template reads its match's group 0 (design 42 §3): a reader whose
+    /// image of a record has to be made is told, so that it makes one only where it is read; and a
+    /// stream root that reads it once is handed its input read once in order (design 50 Q-S1).
+    private int wholeReads;
 
     void labels(final Map<String, Integer> labels) {
         this.labels = labels == null ? Map.of() : labels;
         this.open = false;
-        this.wholeRead = false;
+        this.wholeReads = 0;
     }
 
     /// Leave the current template's labels open (design 42 §2): a record template that lists no
@@ -70,7 +71,7 @@ final class Interner {
     void openLabels() {
         this.labels = new LinkedHashMap<>();
         this.open = true;
-        this.wholeRead = false;
+        this.wholeReads = 0;
     }
 
     /// A group of the current template's match, read by number: noted where it is group 0.
@@ -79,7 +80,7 @@ final class Interner {
     /// @return the same number
     int localGroup(final int group) {
         if (group == 0) {
-            wholeRead = true;
+            wholeReads++;
         }
         return group;
     }
@@ -89,14 +90,22 @@ final class Interner {
     ///
     /// @return whether a reference or capture of group 0, or a call, has been compiled for it
     boolean wholeRead() {
-        return wholeRead;
+        return wholeReads > 0;
+    }
+
+    /// How many references and captures of the current template's group 0 have been compiled, a
+    /// call counted as more than one.
+    ///
+    /// @return the count
+    int wholeReads() {
+        return wholeReads;
     }
 
     /// Note a call from the current template: the callee's body runs against this template's
     /// match (`Body.callTemplate`), and whether it reads group 0 is not known when this template's
-    /// reader is made, so the call is taken to read it.
+    /// reader is made, so the call is taken to read it, and more than once.
     void called() {
-        wholeRead = true;
+        wholeReads += 2;
     }
 
     /// Set aside what the current template has read of group 0, for a guard to compile without
@@ -105,15 +114,15 @@ final class Interner {
     /// it is decided for each record (design 50 Q-P6), and what it reads of group 0 is kept.
     ///
     /// @return what had been read, for [#restoreWholeRead]
-    boolean setAsideWholeRead() {
-        return wholeRead;
+    int setAsideWholeRead() {
+        return wholeReads;
     }
 
     /// Put back what [#setAsideWholeRead] set aside, forgetting what was read since.
     ///
     /// @param read what it returned
-    void restoreWholeRead(final boolean read) {
-        wholeRead = read;
+    void restoreWholeRead(final int read) {
+        wholeReads = read;
     }
 
     /// The labels the current template named.

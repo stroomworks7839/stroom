@@ -51,6 +51,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// run ended by an error included.
 class TestSpill {
 
+    /// What seeks, as the messages say it.
+    private static final String SEEKS = "The parquet format seeks";
+
     private static final String TEXT = "0123456789";
 
     @TempDir
@@ -63,7 +66,7 @@ class TestSpill {
         final TypedValue.Stream held = TypedValue.Stream.of(bytes(TEXT), 0, 10);
 
         try (Spill spill = new Spill(directory, 4, messages)) {
-            assertThat(spill.seekable(held, "parquet")).isSameAs(held);
+            assertThat(spill.seekable(held, SEEKS)).isSameAs(held);
         }
         assertThat(messages).isEmpty();
         assertThat(files()).isEmpty();
@@ -72,7 +75,7 @@ class TestSpill {
     @Test
     void aStreamReadInOrderIsCopiedToAFileAndReadFromAnyPlace() throws IOException {
         try (Spill spill = new Spill(directory, 1000, messages)) {
-            final TypedValue.Stream spilled = spill.seekable(forward(TEXT), "parquet");
+            final TypedValue.Stream spilled = spill.seekable(forward(TEXT), SEEKS);
 
             assertThat(spilled.source().access()).isEqualTo(StreamSource.Access.SEEKABLE);
             assertThat(spilled.length()).isEqualTo(10);
@@ -89,7 +92,7 @@ class TestSpill {
         final TypedValue.Stream slice = forward(TEXT).slice(3, 4).in(Encoding.UTF_16LE);
 
         try (Spill spill = new Spill(directory, 1000, messages)) {
-            final TypedValue.Stream spilled = spill.seekable(slice, "parquet");
+            final TypedValue.Stream spilled = spill.seekable(slice, SEEKS);
 
             assertThat(read(spilled)).isEqualTo("3456");
             assertThat(spilled.encoding()).isEqualTo(Encoding.UTF_16LE);
@@ -99,7 +102,7 @@ class TestSpill {
     @Test
     void theBoundMetIsCopied() throws IOException {
         try (Spill spill = new Spill(directory, 10, messages)) {
-            assertThat(read(spill.seekable(forward(TEXT), "parquet"))).isEqualTo(TEXT);
+            assertThat(read(spill.seekable(forward(TEXT), SEEKS))).isEqualTo(TEXT);
         }
         assertThat(messages).extracting(Message::severity).containsExactly(Severity.INFO);
     }
@@ -109,12 +112,12 @@ class TestSpill {
         final Counting input = new Counting(bytes(TEXT + TEXT + TEXT));
 
         try (Spill spill = new Spill(directory, 9, messages)) {
-            assertThat(spill.seekable(TypedValue.Stream.over(StreamSource.forward(input)), "parquet")).isNull();
+            assertThat(spill.seekable(TypedValue.Stream.over(StreamSource.forward(input)), SEEKS)).isNull();
             assertThat(files()).isEmpty();
         }
         assertThat(messages).containsExactly(new Message(Severity.ERROR, "The parquet format seeks, and its input, "
-                + "read once in order, is more than 9 bytes, the most copied to a temporary file for a format that "
-                + "seeks: it is not read"));
+                + "read once in order, is more than 9 bytes, the most copied to a temporary file for what seeks: "
+                + "it is not read"));
         // One byte past the bound says it is passed, and the rest is never read
         assertThat(input.read).isEqualTo(10);
     }
@@ -122,8 +125,8 @@ class TestSpill {
     @Test
     void aBoundOfNothingCopiesOnlyAnEmptyStream() throws IOException {
         try (Spill spill = new Spill(directory, 0, messages)) {
-            assertThat(read(spill.seekable(forward(""), "parquet"))).isEmpty();
-            assertThat(spill.seekable(forward("x"), "parquet")).isNull();
+            assertThat(read(spill.seekable(forward(""), SEEKS))).isEmpty();
+            assertThat(spill.seekable(forward("x"), SEEKS)).isNull();
         }
         assertThatThrownBy(() -> new Spill(directory, -1, messages)).isInstanceOf(IllegalArgumentException.class);
     }
@@ -133,7 +136,7 @@ class TestSpill {
     @Timeout(10)
     void aBoundOfTheLongestThereIsIsNoBound() throws IOException {
         try (Spill spill = new Spill(directory, Long.MAX_VALUE, messages)) {
-            assertThat(read(spill.seekable(forward(TEXT), "parquet"))).isEqualTo(TEXT);
+            assertThat(read(spill.seekable(forward(TEXT), SEEKS))).isEqualTo(TEXT);
         }
         assertThat(messages).extracting(Message::severity).containsExactly(Severity.INFO);
     }
@@ -143,7 +146,7 @@ class TestSpill {
         final Counting input = new Counting(bytes(TEXT));
 
         try (Spill spill = new Spill(directory, 3, messages)) {
-            assertThat(spill.seekable(TypedValue.Stream.over(StreamSource.forward(input)).slice(0, 5), "parquet"))
+            assertThat(spill.seekable(TypedValue.Stream.over(StreamSource.forward(input)).slice(0, 5), SEEKS))
                     .isNull();
         }
         assertThat(input.read).isZero();
@@ -153,7 +156,7 @@ class TestSpill {
     @Test
     void aStreamThatEndsShortOfItsLengthIsAnErrorAndNoFileIsLeft() throws IOException {
         try (Spill spill = new Spill(directory, 1000, messages)) {
-            assertThat(spill.seekable(forward("01234").slice(0, 8), "parquet")).isNull();
+            assertThat(spill.seekable(forward("01234").slice(0, 8), SEEKS)).isNull();
             assertThat(files()).isEmpty();
         }
         assertThat(messages).containsExactly(new Message(Severity.ERROR, "The parquet format seeks, and its input, "
@@ -180,7 +183,7 @@ class TestSpill {
         };
 
         try (Spill spill = new Spill(directory, 1000, messages)) {
-            final TypedValue.Stream spilled = spill.seekable(TypedValue.Stream.over(unknown), "parquet");
+            final TypedValue.Stream spilled = spill.seekable(TypedValue.Stream.over(unknown), SEEKS);
 
             assertThat(spilled.length()).isEqualTo(10);
             assertThat(read(spilled.slice(4, 2))).isEqualTo("45");
@@ -191,8 +194,8 @@ class TestSpill {
     @Test
     void everyFileIsGoneWhenTheSpillCloses() throws IOException {
         final Spill spill = new Spill(directory, 1000, messages);
-        spill.seekable(forward(TEXT), "parquet");
-        spill.seekable(forward(TEXT), "parquet");
+        spill.seekable(forward(TEXT), SEEKS);
+        spill.seekable(forward(TEXT), SEEKS);
         assertThat(files()).hasSize(2);
 
         spill.close();
@@ -207,7 +210,7 @@ class TestSpill {
         // A directory that cannot be written to keeps its files, but not from the superuser
         Assumptions.assumeFalse("root".equals(System.getProperty("user.name")));
         final Spill spill = new Spill(directory, 1000, messages);
-        spill.seekable(forward(TEXT), "parquet");
+        spill.seekable(forward(TEXT), SEEKS);
         final Set<PosixFilePermission> was = Files.getPosixFilePermissions(directory);
         Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("r-x------"));
         try {
@@ -225,7 +228,7 @@ class TestSpill {
     void aRunEndedByAnErrorAfterACopyLeavesNoFile() throws IOException {
         assertThatThrownBy(() -> {
             try (Spill spill = new Spill(directory, 1000, messages)) {
-                spill.seekable(forward(TEXT), "parquet");
+                spill.seekable(forward(TEXT), SEEKS);
                 assertThat(files()).hasSize(1);
                 throw new AbortRun();
             }
@@ -257,7 +260,7 @@ class TestSpill {
         };
 
         try (Spill spill = new Spill(directory, 1000, messages)) {
-            assertThatThrownBy(() -> spill.seekable(TypedValue.Stream.over(StreamSource.forward(failing)), "parquet"))
+            assertThatThrownBy(() -> spill.seekable(TypedValue.Stream.over(StreamSource.forward(failing)), SEEKS))
                     .isInstanceOf(UncheckedIOException.class)
                     .hasMessageContaining("the disk went away");
             assertThat(files()).hasSize(1);
@@ -271,7 +274,7 @@ class TestSpill {
         final Path missing = directory.resolve("missing");
 
         try (Spill spill = new Spill(missing, 1000, messages)) {
-            assertThat(spill.seekable(forward(TEXT), "parquet")).isNull();
+            assertThat(spill.seekable(forward(TEXT), SEEKS)).isNull();
         }
         assertThat(messages).singleElement().satisfies(message -> {
             assertThat(message.severity()).isEqualTo(Severity.ERROR);

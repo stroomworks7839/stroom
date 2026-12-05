@@ -21,6 +21,8 @@ import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.RefExpression;
+import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.RecordFormat;
@@ -57,8 +59,13 @@ final class RootPlanner {
     /// @param project   the configuration
     /// @param templates its templates, compiled
     /// @param formats   the formats the compile reads with, which say which are binary
+    /// @param documentReads how often the document template references its group 0, in its body and
+    ///                  captures, a call counted as more than one
     /// @return the plan
-    static RootPlan plan(final Project project, final CompiledTemplate[] templates, final FormatRegistry formats) {
+    static RootPlan plan(final Project project,
+                         final CompiledTemplate[] templates,
+                         final FormatRegistry formats,
+                         final int documentReads) {
         final CompiledTemplate source = Arrays.stream(templates)
                 .filter(t -> t.match() instanceof CompiledMatch.Source)
                 .findFirst()
@@ -80,13 +87,14 @@ final class RootPlanner {
 
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, null, false);
+                    new CompiledOp.Element[0], NO_BODIES, null, false, false);
         }
         if (streamRoot(source.template())) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
             // any template's does, rather than the first one's gating them all
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, source, readsBinary(source.template().body(), formats));
+                    new CompiledOp.Element[0], NO_BODIES, source, readsBinary(source.template().body(), formats),
+                    readsOnce(source.template(), documentReads));
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -110,7 +118,50 @@ final class RootPlanner {
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES), null, false);
+                tails.toArray(NO_BODIES), null, false, false);
+    }
+
+    /// Whether a stream root's document reads its input once and does nothing else with it (design
+    /// 50 Q-S1): it has no guard, its one reference to its group 0, a capture of it counted as one,
+    /// is its one apply-templates, which reads, and no for-each or for-each-group runs it more than
+    /// once.
+    ///
+    /// @param document      the document template, a stream root
+    /// @param documentReads how often its body and captures reference its group 0
+    /// @return whether its input can be handed to it read once in order
+    static boolean readsOnce(final Template document, final int documentReads) {
+        return document.guard() == null && documentReads == 1 && onlyReads(document.body())
+               && applies(document.body(), false) == 1;
+    }
+
+    // How many apply-templates a body runs that read its whole group 0: any that does not, or one
+    // in a for-each or a for-each-group, which may run it again and again, counts as more than one
+    private static int applies(final List<OutputNode> body, final boolean repeated) {
+        int count = 0;
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.ApplyTemplates apply) {
+                count += repeated || !wholeGroup(apply.directive().select()) ? 2 : 1;
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    count += applies(inner, repeated || repeats(node));
+                }
+            }
+        }
+        return count;
+    }
+
+    // Whether a holder runs its bodies more than once
+    private static boolean repeats(final OutputNode node) {
+        return node instanceof OutputNode.ForEach || node instanceof OutputNode.ForEachGroup;
+    }
+
+    // Whether an expression is the match's group 0 itself, as an apply-templates with no select is
+    private static boolean wholeGroup(final RefExpression select) {
+        return select != null && select.parts().size() == 1
+               && select.parts().getFirst() instanceof final RefPart.Capture capture
+               && capture.varId() == null && capture.label() == null && capture.group() == 0
+               && capture.matchIndex() == null;
     }
 
     /// Whether a document template is a stream root (design 50 §15, Q-P8): it captures its group 0,

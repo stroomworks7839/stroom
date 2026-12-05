@@ -702,7 +702,7 @@ encoding that is not UTF-8 is decoded as it is read, not first, its records unpl
 | 3b | **JSON forward.** A stream not over memory is read by Jackson's byte parser on its `InputStream`; over memory, as now. Unreadable once and then the end, as P3 rules; a source that fails to read is the input's failure, as 1a ruled. | `format-json` | formats `check`; JSON read forward from a source that hands a byte at a time, its records and places the ones read in place; a 3 GiB generated stream read in a small heap |
 | 3c | **XML forward.** Woodstox over the format's counting UTF-8 decoder; `CharOffsets` goes; group 0 copied as read where it is asked for (Q-S2). | `format-xml` | formats `check`; XML read forward against in place, the same records, images and places; a byte that is no UTF-8 refused where it lies |
 | 3d | **Text decoded as it is read.** A stream in another encoding is decoded as it is read, for a forward stream as for one over memory. *As built:* by `TextInput`, the engine's; `WholeStream.openText` goes, and `WholeStream` is left to what reads whole, Parquet, and JSON and XML over memory in UTF-8. | engine `format` | the encoding tests of 2c, forward |
-| 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
+| 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. *As built:* the place is a `SpillPlace` among the services, the run having none; the facade's entry points without services give the JDK's temporary directory, and a run that must copy with no place ends with a FATAL. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
 | 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
 | 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. | design/benchmarks; a memory test in the xmlbench module | those rows; the memory test |
 
@@ -797,6 +797,39 @@ before it was reported as the end's. The end is now what a fault is only where i
 end cut short: for JSON, where Jackson had read all the text (`TextInput.problemAt`); for XML, as
 a byte that is no UTF-8 already was, in the markup or text the end cut, once the characters have
 ended, which matters where Woodstox's first buffer, some 110 characters, ends inside a tag.
+
+**Built, 3e (2026-12-05).** A stream root's input is never held. The compile counts the document's
+references to its group 0, a call as more than one, and the root plan says `readsOnce` where the
+document captures nothing, has no guard, and its one reference is its one apply-templates, which
+reads and runs at most once, in no for-each. That document is handed the input read once in order;
+any other is handed it copied to a file by the run's `Spill`, which an INFO says (`Template
+'source' captures its input, or reads it more than once, and its input is read once in order: N
+bytes were copied to a temporary file for it`). `STREAM_ROOT_LIMIT`, `held`, its FATAL and the
+test hook that set the limit go. A whole-buffer run's input is its caller's, and is read where it
+lies as before. Where to copy is a `SpillPlace`, a directory and a bound, which the run finds among
+its services and has none of its own: the facade's entry points that take no services give the
+JDK's temporary directory and 10 GiB (`Shapeshifter.ownServices()`), as a `ShapeshifterReader`
+made outside a pipeline does; Stroom gives its temporary directory and
+`stroom.shapeshifter.spillLimit`, 10 GiB by default, a new `ShapeshifterConfig` branch of the
+application's configuration. A run that must copy and was given no place ends with a FATAL naming
+it. A format that seeks, Parquet's, handed a stream read once in order is handed its spill (E9), which
+an INFO says, so a streamed Parquet input now says it was copied; one past the bound is not read,
+an ERROR saying so. A stream read from the root's input, whatever its
+source, is placed in the input where it starts, unless it is text decoded as it is read. The
+editor's sample of a binary record keeps 256 MiB of its own (`StreamSamples.WHOLE_LIMIT`). E9 reads
+`parquet_cities` at a forward root, spilled, to its golden, through `Run` given a place and through
+the facade; a bound one byte short, and no place, read nothing. The plan's tests hold a second
+read, a capture, a guard, a call, another reference and a read in a for-each each to be no read
+once. Of eleven mutations two survive, both equivalent: the plan's own check that the document
+captures nothing, which the count of references already makes, so it went; and a call counted
+as two references rather than one, which only a document with no apply-templates could tell, and
+that is no stream root.
+
+A review found that a for-each-group runs its body once per group as a for-each does, and now
+counts so; that a stream that cannot be read from its start, read once and already read past,
+escaped a read on a dispatch as an exception, and now ends the run as it does a byte mode's
+(`Reading a stream: …`), a path no plan now reaches; and that an empty input spilled for Parquet
+was read and called unreadable, where one held was seen to be empty, and is again.
 
 **Ruled 2026-12-05, each as proposed:**
 

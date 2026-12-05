@@ -43,6 +43,7 @@ import stroom.shapeshifter.engine.match.Codecs;
 import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.Transforms;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.BytePattern;
@@ -212,7 +213,8 @@ final class BodyCompiler {
         }
         return new RecordLevel(keys, indexes,
                 format == null ? null : format.reader(read.route(), read.options(), fields, image),
-                readers == 1 ? reads : null);
+                readers == 1 ? reads : null,
+                format != null && format.access() == StreamSource.Access.SEEKABLE);
     }
 
     /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in

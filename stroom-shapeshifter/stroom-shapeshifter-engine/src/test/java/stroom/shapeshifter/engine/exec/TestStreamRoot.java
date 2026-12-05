@@ -64,6 +64,9 @@ class TestStreamRoot {
              ]}
             """;
 
+    // A run's services giving the JDK's temporary directory to spill to
+    private static final Services SPILLS = type -> type == SpillPlace.class ? SpillPlace.temporary() : null;
+
     // A document that holds the input as `file` and says how long it is
     private static final String SIZE = """
             "declarations": [{"name": "file", "type": "stream"}],
@@ -139,7 +142,14 @@ class TestStreamRoot {
         final List<Long> latin = placed(project("windows-1252", READ_ITEMS.replace("FORMAT", "json"), ITEM),
                 input.getBytes(StandardCharsets.ISO_8859_1));
 
+        // Read once in order, and spilled to a file where the document captures it too (3e)
+        final List<Long> spilled = placed(project("utf-8", """
+                "declarations": [{"name": "file", "type": "stream"}],
+                "captures": [{"name": "file", "select": {"group": 0}}],
+                """ + READ_ITEMS.replace("FORMAT", "json"), ITEM), input.getBytes(StandardCharsets.UTF_8));
+
         assertThat(utf8).containsExactly((long) input.indexOf("{\"v\": \"1"), (long) input.indexOf("{\"v\": \"2"));
+        assertThat(spilled).isEqualTo(utf8);
         // Counted in what was decoded, the places would be wrong as soon as a character were two bytes
         assertThat(latin).containsExactly(Instrument.UNLOCATABLE, Instrument.UNLOCATABLE);
     }
@@ -176,7 +186,8 @@ class TestStreamRoot {
         // Three bytes of mark and three of text: the mark is the configuration's to say, not skipped
         final Outcome outcome = run(project("utf-8", SIZE, ""), utf8("\uFEFFabc"));
 
-        assertThat(outcome.messages()).isEmpty();
+        // Captured, it is copied to seek in (design 50 Q-S1)
+        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(copied(6));
         assertThat(outcome.output()).isEqualTo("size 6");
     }
 
@@ -203,8 +214,9 @@ class TestStreamRoot {
 
         final Outcome outcome = run(project("utf-8", document, ITEM), utf8("{\"v\": "));
 
+        // Read twice, it is copied to seek in (design 50 Q-S1)
         assertThat(outcome.messages()).extracting(Message::severity)
-                .containsExactly(Severity.ERROR, Severity.FATAL);
+                .containsExactly(Severity.INFO, Severity.ERROR, Severity.FATAL);
     }
 
     @Test
@@ -257,24 +269,25 @@ class TestStreamRoot {
     void anEmptyInputIsAnEmptyStreamAndTheBodyRunsOnce() {
         final Outcome outcome = run(project("utf-8", SIZE, ""), new byte[0]);
 
-        assertThat(outcome.messages()).isEmpty();
+        // Captured, it is copied to seek in (design 50 Q-S1)
+        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(copied(0));
         assertThat(outcome.output()).isEqualTo("size 0");
     }
 
     @Test
-    void anInputLargerThanTheLimitEndsTheRun() {
+    void anInputLargerThanTheSpillsBoundIsNotRead() {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final SpillPlace small = new SpillPlace(SpillPlace.temporary().directory(), 4);
 
         final List<Message> messages = Run.stream(compile(project("utf-8", SIZE, "")),
                 new ByteArrayInputStream("0123456789".getBytes(StandardCharsets.US_ASCII)), new XmlByteSink(output),
-                Instrument.NONE, RunMode.NORMAL, Services.NONE, 4);
+                Instrument.NONE, RunMode.NORMAL, type -> type == SpillPlace.class ? small : null);
 
         assertThat(output.toString(StandardCharsets.UTF_8)).isEmpty();
         assertThat(messages).extracting(Message::toString).containsExactly(
-                "Fatal\tThe input is larger than the 4 bytes a document template that reads its input as a stream "
-                + "can hold: until the input is a stream read in order (design 50 phase 3), it is held whole. A "
-                + "document template that neither captures its group 0 nor reads on its apply-templates streams "
-                + "its input, whatever its size, through the byte mode it hands it to.");
+                "Error\tTemplate 'source' captures its input, or reads it more than once, and its input, read once "
+                + "in order, is more than 4 bytes, the most copied to a temporary file for what seeks: it is not "
+                + "read");
     }
 
     @Test
@@ -331,7 +344,7 @@ class TestStreamRoot {
     private static List<Long> placed(final String project, final byte[] input) {
         final TraceRecorder recorder = new TraceRecorder();
         Run.stream(compile(project), new ByteArrayInputStream(input), new XmlByteSink(new ByteArrayOutputStream()),
-                recorder, RunMode.NORMAL, Services.NONE);
+                recorder, RunMode.NORMAL, SPILLS);
         return recorder.frames().stream().map(TraceRecorder.Frame::inputOffset).toList();
     }
 
@@ -339,10 +352,16 @@ class TestStreamRoot {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
+    // What a stream root that captures or reads its input twice is told, the input copied
+    private static String copied(final int bytes) {
+        return "Info\tTemplate 'source' captures its input, or reads it more than once, and its input is read once "
+               + "in order: " + bytes + " bytes were copied to a temporary file for it";
+    }
+
     private static Outcome run(final String project, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<Message> messages = Run.stream(compile(project), new ByteArrayInputStream(input),
-                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, Services.NONE);
+                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, SPILLS);
         return new Outcome(output.toString(StandardCharsets.UTF_8), messages);
     }
 

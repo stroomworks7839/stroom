@@ -21,7 +21,6 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
-import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledOp;
@@ -56,13 +55,6 @@ public final class Run {
     /// What a prologue or a tail works on: nothing.
     private static final TypedValue NO_CONTENT = TypedValue.utf8(new byte[0]);
 
-    /// How much input a streamed run whose document reads its input as a stream may hold whole:
-    /// 256 MiB (design 42 ruling 5, design 50 Q-P8). Until the input is a stream read in order
-    /// (design 50 phase 3), a stream root holds it whole, and this bounds that, so a feed too large
-    /// to hold ends the run with a fatal error rather than taking the node's memory. A whole-buffer
-    /// run's input is its caller's already, and is not bounded.
-    public static final int STREAM_ROOT_LIMIT = WholeStream.LIMIT;
-
     private final MessageLog messages;
     /// The functions bound to this run, and what they may reach (design 26).
     private final FunctionRuntime functions;
@@ -77,17 +69,17 @@ public final class Run {
     private final Encoding encoding;
     /// Whether the run is watched: a watched root slices its groups so the trace can place captures.
     private final boolean watched;
-    /// The most a streamed stream root holds whole, [#STREAM_ROOT_LIMIT] but in tests.
-    private final int wholeLimit;
+    /// Where an input the run must seek in and is handed read once in order is copied (design 50
+    /// S4, Q-S3), from the run's services; null where they give none.
+    private final SpillPlace spillPlace;
 
     private Run(final CompiledProject compiled,
                 final OutputSink sink,
                 final Instrument instrument,
                 final RunMode mode,
-                final Services services,
-                final int wholeLimit) {
+                final Services services) {
         this.compiled = compiled;
-        this.wholeLimit = wholeLimit;
+        this.spillPlace = services.lookup(SpillPlace.class) instanceof final SpillPlace place ? place : null;
         this.out = Output.of(sink);
         this.encoding = compiled.encoding();
         this.messages = new MessageLog(instrument);
@@ -100,10 +92,13 @@ public final class Run {
     }
 
     /// Run a compiled configuration over a stream, through the window: memory is bounded by the
-    /// configuration's buffer size, and a single match must fit within it (E13, design 23).
+    /// configuration's buffer size, and a single match must fit within it (E13, design 23). A
+    /// stream root's input is never held: read once in order where its document reads it once,
+    /// and otherwise copied to a file in the [SpillPlace] the services give (design 50 Q-S1), the
+    /// run having none of its own.
     ///
     /// @param mode     normal, or a preview, which does not call impure functions (design 26 §4)
-    /// @param services what the functions bound to this run may reach
+    /// @param services what the functions bound to this run may reach, and where it may spill
     /// @return everything the engine had to say, in the order it said it
     public static List<Message> stream(final CompiledProject compiled,
                                        final InputStream input,
@@ -111,30 +106,7 @@ public final class Run {
                                        final Instrument instrument,
                                        final RunMode mode,
                                        final Services services) {
-        return stream(compiled, input, sink, instrument, mode, services, STREAM_ROOT_LIMIT);
-    }
-
-    /// [#stream(CompiledProject, InputStream, OutputSink, Instrument, RunMode, Services)] with the
-    /// bound on what a stream root holds whole set, so that a test can reach it.
-    ///
-    /// @param compiled   the configuration
-    /// @param input      the input
-    /// @param sink       where the output goes
-    /// @param instrument what watches the run
-    /// @param mode       normal, or a preview
-    /// @param services   what the functions bound to this run may reach
-    /// @param wholeLimit the most a stream root holds whole, in bytes; less than
-    ///                   [Integer#MAX_VALUE]
-    /// @return everything the engine had to say, in the order it said it
-    static List<Message> stream(final CompiledProject compiled,
-                                final InputStream input,
-                                final OutputSink sink,
-                                final Instrument instrument,
-                                final RunMode mode,
-                                final Services services,
-                                final int wholeLimit) {
-        return new Run(compiled, sink, instrument, mode, services, wholeLimit)
-                .run(transcoded(compiled, input), false);
+        return new Run(compiled, sink, instrument, mode, services).run(transcoded(compiled, input), false);
     }
 
     /// Run a compiled configuration over an input held whole. A match sequence's absolute seek
@@ -150,8 +122,7 @@ public final class Run {
                                       final Instrument instrument,
                                       final RunMode mode,
                                       final Services services) {
-        return new Run(compiled, sink, instrument, mode, services, Integer.MAX_VALUE)
-                .run(transcoded(compiled, input), true);
+        return new Run(compiled, sink, instrument, mode, services).run(transcoded(compiled, input), true);
     }
 
     /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
@@ -168,6 +139,9 @@ public final class Run {
     /// a stream over a source read once, in order (design 50 0c): the root reads it so, and phase
     /// 2 hands it to a configuration as a stream.
     private List<Message> run(final InputStream input, final boolean wholeBuffer) {
+        // Every file it copies deleted however the run ends
+        final Spill spill = spillPlace == null ? null : new Spill(spillPlace, messages);
+        body.spill(spill);
         try {
             functions.bind();
             document(TypedValue.Stream.over(StreamSource.forward(input)), wholeBuffer);
@@ -187,6 +161,10 @@ public final class Run {
             // A stream's read the configuration asked for and cannot have (design 50 S10): the
             // run's last word, as a misplaced write is.
             messages.add(new Message(Severity.FATAL, "Reading a stream: " + e.getMessage()));
+        } finally {
+            if (spill != null) {
+                spill.close();
+            }
         }
         return List.copyOf(messages);
     }
@@ -225,7 +203,7 @@ public final class Run {
         }
 
         if (plan.stream() != null) {
-            streamRoot(plan.stream(), rootIgnoreErrors, input, wholeBuffer);
+            streamRoot(plan, rootIgnoreErrors, input, wholeBuffer);
         } else {
             dispatchInput(roots, rootDispatch, rootIgnoreErrors, input, wholeBuffer);
         }
@@ -242,39 +220,49 @@ public final class Run {
         body.leaveSource();
     }
 
-    /// A stream root (design 50 §15, Q-P8): the input held whole, up to [#wholeLimit] where the run
-    /// streams, as a stream over memory, which seeks, so every reader and slice over it reads in
-    /// place; and the document's body run once over it, its group 0. The bytes are as stored (Q-P9):
-    /// what a byte-order mark means, or whether one is a mark at all, is the configuration's to say.
-    /// Phase 3 makes it a forward stream, with the limit gone.
-    private void streamRoot(final CompiledTemplate document,
+    /// A stream root (design 50 §15, Q-P8): the document's body run once over the input as a
+    /// stream, its group 0. A whole-buffer run's input is held already, a stream over memory. A
+    /// streamed run's is never held (3e): a document that reads it once is handed it read once in
+    /// order (Q-S1); any other, which captures it or reads it more than once, must seek in it, and
+    /// is handed it copied to a file, up to the spill's bound, which an INFO says. One that cannot be
+    /// copied is an ERROR, and the document's body is not run; a run given no place to copy to ends
+    /// with a FATAL. The bytes are as stored (Q-P9): what
+    /// a byte-order mark means, or whether one is a mark at all, is the configuration's to say.
+    private void streamRoot(final RootPlan plan,
                             final boolean rootIgnoreErrors,
                             final TypedValue.Stream stream,
                             final boolean wholeBuffer) {
-        final InputStream input = stream.open();
-        final byte[] all = wholeBuffer ? InputWindow.read(input, Integer.MAX_VALUE) : held(input);
-        final byte[] bytes = all == null ? new byte[0] : all;
+        final CompiledTemplate document = plan.stream();
         // The stream says what its bytes are text in, the source's encoding, for a text format to
         // decode them by: they are never transcoded here
         final Encoding stored = compiled.transcodeFrom() != null ? compiled.transcodeFrom() : encoding;
-        final MatchResult match = new MatchResult(
-                new TypedValue[]{TypedValue.Stream.of(bytes, 0, bytes.length).in(stored)}, bytes.length, 0);
-        body.streamRootInput(bytes);
+        final TypedValue.Stream input;
+        if (wholeBuffer) {
+            final byte[] all = InputWindow.read(stream.open(), Integer.MAX_VALUE);
+            final byte[] bytes = all == null ? new byte[0] : all;
+            input = TypedValue.Stream.of(bytes, 0, bytes.length);
+        } else if (plan.readsOnce()) {
+            input = stream;
+        } else {
+            input = spilled(stream, document);
+            if (input == null) {
+                return;
+            }
+        }
+        body.streamRootSource(input.source());
+        final int advance = input.length() == StreamSource.UNKNOWN
+                ? 0
+                : (int) Math.min(input.length(), Integer.MAX_VALUE);
+        final MatchResult match = new MatchResult(new TypedValue[]{input.in(stored)}, advance, 0);
         level.document(document, match, out, rootIgnoreErrors);
     }
 
-    /// The input held whole for a stream root, up to [#wholeLimit], past which the run ends.
-    private byte[] held(final InputStream input) {
-        final byte[] all = InputWindow.readUpTo(input, wholeLimit);
-        if (all != null && all.length > wholeLimit) {
-            messages.add(new Message(Severity.FATAL, "The input is larger than the " + wholeLimit
-                    + " bytes a document template that reads its input as a stream can hold: until the input"
-                    + " is a stream read in order (design 50 phase 3), it is held whole. A document template"
-                    + " that neither captures its group 0 nor reads on its apply-templates streams its input,"
-                    + " whatever its size, through the byte mode it hands it to."));
-            throw new AbortRun();
-        }
-        return all;
+    // A stream root's input copied to a file to seek in, or null where it cannot be, which an ERROR
+    // says; with no place to copy to, the run ends
+    private TypedValue.Stream spilled(final TypedValue.Stream stream, final CompiledTemplate document) {
+        final String needs = "Template '" + document.template().name() + "' captures its input, or reads it "
+                             + "more than once";
+        return body.spill(needs).seekable(stream, needs);
     }
 
     /// Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the

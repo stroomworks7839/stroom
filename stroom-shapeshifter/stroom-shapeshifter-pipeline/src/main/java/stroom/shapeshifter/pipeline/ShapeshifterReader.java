@@ -64,9 +64,10 @@ import java.util.Objects;
 /// of the innermost running match at the moment it was made ([InputLocations]), so stepping
 /// and indicators point at the record that produced it.
 ///
-/// The input is streamed through the engine's window (design 23), never read whole — but for a
-/// document that reads its input as a stream, which holds it whole up to `Run.STREAM_ROOT_LIMIT`
-/// until the input is a stream read in order (design 50 phase 3) — the feed's
+/// The input is streamed through the engine's window (design 23), never read whole: a document
+/// that reads its input as a stream is handed it read once in order, or, where it must seek in it,
+/// copied to Stroom's temporary directory up to `stroom.shapeshifter.spillLimit` (design 50 Q-S1,
+/// Q-S3). It is the feed's
 /// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
 /// `source.encoding` is real; or, when a reader element upstream has already decoded it,
 /// characters encoded to UTF-8 as they are read, which is then the only encoding the configuration
@@ -77,8 +78,10 @@ public class ShapeshifterReader extends AbstractParser {
     private static final Locator UNLOCATED = unlocated();
 
     private final CompiledProjects compiled;
-    // Design 26: what this document's run makes reachable to its functions, and how it is run.
-    private Services services = Services.NONE;
+    // Design 26: what this document's run makes reachable to its functions, and how it is run; a
+    // reader outside a pipeline reaches nothing but the JDK's temporary directory to spill to
+    // (design 50 Q-S3), and an element sets its own
+    private Services services = Shapeshifter.ownServices();
     private RunMode mode = RunMode.NORMAL;
 
     public ShapeshifterReader(final CompiledProjects compiled) {

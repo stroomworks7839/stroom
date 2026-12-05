@@ -232,21 +232,6 @@ final class InputWindow {
         }
     }
 
-    /// Read the whole input, or as much of it as shows it is more than `limit`: the buffer grows as
-    /// the input arrives, so an input past the limit costs the limit and no more.
-    ///
-    /// @param input the input
-    /// @param limit the most that is wanted, less than [Integer#MAX_VALUE]
-    /// @return the input, more than `limit` bytes long where it is longer, or null at its end
-    static byte[] readUpTo(final InputStream input, final int limit) {
-        try {
-            final byte[] all = input.readNBytes(limit + 1);
-            return all.length == 0 ? null : all;
-        } catch (final IOException e) {
-            throw new UncheckedIOException(e);
-        }
-    }
-
     /// Read one buffer of up to `size` bytes, or the whole input for
     /// [Integer#MAX_VALUE]; null at the end of the input. The other way of reading: the
     /// whole-buffer and chunk-at-a-time roots address their input in pieces that never slide.

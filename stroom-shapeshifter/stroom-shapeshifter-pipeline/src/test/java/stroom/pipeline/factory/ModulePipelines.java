@@ -62,6 +62,7 @@ import stroom.security.api.SecurityContext;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.pipeline.InstalledFormats;
+import stroom.shapeshifter.pipeline.ShapeshifterConfig;
 import stroom.shapeshifter.pipeline.ShapeshifterFilter;
 import stroom.shapeshifter.pipeline.ShapeshifterFunctionModule;
 import stroom.shapeshifter.pipeline.ShapeshifterParser;
@@ -123,7 +124,8 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
             () -> Mockito.mock(FeedProperties.class), () -> Mockito.mock(DataService.class),
             () -> Mockito.mock(AttributeMapFactory.class), () -> Mockito.mock(Store.class),
             () -> Mockito.mock(WordListProvider.class),
-            () -> Mockito.mock(ReferenceData.class), () -> Mockito.mock(HttpClientProviderCache.class));
+            () -> Mockito.mock(ReferenceData.class), () -> Mockito.mock(HttpClientProviderCache.class),
+            () -> () -> Path.of(System.getProperty("java.io.tmpdir")), ShapeshifterConfig::new);
     private final RecordCountService recordCountService = new RecordCountService();
     private final XmlSchemaCache schemaCache;
     private final Map<SchemaKey, StoredSchema> compiledSchemas = new HashMap<>();

@@ -847,6 +847,15 @@ public class ConfigProvidersModule extends AbstractModule {
     @Generated("stroom.config.global.impl.GenerateConfigProvidersModule")
     @Provides
     @SuppressWarnings("unused")
+    stroom.shapeshifter.pipeline.ShapeshifterConfig getShapeshifterConfig(
+            final ConfigMapper configMapper) {
+        return configMapper.getConfigObject(
+                stroom.shapeshifter.pipeline.ShapeshifterConfig.class);
+    }
+
+    @Generated("stroom.config.global.impl.GenerateConfigProvidersModule")
+    @Provides
+    @SuppressWarnings("unused")
     stroom.sqlstore.impl.SqlStoreConfig getSqlStoreConfig(
             final ConfigMapper configMapper) {
         return configMapper.getConfigObject(

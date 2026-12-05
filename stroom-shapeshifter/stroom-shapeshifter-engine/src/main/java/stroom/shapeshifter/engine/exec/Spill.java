@@ -33,13 +33,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/// A run's streams copied to temporary files for the readers that seek (design 50 S4): a reader
-/// that must seek, Parquet's, cannot be handed a stream read once in order, so the stream is
-/// copied to a file in a directory, up to a bound, and the reader is handed the file. The copy is
+/// A run's streams copied to temporary files for what must seek in them (design 50 S4): a reader
+/// that must seek, Parquet's, or a stream root that captures its input or reads it more than once
+/// (Q-S1), cannot be handed a stream read once in order, so the stream is copied to a file in a
+/// directory, up to a bound, and what seeks is handed the file. The copy is
 /// said with an INFO; a stream longer than the bound is an ERROR, and is not read. Every file is
 /// deleted when the spill closes, which the run does however it ends.
 ///
-/// Built in phase 1 and tested directly (P3): phase 3 hands it the streams, where the root is one.
+/// Built in phase 1 and tested directly (P3), and handed its streams from phase 3 (step 3e): a
+/// stream root's input where it must seek, and a stream read once handed to Parquet.
 final class Spill implements AutoCloseable {
 
     /// How much is copied at a time.
@@ -50,6 +52,14 @@ final class Spill implements AutoCloseable {
     private final MessageLog messages;
     /// The files made and not yet deleted.
     private final List<Path> files = new ArrayList<>();
+
+    /// A spill for one run, to a place.
+    ///
+    /// @param place    where the temporary files are made, and the most copied of one stream
+    /// @param messages the run's messages, which the copies and refusals join
+    Spill(final SpillPlace place, final MessageLog messages) {
+        this(place.directory(), place.bound(), messages);
+    }
 
     /// A spill for one run.
     ///
@@ -70,27 +80,28 @@ final class Spill implements AutoCloseable {
     /// known, and otherwise its bytes copied to a temporary file, which an INFO says.
     ///
     /// @param stream the stream
-    /// @param format the format that seeks, which the messages name
+    /// @param needs  what must seek in it, as the messages say it: `The parquet format seeks`, or a
+    ///               document template that captures its input
     /// @return the stream, seekable and of known length; null where it holds more than the bound,
     ///         ends short of a length it knows, or cannot be copied, which an ERROR says
     /// @throws UncheckedIOException  where the stream's source cannot be read, which is the
     ///                               input failing, not the spill
     /// @throws IllegalStateException where the stream's source has been read past its start
-    TypedValue.Stream seekable(final TypedValue.Stream stream, final String format) {
+    TypedValue.Stream seekable(final TypedValue.Stream stream, final String needs) {
         final long length = stream.length();
         if (stream.source().access() == StreamSource.Access.SEEKABLE && length != StreamSource.UNKNOWN) {
             return stream;
         }
         // Known to be too long without a byte copied
         if (length != StreamSource.UNKNOWN && length > bound) {
-            refuse(tooLong(), format);
+            refuse(tooLong(), needs);
             return null;
         }
         final Path file;
         try {
             file = Files.createTempFile(directory, "shapeshifter-spill-", ".tmp");
         } catch (final IOException e) {
-            refuse("cannot be copied to a temporary file in " + directory + ": " + e, format);
+            refuse("cannot be copied to a temporary file in " + directory + ": " + e, needs);
             return null;
         }
         // Kept before a byte is copied, so that a copy the input ends part way is deleted too
@@ -100,22 +111,21 @@ final class Spill implements AutoCloseable {
             copied = copy(in, out);
         } catch (final IOException e) {
             delete(file);
-            refuse("cannot be copied to a temporary file in " + directory + ": " + e, format);
+            refuse("cannot be copied to a temporary file in " + directory + ": " + e, needs);
             return null;
         }
         if (copied > bound) {
             delete(file);
-            refuse(tooLong(), format);
+            refuse(tooLong(), needs);
             return null;
         }
         if (length != StreamSource.UNKNOWN && copied < length) {
             delete(file);
-            refuse("ended " + copied + " bytes into it, short of its " + length, format);
+            refuse("ended " + copied + " bytes into it, short of its " + length, needs);
             return null;
         }
-        messages.add(new Message(Severity.INFO, "The " + format + " format seeks, and its input is read once in "
-                                                + "order: " + copied + " bytes were copied to a temporary file "
-                                                + "for it"));
+        messages.add(new Message(Severity.INFO, needs + ", and its input is read once in order: " + copied
+                                                + " bytes were copied to a temporary file for it"));
         // Its length the count copied, which nothing need read the file to know
         return TypedValue.Stream.over(new StreamSource.File(file, copied)).in(stream.encoding());
     }
@@ -157,12 +167,12 @@ final class Spill implements AutoCloseable {
     }
 
     private String tooLong() {
-        return "is more than " + bound + " bytes, the most copied to a temporary file for a format that seeks";
+        return "is more than " + bound + " bytes, the most copied to a temporary file for what seeks";
     }
 
-    private void refuse(final String why, final String format) {
-        messages.add(new Message(Severity.ERROR, "The " + format + " format seeks, and its input, read once in "
-                                                 + "order, " + why + ": it is not read"));
+    private void refuse(final String why, final String needs) {
+        messages.add(new Message(Severity.ERROR, needs + ", and its input, read once in order, " + why
+                                                 + ": it is not read"));
     }
 
     // Tried once: a file that will not go is warned of here, and not again when the spill closes

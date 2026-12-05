@@ -31,6 +31,7 @@ import org.xml.sax.InputSource;
 import org.xml.sax.XMLReader;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -283,7 +284,7 @@ class TestShapeshifterFormats {
                            + "startElement {}city []characters \"Paris 2100000\"endElement {}city"
                            + "startElement {}city []characters \"Berlin 3700000\"endElement {}city"
                            + "endElement {}cities" + "endDocument");
-        assertThat(receiver.getIndicatorsMap()).isEmpty();
+        assertSpilledOnly(receiver);
     }
 
     /// The editor's validate compiles a parquet template, with nothing to say about it.
@@ -296,7 +297,7 @@ class TestShapeshifterFormats {
     }
 
     /// A Parquet stream reaches the parser as its bytes, whatever encoding the feed declares,
-    /// which means nothing to them: nothing is said about it.
+    /// which means nothing to them: nothing is said about it but its spill.
     ///
     /// @throws Exception when the fixture cannot be read
     @Test
@@ -310,7 +311,7 @@ class TestShapeshifterFormats {
 
         parser.parse(input);
 
-        assertThat(receiver.getIndicatorsMap()).isEmpty();
+        assertSpilledOnly(receiver);
     }
 
     /// A parser from a factory made the ordinary way reads the xml template's records.
@@ -527,6 +528,14 @@ class TestShapeshifterFormats {
                                                                  + " bytes of the record, which holds more"),
                         fatal -> assertThat(fatal).contains(
                                 "the content cannot be read as Parquet: the content is not a Parquet file"));
+    }
+
+    // The parser read Parquet's input once in order, so it was copied to seek in (design 50 S4),
+    // which is all that was said
+    private static void assertSpilledOnly(final LoggingErrorReceiver receiver) throws IOException {
+        assertThat(receiver.getIndicatorsMap().values()).singleElement().asString().contains(
+                "INFO: The parquet format seeks, and its input is read once in order: " + Files.size(CITIES_INPUT)
+                + " bytes were copied to a temporary file for it");
     }
 
     /// A pipeline's parser over a configuration, compiled against the formats Stroom installs.

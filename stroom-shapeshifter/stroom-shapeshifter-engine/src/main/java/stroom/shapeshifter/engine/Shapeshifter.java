@@ -20,6 +20,7 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.compile.Compiler;
 import stroom.shapeshifter.engine.exec.Run;
+import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
@@ -37,7 +38,22 @@ import java.util.List;
 /// then run as many times as there are inputs.
 public final class Shapeshifter {
 
+    /// What a run the caller gives no services to may reach: nothing but where to spill, the JDK's
+    /// temporary directory and a bound of 10 GiB (design 50 Q-S3), as an engine run outside Stroom
+    /// is given its own; [Run] has none.
+    private static final Services OWN = type -> type == SpillPlace.class ? SpillPlace.temporary() : null;
+
     private Shapeshifter() {
+    }
+
+    /// What a run outside Stroom is given where its caller gives it nothing: nowhere to reach but
+    /// where to spill, the JDK's temporary directory and a bound of 10 GiB (design 50 Q-S3). The
+    /// entry points here that take no services give it; a caller of one that does, and has none of
+    /// its own, can give it too.
+    ///
+    /// @return the services
+    public static Services ownServices() {
+        return OWN;
     }
 
     /// Compile a configuration, so it can be run more than once without recompiling.
@@ -141,7 +157,7 @@ public final class Shapeshifter {
                                     final InputStream input,
                                     final OutputSink sink,
                                     final Instrument instrument) {
-        return run(compiled, input, sink, instrument, RunMode.NORMAL, Services.NONE);
+        return run(compiled, input, sink, instrument, RunMode.NORMAL, OWN);
     }
 
     /// Run a compiled configuration over an input held whole.
@@ -164,7 +180,7 @@ public final class Shapeshifter {
                                          final byte[] input,
                                          final OutputSink sink,
                                          final Instrument instrument) {
-        return runWhole(compiled, input, sink, instrument, RunMode.NORMAL, Services.NONE);
+        return runWhole(compiled, input, sink, instrument, RunMode.NORMAL, OWN);
     }
 
     /// Run a compiled configuration over an input held whole, in a mode, with the services its

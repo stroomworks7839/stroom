@@ -177,6 +177,9 @@ public final class Compiler {
         final List<Message> warnings = new ArrayList<>();
 
         final BodyCompiler bodies = new BodyCompiler(matches.patterns(), project, functions, names, formats);
+        // How often the document template reads its group 0, the input, which a stream root that
+        // reads it once is handed read once in order (design 50 Q-S1)
+        int documentReads = 0;
         for (final Template template : project.templates()) {
             refuseCaptures(template);
             final Encoding declared = declaredEncoding(template, transcodeFrom);
@@ -189,10 +192,13 @@ public final class Compiler {
             // reads of the record, and is a reason for a reading to make an image; any other
             // template's guard is decided before its match is, and is not.
             final boolean perRecord = template.match() instanceof MatchExpression.Record;
-            final boolean read = names.setAsideWholeRead();
+            final int read = names.setAsideWholeRead();
             final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
             if (!perRecord) {
                 names.restoreWholeRead(read);
+            }
+            if (template.match() instanceof MatchExpression.Source) {
+                documentReads = names.wholeReads();
             }
             // A record match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
@@ -219,7 +225,7 @@ public final class Compiler {
         bodies.link(compiled);
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
-                RootPlanner.plan(project, compiled, formats));
+                RootPlanner.plan(project, compiled, formats, documentReads));
     }
 
     /// What a template's captures alone can be wrong about.

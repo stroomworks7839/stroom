@@ -74,6 +74,7 @@ import stroom.receive.rules.impl.StroomReceiptPolicyConfig;
 import stroom.search.elastic.ElasticConfig;
 import stroom.search.impl.SearchConfig;
 import stroom.search.solr.SolrConfig;
+import stroom.shapeshifter.pipeline.ShapeshifterConfig;
 import stroom.sqlstore.impl.SqlStoreConfig;
 import stroom.storedquery.impl.StoredQueryConfig;
 import stroom.ui.config.shared.UiConfig;
@@ -1124,6 +1125,7 @@ class TestConfigMapper {
                 @JsonProperty(PROP_NAME_SQL_STORE) final SqlStoreConfig sqlStoreConfig,
                 @JsonProperty(PROP_NAME_SOLR) final SolrConfig solrConfig,
                 @JsonProperty(PROP_NAME_PLANB) final PlanBConfig planBConfig,
+                @JsonProperty(PROP_NAME_SHAPESHIFTER) final ShapeshifterConfig shapeshifterConfig,
                 @JsonProperty(PROP_NAME_STATISTICS) final StatisticsConfig statisticsConfig,
                 @JsonProperty(PROP_NAME_QUERY_HISTORY) final StoredQueryConfig storedQueryConfig,
                 @JsonProperty(PROP_NAME_PATH) final StroomPathConfig pathConfig,
@@ -1195,6 +1197,7 @@ class TestConfigMapper {
                     solrConfig,
                     sqlStoreConfig,
                     planBConfig,
+                    shapeshifterConfig,
                     statisticsConfig,
                     storedQueryConfig,
                     pathConfig,

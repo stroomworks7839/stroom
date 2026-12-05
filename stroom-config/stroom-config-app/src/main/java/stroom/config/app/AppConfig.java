@@ -59,6 +59,7 @@ import stroom.receive.rules.impl.StroomReceiptPolicyConfig;
 import stroom.search.elastic.ElasticConfig;
 import stroom.search.impl.SearchConfig;
 import stroom.search.solr.SolrConfig;
+import stroom.shapeshifter.pipeline.ShapeshifterConfig;
 import stroom.sqlstore.impl.SqlStoreConfig;
 import stroom.storedquery.impl.StoredQueryConfig;
 import stroom.ui.config.shared.UiConfig;
@@ -140,6 +141,7 @@ public class AppConfig extends AbstractConfig implements IsStroomConfig {
     public static final String PROP_NAME_SOLR = "solr";
     public static final String PROP_NAME_SQL_STORE = "sqlStore";
     public static final String PROP_NAME_PLANB = "planb";
+    public static final String PROP_NAME_SHAPESHIFTER = "shapeshifter";
 
     public static final String PROP_NAME_STATISTICS = "statistics";
     public static final String PROP_NAME_UI = "ui";
@@ -207,6 +209,7 @@ public class AppConfig extends AbstractConfig implements IsStroomConfig {
     private final SolrConfig solrConfig;
     private final SqlStoreConfig sqlStoreConfig;
     private final PlanBConfig planBConfig;
+    private final ShapeshifterConfig shapeshifterConfig;
     private final StatisticsConfig statisticsConfig;
     private final StoredQueryConfig storedQueryConfig;
     private final StroomPathConfig pathConfig;
@@ -267,6 +270,7 @@ public class AppConfig extends AbstractConfig implements IsStroomConfig {
                 new SolrConfig(),
                 new SqlStoreConfig(),
                 new PlanBConfig(),
+                new ShapeshifterConfig(),
                 new StatisticsConfig(),
                 new StoredQueryConfig(),
                 new StroomPathConfig(),
@@ -326,6 +330,7 @@ public class AppConfig extends AbstractConfig implements IsStroomConfig {
                      @JsonProperty(PROP_NAME_SOLR) final SolrConfig solrConfig,
                      @JsonProperty(PROP_NAME_SQL_STORE) final SqlStoreConfig sqlStoreConfig,
                      @JsonProperty(PROP_NAME_PLANB) final PlanBConfig planBConfig,
+                     @JsonProperty(PROP_NAME_SHAPESHIFTER) final ShapeshifterConfig shapeshifterConfig,
                      @JsonProperty(PROP_NAME_STATISTICS) final StatisticsConfig statisticsConfig,
                      @JsonProperty(PROP_NAME_QUERY_HISTORY) final StoredQueryConfig storedQueryConfig,
                      @JsonProperty(PROP_NAME_PATH) final StroomPathConfig pathConfig,
@@ -384,6 +389,7 @@ public class AppConfig extends AbstractConfig implements IsStroomConfig {
         this.solrConfig = solrConfig;
         this.sqlStoreConfig = sqlStoreConfig;
         this.planBConfig = planBConfig;
+        this.shapeshifterConfig = shapeshifterConfig;
         this.statisticsConfig = statisticsConfig;
         this.storedQueryConfig = storedQueryConfig;
         this.pathConfig = pathConfig;
@@ -662,6 +668,12 @@ public class AppConfig extends AbstractConfig implements IsStroomConfig {
     @JsonPropertyDescription("Configuration for the stroom Plan B state service")
     public PlanBConfig getPlanBConfig() {
         return planBConfig;
+    }
+
+    @JsonProperty(PROP_NAME_SHAPESHIFTER)
+    @JsonPropertyDescription("Configuration for the Shapeshifter engine's runs")
+    public ShapeshifterConfig getShapeshifterConfig() {
+        return shapeshifterConfig;
     }
 
     @JsonProperty(PROP_NAME_STATISTICS)

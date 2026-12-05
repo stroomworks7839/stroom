@@ -63,6 +63,7 @@ dependencies {
     implementation project(':stroom-pipeline')
     implementation project(':stroom-planb:stroom-planb-impl')
     implementation project(':stroom-processor:stroom-processor-impl')
+    implementation project(':stroom-shapeshifter:stroom-shapeshifter-pipeline')
     implementation project(':stroom-query:stroom-query-api')
     implementation project(':stroom-query:stroom-query-language')
     implementation project(':stroom-query:stroom-query-common')
