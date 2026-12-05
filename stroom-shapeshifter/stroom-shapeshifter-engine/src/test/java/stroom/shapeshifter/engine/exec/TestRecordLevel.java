@@ -37,6 +37,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -251,6 +252,23 @@ class TestRecordLevel {
 
         assertThat(outcome.messages()).isEmpty();
         assertThat(outcome.output()).isEqualTo("A1;C3;\n");
+    }
+
+    @Test
+    void aReadOfACaptureDecodesItFromTheEncodingItWasMatchedIn() {
+        // A JSON payload in a windows-1252 line, as json_in_log_line's on such a feed: the group is
+        // text in windows-1252, and is read as such, as a stream captured from it is
+        final String project = project(read(JSON_ITEMS, "strict"), record("t", "[\"v\"]", null, "", "v"))
+                .replace("\"encoding\": \"utf-8\"", "\"encoding\": \"windows-1252\"");
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        final List<Message> messages = Run.stream(compile(project, formats()),
+                new ByteArrayInputStream("{\"items\": [{\"v\": \"café\"}, {\"v\": \"€1\"}]}\n"
+                        .getBytes(Charset.forName("windows-1252"))),
+                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, Services.NONE);
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("café;€1;\n");
     }
 
     @Test

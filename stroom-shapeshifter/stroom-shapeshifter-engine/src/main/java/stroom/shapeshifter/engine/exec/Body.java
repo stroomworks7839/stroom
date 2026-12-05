@@ -1419,12 +1419,18 @@ final class Body {
         final TypedValue.Bytes content = selected instanceof final TypedValue.Bytes bytes
                 ? bytes
                 : (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
-        final long childBase = op.locatable() ? childBase(op, match, content, parentBase) : Instrument.UNLOCATABLE;
+        // The bytes are text in the encoding they were matched in, which a text format decodes them
+        // from, as it does a stream captured from them; decoded, its records lie in what it decoded
+        final boolean asStored = !content.encoding().decodesToUtf8();
+        final long childBase = op.locatable() && asStored
+                ? childBase(op, match, content, parentBase)
+                : Instrument.UNLOCATABLE;
         final int from = content.readOffset();
         final byte[] data = content.readArray();
-        try (Records read = records.reader().open(TypedValue.Stream.of(data, from, from + content.readLength()))) {
-            level.offer(op.candidates(), records, read, data, from, out, childBase, gated, depth + 1, op.dispatch(),
-                    encoding, mode);
+        try (Records read = records.reader().open(TypedValue.Stream.of(data, from, from + content.readLength())
+                .in(content.encoding()))) {
+            level.offer(op.candidates(), records, read, asStored ? data : null, from, out, childBase, gated, depth + 1,
+                    op.dispatch(), encoding, mode);
         }
     }
 
