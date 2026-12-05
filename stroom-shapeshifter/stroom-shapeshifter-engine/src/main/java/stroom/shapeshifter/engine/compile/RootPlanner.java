@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Project;
@@ -58,7 +59,8 @@ final class RootPlanner {
     ///
     /// @param project   the configuration
     /// @param templates its templates, compiled
-    /// @param formats   the formats the compile reads with, which say which are binary
+    /// @param formats   the formats the compile reads with, which say which are binary, read anywhere
+    ///                  in the project
     /// @param documentReads how often the document template references its group 0, in its body and
     ///                  captures, a call counted as more than one
     /// @return the plan
@@ -85,16 +87,18 @@ final class RootPlanner {
         final boolean ignoreErrors = project.source().ignoreErrors()
                                      || (directive != null && directive.ignoreErrors());
 
+        // Any read in the project, at any depth, that names a binary format makes its input bytes
+        // no encoding describes (design 50 Q-S5)
+        final boolean binary = readsBinary(project, formats);
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, null, false, false);
+                    new CompiledOp.Element[0], NO_BODIES, null, binary, false);
         }
         if (streamRoot(source.template())) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
             // any template's does, rather than the first one's gating them all
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, source, readsBinary(source.template().body(), formats),
-                    readsOnce(source.template(), documentReads));
+                    new CompiledOp.Element[0], NO_BODIES, source, binary, readsOnce(source.template(), documentReads));
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -118,7 +122,7 @@ final class RootPlanner {
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES), null, false, false);
+                tails.toArray(NO_BODIES), null, binary, false);
     }
 
     /// Whether a stream root's document reads its input once and does nothing else with it (design
@@ -180,22 +184,74 @@ final class RootPlanner {
         return reads(document.body());
     }
 
-    // Whether a body, any element or branch within it, holds an apply-templates that reads a binary
-    // format: a stream root's whose does is handed its input as the bytes stored
-    private static boolean readsBinary(final List<OutputNode> body, final FormatRegistry formats) {
+    // Whether any template of a project reads its input's bytes as a binary format, however deep,
+    // and whether or not the root reaches it: conservative, as Q-S5 rules, where a read is
+    // unreachable, which a project has no reason to hold
+    private static boolean readsBinary(final Project project, final FormatRegistry formats) {
+        for (final Template template : project.templates()) {
+            if (binaryRead(template, formats) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// The binary format a template reads the input's bytes as, where it does (design 50 Q-S5, 3f's
+    /// review): an apply-templates in its body, however deep, that reads a binary format from what
+    /// the template matched of the input as stored, a group or label of its match, or a variable it
+    /// captured one into. A record template's groups are a reading's values, and a transform's or a
+    /// variable's result is what it made: neither is the input's bytes, so a payload decoded from a
+    /// text feed, base64 Parquet in a JSON field say, does not make the feed binary.
+    ///
+    /// @param template the template
+    /// @param formats  the formats the compile reads with, which say which are binary
+    /// @return the format's name, or null where the template reads none of the input as binary
+    static String binaryRead(final Template template, final FormatRegistry formats) {
+        if (template.match() instanceof MatchExpression.Record) {
+            return null;
+        }
+        return binaryRead(template, template.body(), formats);
+    }
+
+    // The binary format an apply-templates in a body, any element or branch within it, reads the
+    // template's input bytes as, or null
+    private static String binaryRead(final Template template,
+                                     final List<OutputNode> body,
+                                     final FormatRegistry formats) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
                 final RecordFormat format = formats.format(apply.directive().read().format());
-                if (format != null && format.binary()) {
-                    return true;
+                if (format != null && format.binary() && inputBytes(template, apply.directive().select())) {
+                    return format.name();
                 }
             }
             if (node instanceof final OutputNode.Holder holder) {
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    if (readsBinary(inner, formats)) {
-                        return true;
+                    final String read = binaryRead(template, inner, formats);
+                    if (read != null) {
+                        return read;
                     }
                 }
+            }
+        }
+        return null;
+    }
+
+    // Whether an expression is the input's bytes as a template matched them: one part, a group or
+    // label of its match, or a variable the template captured a group or label into
+    private static boolean inputBytes(final Template template, final RefExpression select) {
+        if (select == null || select.parts().size() != 1
+            || !(select.parts().getFirst() instanceof final RefPart.Capture capture)) {
+            return false;
+        }
+        if (capture.varId() == null) {
+            return true;
+        }
+        for (final CaptureBinding binding : template.captures()) {
+            if (binding.name().equals(capture.varId())
+                && (binding.select() instanceof CaptureBinding.CaptureSource.Group
+                    || binding.select() instanceof CaptureBinding.CaptureSource.Label)) {
+                return true;
             }
         }
         return false;

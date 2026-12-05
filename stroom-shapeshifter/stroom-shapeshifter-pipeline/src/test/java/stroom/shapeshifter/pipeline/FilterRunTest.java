@@ -20,6 +20,7 @@ import stroom.pipeline.errorhandler.ErrorReceiverProxy;
 import stroom.pipeline.errorhandler.LoggingErrorReceiver;
 import stroom.pipeline.writer.TextWriter;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.util.shared.ElementId;
 import stroom.util.shared.Severity;
@@ -33,6 +34,7 @@ import org.xml.sax.ErrorHandler;
 import org.xml.sax.InputSource;
 import org.xml.sax.Locator;
 import org.xml.sax.XMLReader;
+import org.xml.sax.helpers.AttributesImpl;
 import org.xml.sax.helpers.DefaultHandler;
 
 import java.io.ByteArrayInputStream;
@@ -410,6 +412,42 @@ class FilterRunTest {
         assertThat(receiver.getIndicators(new ElementId("ShapeshifterFilter")).getErrorList().stream()
                 .map(StoredError::toString).toList())
                 .anySatisfy(m -> assertThat(m).contains("larger than source buffer_size"));
+        assertThat(run.workerDone(1000)).isTrue();
+    }
+
+    /// A configuration that reads its input as a binary format is refused in a filter, which is
+    /// handed XML events and never the feed's bytes (design 50 3f's review): one FATAL, naming it,
+    /// and an empty document, so what follows is not left waiting.
+    ///
+    /// @throws Exception when the run fails
+    @Test
+    void aConfigurationThatReadsBinaryIsRefusedInAFilter() throws Exception {
+        final String parquet = """
+                {"name": "parquet_filter", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                     "read": {"format": "parquet"}, "mode": "rows"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "record",
+                   "body": []}
+                 ]}
+                """;
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final EventRecorder downstream = new EventRecorder();
+        final FilterRun run = new FilterRun((ShapeshifterReader) new ShapeshifterParserFactory(
+                ProjectReader.read(parquet), FunctionRegistry.EMPTY, InstalledFormats.REGISTRY).getParser(),
+                4096, downstream, Ds3Oracle.errorHandler("ShapeshifterFilter", receiver));
+
+        run.input().startDocument();
+        run.input().startElement("", "rows", "rows", new AttributesImpl());
+        run.input().endElement("", "rows", "rows");
+        run.input().endDocument();
+        run.finish();
+
+        assertThat(downstream.events()).containsExactly("startDocument", "endDocument");
+        assertThat(receiver.getTotal(Severity.FATAL_ERROR)).isEqualTo(1);
+        assertThat(receiver.toString()).contains("a filter is handed XML events, never the bytes");
         assertThat(run.workerDone(1000)).isTrue();
     }
 }

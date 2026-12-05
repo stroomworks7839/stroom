@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.pipeline;
 
+import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Message;
 
 import org.xml.sax.Attributes;
@@ -99,6 +100,10 @@ final class FilterRun {
             final InputLocations locations = new InputLocations();
             final InputLocations.LineIndex lines = new InputLocations.LineIndex(chosen.stream());
             locations.bound(lines);
+            if (chosen.project().readsBytes()) {
+                messages = refuseBinary(new Enqueuer(locations, lines));
+                return;
+            }
             messages = reader.runInto(chosen.project(), lines, locations,
                     new Enqueuer(locations, lines));
         } catch (final Throwable t) {
@@ -111,6 +116,17 @@ final class FilterRun {
             // gone (design 23 phase 2).
             pipe.closeReader();
         }
+    }
+
+    // A project that reads its input as a binary format is handed a filter's image of XML events,
+    // never the feed's bytes as stored: it is refused, and an empty document is written, as a run
+    // that fails still writes one, so that what follows is not left waiting (design 50 3f's review)
+    private static List<Message> refuseBinary(final ContentHandler out) throws SAXException {
+        out.startDocument();
+        out.endDocument();
+        return List.of(new Message(Severity.FATAL, "The configuration reads a binary format, which only the "
+                                                   + "feed's bytes as stored hold, but a filter is handed XML "
+                                                   + "events, never the bytes: use it as a parser"));
     }
 
     /// The document has ended: close the image, deliver what the engine produces until it is done,

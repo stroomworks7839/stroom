@@ -166,6 +166,103 @@ class TestStreamRoot {
     }
 
     @Test
+    void aBinaryReadAnywhereInTheProjectIsSeen() {
+        // A byte root whose document hands the input to a byte template, which reads it as a binary
+        // format: no stream root, and binary all the same (design 50 Q-S5)
+        final String document = """
+                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]""";
+        final String file = """
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                   "read": {"format": "FORMAT", "route": "items[*]"}, "mode": "items"}}]}""";
+
+        final CompiledProject binary = compile(project("utf-8", document,
+                ITEM + ",\n" + file.replace("FORMAT", "binary_json")));
+        final CompiledProject text = compile(project("utf-8", document, ITEM + ",\n" + file.replace("FORMAT", "json")));
+
+        assertThat(binary.rootPlan().stream()).isNull();
+        assertThat(binary.readsBytes()).isTrue();
+        assertThat(text.readsBytes()).isFalse();
+        // Captured into a stream first, the bytes read are still the input's
+        final String captured = file.replace("FORMAT", "binary_json")
+                .replace("\"match\": \"all\",", "\"match\": \"all\", \"declarations\": [{\"name\": "
+                         + "\"payload\", \"type\": \"stream\"}], \"captures\": [{\"name\": \"payload\", "
+                         + "\"select\": {\"group\": 0}}],")
+                .replace("{\"capture\": {\"group\": 0}}]},\n   \"read\"",
+                        "{\"capture\": {\"var_id\": \"payload\"}}]},\n   \"read\"");
+        assertThat(captured).contains("\"var_id\": \"payload\"");
+        assertThat(compile(project("utf-8", document, ITEM + ",\n" + captured)).readsBytes()).isTrue();
+    }
+
+    @Test
+    void aBinaryReadTheRootNeverReachesIsSeenToo() {
+        // Q-S5 is conservative: a mode nothing dispatches into, and a project with no document
+        final String unreached = """
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "nowhere", "match": "all",
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}""";
+        final String noDocument = """
+                {"name": "no_document", "version": 5,
+                 "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "match": "all",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                     "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]},
+                  ITEM]}
+                """.replace("ITEM", ITEM);
+
+        assertThat(compile(project("utf-8", READ_ITEMS.replace("FORMAT", "json"), ITEM + ",\n" + unreached))
+                .readsBytes()).isTrue();
+        assertThat(compile(noDocument).rootPlan().stream()).isNull();
+        assertThat(compile(noDocument).readsBytes()).isTrue();
+    }
+
+    @Test
+    void aBinaryReadOfWhatATemplateMadeIsNotTheInputsBytes() {
+        // A payload decoded from the input's text, and a record's field, are values made, not the
+        // input as stored: the feed is text all the same (3f's review)
+        final String decoded = """
+                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]""";
+        final String line = """
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "line", "mode": "line",
+                 "match": {"regex": {"pattern": "([A-Za-z0-9+/=]+)\\n"}},
+                 "declarations": [{"name": "decoded", "type": "scalar"}],
+                 "body": [{"decode": {"select": [{"parts": [{"capture": {"group": 1}}]}],
+                    "codec": "base64", "name": "decoded"}},
+                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "decoded", "group": 0}}]},
+                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}""";
+        final String field = """
+                {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items",
+                 "match": {"record": {"fields": ["v"]}},
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "v"}}]},
+                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "inner"}}]},
+                {"id": "00000000-0000-0000-0000-000000000005", "name": "inner", "mode": "inner",
+                 "match": {"record": {"fields": ["w"]}}, "body": []}""";
+
+        assertThat(compile(project("utf-8", decoded, line + ",\n" + ITEM.replace("\"items\"", "\"unused\"")
+                .replace("\"item\"", "\"unused_item\"") + ",\n" + field)).readsBytes()).isFalse();
+    }
+
+    @Test
+    void aByteTemplateReadingTheInputAsBinaryIsRefusedOverASourceThatIsDecodedFirst() {
+        final String document = """
+                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]""";
+        final String file = """
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}""";
+
+        assertThatThrownBy(() -> compile(project("utf-16le", document, ITEM + ",\n" + file)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'file' reads binary_json, a binary format, from the input's bytes, but the "
+                            + "source is utf-16le, which is decoded to UTF-8 before it is read: it would be handed "
+                            + "the decoding, not the bytes as stored");
+        // The document reading it itself is handed the bytes as stored
+        assertThat(compile(project("utf-16le", READ_ITEMS.replace("FORMAT", "binary_json"), ITEM)).readsBytes())
+                .isTrue();
+    }
+
+    @Test
     void aBinaryReadDoesNotExemptAByteModeBesideItFromTheEncodingRefusal() {
         final String both = """
                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},

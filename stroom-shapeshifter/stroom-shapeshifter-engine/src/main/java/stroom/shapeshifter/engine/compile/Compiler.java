@@ -155,6 +155,7 @@ public final class Compiler {
                 : null;
         if (transcodeFrom != null) {
             refuseStreamRoot(project, transcodeFrom);
+            refuseBinaryReads(project, transcodeFrom, formats);
         }
         final Encoding encoding = transcodeFrom != null
                 ? Encoding.UTF_8
@@ -392,6 +393,26 @@ public final class Compiler {
     // nothing, and say nothing of why. One whose every apply-templates reads a format, and which
     // captures nothing, hands its input to no byte mode: a binary format reads bytes no encoding
     // describes, and a text format decodes them as the stream says they are (WholeStream)
+    // A byte template that reads the input's bytes as a binary format, over a source decoded to
+    // UTF-8 before it is read: what it would be handed is the decoding, which no binary file
+    // survives (design 50 3f's review). A stream root that only reads is handed the bytes as
+    // stored, and is not refused; one that hands them to a byte mode is, above.
+    private static void refuseBinaryReads(final Project project,
+                                          final Encoding transcodeFrom,
+                                          final FormatRegistry formats) {
+        for (final Template template : project.templates()) {
+            final String format = template.match() instanceof MatchExpression.Source
+                    ? null
+                    : RootPlanner.binaryRead(template, formats);
+            if (format != null) {
+                throw new ConfigException("Template '" + template.name() + "' reads " + format + ", a binary "
+                                          + "format, from the input's bytes, but the source is "
+                                          + transcodeFrom.label() + ", which is decoded to UTF-8 before it is "
+                                          + "read: it would be handed the decoding, not the bytes as stored");
+            }
+        }
+    }
+
     private static void refuseStreamRoot(final Project project, final Encoding transcodeFrom) {
         for (final Template template : project.templates()) {
             if (template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template)

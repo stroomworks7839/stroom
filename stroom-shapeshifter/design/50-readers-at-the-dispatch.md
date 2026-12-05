@@ -703,7 +703,7 @@ encoding that is not UTF-8 is decoded as it is read, not first, its records unpl
 | 3c | **XML forward.** Woodstox over the format's counting UTF-8 decoder; `CharOffsets` goes; group 0 copied as read where it is asked for (Q-S2). | `format-xml` | formats `check`; XML read forward against in place, the same records, images and places; a byte that is no UTF-8 refused where it lies |
 | 3d | **Text decoded as it is read.** A stream in another encoding is decoded as it is read, for a forward stream as for one over memory. *As built:* by `TextInput`, the engine's; `WholeStream.openText` goes, and `WholeStream` is left to what reads whole, Parquet, and JSON and XML over memory in UTF-8. | engine `format` | the encoding tests of 2c, forward |
 | 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. *As built:* the place is a `SpillPlace` among the services, the run having none; the facade's entry points without services give the JDK's temporary directory, and a run that must copy with no place ends with a FATAL. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
-| 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
+| 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). *As built:* every template is looked at, and nothing in the pipeline changes but what it is told. | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
 | 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. | design/benchmarks; a memory test in the xmlbench module | those rows; the memory test |
 
 **Built, 3a (2026-12-05).** `Records.start`, `end` and `NOWHERE` are `long`. The level places a
@@ -830,6 +830,25 @@ counts so; that a stream that cannot be read from its start, read once and alrea
 escaped a read on a dispatch as an exception, and now ends the run as it does a byte mode's
 (`Reading a stream: …`), a path no plan now reaches; and that an empty input spilled for Parquet
 was read and called unreadable, where one held was seen to be empty, and is again.
+
+**Built, 3f (2026-12-05).** A project reads binary where any template in it, at any depth of its
+body, reads the input's bytes as a format that is binary, reachable from the root or not:
+`RootPlanner` looks at every template, and the plan says so for a byte root as for a stream root.
+So the editor's Run asks for the record whole, and a reader element before the parser is refused
+naming it, for a byte template that reads Parquet from what the document hands it, as for the
+document reading it itself; given the bytes, that template reads the rows.
+
+A review found the rule wider than Q-S5 meant, and ruled it narrower: a read counts only where it
+reads the input's bytes as stored, a group or label of a template's match, or a variable the
+template captured one into, in a template that matches bytes. A record template's groups are a
+reading's values, and a transform's result is what it made, so base64 Parquet decoded from a JSON
+field does not make a text feed binary. With it came three things the wider reach exposed: a byte
+template reading the input as binary over a source decoded to UTF-8 first is refused at compile,
+naming the encoding, as a stream root that hands its input to a byte mode already was (one that
+only reads is handed the bytes as stored, and is not); a project that reads binary and declares
+no encoding is read as its bytes, nothing sniffed from them; and a filter, which is handed XML
+events and never the feed's bytes, refuses a project that reads binary as the parser behind a
+reader element does, with an empty document.
 
 **Ruled 2026-12-05, each as proposed:**
 

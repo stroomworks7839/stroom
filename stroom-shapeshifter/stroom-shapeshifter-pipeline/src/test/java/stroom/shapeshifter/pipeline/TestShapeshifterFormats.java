@@ -20,6 +20,7 @@ import stroom.pipeline.errorhandler.LoggingErrorReceiver;
 import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
@@ -48,6 +49,7 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -130,6 +132,25 @@ class TestShapeshifterFormats {
                "body": [{"element": {"name": "cities", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                    "read": {"format": "parquet"}, "mode": "rows"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
+               "body": [{"element": {"name": "city", "body": [
+                 {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
+                                         {"capture": {"label": "population"}}]}}]}}]}
+             ]}
+            """;
+
+    /// The cities read by a byte template below the root, from the input it is handed whole: a
+    /// binary read the document does not make itself (design 50 Q-S5).
+    private static final String CITIES_BELOW = """
+            {"name": "cities_below", "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
+               "body": [{"element": {"name": "cities", "body": [
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                 "read": {"format": "parquet"}, "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
@@ -380,6 +401,66 @@ class TestShapeshifterFormats {
                 .doesNotContain("not a Parquet file");
     }
 
+    /// A byte template that reads Parquet below the root reads binary as the document would (design
+    /// 50 Q-S5): behind a reader element it is refused, naming the reader element, as the document
+    /// reading Parquet itself is; given the bytes, it reads the rows.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetReadBelowTheRootIsRefusedBehindAReaderElement() throws Exception {
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = parser(CITIES_BELOW);
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+        final String decoded = new String(Files.readAllBytes(CITIES_INPUT), StandardCharsets.UTF_8);
+
+        parser.parse(new InputSource(new StringReader(decoded)));
+
+        assertThat(recorder.events()).containsExactly("startDocument", "endDocument");
+        assertThat(receiver.toString())
+                .contains("a reader element before this parser has decoded them as text")
+                .doesNotContain("not a Parquet file");
+
+        final EventRecorder bytes = new EventRecorder();
+        final LoggingErrorReceiver quiet = new LoggingErrorReceiver();
+        final XMLReader read = parser(CITIES_BELOW);
+        read.setContentHandler(bytes);
+        read.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", quiet));
+        read.parse(new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT))));
+
+        assertThat(quiet.getIndicatorsMap()).isEmpty();
+        assertThat(bytes.events()).contains("characters \"London 8900000\"", "characters \"Berlin 3700000\"");
+    }
+
+    /// A configuration that reads binary and declares no encoding is read as the bytes as stored:
+    /// nothing is sniffed from a binary file's bytes to decode them by (design 50 3f's review).
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aBinaryReadWithNoEncodingDeclaredIsNotSniffed() throws Exception {
+        final String undeclared = CITIES_BELOW.replace(", \"encoding\": \"utf-8\"", "");
+        assertThat(undeclared).doesNotContain("encoding");
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final ShapeshifterReader parser = (ShapeshifterReader) parser(undeclared);
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+
+        parser.parse(new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT))));
+
+        assertThat(receiver.getIndicatorsMap()).isEmpty();
+        assertThat(recorder.events()).contains("characters \"London 8900000\"");
+        assertThat(parser.compiled().size()).isEqualTo(1);
+        // A head a sniffer would take for UTF-16, as a binary file's zeros between bytes may be
+        final byte[] utf16Like = "a\u0000b\u0000c\u0000d\u0000e\u0000f\u0000g\u0000h\u0000"
+                .repeat(64).getBytes(StandardCharsets.ISO_8859_1);
+        final ShapeshifterReader.Chosen chosen = parser.choose(new ByteArrayInputStream(utf16Like));
+
+        assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
+        assertThat(chosen.project().transcodeFrom()).isNull();
+    }
+
     /// A document that reads JSON from its input as a stream (design 50 step 2b) reads text: a
     /// reader element before the parser hands it the text, which is checked as any text is, and
     /// not refused as a binary format's bytes decoded.
@@ -450,7 +531,7 @@ class TestShapeshifterFormats {
     }
 
     /// The editor's Run asks for a Parquet stream's record whole, since it is read from its end,
-    /// and a JSON one's no further than the viewer shows.
+    /// wherever in the project it is read, and a JSON one's no further than the viewer shows.
     ///
     /// @throws Exception when the fixture cannot be read
     @Test
@@ -464,8 +545,10 @@ class TestShapeshifterFormats {
 
         streaming.preview(new ShapeshifterPreviewRequest(CITIES, null, location));
         streaming.preview(new ShapeshifterPreviewRequest(PEOPLE, null, location));
+        // Read below the root, as the document reading it itself is (design 50 Q-S5)
+        streaming.preview(new ShapeshifterPreviewRequest(CITIES_BELOW, null, location));
 
-        verify(samples).read(location, true);
+        verify(samples, times(2)).read(location, true);
         verify(samples).read(location, false);
     }
 

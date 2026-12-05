@@ -132,11 +132,12 @@ public final class CompiledProject {
         return encoding;
     }
 
-    /// Whether the document reads a binary format's records from its input, such as Parquet's
-    /// (design 50 §15): then the input is its bytes as stored, whole, which no encoding describes
-    /// and no decoding may touch.
+    /// Whether the project reads a binary format's records anywhere, such as Parquet's (design 50
+    /// §15, Q-S5): then the input is its bytes as stored, which no encoding describes and no
+    /// decoding may touch, whether the document reads them itself or a template below it reads
+    /// what it is handed.
     ///
-    /// @return true when a stream root's document reads a binary format
+    /// @return true when any template, at any depth, reads a binary format
     public boolean readsBytes() {
         return rootPlan.readsBinary();
     }

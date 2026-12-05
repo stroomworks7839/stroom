@@ -105,9 +105,10 @@ public class ShapeshifterReader extends AbstractParser {
 
     @Override
     public void parse(final InputSource input) throws IOException, SAXException {
-        // Design 23: the input is streamed through the engine's window, never read whole bar a
-        // stream root, up to its limit — a byte stream as it is, a reader encoded to UTF-8 as it
-        // is read.
+        // Design 23: the input is streamed through the engine's window, never read whole, a stream
+        // root's spilled where it must seek (design 50 Q-S1) — a byte stream as it is, a reader
+        // encoded to UTF-8 as it is read. A project that reads a binary format anywhere (Q-S5) is
+        // handed only the bytes as stored.
         final InputStream stream = streamOf(input);
         final Chosen chosen = choose(stream);
         if (!chosen.project().readsBytes()) {
@@ -169,6 +170,7 @@ public class ShapeshifterReader extends AbstractParser {
     ///       — and now the whole graph follows it, where before only progressive steps could.
     /// - **A declaration** answers without reading any more. An author who has said what
     ///       the feed is has already paid for this, and their run should not.
+    /// - **A project that reads binary** is read as its bytes as stored, and nothing is sniffed.
     /// - **Only an undeclared, unmarked stream** costs a window, because only it has a
     ///       question left. Even then it is one read of what is readily there rather than a block
     ///       until the window fills, which a slow producer — the filter's pipe — would feel.
@@ -183,6 +185,12 @@ public class ShapeshifterReader extends AbstractParser {
         final Encoding named = declared == null ? null : Encoding.fromLabel(declared);
         if (named != null && named != Encoding.AUTO) {
             return named;
+        }
+        // A project that reads its input as a binary format reads the bytes as stored, which no
+        // encoding describes: sniffed, a binary file's bytes would be taken for some encoding's
+        // and decoded for it (design 50 3f's review)
+        if (compiled.forEncoding(Encoding.UTF_8).readsBytes()) {
+            return Encoding.UTF_8;
         }
         // No multi-byte candidates, and that is a gap rather than a decision. The sniffer can
         // recognise Shift_JIS, EUC-JP, GBK, GB18030, Big5 and EUC-KR by their byte grammars, but

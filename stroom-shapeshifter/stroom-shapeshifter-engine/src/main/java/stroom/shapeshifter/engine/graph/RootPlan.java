@@ -41,8 +41,9 @@ import stroom.shapeshifter.config.Dispatch;
 /// @param stream           the document template of a stream root (design 50 Q-P8), whose body runs
 ///                         once, whole, over the input held as a stream, its group 0; null for a
 ///                         root that loops over the input's bytes, as the rest of the plan says
-/// @param readsBinary      whether the stream root's document reads a binary format, whose input
-///                         is its bytes as stored
+/// @param readsBinary      whether any template of the project, at any depth, reads a binary
+///                         format (design 50 Q-S5): the input is then bytes as stored, which no
+///                         encoding describes
 /// @param readsOnce        whether the stream root's document reads its input once and does nothing
 ///                         else with it (design 50 Q-S1): it captures nothing, has no guard,
 ///                         and its one apply-templates, run once, reads its group 0. Its input is then handed
