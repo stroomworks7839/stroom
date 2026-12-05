@@ -114,6 +114,9 @@
                       }
                     ]
                   },
+                  "read": {
+                    "format": "json"
+                  },
                   "mode": "detail"
                 }
               }
@@ -127,9 +130,7 @@
       "name": "detail",
       "mode": "detail",
       "ignore_errors": true,
-      "match": {
-        "json": {}
-      },
+      "match": "record",
       "body": [
         {
           "element": {

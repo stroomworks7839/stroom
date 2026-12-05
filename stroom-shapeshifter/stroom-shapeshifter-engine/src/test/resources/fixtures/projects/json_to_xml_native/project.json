@@ -32,6 +32,9 @@
                 }
               ]
             },
+            "read": {
+              "format": "json"
+            },
             "mode": "records"
           }
         },
@@ -51,14 +54,8 @@
       "name": "record",
       "mode": "records",
       "match": {
-        "json": {
-          "fields": [
-            "name",
-            "age",
-            "city",
-            "role",
-            "department"
-          ]
+        "record": {
+          "fields": ["name", "age", "city", "role", "department"]
         }
       },
       "body": [

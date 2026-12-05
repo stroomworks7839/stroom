@@ -75,7 +75,7 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
 
     @Override
     public Records open(final TypedValue.Stream stream) {
-        return WholeStream.open(stream, this);
+        return WholeStream.openText(stream, this);
     }
 
     @Override

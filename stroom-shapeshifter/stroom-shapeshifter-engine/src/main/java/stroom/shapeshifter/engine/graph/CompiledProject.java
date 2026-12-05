@@ -136,8 +136,12 @@ public final class CompiledProject {
     /// Whether the root reads a binary format's records, such as Parquet's: then the input is
     /// its bytes as stored, whole, which no encoding describes and no decoding may touch.
     ///
-    /// @return true when any of the root's templates reads a binary format
+    /// @return true when any of the root's templates reads a binary format, or a stream root's
+    ///         document does (design 50 §15)
     public boolean readsBytes() {
+        if (rootPlan.readsBinary()) {
+            return true;
+        }
         for (final CompiledTemplate root : rootPlan.roots()) {
             if (root.template().match() instanceof final MatchExpression.Native format && format.binary()) {
                 return true;

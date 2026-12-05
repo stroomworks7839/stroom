@@ -62,9 +62,9 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "people", "body": [
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "people"}}]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
-               "match": {"json": {"select": "people[*]"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                   "read": {"format": "json", "route": "people[*]"}, "mode": "people"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record",
                "body": [{"element": {"name": "person", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "name"}}, {"text": " is "},
                                          {"capture": {"label": "age"}}]}}]}}]}
@@ -124,8 +124,9 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "cities", "body": [
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows"}}]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "parquet",
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                   "read": {"format": "parquet"}, "mode": "rows"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
                                          {"capture": {"label": "population"}}]}}]}}]}
@@ -139,9 +140,9 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "events", "body": [
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "events"}}]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
-               "match": {"xml": {"select": "Event[*]"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                   "read": {"format": "xml", "route": "Event[*]"}, "mode": "events"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events", "match": "record",
                "body": [{"element": {"name": "event", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "@id"}}, {"text": " "},
                                          {"capture": {"label": "EventID"}}, {"text": " by "},

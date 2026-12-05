@@ -16,13 +16,16 @@
 
 package stroom.shapeshifter.pipeline;
 
+import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.shared.ShapeshifterTrace;
 
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 // The trace's text as the client is shown it (design 46 §6.5)
 class TestTraceChars {
@@ -43,6 +46,21 @@ class TestTraceChars {
         final TraceChars chars = new TraceChars(new TraceRecorder(), new byte[0], ShownText.UTF_8, output);
 
         assertThat(chars.output()).isEqualTo("<a>é</a>");
+    }
+
+    @Test
+    void aFramePastTheInputShownIsNotPlaced() {
+        // A binary record is run whole and shown in part: a match past the part has no character
+        // to be marked at, where clamped it would be marked at the last one shown
+        final TraceRecorder recorder = new TraceRecorder();
+        recorder.onMatch(1, Instrument.ROOT_FRAME, "t", "t", 1, 2, Instrument.NOT_A_SLICE, 0, 1, 0);
+        recorder.onMatch(2, Instrument.ROOT_FRAME, "t", "t", 40, 2, Instrument.NOT_A_SLICE, 0, 2, 0);
+        final byte[] shown = "abcd".getBytes(StandardCharsets.UTF_8);
+
+        final TraceChars chars = new TraceChars(recorder, shown, ShownText.UTF_8, new byte[0]);
+
+        assertThat(chars.frames()).extracting(ShapeshifterTrace.Frame::getInputOffset,
+                ShapeshifterTrace.Frame::getInputLength).containsExactly(tuple(1L, 2), tuple(-1L, 0));
     }
 
     @Test

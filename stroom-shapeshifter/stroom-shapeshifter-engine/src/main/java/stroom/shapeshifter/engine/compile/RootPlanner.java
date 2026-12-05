@@ -22,6 +22,8 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
@@ -51,7 +53,12 @@ final class RootPlanner {
     }
 
     /// Settle the plan for a compiled configuration.
-    static RootPlan plan(final Project project, final CompiledTemplate[] templates) {
+    ///
+    /// @param project   the configuration
+    /// @param templates its templates, compiled
+    /// @param formats   the formats the compile reads with, which say which are binary
+    /// @return the plan
+    static RootPlan plan(final Project project, final CompiledTemplate[] templates, final FormatRegistry formats) {
         final CompiledTemplate source = Arrays.stream(templates)
                 .filter(t -> t.match() instanceof CompiledMatch.Source)
                 .findFirst()
@@ -73,13 +80,13 @@ final class RootPlanner {
 
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, null);
+                    new CompiledOp.Element[0], NO_BODIES, null, false);
         }
         if (streamRoot(source.template())) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
             // any template's does, rather than the first one's gating them all
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, source);
+                    new CompiledOp.Element[0], NO_BODIES, source, readsBinary(source.template().body(), formats));
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -103,7 +110,7 @@ final class RootPlanner {
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES), null);
+                tails.toArray(NO_BODIES), null, false);
     }
 
     /// Whether a document template is a stream root (design 50 §15, Q-P8): it captures its group 0,
@@ -120,6 +127,48 @@ final class RootPlanner {
             }
         }
         return reads(document.body());
+    }
+
+    // Whether a body, any element or branch within it, holds an apply-templates that reads a binary
+    // format: a stream root's whose does is handed its input as the bytes stored, as a binary
+    // format's arm was
+    private static boolean readsBinary(final List<OutputNode> body, final FormatRegistry formats) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
+                final RecordFormat format = formats.format(apply.directive().read().format());
+                if (format != null && format.binary()) {
+                    return true;
+                }
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (readsBinary(inner, formats)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /// Whether every apply-templates in a body, any element or branch within it, reads a format.
+    ///
+    /// @param body the body
+    /// @return true where none hands what it selects to a byte mode or a mode of values
+    static boolean onlyReads(final List<OutputNode> body) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() == null) {
+                return false;
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (!onlyReads(inner)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
     }
 
     // Whether a body, any element or branch within it, holds an apply-templates that reads

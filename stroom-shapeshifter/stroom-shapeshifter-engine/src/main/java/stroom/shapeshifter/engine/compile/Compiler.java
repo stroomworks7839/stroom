@@ -152,7 +152,7 @@ public final class Compiler {
         // So is a single-byte source a native text format reads (design 42 §9e, 3c's review): JSON's
         // and XML's readers read UTF-8, and the feed's encoding is what decodes their text (X6).
         final Encoding transcodeFrom = RegexEncodings.needsTranscode(source)
-                                       || readsNativeText(project) && decodesToUtf8(source)
+                                       || readsNativeText(project) && source.decodesToUtf8()
                 ? source
                 : null;
         if (transcodeFrom != null) {
@@ -221,7 +221,7 @@ public final class Compiler {
         bodies.link(compiled);
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
-                RootPlanner.plan(project, compiled));
+                RootPlanner.plan(project, compiled, formats));
     }
 
     /// What a template's captures alone can be wrong about.
@@ -385,10 +385,13 @@ public final class Compiler {
 
     // A stream root reads the input's bytes as stored (design 50 Q-P9), and a source decoded to
     // UTF-8 first has its byte modes compiled for UTF-8: handed the stored bytes, they would match
-    // nothing, and say nothing of why
+    // nothing, and say nothing of why. One whose every apply-templates reads a format, and which
+    // captures nothing, hands its input to no byte mode: a binary format reads bytes no encoding
+    // describes, and a text format decodes them as the stream says they are (WholeStream)
     private static void refuseStreamRoot(final Project project, final Encoding transcodeFrom) {
         for (final Template template : project.templates()) {
-            if (template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template)) {
+            if (template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template)
+                && !(template.captures().isEmpty() && RootPlanner.onlyReads(template.body()))) {
                 throw new ConfigException("Template '" + template.name() + "' reads its input as a stream, its"
                                           + " bytes as stored, but the source is " + transcodeFrom.label()
                                           + ", which is decoded to UTF-8 before it is read, and every byte mode"
@@ -408,10 +411,4 @@ public final class Compiler {
         return false;
     }
 
-    // Whether a source the regex library reads as it is, a single-byte one, can be decoded to
-    // UTF-8 first: not where it is UTF-8 already, nor RAW, which is bytes and no text
-    private static boolean decodesToUtf8(final Encoding source) {
-        return !source.isUtf8Compatible() && source != Encoding.RAW && source.isAvailable()
-               && source.charset() != null;
-    }
 }

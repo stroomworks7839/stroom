@@ -256,8 +256,12 @@ public final class Run {
         final InputStream input = stream.open();
         final byte[] all = wholeBuffer ? InputWindow.read(input, Integer.MAX_VALUE) : held(input);
         final byte[] bytes = all == null ? new byte[0] : all;
-        final MatchResult match = new MatchResult(new TypedValue[]{TypedValue.Stream.of(bytes, 0, bytes.length)},
-                bytes.length, 0);
+        // The stream says what its bytes are text in, the source's encoding, for a text format to
+        // decode them by: they are never transcoded here
+        final Encoding stored = compiled.transcodeFrom() != null ? compiled.transcodeFrom() : encoding;
+        final MatchResult match = new MatchResult(
+                new TypedValue[]{TypedValue.Stream.of(bytes, 0, bytes.length).in(stored)}, bytes.length, 0);
+        body.streamRootInput(bytes);
         level.document(document, match, out, rootIgnoreErrors);
     }
 

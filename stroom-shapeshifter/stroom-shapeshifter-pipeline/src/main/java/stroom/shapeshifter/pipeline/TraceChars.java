@@ -75,6 +75,12 @@ final class TraceChars {
         return outputShown.text(output);
     }
 
+    // Whether a place in the input lies in what is shown of it: a binary record is run whole and
+    // shown in part, and a place past the part has no character to be marked at
+    private boolean shown(final long inputOffset, final long inputLength) {
+        return inputOffset < Instrument.UNLOCATABLE && inputOffset + inputLength < inputChars.length;
+    }
+
     private static int at(final int[] index, final long byteOffset) {
         if (byteOffset < 0) {
             return -1;
@@ -137,7 +143,7 @@ final class TraceChars {
             final int contentLength = slice
                     ? at(parentChars, f.contentOffset() + f.contentLength()) - contentOffset
                     : at(charsOf(f.id()), bytesOf(f.id()).length);
-            final boolean located = f.inputOffset() < Instrument.UNLOCATABLE;
+            final boolean located = shown(f.inputOffset(), f.inputLength());
             final byte[] own = recorder.contents().get(f.id());
             out.add(new ShapeshifterTrace.Frame(f.id(), f.parentId(), f.templateId(), f.templateName(),
                     f.matchIndex(), f.depth(), located
@@ -225,7 +231,7 @@ final class TraceChars {
     List<ShapeshifterTrace.Attempt> attempts() {
         final List<ShapeshifterTrace.Attempt> out = new ArrayList<>(recorder.attempts().size());
         for (final TraceRecorder.Attempt a : recorder.attempts()) {
-            final boolean located = a.inputOffset() < Instrument.UNLOCATABLE;
+            final boolean located = shown(a.inputOffset(), 0);
             out.add(new ShapeshifterTrace.Attempt(a.parentFrameId(), a.templateId(), a.matched(), located
                     ? at(inputChars, a.inputOffset())
                     : -1, a.contentOffset() == Instrument.NOT_A_SLICE

@@ -17,25 +17,32 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -93,6 +100,75 @@ class TestStreamRoot {
 
         assertThat(outcome.messages()).isEmpty();
         assertThat(outcome.output()).isEqualTo("<items>1;</items>\n");
+    }
+
+    // A document reading its input's records, ITEM writing each
+    private static final String READ_ITEMS = """
+            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+              "read": {"format": "FORMAT", "route": "items[*]"}, "mode": "items"}}]""";
+
+    @Test
+    void aTextFormatReadsTheInputInASingleByteEncodingDecoded() {
+        // The stream is the bytes as stored, and says they are windows-1252, which the reader decodes
+        final byte[] input = "{\"items\": [{\"v\": \"café\"}, {\"v\": \"€1\"}]}"
+                .getBytes(Charset.forName("windows-1252"));
+
+        final Outcome outcome = run(project("windows-1252", READ_ITEMS.replace("FORMAT", "json"), ITEM), input);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("café;€1;");
+    }
+
+    @Test
+    void aTextFormatReadsTheInputInUtf16Decoded() {
+        // Every apply-templates reads and nothing is captured, so no byte mode is handed UTF-16
+        final byte[] input = "{\"items\": [{\"v\": \"café\"}]}".getBytes(StandardCharsets.UTF_16LE);
+
+        final Outcome outcome = run(project("utf-16le", READ_ITEMS.replace("FORMAT", "json"), ITEM), input);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("café;");
+    }
+
+    @Test
+    void aRecordReadFromTheInputIsPlacedWhereItLiesUnlessItWasDecoded() {
+        final String input = "{\"items\": [{\"v\": \"1\"}, {\"v\": \"2\"}]}";
+
+        final List<Long> utf8 = placed(project("utf-8", READ_ITEMS.replace("FORMAT", "json"), ITEM),
+                input.getBytes(StandardCharsets.UTF_8));
+        final List<Long> latin = placed(project("windows-1252", READ_ITEMS.replace("FORMAT", "json"), ITEM),
+                input.getBytes(StandardCharsets.ISO_8859_1));
+
+        assertThat(utf8).containsExactly((long) input.indexOf("{\"v\": \"1"), (long) input.indexOf("{\"v\": \"2"));
+        // Counted in what was decoded, the places would be wrong as soon as a character were two bytes
+        assertThat(latin).containsExactly(Instrument.UNLOCATABLE, Instrument.UNLOCATABLE);
+    }
+
+    @Test
+    void aStreamRootThatReadsABinaryFormatIsHandedItsBytesAsStored() {
+        final String nested = """
+                "body": [{"element": {"name": "rows", "body": [{"apply-templates": {
+                  "select": {"parts": [{"capture": {"group": 0}}]},
+                  "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}}]""";
+
+        assertThat(compile(project("utf-8", nested, ITEM)).readsBytes()).isTrue();
+        assertThat(compile(project("utf-8", READ_ITEMS.replace("FORMAT", "json"), ITEM)).readsBytes()).isFalse();
+    }
+
+    @Test
+    void aBinaryReadDoesNotExemptAByteModeBesideItFromTheEncodingRefusal() {
+        final String both = """
+                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                  "read": {"format": "binary_json"}, "mode": "items"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]""";
+        final String lines = """
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "line", "mode": "lines",
+                 "match": {"regex": {"pattern": "(.*)\\n"}}, "body": []}""";
+
+        assertThatThrownBy(() -> compile(project("utf-16le", both, ITEM + ",\n" + lines)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'source' reads its input as a stream, its bytes as stored, but the "
+                                        + "source is utf-16le");
     }
 
     @Test
@@ -248,7 +324,15 @@ class TestStreamRoot {
 
     private static CompiledProject compile(final String project) {
         return Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,
-                FormatRegistry.builder().register(new JsonFormat()).build());
+                FormatRegistry.builder().register(new JsonFormat()).register(new BinaryJson()).build());
+    }
+
+    // Where each frame of a watched run says its match lies in the input
+    private static List<Long> placed(final String project, final byte[] input) {
+        final TraceRecorder recorder = new TraceRecorder();
+        Run.stream(compile(project), new ByteArrayInputStream(input), new XmlByteSink(new ByteArrayOutputStream()),
+                recorder, RunMode.NORMAL, Services.NONE);
+        return recorder.frames().stream().map(TraceRecorder.Frame::inputOffset).toList();
     }
 
     private static byte[] utf8(final String text) {
@@ -264,5 +348,39 @@ class TestStreamRoot {
 
     private record Outcome(String output, List<Message> messages) {
 
+    }
+
+    // JSON, said to be binary, for a test of what the engine does with a binary format
+    private record BinaryJson() implements RecordFormat {
+
+        private static final JsonFormat JSON = new JsonFormat();
+
+        @Override
+        public String name() {
+            return "binary_json";
+        }
+
+        @Override
+        public boolean binary() {
+            return true;
+        }
+
+        @Override
+        public StreamSource.Access access() {
+            return JSON.access();
+        }
+
+        @Override
+        public boolean takesRoute() {
+            return JSON.takesRoute();
+        }
+
+        @Override
+        public RecordReader reader(final Route route,
+                                   final Map<String, String> options,
+                                   final List<String> fields,
+                                   final boolean image) {
+            return JSON.reader(route, options, fields, image);
+        }
     }
 }

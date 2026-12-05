@@ -23,6 +23,9 @@
                 }
               ]
             },
+            "read": {
+              "format": "xml"
+            },
             "mode": "records"
           }
         }
@@ -39,17 +42,8 @@
         }
       ],
       "match": {
-        "xml": {
-          "fields": [
-            "name",
-            "age",
-            "address",
-            "city",
-            "role",
-            "department",
-            "location",
-            "org"
-          ]
+        "record": {
+          "fields": ["name", "age", "address", "city", "role", "department", "location", "org"]
         }
       },
       "body": [

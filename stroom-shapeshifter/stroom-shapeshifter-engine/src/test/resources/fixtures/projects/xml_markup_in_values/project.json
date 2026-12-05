@@ -27,6 +27,10 @@
                       }
                     ]
                   },
+                  "read": {
+                    "format": "xml",
+                    "route": "Entry[*]"
+                  },
                   "mode": "audit"
                 }
               }
@@ -40,14 +44,8 @@
       "name": "entry",
       "mode": "audit",
       "match": {
-        "xml": {
-          "select": "Entry[*]",
-          "fields": [
-            "@id",
-            "User",
-            "Action",
-            "Note"
-          ]
+        "record": {
+          "fields": ["@id", "User", "Action", "Note"]
         }
       },
       "body": [

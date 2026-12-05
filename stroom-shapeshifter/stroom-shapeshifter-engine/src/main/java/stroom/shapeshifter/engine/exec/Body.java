@@ -94,6 +94,11 @@ final class Body {
     /// one chunk, and is therefore fine.
     private boolean chunkedRoot;
 
+    /// A stream root's input, held whole (design 50 §15): a stream over it, or a slice of one, lies in
+    /// the input where its window does, and what is dispatched from it is placed there. Null for a
+    /// byte root, whose input is never a stream a configuration reaches.
+    private byte[] streamRootInput;
+
     /// The run's encoding in force, told by the run, which a nested dispatch is handed.
     private final Encoding encoding;
 
@@ -132,6 +137,22 @@ final class Body {
     /// The level this body applies templates through, which the run dispatches the root into.
     Level level() {
         return level;
+    }
+
+    /// The input a stream root holds, for what is dispatched from it to be placed in it; set by the
+    /// run before the document's body runs.
+    ///
+    /// @param input the input, held whole
+    void streamRootInput(final byte[] input) {
+        this.streamRootInput = input;
+    }
+
+    // Where a stream over memory lies in a stream root's input: its window's start, where its bytes
+    // are the input's own array; nowhere for any other
+    private long placed(final CompiledOp.Apply op, final StreamSource.Memory memory, final int from) {
+        return op.locatable() && streamRootInput != null && memory.array() == streamRootInput
+                ? from
+                : Instrument.UNLOCATABLE;
     }
 
     /// Whether the root reads its input in pieces whose counters restart; set by the run before the loop.
@@ -1255,7 +1276,8 @@ final class Body {
     /// Hand a stream to a byte mode (design 50 0c). A stream over bytes already held is
     /// dispatched where they lie, as a value's bytes are, its groups slices of them; any other is
     /// read through a window of the source's buffer size, as the input is (design 23), so memory is
-    /// the window however long the stream. Neither is the input, so nothing beneath is placed in it.
+    /// the window however long the stream. What is dispatched is placed in the input only where the
+    /// stream is a stream root's input, or a slice of it.
     private void applyStream(final CompiledOp.Apply op,
                              final TypedValue.Stream stream,
                              final Output out,
@@ -1265,7 +1287,7 @@ final class Body {
             && stream.length() != StreamSource.UNKNOWN) {
             final int from = memory.from() + (int) stream.start();
             level.dispatch(op.candidates(), memory.array(), from, from + (int) stream.length(), out,
-                    Instrument.UNLOCATABLE, ignoreErrors, depth, op.dispatch(), encoding,
+                    placed(op, memory, from), ignoreErrors, depth, op.dispatch(), encoding,
                     new ByteSource.Slicing(memory.array()));
             return;
         }
@@ -1372,8 +1394,22 @@ final class Body {
         if (selected == null || selected.isEmpty()) {
             return;
         }
+        if (selected instanceof final TypedValue.Stream stream
+            && stream.source() instanceof final StreamSource.Memory memory && stream.length() != StreamSource.UNKNOWN) {
+            // A stream over bytes held is read where they lie, so that a record's image is a slice of
+            // them, and placed in the input where they are a stream root's (design 50 §15); unless
+            // they are text a format decodes first, whose records lie in what it decoded
+            final int from = memory.from() + (int) stream.start();
+            final boolean asStored = !stream.encoding().decodesToUtf8();
+            try (Records read = records.reader().open(stream)) {
+                level.offer(op.candidates(), records, read, asStored ? memory.array() : null, from, out,
+                        asStored ? placed(op, memory, from) : Instrument.UNLOCATABLE, gated, depth + 1, op.dispatch(),
+                        encoding, mode);
+            }
+            return;
+        }
         if (selected instanceof final TypedValue.Stream stream) {
-            // A stream is read as it is; where it lies in the input is design 50's phase 2b
+            // Any other stream is read as it is, and lies nowhere in the input
             try (Records read = records.reader().open(stream)) {
                 level.offer(op.candidates(), records, read, null, 0, out, Instrument.UNLOCATABLE, gated, depth + 1,
                         op.dispatch(), encoding, mode);

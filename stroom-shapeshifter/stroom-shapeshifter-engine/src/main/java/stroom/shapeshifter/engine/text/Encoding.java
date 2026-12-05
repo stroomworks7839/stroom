@@ -152,6 +152,14 @@ public enum Encoding {
         return this == UTF_8 || this == ASCII || this == AUTO;
     }
 
+    /// Whether text in this encoding is other bytes in UTF-8, and is decoded to be read as it: not
+    /// where it is UTF-8 already, nor RAW, which is bytes and no text, nor one this build cannot read.
+    ///
+    /// @return true where text in it is decoded to UTF-8 to be read so
+    public boolean decodesToUtf8() {
+        return !isUtf8Compatible() && this != RAW && isAvailable() && charset != null;
+    }
+
     /// True if this build can actually read this encoding.
     public boolean isAvailable() {
         return charset != null || this == RAW || this == AUTO;

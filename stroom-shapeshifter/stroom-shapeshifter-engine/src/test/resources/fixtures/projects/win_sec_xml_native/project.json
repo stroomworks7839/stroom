@@ -305,6 +305,10 @@
                 }
               ]
             },
+            "read": {
+              "format": "xml",
+              "route": "Event[*]"
+            },
             "mode": "root",
             "max_depth": 64
           }
@@ -324,12 +328,8 @@
       "id": "a7000000-0000-0000-0000-000000000002",
       "name": "event_record",
       "match": {
-        "xml": {
-          "select": "Event[*]",
-          "fields": [
-            "System",
-            "EventData"
-          ]
+        "record": {
+          "fields": ["System", "EventData"]
         }
       },
       "captures": [

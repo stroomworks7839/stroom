@@ -42,6 +42,11 @@ public final class ParquetFormat implements RecordFormat {
     }
 
     @Override
+    public boolean binary() {
+        return true;
+    }
+
+    @Override
     public StreamSource.Access access() {
         return StreamSource.Access.SEEKABLE;
     }

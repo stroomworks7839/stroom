@@ -41,12 +41,15 @@ import stroom.shapeshifter.config.Dispatch;
 /// @param stream           the document template of a stream root (design 50 Q-P8), whose body runs
 ///                         once, whole, over the input held as a stream, its group 0; null for a
 ///                         root that loops over the input's bytes, as the rest of the plan says
+/// @param readsBinary      whether the stream root's document reads a binary format, whose input
+///                         is its bytes as stored
 public record RootPlan(Dispatch dispatch,
                        CompiledTemplate[] roots,
                        boolean ignoreErrors,
                        CompiledOp[][] prologues,
                        CompiledOp.Element[] opened,
                        CompiledOp[][] tails,
-                       CompiledTemplate stream) {
+                       CompiledTemplate stream,
+                       boolean readsBinary) {
 
 }

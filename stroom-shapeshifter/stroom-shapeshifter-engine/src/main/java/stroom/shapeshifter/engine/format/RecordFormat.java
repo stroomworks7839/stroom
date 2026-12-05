@@ -46,6 +46,15 @@ public interface RecordFormat {
     /// @return the access it needs
     StreamSource.Access access();
 
+    /// Whether what the format reads is bytes no encoding describes, as Parquet's are: a document
+    /// that reads it from its input (design 50 §15) is handed the input as stored, never text that
+    /// a reader element before it decoded, nor transcoded.
+    ///
+    /// @return true for a binary format; false by default, a text format's
+    default boolean binary() {
+        return false;
+    }
+
     /// Whether a route means anything to the format: where its records are within each value it
     /// reads. A format whose records are its values has none.
     ///
