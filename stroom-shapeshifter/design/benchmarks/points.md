@@ -1176,6 +1176,69 @@ at its end), none of which stands out. It is the price of one path that offers r
 mode's templates in place of a reading per template; phase 3's spill and seeking reader are
 measured against these readings.
 
+## Design 50 phase 3 — 2026-12-05, run 23:57 to 00:21
+
+Step 3g's gate, on one build of the head, `357f213447`, the box quiet, load under 0.7 before each
+run, JMH on cpus 4–15. **The gate holds.**
+
+**The interleave** (file `2026-12-05-2357-3g-interleave-run.json`, three rounds, the order
+alternating): the rows that read a format, against `9d3e7c8eca` (phase 2's head, with 2e's fixes),
+ops/s, ± the 99.9% interval, the head's change from the base in its round:
+
+| Round | json_native | xml_native | json_in_log_line |
+|---|---|---|---|
+| 1 | 1567 ± 34 vs 1474 ± 71, +6.4% | 464 ± 24 vs 468 ± 7, −0.8% | 337 ± 3 vs 339 ± 3, −0.5% |
+| 2 | 1611 ± 35 vs 1544 ± 34, +4.4% | 471 ± 8 vs 465 ± 8, +1.1% | 332 ± 8 vs 334 ± 8, −0.7% |
+| 3 | 1613 ± 51 vs 1557 ± 15, +3.7% | 468 ± 8 vs 473 ± 7, −1.2% | 336 ± 5 vs 341 ± 4, −1.7% |
+
+Every interval overlaps its base's. `json_native` reads faster in all three rounds, by 3.7% to
+6.4%: its root now reads forward, its input never copied whole into one buffer first. `xml_native` and
+`json_in_log_line` are unmoved; the second's root, a line-by-line read, was never held.
+
+**The parse benchmarks at 1M records** (`2026-12-06-0014-357f213447-3g-JsonParseBenchmark-1m.json`,
+`…-3g-XmlParseBenchmark-1m.json`), ms an op, two forks of five: the rows design 42 3e could not
+run, its XML corpus of 293 MB refused past the 256 MiB a native root then held. Both native rows
+now run at every size and say nothing:
+
+| | from bytes | from a string |
+|---|---|---|
+| JSON, Jackson | 172 ± 3 | 232 ± 5 |
+| JSON, native | 788 ± 20 | 853 ± 7 |
+| JSON, template configuration | 1193 ± 48 | 1183 ± 16 |
+| XML, Woodstox | 531 ± 13 | 541 ± 89 |
+| XML, Xerces | 1118 ± 40 | 1056 ± 39 |
+| XML, native | 2154 ± 56 | 2193 ± 38 |
+| XML, template configuration | 1077 ± 38 | 1152 ± 25 |
+
+At 1M as at 100k the XML native rows take twice the template configuration's time, the cost of
+§2's value model that design 42 3e split by probe; scale changes nothing in it.
+
+**The Parquet row** (`ParquetReadBenchmark`): a generated file of 1M rows of three columns,
+Snappy-compressed, read by a document that writes each row as a line. `streamed` is the file
+handed as a pipeline hands it, read once in order and spilled to a temporary file for the
+reader's seeks; `held` is the same bytes in memory, as the editor holds them. A run given no
+services spills to `java.io.tmpdir`, and on this box `/tmp` is a tmpfs: the first reading
+(`2026-12-06-0014-357f213447-3g-parquet.json`, 193 ± 2 ms against 188 ± 6) copied to memory and
+measured no disk, so the review had it run again with the spill on the root disk's ext4
+(`-Djava.io.tmpdir=/home/dev1/engine-bench/spill`), three rounds, the order alternating
+(`2026-12-06-0037-3g-parquet-disk-run.json`), ms an op:
+
+| Round | held | streamed |
+|---|---|---|
+| 1 | 197 ± 12 | 204 ± 4 |
+| 2 | 198 ± 5 | 195 ± 3 |
+| 3 | 201 ± 10 | 202 ± 3 |
+
+**The spill's cost is within the interval in every round**, its sign not the same in all three.
+The copy is written and read back without a sync, so it is the page cache's, as Stroom's would be
+for a file of this size; a feed larger than the cache would pay the disk itself, which this row
+does not measure.
+
+**The memory test** (`TestStreamingMemoryRun`, in the xmlbench module's tests, so run by its
+check): `json_native`'s and `xml_native`'s configurations over their inputs repeated past 1 GiB,
+piped to a run in a JVM of 128 MiB, each counting every record and saying nothing, in about 5 s
+and 10 s. Made to hold its root whole, the run exhausts the heap and the test fails.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter

@@ -704,7 +704,7 @@ encoding that is not UTF-8 is decoded as it is read, not first, its records unpl
 | 3d | **Text decoded as it is read.** A stream in another encoding is decoded as it is read, for a forward stream as for one over memory. *As built:* by `TextInput`, the engine's; `WholeStream.openText` goes, and `WholeStream` is left to what reads whole, Parquet, and JSON and XML over memory in UTF-8. | engine `format` | the encoding tests of 2c, forward |
 | 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. *As built:* the place is a `SpillPlace` among the services, the run having none; the facade's entry points without services give the JDK's temporary directory, and a run that must copy with no place ends with a FATAL. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
 | 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). *As built:* every template is looked at, and nothing in the pipeline changes but what it is told. | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
-| 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. | design/benchmarks; a memory test in the xmlbench module | those rows; the memory test |
+| 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. *As built:* the gate holds; `json_native` reads 3.7% to 6.4% faster, its root no longer copied whole, and the Parquet row's spill, to the page cache of a disk, costs it nothing outside the interval. | design/benchmarks; a memory test in the xmlbench module; the Parquet row in the format's module | those rows; the memory test |
 
 **Built, 3a (2026-12-05).** `Records.start`, `end` and `NOWHERE` are `long`. The level places a
 record from its offset alone, and asks for an index into the array only where the record lies in
@@ -849,6 +849,18 @@ only reads is handed the bytes as stored, and is not); a project that reads bina
 no encoding is read as its bytes, nothing sniffed from them; and a filter, which is handed XML
 events and never the feed's bytes, refuses a project that reads binary as the parser behind a
 reader element does, with an empty document.
+
+**Built, 3g (2026-12-05).** The gate holds (`benchmarks/points.md`, "Design 50 phase 3"). A
+gigabyte of `json_native`'s input and of `xml_native`'s, piped to a run in a JVM of 128 MiB, is
+read to its last record, every one counted and nothing said: a run holds nothing that grows with
+its input. The parse benchmarks' 1M rows, refused at 3e of design 42, run; the XML native rows
+take twice the template configuration's time there as at 100k, the value model's cost, not
+scale's. A Parquet file of 1M rows, handed as a pipeline hands it and spilled to a disk's temporary
+directory, reads within the interval of the same file held in memory, in each of three rounds. Against phase 2's head, `xml_native` and `json_in_log_line` hold in
+all three rounds and `json_native` gains 3.7% to 6.4%, its input read forward rather than copied whole
+first. The memory test is in the xmlbench module's tests, so its check runs it; the Parquet row is
+in the Parquet module, beside the writer its tests already use, which a benchmark elsewhere would
+need Hadoop's classes for.
 
 **Ruled 2026-12-05, each as proposed:**
 

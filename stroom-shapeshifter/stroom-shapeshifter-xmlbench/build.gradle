@@ -44,6 +44,11 @@ dependencies {
 // The 1M-record rows hold a quarter-gigabyte input and Saxon's tree of it.
 test {
     maxHeapSize = '6g'
+    // The engine's fixtures, which the memory test (design 50 step 3g) runs, named from here as
+    // the pipeline's tests name them
+    final File fixtures = project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures')
+    systemProperty 'stroom.shapeshifter.fixtures', fixtures.absolutePath
+    inputs.dir(fixtures).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('fixtures')
     // A million records of escaped text trips the JDK's default entity-expansion ceilings —
     // a benchmark, like a production pipeline, configures its parser deliberately.
     systemProperty 'jdk.xml.maxGeneralEntitySizeLimit', '0'

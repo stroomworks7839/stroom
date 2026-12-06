@@ -56,6 +56,29 @@ dependencies {
 
     testImplementation libs.bundles.common.test.implementation
     testRuntimeOnly libs.bundles.common.test.runtime
+    // The Parquet row of design 50's phase 3 gate (ParquetReadBenchmark)
+    testImplementation libs.jmh.core
+    testAnnotationProcessor libs.jmh.generator.annprocess
+}
+
+// The Parquet row (design 50 step 3g), recorded where every shapeshifter measurement goes, named
+// by date and commit, as the xmlbench module's are
+tasks.register('jmh', JavaExec) {
+    group = 'verification'
+    description = 'Run the Parquet row, recording results to design/benchmarks'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.openjdk.jmh.Main'
+    args = ['stroom.shapeshifter.format.parquet.ParquetReadBenchmark.*']
+    doFirst {
+        final def results = file("${project.projectDir}/../design/benchmarks")
+        results.mkdirs()
+        final def stamp = new java.text.SimpleDateFormat('yyyy-MM-dd-HHmm').format(new Date())
+        final def commit = providers.exec {
+            commandLine 'git', 'rev-parse', '--short', 'HEAD'
+        }.standardOutput.asText.get().trim()
+        args = args + ['-rf', 'json',
+                       '-rff', new File(results, "${stamp}-${commit}-parquet.json").path]
+    }
 }
 
 // The engine's fixtures, which the tests read Parquet from, named from here so that the tests

@@ -136,11 +136,12 @@ public class JsonParseBenchmark {
         return handler.total();
     }
 
-    // A native run that says anything was refused or cut short, and timed no parse: past 256 MiB
-    // its root holds no input until a native format streams (design 42 phase 5, step 3e)
+    // A native run that says anything was refused or cut short, and timed no parse; until design
+    // 50 phase 3 the root held its input whole, and refused one past 256 MiB (design 42 step 3e)
     private static void said(final List<Message> messages) {
         if (!messages.isEmpty()) {
-            throw new IllegalStateException("The native parse was refused, so nothing was measured: " + messages);
+            throw new IllegalStateException("The native parse said something, so it may have measured less "
+                                            + "than a parse: " + messages);
         }
     }
 
