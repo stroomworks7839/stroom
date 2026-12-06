@@ -41,6 +41,7 @@ import stroom.shapeshifter.engine.graph.Replacer;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.Codecs;
 import stroom.shapeshifter.engine.match.PatternKey;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -51,6 +52,7 @@ import stroom.shapeshifter.regex.BytePattern;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -120,25 +122,41 @@ final class BodyCompiler {
     ///
     /// @param templates every compiled template, in authored order — which is all linking needs,
     ///                  so it is what linking is given rather than the graph they belong to
-    void link(final CompiledTemplate[] templates) {
+    /// @param variants  by the same position, a template's compilings for the other readings it
+    ///                  can be handed text in, or null where it has none
+    /// @param run       the encoding the project is compiled for
+    void link(final CompiledTemplate[] templates, final CompiledTemplate[][] variants, final Encoding run) {
         // Built here and discarded here. Linking is the only thing that ever asks a compiled
         // project which templates answer to a mode or a name, and a graph that kept the indexes
         // afterwards would be carrying its own scaffolding — and inviting the reading that
         // something still looks a template up while a record is running. Nothing does.
-        final Map<String, List<CompiledTemplate>> byMode = new HashMap<>();
+        final Map<String, List<Integer>> byMode = new HashMap<>();
         final Map<String, CompiledTemplate> byName = new HashMap<>();
-        for (final CompiledTemplate template : templates) {
-            byMode.computeIfAbsent(template.template().mode(), mode -> new ArrayList<>())
-                    .add(template);
+        for (int i = 0; i < templates.length; i++) {
+            final CompiledTemplate template = templates[i];
+            byMode.computeIfAbsent(template.template().mode(), mode -> new ArrayList<>()).add(i);
             // A duplicated name means its first bearer, as the lookup this replaces did.
             byName.putIfAbsent(template.template().name(), template);
         }
+        // Text other than UTF-8 is only ever text some template reads: where none does, nothing
+        // handed anywhere is converted, and no apply holds a target to compare against
+        final boolean otherText = readsOtherText(templates, run) || readsOtherText(variants, run);
         for (final CompiledOp.Apply apply : applies) {
             // An apply whose mode answers to nothing gets an empty list and matches nothing.
-            final CompiledTemplate[] candidates = byMode
-                    .getOrDefault(apply.directive().mode(), List.of())
-                    .toArray(new CompiledTemplate[0]);
-            apply.link(candidates);
+            final List<Integer> mode = byMode.getOrDefault(apply.directive().mode(), List.of());
+            final CompiledTemplate[] candidates = new CompiledTemplate[mode.size()];
+            for (int i = 0; i < candidates.length; i++) {
+                candidates[i] = templates[mode.get(i)];
+            }
+            final CompiledTemplate[][] byReading = byReading(mode, templates, variants, run);
+            Encoding[] targets = null;
+            if (byReading != null) {
+                targets = new Encoding[byReading.length];
+                for (int i = 0; i < byReading.length; i++) {
+                    targets[i] = byReading[i] == null ? null : handedIn(byReading[i], run);
+                }
+            }
+            apply.link(candidates, otherText ? handedIn(candidates, run) : null, byReading, targets);
         }
         for (final Map.Entry<CompiledOp.Apply, RecordFormat> apply : recordApplies.entrySet()) {
             apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue()));
@@ -147,6 +165,91 @@ final class BodyCompiler {
             final CompiledTemplate target = byName.get(call.name());
             call.link(target, target == null ? CompiledOp.EMPTY_PARAMS : params(call, target));
         }
+    }
+
+    /// A mode's candidates for each reading text handed to it can be in, indexed by the reading's
+    /// ordinal (design 50's encoding review, step C): a candidate compiled for more than one
+    /// reading as its variant for that one, any other as it is.
+    ///
+    /// @return the candidates by reading, or null where no candidate has more than one
+    private static CompiledTemplate[][] byReading(final List<Integer> mode,
+                                                  final CompiledTemplate[] templates,
+                                                  final CompiledTemplate[][] variants,
+                                                  final Encoding run) {
+        final Set<Encoding> readings = EnumSet.noneOf(Encoding.class);
+        for (final int index : mode) {
+            if (variants[index] != null) {
+                readings.add(reading(templates[index], run));
+                for (final CompiledTemplate variant : variants[index]) {
+                    readings.add(reading(variant, run));
+                }
+            }
+        }
+        if (readings.isEmpty()) {
+            return null;
+        }
+        final CompiledTemplate[][] byReading = new CompiledTemplate[Encoding.values().length][];
+        for (final Encoding reading : readings) {
+            final CompiledTemplate[] candidates = new CompiledTemplate[mode.size()];
+            for (int i = 0; i < candidates.length; i++) {
+                final int index = mode.get(i);
+                candidates[i] = templates[index];
+                if (variants[index] != null) {
+                    for (final CompiledTemplate variant : variants[index]) {
+                        if (reading(variant, run) == reading) {
+                            candidates[i] = variant;
+                        }
+                    }
+                }
+            }
+            byReading[reading.ordinal()] = candidates;
+        }
+        return byReading;
+    }
+
+    /// The reading a compiled template is for, as a dispatch chooses by it.
+    private static Encoding reading(final CompiledTemplate template, final Encoding run) {
+        return (template.encoding() == null ? run : template.encoding()).reading();
+    }
+
+    /// Whether any variant reads text that is not UTF-8.
+    private static boolean readsOtherText(final CompiledTemplate[][] variants, final Encoding run) {
+        for (final CompiledTemplate[] others : variants) {
+            if (others != null && readsOtherText(others, run)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// Whether any template reads text that is not UTF-8: the only text a value can be in, besides
+    /// the UTF-8 the engine makes, and raw, which is bytes and never converted.
+    private static boolean readsOtherText(final CompiledTemplate[] templates, final Encoding run) {
+        for (final CompiledTemplate template : templates) {
+            final Encoding reading = template.encoding() == null ? run : template.encoding();
+            if (reading != Encoding.RAW && !reading.isUtf8Compatible()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// The encoding text handed to these candidates is converted to (design 50's encoding review,
+    /// step C): the one they all read, or null where nothing is converted — they read raw, which is
+    /// bytes and no text, or no one encoding, or there are none. Candidates reading UTF-8 and the
+    /// encodings it contains read one encoding for this, UTF-8, which text in another is converted
+    /// to and which those encodings' own text already is.
+    private static Encoding handedIn(final CompiledTemplate[] candidates, final Encoding run) {
+        Encoding reads = null;
+        for (final CompiledTemplate candidate : candidates) {
+            final Encoding reading = reading(candidate, run);
+            final Encoding into = reading.isUtf8Compatible() ? Encoding.UTF_8 : reading;
+            if (reads != null && into != reads) {
+                return null;
+            }
+            reads = into;
+        }
+        return reads == Encoding.RAW ? null : reads;
     }
 
     /// The format a read names, found in the registry and asked whether it takes the read's route

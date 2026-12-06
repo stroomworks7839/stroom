@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
+import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.Dates;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.BytePattern;
@@ -112,6 +113,10 @@ public sealed interface CompiledOp {
         private final Dispatch dispatch;
         private final String template;
         private CompiledTemplate[] candidates = EMPTY_CANDIDATES;
+        private Encoding handedIn;
+        private CompiledTemplate[][] byReading;
+        private Encoding[] targets;
+        private boolean hands;
         private RecordLevel records;
 
         /// Match templates against some content.
@@ -146,8 +151,58 @@ public sealed interface CompiledOp {
         /// the op is built — which is why design 29 phase 1 left this to phase 3. The ops are
         /// collected as they are made and linked when the list is complete, rather than found
         /// again by walking the compiled bodies, so no nesting can hide one.
-        public void link(final CompiledTemplate[] candidates) {
+        ///
+        /// @param candidates the templates answering the mode, in authored order
+        /// @param handedIn   the encoding text handed to them is converted to, or null for none
+        /// @param byReading  where a candidate is compiled for more than one reading, the
+        ///                   candidates for each, by the reading's ordinal; otherwise null
+        /// @param targets    by the same ordinal, the encoding text handed to those candidates is
+        ///                   converted to, or null for none
+        public void link(final CompiledTemplate[] candidates,
+                         final Encoding handedIn,
+                         final CompiledTemplate[][] byReading,
+                         final Encoding[] targets) {
             this.candidates = candidates;
+            this.handedIn = handedIn;
+            this.byReading = byReading;
+            this.targets = targets;
+            this.hands = handedIn != null || byReading != null;
+        }
+
+        /// Whether handing content to the candidates takes more than handing its bytes: it is
+        /// converted, or its candidates chosen by its reading (design 50's encoding review, step
+        /// C). A field read, so a project that needs neither pays one test per dispatch.
+        ///
+        /// @return true where [#handedIn] or [#byReading] has something to say
+        public boolean hands() {
+            return hands;
+        }
+
+        /// The candidates for text in each reading, where a candidate is compiled for more than
+        /// one: the reading's own variants, chosen by the encoding the value handed carries.
+        ///
+        /// @return the candidates by the reading's ordinal, null where none is compiled for it; or
+        ///         null where every candidate is compiled for one reading
+        public CompiledTemplate[][] byReading() {
+            return byReading;
+        }
+
+        /// The encoding text handed to the candidates for a reading is converted to.
+        ///
+        /// @param reading the reading's ordinal
+        /// @return the encoding, or null where nothing is converted
+        public Encoding target(final int reading) {
+            return targets[reading];
+        }
+
+        /// The encoding the candidates all read, which text handed to them in another is converted
+        /// to (design 50's encoding review, step C).
+        ///
+        /// @return the encoding, or null where nothing is converted: the candidates read raw,
+        ///         which is bytes and no text, or no one encoding, or no template in the project
+        ///         reads text other than UTF-8
+        public Encoding handedIn() {
+            return handedIn;
         }
 
         /// The authored directive — mode, limits, gates.

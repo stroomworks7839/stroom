@@ -1239,6 +1239,60 @@ check): `json_native`'s and `xml_native`'s configurations over their inputs repe
 piped to a run in a JVM of 128 MiB, each counting every record and saying nothing, in about 5 s
 and 10 s. Made to hold its root whole, the run exhausts the heap and the test fails.
 
+## Design 50 encoding review, step C — 2026-12-06, run 15:56 to 16:38
+
+Step C's gate (design 50 §17): templates inherit the encodings of the text they can be handed,
+compiled once for each where there are several, and text is converted at the dispatch where no
+candidate is compiled for its encoding. The working tree against its head, `0a73d31411`, every
+engine row, three rounds, the order alternating, the box quiet, load under 0.7 before each run,
+JMH on cpus 4–15 (file `2026-12-06-1556-c-encoding-interleave-run.json`; the working tree's point
+is `c-working-tree`). The head's ops/s in round 1, and the tree's change from the head in each
+round:
+
+| Row | Head, r1 | Round 1 | Round 2 | Round 3 |
+|---|---|---|---|---|
+| regex_lines | 941 | -1.4% | -1.6% | -0.6% |
+| csv_header | 345 | +0.5% | +0.3% | -0.6% |
+| ausearch | 397 | +0.8% | -2.5% | +0.2% |
+| ausearch_dispatch | 512 | +3.5% | -1.4% | +6.2% |
+| apache_httpd | 367 | -2.3% | -2.7% | -0.4% |
+| win_sec | 75 | +18.4% | -8.0% | +8.7% |
+| win_sec_strict | 49 | -0.9% | -0.4% | -0.8% |
+| win_sec_xml | 111 | -0.7% | -0.6% | +1.5% |
+| progressive_text | 1756 | -0.7% | -0.7% | +0.9% |
+| avro_users | 388 | -6.1% | +1.2% | +6.3% |
+| log_sessions | 153 | +1.8% | -2.3% | +1.3% |
+| element_storm | 170 | -2.1% | -1.3% | -1.4% |
+| json_native | 1496 | +7.7% | -0.8% | -0.6% |
+| xml_native | 461 | +4.8% | +2.2% | +0.3% |
+| json_in_log_line | 338 | -2.4% | -0.8% | -1.2% |
+
+**The gate holds.** No row of the fixture corpus declares an encoding on a template, so none
+converts or chooses a variant, and every apply has nothing to do: the dispatch pays one test of a
+field. The rows of mixed sign are inside their intervals; `element_storm` (−1.3 to −2.1) and
+`regex_lines` (−0.6 to −1.6) read down in all three rounds by about their intervals' width.
+
+**`win_sec` is bimodal across forks, and what to read is how often each mode comes up.** Each fork
+settles at about 69 ops/s or about 88, on the head and on the tree alike; here the head's forks
+were fast in 2 of 9 and the tree's in 4 of 9. An earlier build of the step put every fork, 27 of
+27, in the slow mode. Bisected at ten forks a variant: `Body` reverted, 0 fast; the inherited
+encodings ignored, 0; `IdentityHashMap` replaced, 0; the head with a dead field on `Apply`, 5; the
+compile-time inheritance pass not run, 4. So the cost was the pass itself, run before the
+benchmark's first operation: it hashed `Encoding` values in a `LinkedHashSet`. With `EnumSet`,
+which never hashes, the fast mode returned. The likeliest mechanism is one more receiver type at the
+`hashCode` call every `HashMap` lookup shares, which `win_sec`, a map per record, calls hardest; it
+was found by bisection and not confirmed by `PrintInlining`. That build's full run (file
+`2026-12-06-1458-c-encoding-interleave-run.json`) read `log_sessions` −3 to −6 in the same shape, a high cluster of forks the tree did not reach; this one
+reads it flat.
+
+**After the review's fixes** (streams choose by reading, record and document templates hand on
+UTF-8 and the run's encoding, ASCII a reading of its own, the inherited refusal named), the rows
+most sensitive to what the compile leaves behind were interleaved again, three rounds: `ausearch`,
+`apache_httpd` and `win_sec` flat, `win_sec` fast in 4 of 9 forks against the head's 3;
+`element_storm` and `regex_lines` of mixed sign; `log_sessions` −3.2, −5.2, −4.8, inside its ±13%.
+Read at ten forks each, alone, the head and the tree are the same: 148.4 and 148.9 ops/s, forks
+from 139 to 156 on both. The interleave's `log_sessions` is the order it ran in, not the change.
+
 ## Points deliberately not on the list
 
 The intermediate commits of design 25 — its phase 1, 2 and 3 and their audits, and the splitter

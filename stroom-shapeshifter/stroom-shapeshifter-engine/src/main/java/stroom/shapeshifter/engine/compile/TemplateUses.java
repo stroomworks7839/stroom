@@ -44,8 +44,16 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
 
     /// One walk per body for both kinds of reference; name resolution and the dispatch lint read it.
     static List<TemplateUses> of(final Project project) {
-        final List<TemplateUses> uses = new ArrayList<>(project.templates().size());
-        for (final Template template : project.templates()) {
+        return of(project.templates());
+    }
+
+    /// One walk per body, over the templates given.
+    ///
+    /// @param templates the templates whose bodies are walked
+    /// @return each template's uses, in the order given
+    static List<TemplateUses> of(final List<Template> templates) {
+        final List<TemplateUses> uses = new ArrayList<>(templates.size());
+        for (final Template template : templates) {
             final List<String> calls = new ArrayList<>();
             final List<OutputNode.ApplyDirective> applies = new ArrayList<>();
             collectUses(template.body(), calls, applies);

@@ -872,6 +872,63 @@ need Hadoop's classes for.
 | Q-S4 | The editor's sample of a binary record, read whole up to `STREAM_ROOT_LIMIT` (2e of design 42): what bounds it once the limit goes? | **A bound of its own in the pipeline**, the same 256 MiB, until phase 5 reads Stroom's sources as streams. |
 | Q-S5 | A binary read below the root's own dispatch: detected where? | **Anywhere in the project**: a project reads binary where any read in it names a binary format. Conservative where a binary read is unreachable from the root, which a project has no reason to hold. |
 
+## 17. The encoding review — 2026-12-06
+
+A review of where encodings are decided, after phase 3, found four faults. A run reads one
+encoding, settled before it starts (design 32); a template may declare its own (E3), for the rows
+of a mixed stream; and every value carries the encoding its bytes are text in.
+
+| # | The fault | The fix |
+|---|---|---|
+| A | A reader element's characters, encoded to UTF-8 as they are read, were read by the configuration's `source.encoding`, which describes the feed's bytes as stored; so was the filter's UTF-8 image | Text handed as UTF-8 is read as UTF-8, whatever the configuration declares (`0a73d31411`) |
+| B | Under `auto`, the encoding Stroom declares for the feed was ignored and the stream sniffed | A feed encoding other than UTF-8 is read by; UTF-8 is no answer, since Stroom declares it for every feed that declares nothing (`0a73d31411`) |
+| C | A template a declaring template dispatches to read the run's encoding, not its hander's: a UTF-8 row's "é" was two characters of ISO-8859-1 one level down | Inherited, below |
+| D | Text the engine makes, a composite's, a literal's or a number's, is UTF-8, and reached a byte mode as UTF-8 in a run that is not | Converted at the dispatch, below |
+
+**Built, C and D.** A template that declares no encoding reads what the templates handing it text
+read: those that apply its mode, without a read, and those that call it, and the run for the root
+mode where no template matches the input. Raw is not passed on, being bytes and no text: a field
+of a raw row is read in the run's encoding, as it always was. A template the input matches, and a
+record template, inherit nothing.
+
+**Which encoding a template is handed on a given line is the data's to say; which it can be handed
+is the configuration's.** A shared mode below a UTF-8 row and an ISO-8859-1 row is handed either,
+depending on which row the line was. So what is settled at compile, over the dispatch graph
+(`EncodingInheritance`), is every encoding a template can be handed, and a template that can be
+handed more than one is compiled once for each: its match per encoding, its body, captures and
+guard shared, since they read values by the encodings the values carry. An apply into a mode with
+such a template holds its candidates for each reading, and chooses by the encoding the content it
+hands is in. Nothing is converted on the way, and nothing is lost. A built first version read the
+run's encoding there instead, converted the other and warned of it; under an ISO-8859-1 run that
+lost a UTF-8 row's euro, in the one case E3 exists for.
+
+Text in an encoding none of the candidates is compiled for is converted to the encoding they read:
+D's composites, literals and numbers, which the engine makes as UTF-8, and a field handed to a mode
+declaring another encoding. Raw is handed as it is, so a decoder's bytes reach a binary mode
+untouched. Converted bytes are not the input's, and the level opened over them is not placed in
+it. A stream is not converted: it is handed to the candidates compiled for its encoding where
+there are some, and to the mode's others as it is where there are not.
+
+What a template hands on is not always what it reads. The template that matches the input hands
+its mode the input as the run reads it, whatever it declares, since the root plan hands the
+root's templates the input itself; a record template hands on its fields, which are the reader's
+UTF-8. ASCII is a reading of its own, not UTF-8's: a template handed both is compiled for each.
+
+A template compiled for an encoding it inherits may hold a pattern that encoding cannot express,
+a euro under ISO-8859-1. It is refused, as a template declaring the encoding is, and the refusal
+names the encoding and the templates that hand it on, and says to declare the template's
+encoding, since its author never wrote that one down (ruled 2026-12-06).
+
+All of it is out of line: where no template in the project reads text other than UTF-8 or raw,
+and none is compiled for more than one encoding, an apply has nothing to do and the dispatch pays
+one test of a field.
+
+The gate (`benchmarks/points.md`, "Design 50 encoding review, step C"): every engine row against
+the head, three rounds, holds: no fixture declares a template encoding, so every apply has nothing
+to do. `win_sec` is bimodal across forks, and an earlier build lost its fast mode in every fork
+until the compile-time pass stopped hashing encodings (`EnumSet`), bisected to that; this build's
+forks are fast as often as the head's.
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |

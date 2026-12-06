@@ -152,6 +152,17 @@ public enum Encoding {
         return this == UTF_8 || this == ASCII || this == AUTO;
     }
 
+    /// The reading text in this encoding is, by which a template handed text in more than one
+    /// encoding is compiled for each and a dispatch chooses among them (design 50's encoding review,
+    /// step C): itself, but for `auto`, which is read as UTF-8. ASCII is a reading of its own, as
+    /// a template declaring it says its text has no byte above 0x7F, which a UTF-8 row's may: a
+    /// template handed both is compiled for each, its patterns for the characters each can hold.
+    ///
+    /// @return the reading
+    public Encoding reading() {
+        return this == AUTO ? UTF_8 : this;
+    }
+
     /// Whether text in this encoding is other bytes in UTF-8, and is decoded to be read as it: not
     /// where it is UTF-8 already, nor RAW, which is bytes and no text, nor one this build cannot read.
     ///

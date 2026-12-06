@@ -43,6 +43,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// fixture would still pass.
 class EncodedInputTest {
 
+    // A row's group 1 handed to the mode below as it is
+    private static final String HAND_ON = """
+            {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "inner"}}""";
+
     /// A configuration that splits on a comma and writes each field out.
     private static String config(final String encoding) {
         return """
@@ -690,6 +694,207 @@ class EncodedInputTest {
         final byte[] input = {(byte) 0xE9};
         final String config = config("raw").replace("\"text\": \"[\"", "\"text\": \"€\"");
         assertThat(runInto(config, input, Encoding.RAW)).containsExactly('?', 0xE9, ']');
+    }
+
+    @Test
+    void aCompositeHandedToAByteModeIsTextInTheRunsEncoding() {
+        // The capture and the composite of it are the same text, and each is matched by a
+        // template compiled for ISO-8859-1; the composite was made UTF-8, "café!" other bytes
+        final String config = handing("iso-8859-1", "", "", "café!?", """
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "inner"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}, {"text": "!"}]},
+                 "mode": "inner"}}""");
+        assertThat(xml(config, "café\n".getBytes(StandardCharsets.ISO_8859_1)))
+                .contains("<seen>café</seen>", "<seen>café!</seen>");
+    }
+
+    @Test
+    void aTemplateReadsTheEncodingOfTheRowThatHandsItText() {
+        // A UTF-8 row of an ISO-8859-1 feed: what it hands on is UTF-8, which the template below it
+        // read as ISO-8859-1, so "é" was two letters and "café" matched nothing. Converted to
+        // ISO-8859-1 instead, the euro, which it cannot hold, would be lost
+        final String config = handing("iso-8859-1", "\"encoding\": \"utf-8\",", "", "café €5", HAND_ON);
+        assertThat(xml(config, "café €5\n".getBytes(StandardCharsets.UTF_8))).contains("<seen>café €5</seen>");
+    }
+
+    @Test
+    void textHandedToAModeDeclaringAnotherEncodingIsConvertedToIt() {
+        // A UTF-8 feed handing a field, and a composite of it, to a mode declaring ISO-8859-1
+        final String config = handing("utf-8", "", "\"encoding\": \"iso-8859-1\",", "café!?", """
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "inner"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}, {"text": "!"}]},
+                 "mode": "inner"}}""");
+        assertThat(xml(config, "café\n".getBytes(StandardCharsets.UTF_8)))
+                .contains("<seen>café</seen>", "<seen>café!</seen>");
+    }
+
+    @Test
+    void aFieldOfARawRowIsReadInTheRunsEncoding() {
+        // Raw is bytes and no text, so it is not passed on: read as raw, 0x80 would be U+0080
+        // rather than the euro windows-1252 makes it, and "€5" would match nothing
+        final String config = handing("windows-1252", "\"encoding\": \"raw\",", "", "€5", HAND_ON);
+        assertThat(xml(config, new byte[]{(byte) 0x80, '5', '\n'})).contains("<seen>€5</seen>");
+    }
+
+    @Test
+    void decodedBytesHandedToARawModeAreHandedAsTheyAre() {
+        // The decoder's bytes are tagged UTF-8, and were made "text" in the run's encoding: 0xFF,
+        // no UTF-8, became "?", and the raw template matching it matched nothing
+        final String config = handing("raw", "\"declarations\": [{\"name\": \"decoded\", \"type\": \"scalar\"}],",
+                "", "ÿ", """
+                {"decode": {"select": [{"parts": [{"capture": {"group": 1}}]}], "codec": "base64",
+                 "name": "decoded"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "decoded", "group": 0}}]},
+                 "mode": "inner"}}""");
+        assertThat(xml(config, "/w==\n".getBytes(StandardCharsets.US_ASCII))).contains("<seen>");
+    }
+
+    @Test
+    void aTemplateHandedTextInTwoEncodingsReadsEachAsItIs() {
+        // Which row a line is, and so which encoding the templates below it are handed, is the
+        // data's to say: they are compiled for both, and each line's text read as it is. Read as
+        // the run's ISO-8859-1 instead, the UTF-8 row's euro would be lost
+        final String config = """
+                {"name": "mixed", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "iso-8859-1"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "latin",
+                   "match": {"regex": {"pattern": "L([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                     "mode": "inner"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "unicode", "encoding": "utf-8",
+                   "match": {"regex": {"pattern": "U([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                     "mode": "inner"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "mode": "inner",
+                   "match": {"regex": {"pattern": ".+"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                     "mode": "deeper"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000004", "name": "deeper", "mode": "deeper",
+                   "match": {"regex": {"pattern": "café.*"}},
+                   "body": [{"element": {"name": "seen", "body": [{"value-of": {"parts":
+                     [{"capture": {"group": 0}}]}}]}}]}
+                 ]}
+                """;
+        final byte[] latin = "Lcafé 5\n".getBytes(StandardCharsets.ISO_8859_1);
+        final byte[] unicode = "Ucafé €5\n".getBytes(StandardCharsets.UTF_8);
+        final byte[] both = new byte[latin.length + unicode.length];
+        System.arraycopy(latin, 0, both, 0, latin.length);
+        System.arraycopy(unicode, 0, both, latin.length, unicode.length);
+        assertThat(Shapeshifter.compile(ProjectReader.read(config)).warnings()).isEmpty();
+        assertThat(xml(config, both)).contains("<seen>café 5</seen>", "<seen>café €5</seen>");
+    }
+
+    @Test
+    void aStreamHandedToAModeCompiledForTwoEncodingsGoesToItsOwn() {
+        // A stream is not converted, so it is handed to the candidates compiled for the encoding
+        // it is in; handed to the run's, the UTF-8 row's "é" was two ISO-8859-1 letters
+        final String config = """
+                {"name": "streamed", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "iso-8859-1"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "latin",
+                   "match": {"regex": {"pattern": "L([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                     "mode": "inner"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "unicode", "encoding": "utf-8",
+                   "declarations": [{"name": "payload", "type": "stream"}],
+                   "match": {"regex": {"pattern": "U([^\\n]*)\\n"}},
+                   "captures": [{"name": "payload", "select": {"group": 1}}],
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "payload"}}]},
+                     "mode": "inner"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "mode": "inner",
+                   "match": {"regex": {"pattern": "café.*"}},
+                   "body": [{"element": {"name": "seen", "body": [{"value-of": {"parts":
+                     [{"capture": {"group": 0}}]}}]}}]}
+                 ]}
+                """;
+        assertThat(xml(config, "Ucafé €5\n".getBytes(StandardCharsets.UTF_8))).contains("<seen>café €5</seen>");
+    }
+
+    @Test
+    void theRootsAreHandedTheInputAsTheRunReadsItWhateverTheDocumentDeclares() {
+        // The root's templates are handed the input itself; inheriting the document template's
+        // UTF-8, the rows were compiled for bytes an ISO-8859-1 feed does not have
+        final String config = handing("iso-8859-1", "", "", "café", HAND_ON)
+                .replace("\"name\": \"source\", \"match\": \"source\"",
+                        "\"name\": \"source\", \"encoding\": \"utf-8\", \"match\": \"source\"");
+        assertThat(xml(config, "café\n".getBytes(StandardCharsets.ISO_8859_1))).contains("<seen>café</seen>");
+    }
+
+    @Test
+    void aPatternAnInheritedEncodingCannotHoldIsRefusedSayingWhereTheEncodingCameFrom() {
+        // The euro has no ISO-8859-1 byte, so the template's ISO-8859-1 compiling cannot match it;
+        // its author never wrote that encoding, and is told where it came from
+        final String config = """
+                {"name": "refused", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "latin", "encoding": "iso-8859-1",
+                   "match": {"regex": {"pattern": "L([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                     "mode": "inner"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "unicode",
+                   "match": {"regex": {"pattern": "U([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                     "mode": "inner"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "mode": "inner",
+                   "match": {"regex": {"pattern": "€5"}}, "body": []}
+                 ]}
+                """;
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("has no encoding under iso-8859-1")
+                .hasMessageContaining("(compiled for iso-8859-1, which it inherits from the templates handing it"
+                                      + " text, 'latin', 'unicode': declare the template's encoding to say which"
+                                      + " it reads)");
+    }
+
+    @Test
+    void textHandedToAsciiAndUtf8CandidatesIsConvertedToUtf8() {
+        // ASCII text is UTF-8 already, so candidates reading either read one encoding for what is
+        // converted to them; counted as two, nothing was converted, and 0xE9 matched nothing
+        final String config = handing("utf-8", "\"encoding\": \"iso-8859-1\",", "\"encoding\": \"utf-8\",",
+                "café", HAND_ON).replace("\"templates\": [", """
+                "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000004", "name": "plain", "mode": "inner",
+                   "encoding": "us-ascii", "match": {"regex": {"pattern": "x"}}, "body": []},""");
+        assertThat(xml(config, "café\n".getBytes(StandardCharsets.ISO_8859_1))).contains("<seen>café</seen>");
+    }
+
+    // A feed of lines in the source encoding given, each a row, whose body is the one given, and an
+    // inner template matching the pattern given, which says what it saw. Each template's
+    // declarations — an encoding, say — go before its match.
+    private static String handing(final String source,
+                                  final String row,
+                                  final String inner,
+                                  final String pattern,
+                                  final String body) {
+        return """
+                {"name": "handing", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "%s"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "rows", "body": [{"apply-templates": {"select": {"parts":
+                     [{"capture": {"group": 0}}]}, "mode": "rows"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", %s
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "body": [%s]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "mode": "inner", %s
+                   "match": {"regex": {"pattern": "%s"}},
+                   "body": [{"element": {"name": "seen", "body": [{"value-of": {"parts":
+                     [{"capture": {"group": 0}}]}}]}}]}
+                 ]}
+                """.formatted(source, row, body, inner, pattern);
+    }
+
+    // The run's XML, once it has said nothing
+    private static String xml(final String config, final byte[] input) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Shapeshifter.run(Shapeshifter.compile(ProjectReader.read(config)),
+                new ByteArrayInputStream(input), new XmlByteSink(output));
+        assertThat(messages).isEmpty();
+        return output.toString(StandardCharsets.UTF_8);
     }
 
     @Test

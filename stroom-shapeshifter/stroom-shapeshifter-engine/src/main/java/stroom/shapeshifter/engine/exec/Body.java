@@ -1291,6 +1291,14 @@ final class Body {
             content = (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
         }
 
+        // Content converted, or handed to candidates chosen by the encoding it is in (design 50's
+        // encoding review, step C), is handed out of line: a project that does neither pays this
+        // test, and this method stays small enough to inline.
+        if (op.hands()) {
+            applyHanded(op, match, content, out, parentBase, inheritedIgnoreErrors, depth);
+            return;
+        }
+
         // Content taken straight from the parent, or from one of its groups, is still part of
         // the input and can be pointed at, where it lies. Content built from a variable cannot
         // be, and the level says so of every frame it opens over it (design 18 §7 G2).
@@ -1313,6 +1321,69 @@ final class Body {
                 content.source());
     }
 
+    /// Hand content to a byte mode whose candidates are chosen by the encoding it is in, or which
+    /// read another (design 50's encoding review, step C). Where a candidate is compiled for more
+    /// than one reading, text in one of them is handed to that reading's candidates as it is; any
+    /// other is converted to the encoding the candidates it is handed to read. Content converted
+    /// is no longer the input's, and is not placed in it.
+    private void applyHanded(final CompiledOp.Apply op,
+                             final MatchResult match,
+                             final TypedValue.Bytes content,
+                             final Output out,
+                             final long parentBase,
+                             final boolean inheritedIgnoreErrors,
+                             final int depth) {
+        CompiledTemplate[] candidates = op.candidates();
+        Encoding target = op.handedIn();
+        final CompiledTemplate[][] byReading = op.byReading();
+        if (byReading != null) {
+            final int reading = reading(content.encoding());
+            if (byReading[reading] != null) {
+                candidates = byReading[reading];
+                target = op.target(reading);
+            }
+        }
+        final TypedValue.Bytes handed = target == null ? content : handedIn(target, content);
+        final long childBase = op.locatable() && handed == content
+                ? childBase(op, match, handed, parentBase)
+                : Instrument.UNLOCATABLE;
+        final int from = handed.readOffset();
+        level.dispatch(candidates, handed.readArray(), from, from + handed.readLength(), out, childBase,
+                inheritedIgnoreErrors || op.directive().ignoreErrors(), depth + 1, op.dispatch(), encoding,
+                handed.source());
+    }
+
+    /// The reading a value in an encoding is handed as, by its ordinal: raw is no reading, and a
+    /// field of it is read in the run's encoding.
+    private int reading(final Encoding tag) {
+        return (tag == Encoding.RAW ? encoding : tag).reading().ordinal();
+    }
+
+    /// The candidates a stream is handed to: where a candidate is compiled for more than one
+    /// reading, those for the stream's (design 50's encoding review, step C). A stream is not
+    /// converted, so one in a reading no candidate is compiled for is handed to them as it is.
+    private CompiledTemplate[] candidates(final CompiledOp.Apply op, final TypedValue.Stream stream) {
+        final CompiledTemplate[][] byReading = op.byReading();
+        if (byReading == null) {
+            return op.candidates();
+        }
+        final CompiledTemplate[] chosen = byReading[reading(stream.encoding())];
+        return chosen == null ? op.candidates() : chosen;
+    }
+
+    /// The content as the apply's candidates read it: converted where it is text in another
+    /// encoding than the one they all read — a composite's, a literal's or a number's UTF-8 in a
+    /// run that is not UTF-8, or a field of a row declaring its own encoding handed to a mode that
+    /// reads another. Raw is bytes and no text, and is handed as it is.
+    private static TypedValue.Bytes handedIn(final Encoding target, final TypedValue.Bytes content) {
+        final Encoding from = content.encoding();
+        if (from == target || from == Encoding.RAW
+            || from.isUtf8Compatible() && target.isUtf8Compatible()) {
+            return content;
+        }
+        return (TypedValue.Bytes) TypedValue.of(content.bytes(target), target);
+    }
+
     /// Hand a stream to a byte mode (design 50 0c). A stream over bytes already held is
     /// dispatched where they lie, as a value's bytes are, its groups slices of them; any other is
     /// read through a window of the source's buffer size, as the input is (design 23), so memory is
@@ -1326,7 +1397,7 @@ final class Body {
         if (stream.source() instanceof final StreamSource.Memory memory
             && stream.length() != StreamSource.UNKNOWN) {
             final int from = memory.from() + (int) stream.start();
-            level.dispatch(op.candidates(), memory.array(), from, from + (int) stream.length(), out,
+            level.dispatch(candidates(op, stream), memory.array(), from, from + (int) stream.length(), out,
                     placed(op, stream), ignoreErrors, depth, op.dispatch(), encoding,
                     new ByteSource.Slicing(memory.array()));
             return;
@@ -1353,7 +1424,7 @@ final class Body {
                     Math.max(1, compiled.project().source().bufferSize()));
             // Placed where the window's offsets are the input's: the stream root's input whole
             final boolean root = placed(op, stream) == 0;
-            level.stream(op.candidates(), window, out, ignoreErrors, op.dispatch(), encoding, depth, root);
+            level.stream(candidates(op, stream), window, out, ignoreErrors, op.dispatch(), encoding, depth, root);
         } catch (final IOException e) {
             throw new StreamRefused(e.getMessage());
         }

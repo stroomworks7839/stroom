@@ -39,6 +39,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /// Turns an authored configuration into one that can run.
 ///
@@ -181,11 +182,36 @@ public final class Compiler {
         // How often the document template reads its group 0, the input, which a stream root that
         // reads it once is handed read once in order (design 50 Q-S1)
         int documentReads = 0;
+        // What each template reads, where it declares nothing, is what it can be handed (design
+        // 50's encoding review, step C): settled over the dispatch graph before any match is
+        // compiled for it
+        final Encoding[] declarations = new Encoding[project.templates().size()];
+        for (int i = 0; i < declarations.length; i++) {
+            declarations[i] = declaredEncoding(project.templates().get(i), transcodeFrom);
+        }
+        final EncodingInheritance.Readings settled =
+                EncodingInheritance.settle(project.templates(), declarations, encoding);
+        final Encoding[][] reads = settled.reads();
+        // A template handed text in more than one encoding is compiled for each: these are its
+        // others, beside the one in the list every template is in, by position
+        final CompiledTemplate[][] variants = new CompiledTemplate[declarations.length][];
+        int position = 0;
         for (final Template template : project.templates()) {
             refuseCaptures(template);
-            final Encoding declared = declaredEncoding(template, transcodeFrom);
-            final Encoding matchEncoding = declared == null ? encoding : declared;
-            final CompiledMatch match = matches.compile(template, matchEncoding, names);
+            final Encoding declared = declarations[position];
+            final Encoding[] readings = reads[position];
+            // The run's encoding is spelt null, as a template declaring nothing always has been
+            final Encoding reading = declared == null && readings[0] == encoding ? null : readings[0];
+            final CompiledMatch match = inherited(project, settled, position, declared, readings[0], encoding,
+                    () -> matches.compile(template, readings[0], names));
+            // Its other readings' matches, compiled while the labels are the template's, which a
+            // match of the same pattern in another encoding names alike
+            final CompiledMatch[] others = new CompiledMatch[readings.length - 1];
+            for (int i = 1; i < readings.length; i++) {
+                final Encoding other = readings[i];
+                others[i - 1] = inherited(project, settled, position, declared, other, encoding,
+                        () -> matches.compile(template, other, names));
+            }
             final CompiledOp[] body = bodies.compile(template.name(), template.body());
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
             // The guard's patterns were interned by the match compile above. A record template's
@@ -204,7 +230,16 @@ public final class Compiler {
             // A record match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),
-                    body, declared, captures, guard, names));
+                    body, reading, captures, guard, names));
+            if (others.length > 0) {
+                // The same body, captures and guard, which read values by the encodings they carry
+                variants[position] = new CompiledTemplate[others.length];
+                for (int i = 0; i < others.length; i++) {
+                    variants[position][i] = template(template, matches.finish(template, others[i], names),
+                            body, readings[i + 1], captures, guard, names);
+                }
+            }
+            position++;
         }
         final List<TemplateUses> uses = TemplateUses.of(project);
         TemplateUses.resolveNames(project, uses);
@@ -223,10 +258,40 @@ public final class Compiler {
         // One array, built once the last template is compiled, and handed to everything that
         // holds the compiled set: the linker, the project and the root plan (design 33 §11).
         final CompiledTemplate[] compiled = templates.toArray(new CompiledTemplate[0]);
-        bodies.link(compiled);
+        bodies.link(compiled, variants, encoding);
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
                 RootPlanner.plan(project, compiled, formats, documentReads));
+    }
+
+    /// A template's match compiled for an encoding, and where the encoding is one it inherits
+    /// rather than declares or reads as the run's, a refusal that says so: a pattern holding a
+    /// character the encoding cannot is refused as a declared template's is, but its author never
+    /// wrote the encoding down, and is told where it came from and how to say otherwise.
+    private static CompiledMatch inherited(final Project project,
+                                           final EncodingInheritance.Readings settled,
+                                           final int position,
+                                           final Encoding declared,
+                                           final Encoding reading,
+                                           final Encoding run,
+                                           final Supplier<CompiledMatch> compile) {
+        if (declared != null || reading == run) {
+            return compile.get();
+        }
+        try {
+            return compile.get();
+        } catch (final ConfigException refused) {
+            final List<String> handers = new ArrayList<>();
+            for (final int hander : settled.handedBy().get(position)) {
+                if (hander >= 0) {
+                    handers.add("'" + project.templates().get(hander).name() + "'");
+                }
+            }
+            throw new ConfigException(refused.getMessage() + "\n(compiled for " + reading.label()
+                                      + ", which it inherits from the templates handing it text, "
+                                      + String.join(", ", handers) + ": declare the template's encoding"
+                                      + " to say which it reads)", refused);
+        }
     }
 
     /// What a template's captures alone can be wrong about.

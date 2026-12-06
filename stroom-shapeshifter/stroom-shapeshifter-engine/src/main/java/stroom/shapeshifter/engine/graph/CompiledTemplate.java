@@ -35,8 +35,10 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                     rather than read from it per candidate (design 29 §3.1)
 /// @param match        its compiled match expression
 /// @param body         its compiled body
-/// @param encoding     the template's declared encoding override, parsed and validated (E3), or
-///                     null to inherit the run's — which a byte-order mark may still have
+/// @param encoding     the encoding the template reads: its declared override, parsed and
+///                     validated (E3), or one the templates handing it text read, a template
+///                     handed more than one being compiled once for each (design 50's encoding
+///                     review, step C); null for the run's, which a byte-order mark may still have
 ///                     replaced
 /// @param captures     its bindings, compiled: where each reads and the cast it declares (D50)
 /// @param maxMatch     how many matches count before the template stops being tried, or
