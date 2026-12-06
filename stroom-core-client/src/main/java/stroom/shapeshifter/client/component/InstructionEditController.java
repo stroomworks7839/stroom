@@ -21,6 +21,7 @@ import stroom.shapeshifter.client.model.ControlEscapes;
 import stroom.shapeshifter.client.model.GuardClause;
 import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.client.model.Modes;
+import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.SimpleTransforms;
 import stroom.shapeshifter.client.model.SortKey;
 import stroom.shapeshifter.client.model.Templates;
@@ -73,6 +74,7 @@ import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.widget.component.client.Controller;
 
 import com.google.inject.Inject;
@@ -122,6 +124,12 @@ public class InstructionEditController extends Controller {
     // kind is
     private String newMode;
     private boolean modeOffered;
+    // The formats a read may be picked from: none until the server says, so that a read is kept
+    // as it is written until its format is known
+    private ShapeshifterFormats formats = new ShapeshifterFormats(null);
+    // Whether the read's form holds the card's read yet: it is filled once, when the card is
+    // first a dispatch
+    private boolean readFilled;
     private Predicate<String> onDeclare = name -> false;
 
     @Inject
@@ -426,7 +434,7 @@ public class InstructionEditController extends Controller {
         v.setMultiVisible(false);
         v.setSeverityVisible(false);
         v.setModeVisible(false);
-        v.setRead(null);
+        v.setReadVisible(false);
         v.setDispatchVisible(false);
         v.setConditionVisible(false);
         v.setSortVisible(false);
@@ -597,9 +605,18 @@ public class InstructionEditController extends Controller {
                     modeOffered = true;
                 }
                 field(2, "Max depth", "how deep recursion goes before the engine calls it a runaway");
-                // Shown whenever the card is this kind, as OK keeps it: a kind changed and changed
-                // back must not hide what is saved
-                v.setRead(Instructions.readLine(originalRead()));
+                // Filled once, from the card as opened: a kind changed and changed back finds the
+                // read as it was left, as OK keeps it
+                if (!readFilled) {
+                    final ReadFormat written = originalRead();
+                    v.setRead(written == null
+                            ? null
+                            : written.format(), ReadForms.routeText(written), written == null
+                            ? Map.of()
+                            : written.options());
+                    readFilled = true;
+                }
+                v.setReadVisible(true);
                 flag(0, "Ignore errors");
                 v.setDispatchVisible(true);
                 v.setMultiVisible(true);
@@ -695,8 +712,34 @@ public class InstructionEditController extends Controller {
         view.setFlagLabel(index, label);
     }
 
-    // The read of the card as it was opened, which the card shows and keeps: it has no form for a
-    // read until design 50's phase 4. Null for none, or for a card that was another kind.
+    /// The formats a read may be picked from, as the server says it has them: offered by the read's
+    /// picker, and what its form asks for. What the form holds is kept as it is.
+    ///
+    /// @param told The formats.
+    public void setFormats(final ShapeshifterFormats told) {
+        formats = told;
+        view.setFormats(told.getFormats());
+    }
+
+    // The read the form holds, or null for none. A format this Stroom does not have has no form
+    // to say what it takes, so its read is the one written, kept as it was.
+    private ReadFormat read() {
+        final String name = view.getReadFormat();
+        if (name == null) {
+            return null;
+        }
+        final ShapeshifterFormats.Format format = formats.format(name);
+        if (format == null) {
+            final ReadFormat written = originalRead();
+            return written != null && name.equals(written.format())
+                    ? written
+                    : null;
+        }
+        return ReadForms.read(format, view.getRoute(), view.getReadOptions(), originalRead());
+    }
+
+    // The read of the card as it was opened, which the form starts from. Null for none, or for a
+    // card that was another kind.
     private ReadFormat originalRead() {
         return original instanceof final ApplyTemplates applied
                 ? applied.directive().read()
@@ -1157,7 +1200,7 @@ public class InstructionEditController extends Controller {
                         refOrNull(v.getField(0)), blankToNull(v.getMode()),
                         params(v.getMulti()), integer(v.getField(2), ApplyDirective.DEFAULT_MAX_DEPTH,
                                 "max depth"), v.getFlag(0), v.getDispatch(),
-                        originalRead()));
+                        read()));
             case "call-template":
                 return new CallTemplate(required(v.getField(0), "call-template needs a template name"),
                         params(v.getMulti()));

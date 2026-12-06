@@ -51,12 +51,23 @@
                             helpText="The mode this dispatches into; default is the templates with no mode, which the document itself dispatches to.">
                 <l:SelectionBox ui:field="mode" addStyleNames="w-100"/>
             </form:FormGroup>
-            <!-- A read on the dispatch (design 50 §15, Q-P4): shown, never edited, until phase 4
-                 gives it a form, so that a configuration that reads opens and saves as it was. -->
+            <!-- A read on the dispatch (design 50 step 4b): its format, picked from those the
+                 server says it has, the route to its records where the format takes one, and a
+                 field for each option the format lists, which the view adds as the format is
+                 picked. A format this Stroom does not have is kept as written, and said. -->
             <form:FormGroup ui:field="readGroup" addStyleNames="instruction-edit__group" identity="ssInstrRead" label="Read"
-                            helpText="The format what is dispatched is read as, and the route to its records within it: each record is offered to the mode's record templates. Written in the configuration itself until the editor has a form for it.">
-                <t:Label ui:field="read" styleName="edit-form__hint"/>
+                            helpText="The format what is dispatched is read as: each record it holds is offered to the mode's record templates. None hands on what is selected as it is.">
+                <g:FlowPanel>
+                    <l:SelectionBox ui:field="readFormat" addStyleNames="w-100"/>
+                    <t:Label ui:field="readNote" styleName="edit-form__hint" visible="false"
+                             text="Not a format this Stroom has: the read is kept as it is written."/>
+                </g:FlowPanel>
             </form:FormGroup>
+            <form:FormGroup ui:field="routeGroup" addStyleNames="instruction-edit__group" identity="ssInstrRoute" label="Route"
+                            helpText="Where the records are within what is read, e.g. Event[*] or people[*]; blank is the records the format starts with.">
+                <form:TextBox ui:field="route" addStyleNames="w-100" placeholder="the records it starts with"/>
+            </form:FormGroup>
+            <g:FlowPanel ui:field="readOptions" styleName="instruction-edit__options"/>
             <form:FormGroup ui:field="severityGroup" addStyleNames="instruction-edit__group" identity="ssInstrSeverity" label="Severity">
                 <l:SelectionBox ui:field="severity" addStyleNames="w-100"/>
             </form:FormGroup>

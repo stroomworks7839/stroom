@@ -32,6 +32,7 @@ import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterDoc.SampleKind;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterResource;
@@ -93,6 +94,10 @@ public class ShapeshifterDesignController
     private static final ShapeshifterResource RESOURCE = GWT.create(ShapeshifterResource.class);
 
     private final RestFactory restFactory;
+    // The record formats the server has, asked for when a card first needs them, and the cards
+    // waiting on the answer
+    private ShapeshifterFormats formats;
+    private final List<Consumer<ShapeshifterFormats>> awaitingFormats = new ArrayList<>();
     private final TemplatePanelController templatePanel;
     private final TemplateStripController strip;
     private final PatternWorkbenchController workbench;
@@ -884,6 +889,37 @@ public class ShapeshifterDesignController
                 : new ArrayList<>(Modes.of(project));
         modes.addAll(declaredModes);
         return modes;
+    }
+
+    @Override
+    public void formats(final Consumer<ShapeshifterFormats> then) {
+        if (formats != null) {
+            then.accept(formats);
+            return;
+        }
+        final boolean asked = !awaitingFormats.isEmpty();
+        awaitingFormats.add(then);
+        if (asked) {
+            return;
+        }
+        restFactory
+                .create(RESOURCE)
+                .method(ShapeshifterResource::formats)
+                .onSuccess(told -> {
+                    formats = told;
+                    final List<Consumer<ShapeshifterFormats>> waiting = new ArrayList<>(awaitingFormats);
+                    awaitingFormats.clear();
+                    waiting.forEach(waiter -> waiter.accept(told));
+                })
+                // Said, and asked again by the next card: until then a read is kept as it is
+                // written, its format said to be unknown to nobody
+                .onFailure(error -> {
+                    awaitingFormats.clear();
+                    AlertEvent.fireError(this, "The record formats a read may name could not be fetched: "
+                                               + error.getMessage(), null);
+                })
+                .owner(this)
+                .exec();
     }
 
     @Override

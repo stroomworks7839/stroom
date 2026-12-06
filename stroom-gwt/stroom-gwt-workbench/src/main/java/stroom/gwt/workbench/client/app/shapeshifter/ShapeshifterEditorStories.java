@@ -76,6 +76,7 @@ import java.util.List;
 /// | `POST /shapeshifter/v1/print` | a pattern tree's regex, for the match editor |
 /// | `GET /shapeshifter/v1/library` | the standard library the pattern tree's refs name |
 /// | `GET /shapeshifter/v1/encodings` | the encodings the source and template forms offer |
+/// | `GET /shapeshifter/v1/formats` | the record formats a read on a dispatch may name |
 /// | `POST /permission/doc/v1/fetchDocumentUserPermissions` | the Permissions tab's grid |
 /// | `POST /explorer/v2/fetchExplorerNodes` | the explorer tree ([ExplorerFixture]) |
 ///
@@ -290,6 +291,19 @@ public final class ShapeshifterEditorStories {
     static final String ENCODINGS = """
             ["utf-8", "utf-16", "iso-8859-1", "ascii", "raw"]""";
 
+    // ShapeshifterResource.formats(): Stroom's three, and one of options of every kind and no
+    // route, as none of Stroom's own yet has
+    static final String FORMATS = """
+            {"formats": [
+              {"name": "delimited", "takesRoute": false, "binary": false, "options": [
+                {"name": "separator", "type": "TEXT", "help": "What divides one field from the next."},
+                {"name": "skip", "type": "INTEGER", "help": "How many lines to pass over first."},
+                {"name": "header", "type": "BOOLEAN", "help": "Whether the first line names the fields."}]},
+              {"name": "json", "takesRoute": true, "binary": false, "options": []},
+              {"name": "parquet", "takesRoute": true, "binary": true, "options": []},
+              {"name": "xml", "takesRoute": true, "binary": false, "options": []}
+            ]}""";
+
     // ShapeshifterResource.print(): a pattern tree as the regex it means
     static final String PRINTED = """
             {"text": "([a-z]+)=([^\\\\n]*)\\\\n"}""";
@@ -402,6 +416,7 @@ public final class ShapeshifterEditorStories {
             .post("/shapeshifter/v1/patternInfo", RestReply.json(PATTERN_INFO))
             .get("/shapeshifter/v1/library", RestReply.json(LIBRARY))
             .get("/shapeshifter/v1/encodings", RestReply.json(ENCODINGS))
+            .get("/shapeshifter/v1/formats", RestReply.json(FORMATS))
             .post("/permission/doc/v1/fetchDocumentUserPermissions", RestReply.json(DOC_PERMISSIONS))
             .post("/meta/v1/find", RestReply.json(META_ROWS))
             .build();
@@ -416,6 +431,7 @@ public final class ShapeshifterEditorStories {
             .post("/shapeshifter/v1/patternInfo", RestReply.json(PATTERN_INFO))
             .get("/shapeshifter/v1/library", RestReply.json(LIBRARY))
             .get("/shapeshifter/v1/encodings", RestReply.json(ENCODINGS))
+            .get("/shapeshifter/v1/formats", RestReply.json(FORMATS))
             .post("/permission/doc/v1/fetchDocumentUserPermissions", RestReply.json(DOC_PERMISSIONS))
             .build();
 

@@ -162,6 +162,7 @@ final class Walkthrough {
                 .get("/shapeshifter/v1/library", RestReply.json(ShapeshifterEditorStories.LIBRARY))
                 .get("/shapeshifter/v1/encodings",
                         RestReply.json(ShapeshifterEditorStories.ENCODINGS))
+                .get("/shapeshifter/v1/formats", RestReply.json(ShapeshifterEditorStories.FORMATS))
                 .post("/permission/doc/v1/fetchDocumentUserPermissions",
                         RestReply.json(ShapeshifterEditorStories.DOC_PERMISSIONS))
                 .post("/meta/v1/find", RestReply.json(ShapeshifterEditorStories.META_ROWS))

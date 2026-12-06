@@ -28,6 +28,7 @@ import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
@@ -38,6 +39,7 @@ import com.google.web.bindery.event.shared.SimpleEventBus;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 
 /// The `App/Shapeshifter/ShapeshifterPane` stories: a `ContentPane` with no editor around it,
 /// over a sample bound three generations deep.
@@ -441,6 +443,12 @@ public final class ShapeshifterPaneStories {
         @Override
         public List<String> modes() {
             return Collections.emptyList();
+        }
+
+        @Override
+        public void formats(final Consumer<ShapeshifterFormats> then) {
+            // The pane opens no card, so never asks
+            then.accept(new ShapeshifterFormats(null));
         }
 
         @Override

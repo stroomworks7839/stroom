@@ -277,15 +277,15 @@ public final class ShapeshifterJsonNativeStories {
                 ShapeshifterEditorStories.STRIP_NAME)).toBeInTheDocument());
     }
 
-    /// Step 4. The read the document opened with, on its dispatch: shown on the card as its
-    /// format, which reads each top-level value with no route, and not edited there (Q-P4).
-    /// Opened and dismissed: the author is reading, not editing.
+    /// Step 4. The read the document opened with, on its dispatch: its format picked on the card's
+    /// form, which reads each top-level value with no route. Opened and dismissed: the author is
+    /// reading, not editing, until design 50 step 4e has the rung author the read itself.
     private static void read(final Play play, final Play screen) {
         play.expect(play.getByText(TextMatch.containing("read as json in mode records"), ".body-card__literal"))
                 .toBeVisible();
         play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
         final Play card = ShapeshifterEditorStories.cardEditor(play);
-        play.waitFor(() -> play.expect(card.querySelector("#ssInstrRead")).toHaveTextContent("json"));
+        play.waitFor(() -> play.expect(card.getByLabelText("Read")).toHaveValue("json"));
         play.click(card.getByRole("button", StroomDom.button("Cancel")));
         ShapeshifterEditorStories.expectNoCardOpen(play);
     }

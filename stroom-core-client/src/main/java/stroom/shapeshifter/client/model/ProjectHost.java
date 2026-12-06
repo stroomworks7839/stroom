@@ -20,8 +20,10 @@ import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.client.component.CaptureHues;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /// What every editing presenter in the Design tab sees of the document: the current project, and
 /// one way to change it. Edits are replacements (design 43 §4) — the model is immutable records, so
@@ -47,6 +49,12 @@ public interface ProjectHost {
     /// offered wherever a mode is picked, listed by the mode editor, gone once a template takes it
     /// or the author forgets it.
     List<String> modes();
+
+    /// Hands on the record formats this Stroom has, which a read on a dispatch may name: asked
+    /// of the server once a document, and handed to each asking after.
+    ///
+    /// @param then Given the formats, now or when they arrive.
+    void formats(Consumer<ShapeshifterFormats> then);
 
     void declareMode(String mode);
 

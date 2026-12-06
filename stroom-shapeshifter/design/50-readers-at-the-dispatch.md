@@ -970,6 +970,35 @@ The editor's fetch moves to 4b, where the form is that reads it, rather than lan
 reading it. Stroom's three formats take a route, Parquet alone binary, none an option, so a
 format of the test's own, every kind of option and no route, holds the options' telling.
 
+**Built, 4b (2026-12-06).** The design controller asks for the formats when a card first needs
+them, once a document, and hands them to each card that asks after (`ProjectHost.formats`); until
+they arrive, or if the request fails, a read is kept as it is written, and the next card asks
+again. The card's `Read` is a picker, *none* first, then the formats by name; a `Route` box is
+shown where the picked format takes one; each option is a field of its kind, made in the card's
+row as the format is picked, a whole number's checked as typed. What the form holds is made into
+the read by `ReadForms`, the client's: a blank route is the format's root, a blank option or a
+clear tick box left out, a whole number that is not one refused at OK as the card's max depth is,
+and an option the read was written with that the format does not list kept after the rest, as
+written, for the validate to say why. A read of a format the server does not list is offered as
+`json (not in this Stroom)` with a note, its route and options hidden, and saved as written. The
+form is filled once, from the card as opened, so a kind changed and changed back finds it as it was
+left. `SelectionBox.clear()` takes the item for no value with the rest, so the picker adds it
+again after clearing. The stories' fixtures answer `/formats` with Stroom's three and a
+`delimited` format of every kind of option and no route; the json rung checks its read on the
+picker until 4e has it author the read. Every fixture's read is the read its form makes again,
+untouched. Every Shapeshifter story passes under the leak check.
+
+From its review, ruled 2026-12-06. A card fills its form before the formats arrive, so the form
+remembers each format's option values and makes the fields from them when the formats come, or
+when a format is picked again; before, a written read's options came up empty and were dropped
+on save, even by a card opened and left. A true-or-false option is a picker, *default* first, then
+`true` and `false`, each written as picked, and a value written that is neither offered as it is
+and kept: the tick box §18 named could not say `false` against a default of true. Text is kept as
+typed, so a separator of a space or a tab is one; only a whole number is trimmed, and one past a
+long's range is refused. A route written on a read whose format takes none is kept as written,
+for the validate to say why, as an unlisted option is. A failed fetch of the formats is said, and
+until the formats are known no format is said to be unknown.
+
 Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
 
 | | Question | Proposal |

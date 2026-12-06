@@ -17,9 +17,11 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.shapeshifter.client.model.Modes;
+import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.widget.button.client.Button;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.component.client.Component;
@@ -40,8 +42,10 @@ import com.google.gwt.uibinder.client.UiField;
 import com.google.gwt.user.client.ui.FlowPanel;
 import com.google.gwt.user.client.ui.Widget;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /// One instruction's fields, generic on purpose: five text fields, two flags, one multi-line, a
@@ -56,6 +60,17 @@ public class InstructionEdit extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
 
+    // The formats the read may be picked from, by name, in the server's order
+    private final Map<String, ShapeshifterFormats.Format> formats = new LinkedHashMap<>();
+    // The field of each option the picked format asks for, by name
+    private final Map<String, Widget> optionFields = new LinkedHashMap<>();
+    // What each format's option fields last held, by format, the read's own from when it was shown
+    private final Map<String, Map<String, String>> valuesByFormat = new LinkedHashMap<>();
+    // The format whose option fields are made, or null for none
+    private String shownFormat;
+    // Whether the server has said which formats it has: until then no format is said to be unknown
+    private boolean formatsKnown;
+    private boolean readShown;
     private Consumer<String> onKind;
     private Runnable onCommit = () -> {
     };
@@ -127,7 +142,15 @@ public class InstructionEdit extends Component {
     @UiField
     FormGroup readGroup;
     @UiField
-    Label read;
+    SelectionBox<String> readFormat;
+    @UiField
+    Label readNote;
+    @UiField
+    FormGroup routeGroup;
+    @UiField
+    TextBox route;
+    @UiField
+    FlowPanel readOptions;
     @UiField
     FormGroup severityGroup;
     @UiField
@@ -162,6 +185,15 @@ public class InstructionEdit extends Component {
         dispatch.setNonSelectString("project's");
         dispatch.setDisplayValueFunction(d -> d.name().toLowerCase(Locale.ROOT));
         dispatch.addItems(Dispatch.values());
+        readFormat.setNonSelectString(NO_READ);
+        readFormat.setDisplayValueFunction(name -> formats.containsKey(name)
+                ? name
+                : name + " (not in this Stroom)");
+        readFormat.addValueChangeHandler(event -> {
+            remember();
+            showFormat();
+        });
+        onEnter(route);
         condition.setEmptyText("(no clauses yet)");
         sort.setEmptyText("(walked in the order the entries are in)");
         declare.setOnClick(() -> onDeclare.run());
@@ -194,6 +226,10 @@ public class InstructionEdit extends Component {
     }
 
     private static final int FIELD_COUNT = 5;
+    // What the read's picker calls no read
+    private static final String NO_READ = "none";
+    // What a true-or-false option's picker calls leaving it out
+    private static final String DEFAULT_OPTION = "default";
 
     private native void listenForInput(Element field) /*-{
         var self = this;
@@ -375,15 +411,185 @@ public class InstructionEdit extends Component {
         modeGroup.setVisible(visible);
     }
 
-    /// Shows a dispatch's read, which the card does not edit, or hides the line where there is none.
+    /// Shows or hides the read's form: its format, and the route and options the format takes.
     ///
-    /// @param text The read as [stroom.shapeshifter.client.model.Instructions#readLine] spells it, or
-    ///             null for none.
-    public void setRead(final String text) {
-        read.setText(text == null
-                ? ""
-                : text);
-        readGroup.setVisible(text != null);
+    /// @param visible Whether the card is a dispatch, which may read.
+    public void setReadVisible(final boolean visible) {
+        readShown = visible;
+        showReadFields();
+    }
+
+    /// The formats the read may be picked from, as the server says it has them. The format picked
+    /// stays picked, and what its fields hold is kept: a read shown before the formats arrived
+    /// gets the fields its format asks for, filled from the read.
+    ///
+    /// @param offered The formats, in the order to offer them.
+    public void setFormats(final List<ShapeshifterFormats.Format> offered) {
+        remember();
+        final String picked = readFormat.getValue();
+        formats.clear();
+        for (final ShapeshifterFormats.Format format : offered) {
+            formats.put(format.getName(), format);
+        }
+        formatsKnown = true;
+        // Clearing takes the item for no read with the rest
+        readFormat.clear();
+        readFormat.setNonSelectString(NO_READ);
+        readFormat.addItems(formats.keySet());
+        if (picked != null && !formats.containsKey(picked)) {
+            readFormat.addItem(picked);
+        }
+        readFormat.setValue(picked);
+        showFormat();
+    }
+
+    /// Shows a read in the form: its format picked, its route in the box and each option's value
+    /// in its field. A format not offered is offered too, said to be none this Stroom has once the
+    /// formats are known.
+    ///
+    /// @param format    The format, or null for no read.
+    /// @param routeText The route as the box shows it, empty for the records the format starts with.
+    /// @param values    The options' values by name.
+    public void setRead(final String format, final String routeText, final Map<String, String> values) {
+        valuesByFormat.clear();
+        if (format != null) {
+            valuesByFormat.put(format, new LinkedHashMap<>(values));
+            if (!readFormat.getItems().contains(format)) {
+                readFormat.addItem(format);
+            }
+        }
+        readFormat.setValue(format);
+        route.setText(routeText);
+        showFormat();
+    }
+
+    /// The format the read's picker holds.
+    ///
+    /// @return The format's name, or null for no read.
+    public String getReadFormat() {
+        return readFormat.getValue();
+    }
+
+    /// The route the read's box holds, whether or not the format picked takes one.
+    ///
+    /// @return The route as typed.
+    public String getRoute() {
+        return route.getText();
+    }
+
+    /// What the read's option fields hold: for the format picked, each option by name, its field's
+    /// text, or for a true-or-false option the value picked, empty for the format's default.
+    ///
+    /// @return The values, empty where the format has no fields shown.
+    public Map<String, String> getReadOptions() {
+        return optionValues();
+    }
+
+    // What the fields shown hold, kept for their format, so that a format picked again, or the
+    // formats arriving, finds them as they were left
+    private void remember() {
+        if (shownFormat != null) {
+            valuesByFormat.put(shownFormat, optionValues());
+        }
+    }
+
+    // A field per option of the format picked, holding what it was last given, made whether or not
+    // the read is shown, so that what it holds outlasts the card's kind changed and changed back
+    private void showFormat() {
+        final ShapeshifterFormats.Format format = pickedFormat();
+        readOptions.clear();
+        optionFields.clear();
+        shownFormat = null;
+        if (format != null) {
+            addOptionFields(format, valuesByFormat.getOrDefault(format.getName(), Map.of()));
+            shownFormat = format.getName();
+        }
+        showReadFields();
+    }
+
+    // The route where the format picked takes one, its options, or a note where this Stroom is
+    // known to have no such format: each only while the read is shown
+    private void showReadFields() {
+        final ShapeshifterFormats.Format format = pickedFormat();
+        readGroup.setVisible(readShown);
+        readNote.setVisible(readShown && formatsKnown && readFormat.getValue() != null && format == null);
+        routeGroup.setVisible(readShown && format != null && format.isTakesRoute());
+        readOptions.setVisible(readShown);
+    }
+
+    private ShapeshifterFormats.Format pickedFormat() {
+        final String name = readFormat.getValue();
+        return name == null
+                ? null
+                : formats.get(name);
+    }
+
+    private void addOptionFields(final ShapeshifterFormats.Format format, final Map<String, String> values) {
+        for (final ShapeshifterFormats.Option option : format.getOptions()) {
+            final String value = values.getOrDefault(option.getName(), "");
+            final FormGroup group = new FormGroup();
+            group.addStyleName("instruction-edit__group");
+            group.setLabel(option.getName());
+            group.setHelpText(option.getHelp());
+            group.setIdentity("ssInstrOption-" + option.getName());
+            final Widget field = optionField(option.getType(), value);
+            group.add(field);
+            readOptions.add(group);
+            optionFields.put(option.getName(), field);
+        }
+    }
+
+    // A picker for a true-or-false option, the format's default first; a box checked as a whole
+    // number for a number; and a box for any text
+    private Widget optionField(final ShapeshifterFormats.OptionType type, final String value) {
+        if (type == ShapeshifterFormats.OptionType.BOOLEAN) {
+            final SelectionBox<String> picker = new SelectionBox<>();
+            picker.addStyleName("w-100");
+            picker.setNonSelectString(DEFAULT_OPTION);
+            picker.addItems(ReadForms.TRUTHS);
+            // A value written that is neither is offered as it is, and kept unless another is picked
+            if (!value.isEmpty() && !ReadForms.TRUTHS.contains(value)) {
+                picker.addItem(value);
+            }
+            picker.setValue(value.isEmpty()
+                    ? null
+                    : value);
+            return picker;
+        }
+        final TextBox box = new TextBox();
+        box.addStyleName("w-100");
+        box.setText(value);
+        if (type == ShapeshifterFormats.OptionType.INTEGER) {
+            box.setInvalidReason(text -> text.trim().isEmpty() || ReadForms.wholeNumber(text.trim())
+                    ? null
+                    : "Must be a whole number");
+        }
+        onEnter(box);
+        return box;
+    }
+
+    private Map<String, String> optionValues() {
+        final Map<String, String> values = new LinkedHashMap<>();
+        for (final Map.Entry<String, Widget> entry : optionFields.entrySet()) {
+            if (entry.getValue() instanceof final SelectionBox<?> picker) {
+                values.put(entry.getKey(), picker.getValue() == null
+                        ? ""
+                        : String.valueOf(picker.getValue()));
+            } else {
+                values.put(entry.getKey(), ((TextBox) entry.getValue()).getText());
+            }
+        }
+        return values;
+    }
+
+    // Enter in a one-line box takes the draft, as in the card's other fields
+    private void onEnter(final TextBox box) {
+        box.addKeyDownHandler(event -> {
+            if (event.getNativeKeyCode() == KeyCodes.KEY_ENTER) {
+                event.preventDefault();
+                onCommit.run();
+            }
+        });
     }
 
     public void setForced(final boolean forced) {

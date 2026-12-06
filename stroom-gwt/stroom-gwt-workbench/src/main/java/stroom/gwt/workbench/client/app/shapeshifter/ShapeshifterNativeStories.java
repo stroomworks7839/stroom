@@ -21,6 +21,7 @@ import stroom.gwt.workbench.client.app.rest.RestReply;
 import stroom.gwt.workbench.client.app.screen.ScreenHarness;
 import stroom.gwt.workbench.client.app.screen.StroomDom;
 import stroom.gwt.workbench.framework.client.play.Play;
+import stroom.gwt.workbench.framework.client.play.Spy;
 import stroom.gwt.workbench.framework.client.play.TextMatch;
 import stroom.gwt.workbench.framework.client.story.StoryContext;
 import stroom.gwt.workbench.framework.client.story.StoryLayout;
@@ -29,9 +30,10 @@ import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import com.google.gwt.user.client.ui.Widget;
 
-/// A format read on a dispatch, in the editor (design 50 §15, Q-P4; design 42 §9c's F1 and F2):
-/// the `apply-templates` card shows its read as a line of its own, format and route, read-only, so
-/// a configuration that reads opens and saves as it was; authoring a read is phase 4's form. The
+/// A format read on a dispatch, in the editor (design 50 step 4b; design 42 §9c's F1 and F2): the
+/// `apply-templates` card's form picks the format from those the server has, types the route
+/// where the format takes one and sets each option it lists, and a read of a format this Stroom
+/// does not have is said and kept as it is written. The
 /// templates the read hands its records to are `record` matches, shown for what they are and chosen
 /// in the workbench or on the match line as any other kind is, their fields a list added to,
 /// renamed and removed from.
@@ -46,8 +48,13 @@ public final class ShapeshifterNativeStories {
     private static final String LINE_REGEX = "[^\\n]*\\n";
     // The line template's dispatch, as its card's summary says it
     private static final String READ_SUMMARY = "read as json people[*] in mode people";
-    // The apply-templates card's read line, by its group's identity
-    private static final String READ_LINE = "#ssInstrRead";
+    // The apply-templates card's read: its format picker, the route, and what the picker says
+    // for no read
+    private static final String READ = "Read";
+    private static final String ROUTE = "Route";
+    private static final String NONE = "none";
+    // The line template's dispatch, read as delimited, as its card's summary begins
+    private static final String DELIMITED_SUMMARY = "read as delimited rows[*] header=false quote=' separator=";
     // What the fields list says when it lists none
     private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
 
@@ -92,64 +99,190 @@ public final class ShapeshifterNativeStories {
     public static void addTo(final StoryRegistry registry) {
         registry.component(TITLE, ShapeshifterNativeStories.class)
                 .layout(StoryLayout.FULLSCREEN)
-                // A read on a dispatch, on its card: the summary says it, and the card shows it as
-                // a line of its own, which nothing on the card edits
+                // A read on a dispatch, on its card: the summary says it, and the card's form holds
+                // its format and its route
                 .story("AReadIsShownOnItsDispatch", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
                     play.expect(play.getByText(TextMatch.containing(READ_SUMMARY), ".body-card__literal"))
                             .toBeVisible();
-                    play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
-                    final Play card = ShapeshifterEditorStories.cardEditor(play);
-                    play.waitFor(() -> play.expect(card.querySelector(READ_LINE)).toBeVisible());
-                    play.expect(card.querySelector(READ_LINE)).toHaveTextContent("json people[*]");
-                    // Shown, not edited: no box on the card holds it
-                    play.expect(card.queryByRole("textbox", "json people[*]")).toBeNull();
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // The card's kind changed and changed back: the read is still shown, as OK still
-                // keeps it
-                .story("AReadStaysShownWhenItsKindComesBack", ShapeshifterNativeStories::render)
+                // The card's kind changed and changed back: the read is as it was left, as OK keeps it
+                .story("AReadStaysWhenItsKindComesBack", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     select(play, "line");
-                    play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
-                    final Play card = ShapeshifterEditorStories.cardEditor(play);
-                    play.waitFor(() -> play.expect(card.querySelector(READ_LINE)).toBeVisible());
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "text");
-                    play.waitFor(() -> play.expect(card.querySelector(READ_LINE)).not().toBeVisible());
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).not().toBeVisible());
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"),
                             "apply-templates");
-                    play.waitFor(() -> play.expect(card.querySelector(READ_LINE)).toBeVisible());
-                    play.expect(card.querySelector(READ_LINE)).toHaveTextContent("json people[*]");
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A dispatch with no read shows no read line
-                .story("ADispatchWithNoReadShowsNone", ShapeshifterNativeStories::render)
+                // A dispatch with no read picks none, and asks for no route
+                .story("ADispatchWithNoReadPicksNone", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "person");
-                    play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
-                    final Play card = ShapeshifterEditorStories.cardEditor(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText("Ignore errors")).toBeInTheDocument());
-                    play.expect(card.querySelector(READ_LINE)).not().toBeVisible();
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue(NONE));
+                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A dispatch's card saved keeps its read: the editor writes back what it cannot edit
+                // A dispatch's card saved keeps its read (OK)
                 .story("ADispatchSavedKeepsItsRead", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
-                    play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
-                    final Play card = ShapeshifterEditorStories.cardEditor(play);
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
                     play.click(card.getByLabelText("Ignore errors"));
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(READ_SUMMARY),
-                            ".body-card__literal")).toBeVisible());
-                    play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
-                    play.waitFor(() -> play.expect(ShapeshifterEditorStories.cardEditor(play)
-                            .querySelector(READ_LINE)).toHaveTextContent("json people[*]"));
+                    expectSummary(play, READ_SUMMARY);
+                })
+                // A format picked and a route typed are the read the card saves
+                .story("AReadIsChosen", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "person");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue(NONE));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    card.type(card.getByLabelText(ROUTE), Walkthrough.typed("Event[*]"));
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, "read as xml Event[*] in mode items");
+                })
+                // None picked takes the read off: what is selected is handed on as it is
+                .story("AReadIsTakenOff", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), NONE);
+                    play.waitFor(() -> play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible());
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    play.waitFor(() -> play.expect(play.queryByText(TextMatch.containing("read as"),
+                            ".body-card__literal")).toBeNull());
+                    expectSummary(play, "in mode people");
+                })
+                // A format of options asks for each, as its kind is: text, a whole number, true or
+                // false; it takes no route, so none is asked for
+                .story("AReadsOptionsAreSet", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "person");
+                    final Play card = openCard(play);
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toBeVisible());
+                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    card.type(card.getByLabelText("separator"), ",");
+                    card.type(card.getByLabelText("skip"), "2");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("header"), "true");
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, "read as delimited header=true separator=, skip=2 in mode items");
+                })
+                // A whole number's option holding anything else is refused, said, and the card
+                // stays open with what was typed
+                .story("AWholeNumberOptionIsRefused", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "person");
+                    final Play card = openCard(play);
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    play.waitFor(() -> play.expect(card.getByLabelText("skip")).toBeVisible());
+                    card.type(card.getByLabelText("skip"), "two");
+                    final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    play.waitFor(() -> play.expect("told the option is a whole number",
+                            () -> String.valueOf(alert.getCalls()).contains("skip is a whole number: two"))
+                            .toEqual(true));
+                    play.expect(card.getByLabelText("skip")).toHaveValue("two");
+                })
+                // A read changed and the card dropped (Cancel) leaves the read as it was
+                .story("ACancelledReadIsAsItWas", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    play.click(card.getByRole("button", StroomDom.button("Cancel")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, READ_SUMMARY);
+                })
+                // A read written with options opens with them in their fields, and is saved with
+                // them as written: a separator of a space, a false, an option the format does not
+                // list and a route on a format that takes none
+                .story("AWrittenReadKeepsItsOptions", ShapeshifterNativeStories::renderDelimited)
+                .withPlay(play -> {
+                    select(play, "line");
+                    expectSummary(play, DELIMITED_SUMMARY);
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
+                    play.expect(card.getByLabelText("header")).toHaveValue("false");
+                    play.expect(card.getByLabelText("skip")).toHaveValue("");
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, DELIMITED_SUMMARY);
+                    final Play again = openCard(play);
+                    play.waitFor(() -> play.expect(again.getByLabelText("separator")).toHaveValue(" "));
+                    play.expect(again.getByLabelText("header")).toHaveValue("false");
+                })
+                // A format picked away from and back finds its fields as they were left
+                .story("AFormatPickedBackKeepsItsFields", ShapeshifterNativeStories::renderDelimited)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
+                    card.type(card.getByLabelText("skip"), "3");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    play.waitFor(() -> play.expect(card.queryByLabelText("skip")).toBeNull());
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    play.waitFor(() -> play.expect(card.getByLabelText("skip")).toHaveValue("3"));
+                    play.expect(card.getByLabelText("separator")).toHaveValue(" ");
+                    play.click(card.getByRole("button", StroomDom.button("Cancel")));
+                })
+                // The formats not fetched: said, and a read kept as it is written, its format not
+                // said to be unknown
+                .story("AFailedFetchIsSaid", ShapeshifterNativeStories::renderFormatsFailing)
+                .withPlay(play -> {
+                    final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect("told the formats could not be fetched",
+                            () -> String.valueOf(alert.getCalls()).contains("could not be fetched"))
+                            .toEqual(true));
+                    play.expect(card.queryByText(TextMatch.containing("Not a format this Stroom has")))
+                            .not().toBeVisible();
+                })
+                // A read of a format this Stroom does not have is said to be one, and kept as it
+                // is written when the card is saved
+                .story("AnUnknownFormatIsKept", ShapeshifterNativeStories::renderWithoutJson)
+                .withPlay(play -> {
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ))
+                            .toHaveValue("json (not in this Stroom)"));
+                    play.expect(card.getByText(TextMatch.containing("Not a format this Stroom has"))).toBeVisible();
+                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    play.click(card.getByLabelText("Ignore errors"));
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, READ_SUMMARY);
                 })
                 // A record template the read hands its records to: its kind named, and its fields
                 // in group order
@@ -337,6 +470,18 @@ public final class ShapeshifterNativeStories {
                 });
     }
 
+    // The template's apply-templates card opened, its form scoped
+    private static Play openCard(final Play play) {
+        play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
+        return ShapeshifterEditorStories.cardEditor(play);
+    }
+
+    // The body's card summary reads the text
+    private static void expectSummary(final Play play, final String text) {
+        play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(text), ".body-card__literal"))
+                .toBeVisible());
+    }
+
     // The name prompt answered with a name, and OK pressed
     private static void nameIt(final Play play, final String caption, final String name) {
         final Play screen = play.screen();
@@ -404,6 +549,42 @@ public final class ShapeshifterNativeStories {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
                 .post(Walkthrough.PREVIEW_PATH, RestReply.json(Walkthrough.emptyTrace(PEOPLE)))
+                .build());
+    }
+
+    // The document, its line's read a delimited one written with options
+    private static Widget renderDelimited(final StoryContext context) {
+        final String project = PROJECT.replace("""
+                "read": {"format": "json", "route": "people[*]"}""", """
+                "read": {"format": "delimited", "route": "rows[*]",
+                         "options": {"separator": " ", "header": "false", "quote": "'"}}""");
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(project)))
+                .build());
+    }
+
+    // The document, on a Stroom whose formats cannot be fetched
+    private static Widget renderFormatsFailing(final StoryContext context) {
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .get("/shapeshifter/v1/formats", RestReply.error(500, "the formats are elsewhere"))
+                .build());
+    }
+
+    private static String doc(final String project) {
+        return "{\n"
+               + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
+               + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
+               + "  \"data\": " + ShapeshifterEditorStories.asJsonString(project) + "\n"
+               + "}";
+    }
+
+    // The document, on a Stroom whose formats do not include json, which its read names
+    private static Widget renderWithoutJson(final StoryContext context) {
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .get("/shapeshifter/v1/formats", RestReply.json("""
+                        {"formats": [{"name": "xml", "takesRoute": true, "binary": false, "options": []}]}"""))
                 .build());
     }
 

@@ -69,3 +69,9 @@
     min-height: 24px;
     white-space: nowrap;
 }
+
+/* A read's options (design 50 step 4b): a field each, made as the format is picked, which sit in
+   the row of fields as the card's own do rather than in a box of their own. */
+.instruction-edit__options {
+    display: contents;
+}

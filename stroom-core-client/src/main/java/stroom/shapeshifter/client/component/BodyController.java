@@ -364,12 +364,22 @@ public class BodyController extends Controller {
         editing.setKnownLists(this::lists);
         editing.setIterated(Bodies.iterated(body, Bodies.parent(Bodies.path(at))));
         editing.read(node, null, names(), host.modes(), null);
+        tellFormats(editing);
         editing.setOnCommit(this::commit);
         editing.setOnCancel(this::cancel);
         editingPath = at;
         editingList = null;
         view.setEditor(at, editing.asWidget());
         editing.focus(kind);
+    }
+
+    // The formats a read may name, told to the card while it is still the one open
+    private void tellFormats(final InstructionEditController card) {
+        host.formats(told -> {
+            if (editing == card) {
+                card.setFormats(told);
+            }
+        });
     }
 
     /// A new card asked for: a list's add link pressed, or the toolbar's Add, which is below
@@ -419,6 +429,7 @@ public class BodyController extends Controller {
                 Modes.onlyUndispatched(host.getProject(), modes, template == null
                         ? null
                         : template.mode()));
+        tellFormats(editing);
         editing.setOnCommit(this::commit);
         editing.setOnCancel(this::cancel);
         editingPath = null;
