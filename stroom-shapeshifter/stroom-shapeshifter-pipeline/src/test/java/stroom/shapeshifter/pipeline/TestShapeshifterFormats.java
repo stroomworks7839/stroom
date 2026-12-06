@@ -455,7 +455,7 @@ class TestShapeshifterFormats {
         // A head a sniffer would take for UTF-16, as a binary file's zeros between bytes may be
         final byte[] utf16Like = "a\u0000b\u0000c\u0000d\u0000e\u0000f\u0000g\u0000h\u0000"
                 .repeat(64).getBytes(StandardCharsets.ISO_8859_1);
-        final ShapeshifterReader.Chosen chosen = parser.choose(new ByteArrayInputStream(utf16Like));
+        final ShapeshifterReader.Chosen chosen = parser.choose(new ByteArrayInputStream(utf16Like), null);
 
         assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
         assertThat(chosen.project().transcodeFrom()).isNull();

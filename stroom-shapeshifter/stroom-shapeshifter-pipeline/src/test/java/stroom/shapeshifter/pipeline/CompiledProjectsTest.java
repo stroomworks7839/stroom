@@ -22,11 +22,20 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 
+import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Test;
+import org.xml.sax.ErrorHandler;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXParseException;
+import org.xml.sax.XMLReader;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.io.StringReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,14 +83,14 @@ class CompiledProjectsTest {
         // like. These bytes are valid UTF-8 and the declaration says otherwise.
         final ShapeshifterReader reader =
                 (ShapeshifterReader) new ShapeshifterParserFactory(project("iso-8859-1")).getParser();
-        assertThat(reader.choose(stream("née")).project().encoding()).isEqualTo(Encoding.LATIN_1);
+        assertThat(reader.choose(stream("née"), null).project().encoding()).isEqualTo(Encoding.LATIN_1);
     }
 
     @Test
     void undeclaredReadingIsSniffedFromTheStream() throws Exception {
         final ShapeshifterReader reader =
                 (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
-        assertThat(reader.choose(stream("plain ascii")).project().encoding())
+        assertThat(reader.choose(stream("plain ascii"), null).project().encoding())
                 .isEqualTo(Encoding.UTF_8);
     }
 
@@ -93,7 +102,7 @@ class CompiledProjectsTest {
         // steps ever did, which is the asymmetry design 32 §2 exists to close.
         final ShapeshifterReader reader =
                 (ShapeshifterReader) new ShapeshifterParserFactory(project("iso-8859-1")).getParser();
-        assertThat(reader.choose(marked(0xEF, 0xBB, 0xBF)).project().encoding())
+        assertThat(reader.choose(marked(0xEF, 0xBB, 0xBF), null).project().encoding())
                 .isEqualTo(Encoding.UTF_8);
     }
 
@@ -105,9 +114,100 @@ class CompiledProjectsTest {
         // what it transcodes from.
         final ShapeshifterReader reader =
                 (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
-        final var chosen = reader.choose(marked(0xFF, 0xFE)).project();
+        final var chosen = reader.choose(marked(0xFF, 0xFE), null).project();
         assertThat(chosen.transcodeFrom()).isEqualTo(Encoding.UTF_16LE);
         assertThat(chosen.encoding()).isEqualTo(Encoding.UTF_8);
+    }
+
+    @Test
+    void autoReadsTheEncodingStroomDeclaresForTheFeed() throws Exception {
+        // Stroom knows a feed's encoding and its own parsers read by it; sniffed instead, a
+        // windows-1252 feed was taken for UTF-8 and every accented letter lost
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
+        assertThat(reader.choose(stream("caf\u00e9", "windows-1252"), "windows-1252").project().encoding())
+                .isEqualTo(Encoding.WINDOWS_1252);
+    }
+
+    @Test
+    void theDeclarationOutranksTheFeedsEncoding() throws Exception {
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("iso-8859-1")).getParser();
+        assertThat(reader.choose(stream("plain ascii"), "UTF-8").project().encoding())
+                .isEqualTo(Encoding.LATIN_1);
+    }
+
+    @Test
+    void aMarkOutranksTheFeedsEncoding() throws Exception {
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
+        assertThat(reader.choose(marked(0xEF, 0xBB, 0xBF), "windows-1252").project().encoding())
+                .isEqualTo(Encoding.UTF_8);
+    }
+
+    @Test
+    void aFeedEncodingNotKnownHereIsNoAnswerAndTheStreamIsSniffed() throws Exception {
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
+        // UTF-16 is transcoded to UTF-8 whole, so the model is UTF-8's and says what it reads from
+        assertThat(reader.choose(utf16le("plain ascii"), "no-such-charset").project().transcodeFrom())
+                .isEqualTo(Encoding.UTF_16LE);
+    }
+
+    @Test
+    void stroomsUtf8IsNoAnswerSinceItDeclaresItForEveryFeedThatDeclaresNothing() throws Exception {
+        // Taken as an answer, a feed with no encoding set would never be sniffed, and unmarked
+        // UTF-16 would be read as UTF-8 with a zero between every letter
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
+        // UTF-16 is transcoded to UTF-8 whole, so the model is UTF-8's and says what it reads from
+        assertThat(reader.choose(utf16le("plain ascii"), "UTF-8").project().transcodeFrom())
+                .isEqualTo(Encoding.UTF_16LE);
+    }
+
+    @Test
+    void theMismatchWarningSaysTheConfigurationIsUsedWhenItIs() throws Exception {
+        final InputSource source = new InputSource(stream("caf\u00e9\n", "windows-1252"));
+        source.setEncoding("UTF-8");
+        assertThat(warnings("windows-1252", source))
+                .singleElement(InstanceOfAssertFactories.STRING)
+                .endsWith("the configuration is used");
+    }
+
+    @Test
+    void theMismatchWarningSaysAMarkIsUsedWhenItOutranksTheConfiguration() throws Exception {
+        // It said the configuration was used, when the mark had decided and it was not
+        final InputSource source = new InputSource(new ByteArrayInputStream(
+                "\uFEFFcaf\u00e9\n".getBytes(StandardCharsets.UTF_8)));
+        source.setEncoding("UTF-8");
+        assertThat(warnings("windows-1252", source))
+                .singleElement(InstanceOfAssertFactories.STRING)
+                .endsWith("the stream's byte-order mark, utf-8, is used");
+    }
+
+    @Test
+    void textHandedAsUtf8IsReadAsUtf8WhateverTheFeedIsDeclaredIn() {
+        // A reader element's characters, encoded to UTF-8 as they are read, are not the feed's
+        // bytes as stored, which the declaration describes
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("windows-1252")).getParser();
+        assertThat(reader.chooseUtf8(stream("caf\u00e9")).project().encoding()).isEqualTo(Encoding.UTF_8);
+    }
+
+    @Test
+    void aReaderElementsTextIsReadRightUnderADeclaredEncoding() throws Exception {
+        // Read by the declaration, the UTF-8 of "café" was two windows-1252 characters for its
+        // last letter
+        assertThat(lines("windows-1252", new InputSource(new StringReader("caf\u00e9\n"))))
+                .contains("characters \"caf\u00e9\"");
+    }
+
+    @Test
+    void aFeedDeclaredByStroomIsReadByItUnderAuto() throws Exception {
+        final InputSource source = new InputSource(new ByteArrayInputStream(
+                "caf\u00e9\n".getBytes(Charset.forName("windows-1252"))));
+        source.setEncoding("windows-1252");
+        assertThat(lines("auto", source)).contains("characters \"caf\u00e9\"");
     }
 
     @Test
@@ -118,7 +218,7 @@ class CompiledProjectsTest {
         final Counting counting = new Counting("2026-09-10 GET /index.html 200\n".repeat(500));
         final ShapeshifterReader reader =
                 (ShapeshifterReader) new ShapeshifterParserFactory(project("utf-8")).getParser();
-        reader.choose(counting);
+        reader.choose(counting, null);
         assertThat(counting.taken).isLessThanOrEqualTo(4);
     }
 
@@ -170,7 +270,7 @@ class CompiledProjectsTest {
 
     private static String readAll(final ShapeshifterReader reader, final InputStream input) {
         try {
-            return new String(reader.choose(input).stream().readAllBytes(), StandardCharsets.UTF_8);
+            return new String(reader.choose(input, null).stream().readAllBytes(), StandardCharsets.UTF_8);
         } catch (final Exception e) {
             throw new AssertionError(e);
         }
@@ -178,5 +278,64 @@ class CompiledProjectsTest {
 
     private static InputStream stream(final String text) {
         return new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static InputStream stream(final String text, final String charset) {
+        return new ByteArrayInputStream(text.getBytes(Charset.forName(charset)));
+    }
+
+    private static InputStream utf16le(final String text) {
+        return new ByteArrayInputStream(text.repeat(20).getBytes(StandardCharsets.UTF_16LE));
+    }
+
+    // The warnings a parse of the input through the lines configuration reports
+    private static List<String> warnings(final String encoding, final InputSource input) throws Exception {
+        final List<String> warnings = new ArrayList<>();
+        lines(encoding, input, new ErrorHandler() {
+            @Override
+            public void warning(final SAXParseException exception) {
+                warnings.add(exception.getMessage());
+            }
+
+            @Override
+            public void error(final SAXParseException exception) {
+            }
+
+            @Override
+            public void fatalError(final SAXParseException exception) {
+            }
+        });
+        return warnings;
+    }
+
+    private static List<String> lines(final String encoding, final InputSource input) throws Exception {
+        return lines(encoding, input, null);
+    }
+
+    // The events of a parse of the input through a configuration declaring the encoding given,
+    // each line an element of its text
+    private static List<String> lines(final String encoding,
+                                      final InputSource input,
+                                      final ErrorHandler errors) throws Exception {
+        final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read("""
+                {"name": "lines", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "%s"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "lines", "body": [{"apply-templates": {"select": {"parts":
+                     [{"capture": {"group": 0}}]}, "mode": "lines"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "body": [{"element": {"name": "line", "body": [{"value-of": {"parts":
+                     [{"capture": {"group": 1}}]}}]}}]}
+                 ]}
+                """.formatted(encoding))).getParser();
+        final EventRecorder recorder = new EventRecorder();
+        parser.setContentHandler(recorder);
+        if (errors != null) {
+            parser.setErrorHandler(errors);
+        }
+        parser.parse(input);
+        return recorder.events();
     }
 }

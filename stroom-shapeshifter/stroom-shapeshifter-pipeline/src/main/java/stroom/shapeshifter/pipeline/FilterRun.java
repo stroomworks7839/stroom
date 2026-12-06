@@ -96,7 +96,8 @@ final class FilterRun {
 
     private void run() {
         try {
-            final ShapeshifterReader.Chosen chosen = reader.choose(pipe.reader());
+            // The image is UTF-8 the filter wrote, whatever the configuration declares its feed in
+            final ShapeshifterReader.Chosen chosen = reader.chooseUtf8(pipe.reader());
             final InputLocations locations = new InputLocations();
             final InputLocations.LineIndex lines = new InputLocations.LineIndex(chosen.stream());
             locations.bound(lines);

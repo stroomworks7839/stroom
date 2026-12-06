@@ -70,8 +70,8 @@ import java.util.Objects;
 /// Q-S3). It is the feed's
 /// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
 /// `source.encoding` is real; or, when a reader element upstream has already decoded it,
-/// characters encoded to UTF-8 as they are read, which is then the only encoding the configuration
-/// can truthfully declare.
+/// characters encoded to UTF-8 as they are read, which are read as UTF-8 whatever the
+/// configuration declares, since its declaration describes the feed's bytes as stored.
 public class ShapeshifterReader extends AbstractParser {
 
     private static final int EXCERPT_LENGTH = 200;
@@ -110,9 +110,11 @@ public class ShapeshifterReader extends AbstractParser {
         // encoded to UTF-8 as it is read. A project that reads a binary format anywhere (Q-S5) is
         // handed only the bytes as stored.
         final InputStream stream = streamOf(input);
-        final Chosen chosen = choose(stream);
+        final Chosen chosen = input.getByteStream() != null
+                ? choose(stream, input.getEncoding())
+                : chooseUtf8(stream);
         if (!chosen.project().readsBytes()) {
-            checkEncoding(input);
+            checkEncoding(input, chosen.project().encoding());
         } else if (input.getByteStream() == null) {
             // A binary file decoded as text and encoded again is other bytes, which would be
             // reported as no file of its format at all, with nothing to say why
@@ -140,24 +142,43 @@ public class ShapeshifterReader extends AbstractParser {
 
     }
 
-    /// Settle the reading before the model is chosen (design 32 §4.1).
+    /// Settle the reading of the feed's bytes as stored before the model is chosen (design 32
+    /// §4.1).
     ///
     /// A parser is handed out before any byte exists, so this is the first moment an encoding
-    /// can be known. The declaration wins when there is one — an author who has said what the feed
-    /// is should not be second-guessed — and otherwise the head of the stream is sniffed.
+    /// can be known. A byte-order mark wins; then the configuration's declaration, since an author
+    /// who has said what the feed is should not be second-guessed; then, where it declares `auto`,
+    /// an encoding other than UTF-8 that Stroom declares for the feed; and otherwise the head of
+    /// the stream is sniffed.
     ///
     /// **Nothing is consumed.** The stream is buffered and marked, the window read, and the
     /// stream reset, so the engine sees the input from its first byte exactly as before.
-    Chosen choose(final InputStream input) throws IOException {
+    ///
+    /// @param input the bytes
+    /// @param feed  the encoding Stroom declares the feed in, as the input source names it, or null
+    /// @return the model compiled for the reading, and the stream with nothing taken from it
+    /// @throws IOException where the stream's head cannot be read
+    Chosen choose(final InputStream input, final String feed) throws IOException {
         final InputStream buffered = input.markSupported()
                 ? input
                 : new BufferedInputStream(input, EncodingSniffer.WINDOW + 1);
         buffered.mark(EncodingSniffer.WINDOW + 1);
         try {
-            return new Chosen(compiled.forEncoding(reading(buffered)), buffered);
+            return new Chosen(compiled.forEncoding(reading(buffered, feed)), buffered);
         } finally {
             buffered.reset();
         }
+    }
+
+    /// The model for text the parser is handed as UTF-8 it did not read from the feed: a reader
+    /// element's characters, encoded as they are read, or a filter's image of the events it is
+    /// handed. Their encoding is known, so nothing is sniffed, and the configuration's declaration,
+    /// which describes the feed's bytes as stored, does not apply to them.
+    ///
+    /// @param input the UTF-8
+    /// @return the model compiled for UTF-8, and the stream as it is
+    Chosen chooseUtf8(final InputStream input) {
+        return new Chosen(compiled.forEncoding(Encoding.UTF_8), input);
     }
 
     /// The reading this stream should be compiled for, taking as little of it as will answer.
@@ -171,10 +192,13 @@ public class ShapeshifterReader extends AbstractParser {
     /// - **A declaration** answers without reading any more. An author who has said what
     ///       the feed is has already paid for this, and their run should not.
     /// - **A project that reads binary** is read as its bytes as stored, and nothing is sniffed.
+    /// - **The feed's encoding**, as Stroom declares it, answers next where the configuration
+    ///       declares `auto` and it is not UTF-8: it is what Stroom's own parsers read the feed by.
+    ///       UTF-8 is no answer, because Stroom declares it for every feed that declares nothing.
     /// - **Only an undeclared, unmarked stream** costs a window, because only it has a
     ///       question left. Even then it is one read of what is readily there rather than a block
     ///       until the window fills, which a slow producer — the filter's pipe — would feel.
-    private Encoding reading(final InputStream buffered) throws IOException {
+    private Encoding reading(final InputStream buffered, final String feed) throws IOException {
         final byte[] head = new byte[4];
         final int got = Math.max(0, buffered.readNBytes(head, 0, head.length));
         final Encoding.ByteOrderMark mark = Encoding.detectByteOrderMark(head);
@@ -191,6 +215,14 @@ public class ShapeshifterReader extends AbstractParser {
         // and decoded for it (design 50 3f's review)
         if (compiled.forEncoding(Encoding.UTF_8).readsBytes()) {
             return Encoding.UTF_8;
+        }
+        // One this engine does not know, or this runtime has no charset for, is no answer, and
+        // the stream is sniffed as an undeclared one is. Nor is UTF-8: Stroom declares it for a
+        // feed that sets no encoding and for every stream type but raw, so it may say nothing, and
+        // a sniff still finds UTF-8 where the bytes are UTF-8 (design 50's encoding review)
+        final Encoding fed = feed == null ? null : Encoding.fromLabel(feed);
+        if (fed != null && !fed.isUtf8Compatible() && fed.isAvailable()) {
+            return fed;
         }
         // No multi-byte candidates, and that is a gap rather than a decision. The sniffer can
         // recognise Shift_JIS, EUC-JP, GBK, GB18030, Big5 and EUC-KR by their byte grammars, but
@@ -255,9 +287,10 @@ public class ShapeshifterReader extends AbstractParser {
     /// A byte stream arrives with the feed's declared encoding, and the configuration declares
     /// the encoding it reads bytes by. When both are known and differ, the bytes will be read
     /// wrongly and nothing downstream will say why — so this does, once, as a warning: the
-    /// configuration is the authority, and the operator is told what it disagrees with. A binary
-    /// format's bytes are read by no encoding, so it is never asked.
-    private void checkEncoding(final InputSource input) throws SAXException {
+    /// configuration is the authority, unless the stream's byte-order mark outranked it, and the
+    /// operator is told which was used. A binary format's bytes are read by no encoding, so it is
+    /// never asked.
+    private void checkEncoding(final InputSource input, final Encoding used) throws SAXException {
         if (input.getByteStream() == null || input.getEncoding() == null) {
             return;
         }
@@ -274,9 +307,12 @@ public class ShapeshifterReader extends AbstractParser {
             return;
         }
         if (!feed.equals(configuration)) {
+            final String outcome = configuration.equals(used.charset())
+                    ? "the configuration is used"
+                    : "the stream's byte-order mark, " + used.label() + ", is used";
             report(new Message(stroom.shapeshifter.config.Severity.WARNING,
                     "The feed is declared " + feed.name() + " but the configuration reads its bytes as "
-                    + configuration.name() + " (source.encoding); the configuration is used"));
+                    + configuration.name() + " (source.encoding); " + outcome));
         }
     }
 

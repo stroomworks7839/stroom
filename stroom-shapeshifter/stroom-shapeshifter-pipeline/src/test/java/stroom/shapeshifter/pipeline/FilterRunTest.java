@@ -415,6 +415,30 @@ class FilterRunTest {
         assertThat(run.workerDone(1000)).isTrue();
     }
 
+    @Test
+    void theImageIsReadAsTheUtf8ItIsWhateverTheFeedIsDeclaredIn() throws Exception {
+        // The image is UTF-8 the filter wrote; read by a declaration of the feed's bytes as
+        // stored, "José" lost its last letter
+        final EventRecorder downstream = new EventRecorder();
+        final FilterRun run = new FilterRun(reader(USERS.replace("\"encoding\": \"utf-8\"",
+                "\"encoding\": \"windows-1252\"")), 4096, downstream, errors());
+        final AttributesImpl data = new AttributesImpl();
+        data.addAttribute("", "name", "name", "CDATA", "who");
+        data.addAttribute("", "value", "value", "CDATA", "Jos\u00e9");
+
+        run.input().startDocument();
+        run.input().startElement("", "records", "records", new AttributesImpl());
+        run.input().startElement("", "record", "record", new AttributesImpl());
+        run.input().startElement("", "data", "data", data);
+        run.input().endElement("", "data", "data");
+        run.input().endElement("", "record", "record");
+        run.input().endElement("", "records", "records");
+        run.input().endDocument();
+        run.finish();
+
+        assertThat(downstream.events()).contains("characters \"Jos\u00e9\"");
+    }
+
     /// A configuration that reads its input as a binary format is refused in a filter, which is
     /// handed XML events and never the feed's bytes (design 50 3f's review): one FATAL, naming it,
     /// and an empty document, so what follows is not left waiting.
