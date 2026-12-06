@@ -34,10 +34,14 @@ import stroom.shapeshifter.engine.PatternPrint;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.format.FormatOption;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterLibrary;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPatternInfo;
@@ -275,6 +279,33 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             }
         }
         return labels;
+    }
+
+    @AutoLogged(OperationType.UNLOGGED)
+    @Override
+    public ShapeshifterFormats formats() {
+        // The registry Stroom compiles against, so the form offers what validate will take
+        final FormatRegistry registry = formatsProvider.get().registry();
+        final List<ShapeshifterFormats.Format> formats = new ArrayList<>();
+        for (final String name : registry.names()) {
+            final RecordFormat format = registry.format(name);
+            final List<ShapeshifterFormats.Option> options = new ArrayList<>();
+            for (final FormatOption option : format.options()) {
+                options.add(new ShapeshifterFormats.Option(option.name(), optionType(option.type()), option.help()));
+            }
+            formats.add(new ShapeshifterFormats.Format(name, format.takesRoute(), format.binary(), options));
+        }
+        return new ShapeshifterFormats(formats);
+    }
+
+    // The client's kind of an option, named for each of the engine's so that a kind added there
+    // fails to compile here until the form is told how to ask for it
+    private static ShapeshifterFormats.OptionType optionType(final FormatOption.Type type) {
+        return switch (type) {
+            case TEXT -> ShapeshifterFormats.OptionType.TEXT;
+            case INTEGER -> ShapeshifterFormats.OptionType.INTEGER;
+            case BOOLEAN -> ShapeshifterFormats.OptionType.BOOLEAN;
+        };
     }
 
     @AutoLogged(OperationType.UNLOGGED)

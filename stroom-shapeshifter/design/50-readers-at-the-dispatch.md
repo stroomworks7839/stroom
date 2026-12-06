@@ -929,6 +929,57 @@ to do. `win_sec` is bimodal across forks, and an earlier build lost its fast mod
 until the compile-time pass stopped hashing encodings (`EnumSet`), bisected to that; this build's
 forks are fast as often as the head's.
 
+## 18. Phase 4, in steps — proposed and ruled 2026-12-06
+
+The editor. Half of §7's row is already built: the reader kinds left the picker, the match line
+and the strip with the arms in 2d (Q-P4), and the `apply-templates` card shows a read as a line
+of its own, `Read`, read-only, its summary saying `read as …`, a card saved keeping it. What is
+left is to **author** a read and to **try** one. One commit a step, each step's screens with their
+stories (default, read-only, dialog OK and Cancel) under the leak check, as `stroom-gwt/UI-GUIDE.md`
+says.
+
+**What the client is told.** `RecordFormat` already holds what a form needs: `name()`,
+`takesRoute()`, `binary()`, `options()` (each a name, a type, `TEXT`, `INTEGER` or `BOOLEAN`, and
+help) and `check(route, options)`. The engine is not compiled into GWT, so a shared value says it
+across, `ShapeshifterFormats`, each `Format` its name, whether it takes a route, whether it is
+binary and its `Option`s, and the resource's `GET /formats`
+lists the registry Stroom was given (`StroomFormats`), as `GET /encodings` lists the encodings: the
+picker and the form are the server's, not a list compiled into the client (§5). No format has an
+option yet, so the options form is built and tested against a test format's.
+
+**What a read is checked by.** Where it is checked now, the compile: `POST /validate` compiles the
+project, and the format's `check` of the route and options, and its `checkFields` of the record
+templates the read reaches, are among what it refuses, named for the template. The card asks
+nothing more of the server while it is open; a route or option the format refuses is said when
+the document is validated, as a pattern that cannot compile is.
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 4a | **The formats told** (Q-E1). `ShapeshifterFormats` shared, its `Format`s, `Option`s and `OptionType`; `GET /formats` from Stroom's registry, in the order of their names. | stroom-core-shared; pipeline `ShapeshifterResourceImpl` | pipeline `check`: the three formats listed, a test format's options with them |
+| 4b | **The read's form** (Q-E2, Q-E3). The editor fetches the formats once a document, as it fetches the encodings. The card's `Read` line becomes a form: a format picker, *none* first; a route box shown where the format takes one, empty for its root; an option per `FormatOption`, a `TextBox`, a `TextBox` checked as a number, or a `TickBox`, with its help. *None* takes the read off; a format chosen writes `ReadFormat(format, route, options)`, the options in the order the format lists them, an option left blank left out. A read whose format the server does not list is kept and shown as now, read-only, with the picker saying it is unknown, so a configuration written for a plug-in this Stroom lacks opens and saves as it was. The summary is unchanged. | client fetch; `InstructionEdit`, its controller, `Instructions`; stylesheet | client tests: the formats fetched once and offered, the directive built from each field, the round trip of every fixture's read; stories: a read chosen, routed, optioned, taken off, unknown kept, read-only, OK and Cancel |
+| 4c | **The mode it reads into** (Q-E4). A mode reads one kind, records or bytes, its first template's (2d). Where the card's read and its mode's kind disagree — a read into a mode of byte templates, no read into a mode of record templates — the card says so under the Mode, as design 47 says what nothing dispatches into, and saves; a mode with no templates yet says nothing. The mode pane's new template in a mode a read reaches starts as a record match. | client `Modes`, the card, the mode pane | client tests for the rule; stories: each disagreement said, a new template in a read mode a record |
+| 4d | **The trial of a read** (§6, Q-E5). The card's *Try* opens the sample workbench on an experiment project: a stream root whose dispatch is the card's read into one mode of one record template taking every record. The author pastes what the read reads, a payload, not the document's input, and sees each record listed with the fields the mode's templates name, marked in the sample where it lies (`SampleTrial.place`, which places a record by its input offset since 2c); a format that refuses the route, options or sample says why where the matches would be. A binary format's sample is a file chosen, not pasted, up to the editor's sample bound (3e). | client `SampleController`, `Templates`, `SampleTrial`; nothing server-side but `/preview` | client tests for the experiment project; stories: JSON and XML records marked, a refusal said, Parquet from a file |
+| 4e | **The json rung authored** (design 46). `ShapeshifterJsonNativeStories` no longer opens on a dispatch that already reads: it chooses JSON on the card, tries it over the sample, and walks on to the same keystone; `TestShapeshifterFormats.AS_THE_EDITOR_WRITES_IT` pins what it writes again. Design 43's `NativeMatchPresenter` line and §7's phase 4 row are brought up to date. | the stories; pipeline test; design 43 | the stories under the leak check, the keystone; pipeline `check` |
+
+**Built, 4a (2026-12-06).** `ShapeshifterFormats` is shared, each `Format` its name, whether it
+takes a route, whether it is binary and its `Option`s, each a name, an `OptionType` and help; the
+resource's `GET /formats` lists Stroom's registry by name, an option's type mapped from its `FormatOption`'s by a switch with no default, so a kind the
+engine adds fails to compile until the form is told how to ask for it; a list left out of the
+JSON is read as none.
+The editor's fetch moves to 4b, where the form is that reads it, rather than land with nothing
+reading it. Stroom's three formats take a route, Parquet alone binary, none an option, so a
+format of the test's own, every kind of option and no route, holds the options' telling.
+
+Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
+
+| | Question | Proposal |
+|---|---|---|
+| Q-E1 | How does the client learn the formats and their options? | **A resource method, `GET /formats`**, from the registry Stroom was given, as the encodings are fetched; not a list in the client, which a plug-in's module could not add to (§5). |
+| Q-E2 | Is the route typed, or picked as crumbs from a sample's tree? | **Typed, in a box**, checked by the format at validate. Crumbs need a sample read as a tree, which is 4d's trial; picking a route from the trial's records is §10's, brought back by authors who cannot write one. |
+| Q-E3 | Is a route or option the format refuses said on the card, as typed, or at validate? | **At validate**, named for the template, as a pattern is: the card asks nothing of the server while open. The alternative, a `POST /checkRead` per keystroke, is a resource method for one message the validate already gives. |
+| Q-E4 | A read into a mode of byte templates, or none into a mode of records: refused, or said? | **Said, and saved**: the card notes it under the Mode, the compile still refuses what cannot run. Refusing on the card would stop an author who sets the read before rewriting the mode's templates, the order the json rung takes. |
+| Q-E5 | Does the trial run over a pasted payload, or over the document's sample through the whole project? | **A pasted payload**, the read's own input, as §6 says: the read alone is what is tried, records marked where they lie in it. Through the whole project, what reaches the read depends on every template above it, and a sample that matches none of them tries nothing. |
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |

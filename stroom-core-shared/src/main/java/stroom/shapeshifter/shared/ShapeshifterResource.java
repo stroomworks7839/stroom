@@ -105,6 +105,17 @@ public interface ShapeshifterResource extends RestResource, DirectRestService, F
             operationId = "shapeshifterEncodings")
     List<String> encodings();
 
+    /// The record formats this Stroom has registered, which a read on a dispatch may name (design 50
+    /// step 4a): each with whether it takes a route, whether it is binary, and its options.
+    ///
+    /// @return the formats, in the order of their names
+    @GET
+    @Path("/formats")
+    @Operation(
+            summary = "The record formats a read on a dispatch may name, with the route and options each takes",
+            operationId = "shapeshifterFormats")
+    ShapeshifterFormats formats();
+
     @POST
     @Path("/print")
     @Operation(

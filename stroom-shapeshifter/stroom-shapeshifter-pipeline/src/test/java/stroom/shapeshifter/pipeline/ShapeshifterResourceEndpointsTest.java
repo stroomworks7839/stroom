@@ -17,7 +17,14 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.shared.SourceLocation;
+import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.FormatOption;
+import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFormats.OptionType;
 import stroom.shapeshifter.shared.ShapeshifterLibrary;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPatternInfo;
@@ -31,10 +38,12 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
@@ -134,6 +143,37 @@ class ShapeshifterResourceEndpointsTest {
             assertThat(Encoding.fromLabel(label)).isNotNull();
             assertThat(Encoding.fromLabel(label).isAvailable()).isTrue();
         }
+    }
+
+    @Test
+    void formatsAreStroomsRegistryByNameEachWithWhatItTakes() {
+        final ShapeshifterFormats formats = resource.formats();
+        assertThat(formats.getFormats()).extracting(ShapeshifterFormats.Format::getName)
+                .containsExactly("json", "parquet", "xml");
+        assertThat(formats.getFormats()).allMatch(ShapeshifterFormats.Format::isTakesRoute);
+        assertThat(formats.getFormats()).extracting(ShapeshifterFormats.Format::isBinary)
+                .containsExactly(false, true, false);
+        assertThat(formats.getFormats()).allMatch(format -> format.getOptions().isEmpty());
+        assertThat(formats.format("parquet").isBinary()).isTrue();
+        assertThat(formats.format("csv")).isNull();
+    }
+
+    @Test
+    void aFormatsOptionsAreToldInItsOrderEachWithItsKindAndHelp() {
+        final ShapeshifterResourceImpl optioned = new ShapeshifterResourceImpl(null, null,
+                () -> new StroomFunctionLibrary(Set.of()), () -> new StroomFormats(Set.of(new Delimited())),
+                () -> {
+                    throw new IllegalStateException("no stream store here");
+                });
+        final ShapeshifterFormats.Format format = optioned.formats().format("delimited");
+        assertThat(format.isTakesRoute()).isFalse();
+        assertThat(format.isBinary()).isFalse();
+        assertThat(format.getOptions()).extracting(ShapeshifterFormats.Option::getName,
+                        ShapeshifterFormats.Option::getType, ShapeshifterFormats.Option::getHelp)
+                .containsExactly(
+                        tuple("separator", OptionType.TEXT, "What divides one field from the next."),
+                        tuple("skip", OptionType.INTEGER, "How many lines to pass over first."),
+                        tuple("header", OptionType.BOOLEAN, "Whether the first line names them."));
     }
 
     @Test
@@ -299,4 +339,37 @@ class ShapeshifterResourceEndpointsTest {
     }
 
     private static final String PROJECT_UTF8 = PROJECT.replace("[a-z]+", "[^\\\\n]+");
+
+    // A format of options of every kind and no route, as none of Stroom's own yet has
+    private static final class Delimited implements RecordFormat {
+
+        @Override
+        public String name() {
+            return "delimited";
+        }
+
+        @Override
+        public StreamSource.Access access() {
+            return StreamSource.Access.FORWARD;
+        }
+
+        @Override
+        public boolean takesRoute() {
+            return false;
+        }
+
+        @Override
+        public List<FormatOption> options() {
+            return List.of(
+                    new FormatOption("separator", FormatOption.Type.TEXT, "What divides one field from the next."),
+                    new FormatOption("skip", FormatOption.Type.INTEGER, "How many lines to pass over first."),
+                    new FormatOption("header", FormatOption.Type.BOOLEAN, "Whether the first line names them."));
+        }
+
+        @Override
+        public RecordReader reader(final Route route, final Map<String, String> options, final List<String> fields,
+                                   final boolean image) {
+            throw new UnsupportedOperationException("only told, never read");
+        }
+    }
 }
