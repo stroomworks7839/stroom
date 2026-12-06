@@ -171,6 +171,88 @@ public final class Modes {
         return only;
     }
 
+    /// What a dispatch's card says beneath its mode where its read and the mode's templates
+    /// disagree (design 50 Q-E4), or null where they do not. A read hands a mode records, which
+    /// only record templates match, so a template there that matches bytes is named, as the
+    /// compile will refuse it; and a mode of record templates with no read is handed what is
+    /// selected as it is, which is records only where it is a list or a map, so that is said as
+    /// what the dispatch rests on rather than as a fault. A mode with no
+    /// templates yet, or only the document's or named ones, which read nothing, says nothing. It
+    /// is said and not refused, so that an author may set the read before rewriting the mode.
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode dispatched into, or null for the templates with no mode.
+    /// @param reads Whether the dispatch reads a format.
+    /// @return What is said, or null.
+    public static String readNote(final Project project, final String mode, final boolean reads) {
+        if (project == null) {
+            return null;
+        }
+        for (final Template template : project.templates()) {
+            if (!Objects.equals(template.mode(), mode)) {
+                continue;
+            }
+            if (reads && matchesBytes(template.match())) {
+                return "Template '" + template.name() + "' in mode '" + label(mode) + "' matches bytes, and a"
+                       + " read hands the mode records, which only record templates match.";
+            }
+            if (!reads && template.match() instanceof MatchExpression.Record) {
+                return "Mode '" + label(mode) + "' holds record template '" + template.name() + "': with no"
+                       + " read, what is selected is handed to it as records, so it should be a list or a map.";
+            }
+        }
+        return null;
+    }
+
+    /// Whether any dispatch into a mode reads a format: a template added to the mode is then for
+    /// the records the read hands it (design 50 step 4c).
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return Whether a read reaches it.
+    public static boolean readInto(final Project project, final String mode) {
+        if (project == null) {
+            return false;
+        }
+        final boolean[] found = {false};
+        for (final Template template : project.templates()) {
+            mapApply(template.body(), directive -> {
+                if (directive.read() != null && Objects.equals(directive.mode(), mode)) {
+                    found[0] = true;
+                }
+                return directive;
+            });
+        }
+        return found[0];
+    }
+
+    /// Whether a mode is one of records: a read reaches it, or it already holds a record template,
+    /// as the compile counts a mode of records. A template added to it is then a record match, since
+    /// a template that matches bytes there is refused (design 50 step 4c).
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return Whether a template added to it is a record.
+    public static boolean ofRecords(final Project project, final String mode) {
+        if (project == null) {
+            return false;
+        }
+        for (final Template template : project.templates()) {
+            if (Objects.equals(template.mode(), mode) && template.match() instanceof MatchExpression.Record) {
+                return true;
+            }
+        }
+        return readInto(project, mode);
+    }
+
+    // Whether a template matches bytes, as the engine says a read cannot hand it records: neither
+    // a record, nor the document's, nor a named one, which read nothing and may share any mode
+    private static boolean matchesBytes(final MatchExpression match) {
+        return !(match instanceof MatchExpression.Record)
+               && !(match instanceof MatchExpression.Source)
+               && !(match instanceof MatchExpression.Named);
+    }
+
     /// The sites that dispatch into a mode, as the strip names them, in the project's order: the
     /// template, and where one template dispatches into the mode from more than one of its
     /// top-level instructions, the position of each — `rec (body pos 1)`, `rec (body pos 3)`.

@@ -55,6 +55,10 @@ public final class ShapeshifterNativeStories {
     private static final String NONE = "none";
     // The line template's dispatch, read as delimited, as its card's summary begins
     private static final String DELIMITED_SUMMARY = "read as delimited rows[*] header=false quote=' separator=";
+    // The card's mode picker, and what it says beneath it where the read and the mode disagree
+    private static final String MODE = "Mode";
+    private static final String BYTES_NOTE = "matches bytes, and a read hands the mode records";
+    private static final String RECORDS_NOTE = "with no read, what is selected is handed to it as records";
     // What the fields list says when it lists none
     private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
 
@@ -284,6 +288,73 @@ public final class ShapeshifterNativeStories {
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, READ_SUMMARY);
                 })
+                // A read into a mode of byte templates is said beneath the mode, and the card
+                // still saves (design 50 Q-E4)
+                .story("AReadIntoByteTemplatesIsSaid", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    play.expect(card.queryByText(TextMatch.containing(BYTES_NOTE))).toBeNull();
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(MODE), "lines");
+                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
+                            "Template 'line' in mode 'lines' " + BYTES_NOTE))).toBeVisible());
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, "read as json people[*] in mode lines");
+                })
+                // No read into a mode of record templates is said beneath the mode, and the card
+                // still saves; picked again, the note goes
+                .story("NoReadIntoRecordTemplatesIsSaid", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), NONE);
+                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
+                            "Mode 'people' holds record template 'person': " + RECORDS_NOTE))).toBeVisible());
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    play.waitFor(() -> play.expect(card.queryByText(TextMatch.containing(RECORDS_NOTE)))
+                            .toBeNull());
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), NONE);
+                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(RECORDS_NOTE)))
+                            .toBeVisible());
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, "in mode people");
+                })
+                // A card opened on a dispatch that disagrees with its mode says so at once
+                .story("ADisagreementIsSaidOnOpening", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    select(play, "person");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
+                            "Mode 'items' holds record template 'item': " + RECORDS_NOTE))).toBeVisible());
+                    play.click(card.getByRole("button", StroomDom.button("Cancel")));
+                })
+                // A new template in a mode a read reaches is a record, which is what the read hands
+                // it; with no pattern to type, Enter on its name goes on into its empty body
+                .story("ANewTemplateInAReadModeIsARecord", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    addToMode(play, "people", "row");
+                    expectNewRecord(play);
+                })
+                // A new template in a mode that holds a record template, which no read reaches, is a
+                // record too: a template there that matched bytes would be refused
+                .story("ANewTemplateBesideARecordIsARecord", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    addToMode(play, "items", "row");
+                    expectNewRecord(play);
+                })
+                // And one in a mode no read reaches is a regex, as it always was
+                .story("ANewTemplateInAByteModeIsARegex", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    addToMode(play, "lines", "row");
+                    play.waitFor(() -> play.expect(play.getByLabelText(LINE_PATTERN)).toHaveFocus());
+                    play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("regex");
+                })
                 // A record template the read hands its records to: its kind named, and its fields
                 // in group order
                 .story("ARecordReadOnADispatchIsShown", ShapeshifterNativeStories::render)
@@ -474,6 +545,26 @@ public final class ShapeshifterNativeStories {
     private static Play openCard(final Play play) {
         play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
         return ShapeshifterEditorStories.cardEditor(play);
+    }
+
+    // A template added to a mode from its own pane, and named
+    private static void addToMode(final Play play, final String mode, final String name) {
+        final String heading = "mode: " + mode;
+        play.waitFor(() -> play.expect(play.getByText(heading, ".template-panel__mode-name")).toBeInTheDocument());
+        play.click(play.getByText(heading, ".template-panel__mode-name"));
+        play.waitFor(() -> play.expect(play.getByText(mode, ShapeshifterEditorStories.STRIP_NAME)).toBeVisible());
+        play.click(Walkthrough.modeAddLink(play));
+        Walkthrough.named(play, name);
+    }
+
+    // A template just named that is a record: the keyboard gone on into its empty body, and the
+    // card dropped, its kind is a record and its fields as read
+    private static void expectNewRecord(final Play play) {
+        play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
+        play.keyboard("{Escape}");
+        play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
+                .toHaveTextContent("record"));
+        expectChip(play, "fields as read");
     }
 
     // The body's card summary reads the text

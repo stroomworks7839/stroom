@@ -999,6 +999,31 @@ long's range is refused. A route written on a read whose format takes none is ke
 for the validate to say why, as an unlisted option is. A failed fetch of the formats is said, and
 until the formats are known no format is said to be unknown.
 
+**Built, 4c (2026-12-06).** The card says beneath its Mode where its read and the mode's
+templates disagree (`Modes.readNote`), as the card opens and as the mode or the format is picked,
+and OK saves as before. The rule is the compile's (`TemplateUses.refuseReads`), not the first
+template's that 2d's row names: a read into a mode names the first template there that matches
+bytes, and the document's and named templates, which read nothing, share any mode unremarked. No
+read into a mode of record templates names the first of them, and is said and not called wrong:
+a list or a map selected is handed as records with no read (`ValueRecords`), so a record's own
+list of items, dispatched on as the stories' `person` does, is said with what it rests on. A mode
+with no templates, or only the document's or named ones, says nothing. A template added from the
+pane of a mode a read reaches (`Modes.readInto`, at any depth of a body) is a record match with
+no fields listed; elsewhere it is the regex it was. The json rung's step 5 finds its `record` template born a
+record, so its step 6 no longer chooses the kind on the match line but sees it there, nothing
+asked; 4e walks the rung again from the read.
+
+From its review, ruled 2026-12-06. A template made a record has no pattern to type, so Enter on
+its name goes on into its empty body with a card open, as taking a match does, rather than
+opening a line whose kind box has nothing to take; the json rung's step 5 is that. A template
+added to a mode that already holds a record template is a record too, read or not
+(`Modes.ofRecords`, the compile's count of a mode of records): one that matched bytes there is
+refused. A dispatch with no read into record templates is said as what it rests on, *"Mode
+'items' holds record template 'item': with no read, what is selected is handed to it as records,
+so it should be a list or a map"*, not as a fault, since a list or a map is a right thing to
+hand it; and the notes quote the mode, as the compile does, so a mode called `new mode` reads
+as one.
+
 Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
 
 | | Question | Proposal |

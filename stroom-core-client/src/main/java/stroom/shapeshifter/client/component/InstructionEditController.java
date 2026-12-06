@@ -70,6 +70,7 @@ import stroom.shapeshifter.config.OutputNode.Tokenize;
 import stroom.shapeshifter.config.OutputNode.Translate;
 import stroom.shapeshifter.config.OutputNode.ValueOf;
 import stroom.shapeshifter.config.OutputNode.Variable;
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.json.JsonText;
@@ -131,6 +132,8 @@ public class InstructionEditController extends Controller {
     // first a dispatch
     private boolean readFilled;
     private Predicate<String> onDeclare = name -> false;
+    // The project as it is now, for what the card says of the mode it dispatches into
+    private Supplier<Project> project = () -> null;
 
     @Inject
     public InstructionEditController(final EventBus eventBus, final InstructionEdit view) {
@@ -170,6 +173,7 @@ public class InstructionEditController extends Controller {
             sortKeys.add(new SortKey("", Order.ASCENDING, null));
             view.getSort().setKeys(sortKeys);
         });
+        view.setOnReadOrMode(this::noteMode);
         view.setOnKind(this::showKind);
         view.setOnFieldTyped(this::offer);
         view.setOnDeclare(this::declare);
@@ -249,6 +253,7 @@ public class InstructionEditController extends Controller {
         v.setMulti("", "", false);
         v.setSeverity(Severity.ERROR, false);
         v.setMode(null);
+        v.setModeNote(null);
         v.setDispatch(null, false);
         v.setConditionVisible(false);
         v.setSortVisible(false);
@@ -617,6 +622,7 @@ public class InstructionEditController extends Controller {
                     readFilled = true;
                 }
                 v.setReadVisible(true);
+                noteMode();
                 flag(0, "Ignore errors");
                 v.setDispatchVisible(true);
                 v.setMultiVisible(true);
@@ -874,6 +880,8 @@ public class InstructionEditController extends Controller {
             v.setFlag(0, d.ignoreErrors());
             v.setDispatch(d.dispatch());
             v.setMulti(paramLines(d.withParam()));
+            // The mode is set after the kind showed its note, which said it of no mode
+            noteMode();
         } else if (node instanceof CallTemplate c) {
             v.setField(0, c.name());
             v.setMulti(paramLines(c.withParam()));
@@ -1004,6 +1012,20 @@ public class InstructionEditController extends Controller {
     ///                   ([Templates#declaredLists]).
     public void setKnownLists(final Supplier<List<String>> knownLists) {
         this.knownLists = knownLists;
+    }
+
+    /// The project as it is when asked, for what the card says beneath a dispatch's mode where
+    /// its read and the mode's templates disagree.
+    ///
+    /// @param project Gives the project.
+    public void setProject(final Supplier<Project> project) {
+        this.project = project;
+    }
+
+    // Says beneath the mode where the read and the mode's templates disagree (design 50 Q-E4)
+    private void noteMode() {
+        view.setModeNote(Modes.readNote(project.get(), blankToNull(view.getMode()),
+                view.getReadFormat() != null));
     }
 
     /// Says whether a `for-each` or a `for-each-group` holds the card, where `index()` is set

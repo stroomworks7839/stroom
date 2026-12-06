@@ -477,7 +477,9 @@ public class TemplateStripController extends Controller {
     /// **A template's** is its name and its settings, written onto the template as the project
     /// has it now, so anything done to its body while the title was open is kept. Taken with
     /// Enter for a template just made, the keyboard goes on to its match, which opens: a
-    /// template is a name, a pattern and then what it writes, each with Enter.
+    /// template is a name, a pattern and then what it writes, each with Enter. A record, which
+    /// a template in a mode of records is made as, has no pattern, so it goes on to what it
+    /// writes.
     ///
     /// **A mode's** is its name: renamed on the templates in it and on every dispatch that
     /// points at it, or, for a mode nothing uses yet, simply called something else. For a mode
@@ -516,7 +518,11 @@ public class TemplateStripController extends Controller {
             host.replace(host.withTemplate(written));
         }
         host.setColour(written.id(), colour);
-        if (chain) {
+        if (chain && written.match() instanceof MatchExpression.Record) {
+            // A record is its kind alone, with nothing on its line to type: it is taken as it is,
+            // and the keyboard goes where taking a match sends it, on into an empty body
+            afterMatch(written.id(), true);
+        } else if (chain) {
             view.editMatch();
         } else {
             view.focusName();

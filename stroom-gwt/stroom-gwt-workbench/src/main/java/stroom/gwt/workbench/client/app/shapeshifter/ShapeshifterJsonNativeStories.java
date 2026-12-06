@@ -291,27 +291,24 @@ public final class ShapeshifterJsonNativeStories {
     }
 
     /// Step 5. `record`, in the `records` mode the read dispatches into, which is listed for its
-    /// dispatch before it has a template. The template arrives with an empty regex and its match
-    /// line open; Escape leaves the line, since its match is not to be a pattern at all.
+    /// dispatch before it has a template. A mode a read reaches is handed records, so the template
+    /// arrives a record match (design 50 step 4c). With no pattern to type, Enter on its name
+    /// goes on into its empty body with a card open (design 47 B); the fields come first, so it
+    /// is closed.
     private static void recordTemplate(final Play play, final Play screen) {
         play.click(play.getByTitle("Click to add a template to mode records"));
         Walkthrough.named(play, "record");
-        play.waitFor(() -> play.expect(play.getByLabelText("Match pattern")).toHaveFocus());
-        play.keyboard("{Escape}");
-    }
-
-    /// Step 6. The kind, chosen on the match line (F5): a record, its fields as read. Choosing it
-    /// takes it, and replacing a regex no one had written is not asked about. The body being
-    /// empty, the keyboard goes on into it with a card open (design 47 B); the fields come
-    /// first, so it is closed.
-    private static void recordKind(final Play play, final Play screen) {
-        play.click(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN));
-        play.waitFor(() -> play.expect(play.getByLabelText("Match pattern")).toHaveFocus());
-        ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText("Kind of match"), "record");
         play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
         play.keyboard("{Escape}");
         play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
                 .toHaveTextContent("fields as read"));
+    }
+
+    /// Step 6. The kind, a record already: nothing is chosen on the match line, and nothing is
+    /// asked. Until design 50 step 4c this was the record chosen over the regex a template
+    /// arrived with.
+    private static void recordKind(final Play play, final Play screen) {
+        play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("record");
         play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
     }
 

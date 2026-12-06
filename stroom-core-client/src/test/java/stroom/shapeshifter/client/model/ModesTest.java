@@ -26,14 +26,17 @@ import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
 import stroom.shapeshifter.config.OutputNode.Choose;
 import stroom.shapeshifter.config.OutputNode.Element;
 import stroom.shapeshifter.config.OutputNode.If;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.json.ProjectJson;
 
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -396,5 +399,91 @@ class ModesTest {
                            + " become dispatches into mode default, and the messages will say so.")
                 .doesNotContain("root");
         assertThat(Modes.removeQuestion("kv", 2)).contains("2 apply-templates sites still dispatch into it");
+    }
+
+    private static ApplyTemplates reading(final String mode) {
+        return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
+                ApplyDirective.DEFAULT_MAX_DEPTH, false, null, new ReadFormat("json", Route.ROOT, Map.of())));
+    }
+
+    private static Template matching(final String name, final String mode, final MatchExpression match) {
+        return Templates.withMatch(template(name, mode, List.of()), match);
+    }
+
+    private static final MatchExpression RECORD = new MatchExpression.Record(List.of());
+
+    @Test
+    void aReadIntoAModeOfByteTemplatesIsSaidNamingTheTemplate() {
+        final Project project = new Project("p", 5, null, List.of(
+                matching("rec", "rows", RECORD),
+                template("line", "rows", List.of())), null);
+        assertThat(Modes.readNote(project, "rows", true))
+                .isEqualTo("Template 'line' in mode 'rows' matches bytes, and a read hands the mode records,"
+                           + " which only record templates match.");
+    }
+
+    @Test
+    void noReadIntoAModeOfRecordTemplatesIsSaid() {
+        final Project project = new Project("p", 5, null, List.of(matching("rec", "rows", RECORD)), null);
+        assertThat(Modes.readNote(project, "rows", false))
+                .isEqualTo("Mode 'rows' holds record template 'rec': with no read, what is selected is handed"
+                           + " to it as records, so it should be a list or a map.");
+    }
+
+    @Test
+    void aReadAndItsModeThatAgreeSayNothing() {
+        final Project project = new Project("p", 5, null, List.of(
+                matching("rec", "rows", RECORD),
+                template("line", "lines", List.of())), null);
+        assertThat(Modes.readNote(project, "rows", true)).isNull();
+        assertThat(Modes.readNote(project, "lines", false)).isNull();
+    }
+
+    @Test
+    void aModeWithNoTemplatesOrOnlyOnesThatReadNothingSaysNothing() {
+        // The document's and named templates read nothing, and may share any mode, as the
+        // engine says; a mode with nothing in it yet is still being written
+        final Project project = new Project("p", 5, null, List.of(
+                matching("document", null, new MatchExpression.Source()),
+                matching("helper", "parts", new MatchExpression.Named())), null);
+        for (final boolean reads : List.of(true, false)) {
+            assertThat(Modes.readNote(project, null, reads)).isNull();
+            assertThat(Modes.readNote(project, "parts", reads)).isNull();
+            assertThat(Modes.readNote(project, "empty", reads)).isNull();
+        }
+        assertThat(Modes.readNote(null, "rows", true)).isNull();
+    }
+
+    @Test
+    void theDefaultModeIsSaidByItsName() {
+        final Project project = new Project("p", 5, null, List.of(template("line", null, List.of())), null);
+        assertThat(Modes.readNote(project, null, true)).startsWith("Template 'line' in mode 'default' matches bytes");
+    }
+
+    @Test
+    void aModeAReadReachesAtAnyDepthIsOne() {
+        final Project project = new Project("p", 5, null, List.of(
+                template("root", null, List.of(
+                        apply("lines"),
+                        new If(new Condition.IsFirst(), List.of(reading("rows")))))), null);
+        assertThat(Modes.readInto(project, "rows")).isTrue();
+        assertThat(Modes.readInto(project, "lines")).isFalse();
+        assertThat(Modes.readInto(project, null)).isFalse();
+        assertThat(Modes.readInto(null, "rows")).isFalse();
+    }
+
+    @Test
+    void aModeOfRecordsIsOneAReadReachesOrThatHoldsARecord() {
+        // The compile counts a mode of records by its record templates, which a list or a map
+        // selected with no read is handed; and a read makes one before it has a template
+        final Project project = new Project("p", 5, null, List.of(
+                template("root", null, List.of(reading("rows"), apply("items"), apply("lines"))),
+                matching("item", "items", RECORD),
+                template("line", "lines", List.of())), null);
+        assertThat(Modes.ofRecords(project, "rows")).isTrue();
+        assertThat(Modes.ofRecords(project, "items")).isTrue();
+        assertThat(Modes.ofRecords(project, "lines")).isFalse();
+        assertThat(Modes.ofRecords(project, null)).isFalse();
+        assertThat(Modes.ofRecords(null, "rows")).isFalse();
     }
 }

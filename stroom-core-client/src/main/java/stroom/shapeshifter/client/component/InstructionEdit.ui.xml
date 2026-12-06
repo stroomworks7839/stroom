@@ -49,7 +49,12 @@
                  (design 44 §5k): the same picker the template's own mode field uses. -->
             <form:FormGroup ui:field="modeGroup" addStyleNames="instruction-edit__group" identity="ssInstrMode" label="Mode"
                             helpText="The mode this dispatches into; default is the templates with no mode, which the document itself dispatches to.">
-                <l:SelectionBox ui:field="mode" addStyleNames="w-100"/>
+                <g:FlowPanel>
+                    <l:SelectionBox ui:field="mode" addStyleNames="w-100"/>
+                    <!-- Where the read and the mode's templates disagree (design 50 Q-E4): said,
+                         and the card still saves -->
+                    <t:Label ui:field="modeNote" styleName="edit-form__hint" visible="false"/>
+                </g:FlowPanel>
             </form:FormGroup>
             <!-- A read on the dispatch (design 50 step 4b): its format, picked from those the
                  server says it has, the route to its records where the format takes one, and a

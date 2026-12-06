@@ -76,6 +76,8 @@ public class InstructionEdit extends Component {
     };
     private Runnable onCancel = () -> {
     };
+    private Runnable onReadOrMode = () -> {
+    };
     private Runnable onDeclare = () -> {
     };
     private Runnable onFieldTyped = () -> {
@@ -140,6 +142,8 @@ public class InstructionEdit extends Component {
     @UiField
     SelectionBox<String> mode;
     @UiField
+    Label modeNote;
+    @UiField
     FormGroup readGroup;
     @UiField
     SelectionBox<String> readFormat;
@@ -192,7 +196,9 @@ public class InstructionEdit extends Component {
         readFormat.addValueChangeHandler(event -> {
             remember();
             showFormat();
+            onReadOrMode.run();
         });
+        mode.addValueChangeHandler(event -> onReadOrMode.run());
         onEnter(route);
         condition.setEmptyText("(no clauses yet)");
         sort.setEmptyText("(walked in the order the entries are in)");
@@ -409,6 +415,24 @@ public class InstructionEdit extends Component {
 
     public void setModeVisible(final boolean visible) {
         modeGroup.setVisible(visible);
+    }
+
+    /// Told when the mode or the read's format is picked, either of which may change what is said
+    /// beneath the mode.
+    ///
+    /// @param onReadOrMode The handler.
+    public void setOnReadOrMode(final Runnable onReadOrMode) {
+        this.onReadOrMode = onReadOrMode;
+    }
+
+    /// Says beneath the mode where the read and the mode's templates disagree.
+    ///
+    /// @param note What is said, or null for nothing.
+    public void setModeNote(final String note) {
+        modeNote.setText(note == null
+                ? ""
+                : note);
+        modeNote.setVisible(note != null);
     }
 
     /// Shows or hides the read's form: its format, and the route and options the format takes.
