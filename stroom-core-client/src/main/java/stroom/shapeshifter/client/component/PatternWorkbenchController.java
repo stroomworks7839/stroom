@@ -17,8 +17,11 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.alert.client.event.AlertEvent;
+import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.ProjectHost;
+import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.Templates;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.svg.shared.SvgImage;
@@ -34,7 +37,8 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 
 /// The pattern workbench (design 18 §5.6, design 44): an in-place mode of the Design tab, not a
-/// dialog and not full-screen. Its subject is a template's match. What is written is on the
+/// dialog and not full-screen. Its subject is a template's match, a part of the library, or a read
+/// on a dispatch, tried on what is pasted for it (design 50 step 4d). What is written is on the
 /// left: the match editor — the kind and its form — and under it the guard and limits,
 /// mechanism-independent, folded away when there are none. The data is on the right, where the
 /// Design tab has its input: the sample to try the match against, what it found, and each
@@ -48,6 +52,7 @@ public class PatternWorkbenchController extends Controller {
     private final SampleController sample;
     private final MatchEditorController matchEditor;
     private final GuardAndLimitsController guardAndLimits;
+    private final ReadSubject readSubject;
     private final ToolbarButton closeButton;
 
     private ProjectHost host;
@@ -68,8 +73,10 @@ public class PatternWorkbenchController extends Controller {
                                      final PatternWorkbench view,
                                      final SampleController sample,
                                      final MatchEditorController matchEditor,
-                                     final GuardAndLimitsController guardAndLimits) {
+                                     final GuardAndLimitsController guardAndLimits,
+                                     final ReadSubject readSubject) {
         super(eventBus);
+        this.readSubject = readSubject;
         this.view = view;
         initWidget(view);
         this.sample = own(sample);
@@ -166,6 +173,7 @@ public class PatternWorkbenchController extends Controller {
     public void setTemplate(final String id) {
         final Template template = host.template(id);
         part = null;
+        view.setEditor(matchEditor);
         view.setSubject("", template == null
                 ? ""
                 : template.name(), false);
@@ -274,6 +282,7 @@ public class PatternWorkbenchController extends Controller {
         }
         part = name;
         templateId = null;
+        view.setEditor(matchEditor);
         view.setSubject("part", name, !readOnly);
         view.showGuardAndLimits(false);
         recolour(null, null);
@@ -281,4 +290,25 @@ public class PatternWorkbenchController extends Controller {
         sample.setPattern(name);
     }
 
+    /// A read on a dispatch as the subject (design 50 step 4d): what it reads and the fields of
+    /// the records it hands the mode on the left, written on its card and not here, and on the
+    /// right the sample it is tried on, which is pasted for it.
+    ///
+    /// @param read The read, as its card holds it.
+    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+    /// @param notTried Why the read cannot be tried here, or null where it can.
+    public void setRead(final ReadFormat read, final String mode, final String notTried) {
+        // A part's name being typed goes with the part, as it does when another part is shown
+        view.getSubject().close();
+        part = null;
+        templateId = null;
+        view.setSubject("read", read.format() + " into mode " + Modes.label(mode), false);
+        view.showGuardAndLimits(false);
+        readSubject.setRead(ReadForms.readLine(read), ReadForms.optionsLine(read));
+        readSubject.setFields(ReadForms.fieldLines(host.getProject(), mode));
+        readSubject.setDescription(ReadForms.TRIAL);
+        view.setEditor(readSubject);
+        recolour(null, null);
+        sample.setRead(read, mode, notTried);
+    }
 }

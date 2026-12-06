@@ -29,6 +29,7 @@ import stroom.shapeshifter.client.model.ProjectText;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterDoc.SampleKind;
@@ -1264,6 +1265,19 @@ public class ShapeshifterDesignController
         }
         workbenchOpen = true;
         workbench.setTemplate(templateId);
+        view.showWorkbench(true);
+    }
+
+    /// Opens the workbench on a read, to try it on a sample pasted for it (design 50 step 4d). The
+    /// card that asked is still open behind it, in the workspace the workbench takes the place of.
+    ///
+    /// @param read The read, as its card holds it.
+    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+    /// @param notTried Why the read cannot be tried there, or null where it can.
+    @Override
+    public void tryRead(final ReadFormat read, final String mode, final String notTried) {
+        workbenchOpen = true;
+        workbench.setRead(read, mode, notTried);
         view.showWorkbench(true);
     }
 

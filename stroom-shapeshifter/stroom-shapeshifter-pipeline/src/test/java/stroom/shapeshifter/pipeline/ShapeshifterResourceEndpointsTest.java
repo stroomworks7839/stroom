@@ -215,6 +215,58 @@ class ShapeshifterResourceEndpointsTest {
         assertThat(trace.getRunNanos()).isPositive();
     }
 
+    // A read's trial as the editor sends it (Templates.readExperiment, design 50 step 4d): a stream
+    // root reading the whole sample into one record template that takes every record, strict
+    private static String readTrial(final String read) {
+        return """
+                {"name": "trial", "version": 5,
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-00000000d0c0", "name": "document", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "records", "dispatch": "strict", "read": %s}}]},
+                  {"id": "00000000-0000-0000-0000-00000000ec0d", "name": "record", "mode": "records",
+                   "match": {"record": {"fields": ["name", "items"]}}}]}
+                """.formatted(read);
+    }
+
+    private static final String PEOPLE = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";
+
+    @Test
+    void aReadsTrialListsEachRecordWhereItLiesWithItsFields() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(
+                readTrial("{\"format\": \"json\", \"route\": \"people[*]\"}"), PEOPLE));
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getMessages()).as("nothing went wrong").isEmpty();
+        // Each record a top-level frame, placed by where it lies in the sample, as the sample page
+        // reads it (SampleTrial.place); a record is no slice
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getParentId).containsExactly(0L, 0L);
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getContentOffset)
+                .containsOnly(ShapeshifterTrace.NOT_A_SLICE);
+        final ShapeshifterTrace.Frame ann = trace.getFrames().get(0);
+        assertThat(PEOPLE.substring((int) ann.getInputOffset(), (int) ann.getInputOffset() + ann.getInputLength()))
+                .isEqualTo("{\"name\": \"Ann\", \"items\": []}");
+        // Its fields named as the record template lists them
+        assertThat(trace.getGroups()).filteredOn(group -> group.getFrameId() == ann.getId() && group.getIndex() > 0)
+                .extracting(ShapeshifterTrace.Group::getName).containsExactly("name", "items");
+    }
+
+    @Test
+    void aReadsTrialOverWhatItCannotReadSaysWhy() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(
+                readTrial("{\"format\": \"json\", \"route\": \"people[*]\"}"), "not json"));
+        assertThat(trace.isCompiled()).isTrue();
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity)
+                .containsAnyOf("ERROR", "FATAL");
+    }
+
+    @Test
+    void aReadsTrialWithARouteItsFormatRefusesDoesNotCompile() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(
+                readTrial("{\"format\": \"xml\", \"route\": \"a:Event[*]\"}"), "<Events/>"));
+        assertThat(trace.isCompiled()).isFalse();
+        assertThat(trace.getMessages()).isNotEmpty();
+    }
+
     @Test
     void previewOfAProjectThatWillNotCompileIsMessagesOnly() {
         final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest("{\"name\": \"x\"}", "abc"));

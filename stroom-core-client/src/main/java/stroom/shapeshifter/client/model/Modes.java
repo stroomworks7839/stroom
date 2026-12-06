@@ -245,6 +245,39 @@ public final class Modes {
         return readInto(project, mode);
     }
 
+    /// The fields a mode's record templates list, each once, in the order the templates and their
+    /// lists give them: what a read's trial lists of each record (design 50 step 4d). A record
+    /// template that lists none takes its fields from the labels its body reads, which only the
+    /// compile knows, and adds none here.
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return The fields; none where the mode's record templates list none.
+    public static List<String> recordFields(final Project project, final String mode) {
+        final Set<String> fields = new LinkedHashSet<>();
+        for (final Template template : recordTemplates(project, mode)) {
+            fields.addAll(((MatchExpression.Record) template.match()).fields());
+        }
+        return new ArrayList<>(fields);
+    }
+
+    /// The record templates in a mode, in the project's order.
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return The templates.
+    public static List<Template> recordTemplates(final Project project, final String mode) {
+        final List<Template> records = new ArrayList<>();
+        if (project != null) {
+            for (final Template template : project.templates()) {
+                if (Objects.equals(template.mode(), mode) && template.match() instanceof MatchExpression.Record) {
+                    records.add(template);
+                }
+            }
+        }
+        return records;
+    }
+
     // Whether a template matches bytes, as the engine says a read cannot hand it records: neither
     // a record, nor the document's, nor a named one, which read nothing and may share any mode
     private static boolean matchesBytes(final MatchExpression match) {

@@ -18,10 +18,14 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +94,58 @@ public final class ReadForms {
         return read == null || read.route().isRoot()
                 ? ""
                 : read.route().text();
+    }
+
+    /// What a read's trial is, beside it in the workbench (design 50 step 4d).
+    public static final String TRIAL =
+            "Paste what the read reads, as the dispatch would hand it: each record it finds is marked where it"
+            + " lies, and listed with the fields above. The read is written on its card; the card is still"
+            + " open behind the workbench.";
+
+    /// A read as a line: its format, and where its records are.
+    ///
+    /// @param read The read.
+    /// @return The line, e.g. `json, its records at people[*]`.
+    public static String readLine(final ReadFormat read) {
+        return read.format() + (read.route().isRoot()
+                ? ", its records where it starts"
+                : ", its records at " + read.route().text());
+    }
+
+    /// A read's options as a line.
+    ///
+    /// @param read The read.
+    /// @return The line, e.g. `options header=true, skip=2`, or that none is set.
+    public static String optionsLine(final ReadFormat read) {
+        if (read.options().isEmpty()) {
+            return "no options set";
+        }
+        final List<String> set = new ArrayList<>();
+        for (final Map.Entry<String, String> option : read.options().entrySet()) {
+            set.add(option.getKey() + "=" + option.getValue());
+        }
+        return "options " + String.join(", ", set);
+    }
+
+    /// The fields of the records a mode is handed, as the trial lists them: a line for each record
+    /// template in the mode, naming the fields it lists, or saying it lists none.
+    ///
+    /// @param project The project.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return The lines; one, where the mode has no record template, saying so.
+    public static List<String> fieldLines(final Project project, final String mode) {
+        final List<String> lines = new ArrayList<>();
+        for (final Template template : Modes.recordTemplates(project, mode)) {
+            final List<String> fields = ((MatchExpression.Record) template.match()).fields();
+            lines.add(template.name() + ": " + (fields.isEmpty()
+                    ? "the labels its body reads, which the trial does not list"
+                    : String.join(", ", fields)));
+        }
+        if (lines.isEmpty()) {
+            lines.add("Mode '" + Modes.label(mode) + "' has no record template yet: each record is listed with no"
+                      + " fields.");
+        }
+        return lines;
     }
 
     // The route typed, where the format takes one; where it takes none, the one the read was

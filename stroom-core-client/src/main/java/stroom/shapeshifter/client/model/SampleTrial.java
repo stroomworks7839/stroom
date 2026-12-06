@@ -107,6 +107,20 @@ public final class SampleTrial {
                 : " matches") + " · " + where;
     }
 
+    /// What the sample's bar says of a read's trial (design 50 step 4d): how many records the read
+    /// found in it.
+    ///
+    /// @param records How many.
+    /// @return The line.
+    public static String records(final int records) {
+        if (records == 0) {
+            return "No records";
+        }
+        return records + (records == 1
+                ? " record"
+                : " records");
+    }
+
     /// What the sample page says went wrong: the first error the run reported, as a reader's that
     /// cannot read the sample is, followed by the warnings, such as that the sample was cut short,
     /// which can be why. Each is on a line of its own, since how a message ends is its own.

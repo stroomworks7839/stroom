@@ -18,10 +18,12 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
 import stroom.shapeshifter.config.OutputNode.Holder;
 import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
@@ -204,5 +206,32 @@ class TestReadForms {
                 }
             }
         }
+    }
+
+    @Test
+    void aReadIsSaidAsALineOfItsFormatAndRouteAndOneOfItsOptions() {
+        final ReadFormat routed = new ReadFormat("json", Route.parse("people[*]"), Map.of());
+        assertThat(ReadForms.readLine(routed)).isEqualTo("json, its records at people[*]");
+        assertThat(ReadForms.optionsLine(routed)).isEqualTo("no options set");
+        final Map<String, String> options = new LinkedHashMap<>();
+        options.put("header", "true");
+        options.put("skip", "2");
+        final ReadFormat delimited = new ReadFormat("delimited", Route.ROOT, options);
+        assertThat(ReadForms.readLine(delimited)).isEqualTo("delimited, its records where it starts");
+        assertThat(ReadForms.optionsLine(delimited)).isEqualTo("options header=true, skip=2");
+    }
+
+    @Test
+    void theTrialsFieldsAreALineForEachRecordTemplateInTheMode() {
+        final Project project = new Project("p", 5, null, List.of(
+                Templates.withMatch(Templates.create("person", "people", false),
+                        new MatchExpression.Record(List.of("name", "items"))),
+                Templates.withMatch(Templates.create("any", "people", false), new MatchExpression.Record(List.of())),
+                Templates.withBody(Templates.create("line", "lines", false), List.of())), null);
+        assertThat(ReadForms.fieldLines(project, "people")).containsExactly(
+                "person: name, items",
+                "any: the labels its body reads, which the trial does not list");
+        assertThat(ReadForms.fieldLines(project, "lines")).containsExactly(
+                "Mode 'lines' has no record template yet: each record is listed with no fields.");
     }
 }

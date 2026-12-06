@@ -27,6 +27,7 @@ import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.TraceModel;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
@@ -449,6 +450,11 @@ public final class ShapeshifterPaneStories {
         public void formats(final Consumer<ShapeshifterFormats> then) {
             // The pane opens no card, so never asks
             then.accept(new ShapeshifterFormats(null));
+        }
+
+        @Override
+        public void tryRead(final ReadFormat read, final String mode, final String notTried) {
+            // The pane opens no card, so never tries a read
         }
 
         @Override

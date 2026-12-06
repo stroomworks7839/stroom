@@ -134,6 +134,8 @@ public class InstructionEditController extends Controller {
     private Predicate<String> onDeclare = name -> false;
     // The project as it is now, for what the card says of the mode it dispatches into
     private Supplier<Project> project = () -> null;
+    private OnTry onTry = (read, mode, notTried) -> {
+    };
 
     @Inject
     public InstructionEditController(final EventBus eventBus, final InstructionEdit view) {
@@ -174,6 +176,7 @@ public class InstructionEditController extends Controller {
             view.getSort().setKeys(sortKeys);
         });
         view.setOnReadOrMode(this::noteMode);
+        view.setOnTry(this::tryRead);
         view.setOnKind(this::showKind);
         view.setOnFieldTyped(this::offer);
         view.setOnDeclare(this::declare);
@@ -1045,6 +1048,34 @@ public class InstructionEditController extends Controller {
                + " \"name\": \"result\"}}";
     }
 
+    /// Told when the read the card holds is to be tried on a sample (design 50 step 4d).
+    ///
+    /// @param onTry The handler.
+    public void setOnTry(final OnTry onTry) {
+        this.onTry = onTry;
+    }
+
+    // The read as the form holds it, tried: refused as OK would refuse it, said; and where its
+    // format is binary, its sample is a file, which the workbench cannot take yet (design 50 4d2)
+    private void tryRead() {
+        final ReadFormat read;
+        try {
+            read = read();
+        } catch (final ConfigException e) {
+            AlertEvent.fireWarn(this, e.getMessage(), null);
+            return;
+        }
+        if (read == null) {
+            return;
+        }
+        final ShapeshifterFormats.Format format = formats.format(read.format());
+        final String notTried = format != null && format.isBinary()
+                ? read.format() + " is a binary format: its sample is a file's bytes, which the workbench cannot"
+                  + " take yet."
+                : null;
+        onTry.tryRead(read, blankToNull(view.getMode()), notTried);
+    }
+
     /// The edited instruction, or null after telling the user what is wrong.
     public OutputNode write() {
         try {
@@ -1569,4 +1600,15 @@ public class InstructionEditController extends Controller {
         return kinds;
     }
 
+    /// Told when the read a card holds is to be tried on a sample.
+    @FunctionalInterface
+    public interface OnTry {
+
+        /// Tries the read.
+        ///
+        /// @param read The read, as the card holds it.
+        /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+        /// @param notTried Why the read cannot be tried on a sample, or null where it can.
+        void tryRead(ReadFormat read, String mode, String notTried);
+    }
 }

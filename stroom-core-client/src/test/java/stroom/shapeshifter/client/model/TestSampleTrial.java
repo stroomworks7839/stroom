@@ -127,4 +127,11 @@ class TestSampleTrial {
             assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isFalse();
         }
     }
+
+    @Test
+    void aReadsTrialSaysHowManyRecordsItFound() {
+        assertThat(SampleTrial.records(0)).isEqualTo("No records");
+        assertThat(SampleTrial.records(1)).isEqualTo("1 record");
+        assertThat(SampleTrial.records(3)).isEqualTo("3 records");
+    }
 }

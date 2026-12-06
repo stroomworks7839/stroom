@@ -26,7 +26,9 @@ import stroom.shapeshifter.client.model.SampleTrial;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.PatternNode;
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
@@ -98,6 +100,10 @@ public class SampleController extends Controller {
     };
     private Consumer<String> onPinLabel = label -> {
     };
+    // The project a read on a dispatch is tried with, when a read is the subject, else null
+    // (design 50 step 4d); and why it is not tried, where it cannot be
+    private Project readTrial;
+    private String readNotTried;
 
     @Inject
     public SampleController(final EventBus eventBus, final Sample view, final RestFactory restFactory) {
@@ -198,7 +204,42 @@ public class SampleController extends Controller {
         subject(key, experiment, Templates.colour(0), null);
     }
 
-    private void subject(final String key, final Template template, final String colour, final String templateId) {
+    /// A read on a dispatch as the subject (design 50 step 4d): tried as
+    /// [Templates#readExperiment], on what the author pastes, the payload the dispatch would hand
+    /// the read (Q-E5), not the document's input. A sample seeded from the run, and not changed,
+    /// is the document's, and is cleared; one the author typed is kept.
+    ///
+    /// @param read The read, as its card holds it.
+    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+    /// @param notTried Why the read cannot be tried here, or null where it can.
+    public void setRead(final ReadFormat read, final String mode, final String notTried) {
+        if (host.getProject() == null) {
+            // Nothing to try a read in
+            view.showNothing("");
+            return;
+        }
+        final Project trial = Templates.readExperiment(host.getProject(), read, mode);
+        if (newSubject("read\u0000" + ProjectText.print(trial))) {
+            // The last subject's trace is no answer for this one: until this one's comes, a repaint
+            // would draw its matches as records
+            trace = null;
+            drawn = null;
+            requested = null;
+        }
+        if (view.getSample().equals(seed)) {
+            seed = "";
+            seedEncoding = null;
+            view.setSample("");
+        }
+        experiment = null;
+        colour = Templates.colour(0);
+        readTrial = trial;
+        readNotTried = notTried;
+        run();
+    }
+
+    // A subject other than the one shown: what was isolated and found of the last goes with it
+    private boolean newSubject(final String key) {
         final boolean changed = !Objects.equals(key, subjectKey);
         if (changed) {
             subjectKey = key;
@@ -208,6 +249,13 @@ public class SampleController extends Controller {
             progress = null;
             onStopped.accept(null);
         }
+        return changed;
+    }
+
+    private void subject(final String key, final Template template, final String colour, final String templateId) {
+        readTrial = null;
+        readNotTried = null;
+        final boolean changed = newSubject(key);
         final String current = view.getSample();
         // A new subject is seeded from the run, and so is an empty box - the first run after the
         // workbench opened has data the opening did not. What the author typed is the
@@ -325,24 +373,11 @@ public class SampleController extends Controller {
 
     private void run() {
         final Template template = experiment;
-        if (template == null) {
-            trace = null;
-            requested = null;
-            onStopped.accept(null);
-            view.showNothing("");
-            return;
-        }
-        final MatchExpression match = template.match();
-        if (!SampleTrial.tries(match)) {
-            trace = null;
-            requested = null;
-            onStopped.accept(null);
-            view.showNothing(SampleTrial.nothingToTry(match));
-            return;
-        }
         final String sample = view.getSample();
-        // A tree is tried with every node labelled, so each node's stretch comes back as a group
-        final String project = ProjectText.print(Templates.treeExperiment(host.getProject(), template));
+        final String project = trialProject(template, sample);
+        if (project == null) {
+            return;
+        }
         final String key = project + '\u0000' + sample + '\u0000' + seedEncoding;
         if (running) {
             // One request in flight; the edit that arrived meanwhile runs when this one lands.
@@ -392,6 +427,37 @@ public class SampleController extends Controller {
                 .exec();
     }
 
+    // The project the sample is tried with, or null where there is nothing to try, which has been
+    // said: a read's experiment (design 50 step 4d), or the subject's match alone, a tree's with
+    // every node labelled, so each node's stretch comes back as a group
+    private String trialProject(final Template template, final String sample) {
+        final String why;
+        if (readTrial != null) {
+            // A read is tried only on what is pasted for it, and an empty box is asked to be filled
+            why = readNotTried != null
+                    ? readNotTried
+                    : sample.isEmpty()
+                            ? ""
+                            : null;
+        } else if (template == null) {
+            why = "";
+        } else if (!SampleTrial.tries(template.match())) {
+            why = SampleTrial.nothingToTry(template.match());
+        } else {
+            why = null;
+        }
+        if (why != null) {
+            trace = null;
+            requested = null;
+            onStopped.accept(null);
+            view.showNothing(why);
+            return null;
+        }
+        return ProjectText.print(readTrial != null
+                ? readTrial
+                : Templates.treeExperiment(host.getProject(), template));
+    }
+
     /// The sample as the trace read it: matches, their groups, and where the template was tried.
     private void paint() {
         if (trace == null) {
@@ -405,7 +471,9 @@ public class SampleController extends Controller {
                         : "; ").append(message.getText());
             }
             onStopped.accept(null);
-            view.showNothing("The match does not compile: " + why);
+            view.showNothing((readTrial != null
+                    ? "The read cannot be tried: "
+                    : "The match does not compile: ") + why);
             return;
         }
         final String text = trace.getInput();
@@ -439,10 +507,13 @@ public class SampleController extends Controller {
             // Ruled, as $0: the whole match is a group here, with its colour in the groups list
             // (ruled 2026-11-20), where the Design tab draws a match only when it is pointed at
             marks.add(new Mark(Mark.Kind.MATCH, frame.getId(), -1, frame.getTemplateId(), from,
-                    from + place.length(), colour, "Match " + frame.getMatchIndex(), true));
+                    from + place.length(), colour, (readTrial != null
+                    ? "Record "
+                    : "Match ") + frame.getMatchIndex(), true));
             final List<Sample.Cell> cells = new ArrayList<>();
-            if (place.slice()) {
-                addGroups(marks, cells, text, frame, groupsOf(frame.getId()));
+            // A read's trial lists each record with its fields, which have no place in the sample
+            if (place.slice() || readTrial != null) {
+                addGroups(marks, cells, text, frame, groupsOf(frame.getId()), place.slice());
             }
             rows.add(new Sample.Row(frame.getMatchIndex(), from, place.length(), cells));
         }
@@ -460,7 +531,9 @@ public class SampleController extends Controller {
         // run that ended in an error, as a reader's that cannot read the sample does, says why
         // over the sample, where the place it was tried and failed is marked: the trial's
         // messages reach nowhere else
-        view.showMatches(text, marks, rows, SampleTrial.summary(matches, tried, got),
+        view.showMatches(text, marks, rows, readTrial != null
+                        ? SampleTrial.records(matches)
+                        : SampleTrial.summary(matches, tried, got),
                 SampleTrial.failure(trace.getMessages()));
         light();
     }
@@ -541,9 +614,11 @@ public class SampleController extends Controller {
     }
 
     // A frame's groups as marks and, for the detail, cells: a trial label's only while its node
-    // is shown alone, and never in the detail, which lists what the author named
+    // is shown alone, and never in the detail, which lists what the author named. A frame that is
+    // no slice of the sample, a record a read found, has nowhere to place its groups, whatever
+    // offset the trace gives them within the record, so they are listed and not marked
     private void addGroups(final List<Mark> marks, final List<Sample.Cell> cells, final String text,
-                           final Frame frame, final List<Group> groups) {
+                           final Frame frame, final List<Group> groups, final boolean slice) {
         final int from = frame.getContentOffset();
         final String shown = shownLabel();
         for (final Group group : groups) {
@@ -551,7 +626,7 @@ public class SampleController extends Controller {
                 continue;
             }
             final boolean trial = PatternNodes.isTrialLabel(group.getName());
-            final boolean placed = group.getContentOffset() != ShapeshifterTrace.NOT_A_SLICE;
+            final boolean placed = slice && group.getContentOffset() != ShapeshifterTrace.NOT_A_SLICE;
             final int start = from + group.getContentOffset();
             if (!trial && cells != null) {
                 final String value = placed
@@ -638,7 +713,7 @@ public class SampleController extends Controller {
                 groups.add(group);
             }
         }
-        addGroups(marks, null, text, furthest, groups);
+        addGroups(marks, null, text, furthest, groups, true);
         onStopped.accept(PatternNodes.path(new int[]{count}));
         return "stopped at " + next + ", node " + (count + 1) + " of " + items.size();
     }

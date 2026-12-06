@@ -19,11 +19,14 @@ package stroom.shapeshifter.client.model;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Declaration.Type;
+import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.Length;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.RefExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
@@ -336,5 +339,58 @@ class TestTemplates {
                 .isEqualTo(new Length.Label("seg-2", 4));
         assertThatThrownBy(() -> Templates.namedLength(" - 2", true)).isInstanceOf(ConfigException.class)
                 .hasMessage("A length needs a count, a label or a variable");
+    }
+
+    private static final OutputNode.ReadFormat READ = new OutputNode.ReadFormat("json", Route.parse("people[*]"),
+            Map.of());
+
+    private static Template record(final String name, final String mode, final String... fields) {
+        return Templates.withMatch(Templates.create(name, mode, false), new MatchExpression.Record(List.of(fields)));
+    }
+
+    @Test
+    void aReadIsTriedAsAStreamRootReadingTheSampleIntoOneRecordTemplate() {
+        final Template line = Templates.withBody(Templates.create("line", "lines", false), List.of());
+        final Project project = new Project("p", 5, null, List.of(Templates.document(), line,
+                record("person", "people", "name", "items"),
+                record("staff", "people", "items", "role")), null);
+
+        final Project trial = Templates.readExperiment(project, READ, "people");
+
+        assertThat(trial.source()).isEqualTo(project.source());
+        assertThat(trial.templates()).hasSize(2);
+        final Template document = trial.templates().get(0);
+        assertThat(document.match()).isInstanceOf(MatchExpression.Source.class);
+        final OutputNode.ApplyDirective dispatch = ((OutputNode.ApplyTemplates) document.body().get(0)).directive();
+        assertThat(dispatch.select()).as("the whole sample").isEqualTo(RefExpression.group(0));
+        assertThat(dispatch.read()).isEqualTo(READ);
+        assertThat(dispatch.mode()).isEqualTo(Templates.TRIAL_MODE);
+        assertThat(dispatch.dispatch()).as("a record no template took would be said").isEqualTo(Dispatch.STRICT);
+        final Template taker = trial.templates().get(1);
+        assertThat(taker.mode()).isEqualTo(Templates.TRIAL_MODE);
+        assertThat(taker.guard()).isNull();
+        assertThat(taker.body()).isEmpty();
+        assertThat(taker.match()).as("each field the mode's record templates list, once, in order")
+                .isEqualTo(new MatchExpression.Record(List.of("name", "items", "role")));
+        // It travels as text, and the same read is the same text, so a trial asked again is known
+        assertThat(ProjectText.print(Templates.readExperiment(project, READ, "people")))
+                .isEqualTo(ProjectText.print(trial));
+        assertThat(ProjectText.parse(ProjectText.print(trial)).templates()).isEqualTo(trial.templates());
+    }
+
+    @Test
+    void aReadIntoAModeWithNoListedFieldsTriesARecordOfNone() {
+        final Project project = new Project("p", 5, null, List.of(record("item", "items"),
+                Templates.withBody(Templates.create("line", "lines", false), List.of())), null);
+        assertThat(Templates.readExperiment(project, READ, "items").templates().get(1).match())
+                .isEqualTo(new MatchExpression.Record(List.of()));
+        assertThat(Templates.readExperiment(project, READ, "lines").templates().get(1).match())
+                .isEqualTo(new MatchExpression.Record(List.of()));
+    }
+
+    @Test
+    void aReadIsTriedOnlyInAProject() {
+        assertThatThrownBy(() -> Templates.readExperiment(null, READ, "people"))
+                .isInstanceOf(NullPointerException.class).hasMessage("A read is tried in a project");
     }
 }

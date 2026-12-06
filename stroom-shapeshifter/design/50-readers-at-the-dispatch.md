@@ -1024,6 +1024,38 @@ so it should be a list or a map"*, not as a fault, since a list or a map is a ri
 hand it; and the notes quote the mode, as the compile does, so a mode called `new mode` reads
 as one.
 
+**Ruled for 4d, 2026-12-06.** The trial is the pattern workbench's, with a read as a third kind of
+subject beside a template's match and a part of the library, rather than a dialog of its own: the
+same sample pane, its marks and its detail. A binary format's trial, a file chosen rather than
+pasted, is a step of its own, **4d2**, after 4d: the editor has no path for a file's bytes yet.
+
+**Built, 4d (2026-12-06).** The card's *try this read on a sample*, shown under the read's fields
+while a format this Stroom has is picked, makes the read as OK would, refusing what OK refuses,
+and opens the workbench on it (`ProjectHost.tryRead`); the card stays open behind it, in the
+workspace the workbench takes the place of, and is there as it was left when the workbench
+closes. On the left (`ReadSubject`), read-only: the format and where its records are, the
+options set, and a line for each record template in the mode, its fields or that it lists none.
+On the right the sample, which the author pastes: one seeded from the document's run, and not
+changed, is cleared, since it is the document's input and not what the read reads (Q-E5). It is
+tried as `Templates.readExperiment`: a stream root whose dispatch reads group 0 into one record
+template, strict, taking every record, its fields each field the mode's record templates list,
+once. Each record is a top-level frame, marked where it lies (`SampleTrial.place`), titled
+`Record n`, and listed with its fields, which have no values to show (F-Q2); the bar counts
+records. A read the compile refuses, its route or options, says *The read cannot be tried*
+and why; a sample it cannot read says why over the sample, as a match's trial does. A binary
+format is not tried yet: the workbench says its sample is a file. The resource's tests run the
+experiment's shape through the engine: the records placed and their fields named, a sample that
+is not JSON said, and an XML route with a prefix refused at compile.
+
+From its review, ruled 2026-12-06. A record that is no slice of the sample lists its fields and
+marks none of them, whatever offset within the record the trace gives a field: placed from the
+record frame's offset, which is none, a field was marked a byte before the sample began, and
+could throw. A read made the subject drops the trace the last subject left, so that a repaint
+before its own answer, as a document run's recolouring makes, draws nothing rather than the
+last template's matches as records. `Templates.readExperiment` requires a project, and the sample
+shows nothing where the host has none. Its tests are `TestTemplates`', and `Modes.recordFields`
+and `recordTemplates` have their own.
+
 Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
 
 | | Question | Proposal |

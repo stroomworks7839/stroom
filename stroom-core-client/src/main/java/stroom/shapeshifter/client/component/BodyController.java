@@ -363,6 +363,7 @@ public class BodyController extends Controller {
         editing.setKnownNames(this::names);
         editing.setKnownLists(this::lists);
         editing.setProject(host::getProject);
+        editing.setOnTry(host::tryRead);
         editing.setIterated(Bodies.iterated(body, Bodies.parent(Bodies.path(at))));
         editing.read(node, null, names(), host.modes(), null);
         tellFormats(editing);
@@ -424,6 +425,7 @@ public class BodyController extends Controller {
         editing.setKnownNames(this::names);
         editing.setKnownLists(this::lists);
         editing.setProject(host::getProject);
+        editing.setOnTry(host::tryRead);
         editing.setIterated(Bodies.iterated(body, Bodies.path(listPath)));
         final Template template = host.template(templateId);
         final List<String> modes = host.modes();

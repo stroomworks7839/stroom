@@ -16,6 +16,7 @@
 
 package stroom.gwt.workbench.client.app.shapeshifter;
 
+import stroom.gwt.workbench.client.app.rest.JsonValues;
 import stroom.gwt.workbench.client.app.rest.RestFixtures;
 import stroom.gwt.workbench.client.app.rest.RestReply;
 import stroom.gwt.workbench.client.app.screen.ScreenHarness;
@@ -59,6 +60,43 @@ public final class ShapeshifterNativeStories {
     private static final String MODE = "Mode";
     private static final String BYTES_NOTE = "matches bytes, and a read hands the mode records";
     private static final String RECORDS_NOTE = "with no read, what is selected is handed to it as records";
+    // The card's way to try its read, the sample's field, and what the trial's subject says
+    private static final String TRY = "try this read on a sample";
+    private static final String SAMPLE_REGION = "Sample, its matches marked: Enter to edit it";
+    private static final String SAMPLE_FIELD = "Sample text to match against";
+    // What is pasted for the line's read, and the two records the trial finds in it, where they lie
+    private static final String PAYLOAD = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";
+    private static final String TRIAL_TRACE = """
+            {"compiled": true, "sampleRead": true, "input": INPUT, "output": "",
+             "frames": [
+              {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-00000000ec0d", "templateName": "record",
+               "matchIndex": 1, "depth": 0, "inputOffset": 12, "inputLength": 28, "contentOffset": -1,
+               "contentLength": 0, "content": ""},
+              {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-00000000ec0d", "templateName": "record",
+               "matchIndex": 2, "depth": 0, "inputOffset": 42, "inputLength": 15, "contentOffset": -1,
+               "contentLength": 0, "content": ""}],
+             "captures": [],
+             "groups": [
+              {"frameId": 1, "index": 0, "contentOffset": -1, "contentLength": 0},
+              {"frameId": 1, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
+              {"frameId": 1, "index": 2, "name": "items", "contentOffset": -1, "contentLength": 0},
+              {"frameId": 2, "index": 0, "contentOffset": -1, "contentLength": 0},
+              {"frameId": 2, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
+              {"frameId": 2, "index": 2, "name": "items", "contentOffset": -1, "contentLength": 0}],
+             "attempts": [], "guards": [], "attemptsSeen": 0, "timings": [], "outputs": [], "instructions": [],
+             "messages": [], "runNanos": 0}""".replace("INPUT", ShapeshifterEditorStories.asJsonString(PAYLOAD));
+    // Ann's name as the trial's trace has it, and given an offset within her record, as a reader
+    // whose fields are slices of its own image could give it
+    private static final String ANNS_NAME =
+            "{\"frameId\": 1, \"index\": 1, \"name\": \"name\", \"contentOffset\": -1, \"contentLength\": 0}";
+    private static final String ANNS_NAME_AT =
+            "{\"frameId\": 1, \"index\": 1, \"name\": \"name\", \"contentOffset\": 0, \"contentLength\": 3}";
+    // What the line's read dispatches as, in the project a trial sends
+    private static final String TRIAL_SENT = """
+            {"templates": [{"match": "source", "body": [{"apply-templates": {"mode": "records", "dispatch": "strict",
+              "read": {"format": "json", "route": "people[*]"}}}]},
+             {"mode": "records", "match": {"record": {"fields": ["name", "items"]}}}]}""";
+
     // What the fields list says when it lists none
     private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
 
@@ -139,6 +177,7 @@ public final class ShapeshifterNativeStories {
                     final Play card = openCard(play);
                     play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue(NONE));
                     play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    play.expect(card.queryByRole("button", TRY)).toBeNull();
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
                 // A dispatch's card saved keeps its read (OK)
@@ -283,6 +322,7 @@ public final class ShapeshifterNativeStories {
                             .toHaveValue("json (not in this Stroom)"));
                     play.expect(card.getByText(TextMatch.containing("Not a format this Stroom has"))).toBeVisible();
                     play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    play.expect(card.queryByRole("button", TRY)).toBeNull();
                     play.click(card.getByLabelText("Ignore errors"));
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
@@ -354,6 +394,98 @@ public final class ShapeshifterNativeStories {
                     addToMode(play, "lines", "row");
                     play.waitFor(() -> play.expect(play.getByLabelText(LINE_PATTERN)).toHaveFocus());
                     play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("regex");
+                })
+                // The read tried on a sample pasted for it (design 50 step 4d): the workbench opens on
+                // the read, what it reads and the fields of its records on the left; the records it
+                // finds are marked where they lie and listed with their fields. Closed, the card is
+                // still open behind it, as it was left
+                .story("AReadIsTriedOnAPastedSample", context -> renderTrial(context, TRIAL_TRACE))
+                .withPlay(play -> {
+                    final Spy requests = play.spy(ScreenHarness.REQUEST_SPY);
+                    tryLinesRead(play);
+                    play.expect(play.getByText(TextMatch.containing("json, its records at people[*]"))).toBeVisible();
+                    play.expect(play.getByText("person: name, items")).toBeVisible();
+                    paste(play, PAYLOAD);
+                    play.waitFor(() -> play.expect(play.querySelectorAll(".sample__read .mark").count())
+                            .toEqual(2));
+                    play.expect(play.querySelector(".sample__read .mark[title='Record 2']")).not().toBeNull();
+                    play.expect(play.getByText(TextMatch.regex("^2 records$"))).toBeVisible();
+                    play.expect(play.querySelector(".sample__table")).toHaveTextContent(
+                            TextMatch.containing("name—items—"));
+                    play.waitFor(() -> play.expect("the read sent as the trial's dispatch",
+                            () -> JsonValues.jsonContains(Walkthrough.projectBuilt(requests), TRIAL_SENT))
+                            .toEqual(true));
+                    play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
+                    final Play card = ShapeshifterEditorStories.cardEditor(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                })
+                // A record's fields have no place in the sample, whatever offset within the record
+                // the trace gives one: listed, and nothing marked for them
+                .story("ARecordsFieldsAreListedNotPlaced", context -> renderTrial(context,
+                        TRIAL_TRACE.replace(ANNS_NAME, ANNS_NAME_AT)))
+                .withPlay(play -> {
+                    tryLinesRead(play);
+                    paste(play, PAYLOAD);
+                    play.waitFor(() -> play.expect(play.querySelectorAll(".sample__read .mark").count())
+                            .toEqual(2));
+                    play.expect(play.querySelector(".sample__read [data-cap]")).toBeNull();
+                    play.expect(play.querySelector(".sample__table")).toHaveTextContent(
+                            TextMatch.containing("name—items—"));
+                })
+                // A read the format refuses, its route here, is said where the records would be
+                .story("ATrialsRefusalIsSaid", context -> renderTrial(context, """
+                        {"compiled": false, "input": INPUT, "frames": [], "groups": [], "attempts": [],
+                         "messages": [{"severity": "FATAL", "text": "json cannot follow the route people[*]/@x",
+                                       "frameId": -1}]}""".replace("INPUT",
+                        ShapeshifterEditorStories.asJsonString(PAYLOAD))))
+                .withPlay(play -> {
+                    tryLinesRead(play);
+                    paste(play, PAYLOAD);
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
+                            "The read cannot be tried: json cannot follow the route"))).toBeVisible());
+                })
+                // A sample the read cannot read is said over it
+                .story("ASampleTheReadCannotReadIsSaid", context -> renderTrial(context, """
+                        {"compiled": true, "sampleRead": true, "input": "not json", "output": "", "frames": [],
+                         "groups": [], "attempts": [],
+                         "messages": [{"severity": "ERROR", "text": "not JSON at offset 0", "frameId": -1}]}"""))
+                .withPlay(play -> {
+                    tryLinesRead(play);
+                    paste(play, "not json");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing("not JSON at offset 0")))
+                            .toBeVisible());
+                    play.expect(play.getByText(TextMatch.regex("^No records$"))).toBeVisible();
+                })
+                // A binary format's sample is a file, which the workbench cannot take yet: said, and
+                // nothing is asked of the server (the fixtures route no preview)
+                .story("ABinaryReadIsNotTriedYet", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "line");
+                    final Play card = openCard(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "parquet");
+                    play.click(card.getByRole("button", TRY));
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
+                            "parquet is a binary format: its sample is a file's bytes"))).toBeVisible());
+                })
+                // A read that cannot be written is not tried: refused as OK refuses it, and the
+                // workbench stays shut
+                .story("AReadThatCannotBeWrittenIsNotTried", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    select(play, "person");
+                    final Play card = openCard(play);
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    play.waitFor(() -> play.expect(card.getByLabelText("skip")).toBeVisible());
+                    card.type(card.getByLabelText("skip"), "two");
+                    final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
+                    play.click(card.getByRole("button", TRY));
+                    play.waitFor(() -> play.expect("told the option is a whole number",
+                            () -> String.valueOf(alert.getCalls()).contains("skip is a whole number: two"))
+                            .toEqual(true));
+                    play.expect(play.queryByRole("button", TextMatch.regex("close the workbench", "i"))).toBeNull();
                 })
                 // A record template the read hands its records to: its kind named, and its fields
                 // in group order
@@ -547,6 +679,23 @@ public final class ShapeshifterNativeStories {
         return ShapeshifterEditorStories.cardEditor(play);
     }
 
+    // The line template's card opened on its read, and the read tried: the workbench open on it
+    private static void tryLinesRead(final Play play) {
+        select(play, "line");
+        final Play card = openCard(play);
+        play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+        play.click(card.getByRole("button", TRY));
+        play.waitFor(() -> play.expect(play.getByText("json into mode people")).toBeVisible());
+    }
+
+    // A sample pasted into the workbench's empty sample, and the field left
+    private static void paste(final Play play, final String text) {
+        play.click(play.getByLabelText(SAMPLE_REGION));
+        play.waitFor(() -> play.expect(play.getByLabelText(SAMPLE_FIELD)).toHaveFocus());
+        play.type(play.getByLabelText(SAMPLE_FIELD), Walkthrough.typed(text));
+        play.keyboard("{Escape}");
+    }
+
     // A template added to a mode from its own pane, and named
     private static void addToMode(final Play play, final String mode, final String name) {
         final String heading = "mode: " + mode;
@@ -651,6 +800,14 @@ public final class ShapeshifterNativeStories {
                          "options": {"separator": " ", "header": "false", "quote": "'"}}""");
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(project)))
+                .build());
+    }
+
+    // The document, a read's trial answered with the trace given
+    private static Widget renderTrial(final StoryContext context, final String trace) {
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .post(Walkthrough.PREVIEW_PATH, RestReply.json(trace))
                 .build());
     }
 

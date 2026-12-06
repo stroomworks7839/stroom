@@ -18,6 +18,7 @@ package stroom.shapeshifter.client.model;
 
 import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.client.component.CaptureHues;
+import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
@@ -55,6 +56,14 @@ public interface ProjectHost {
     ///
     /// @param then Given the formats, now or when they arrive.
     void formats(Consumer<ShapeshifterFormats> then);
+
+    /// Opens the workbench on a read, to try it on a sample pasted for it (design 50 step 4d).
+    /// What opened it is left as it was behind the workbench.
+    ///
+    /// @param read The read, as its card holds it.
+    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+    /// @param notTried Why the read cannot be tried there, or null where it can.
+    void tryRead(ReadFormat read, String mode, String notTried);
 
     void declareMode(String mode);
 

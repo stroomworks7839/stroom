@@ -486,4 +486,21 @@ class ModesTest {
         assertThat(Modes.ofRecords(project, null)).isFalse();
         assertThat(Modes.ofRecords(null, "rows")).isFalse();
     }
+
+    @Test
+    void aModesRecordTemplatesAndTheirFieldsAreItsOwnInOrderEachFieldOnce() {
+        final Project project = new Project("p", 5, null, List.of(
+                matching("person", "people", new MatchExpression.Record(List.of("name", "items"))),
+                template("line", "people", List.of()),
+                matching("staff", "people", new MatchExpression.Record(List.of("items", "role"))),
+                matching("item", "items", RECORD)), null);
+        assertThat(Modes.recordTemplates(project, "people")).extracting(Template::name)
+                .containsExactly("person", "staff");
+        assertThat(Modes.recordFields(project, "people")).containsExactly("name", "items", "role");
+        assertThat(Modes.recordFields(project, "items")).as("a record that lists none adds none").isEmpty();
+        assertThat(Modes.recordTemplates(project, "lines")).isEmpty();
+        assertThat(Modes.recordFields(project, null)).isEmpty();
+        assertThat(Modes.recordTemplates(null, "people")).isEmpty();
+        assertThat(Modes.recordFields(null, "people")).isEmpty();
+    }
 }

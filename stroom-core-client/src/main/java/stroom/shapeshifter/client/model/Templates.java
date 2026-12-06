@@ -24,6 +24,7 @@ import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.Length;
@@ -31,6 +32,7 @@ import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
@@ -38,6 +40,7 @@ import stroom.shapeshifter.config.Template.ParamDecl;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 
@@ -396,6 +399,38 @@ public final class Templates {
                                  final MatchExpression match) {
         return new Template(id, name, null, false, null, null, null, match, null, null, null, template.encoding(),
                 template.ignoreErrors());
+    }
+
+    /// The mode the records of a read's trial are dispatched into ([#readExperiment]).
+    public static final String TRIAL_MODE = "records";
+
+    // The trial's two templates, by ids of their own: the same project text for the same read,
+    // so that a trial asked again is known to be the one already run
+    private static final String TRIAL_DOCUMENT_ID = "00000000-0000-0000-0000-00000000d0c0";
+    private static final String TRIAL_RECORD_ID = "00000000-0000-0000-0000-00000000ec0d";
+
+    /// The project the trial of a read is run with (design 50 step 4d): a stream root whose
+    /// dispatch reads the whole sample as the read says into [#TRIAL_MODE], where one record
+    /// template with no guard takes every record, its fields those the mode's record templates
+    /// list ([Modes#recordFields]). The project's source settings and library are kept. The
+    /// dispatch is strict, so that a record the template could not take would be said, and the
+    /// read's refusals, of its route, its options or the sample, are the run's.
+    ///
+    /// @param project The project, which is required: its settings and library are the trial's.
+    /// @param read The read, as the card holds it.
+    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+    /// @return The project to try.
+    /// @throws NullPointerException Where there is no project.
+    public static Project readExperiment(final Project project, final OutputNode.ReadFormat read, final String mode) {
+        Objects.requireNonNull(project, "A read is tried in a project");
+        final OutputNode dispatch = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                RefExpression.group(0), TRIAL_MODE, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
+                Dispatch.STRICT, read));
+        final Template document = new Template(TRIAL_DOCUMENT_ID, "document", null, false, null, null, null,
+                new MatchExpression.Source(), null, null, List.of(dispatch), null, false);
+        final Template record = new Template(TRIAL_RECORD_ID, "record", TRIAL_MODE, false, null, null, null,
+                new MatchExpression.Record(Modes.recordFields(project, mode)), null, null, null, null, false);
+        return project.withTemplates(List.of(document, record));
     }
 
     /// The project a workbench trial of a pattern tree is run with (design 44 §4a): as

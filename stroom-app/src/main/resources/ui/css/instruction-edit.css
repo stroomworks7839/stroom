@@ -56,6 +56,13 @@
     white-space: nowrap;
 }
 
+/* The way to try the read on a sample (design 50 step 4d), under the read's fields it tries. */
+.instruction-edit .instruction-edit__try {
+    align-self: flex-start;
+    margin-bottom: 6px;
+    white-space: nowrap;
+}
+
 /* What may follow a Select naming a declared list (design 44 Q14): under the name it follows,
    where the eye already is. */
 .instruction-edit .instruction-edit__subscripts {

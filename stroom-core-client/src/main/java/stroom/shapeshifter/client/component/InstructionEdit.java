@@ -78,6 +78,8 @@ public class InstructionEdit extends Component {
     };
     private Runnable onReadOrMode = () -> {
     };
+    private Runnable onTry = () -> {
+    };
     private Runnable onDeclare = () -> {
     };
     private Runnable onFieldTyped = () -> {
@@ -156,6 +158,8 @@ public class InstructionEdit extends Component {
     @UiField
     FlowPanel readOptions;
     @UiField
+    LinkButton tryRead;
+    @UiField
     FormGroup severityGroup;
     @UiField
     SelectionBox<Severity> severity;
@@ -203,6 +207,7 @@ public class InstructionEdit extends Component {
         condition.setEmptyText("(no clauses yet)");
         sort.setEmptyText("(walked in the order the entries are in)");
         declare.setOnClick(() -> onDeclare.run());
+        tryRead.setOnClick(() -> onTry.run());
         ok.setOnClick(() -> onCommit.run());
         cancel.setOnClick(() -> onCancel.run());
         // Enter takes the draft from a one-line field. Only from those: Enter in a selection
@@ -425,6 +430,13 @@ public class InstructionEdit extends Component {
         this.onReadOrMode = onReadOrMode;
     }
 
+    /// Told when the read is to be tried on a sample.
+    ///
+    /// @param onTry The handler.
+    public void setOnTry(final Runnable onTry) {
+        this.onTry = onTry;
+    }
+
     /// Says beneath the mode where the read and the mode's templates disagree.
     ///
     /// @param note What is said, or null for nothing.
@@ -539,6 +551,8 @@ public class InstructionEdit extends Component {
         readNote.setVisible(readShown && formatsKnown && readFormat.getValue() != null && format == null);
         routeGroup.setVisible(readShown && format != null && format.isTakesRoute());
         readOptions.setVisible(readShown);
+        // A read of a format this Stroom has can be tried; one it does not have cannot be run
+        tryRead.setVisible(readShown && format != null);
     }
 
     private ShapeshifterFormats.Format pickedFormat() {

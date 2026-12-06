@@ -73,6 +73,10 @@
                 <form:TextBox ui:field="route" addStyleNames="w-100" placeholder="the records it starts with"/>
             </form:FormGroup>
             <g:FlowPanel ui:field="readOptions" styleName="instruction-edit__options"/>
+            <!-- The read tried on a sample pasted for it, in the workbench (design 50 step 4d) -->
+            <btn:LinkButton ui:field="tryRead" addStyleNames="instruction-edit__try" visible="false"
+                            text="try this read on a sample"
+                            title="Open the workbench to paste what this read reads and see the records it finds"/>
             <form:FormGroup ui:field="severityGroup" addStyleNames="instruction-edit__group" identity="ssInstrSeverity" label="Severity">
                 <l:SelectionBox ui:field="severity" addStyleNames="w-100"/>
             </form:FormGroup>
