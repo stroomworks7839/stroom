@@ -83,6 +83,15 @@ so when a phase of the port makes one work the build breaks until the line is pr
   `TestParquetFixtureInputs`, which checks that each reads as its generator writes it; their
   goldens were checked by hand.
 
+## Beside the families: scenarios
+
+**`scenarios/`** holds a configuration a test builds its own input for, and so has no input or
+golden here and no line in `status.txt`. `scenarios/trailer_seek/project.json` is design 50's
+E8: a trailer read at the end of a file, the dictionary it points at, and a header back at the
+start. The engine's `TestOnlyTheEndIsRead` and `TrailerSeekBenchmark` run it over a test source
+that holds nothing, and the pipeline's `TestOnlyTheEndIsReadFromTheStore` over a part in
+Stroom's file store; it is one file so that both run the same scenario.
+
 ## Two things beyond output parity
 
 **`*.messages`** — the message goldens. Comparing output alone leaves the warning and error

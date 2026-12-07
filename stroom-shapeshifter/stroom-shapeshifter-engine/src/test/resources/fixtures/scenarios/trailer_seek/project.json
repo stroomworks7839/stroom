@@ -1,0 +1,30 @@
+{"name": "trailer_seek", "version": 5,
+ "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "declarations": [{"name": "file", "type": "stream"}, {"name": "at", "type": "scalar"}],
+   "captures": [{"name": "file", "select": {"group": 0}}],
+   "body": [
+    {"subtract": {"select": [{"parts": [{"size": {"of": "file"}}]}, {"parts": [{"text": "8"}]}],
+     "name": "at"}},
+    {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
+     "from": {"parts": [{"capture": {"var_id": "at"}}]}, "length": 8}}]}, "mode": "trailer"}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "trailer", "mode": "trailer", "encoding": "raw",
+   "declarations": [{"name": "length", "type": "scalar"}],
+   "match": {"parts": [{"read": {"as": "int64le", "label": "off"}}]},
+   "body": [
+    {"subtract": {"select": [{"parts": [{"capture": {"var_id": "at"}}]},
+      {"parts": [{"capture": {"label": "off"}}]}], "name": "length"}},
+    {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
+      "from": {"parts": [{"capture": {"label": "off"}}]},
+      "length": {"parts": [{"capture": {"var_id": "length"}}]}}}]}, "mode": "dictionary"}},
+    {"apply-templates": {"select": {"parts": [{"slice": {"of": "file", "from": 0, "length": 7}}]},
+      "mode": "header"}}]},
+  {"id": "00000000-0000-0000-0000-000000000004", "name": "header", "mode": "header",
+   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+   "body": [{"value-of": {"parts": [{"text": "header "}, {"capture": {"group": 1}}, {"text": "\n"}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000003", "name": "entry", "mode": "dictionary",
+   "match": {"regex": {"pattern": "([^=\\n]*)=([^\\n]*)\\n"}},
+   "body": [{"value-of": {"parts": [{"text": "entry "}, {"capture": {"group": 1}}, {"text": " is "},
+     {"capture": {"group": 2}}, {"text": "\n"}]}}]}
+ ]}

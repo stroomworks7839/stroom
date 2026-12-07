@@ -63,6 +63,8 @@ dependencies {
     // The full-pipeline tests build real pipelines through PipelineFactory, whose task context
     // is the task API's.
     testImplementation project(':stroom-task:stroom-task-api')
+    // A part as the file store writes it, read as the store reads it (design 50 step 5d)
+    testImplementation project(':stroom-data:stroom-data-store-impl-fs')
     // The formats (design 50 §5a), which Stroom installs and this module names nowhere but in
     // its tests: the fixtures that read one, and the test that each module's binding reaches a
     // compile (S7)

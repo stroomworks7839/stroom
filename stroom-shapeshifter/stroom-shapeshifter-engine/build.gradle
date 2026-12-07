@@ -109,9 +109,10 @@ tasks.register('jmh', JavaExec) {
     description = 'Run the Shapeshifter engine benchmarks, recording results to design/benchmarks'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'org.openjdk.jmh.Main'
-    // The engine's rows. DispatchShapeBenchmark (design 37 phase 6) is a question about the
-    // JIT, not the engine, and is run by name when it is asked again.
-    args = ['stroom.shapeshifter.engine.bench.EngineBenchmark.*']
+    // The engine's rows, and E8 timed at three sizes (design 50 step 5d). DispatchShapeBenchmark
+    // (design 37 phase 6) is a question about the JIT, not the engine, and is run by name when it
+    // is asked again.
+    args = ['stroom.shapeshifter.engine.bench.(EngineBenchmark|TrailerSeekBenchmark).*']
 
     doFirst {
         final def results = file("${project.projectDir}/../design/benchmarks")

@@ -1246,6 +1246,48 @@ Two consequences, each the step's own:
   its window's array and group source are no longer final fields, which the JIT never trusted as
   constants. 5d's benchmark is where that is confirmed.
 
+**Built, 5d, 2026-12-07.** E8's configuration is one file among the engine's fixtures,
+`scenarios/trailer_seek/project.json`, which every E8 test and the benchmark read. It reads the
+trailer at the end, the dictionary before it, and then goes back for a header, the file's first
+record, which takes a seek. Over a file of E1's layout that holds nothing (`TrailerFile`, a test
+source that makes each byte as it is asked for, counts it, and refuses a place outside itself as a
+stored part does), 35 bytes are read at 1 MiB, 100 MiB and 1 GiB, the trailer, the dictionary
+and the header, and the run allocates the same 17 KiB at each size (`TestOnlyTheEndIsRead`). The
+same bytes held whole, and read once in order and so copied to a file, give the same output.
+
+Over Stroom's store, a part of the same layout is written as the file store writes the one part of
+a stream, block-gzipped with its boundary index and no segment index, and opened as
+`SegmentInputStreamProvider` opens it. At 1 GiB, 35 bytes are asked of the part; 41 KB of its
+1.6 MB of compressed data are read, the blocks that hold what was asked, where a seek that inflated
+its way to the end would read all of it; and the run allocates the same 87 KiB as at 1 MiB
+(`TestOnlyTheEndIsReadFromTheStore`). The helper that writes and opens the part and counts the
+compressed bytes, `StoredParts`, sits in the pipeline's tests in the store's package, whose
+block-gzip files are the package's own; the pipeline's tests depend on the file store for it.
+
+`trailer_seek` is a benchmark of its own, `TrailerSeekBenchmark`, where the step named a row of
+`EngineBenchmark`: every workload there is measured compiling too, and the three sizes compile one
+configuration. The engine's `jmh` task runs both. Its time is flat across the three sizes:
+968,000, 995,000 and 993,000 runs a second at 1 MiB, 100 MiB and 1 GiB, within 2.5% of one
+another, and 16,632 bytes allocated a run at every size
+(`benchmarks/2026-12-07-2251-275f92c72d-trailer-seek-f5.json`). A run before it, at a load of 0.9,
+had the 1 GiB row 9% lower with its forks spread from 839,000 to 994,000
+(`benchmarks/2026-12-07-2234-275f92c72d-trailer-seek-f5.json`), filed as the noise it was; and
+the rows as first measured in `EngineBenchmark`, the same configuration, were 993,000, 1,011,000
+and 1,004,000 (`benchmarks/2026-12-07-2155-275f92c72d-run-rows-f5.json`).
+
+The cost 5c's window might have added was measured beside them, five streamed rows of
+`EngineBenchmark` at the commit before 5c and at 5c, five forks each: `regex_lines`, `win_sec`,
+`apache_httpd`, `json_native` and `avro_users` moved by −0.8% to +3.4%, each within its error;
+four allocated the same to the byte, and `avro_users` 1% less
+(`benchmarks/2026-12-07-2131-bdf575fef4-run-rows-f5.json` against
+`benchmarks/2026-12-07-2135-275f92c72d-run-rows-f5.json`). The window's fields that are no longer
+final cost nothing measurable.
+
+E8 as first written read the trailer and then the dictionary before it, which a run reads in one
+pass forward: it never sought, and a mutant that spilled a seekable input passed it. The header
+read last is what makes it the scenario it is meant to be. The seek is guarded twice, in `Run` and
+in `Spill`, each covering for the other; a mutant of both together is what E8 catches.
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |
