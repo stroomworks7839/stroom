@@ -21,13 +21,16 @@ import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
 import stroom.ui.config.shared.SourceConfig;
+import stroom.util.io.ByteSize;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 import org.xml.sax.InputSource;
 import org.xml.sax.XMLReader;
@@ -41,18 +44,16 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /// The native formats registered wherever a configuration compiles (design 42 §9b step 1d, §9d
@@ -193,7 +194,7 @@ class TestShapeshifterFormats {
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
-    }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+    }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
 
     /// A parser from a factory made the ordinary way reads the json template's records.
     @Test
@@ -502,7 +503,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the fixture cannot be read
     @Test
     void aParquetTemplateRunsInTheEditorsPreviewOfAStream() throws Exception {
-        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false))
+        final ShapeshifterTrace trace = streaming(Files.readAllBytes(CITIES_INPUT))
                 .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
 
         assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
@@ -526,34 +527,90 @@ class TestShapeshifterFormats {
         final String utf16 = CITIES.replace("\"encoding\": \"utf-8\"", "\"encoding\": \"utf-16le\"");
         assertThat(utf16).isNotEqualTo(CITIES);
 
-        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false))
+        final ShapeshifterTrace trace = streaming(Files.readAllBytes(CITIES_INPUT))
                 .preview(new ShapeshifterPreviewRequest(utf16, null, SourceLocation.builder(42L).build()));
 
         assertThat(trace.getMessages()).isEmpty();
         assertThat(trace.getOutput()).contains("<city>London 8900000</city>");
     }
 
-    /// The editor's Run asks for a Parquet stream's record whole, since it is read from its end,
-    /// wherever in the project it is read, and a JSON one's no further than the viewer shows.
+    /// The editor's Run reads a JSON record longer than is shown of it whole, as a Parquet one is
+    /// (design 50 5c; design 42 3c's finding): the document is read to its end, where it was cut
+    /// at what the viewer shows and ended in "Unexpected EOF".
+    @Test
+    void aJsonRecordLongerThanIsShownIsRunWhole() {
+        final StringBuilder json = new StringBuilder("{\"people\": [");
+        for (int i = 0; i < 5000; i++) {
+            json.append(i == 0 ? "" : ", ").append("{\"name\": \"p").append(i).append("\", \"age\": ").append(i)
+                    .append('}');
+        }
+        final byte[] record = json.append("]}").toString().getBytes(StandardCharsets.UTF_8);
+
+        final ShapeshifterTrace trace = streaming(record, 1000)
+                .preview(new ShapeshifterPreviewRequest(PEOPLE, null, SourceLocation.builder(42L).build()));
+
+        assertThat(trace.getInput()).hasSize(1000);
+        assertThat(trace.getOutput()).contains("<person>p0 is 0</person>", "<person>p4999 is 4999</person>");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity).containsOnly("INFO");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).contains(
+                "The input shown is the first 1000 bytes of the " + record.length + " the record was run over");
+    }
+
+    /// The output of a run over a record is kept to [PreviewRun#OUTPUT_LIMIT], cut where a
+    /// character ends, and Run says how much more it wrote.
+    @Test
+    void anOutputLongerThanIsKeptIsShownInPart() {
+        final StringBuilder json = new StringBuilder("{\"people\": [");
+        for (int i = 0; i < 60_000; i++) {
+            json.append(i == 0 ? "" : ", ").append("{\"name\": \"é").append(i).append("\", \"age\": 1}");
+        }
+        final byte[] record = json.append("]}").toString().getBytes(StandardCharsets.UTF_8);
+
+        final ShapeshifterTrace trace = streaming(record, 1000)
+                .preview(new ShapeshifterPreviewRequest(PEOPLE, null, SourceLocation.builder(42L).build()));
+
+        final int kept = trace.getOutput().getBytes(StandardCharsets.UTF_8).length;
+        assertThat(kept).isBetween(PreviewRun.OUTPUT_LIMIT - 3, PreviewRun.OUTPUT_LIMIT);
+        assertThat(trace.getOutput()).startsWith("<people>").contains("<person>é0 is 1</person>")
+                .doesNotContain(String.valueOf((char) 0xFFFD));
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
+                .anyMatch(text -> text.startsWith("The output shown is the first " + kept + " bytes of the ")
+                                  && text.endsWith(" the run wrote"));
+    }
+
+    /// Wherever in the project Parquet is read, the editor's Run reads the record over its source
+    /// (design 50 Q-S5): read below the root as by the document itself.
     ///
     /// @throws Exception when the fixture cannot be read
     @Test
-    void theEditorsRunReadsAParquetRecordWhole() throws Exception {
-        final StreamSamples samples = mock(StreamSamples.class);
-        when(samples.read(any(), anyBoolean())).thenReturn(
-                new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false));
-        final ShapeshifterResourceImpl streaming = new ShapeshifterResourceImpl(null, null,
-                () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> samples,
-                () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
-        final SourceLocation location = SourceLocation.builder(42L).build();
+    void aParquetReadBelowTheRootRunsInTheEditorsPreview() throws Exception {
+        final ShapeshifterTrace trace = streaming(Files.readAllBytes(CITIES_INPUT))
+                .preview(new ShapeshifterPreviewRequest(CITIES_BELOW, null, SourceLocation.builder(42L).build()));
 
-        streaming.preview(new ShapeshifterPreviewRequest(CITIES, null, location));
-        streaming.preview(new ShapeshifterPreviewRequest(PEOPLE, null, location));
-        // Read below the root, as the document reading it itself is (design 50 Q-S5)
-        streaming.preview(new ShapeshifterPreviewRequest(CITIES_BELOW, null, location));
+        assertThat(trace.getMessages()).isEmpty();
+        assertThat(trace.getOutput()).contains("<city>London 8900000</city>", "<city>Berlin 3700000</city>");
+    }
 
-        verify(samples, times(2)).read(location, true);
-        verify(samples).read(location, false);
+    /// A Parquet record the store can only read once in order is spilled where Stroom spills, to no
+    /// more than `stroom.shapeshifter.spillLimit`, as an element's run would spill it.
+    ///
+    /// @param directory Stroom's temporary directory
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetRecordReadInOrderSpillsWhereStroomSpills(@TempDir final Path directory) throws Exception {
+        final byte[] file = Files.readAllBytes(CITIES_INPUT);
+        final ShapeshifterServices services = new ShapeshifterServices(null, null, null, null, null, null, null,
+                null, null, null, null, null, null, () -> () -> directory,
+                () -> new ShapeshifterConfig(ByteSize.ofBytes(file.length - 1)));
+
+        final ShapeshifterTrace trace = streamingInOrder(file, services)
+                .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
+
+        // Refused at Stroom's limit, one byte short of the record: the engine's own is 10 GiB
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity).contains("ERROR");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
+                .anySatisfy(text -> assertThat(text).contains("read once in order"));
+        assertThat(trace.getOutput()).doesNotContain("<city>London 8900000</city>");
     }
 
     /// A Parquet record run whole is shown no further than the viewer fetches, and Run says so:
@@ -564,7 +621,7 @@ class TestShapeshifterFormats {
     void aParquetRecordRunWholeIsShownInPart() throws Exception {
         final byte[] file = Files.readAllBytes(CITIES_INPUT);
 
-        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(file, false, 10))
+        final ShapeshifterTrace trace = streaming(file, 10)
                 .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
 
         assertThat(trace.getInput()).hasSize(10);
@@ -584,7 +641,7 @@ class TestShapeshifterFormats {
         final byte[] file = Files.readAllBytes(CITIES_INPUT);
 
         try (MockedStatic<ShownText> shownText = mockStatic(ShownText.class, CALLS_REAL_METHODS)) {
-            streaming(new StreamSamples.Sample(file, false, 10))
+            streaming(file, 10)
                     .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
 
             shownText.verify(() -> ShownText.input(argThat(bytes -> bytes.length == 10), any()));
@@ -593,28 +650,24 @@ class TestShapeshifterFormats {
         }
     }
 
-    /// A stream sample cut short, which a Parquet file read from its footer cannot be read from,
-    /// says both: that it is cut short, and why it cannot be read.
+    /// A record that is no Parquet file says why it cannot be read, and nothing else.
     ///
     /// @throws Exception when the fixture cannot be read
     @Test
-    void aParquetStreamSampleCutShortSaysWhy() throws Exception {
+    void aRecordThatIsNoParquetFileSaysWhy() throws Exception {
         final byte[] file = Files.readAllBytes(CITIES_INPUT);
         final byte[] first = Arrays.copyOf(file, file.length / 2);
 
-        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(first, true))
+        final ShapeshifterTrace trace = streaming(first)
                 .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
 
         assertThat(trace.isCompiled()).isTrue();
         assertThat(trace.getFrames()).isEmpty();
-        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity)
-                .containsExactly("WARNING", "FATAL");
-        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
-                .satisfiesExactly(
-                        warning -> assertThat(warning).isEqualTo("The sample is the first " + first.length
-                                                                 + " bytes of the record, which holds more"),
-                        fatal -> assertThat(fatal).contains(
-                                "the content cannot be read as Parquet: the content is not a Parquet file"));
+        assertThat(trace.getMessages()).singleElement().satisfies(message -> {
+            assertThat(message.getSeverity()).isEqualTo("FATAL");
+            assertThat(message.getText())
+                    .contains("the content cannot be read as Parquet: the content is not a Parquet file");
+        });
     }
 
     // The parser read Parquet's input once in order, so it was copied to seek in (design 50 S4),
@@ -631,11 +684,34 @@ class TestShapeshifterFormats {
                 InstalledFormats.REGISTRY).getParser();
     }
 
-    private static ShapeshifterResourceImpl streaming(final StreamSamples.Sample sample) {
+    // The resource with a record store that answers every location with one record, all shown
+    private static ShapeshifterResourceImpl streaming(final byte[] record) {
+        return streaming(record, record.length);
+    }
+
+    // The resource with a record store that answers every location with one record it can read
+    // only once in order, all shown, and the services a preview is given
+    @SuppressWarnings("unchecked")
+    private static ShapeshifterResourceImpl streamingInOrder(final byte[] record,
+                                                             final ShapeshifterServices services) {
         final StreamSamples samples = mock(StreamSamples.class);
-        when(samples.read(any(), anyBoolean())).thenReturn(sample);
+        when(samples.withRecord(any(), any())).thenAnswer(call -> ((Function<SampleSource, Object>)
+                call.getArgument(1)).apply(SampleSource.inOrder(new ByteArrayInputStream(record), record.length)));
         return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
                 () -> InstalledFormats.STROOM, () -> samples,
-                () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new), () -> services);
+    }
+
+    // The resource with a record store that answers every location with one record, of which no
+    // more is shown than a number of bytes
+    @SuppressWarnings("unchecked")
+    private static ShapeshifterResourceImpl streaming(final byte[] record, final long shownUpTo) {
+        final StreamSamples samples = mock(StreamSamples.class);
+        when(samples.withRecord(any(), any())).thenAnswer(call -> ((Function<SampleSource, Object>)
+                call.getArgument(1)).apply(SampleSource.over(StreamSource.memory(record, 0, record.length),
+                shownUpTo)));
+        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
+                () -> InstalledFormats.STROOM, () -> samples,
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
     }
 }

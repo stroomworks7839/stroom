@@ -20,9 +20,11 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// An [Instrument] that keeps everything it is told, which is what an editor wants
 /// (design 18 §4, §5.8): every frame with its parent and its content's place, every capture
@@ -32,10 +34,32 @@ import java.util.Map;
 /// Attempts are the one thing that can grow without bound — every position times every
 /// candidate — so they are kept up to a cap and counted beyond it; the timing totals count
 /// them all.
+///
+/// A recorder made [#upTo] keeps a trace of a run over more than is shown of it (design 50 phase
+/// 5, 5c): the frames that lie in the input shown, or nowhere in it, up to a cap, and what each
+/// holds; the output spans and instructions that lie in the output kept; and the messages up to
+/// a cap. A frame not kept takes what lies within it with it, and what is not kept is counted.
 public final class TraceRecorder implements Instrument {
 
     /// How many attempts are kept in full; the totals in [Timing] count every one.
     public static final int ATTEMPT_CAP = 20_000;
+
+    /// How many frames a recorder made [#upTo] keeps.
+    public static final int FRAME_CAP = 100_000;
+
+    /// How many messages a recorder made [#upTo] keeps.
+    public static final int SAID_CAP = 10_000;
+
+    private final long inputBound;
+    private final long outputBound;
+    private final int frameCap;
+    private final int saidCap;
+    // Whether any frame may be left out: one that may not keeps whatever it is told of any frame
+    private final boolean bounded;
+    // The frames kept, which what is said of a frame is kept for, where any may be left out
+    private final Set<Long> kept = new HashSet<>();
+    private long framesSeen;
+    private long saidSeen;
 
     private final List<Frame> frames = new ArrayList<>();
     private final List<Capture> captures = new ArrayList<>();
@@ -48,6 +72,36 @@ public final class TraceRecorder implements Instrument {
     private final Map<String, Timing> timings = new LinkedHashMap<>();
     private final Map<Long, byte[]> contents = new LinkedHashMap<>();
     private long attemptsSeen;
+
+    /// A recorder that keeps everything it is told, attempts to their cap.
+    public TraceRecorder() {
+        this(Long.MAX_VALUE, Long.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE);
+    }
+
+    /// A recorder bounded as [#upTo] says, its caps given.
+    ///
+    /// @param inputBound  how much of the input is shown
+    /// @param outputBound how much of a byte sink's output is kept
+    /// @param frameCap    the most frames kept
+    /// @param saidCap     the most messages kept
+    TraceRecorder(final long inputBound, final long outputBound, final int frameCap, final int saidCap) {
+        this.inputBound = inputBound;
+        this.outputBound = outputBound;
+        this.frameCap = frameCap;
+        this.saidCap = saidCap;
+        this.bounded = inputBound != Long.MAX_VALUE || frameCap != Integer.MAX_VALUE;
+    }
+
+    /// A recorder of a run over more than is shown of it: the frames whose input starts within the
+    /// input shown, or that lie nowhere in it, up to [#FRAME_CAP]; the output spans and
+    /// instructions that end within the output kept; and up to [#SAID_CAP] messages.
+    ///
+    /// @param inputBytes  how much of the input is shown
+    /// @param outputBytes how much of a byte sink's output is kept
+    /// @return the recorder
+    public static TraceRecorder upTo(final long inputBytes, final long outputBytes) {
+        return new TraceRecorder(inputBytes, outputBytes, FRAME_CAP, SAID_CAP);
+    }
 
     /// A frame: a match, with where it sits in the input and in its parent's content.
     public record Frame(long id,
@@ -125,14 +179,23 @@ public final class TraceRecorder implements Instrument {
                         final String templateName, final long inputOffset, final int inputLength,
                         final int contentOffset, final int contentLength, final int matchIndex,
                         final int depth) {
-        frames.add(new Frame(frameId, parentFrameId, templateId, templateName, inputOffset, inputLength,
-                contentOffset, contentLength, matchIndex, depth));
+        framesSeen++;
+        if (keeps(parentFrameId) && inInput(inputOffset) && frames.size() < frameCap) {
+            if (bounded) {
+                kept.add(frameId);
+            }
+            frames.add(new Frame(frameId, parentFrameId, templateId, templateName, inputOffset, inputLength,
+                    contentOffset, contentLength, matchIndex, depth));
+        }
     }
 
     @Override
     public void onCapture(final long frameId, final String templateId, final String name,
                           final TypedValue value, final int matchIndex, final int contentOffset,
                           final int contentLength) {
+        if (!keeps(frameId)) {
+            return;
+        }
         // A stream is shown by what it is a window onto, never read for its text (design 50 S3)
         final String shown = value instanceof final TypedValue.Stream stream ? stream.toString() : value.asString();
         captures.add(new Capture(frameId, name, shown, typeOf(value), matchIndex, contentOffset, contentLength));
@@ -141,6 +204,9 @@ public final class TraceRecorder implements Instrument {
     @Override
     public void onGroups(final long frameId, final String templateId, final int matchIndex, final String[] names,
                          final int[] contentOffsets, final int[] contentLengths) {
+        if (!keeps(frameId)) {
+            return;
+        }
         for (int i = 0; i < names.length; i++) {
             groups.add(new Group(frameId, i, names[i], contentOffsets[i], contentLengths[i]));
         }
@@ -148,7 +214,9 @@ public final class TraceRecorder implements Instrument {
 
     @Override
     public void onMatchContent(final long frameId, final byte[] content) {
-        contents.put(frameId, content);
+        if (keeps(frameId)) {
+            contents.put(frameId, content);
+        }
     }
 
     @Override
@@ -167,31 +235,67 @@ public final class TraceRecorder implements Instrument {
             timing.matched++;
         }
         attemptsSeen++;
-        if (attempts.size() < ATTEMPT_CAP) {
+        if (attempts.size() < ATTEMPT_CAP && keeps(parentFrameId) && inInput(inputOffset)) {
             attempts.add(new Attempt(parentFrameId, templateId, matched, inputOffset, contentOffset, nanos));
         }
     }
 
     @Override
     public void onMessage(final long frameId, final Message message) {
-        said.add(new Said(frameId, message));
+        saidSeen++;
+        if (said.size() < saidCap) {
+            // Said in a frame not kept, it is the document's to show
+            said.add(new Said(keeps(frameId) ? frameId : ROOT_FRAME, message));
+        }
     }
 
     @Override
     public void onGuard(final long parentFrameId, final String templateId, final boolean allowed) {
-        guards.add(new Guard(parentFrameId, templateId, allowed));
+        if (keeps(parentFrameId)) {
+            guards.add(new Guard(parentFrameId, templateId, allowed));
+        }
     }
 
     @Override
     public void onInstruction(final long frameId, final int index, final long outputOffset,
                               final long outputLength, final OutputSink.Unit unit) {
+        if (!keeps(frameId) || !inOutput(outputOffset, outputLength, unit)) {
+            return;
+        }
         instructions.add(new Instruction(frameId, index, outputOffset, outputLength, unit));
     }
 
     @Override
     public void onOutput(final long frameId, final String templateId, final int matchIndex,
                          final long outputOffset, final long outputLength, final OutputSink.Unit unit) {
+        if (!keeps(frameId) || !inOutput(outputOffset, outputLength, unit)) {
+            return;
+        }
         outputs.add(new OutputSpan(frameId, templateId, matchIndex, outputOffset, outputLength, unit));
+    }
+
+    // Whether what is said of a frame is kept: the document's always is, and every frame's where
+    // none may be left out
+    private boolean keeps(final long frameId) {
+        return !bounded || frameId == ROOT_FRAME || kept.contains(frameId);
+    }
+
+    // Whether what begins at an offset of the input is in what is shown of it: anything that lies
+    // nowhere in it is
+    private boolean inInput(final long inputOffset) {
+        return inputOffset >= UNLOCATABLE || inputOffset < inputBound;
+    }
+
+    // Whether a span of the output ends within what is kept of it: events are not bounded
+    private boolean inOutput(final long offset, final long length, final OutputSink.Unit unit) {
+        return inOutput(offset, length, unit, outputBound);
+    }
+
+    private static boolean inOutput(final long offset,
+                                    final long length,
+                                    final OutputSink.Unit unit,
+                                    final long bound) {
+        return unit != OutputSink.Unit.BYTES || offset + length <= bound;
     }
 
     /// The doc-17 type of a value, as the variable panes badge it.
@@ -241,6 +345,29 @@ public final class TraceRecorder implements Instrument {
 
     public long attemptsSeen() {
         return attemptsSeen;
+    }
+
+    /// How many frames the run opened, [#frames()] being those kept.
+    ///
+    /// @return the frames opened
+    public long framesSeen() {
+        return framesSeen;
+    }
+
+    /// How many messages the run said, [#said()] being those kept.
+    ///
+    /// @return the messages said
+    public long saidSeen() {
+        return saidSeen;
+    }
+
+    /// Lets go of the spans of a byte sink's output that end past where what is kept of it was cut:
+    /// kept to its bound, an output may be cut shorter still, to end where a character does.
+    ///
+    /// @param length how much of the output is kept
+    public void outputCutAt(final long length) {
+        outputs.removeIf(span -> !inOutput(span.offset(), span.length(), span.unit(), length));
+        instructions.removeIf(span -> !inOutput(span.offset(), span.length(), span.unit(), length));
     }
 
     /// Every message of the run in order, each with its frame.

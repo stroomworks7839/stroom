@@ -21,6 +21,7 @@ import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
@@ -89,6 +90,23 @@ class TestRun {
             "\"name\": \"source\", \"match\": \"source\", "
             + "\"declarations\": [{\"name\": \"file\", \"type\": \"stream\"}], "
             + "\"captures\": [{\"name\": \"file\", \"select\": {\"group\": 0}}],");
+
+    /// Each line's field kept in a list through a window of eight bytes, the list written out once
+    /// every line has been read: what was kept from a window is read after the window has moved.
+    private static final String KEPT = """
+            {"name": "kept", "version": 5,
+             "source": {"buffer_size": 8, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "declarations": [{"name": "field", "type": "list"}, {"name": "items", "type": "list"}],
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}},
+                 {"for-each": {"select": "items", "as": "item", "body": [
+                   {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+               "match": {"regex": {"pattern": "(\\\\w)=(\\\\w+)\\\\n"}},
+               "captures": [{"name": "field", "select": {"group": 2}}],
+               "body": [{"append": {"name": "items", "select": {"parts": [{"last": {"of": "field"}}]}}}]}]}
+            """;
 
     /// Five records, thirty-five bytes.
     private static final String RECORDS = "{\"n\":1}{\"n\":2}{\"n\":3}{\"n\":4}{\"n\":5}";
@@ -260,6 +278,33 @@ class TestRun {
         final List<Message> messages = Run.stream(compile(project), source, new XmlByteSink(output),
                 Instrument.NONE, RunMode.NORMAL, Services.NONE);
         return new Ran(output.toString(StandardCharsets.UTF_8), messages);
+    }
+
+    /// A watched run through a window places each match's groups in its content, however often the
+    /// window has moved, as a whole buffer's run does (design 50 5c): its groups are slices of the
+    /// window, and what was kept of an earlier window is as it was.
+    @Test
+    void aWatchedRunThroughAWindowPlacesItsGroupsAndKeepsWhatItHeld() {
+        final String input = "a=11\nb=22\nc=33\nd=44\ne=55\n";
+        final TraceRecorder recorder = new TraceRecorder();
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        final List<Message> messages = Run.stream(compile(KEPT),
+                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), new XmlByteSink(output), recorder,
+                RunMode.NORMAL, Services.NONE);
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("1122334455")
+                .isEqualTo(stream(KEPT, input, null).output());
+        final List<Long> lines = recorder.frames().stream()
+                .filter(frame -> frame.templateName().equals("line"))
+                .map(TraceRecorder.Frame::id)
+                .toList();
+        assertThat(lines).hasSize(5);
+        assertThat(recorder.groups())
+                .filteredOn(group -> lines.contains(group.frameId()) && group.index() == 2)
+                .extracting(TraceRecorder.Group::contentOffset, TraceRecorder.Group::contentLength)
+                .containsExactly(tuple(2, 2), tuple(2, 2), tuple(2, 2), tuple(2, 2), tuple(2, 2));
     }
 
     // A streamed run, given a place to spill to, or none where it is null

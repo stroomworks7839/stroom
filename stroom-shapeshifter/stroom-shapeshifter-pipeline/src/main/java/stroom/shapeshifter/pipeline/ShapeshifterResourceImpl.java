@@ -33,12 +33,10 @@ import stroom.shapeshifter.engine.PatternInfo;
 import stroom.shapeshifter.engine.PatternPrint;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.format.FormatOption;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.graph.CompiledProject;
-import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
@@ -57,10 +55,7 @@ import stroom.util.shared.ResourceKey;
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -73,6 +68,7 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
     private final Provider<StroomFormats> formatsProvider;
     private final Provider<StreamSamples> streamSamplesProvider;
     private final Provider<UploadedSamples> uploadedSamplesProvider;
+    private final Provider<ShapeshifterServices> servicesProvider;
 
     @Inject
     ShapeshifterResourceImpl(final Provider<ShapeshifterStore> storeProvider,
@@ -80,13 +76,15 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
                              final Provider<StroomFunctionLibrary> functionLibraryProvider,
                              final Provider<StroomFormats> formatsProvider,
                              final Provider<StreamSamples> streamSamplesProvider,
-                             final Provider<UploadedSamples> uploadedSamplesProvider) {
+                             final Provider<UploadedSamples> uploadedSamplesProvider,
+                             final Provider<ShapeshifterServices> servicesProvider) {
         this.storeProvider = storeProvider;
         this.documentResourceHelperProvider = documentResourceHelperProvider;
         this.functionLibraryProvider = functionLibraryProvider;
         this.formatsProvider = formatsProvider;
         this.streamSamplesProvider = streamSamplesProvider;
         this.uploadedSamplesProvider = uploadedSamplesProvider;
+        this.servicesProvider = servicesProvider;
     }
 
     @Override
@@ -157,15 +155,14 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         return new ShapeshifterText(JsonText.printPretty(ProjectJson.writePatternNode(tree)));
     }
 
-    /// One record, run whole, with a recorder listening (design 43 §5): the trace the navigator
-    /// reads. The sample is supplied and never kept; the run is the engine's ordinary run with an
-    /// instrument, so what the trace shows is what production does (D35's decoration rule).
+    /// One run of the sample with a recorder listening (design 43 §5): the trace the navigator
+    /// reads. The sample is supplied and never kept: text typed or pasted is run whole, and a
+    /// stored record or a file chosen is run whole over its source, however long it is, and shown
+    /// in part (design 50 phase 5, 5c; [PreviewRun]).
     @AutoLogged(OperationType.UNLOGGED)
     @Override
     public ShapeshifterTrace preview(final ShapeshifterPreviewRequest request) {
-        // Compiled first, since what the configuration reads says how much of a stream's record
-        // to read: a binary format's whole, a text's as much as the viewer shows. Its messages
-        // follow the sample's own, which say what the input is.
+        // Compiled first: its messages follow the sample's own, which say what the input is
         final List<ShapeshifterMessage> compiling = new ArrayList<>();
         Project project = null;
         CompiledProject compiled = null;
@@ -177,64 +174,37 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         } catch (final ConfigException e) {
             compiling.add(message(Severity.FATAL, e.getMessage()));
         }
-        final StreamSamples.Sample sample;
+        final PreviewRun run = new PreviewRun(project, compiled, compiling, servicesProvider == null
+                ? Shapeshifter.ownServices()
+                : servicesProvider.get().forPreview());
+        if (request.getSample() != null) {
+            // In the charset it was shown in, where it came from a trace: a binary record's text
+            // is its bytes a byte to a character, and encoded as UTF-8 would be other bytes
+            final String text = request.getSample();
+            return run.whole(text.getBytes(ShownText.ofSample(request.getSampleEncoding(), text)));
+        }
         try {
-            sample = sampleOf(request, compiled != null && compiled.readsBytes());
+            if (request.getSampleFile() != null) {
+                // A file the caller chose, a binary format's sample (design 50 step 4d2)
+                return run.streamed(uploadedSamplesProvider.get().read(request.getSampleFile()), "file");
+            }
+            if (request.getSourceLocation() == null) {
+                return run.whole(new byte[0]);
+            }
+            // The record the caller named, read as it is stored, under the caller's own
+            // permissions (design 18 Q2, design 46 §6.5), and held open for the run
+            return streamSamplesProvider.get().withRecord(request.getSourceLocation(),
+                    sample -> run.streamed(sample, "record"));
         } catch (final RuntimeException e) {
-            // The record could not be read - gone, or not this caller's to see. The editor shows
+            if (run.started()) {
+                throw e;
+            }
+            // The sample could not be read - gone, or not this caller's to see. The editor shows
             // it as a message rather than an error page, since the project may still be sound.
             return new ShapeshifterTrace(false, false, "", null, List.of(), List.of(), List.of(), List.of(), List.of(),
                     List.of(), List.of(), 0, List.of(),
                     List.of(message(Severity.FATAL, "The sample could not be read: " + e.getMessage())), 0);
         }
-        final byte[] input = sample.bytes();
-        final List<ShapeshifterMessage> messages = new ArrayList<>();
-        // What the sample was read from: a file the caller chose, or a stored record
-        final String from = request.getSample() == null && request.getSampleFile() != null
-                ? "file"
-                : "record";
-        if (sample.truncated()) {
-            messages.add(message(Severity.WARNING, "The sample is the first " + input.length
-                                                   + " bytes of the " + from + ", which holds more"));
-        }
-        if (sample.shown() < input.length) {
-            messages.add(message(Severity.INFO, "The input shown is the first " + sample.shown() + " bytes of the "
-                                                + input.length + " the " + from + " was run over"));
-        }
-        messages.addAll(compiling);
-        // A binary record is run whole and shown in part: only the part shown is decoded and
-        // indexed for the client, since a record read whole may be hundreds of megabytes and an
-        // index of it four bytes to each of its own. Nothing in a row's frame lies in the input,
-        // so no frame points past it.
-        final byte[] shownInput = sample.shown() < input.length
-                ? Arrays.copyOf(input, sample.shown())
-                : input;
-        final ShownText shown = ShownText.input(shownInput, project == null || project.source() == null
-                ? null
-                : project.source().encoding());
-        if (compiled == null) {
-            return new ShapeshifterTrace(false, true, shown.text(shownInput), null, List.of(), List.of(), List.of(),
-                    List.of(), List.of(), List.of(), List.of(), 0, List.of(), messages, 0,
-                    shown.charset().name());
-        }
-        final TraceRecorder recorder = new TraceRecorder();
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        final long started = System.nanoTime();
-        Shapeshifter.runWhole(compiled, input, new XmlByteSink(out), recorder);
-        final long runNanos = System.nanoTime() - started;
-        // Every message of the run, in order, with the frame it was said in.
-        for (final TraceRecorder.Said said : recorder.said()) {
-            messages.add(new ShapeshifterMessage(said.message().severity().name(), said.message().text(),
-                    said.frameId()));
-        }
-        // The client holds strings: every offset crosses the wire in characters (TraceChars).
-        final TraceChars chars = new TraceChars(recorder, shownInput, shown, out.toByteArray());
-        return new ShapeshifterTrace(true, true, chars.input(), chars.output(),
-                chars.frames(),
-                chars.captures(), chars.groups(), chars.outputs(), chars.attempts(), chars.guards(),
-                chars.instructions(),
-                recorder.attemptsSeen(),
-                timings(recorder), messages, runNanos, shown.charset().name());
     }
 
     /// Lets go of a sample file the caller uploaded and has since replaced (design 50 step 4d2).
@@ -242,38 +212,6 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
     @Override
     public void forgetSample(final ResourceKey sampleFile) {
         uploadedSamplesProvider.get().forget(sampleFile);
-    }
-
-    /// The bytes to run over: the text the caller sent, as UTF-8, or the record it named, read as
-    /// it is stored, under the caller's own permissions (design 18 Q2 - the document never holds
-    /// data, so the editor asks for it by location every run; design 46 §6.5 - a binary record
-    /// reaches the engine as its bytes, not as text decoded and re-encoded), whole when the
-    /// configuration reads a binary format.
-    private StreamSamples.Sample sampleOf(final ShapeshifterPreviewRequest request, final boolean whole) {
-        if (request.getSample() != null) {
-            // In the charset it was shown in, where it came from a trace: a binary record's text
-            // is its bytes a byte to a character, and encoded as UTF-8 would be other bytes
-            final String text = request.getSample();
-            return new StreamSamples.Sample(text.getBytes(ShownText.ofSample(request.getSampleEncoding(), text)),
-                    false);
-        }
-        if (request.getSampleFile() != null) {
-            // A file the caller chose, a binary format's sample (design 50 step 4d2): its bytes
-            return uploadedSamplesProvider.get().read(request.getSampleFile());
-        }
-        if (request.getSourceLocation() == null) {
-            return new StreamSamples.Sample(new byte[0], false);
-        }
-        return streamSamplesProvider.get().read(request.getSourceLocation(), whole);
-    }
-
-    private static List<ShapeshifterTrace.Timing> timings(final TraceRecorder recorder) {
-        final List<ShapeshifterTrace.Timing> timings = new ArrayList<>();
-        for (final Map.Entry<String, TraceRecorder.Timing> e : recorder.timings().entrySet()) {
-            timings.add(new ShapeshifterTrace.Timing(e.getKey(), e.getValue().attempts(), e.getValue().matched(),
-                    e.getValue().nanos()));
-        }
-        return timings;
     }
 
     @AutoLogged(OperationType.UNLOGGED)

@@ -1215,6 +1215,37 @@ A review of 5b found one fault and five smaller things, fixed with it:
   source, whatever backs the source staying its caller's; the parser's tests are
   `TestShapeshifterReader`; and the stream root's readers are checked closed.
 
+**Built, 5c, 2026-12-07.** The editor's Run of a stored record or a file chosen runs over the
+record as a source, whole however long it is: no byte array, and no 256 MiB bound. A record the
+store can seek in is read where it lies (`StoreSource`), and one it cannot is read once in order,
+its head read first to be shown and read again by the run; a file chosen is a file source
+(Q-T4). `StreamSamples.withRecord` opens the record under the viewer's permissions and holds it open
+for as long as the run takes, the run itself not lent them; `SampleSource` is the record with as much of its head as the viewer would
+fetch; `PreviewRun` runs it, spilling where an element's run would, to
+`stroom.shapeshifter.spillLimit` (`ShapeshifterServices.forPreview`). Text typed or pasted is
+still run whole.
+
+What is shown is bounded and says what it leaves out, each as an INFO: the input shown, as
+before; the output, kept to 1 MiB and cut where a character ends; the trace, whose frames are
+those whose input starts in what is shown or that lie nowhere in it, to 100,000
+(`TraceRecorder.upTo`), a frame left out taking what lies within it with it, and the attempts
+the same way; and the messages,
+to 10,000, one said in a frame left out being the document's. A failure once the run has begun
+is the run's, and no longer put down to the sample as one it could not read.
+
+Two consequences, each the step's own:
+- **A stored record now runs as production runs it, through the window**, where a text record
+  ran over a whole buffer. A JSON or text record longer than the viewer's fetch is read to its
+  end, where it was cut there and ended in "Unexpected EOF" (design 42 3c's finding); and the
+  WARNING that a sample was cut short has gone with the cut.
+- **A watched run's window keeps what it has held.** The window copies its groups because it
+  moves (design 37 §5), and a copy has no place: through a window, a root template's groups, and
+  anything handed on from one of them, would have gone unplaced in the trace. A watched run's
+  window slices its groups instead, and a refill that moves the live region moves it to a new
+  array rather than over the old, so what an earlier window lent is as it was. An unwatched run copies as before;
+  its window's array and group source are no longer final fields, which the JIT never trusted as
+  constants. 5d's benchmark is where that is confirmed.
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |

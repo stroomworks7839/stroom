@@ -31,6 +31,7 @@ import stroom.pipeline.state.MetaDataHolder;
 import stroom.pipeline.state.MetaHolder;
 import stroom.pipeline.state.PipelineHolder;
 import stroom.pipeline.state.SearchIdHolder;
+import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.util.io.PathCreator;
@@ -127,6 +128,18 @@ public class ShapeshifterServices {
         services.put(HttpClientProviderCache.class, get(httpClients));
         services.put(SpillPlace.class, spillPlace());
         return services;
+    }
+
+    /// What the editor's preview of a stored record or a file chosen may reach (design 50 step
+    /// 5c): nothing but where to spill an input it must seek in, as an element's run would, and
+    /// where a build has no temporary directory, the engine's own place.
+    ///
+    /// @return the services
+    public Services forPreview() {
+        final SpillPlace place = spillPlace();
+        return place == null
+                ? Shapeshifter.ownServices()
+                : type -> type == SpillPlace.class ? place : null;
     }
 
     // Where a run copies an input it must seek in (design 50 Q-S3): Stroom's temporary directory,

@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.resource.api.ResourceStore;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.ui.config.shared.SourceConfig;
 import stroom.util.shared.ResourceKey;
 
@@ -24,7 +25,6 @@ import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,13 +49,13 @@ class UploadedSamples {
         this.sourceConfigProvider = sourceConfigProvider;
     }
 
-    /// The bytes of a file the caller uploaded: read whole, up to [StreamSamples#WHOLE_LIMIT], as
-    /// a record a binary format reads is, and shown no further than the viewer would fetch.
+    /// A file the caller uploaded, as a source the run reads whole however long it is, and as much
+    /// of its head as the viewer would fetch to be shown (design 50 phase 5, Q-T4).
     ///
     /// @param key The uploaded file's key.
-    /// @return Its bytes, and whether there were more than the limit allowed.
+    /// @return What the run runs over.
     /// @throws UncheckedIOException When the file is no longer held, or cannot be read.
-    StreamSamples.Sample read(final ResourceKey key) {
+    SampleSource read(final ResourceKey key) {
         final Path file = resourceStoreProvider
                 .map(provider -> provider.get().getTempFile(key))
                 .orElse(null);
@@ -63,15 +63,7 @@ class UploadedSamples {
             throw new UncheckedIOException("the file chosen is no longer held: choose it again",
                     new IOException("no upload for " + key));
         }
-        final StreamSamples.Sample read;
-        try (final InputStream in = Files.newInputStream(file)) {
-            read = StreamSamples.readUpTo(in, StreamSamples.WHOLE_LIMIT);
-        } catch (final IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        final long fetched = sourceConfigProvider.get().getMaxCharactersPerFetch();
-        return new StreamSamples.Sample(read.bytes(), read.truncated(),
-                (int) Math.min(read.bytes().length, fetched));
+        return SampleSource.over(StreamSource.file(file), sourceConfigProvider.get().getMaxCharactersPerFetch());
     }
 
     /// Lets go of an upload another has replaced, rather than leave it on disk for the store's

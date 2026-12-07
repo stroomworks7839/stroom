@@ -77,7 +77,13 @@ public final class ShapeshifterLongSampleStories {
              ]
             }""";
 
-    private static final Run RUN = new Run();
+    private static final Run RUN = new Run(RECORDS);
+
+    /// The records of a stored record's run shown: those whose bytes the viewer would fetch.
+    private static final int SHOWN = 12;
+
+    /// The same sample as a stored record run whole and shown in part (design 50 5c).
+    private static final Run PART = new Run(SHOWN);
 
     private ShapeshifterLongSampleStories() {
         // Static utility
@@ -159,6 +165,21 @@ public final class ShapeshifterLongSampleStories {
                     fold(play, "Variables");
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
+                // A stored record run whole and shown in part (design 50 5c): the counts are the
+                // run's, the matches stepped through those in the input shown, and both said
+                .story("ARecordRunWholeAndShownInPart", ShapeshifterLongSampleStories::renderStored)
+                .withPlay(play -> {
+                    Walkthrough.expectTried(play, "record", String.valueOf(RECORDS));
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
+                            "The input shown is the first " + PART.shownInput().length() + " bytes of the "
+                            + PART.input().length() + " the record was run over"))).toBeVisible());
+                    play.expect(play.getByText(TextMatch.containing("The trace shows " + PART.framesKept()
+                                                                    + " of the run's " + PART.framesSeen()
+                                                                    + " matches"))).toBeVisible();
+                    ShapeshifterEditorStories.selectTemplate(play, "record");
+                    play.waitFor(() -> play.expect(play.getByText("1/" + SHOWN, STEPPER_INDEX)).toBeVisible());
+                    ShapeshifterEditorStories.expectNoProblems(play);
+                })
                 // A message pressed goes to the match it was said in, far down the sample
                 .story("AMessageGoneTo", ShapeshifterLongSampleStories::render)
                 .withPlay(play -> {
@@ -190,6 +211,19 @@ public final class ShapeshifterLongSampleStories {
                 .toHaveAttribute("aria-expanded", "false"));
     }
 
+    // The sample as a record of a stream, run by the server over the stream
+    private static Widget renderStored(final StoryContext context) {
+        final String doc = "{\"type\": \"" + ShapeshifterDoc.TYPE + "\","
+                           + " \"uuid\": \"ss-strict-kv\", \"name\": \"Long Records\","
+                           + " \"data\": " + ShapeshifterEditorStories.asJsonString(PROJECT) + ","
+                           + " \"sample\": {\"metaId\": 42, \"partIndex\": 0, \"recordIndex\": 0},"
+                           + " \"sampleKind\": \"STREAM\"}";
+        return ShapeshifterEditorStories.render(context, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
+                .post("/shapeshifter/v1/preview", RestReply.json(PART.json()))
+                .build());
+    }
+
     private static Widget render(final StoryContext context) {
         final String doc = "{\"type\": \"" + ShapeshifterDoc.TYPE + "\","
                            + " \"uuid\": \"ss-strict-kv\", \"name\": \"Long Records\","
@@ -203,7 +237,9 @@ public final class ShapeshifterLongSampleStories {
     }
 
     // The sample and the run of it, made together so that they cannot disagree: every frame, every
-    // span and every count is measured as it is written.
+    // span and every count is measured as it is written. Of a run shown in part, as the server
+    // bounds it, the frames kept are those of the records shown, and what lies within them; the
+    // counts are the whole run's.
     private static final class Run {
 
         private final StringBuilder input = new StringBuilder();
@@ -216,17 +252,26 @@ public final class ShapeshifterLongSampleStories {
         private int nextFrame = 2;
         private int fields;
         private int junk;
+        private int framesSeen = 1;
+        private int shownEnd;
+        // Whether the record being written is one shown, and what lies in it kept
+        private boolean keeping = true;
 
-        private Run() {
+        private Run(final int shownRecords) {
             card(1, 0, "<events>\n");
             final int from = output.length();
             for (int i = 0; i < RECORDS; i++) {
+                keeping = i < shownRecords;
                 addRecord(i);
+                if (keeping) {
+                    shownEnd = input.length();
+                }
             }
+            keeping = true;
             span(instructions, "\"frameId\": 1, \"index\": 1", from, output.length());
             card(1, 2, "</events>\n");
             span(outputs, "\"frameId\": 1", 0, output.length());
-            frames.add(0, frame(1, 0, SOURCE, "source", 0, 0, 0, 0, input.length()));
+            frames.add(0, frame(1, 0, SOURCE, "source", 0, 0, 0, 0, shownEnd));
         }
 
         private void addRecord(final int i) {
@@ -258,7 +303,10 @@ public final class ShapeshifterLongSampleStories {
             input.append("}\n");
             card(id, 4, "  </event>\n");
             span(outputs, "\"frameId\": " + id, out, output.length());
-            frames.add(at, frame(id, 1, RECORD, "record", i, 1, start, start, input.length() - start));
+            framesSeen++;
+            if (keeping) {
+                frames.add(at, frame(id, 1, RECORD, "record", i, 1, start, start, input.length() - start));
+            }
             capture(id, "id", String.valueOf(1000 + i), 6);
         }
 
@@ -274,8 +322,11 @@ public final class ShapeshifterLongSampleStories {
             card(id, 3, value);
             card(id, 4, "\"/>\n");
             span(outputs, "\"frameId\": " + id, out, output.length());
-            frames.add(frame(id, record, FIELD, "field", index, 2, start, start - recordStart,
-                    input.length() - start));
+            framesSeen++;
+            if (keeping) {
+                frames.add(frame(id, record, FIELD, "field", index, 2, start, start - recordStart,
+                        input.length() - start));
+            }
             capture(id, "name", name, 4);
             capture(id, "value", value, 4 + name.length() + 3);
             fields++;
@@ -287,9 +338,14 @@ public final class ShapeshifterLongSampleStories {
             input.append(BAD_LINE).append("\n");
             span(instructions, "\"frameId\": " + id + ", \"index\": 0", output.length(), output.length());
             span(outputs, "\"frameId\": " + id, output.length(), output.length());
-            frames.add(frame(id, record, JUNK, "junk_field", 0, 2, start, start - recordStart,
-                    input.length() - start));
-            messages.add("{\"severity\": \"warning\", \"text\": \"" + MESSAGE + "\", \"frameId\": " + id + "}");
+            framesSeen++;
+            if (keeping) {
+                frames.add(frame(id, record, JUNK, "junk_field", 0, 2, start, start - recordStart,
+                        input.length() - start));
+            }
+            // Said in a match not kept, it is the document's
+            messages.add("{\"severity\": \"warning\", \"text\": \"" + MESSAGE + "\", \"frameId\": "
+                         + (keeping ? id : 0) + "}");
             junk++;
         }
 
@@ -300,11 +356,17 @@ public final class ShapeshifterLongSampleStories {
             span(instructions, "\"frameId\": " + frame + ", \"index\": " + index, from, output.length());
         }
 
-        private static void span(final List<String> spans, final String of, final int from, final int to) {
+        private void span(final List<String> spans, final String of, final int from, final int to) {
+            if (!keeping) {
+                return;
+            }
             spans.add("{" + of + ", \"offset\": " + from + ", \"length\": " + (to - from) + ", \"unit\": \"BYTES\"}");
         }
 
         private void capture(final int frame, final String name, final String value, final int at) {
+            if (!keeping) {
+                return;
+            }
             captures.add("{\"frameId\": " + frame + ", \"name\": \"" + name + "\", \"value\": \"" + value
                          + "\", \"contentOffset\": " + at + ", \"contentLength\": " + value.length() + "}");
         }
@@ -329,9 +391,35 @@ public final class ShapeshifterLongSampleStories {
             return input.toString();
         }
 
+        // The input as far as it is shown: the records shown
+        private String shownInput() {
+            return input.substring(0, shownEnd);
+        }
+
+        private int framesKept() {
+            return frames.size();
+        }
+
+        private int framesSeen() {
+            return framesSeen;
+        }
+
+        // What the server says it left out, before what the run said
+        private List<String> said() {
+            final List<String> said = new ArrayList<>();
+            if (shownEnd < input.length()) {
+                said.add("{\"severity\": \"INFO\", \"text\": \"The input shown is the first " + shownEnd
+                         + " bytes of the " + input.length() + " the record was run over\"}");
+                said.add("{\"severity\": \"INFO\", \"text\": \"The trace shows " + framesKept()
+                         + " of the run's " + framesSeen + " matches: those in the input shown, up to 100000\"}");
+            }
+            said.addAll(messages);
+            return said;
+        }
+
         private String json() {
             return "{\"compiled\": true, \"sampleRead\": true,"
-                   + " \"input\": " + ShapeshifterEditorStories.asJsonString(input.toString()) + ","
+                   + " \"input\": " + ShapeshifterEditorStories.asJsonString(shownInput()) + ","
                    + " \"output\": " + ShapeshifterEditorStories.asJsonString(output.toString()) + ","
                    + " \"frames\": " + frames + ", \"captures\": " + captures + ","
                    + " \"groups\": [], \"attempts\": [], \"guards\": [],"
@@ -339,7 +427,7 @@ public final class ShapeshifterLongSampleStories {
                    + " \"timings\": [" + timing(RECORD, RECORDS, RECORDS, 90_000) + ","
                    + timing(FIELD, fields + junk, fields, 210_000) + "," + timing(JUNK, junk, junk, 4_000) + "],"
                    + " \"outputs\": " + outputs + ", \"instructions\": " + instructions + ","
-                   + " \"messages\": " + messages + ", \"runNanos\": 1912000}";
+                   + " \"messages\": " + said() + ", \"runNanos\": 1912000}";
         }
 
         private static String timing(final String template, final int attempts, final int matched,

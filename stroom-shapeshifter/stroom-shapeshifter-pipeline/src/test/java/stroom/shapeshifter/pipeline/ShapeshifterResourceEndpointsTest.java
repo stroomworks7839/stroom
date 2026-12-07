@@ -40,7 +40,9 @@ import stroom.util.shared.ResourceKey;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -48,12 +50,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -78,7 +80,7 @@ class ShapeshifterResourceEndpointsTest {
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
-    }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+    }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
 
     @Test
     void goodProjectValidatesAndComesBackCanonical() {
@@ -173,7 +175,7 @@ class ShapeshifterResourceEndpointsTest {
                 () -> new StroomFunctionLibrary(Set.of()), () -> new StroomFormats(Set.of(new Delimited())),
                 () -> {
                     throw new IllegalStateException("no stream store here");
-                }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+                }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
         final ShapeshifterFormats.Format format = optioned.formats().format("delimited");
         assertThat(format.isTakesRoute()).isFalse();
         assertThat(format.isBinary()).isFalse();
@@ -341,7 +343,7 @@ class ShapeshifterResourceEndpointsTest {
         final ShapeshifterResourceImpl headless = new ShapeshifterResourceImpl(null, null,
                 () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
             throw new IllegalStateException("no stream store here");
-        }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+        }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
         final ResourceKey key = new ResourceKey("k-1", "orders.parquet");
 
         final ShapeshifterTrace trace = headless.preview(new ShapeshifterPreviewRequest(
@@ -381,7 +383,7 @@ class ShapeshifterResourceEndpointsTest {
         // UTF-8, the 0x80 continuation byte would start no character and the second record
         // would be one character long; it is three bytes, and three characters
         final byte[] bytes = {5, 'A', 'l', 'i', 'c', 'e', 2, (byte) 0x80, (byte) 0xFF};
-        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(bytes, false))
+        final ShapeshifterTrace trace = streaming(bytes, bytes.length)
                 .preview(new ShapeshifterPreviewRequest(LEN_RECORDS, null, SourceLocation.builder(42L).build()));
 
         assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
@@ -415,21 +417,125 @@ class ShapeshifterResourceEndpointsTest {
     }
 
     @Test
-    void previewOfARecordCutShortSaysSo() {
-        final ShapeshifterTrace trace = streaming(new StreamSamples.Sample(new byte[]{5, 'A', 'l'}, true))
+    void previewOfARecordLongerThanIsShownRunsItWholeAndSaysSo() {
+        // Two records, the second past the three bytes shown: both run, and the second is not traced
+        final byte[] bytes = {5, 'A', 'l', 'i', 'c', 'e', 2, (byte) 0x80, (byte) 0xFF};
+        final ShapeshifterTrace trace = streaming(bytes, 3)
                 .preview(new ShapeshifterPreviewRequest(LEN_RECORDS, null, SourceLocation.builder(42L).build()));
 
-        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
-                .anyMatch(text -> text.contains("first 3 bytes of the record"));
+        assertThat(trace.getInput()).hasSize(3);
+        assertThat(trace.getOutput()).isEqualTo("<rec/><rec/>");
+        assertThat(trace.getFrames()).hasSize(1);
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).startsWith(
+                "The input shown is the first 3 bytes of the 9 the record was run over",
+                "The trace shows 1 of the run's 2 matches: those in the input shown, up to 100000");
     }
 
-    // The resource with a record store that answers every location with one sample
-    private static ShapeshifterResourceImpl streaming(final StreamSamples.Sample sample) {
+    @Test
+    void aFailureOnceTheRunHasBegunIsTheRunsAndNotTheSamples() {
+        // The head is read to be shown; the run's own read fails. Said as "the sample could not
+        // be read", an engine fault would be put down to the record.
+        final byte[] bytes = {5, 'A', 'l', 'i', 'c', 'e'};
+        final StreamSource failing = new StreamSource() {
+            private int opened;
+
+            @Override
+            public Access access() {
+                return Access.SEEKABLE;
+            }
+
+            @Override
+            public long length() {
+                return bytes.length;
+            }
+
+            @Override
+            public InputStream open(final long position) {
+                if (opened++ > 0) {
+                    throw new IllegalStateException("the run failed");
+                }
+                return new ByteArrayInputStream(bytes);
+            }
+        };
         final StreamSamples samples = mock(StreamSamples.class);
-        when(samples.read(any(), anyBoolean())).thenReturn(sample);
+        when(samples.withRecord(any(), any())).thenAnswer(call -> ((Function<SampleSource, Object>)
+                call.getArgument(1)).apply(SampleSource.over(failing, 100)));
+        final ShapeshifterResourceImpl streaming = new ShapeshifterResourceImpl(null, null,
+                () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> samples,
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
+
+        assertThatThrownBy(() -> streaming.preview(new ShapeshifterPreviewRequest(LEN_RECORDS, null,
+                SourceLocation.builder(42L).build()))).hasMessage("the run failed");
+    }
+
+    @Test
+    void aRecordThatFailsPartWayThroughTheRunIsSaidToHaveFailedAndNotThrown() {
+        // Read once in order: the head shown, then the store fails while the run reads the rest
+        final InputStream failing = new InputStream() {
+            private int given;
+
+            @Override
+            public int read() throws IOException {
+                if (given >= 6) {
+                    throw new IOException("segment unreadable");
+                }
+                return new byte[]{5, 'A', 'l', 'i', 'c', 'e'}[given++];
+            }
+        };
+
+        final ShapeshifterTrace trace = streamingInOrder(failing, 3)
+                .preview(new ShapeshifterPreviewRequest(LEN_RECORDS, null, SourceLocation.builder(42L).build()));
+
+        assertThat(trace.isCompiled()).isTrue();
+        assertThat(trace.getMessages()).anySatisfy(message -> {
+            assertThat(message.getSeverity()).isEqualTo("FATAL");
+            assertThat(message.getText()).startsWith("Reading the input failed").contains("segment unreadable");
+        });
+    }
+
+    @Test
+    void aRecordNotRunIsSaidToHoldMoreWhereItsLengthIsNotKnown() {
+        final byte[] bytes = {5, 'A', 'l', 'i', 'c', 'e', 2, (byte) 0x80, (byte) 0xFF};
+        final ShapeshifterPreviewRequest request = new ShapeshifterPreviewRequest("not a project", null,
+                SourceLocation.builder(42L).build());
+
+        // Read once in order and no further than was shown, its length is not known
+        assertThat(streamingInOrder(new ByteArrayInputStream(bytes), 3).preview(request).getMessages())
+                .extracting(ShapeshifterMessage::getText)
+                .first()
+                .isEqualTo("The input shown is the first 3 bytes of the record, which holds more");
+        // Read in order to its end, or where the store seeks, it is
+        assertThat(streamingInOrder(new ByteArrayInputStream(bytes), 20).preview(request).getMessages())
+                .extracting(ShapeshifterMessage::getSeverity)
+                .containsExactly("FATAL");
+        assertThat(streaming(bytes, 3).preview(request).getMessages())
+                .extracting(ShapeshifterMessage::getText)
+                .first()
+                .isEqualTo("The input shown is the first 3 bytes of the 9 the record holds");
+    }
+
+    // The resource with a record store that answers every location with one record it reads once
+    // in order, of which no more is shown than a number of bytes
+    @SuppressWarnings("unchecked")
+    private static ShapeshifterResourceImpl streamingInOrder(final InputStream record, final long shownUpTo) {
+        final StreamSamples samples = mock(StreamSamples.class);
+        when(samples.withRecord(any(), any())).thenAnswer(call -> ((Function<SampleSource, Object>)
+                call.getArgument(1)).apply(SampleSource.inOrder(record, shownUpTo)));
         return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
                 () -> InstalledFormats.STROOM, () -> samples,
-                () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
+    }
+
+    // The resource with a record store that answers every location with one record, of which
+    // no more is shown than a number of bytes
+    @SuppressWarnings("unchecked")
+    private static ShapeshifterResourceImpl streaming(final byte[] bytes, final long shownUpTo) {
+        final StreamSamples samples = mock(StreamSamples.class);
+        when(samples.withRecord(any(), any())).thenAnswer(call -> ((Function<SampleSource, Object>)
+                call.getArgument(1)).apply(SampleSource.over(StreamSource.memory(bytes, 0, bytes.length), shownUpTo)));
+        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
+                () -> InstalledFormats.STROOM, () -> samples,
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
     }
 
     @Test
@@ -483,7 +589,7 @@ class ShapeshifterResourceEndpointsTest {
         return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
                 () -> InstalledFormats.STROOM, () -> {
             throw new IllegalStateException("no stream store here");
-        }, () -> new UploadedSamples(Optional.of(() -> uploads), SourceConfig::new));
+        }, () -> new UploadedSamples(Optional.of(() -> uploads), SourceConfig::new), null);
     }
 
     // A format of options of every kind and no route, as none of Stroom's own yet has

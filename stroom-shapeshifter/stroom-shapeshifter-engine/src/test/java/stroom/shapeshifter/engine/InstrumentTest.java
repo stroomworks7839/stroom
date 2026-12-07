@@ -578,16 +578,17 @@ class InstrumentTest {
     }
 
     @Test
-    void streamedRootCapturesAreNotPlacedButTheirChildrensAre() {
-        // The streaming window copies its groups (design 37 §5): a root capture has no place
-        // the trace can vouch for; a word inside the value is a slice of it, and is placed.
+    void streamedRootCapturesArePlacedAsTheirChildrensAre() {
+        // A watched run's window slices its groups and keeps what it held (design 50 5c), where
+        // an unwatched one copies them (design 37 §5): a root capture is placed, as a word
+        // inside the value, a slice of it, is.
         final Recorder recorder = new Recorder();
         Shapeshifter.run(Shapeshifter.compile(ProjectReader.read(PLACED)),
                 new ByteArrayInputStream("abc=de fg\n".getBytes(StandardCharsets.UTF_8)),
                 new XmlByteSink(new ByteArrayOutputStream()), recorder);
         assertThat(recorder.placed).containsExactly(
-                new Placed(1, "k", Instrument.NOT_A_SLICE, 0),
-                new Placed(1, "v", Instrument.NOT_A_SLICE, 0),
+                new Placed(1, "k", 0, 3),
+                new Placed(1, "v", 4, 5),
                 new Placed(2, "w", 0, 2),
                 new Placed(3, "w", 0, 2));
     }

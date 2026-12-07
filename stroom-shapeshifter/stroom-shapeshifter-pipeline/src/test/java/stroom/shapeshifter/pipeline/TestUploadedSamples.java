@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.resource.api.ResourceStore;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.ui.config.shared.SourceConfig;
 import stroom.util.shared.ResourceKey;
 
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,17 +51,21 @@ class TestUploadedSamples {
     private final UploadedSamples samples = new UploadedSamples(Optional.of(() -> store), SourceConfig::new);
 
     @Test
-    void anUploadedFileIsItsBytesReadWholeAndShownAsTheViewerWould(@TempDir final Path dir) throws IOException {
-        // Whole, as the record a binary format reads is, and shown no further than the viewer fetches
+    void anUploadedFileIsASourceReadWholeAndShownAsTheViewerWould(@TempDir final Path dir) throws IOException {
+        // A file that seeks, run whole however long it is (design 50 Q-T4), and shown no further
+        // than the viewer fetches
         final byte[] bytes = new byte[(int) new SourceConfig().getMaxCharactersPerFetch() + 10];
         Arrays.fill(bytes, (byte) 0x80);
         when(store.getTempFile(KEY)).thenReturn(Files.write(dir.resolve("upload"), bytes));
 
-        final StreamSamples.Sample sample = samples.read(KEY);
+        final SampleSource sample = samples.read(KEY);
 
-        assertThat(sample.bytes()).isEqualTo(bytes);
-        assertThat(sample.truncated()).isFalse();
-        assertThat(sample.shown()).isEqualTo(bytes.length - 10);
+        assertThat(sample.source().access()).isEqualTo(StreamSource.Access.SEEKABLE);
+        assertThat(sample.length()).isEqualTo(bytes.length);
+        try (InputStream reader = sample.source().open(0)) {
+            assertThat(reader.readAllBytes()).isEqualTo(bytes);
+        }
+        assertThat(sample.shown()).hasSize(bytes.length - 10);
     }
 
     @Test

@@ -68,7 +68,8 @@ public final class Run {
     /// (design 32). A byte-order mark naming a transcode-family encoding refuses the run, and one
     /// naming anything else the graph was not compiled for is warned about ([#applyMark]).
     private final Encoding encoding;
-    /// Whether the run is watched: a watched root slices its groups so the trace can place captures.
+    /// Whether the run is watched: a watched root slices its groups so the trace can place captures,
+    /// a whole buffer's and a window's alike.
     private final boolean watched;
     /// Where an input the run must seek in and is handed read once in order is copied (design 50
     /// S4, Q-S3), from the run's services; null where they give none.
@@ -363,7 +364,11 @@ public final class Run {
                 read += chunk.length - from;
             }
         } else {
-            final InputWindow window = InputWindow.open(input, bufferSize);
+            // A watched run's window keeps what it held, so the trace can place the root's groups
+            // as it does a whole buffer's (design 50 5c)
+            final InputWindow window = watched
+                    ? InputWindow.watched(input, bufferSize)
+                    : InputWindow.open(input, bufferSize);
             if (window.mark() != null) {
                 applyMark(window.mark());
             }

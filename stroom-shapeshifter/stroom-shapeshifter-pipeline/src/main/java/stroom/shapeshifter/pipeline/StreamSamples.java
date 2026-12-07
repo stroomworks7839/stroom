@@ -29,10 +29,14 @@ import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 
 import java.io.ByteArrayOutputStream;
+import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Deque;
+import java.util.function.Function;
 
 /// A stored record's bytes as they are stored: what the preview runs over when the sample is a
 /// stream (design 46 §6.5). The record used to be fetched as text, decoded in the feed's
@@ -44,14 +48,11 @@ import java.util.Arrays;
 /// with the app permission to view data, then under their own permissions on the feed, with the
 /// reading lent to a user who may use the data rather than view it
 /// ([SecurityContext#useAsReadResult]); a record of a segmented stream with the stream's header
-/// and footer around it, its index held within the stream as the viewer holds it; and no more
-/// of it than the viewer would fetch, cut where a character ends.
+/// and footer around it, its index held within the stream as the viewer holds it. The run reads
+/// it whole, however long it is, as production would (design 50 phase 5, Q-T3): where the store
+/// can seek in it, where it lies, and otherwise once in order. No more of it is shown than the
+/// viewer would fetch, cut where a character ends.
 class StreamSamples {
-
-    /// The most of a record read whole for the editor's sample: 256 MiB (design 50 Q-S4). A run
-    /// spills what it must seek in to a file, bounded by `stroom.shapeshifter.spillLimit`; a sample
-    /// is held in memory to be sent to the editor, and keeps its own bound.
-    static final int WHOLE_LIMIT = 256 * 1024 * 1024;
 
     private final Store store;
     private final SecurityContext securityContext;
@@ -66,37 +67,43 @@ class StreamSamples {
         this.sourceConfigProvider = sourceConfigProvider;
     }
 
-    /// The bytes of the record a location names.
+    /// The record a location names, opened for as long as a use of it takes: the store's streams
+    /// are closed when the use returns, so the run is the use. The record is opened under the
+    /// viewer's permissions, and the use is not: a run of the caller's configuration reaches
+    /// nothing with them that it could not reach without.
     ///
-    /// @param location The record.
-    /// @param whole Whether the record is wanted whole, up to [#WHOLE_LIMIT], as a binary
-    ///        format's is: Parquet is read from its end, so the first of it is none of it. Otherwise
-    ///        no more than the viewer fetches.
-    /// @return Its bytes, and whether there were more than the limit allowed.
-    /// @throws UncheckedIOException When the record cannot be read.
-    Sample read(final SourceLocation location, final boolean whole) {
-        final long fetched = sourceConfigProvider.get().getMaxCharactersPerFetch();
-        final long limit = whole
-                ? WHOLE_LIMIT
-                : fetched;
-        final Sample read = securityContext.secureResult(AppPermission.VIEW_DATA_PERMISSION, () ->
-                securityContext.useAsReadResult(() -> readPermitted(location, limit)));
-        // Read whole to be run, but shown no further than the viewer would show it
-        return new Sample(read.bytes(), read.truncated(), (int) Math.min(read.bytes().length, fetched));
+    /// @param location the record
+    /// @param use      what is done with it, a run over it
+    /// @param <T>      what the use gives
+    /// @return what the use gave
+    /// @throws UncheckedIOException where the record cannot be read
+    <T> T withRecord(final SourceLocation location, final Function<SampleSource, T> use) {
+        final long shownUpTo = sourceConfigProvider.get().getMaxCharactersPerFetch();
+        try (final Opened opened = securityContext.secureResult(AppPermission.VIEW_DATA_PERMISSION, () ->
+                securityContext.useAsReadResult(() -> open(location, shownUpTo)))) {
+            return use.apply(opened.sample);
+        } catch (final IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
-    private Sample readPermitted(final SourceLocation location, final long limit) {
+    // The record opened, and its head read to be shown; what was opened is closed if it fails
+    private Opened open(final SourceLocation location, final long shownUpTo) {
+        final Opened opened = new Opened();
         if (location.getPartIndex() < 0) {
-            return new Sample(new byte[0], false);
+            opened.sample = SampleSource.held(new byte[0]);
+            return opened;
         }
-        try (final Source source = store.openSource(location.getMetaId(), true);
-                final InputStreamProvider provider = source.get(location.getPartIndex());
-                final SegmentInputStream in = provider.get(location.getOptChildType().orElse(null))) {
+        try {
+            final Source source = opened.hold(store.openSource(location.getMetaId(), true));
+            final InputStreamProvider provider = opened.hold(source.get(location.getPartIndex()));
+            final SegmentInputStream in = opened.hold(provider.get(location.getOptChildType().orElse(null)));
             final long count = in.count();
             if (count > 1) {
                 if (location.getRecordIndex() < 0) {
                     // Not yet on a record, as the viewer treats it: nothing to show
-                    return new Sample(new byte[0], false);
+                    opened.sample = SampleSource.held(new byte[0]);
+                    return opened;
                 }
                 in.include(0);
                 if (count > 2) {
@@ -107,13 +114,24 @@ class StreamSamples {
                 }
                 in.include(count - 1);
             }
-            return readUpTo(in, limit);
-        } catch (final IOException e) {
-            throw new UncheckedIOException(e);
+            opened.sample = StoreSource.of(in)
+                    .map(seekable -> SampleSource.over(seekable, shownUpTo))
+                    .orElseGet(() -> SampleSource.inOrder(in, shownUpTo));
+            return opened;
+        } catch (final IOException | RuntimeException e) {
+            try {
+                opened.close();
+            } catch (final IOException closing) {
+                e.addSuppressed(closing);
+            }
+            if (e instanceof final IOException io) {
+                throw new UncheckedIOException(io);
+            }
+            throw (RuntimeException) e;
         }
     }
 
-    /// At most `limit` bytes of a stream, and whether it held more. Cut short, the bytes end where
+    /// At most `limit` bytes of a stream. Cut short, the bytes end where
     /// a UTF-8 character does: a text record cut inside a character would no longer be UTF-8, and
     /// would be shown as no text at all.
     ///
@@ -121,29 +139,32 @@ class StreamSamples {
     /// @param limit The most to read.
     /// @return What was read.
     /// @throws IOException When the stream cannot be read.
-    static Sample readUpTo(final InputStream in, final long limit) throws IOException {
+    static byte[] readUpTo(final InputStream in, final long limit) throws IOException {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final byte[] buffer = new byte[8192];
         long left = limit;
         while (left > 0) {
             final int read = in.read(buffer, 0, (int) Math.min(buffer.length, left));
             if (read < 0) {
-                return new Sample(out.toByteArray(), false);
+                return out.toByteArray();
             }
             out.write(buffer, 0, read);
             left -= read;
         }
         final byte[] bytes = out.toByteArray();
         if (in.read() < 0) {
-            return new Sample(bytes, false);
+            return bytes;
         }
-        return new Sample(Arrays.copyOf(bytes, characterEnd(bytes)), true);
+        return Arrays.copyOf(bytes, characterEnd(bytes));
     }
 
-    // Where the bytes end if a UTF-8 character begun in the last three is left out: the length
-    // itself where none is. Binary bytes may look like a character begun; cut short anyway, a
-    // binary record loses nothing it had.
-    private static int characterEnd(final byte[] bytes) {
+    /// Where the bytes end if a UTF-8 character begun in the last three is left out: the length
+    /// itself where none is. Binary bytes may look like a character begun; cut short anyway, a
+    /// binary record loses nothing it had.
+    ///
+    /// @param bytes bytes cut short
+    /// @return how many of them to keep
+    static int characterEnd(final byte[] bytes) {
         for (int back = 1; back <= Math.min(3, bytes.length); back++) {
             final int b = bytes[bytes.length - back] & 0xff;
             if ((b & 0xC0) == 0x80) {
@@ -164,20 +185,35 @@ class StreamSamples {
         return bytes.length;
     }
 
-    /// A record's bytes, as many as were read.
-    ///
-    /// @param bytes The bytes.
-    /// @param truncated Whether the record held more than were read.
-    /// @param shown How many of the bytes to show: all of them, but for a record read whole to be
-    ///        run, which is shown no further than the viewer would fetch.
-    record Sample(byte[] bytes, boolean truncated, int shown) {
+    // A record held open for a run over it: the store's source, its part and the stream read,
+    // closed last opened first
+    private static final class Opened implements Closeable {
 
-        /// A record's bytes, all of them shown.
-        ///
-        /// @param bytes The bytes.
-        /// @param truncated Whether the record held more than were read.
-        Sample(final byte[] bytes, final boolean truncated) {
-            this(bytes, truncated, bytes.length);
+        private final Deque<Closeable> held = new ArrayDeque<>();
+        private SampleSource sample;
+
+        private <C extends Closeable> C hold(final C closeable) {
+            held.push(closeable);
+            return closeable;
+        }
+
+        @Override
+        public void close() throws IOException {
+            IOException failed = null;
+            while (!held.isEmpty()) {
+                try {
+                    held.pop().close();
+                } catch (final IOException e) {
+                    if (failed == null) {
+                        failed = e;
+                    } else {
+                        failed.addSuppressed(e);
+                    }
+                }
+            }
+            if (failed != null) {
+                throw failed;
+            }
         }
     }
 }

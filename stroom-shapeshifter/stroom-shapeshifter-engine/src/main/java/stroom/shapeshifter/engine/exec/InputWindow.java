@@ -43,22 +43,29 @@ import java.util.Arrays;
 final class InputWindow {
 
     private final PushbackInputStream source;
-    private final byte[] window;
+    private byte[] window;
 
-    /// How a match over the window makes a group: by copying, because the window moves (design 37 §5).
-    private final ByteSource groups;
+    /// Whether the window keeps what it has held: a watched run's (design 50 5c), whose groups
+    /// are slices of the window so the trace can place them, and whose refill moves the live
+    /// region to a new array rather than over the old, under those slices.
+    private final boolean keeps;
+
+    /// How a match over the window makes a group: by copying, because the window moves (design
+    /// 37 §5); or, where the window keeps what it has held, by slicing.
+    private ByteSource groups;
     private int start;
     private int filled;
     private boolean eof;
     private long consumedTotal;
     private final Encoding.ByteOrderMark mark;
 
-    private InputWindow(final InputStream input, final int capacity, final boolean readsMark) {
+    private InputWindow(final InputStream input, final int capacity, final boolean readsMark, final boolean keeps) {
         // One byte of pushback: "the window is full" and "the stream is exhausted" can
         // coincide, and a refusal must not fire on the first when only the second is true.
         this.source = new PushbackInputStream(input, 1);
         this.window = new byte[capacity];
-        this.groups = new ByteSource.Copying(window);
+        this.keeps = keeps;
+        this.groups = groupsOver(window);
         this.filled = fillAndBlankTail(source, window, 0);
         this.eof = filled < capacity;
         this.mark = readsMark ? byteOrderMark(window, filled) : null;
@@ -70,7 +77,17 @@ final class InputWindow {
 
     /// Open a window of the given capacity over the input, filled once, its mark read.
     static InputWindow open(final InputStream input, final int capacity) {
-        return new InputWindow(input, capacity, true);
+        return new InputWindow(input, capacity, true, false);
+    }
+
+    /// Open a window over the input for a watched run (design 50 5c), filled once, its mark read:
+    /// its groups are slices of it, which the trace places, and a refill leaves them as they were.
+    ///
+    /// @param input    the input
+    /// @param capacity the window's capacity, which a record must fit
+    /// @return the window
+    static InputWindow watched(final InputStream input, final int capacity) {
+        return new InputWindow(input, capacity, true, true);
     }
 
     /// Open a window over a stream a template handed on (design 50 0c), filled once: its bytes are
@@ -80,7 +97,7 @@ final class InputWindow {
     /// @param capacity the window's capacity, which a record must fit
     /// @return the window
     static InputWindow handed(final InputStream input, final int capacity) {
-        return new InputWindow(input, capacity, false);
+        return new InputWindow(input, capacity, false, false);
     }
 
     /// The window's capacity: the configuration's buffer size, which a record must fit.
@@ -100,12 +117,14 @@ final class InputWindow {
 
     /// The window's array. Valid from [#start()] to [#filled()]; blanked beyond the
     /// fill, which the matcher's one-byte look-ahead relies on; shifted by [#refill], after
-    /// which `start()` and `filled()` must be read again.
+    /// which `start()`, `filled()` and, for a window that keeps what it held, the array itself
+    /// must be read again.
     byte[] bytes() {
         return window;
     }
 
-    /// The window as what a match runs over: a group of it is a copy, since the window moves.
+    /// The window as what a match runs over: a group of it is a copy, since the window moves, or a
+    /// slice where the window keeps what it held. Read again after [#refill].
     ByteSource source() {
         return groups;
     }
@@ -166,7 +185,17 @@ final class InputWindow {
     ///
     /// @return whether anything new arrived
     boolean refill() {
-        filled = compact(window, start, filled);
+        if (keeps && start > 0) {
+            // The live region to a new array: the slices of the old stay what they were. Where
+            // nothing moves, what is read lands behind every slice, and the array is kept
+            final byte[] moved = new byte[window.length];
+            System.arraycopy(window, start, moved, 0, filled - start);
+            window = moved;
+            groups = groupsOver(moved);
+            filled -= start;
+        } else {
+            filled = compact(window, start, filled);
+        }
         start = 0;
         final int before = filled;
         filled += fillAndBlankTail(source, window, filled);
@@ -190,6 +219,13 @@ final class InputWindow {
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    // How a match over an array of the window makes a group
+    private ByteSource groupsOver(final byte[] array) {
+        return keeps
+                ? new ByteSource.Slicing(array)
+                : new ByteSource.Copying(array);
     }
 
     /// Shift the live region to the window's front, returning the new fill level.

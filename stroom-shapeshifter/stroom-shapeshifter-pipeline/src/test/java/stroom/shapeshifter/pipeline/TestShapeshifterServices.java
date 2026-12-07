@@ -58,6 +58,27 @@ class TestShapeshifterServices {
         assertThat(services(null, ShapeshifterConfig::new).lookup(SpillPlace.class)).isNull();
     }
 
+    @Test
+    void aPreviewSpillsWhereAnElementsRunWouldAndReachesNothingElse(@TempDir final Path directory) {
+        final TempDirProvider temp = () -> directory;
+        final ShapeshifterServices services = new ShapeshifterServices(null, null, null, null, null, null, null,
+                null, null, null, null, null, null, () -> temp,
+                () -> new ShapeshifterConfig(ByteSize.ofMebibytes(3)));
+
+        final Services preview = services.forPreview();
+
+        assertThat(preview.lookup(SpillPlace.class)).isEqualTo(new SpillPlace(directory, 3L * 1024 * 1024));
+        assertThat(preview.lookup(TempDirProvider.class)).isNull();
+    }
+
+    @Test
+    void aPreviewInABuildWithNoTemporaryDirectorySpillsWhereTheEngineWould() {
+        final ShapeshifterServices services = new ShapeshifterServices(null, null, null, null, null, null, null,
+                null, null, null, null, null, null, null, ShapeshifterConfig::new);
+
+        assertThat(services.forPreview().lookup(SpillPlace.class)).isEqualTo(SpillPlace.temporary());
+    }
+
     // An element's services, from a build with only a temporary directory and a configuration
     private static Services services(final Provider<TempDirProvider> temp,
                                      final Provider<ShapeshifterConfig> config) {
