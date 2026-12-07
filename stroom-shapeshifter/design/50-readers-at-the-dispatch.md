@@ -1107,6 +1107,77 @@ Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
 | Q-E4 | A read into a mode of byte templates, or none into a mode of records: refused, or said? | **Said, and saved**: the card notes it under the Mode, the compile still refuses what cannot run. Refusing on the card would stop an author who sets the read before rewriting the mode's templates, the order the json rung takes. |
 | Q-E5 | Does the trial run over a pasted payload, or over the document's sample through the whole project? | **A pasted payload**, the read's own input, as §6 says: the read alone is what is tried, records marked where they lie in it. Through the whole project, what reaches the read depends on every template above it, and a sample that matches none of them tries nothing. |
 
+## 19. Phase 5, in steps — proposed and ruled 2026-12-07
+
+Stroom's sources as streams, and the editor's Run over a large one. Three things stand between
+the engine and a stored part it could read from any place:
+
+- **The store can seek, but does not say so.** A part's data is a block-gzip file, which seeks
+  by its block index both ways (`BlockGZIPInputFile.seek`: one block decompressed, whatever the
+  distance), or an uncompressed file, which seeks by position. `RASegmentInputStream`, the
+  segment stream a part is read through, seeks its data to include segments, but has no `seek`
+  of its own, and its `skip` reads through. Its data stream is one per provider, so two readers
+  of one part would move each other.
+- **The processor hides it.** `AbstractProcessorTaskExecutor` hands the pipeline a
+  `PreviewInputStream` over the part's segment stream, a forward stream whatever is under it,
+  so the parser's input is forward even where the store could seek. A task that processes some
+  of a part's segments includes them on the segment stream it wraps.
+- **The engine takes an `InputStream`.** `Run` makes the input `StreamSource.forward` always;
+  a reader that seeks over it is spilled (3e).
+
+And the editor: a stream's record is read into memory, whole up to 256 MiB where the project
+reads a binary format (Q-S4), else as much as the viewer fetches, 80,000 bytes, so a JSON or XML
+document held in one large record is cut short and ends in "Unexpected EOF" (design 42 3c's
+finding, which still holds).
+
+| Step | What | Where it bears | Gate |
+|---|---|---|---|
+| 5a | **A stored part as a source** (Q-T1). The segment stream seeks within its included segments, as its data can; the store opens a fresh one per reader. `StoreSource`, the pipeline's `StreamSource` over a part, seekable, its length the included segments'. | stroom-data's segment stream and its provider; pipeline `StoreSource` | data-store tests: a seek into each included segment, forward and back, over block-gzip and uncompressed data; two readers of one part; pipeline tests of the source |
+| 5b | **The engine and the parser take it** (Q-T2). `Shapeshifter.run` takes a `StreamSource` for the input beside an `InputStream`; the parser hands the engine the part's source where the part reaches it as stored, and anything else forward, as now. | engine `Run`, `Shapeshifter`; pipeline `ShapeshifterParser`; the processor's `PreviewInputStream` | engine tests; a pipeline test that a seeking reader over a stored part does not spill, and over a reader element does |
+| 5c | **The editor's Run over a stream** (Q-T3, Q-T4). The preview of a stored record runs over its source, no byte array: a text record as well as a binary one, the 256 MiB bound gone. The trace is kept for what is shown; the output to a bound; and what was left out is said. | pipeline `ShapeshifterResourceImpl`, `StreamSamples`, `UploadedSamples`, `TraceRecorder` | pipeline tests: a JSON record larger than the viewer's fetch run whole, its trace and output bounded; a story |
+| 5d | **Only the end is read** (S17's E8, `trailer_seek`). E8 over a seekable test source that counts what is asked of it, then over a part in a real file store; the `EngineBenchmark` row `trailer_seek` at 1 MiB, 100 MiB and 1 GiB. | engine and pipeline tests; `EngineBenchmark` | bytes read under 64 KiB and the heap flat, over both; the row's time flat across its three sizes, filed in `design/benchmarks` |
+
+Ruled 2026-12-07, each as proposed, with the alternative it was weighed against:
+
+| | Question | Proposal |
+|---|---|---|
+| Q-T1 | How is a stored part read from a place in it? | **A `seek` on the segment stream**, within its included segments, which its data already supports, and a fresh data stream per reader. Skipping through a new segment stream needs no change to the store, but reads the whole of what it skips: E8 would fail by design. A source of the pipeline's own over the data and its index would repeat the segment stream's arithmetic. |
+| Q-T2 | How does the parser reach the stored part? | **Through what the processor wraps**: `PreviewInputStream` says what it wraps, and the parser takes the part's segment stream from it when nothing stands between the source and the parser, its segments already the task's. Reopening the part through `MetaHolder` needs no change to the processor, but `MetaHolder` does not hold which segments a task processes. |
+| Q-T3 | How much of a large stream does the editor's Run run? | **All of it**, as production does (D35), keeping the trace for the part shown and the output to a bound, and saying what was left out. Stopping once the run passes the part shown is quicker on a large stream, but its counts and messages are the head's, and a Parquet file's records have no place to stop at. |
+| Q-T4 | Does a sample file uploaded for a read (4d2) keep the 256 MiB bound? | **No**: a file is a seekable source as it is (`StreamSource.file`), run as a stored record is. |
+
+**Built, 5a, 2026-12-07.** Stroom's `SegmentInputStream` says whether it can seek (`canSeek`),
+how many bytes its included segments hold (`includedSize`, which `size` is not where segments
+are left out), and seeks a place in those bytes as if they were one stream from 0 (`seek`),
+forward or back; a segment stream that cannot keeps the defaults, which refuse.
+`RASegmentInputStream` seeks, over block-gzip and uncompressed data alike, its window, the
+segments it includes or those it excludes all honoured: the seek leaves the data and the range
+iterator where a read in order would have left them at the place, so reading on is the reading
+already there. `WrappedSegmentInputStream` and the store's `SingleSegmentInputStreamImpl` pass the
+seek to what they wrap, the latter only where it wraps a segment stream that seeks and has not
+been excluded whole. `StoreSource`, the pipeline's, is a seekable `StreamSource` over a segment
+stream that seeks, its length the included segments'.
+
+One deviation from Q-T1, which Q-T2 forces: **readers share the one segment stream
+rather than each opening a fresh one.** Under Q-T2 the parser holds the segment stream the
+processor wraps, not the provider that opened it, so there is nothing to open another from.
+Each reader of a `StoreSource` keeps a place of its own, and the source seeks the stream to it
+when the reader reading is not the one that read last: a reader alone seeks once, and readers
+taking turns seek a turn each, which over block-gzip is one block decompressed a seek.
+
+A review of 5a found two faults in the seek and three smaller things, fixed with it:
+- **A seek refused moved the stream all the same**: the place was set, and the range iterator
+  advanced, before the place was found to lie past the end, so a read after the refusal failed or
+  ended short. The place is now found before anything changes.
+- **The end of block-gzip data that fills its last block was no place to seek**: the data was
+  sought to its own length, which names a block the data does not have. The end is now reached
+  without seeking the data, there being nothing there to read.
+- A `StoreSource` reader skips by moving its place, reading nothing, where a skip had read and
+  decompressed all it passed over; segments cannot be included or excluded once a stream has been
+  sought, which a seek back to the start had allowed, so a source's length cannot go stale; and
+  the source's class says that nothing else may read its segment stream while it is read, which
+  5b is to keep.
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |

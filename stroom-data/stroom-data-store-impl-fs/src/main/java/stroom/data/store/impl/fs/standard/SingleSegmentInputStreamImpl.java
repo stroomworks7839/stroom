@@ -111,6 +111,29 @@ class SingleSegmentInputStreamImpl extends SegmentInputStream {
     }
 
     @Override
+    public boolean canSeek() {
+        return !excludeAll && inputStream instanceof final SegmentInputStream segments && segments.canSeek();
+    }
+
+    @Override
+    public long includedSize() throws IOException {
+        return seekable().includedSize();
+    }
+
+    @Override
+    public void seek(final long position) throws IOException {
+        seekable().seek(position);
+    }
+
+    // The segment stream this one reads, where it can seek
+    private SegmentInputStream seekable() {
+        if (!canSeek()) {
+            throw new UnsupportedOperationException("This segment stream cannot seek");
+        }
+        return (SegmentInputStream) inputStream;
+    }
+
+    @Override
     public long count() {
         return 1;
     }

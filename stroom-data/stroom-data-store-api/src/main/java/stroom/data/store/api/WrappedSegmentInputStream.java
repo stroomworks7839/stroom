@@ -58,6 +58,21 @@ public class WrappedSegmentInputStream extends SegmentInputStream {
     }
 
     @Override
+    public boolean canSeek() {
+        return segmentInputStream.canSeek();
+    }
+
+    @Override
+    public long includedSize() throws IOException {
+        return segmentInputStream.includedSize();
+    }
+
+    @Override
+    public void seek(final long position) throws IOException {
+        segmentInputStream.seek(position);
+    }
+
+    @Override
     public int read() throws IOException {
         return segmentInputStream.read();
     }

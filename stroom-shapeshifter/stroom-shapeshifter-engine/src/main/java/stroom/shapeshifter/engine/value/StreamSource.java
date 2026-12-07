@@ -34,7 +34,7 @@ import java.util.Objects;
 /// Three sources are the engine's own: bytes already in memory, which a stream over a held value
 /// reads; an input read once in order, which the run's input is where nothing better is handed to
 /// it; and a file, which is what an input read in order is copied to for a reader that seeks
-/// (S4). A source that seeks over Stroom's stream store is design 50's phase 5.
+/// (S4). A source that seeks over Stroom's stream store is the pipeline's (design 50, 5a).
 public interface StreamSource {
 
     /// A length a source does not know: an input read in order says how long it was only at its

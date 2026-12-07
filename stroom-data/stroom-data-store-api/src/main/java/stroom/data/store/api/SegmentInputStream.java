@@ -74,4 +74,34 @@ public abstract class SegmentInputStream extends SizeAwareInputStream {
      */
     @Deprecated
     public abstract void excludeAll();
+
+    /// Whether this stream can be read from any place in the bytes of its included segments, by
+    /// [#seek(long)]. A stream that cannot is read once, in order.
+    ///
+    /// @return true where [#seek(long)] and [#includedSize()] are supported
+    public boolean canSeek() {
+        return false;
+    }
+
+    /// How many bytes the included segments hold: the bytes this stream reads from its start to its
+    /// end, which [#size()] need not be where some segments are left out.
+    ///
+    /// @return the included segments' bytes
+    /// @throws IOException                  where the segment index cannot be read
+    /// @throws UnsupportedOperationException where this stream cannot seek
+    public long includedSize() throws IOException {
+        throw new UnsupportedOperationException("This segment stream cannot seek");
+    }
+
+    /// Moves to a place in the bytes of the included segments, as if those bytes were one stream
+    /// starting at 0, forward or back: the next read starts there. Segments cannot be included or
+    /// excluded once a stream has been sought.
+    ///
+    /// @param position where to read next, from 0 to [#includedSize()]
+    /// @throws IOException                  where the place is not within the included bytes, or
+    ///                                      the data cannot be read
+    /// @throws UnsupportedOperationException where this stream cannot seek
+    public void seek(final long position) throws IOException {
+        throw new UnsupportedOperationException("This segment stream cannot seek");
+    }
 }

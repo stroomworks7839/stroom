@@ -65,6 +65,8 @@ public class RASegmentInputStream extends SegmentInputStream {
     private long windowSegmentStart = 0;
     private long windowSegmentCount = 0;
     private long totalSegmentCount;
+    // Whether the stream has been sought, after which its segments are fixed
+    private boolean sought;
 
     public RASegmentInputStream(final InputStream data, final InputStream indexInputStream) {
         try {
@@ -579,6 +581,9 @@ public class RASegmentInputStream extends SegmentInputStream {
         if (windowPos > windowByteStart) {
             throw new RuntimeException("Cannot include a new segment as reading is in progress");
         }
+        if (sought) {
+            throw new RuntimeException("Cannot include or exclude a segment once the stream has been sought");
+        }
     }
 
     public void setIncluded(final NavigableSet<Long> included) {
@@ -710,8 +715,126 @@ public class RASegmentInputStream extends SegmentInputStream {
         return windowByteEnd - windowByteStart;
     }
 
+    // The data is seekable: every read of included segments seeks it (design 50 Q-T1)
+    @Override
+    public boolean canSeek() {
+        return true;
+    }
+
+    @Override
+    public long includedSize() throws IOException {
+        if (includeAll) {
+            long size = windowByteEnd - windowByteStart;
+            if (excluded != null) {
+                for (final long segment : excluded) {
+                    final ByteRange left = getSegmentRange(segment);
+                    size -= left.getEnd() - left.getStart();
+                }
+            }
+            return size;
+        }
+        long size = 0;
+        if (included != null) {
+            for (final long segment : included) {
+                final ByteRange kept = getSegmentRange(segment);
+                size += kept.getEnd() - kept.getStart();
+            }
+        }
+        return size;
+    }
+
+    // Leaves the window, and the iterator over the ranges included or excluded, as a read in order
+    // would have left them at the place: the data sought there and the range ahead of it current.
+    // The place is found before anything is changed, so a seek refused leaves the stream as it was
+    @Override
+    public void seek(final long position) throws IOException {
+        if (data == null || indexInputStream == null) {
+            throw new IOException("Stream closed");
+        }
+        if (position < 0) {
+            throw new IOException("Cannot seek to " + position + " before the start of the included segments");
+        }
+        final Place place;
+        if (!includeAll) {
+            place = placeWithinIncluded(position);
+        } else if (excluded == null || excluded.isEmpty()) {
+            place = new Place(windowByteStart + position, null, null);
+        } else {
+            place = placeAroundExcluded(position);
+        }
+        if (place.at() > windowByteEnd) {
+            throw new IOException("Cannot seek to " + position + " past the end of the included segments");
+        }
+
+        sought = true;
+        if (includeAll) {
+            excludedIterator = place.ranges();
+        } else {
+            includedIterator = place.ranges();
+        }
+        range = place.range();
+        windowPos = place.at();
+        // At the end there is nothing to read, and the data is not sought there: block-gzip data
+        // filling its last block whole has no block at its end to seek
+        if (windowPos < windowByteEnd) {
+            doSeek(windowPos);
+        }
+    }
+
+    // Where a place in the included bytes lies in the data, all segments read but those excluded
+    private Place placeAroundExcluded(final long position) throws IOException {
+        final Iterator<Long> ranges = excluded.iterator();
+        ByteRange next = nextRange(ranges);
+        long at = windowByteStart;
+        long remaining = position;
+        while (next != null && remaining >= next.getStart() - at) {
+            remaining -= next.getStart() - at;
+            at = next.getEnd();
+            next = nextRange(ranges);
+        }
+        return new Place(at + remaining, ranges, next);
+    }
+
+    // Where a place in the included bytes lies in the data, only the segments included read
+    private Place placeWithinIncluded(final long position) throws IOException {
+        if (included == null || included.isEmpty()) {
+            if (position > 0) {
+                throw new IOException("Cannot seek to " + position + " where no segment is included");
+            }
+            return new Place(windowByteStart, null, null);
+        }
+        final Iterator<Long> ranges = included.iterator();
+        ByteRange next = nextRange(ranges);
+        long remaining = position;
+        while (next != null && remaining >= next.getEnd() - next.getStart()) {
+            remaining -= next.getEnd() - next.getStart();
+            next = nextRange(ranges);
+        }
+        if (next == null) {
+            if (remaining > 0) {
+                throw new IOException("Cannot seek to " + position + " past the end of the included segments");
+            }
+            return new Place(windowByteEnd, ranges, null);
+        }
+        return new Place(next.getStart() + remaining, ranges, next);
+    }
+
+    // The range of the next segment an iterator gives, or null where it gives no more
+    private ByteRange nextRange(final Iterator<Long> segments) throws IOException {
+        return segments.hasNext()
+                ? getSegmentRange(segments.next())
+                : null;
+    }
+
 
     // --------------------------------------------------------------------------------
+
+
+    // A place in the data a seek lands on, the iterator over the ranges after it, and the range
+    // ahead of it, which a read from there takes up
+    private record Place(long at, Iterator<Long> ranges, ByteRange range) {
+
+    }
 
 
     private static class ByteRange {
