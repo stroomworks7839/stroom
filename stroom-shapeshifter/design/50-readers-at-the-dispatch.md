@@ -1178,6 +1178,43 @@ A review of 5a found two faults in the seek and three smaller things, fixed with
   the source's class says that nothing else may read its segment stream while it is read, which
   5b is to keep.
 
+**Built, 5b, 2026-12-07.** `Shapeshifter.run` takes the input as a `StreamSource` beside an
+`InputStream`, which it makes one read once in order. A stream root that must seek in its input,
+handed a source that seeks, reads it where it lies: `Run` asked for the spill before it asked
+whether the input seeks, so a run given such a source and no place to copy to would have ended
+with a FATAL; it now asks the input first, as a read on a dispatch already did. An input to be
+transcoded is read once in order whatever its source, and the reader a run opens on its source
+is closed with the loop that reads it, which a file's holds its channel open for.
+
+Stroom's `PreviewInputStream` says what it previews. `ShapeshifterReader` hands the engine the
+part as a `StoreSource` where its byte stream is the processor's preview straight over a segment
+stream that seeks, and where the document reads the input itself as a binary format: nothing stands between the part
+and the parser (a reader element hands it characters, and a filter its image), the segments the
+task processes are included already, and while the run reads, the processor reads neither the
+preview nor the part, so the source's stream is its own, as 5a's class asks.
+
+One narrowing of Q-T2's ruling, as the step's own: **a text run is read in order, whatever its
+input.** The parser locates a run's events by the lines of its input, which it counts as the
+engine reads the input through it; a run that seeks does not read through it, and its events
+would all be on line 1. A binary format's bytes have no lines to count, and it is a binary read
+that seeks the whole of its input, so it is a document that reads its input as a binary format
+that is handed the part. A text document that must seek in its input, one that captures it, is
+still copied to a file.
+
+A review of 5b found one fault and five smaller things, fixed with it:
+- **A text root with a binary read below it lost its lines.** The part was handed over where the
+  project read a binary format anywhere (Q-S5's `readsBytes`, conservative by design), so a
+  regex root with a Parquet read in a mode below it read the part through the window without the
+  line index, and every event was on line 1. The root planner now publishes whether the stream
+  root's own document reads a binary format (`RootPlan.streamReadsBinary`,
+  `CompiledProject.documentReadsBytes`), and only then is the part handed over.
+- A part whose length the store cannot say is read in order, as before 5b, where the parser threw.
+- An input to be transcoded is opened and closed within the run, so a failure to close it is the
+  run's last message, where it threw past the messages already said.
+- The new entry points' javadoc is complete and says the run closes the readers it opens on a
+  source, whatever backs the source staying its caller's; the parser's tests are
+  `TestShapeshifterReader`; and the stream root's readers are checked closed.
+
 ## 10. Possible future work
 
 | What | What it would save | What would bring it back |

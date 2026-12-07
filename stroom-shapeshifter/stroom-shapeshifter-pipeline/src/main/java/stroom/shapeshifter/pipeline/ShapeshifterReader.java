@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.pipeline;
 
+import stroom.data.store.api.SegmentInputStream;
 import stroom.pipeline.errorhandler.ErrorHandlerAdaptor;
 import stroom.pipeline.xml.converter.AbstractParser;
 import stroom.shapeshifter.engine.Message;
@@ -28,6 +29,10 @@ import stroom.shapeshifter.engine.output.CharacterSink;
 import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.EncodingSniffer;
+import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.util.io.PreviewInputStream;
+import stroom.util.logging.LambdaLogger;
+import stroom.util.logging.LambdaLoggerFactory;
 import stroom.util.shared.Severity;
 
 import org.xml.sax.ContentHandler;
@@ -42,11 +47,13 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /// A Shapeshifter configuration as a pipeline parser: bytes in, SAX events out.
 ///
@@ -73,6 +80,8 @@ import java.util.Objects;
 /// characters encoded to UTF-8 as they are read, which are read as UTF-8 whatever the
 /// configuration declares, since its declaration describes the feed's bytes as stored.
 public class ShapeshifterReader extends AbstractParser {
+
+    private static final LambdaLogger LOGGER = LambdaLoggerFactory.getLogger(ShapeshifterReader.class);
 
     private static final int EXCERPT_LENGTH = 200;
     private static final Locator UNLOCATED = unlocated();
@@ -131,7 +140,34 @@ public class ShapeshifterReader extends AbstractParser {
             }
             return;
         }
-        parseLive(chosen);
+        parseLive(chosen, chosen.project().documentReadsBytes()
+                ? storedPart(input.getByteStream())
+                : Optional.empty());
+    }
+
+    /// The part of Stroom's store the input is, as a source that seeks, where the processor hands
+    /// the part over as stored (design 50 phase 5, Q-T2): its preview wrapped round the part's
+    /// segment stream, the segments the task processes included, and nothing between it and the
+    /// parser. A reader element, a filter's image or anything else is read once in order.
+    ///
+    /// Asked only where the document reads the input itself as a binary format: a run through the
+    /// window, a text root's with a binary read below it as well, has its events located by the
+    /// lines of the input as it is read in order, which a run that seeks does not read.
+    ///
+    /// @param input the parser's byte stream, or null where it was handed characters
+    /// @return the part as a source, or empty where the input is no stored part that seeks, or
+    ///         the store cannot say how long the part is, when it is read in order as before
+    static Optional<StreamSource> storedPart(final InputStream input) {
+        if (input instanceof final PreviewInputStream preview
+            && preview.getPreviewedInputStream() instanceof final SegmentInputStream part) {
+            try {
+                return StoreSource.of(part);
+            } catch (final UncheckedIOException e) {
+                LOGGER.debug("The stored part's length cannot be read, so it is read in order", e);
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
     }
 
     /// The model this stream should run under, and the stream with nothing taken from it.
@@ -243,7 +279,7 @@ public class ShapeshifterReader extends AbstractParser {
     /// innermost running match. The engine's messages come after the events, because the run
     /// collects them and the events cannot wait. A text run has no root to end its document, so
     /// the sink is told when the run is over.
-    private void parseLive(final Chosen chosen) throws SAXException {
+    private void parseLive(final Chosen chosen, final Optional<StreamSource> stored) throws SAXException {
         final ContentHandler target = getContentHandler();
         if (target == null) {
             throw new SAXException("No content handler set");
@@ -251,8 +287,8 @@ public class ShapeshifterReader extends AbstractParser {
         final InputLocations locations = new InputLocations();
         final InputLocations.LineIndex lines = new InputLocations.LineIndex(chosen.stream());
         locations.bound(lines);
-        reportAll(runInto(chosen.project(), lines, locations,
-                new LiveLocatingHandler(target, locations, lines)));
+        reportAll(runInto(chosen.project(), stored.orElseGet(() -> StreamSource.forward(lines)), lines,
+                locations, new LiveLocatingHandler(target, locations, lines)));
     }
 
     /// Run the configuration over the window, delivering to the handler as it goes — the sink by
@@ -265,15 +301,25 @@ public class ShapeshifterReader extends AbstractParser {
                           final InputLocations.LineIndex lines,
                           final InputLocations locations,
                           final ContentHandler handler) {
+        return runInto(compiled, StreamSource.forward(lines), lines, locations, handler);
+    }
+
+    // The run over its input, the lines locating its events whether or not the input is read
+    // through them
+    private List<Message> runInto(final CompiledProject compiled,
+                                  final StreamSource input,
+                                  final InputLocations.LineIndex lines,
+                                  final InputLocations locations,
+                                  final ContentHandler handler) {
         // This run's own service: where an offset is, over the same line index that locates
         // the events (design 26 phase 3).
         final RunLocations runLocations = new RunLocations(lines);
         final Services run = type -> type == RunLocations.class ? runLocations : services.lookup(type);
         if (compiled.structured()) {
-            return Shapeshifter.run(compiled, lines, new SaxEventSink(handler), locations, mode, run);
+            return Shapeshifter.run(compiled, input, new SaxEventSink(handler), locations, mode, run);
         }
         final CharacterSink sink = new CharacterSink(handler);
-        List<Message> messages = Shapeshifter.run(compiled, lines, sink, locations, mode, run);
+        List<Message> messages = Shapeshifter.run(compiled, input, sink, locations, mode, run);
         try {
             sink.end();
         } catch (final OutputSink.StructureException e) {

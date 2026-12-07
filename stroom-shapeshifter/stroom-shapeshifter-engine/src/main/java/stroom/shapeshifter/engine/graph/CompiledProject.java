@@ -142,6 +142,16 @@ public final class CompiledProject {
         return rootPlan.readsBinary();
     }
 
+    /// Whether the document reads the input itself as a binary format, a stream root whose own read
+    /// names one (design 50 5b's review): its input is read where it lies, and a source that seeks
+    /// is worth handing it. A project whose binary reads are all below its root reads its input
+    /// through the window, in order, as text is read.
+    ///
+    /// @return true where the stream root's document reads a binary format
+    public boolean documentReadsBytes() {
+        return rootPlan.streamReadsBinary();
+    }
+
     /// Compilation's messages, reported at the start of every run.
     public List<Message> warnings() {
         return warnings;

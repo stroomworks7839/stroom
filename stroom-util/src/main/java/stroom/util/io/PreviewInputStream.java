@@ -130,6 +130,15 @@ public class PreviewInputStream extends InputStream {
         buffer = null;
     }
 
+    /// The stream this one previews, for a reader that can read it from any place of its own. Its
+    /// next byte is not this stream's, which still holds the preview, so a reader of it must not
+    /// read this stream as well.
+    ///
+    /// @return the stream previewed
+    public InputStream getPreviewedInputStream() {
+        return inputStream;
+    }
+
     public String previewAsString(final int limit, final String encoding) throws IOException {
         fill(limit);
         return new String(buffer, encoding);

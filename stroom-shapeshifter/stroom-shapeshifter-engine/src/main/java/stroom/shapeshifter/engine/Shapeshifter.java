@@ -27,6 +27,7 @@ import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -125,6 +126,27 @@ public final class Shapeshifter {
     /// @return everything the engine had to say, in the order it said it
     public static List<Message> run(final CompiledProject compiled,
                                     final InputStream input,
+                                    final OutputSink sink,
+                                    final Instrument instrument,
+                                    final RunMode mode,
+                                    final Services services) {
+        return Run.stream(compiled, input, sink, instrument, mode, services);
+    }
+
+    /// Run a configuration over a source in a mode, with the services its functions may reach, as
+    /// over a stream: where the source seeks, a document that seeks in its input reads it where it
+    /// lies, and nothing is copied to a file for it (design 50 phase 5).
+    ///
+    /// @param compiled   the configuration, compiled
+    /// @param input      the input's bytes as stored: the run closes every reader it opens on the
+    ///                   source, and whatever backs the source stays its caller's
+    /// @param sink       where the output is written
+    /// @param instrument what watches the run, or [Instrument#NONE]
+    /// @param mode       normal, or a preview, which does not call impure functions (design 26 §4)
+    /// @param services   what the functions bound to this run may reach, and where it may spill
+    /// @return everything the engine had to say, in the order it said it
+    public static List<Message> run(final CompiledProject compiled,
+                                    final StreamSource input,
                                     final OutputSink sink,
                                     final Instrument instrument,
                                     final RunMode mode,

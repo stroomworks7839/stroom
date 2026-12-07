@@ -27,6 +27,7 @@ import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -191,6 +193,75 @@ class TestRun {
                 .transcodeFrom()).isNull();
     }
 
+    /// A document that must seek in its input, over a source that seeks, reads it where it lies
+    /// (design 50 5b): nothing is copied, and no place to copy to is asked for.
+    @Test
+    void aStreamRootOverASourceThatSeeksReadsItWhereItLies() {
+        final Recording twiceSource = new Recording(RECORDS);
+        final Recording capturedSource = new Recording(RECORDS);
+        final Ran twice = stream(TWICE, twiceSource);
+        final Ran captured = stream(CAPTURED, capturedSource);
+
+        assertThat(twice.messages()).isEmpty();
+        assertThat(twice.output()).isEqualTo("1234512345");
+        assertThat(captured.messages()).isEmpty();
+        assertThat(captured.output()).isEqualTo("12345");
+        assertThat(twiceSource.opened).isGreaterThan(1);
+        assertThat(twiceSource.closed).isEqualTo(twiceSource.opened);
+        assertThat(capturedSource.closed).isEqualTo(capturedSource.opened);
+    }
+
+    /// A root that dispatches through the window reads a source from its start, once, and closes
+    /// the reader it opened, which a file's holds its channel open.
+    @Test
+    void aRootOverASourceClosesTheReaderItOpens() {
+        final Recording source = new Recording(RECORDS);
+        final Ran bytes = stream(BYTES, source);
+
+        assertThat(bytes.messages()).isEmpty();
+        assertThat(bytes.output()).isEqualTo(RECORDS);
+        assertThat(source.opened).isEqualTo(1);
+        assertThat(source.closed).isEqualTo(1);
+    }
+
+    /// An input to be transcoded is decoded from its source read once in order, as from a stream,
+    /// and the reader opened on it closed.
+    @Test
+    void aTranscodedInputOverASourceIsDecoded() {
+        final String utf16 = BYTES.replace("\"encoding\": \"utf-8\"", "\"encoding\": \"utf-16le\"");
+        final Recording source = new Recording("cafe".getBytes(StandardCharsets.UTF_16LE));
+        final Ran decoded = stream(utf16, source);
+
+        assertThat(compile(utf16).transcodeFrom()).isNotNull();
+        assertThat(decoded.messages()).isEmpty();
+        assertThat(decoded.output()).isEqualTo("cafe");
+        assertThat(source.opened).isEqualTo(1);
+        assertThat(source.closed).isEqualTo(1);
+    }
+
+    /// A transcoded input that cannot be closed, every byte read, is the run's last message, what
+    /// it wrote and said before standing.
+    @Test
+    void aTranscodedInputThatCannotBeClosedIsTheRunsLastWord() {
+        final String utf16 = BYTES.replace("\"encoding\": \"utf-16le\"", "")
+                .replace("\"encoding\": \"utf-8\"", "\"encoding\": \"utf-16le\"");
+        final Recording source = new Recording("cafe".getBytes(StandardCharsets.UTF_16LE));
+        source.closeFails = true;
+        final Ran decoded = stream(utf16, source);
+
+        assertThat(decoded.output()).isEqualTo("cafe");
+        assertThat(decoded.messages()).extracting(Message::severity, Message::text).containsExactly(tuple(
+                Severity.FATAL, "Reading the input failed: java.io.IOException: The reader cannot be closed"));
+    }
+
+    // A run over a source, given no place to spill to
+    private static Ran stream(final String project, final StreamSource source) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Run.stream(compile(project), source, new XmlByteSink(output),
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
+        return new Ran(output.toString(StandardCharsets.UTF_8), messages);
+    }
+
     // A streamed run, given a place to spill to, or none where it is null
     private static Ran stream(final String project, final String input, final SpillPlace place) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -214,5 +285,46 @@ class TestRun {
     /// What a run wrote, and what it said.
     private record Ran(String output, List<Message> messages) {
 
+    }
+
+    /// A source that seeks, over bytes held, which counts the readers it opens and those closed.
+    private static final class Recording implements StreamSource {
+
+        private final byte[] bytes;
+        private int opened;
+        private int closed;
+        private boolean closeFails;
+
+        private Recording(final String text) {
+            this(text.getBytes(StandardCharsets.UTF_8));
+        }
+
+        private Recording(final byte[] bytes) {
+            this.bytes = bytes;
+        }
+
+        @Override
+        public Access access() {
+            return Access.SEEKABLE;
+        }
+
+        @Override
+        public long length() {
+            return bytes.length;
+        }
+
+        @Override
+        public InputStream open(final long position) {
+            opened++;
+            return new ByteArrayInputStream(bytes, (int) position, bytes.length - (int) position) {
+                @Override
+                public void close() throws IOException {
+                    closed++;
+                    if (closeFails) {
+                        throw new IOException("The reader cannot be closed");
+                    }
+                }
+            };
+        }
     }
 }

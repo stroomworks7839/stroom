@@ -47,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// input, read by a `record` template, writes the fixture's golden as its native arm does.
 class TestParquetRead {
 
-    private static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"))
+    static final Path CITIES = Path.of(System.getProperty("stroom.shapeshifter.fixtures"))
             .resolve("projects").resolve("parquet_cities");
 
     private static final String PROJECT = """
@@ -69,7 +69,7 @@ class TestParquetRead {
             """;
 
     /// The document reading the input itself as Parquet, a stream root that reads it once.
-    private static final String ROOT = PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
+    static final String ROOT = PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
                     + "[{\"capture\": {\"group\": 0}}]}, \"mode\": \"file\"}}]}",
             "\"body\": [{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
             + "\"read\": {\"format\": \"parquet\"}, \"mode\": \"rows\"}}]}")

@@ -35,6 +35,7 @@ import stroom.shapeshifter.engine.value.ByteSource;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
@@ -106,7 +107,29 @@ public final class Run {
                                        final Instrument instrument,
                                        final RunMode mode,
                                        final Services services) {
-        return new Run(compiled, sink, instrument, mode, services).run(transcoded(compiled, input), false);
+        return new Run(compiled, sink, instrument, mode, services).run(StreamSource.forward(input), false);
+    }
+
+    /// Run a compiled configuration over a source, through the window, as a run over a stream is:
+    /// where the source seeks, a stream root that must seek in its input reads it where it lies
+    /// rather than a copy (design 50 phase 5, 5b). An input to be transcoded is read once in order
+    /// whatever its source, since what is decoded is no longer where the source has it.
+    ///
+    /// @param compiled   the configuration, compiled
+    /// @param input      the input's bytes as stored: the run closes every reader it opens on the
+    ///                   source, and whatever backs the source stays its caller's
+    /// @param sink       where the output is written
+    /// @param instrument what watches the run, or [Instrument#NONE]
+    /// @param mode       normal, or a preview, which does not call impure functions (design 26 §4)
+    /// @param services   what the functions bound to this run may reach, and where it may spill
+    /// @return everything the engine had to say, in the order it said it
+    public static List<Message> stream(final CompiledProject compiled,
+                                       final StreamSource input,
+                                       final OutputSink sink,
+                                       final Instrument instrument,
+                                       final RunMode mode,
+                                       final Services services) {
+        return new Run(compiled, sink, instrument, mode, services).run(input, false);
     }
 
     /// Run a compiled configuration over an input held whole. A match sequence's absolute seek
@@ -122,29 +145,40 @@ public final class Run {
                                       final Instrument instrument,
                                       final RunMode mode,
                                       final Services services) {
-        return new Run(compiled, sink, instrument, mode, services).run(transcoded(compiled, input), true);
+        return new Run(compiled, sink, instrument, mode, services).run(StreamSource.forward(input), true);
     }
 
     /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
     /// 19 phase 6): reported by default, replaced under `ignore_errors`. Never a stream root's
     /// input, which stays as stored (design 50 Q-P9): one that reads a binary format reads bytes no
     /// encoding describes, and the compile refuses any other over a transcode-family source.
-    private static InputStream transcoded(final CompiledProject compiled, final InputStream input) {
-        return compiled.transcodeFrom() != null && compiled.rootPlan().stream() == null
-                ? Transcode.wrap(input, compiled.transcodeFrom().charset(), compiled.project().source().ignoreErrors())
-                : input;
+    private InputStream transcoded(final InputStream input) {
+        return Transcode.wrap(input, compiled.transcodeFrom().charset(), compiled.project().source().ignoreErrors());
+    }
+
+    // Whether the input is decoded to UTF-8 before the window reads it
+    private boolean transcodes() {
+        return compiled.transcodeFrom() != null && compiled.rootPlan().stream() == null;
     }
 
     /// Run to the end, an abort included, and return everything the engine had to say. The input is
-    /// a stream over a source read once, in order (design 50 0c): the root reads it so, and phase
-    /// 2 hands it to a configuration as a stream.
-    private List<Message> run(final InputStream input, final boolean wholeBuffer) {
+    /// a stream over its source (design 50 0c), read once in order where nothing better is handed
+    /// to the run: the root reads it so, and phase 2 hands it to a configuration as a stream. An
+    /// input to be transcoded is opened, decoded as it is read, and closed within the run, so a
+    /// failure to read or close it is the run's last message.
+    private List<Message> run(final StreamSource input, final boolean wholeBuffer) {
         // Every file it copies deleted however the run ends
         final Spill spill = spillPlace == null ? null : new Spill(spillPlace, messages);
         body.spill(spill);
-        try {
+        try (InputStream decoding = transcodes() ? input.open(0) : null) {
             functions.bind();
-            document(TypedValue.Stream.over(StreamSource.forward(input)), wholeBuffer);
+            final StreamSource read = decoding == null
+                    ? input
+                    : StreamSource.forward(transcoded(decoding));
+            document(TypedValue.Stream.over(read), wholeBuffer);
+        } catch (final IOException e) {
+            // The transcoded input could not be closed, every byte read: said, as a failed read is
+            messages.add(new Message(Severity.FATAL, "Reading the input failed: " + e));
         } catch (final AbortRun ignored) {
             // The fatal message is the last thing the run has to say.
         } catch (final UncheckedIOException e) {
@@ -260,6 +294,10 @@ public final class Run {
     // A stream root's input copied to a file to seek in, or null where it cannot be, which an ERROR
     // says; with no place to copy to, the run ends
     private TypedValue.Stream spilled(final TypedValue.Stream stream, final CompiledTemplate document) {
+        // An input that seeks is read where it lies, and asks for no place to copy to
+        if (stream.source().access() == StreamSource.Access.SEEKABLE && stream.length() != StreamSource.UNKNOWN) {
+            return stream;
+        }
         final String needs = "Template '" + document.template().name() + "' captures its input, or reads it "
                              + "more than once";
         return body.spill(needs).seekable(stream, needs);
@@ -275,7 +313,20 @@ public final class Run {
                                final boolean rootIgnoreErrors,
                                final TypedValue.Stream stream,
                                final boolean wholeBuffer) {
-        final InputStream input = stream.open();
+        // A reader of a source that holds a resource, a file's channel, is closed with the loop
+        try (InputStream input = stream.open()) {
+            dispatchInput(roots, rootDispatch, rootIgnoreErrors, input, wholeBuffer);
+        } catch (final IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    // The loop over the input, opened
+    private void dispatchInput(final CompiledTemplate[] roots,
+                               final Dispatch rootDispatch,
+                               final boolean rootIgnoreErrors,
+                               final InputStream input,
+                               final boolean wholeBuffer) {
         final int bufferSize = wholeBuffer
                 ? Integer.MAX_VALUE
                 : Math.max(1, compiled.project().source().bufferSize());
