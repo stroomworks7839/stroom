@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.shared.SourceLocation;
+import stroom.resource.api.ResourceStore;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.FormatOption;
 import stroom.shapeshifter.engine.format.RecordFormat;
@@ -33,12 +34,19 @@ import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterText;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
+import stroom.ui.config.shared.SourceConfig;
+import stroom.util.shared.ResourceKey;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,6 +55,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /// The editor's four questions (design 43 §5), answered by the resource over the engine — with
@@ -69,7 +78,7 @@ class ShapeshifterResourceEndpointsTest {
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
-    });
+    }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
 
     @Test
     void goodProjectValidatesAndComesBackCanonical() {
@@ -164,7 +173,7 @@ class ShapeshifterResourceEndpointsTest {
                 () -> new StroomFunctionLibrary(Set.of()), () -> new StroomFormats(Set.of(new Delimited())),
                 () -> {
                     throw new IllegalStateException("no stream store here");
-                });
+                }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
         final ShapeshifterFormats.Format format = optioned.formats().format("delimited");
         assertThat(format.isTakesRoute()).isFalse();
         assertThat(format.isBinary()).isFalse();
@@ -268,6 +277,82 @@ class ShapeshifterResourceEndpointsTest {
     }
 
     @Test
+    void aBinaryReadsTrialRunsOverTheFileUploadedForIt() {
+        // A Parquet read's sample is a file chosen (design 50 step 4d2): uploaded, and read by its
+        // key as the caller's, whole
+        final ResourceKey key = new ResourceKey("k-1", "orders.parquet");
+        final ResourceStore uploads = mock(ResourceStore.class);
+        when(uploads.getTempFile(key)).thenReturn(Path.of(System.getProperty("stroom.shapeshifter.fixtures"),
+                "projects", "parquet_nested", "input.bin"));
+        final ShapeshifterResourceImpl withUploads = withUploads(uploads);
+        final String project = readTrial("{\"format\": \"parquet\"}").replace("\"name\", \"items\"",
+                "\"id\", \"customer\", \"items\"");
+
+        final ShapeshifterTrace trace = withUploads.preview(new ShapeshifterPreviewRequest(project, key));
+
+        assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
+        assertThat(trace.getMessages()).as("nothing went wrong").isEmpty();
+        assertThat(trace.getFrames()).as("a frame for each order").isNotEmpty();
+        assertThat(trace.getFrames()).extracting(ShapeshifterTrace.Frame::getParentId).containsOnly(0L);
+        final ShapeshifterTrace.Frame first = trace.getFrames().get(0);
+        assertThat(trace.getGroups()).filteredOn(group -> group.getFrameId() == first.getId() && group.getIndex() > 0)
+                .extracting(ShapeshifterTrace.Group::getName).containsExactly("id", "customer", "items");
+    }
+
+    @Test
+    void aFileNoLongerHeldIsSaid() {
+        final ShapeshifterResourceImpl withUploads = withUploads(mock(ResourceStore.class));
+
+        final ShapeshifterTrace trace = withUploads.preview(new ShapeshifterPreviewRequest(
+                readTrial("{\"format\": \"parquet\"}"), new ResourceKey("k-gone", "orders.parquet")));
+
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).containsExactly(
+                "The sample could not be read: the file chosen is no longer held: choose it again");
+    }
+
+    @Test
+    void aFileShownInPartIsCalledAFile(@TempDir final Path dir) throws IOException {
+        // More of the file than the viewer fetches: run whole, shown in part, and said of the file
+        final ResourceKey key = new ResourceKey("k-1", "big.parquet");
+        final ResourceStore uploads = mock(ResourceStore.class);
+        final int size = (int) new SourceConfig().getMaxCharactersPerFetch() + 10;
+        when(uploads.getTempFile(key)).thenReturn(Files.write(dir.resolve("big"), new byte[size]));
+
+        final ShapeshifterTrace trace = withUploads(uploads).preview(new ShapeshifterPreviewRequest(
+                readTrial("{\"format\": \"parquet\"}"), key));
+
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).contains(
+                "The input shown is the first " + (size - 10) + " bytes of the " + size + " the file was run over");
+    }
+
+    @Test
+    void aSampleFileReplacedIsForgotten() {
+        final ResourceStore uploads = mock(ResourceStore.class);
+        final ResourceKey key = new ResourceKey("k-1", "orders.parquet");
+
+        withUploads(uploads).forgetSample(key);
+
+        verify(uploads).deleteTempFile(key);
+    }
+
+    @Test
+    void aSampleFileOnAStroomWithNoUploadsIsSaidNotHeld() {
+        // Headless binds no resource store: a file is never held there, and nothing is let go of
+        final ShapeshifterResourceImpl headless = new ShapeshifterResourceImpl(null, null,
+                () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
+            throw new IllegalStateException("no stream store here");
+        }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
+        final ResourceKey key = new ResourceKey("k-1", "orders.parquet");
+
+        final ShapeshifterTrace trace = headless.preview(new ShapeshifterPreviewRequest(
+                readTrial("{\"format\": \"parquet\"}"), key));
+        headless.forgetSample(key);
+
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).containsExactly(
+                "The sample could not be read: the file chosen is no longer held: choose it again");
+    }
+
+    @Test
     void previewOfAProjectThatWillNotCompileIsMessagesOnly() {
         final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest("{\"name\": \"x\"}", "abc"));
         assertThat(trace.isCompiled()).isFalse();
@@ -343,7 +428,8 @@ class ShapeshifterResourceEndpointsTest {
         final StreamSamples samples = mock(StreamSamples.class);
         when(samples.read(any(), anyBoolean())).thenReturn(sample);
         return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
-                () -> InstalledFormats.STROOM, () -> samples);
+                () -> InstalledFormats.STROOM, () -> samples,
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
     }
 
     @Test
@@ -391,6 +477,14 @@ class ShapeshifterResourceEndpointsTest {
     }
 
     private static final String PROJECT_UTF8 = PROJECT.replace("[a-z]+", "[^\\\\n]+");
+
+    // A resource whose sample files are held by the store given
+    private static ShapeshifterResourceImpl withUploads(final ResourceStore uploads) {
+        return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
+                () -> InstalledFormats.STROOM, () -> {
+            throw new IllegalStateException("no stream store here");
+        }, () -> new UploadedSamples(Optional.of(() -> uploads), SourceConfig::new));
+    }
 
     // A format of options of every kind and no route, as none of Stroom's own yet has
     private static final class Delimited implements RecordFormat {

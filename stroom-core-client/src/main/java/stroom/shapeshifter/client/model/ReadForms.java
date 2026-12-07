@@ -102,6 +102,12 @@ public final class ReadForms {
             + " lies, and listed with the fields above. The read is written on its card; the card is still"
             + " open behind the workbench.";
 
+    /// What a binary read's trial is, beside it in the workbench (design 50 step 4d2).
+    public static final String FILE_TRIAL =
+            "Choose a file of what the read reads: it is uploaded, and each record the read finds in it is"
+            + " listed with the fields above, and marked where it lies where the format says. Up to 256 MiB of"
+            + " it is read. The read is written on its card; the card is still open behind the workbench.";
+
     /// A read as a line: its format, and where its records are.
     ///
     /// @param read The read.

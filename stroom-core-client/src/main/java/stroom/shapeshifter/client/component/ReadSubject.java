@@ -18,6 +18,7 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.widget.component.client.Component;
+import stroom.widget.form.client.component.FileChooser;
 import stroom.widget.text.client.Label;
 
 import com.google.gwt.core.client.GWT;
@@ -31,7 +32,7 @@ import java.util.List;
 /// A read on a dispatch as the workbench's subject (design 50 step 4d): what it reads, its route
 /// and options, and the fields of the records it hands the mode, a line for each record template
 /// there. The read is written on its card, so nothing here is edited; the sample beside it is what
-/// it is tried on.
+/// it is tried on, or for a binary format a file chosen here (design 50 step 4d2).
 public class ReadSubject extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
@@ -42,6 +43,10 @@ public class ReadSubject extends Component {
     Label options;
     @UiField
     FlowPanel fields;
+    @UiField
+    FlowPanel file;
+    @UiField
+    FileChooser fileChooser;
     @UiField
     Label description;
 
@@ -69,6 +74,18 @@ public class ReadSubject extends Component {
             label.setStyleName("edit-form__description");
             fields.add(label);
         }
+    }
+
+    /// Shows the file chooser, for a binary format's sample, or hides it (design 50 step 4d2).
+    ///
+    /// @param visible Whether the read's sample is a file chosen.
+    public void setFileVisible(final boolean visible) {
+        file.setVisible(visible);
+    }
+
+    /// @return The chooser of a binary read's sample file, which its controller uploads.
+    public FileChooser getFileChooser() {
+        return fileChooser;
     }
 
     /// Shows what the trial is, and anything that holds of it.

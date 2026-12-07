@@ -17,6 +17,7 @@
 package stroom.shapeshifter.shared;
 
 import stroom.util.shared.FetchWithUuid;
+import stroom.util.shared.ResourceKey;
 import stroom.util.shared.ResourcePaths;
 import stroom.util.shared.RestResource;
 
@@ -90,6 +91,17 @@ public interface ShapeshifterResource extends RestResource, DirectRestService, F
             summary = "Run a project over a sample once, whole, and return everything the run did",
             operationId = "shapeshifterPreview")
     ShapeshifterTrace preview(@Parameter(description = "request", required = true) ShapeshifterPreviewRequest request);
+
+    /// Lets go of a sample file the caller uploaded and has since replaced with another (design 50
+    /// step 4d2), rather than leave it held for the store's hour.
+    ///
+    /// @param sampleFile The replaced upload's key.
+    @POST
+    @Path("/forgetSample")
+    @Operation(
+            summary = "Let go of a sample file the caller uploaded and has since replaced",
+            operationId = "shapeshifterForgetSample")
+    void forgetSample(@Parameter(description = "sampleFile", required = true) ResourceKey sampleFile);
 
     @GET
     @Path("/library")

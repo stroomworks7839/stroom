@@ -453,7 +453,7 @@ public final class ShapeshifterPaneStories {
         }
 
         @Override
-        public void tryRead(final ReadFormat read, final String mode, final String notTried) {
+        public void tryRead(final ReadFormat read, final String mode, final boolean binary) {
             // The pane opens no card, so never tries a read
         }
 

@@ -52,6 +52,7 @@ import stroom.shapeshifter.shared.ShapeshifterText;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
 import stroom.util.shared.EntityServiceException;
+import stroom.util.shared.ResourceKey;
 
 import jakarta.inject.Inject;
 import jakarta.inject.Provider;
@@ -71,18 +72,21 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
     private final Provider<StroomFunctionLibrary> functionLibraryProvider;
     private final Provider<StroomFormats> formatsProvider;
     private final Provider<StreamSamples> streamSamplesProvider;
+    private final Provider<UploadedSamples> uploadedSamplesProvider;
 
     @Inject
     ShapeshifterResourceImpl(final Provider<ShapeshifterStore> storeProvider,
                              final Provider<DocumentResourceHelper> documentResourceHelperProvider,
                              final Provider<StroomFunctionLibrary> functionLibraryProvider,
                              final Provider<StroomFormats> formatsProvider,
-                             final Provider<StreamSamples> streamSamplesProvider) {
+                             final Provider<StreamSamples> streamSamplesProvider,
+                             final Provider<UploadedSamples> uploadedSamplesProvider) {
         this.storeProvider = storeProvider;
         this.documentResourceHelperProvider = documentResourceHelperProvider;
         this.functionLibraryProvider = functionLibraryProvider;
         this.formatsProvider = formatsProvider;
         this.streamSamplesProvider = streamSamplesProvider;
+        this.uploadedSamplesProvider = uploadedSamplesProvider;
     }
 
     @Override
@@ -185,13 +189,17 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
         }
         final byte[] input = sample.bytes();
         final List<ShapeshifterMessage> messages = new ArrayList<>();
+        // What the sample was read from: a file the caller chose, or a stored record
+        final String from = request.getSample() == null && request.getSampleFile() != null
+                ? "file"
+                : "record";
         if (sample.truncated()) {
             messages.add(message(Severity.WARNING, "The sample is the first " + input.length
-                                                   + " bytes of the record, which holds more"));
+                                                   + " bytes of the " + from + ", which holds more"));
         }
         if (sample.shown() < input.length) {
             messages.add(message(Severity.INFO, "The input shown is the first " + sample.shown() + " bytes of the "
-                                                + input.length + " the record was run over"));
+                                                + input.length + " the " + from + " was run over"));
         }
         messages.addAll(compiling);
         // A binary record is run whole and shown in part: only the part shown is decoded and
@@ -229,6 +237,13 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
                 timings(recorder), messages, runNanos, shown.charset().name());
     }
 
+    /// Lets go of a sample file the caller uploaded and has since replaced (design 50 step 4d2).
+    @AutoLogged(OperationType.UNLOGGED)
+    @Override
+    public void forgetSample(final ResourceKey sampleFile) {
+        uploadedSamplesProvider.get().forget(sampleFile);
+    }
+
     /// The bytes to run over: the text the caller sent, as UTF-8, or the record it named, read as
     /// it is stored, under the caller's own permissions (design 18 Q2 - the document never holds
     /// data, so the editor asks for it by location every run; design 46 §6.5 - a binary record
@@ -241,6 +256,10 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             final String text = request.getSample();
             return new StreamSamples.Sample(text.getBytes(ShownText.ofSample(request.getSampleEncoding(), text)),
                     false);
+        }
+        if (request.getSampleFile() != null) {
+            // A file the caller chose, a binary format's sample (design 50 step 4d2): its bytes
+            return uploadedSamplesProvider.get().read(request.getSampleFile());
         }
         if (request.getSourceLocation() == null) {
             return new StreamSamples.Sample(new byte[0], false);

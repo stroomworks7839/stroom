@@ -83,6 +83,12 @@ public class FileChooser extends Component {
         this.onChange = onChange;
     }
 
+    /// Lets go of the chosen file once it has been uploaded, so that choosing the same file again
+    /// is a change, as it is not while the input still holds it. The name shown is kept.
+    public void releaseFile() {
+        fileInput.setValue("");
+    }
+
     /// Puts the focus on the button.
     public void focus() {
         chooseFile.setFocus(true);

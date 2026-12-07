@@ -38,6 +38,7 @@ import stroom.shapeshifter.shared.ShapeshifterTrace.Attempt;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Group;
 import stroom.util.client.DelayedUpdate;
+import stroom.util.shared.ResourceKey;
 import stroom.widget.component.client.Controller;
 
 import com.google.gwt.core.client.GWT;
@@ -101,9 +102,11 @@ public class SampleController extends Controller {
     private Consumer<String> onPinLabel = label -> {
     };
     // The project a read on a dispatch is tried with, when a read is the subject, else null
-    // (design 50 step 4d); and why it is not tried, where it cannot be
+    // (design 50 step 4d); whether its sample is a file chosen, a binary format's (step 4d2);
+    // and the file last uploaded for one, which serves every binary read until another is chosen
     private Project readTrial;
-    private String readNotTried;
+    private boolean readFromFile;
+    private ResourceKey readFile;
 
     @Inject
     public SampleController(final EventBus eventBus, final Sample view, final RestFactory restFactory) {
@@ -207,12 +210,13 @@ public class SampleController extends Controller {
     /// A read on a dispatch as the subject (design 50 step 4d): tried as
     /// [Templates#readExperiment], on what the author pastes, the payload the dispatch would hand
     /// the read (Q-E5), not the document's input. A sample seeded from the run, and not changed,
-    /// is the document's, and is cleared; one the author typed is kept.
+    /// is the document's, and is cleared; one the author typed is kept. A binary format's sample
+    /// is a file chosen instead ([#setReadFile], step 4d2), shown as the run read it.
     ///
     /// @param read The read, as its card holds it.
     /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param notTried Why the read cannot be tried here, or null where it can.
-    public void setRead(final ReadFormat read, final String mode, final String notTried) {
+    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
+    public void setRead(final ReadFormat read, final String mode, final boolean binary) {
         if (host.getProject() == null) {
             // Nothing to try a read in
             view.showNothing("");
@@ -234,8 +238,36 @@ public class SampleController extends Controller {
         experiment = null;
         colour = Templates.colour(0);
         readTrial = trial;
-        readNotTried = notTried;
+        readFromFile = binary;
+        view.setFromFile(binary);
         run();
+    }
+
+    /// The file uploaded for a binary read's sample (design 50 step 4d2), tried at once. The file
+    /// it replaces is let go of on the server, rather than held there for the store's hour.
+    ///
+    /// @param key The uploaded file's key, which the server reads as the uploader's, or null for
+    ///            none: one being chosen, or whose upload failed.
+    public void setReadFile(final ResourceKey key) {
+        if (readFile != null && !readFile.equals(key)) {
+            forget(readFile);
+        }
+        readFile = key;
+        if (readTrial != null && readFromFile) {
+            run();
+        }
+    }
+
+    // An upload replaced, let go of: nothing waits on it, and its failing is no matter, as the
+    // store lets go of it within the hour anyway
+    private void forget(final ResourceKey key) {
+        restFactory
+                .create(RESOURCE)
+                .call(res -> res.forgetSample(key))
+                .onFailure(error -> {
+                })
+                .owner(this)
+                .exec();
     }
 
     // A subject other than the one shown: what was isolated and found of the last goes with it
@@ -254,7 +286,8 @@ public class SampleController extends Controller {
 
     private void subject(final String key, final Template template, final String colour, final String templateId) {
         readTrial = null;
-        readNotTried = null;
+        readFromFile = false;
+        view.setFromFile(false);
         final boolean changed = newSubject(key);
         final String current = view.getSample();
         // A new subject is seeded from the run, and so is an empty box - the first run after the
@@ -378,7 +411,12 @@ public class SampleController extends Controller {
         if (project == null) {
             return;
         }
-        final String key = project + '\u0000' + sample + '\u0000' + seedEncoding;
+        final ResourceKey file = readFromFile
+                ? readFile
+                : null;
+        final String key = project + '\u0000' + sample + '\u0000' + seedEncoding + '\u0000' + (file != null
+                ? file.getKey()
+                : "");
         if (running) {
             // One request in flight; the edit that arrived meanwhile runs when this one lands.
             runAgain = true;
@@ -391,9 +429,12 @@ public class SampleController extends Controller {
         }
         requested = key;
         running = true;
+        final ShapeshifterPreviewRequest request = file != null
+                ? new ShapeshifterPreviewRequest(project, file)
+                : new ShapeshifterPreviewRequest(project, sample, null, seedEncoding);
         restFactory
                 .create(RESOURCE)
-                .method(res -> res.preview(new ShapeshifterPreviewRequest(project, sample, null, seedEncoding)))
+                .method(res -> res.preview(request))
                 .onSuccess(result -> {
                     running = false;
                     trace = result;
@@ -433,12 +474,13 @@ public class SampleController extends Controller {
     private String trialProject(final Template template, final String sample) {
         final String why;
         if (readTrial != null) {
-            // A read is tried only on what is pasted for it, and an empty box is asked to be filled
-            why = readNotTried != null
-                    ? readNotTried
-                    : sample.isEmpty()
-                            ? ""
-                            : null;
+            // A read is tried only on what is pasted, or the file chosen, for it: with none, the
+            // sample asks for one
+            why = (readFromFile
+                    ? readFile == null
+                    : sample.isEmpty())
+                    ? ""
+                    : null;
         } else if (template == null) {
             why = "";
         } else if (!SampleTrial.tries(template.match())) {
@@ -471,9 +513,12 @@ public class SampleController extends Controller {
                         : "; ").append(message.getText());
             }
             onStopped.accept(null);
-            view.showNothing((readTrial != null
-                    ? "The read cannot be tried: "
-                    : "The match does not compile: ") + why);
+            // A sample that could not be read, as a file no longer held, is no fault of the read
+            view.showNothing((!trace.isSampleRead()
+                    ? ""
+                    : readTrial != null
+                            ? "The read cannot be tried: "
+                            : "The match does not compile: ") + why);
             return;
         }
         final String text = trace.getInput();

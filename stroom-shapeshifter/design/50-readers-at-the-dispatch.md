@@ -1043,7 +1043,7 @@ once. Each record is a top-level frame, marked where it lies (`SampleTrial.place
 `Record n`, and listed with its fields, which have no values to show (F-Q2); the bar counts
 records. A read the compile refuses, its route or options, says *The read cannot be tried*
 and why; a sample it cannot read says why over the sample, as a match's trial does. A binary
-format is not tried yet: the workbench says its sample is a file. The resource's tests run the
+format was not tried yet: the workbench said its sample is a file (4d2 tries it). The resource's tests run the
 experiment's shape through the engine: the records placed and their fields named, a sample that
 is not JSON said, and an XML route with a prefix refused at compile.
 
@@ -1055,6 +1055,36 @@ before its own answer, as a document run's recolouring makes, draws nothing rath
 last template's matches as records. `Templates.readExperiment` requires a project, and the sample
 shows nothing where the host has none. Its tests are `TestTemplates`', and `Modes.recordFields`
 and `recordTemplates` have their own.
+
+**Built, 4d2 (2026-12-07).** A binary format's read is tried on a file chosen beside it: the
+workbench's read subject shows a *Sample file* chooser (Stroom's `FileChooser`) where the format
+is binary, and the file is uploaded as it is chosen, to the upload servlet every Stroom upload
+uses, which keeps it in the user's resource store. The trial then sends the file's key in place
+of text, `ShapeshifterPreviewRequest.sampleFile`, and the server reads it as the uploader's
+(`UploadedSamples`): whole, up to the editor's sample bound of 256 MiB (Q-S4),
+as a record a binary format reads from the stream store is, and shown no further than the
+viewer fetches. The store keeps an upload an hour from when it was last read, and only for its
+uploader; a key it no longer holds says *the file chosen is no longer held: choose it again*
+over the sample. The sample is the file's bytes a byte to a character, as a binary record's is
+shown, marked with the records as a pasted sample is, and not opened to be typed in; what was
+typed for a text subject is kept for when the subject is text again. The file chosen serves
+every binary read tried until another is chosen. An upload that fails is said, and nothing is
+tried. The resource's tests run `parquet_nested`'s input through a Parquet read's trial, each
+order a record at the top with its fields named.
+
+From its review, ruled 2026-12-07. The resource store is bound optionally (`ShapeshifterModule`),
+and the uploads are read by a class of their own, `UploadedSamples`: headless binds no store, and
+the resource, which headless binds, would otherwise stop its injector being made; there a file is
+never held. (`TestHeadless` fails before and after this step on reference data's bindings,
+which `CliModule` leaves out; that is not this step's.) The file held is let go of as soon as
+another is chosen, so a choice cancelled or an upload failed tries nothing rather than the last
+file under the new one's name, and the sample asks for an upload. The replaced upload is let go
+of on the server too (`POST /forgetSample`), rather than held for the store's hour. The chooser's
+input lets go of its file once it is sent, keeping the name shown, so the same file can be
+chosen again once the server no longer holds it. A sample that could not be read is said as the
+sample's fault, not as *The read cannot be tried*; an empty file run over is said to be empty,
+not missing; the server's messages call a file a file, not a record; and the sample's tooltip
+offers no editing while it is a file.
 
 Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
 

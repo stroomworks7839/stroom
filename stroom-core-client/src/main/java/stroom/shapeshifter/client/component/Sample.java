@@ -45,6 +45,12 @@ import java.util.function.IntConsumer;
 
 public class Sample extends Component {
 
+    private static final String EDIT_TITLE = "Seeded from the selected match. Click a mark to keep its group shown;"
+                                             + " double-click, or Enter, to edit the sample: this never runs the"
+                                             + " document.";
+    private static final String FILE_TITLE = "The file chosen beside the read, as the read was run over it. Click a"
+                                             + " mark to keep it shown.";
+
     // How soon, and how near, a second click has to be to make a double click: the common
     // desktop default, and a few pixels of a hand's tremor
     private static final double DOUBLE_CLICK_MS = 500;
@@ -63,6 +69,8 @@ public class Sample extends Component {
     private int lastClickY;
     // The marked sample as last set, so that the same marks are not set again
     private SafeHtml shownMarks;
+    // Whether the sample is a file chosen elsewhere rather than text typed here: shown, not edited
+    private boolean fromFile;
 
     private static final Binder BINDER = GWT.create(Binder.class);
 
@@ -102,8 +110,7 @@ public class Sample extends Component {
         // marks it again; Escape goes no further, as it would close the workbench.
         read.getElement().setAttribute("role", "region");
         read.getElement().setAttribute("aria-label", "Sample, its matches marked: Enter to edit it");
-        read.setTitle("Seeded from the selected match. Click a mark to keep its group shown; double-click, "
-                      + "or Enter, to edit the sample: this never runs the document.");
+        read.setTitle(EDIT_TITLE);
         // Counted here rather than left to the browser's dblclick: the first click can select a
         // tree's node, which draws other marks, and the browser does not count a second click on
         // an element that was not there for the first
@@ -152,8 +159,11 @@ public class Sample extends Component {
     }
 
 
-    // The field in place of the marked sample, with the keyboard in it
+    // The field in place of the marked sample, with the keyboard in it: never a file's
     private void edit() {
+        if (fromFile) {
+            return;
+        }
         read.setVisible(false);
         sample.setVisible(true);
         sample.setFocus(true);
@@ -183,6 +193,24 @@ public class Sample extends Component {
 
     public void setSample(final String text) {
         sample.setText(text);
+    }
+
+    /// Makes the sample a file chosen elsewhere, a binary read's (design 50 step 4d2), or text
+    /// typed here again. A file's is shown as the run read it, and is not edited; what was typed
+    /// is kept for when the sample is text again.
+    ///
+    /// @param fromFile Whether the sample is a file.
+    public void setFromFile(final boolean fromFile) {
+        if (fromFile && sample.isVisible()) {
+            read();
+        }
+        this.fromFile = fromFile;
+        read.getElement().setAttribute("aria-label", fromFile
+                ? "Sample, the file chosen, its records marked"
+                : "Sample, its matches marked: Enter to edit it");
+        read.setTitle(fromFile
+                ? FILE_TITLE
+                : EDIT_TITLE);
     }
 
     /// Shows what the match found in the sample.
@@ -236,7 +264,7 @@ public class Sample extends Component {
             html.appendHtmlConstant("</table>");
         }
         table.setHTML(html.toSafeHtml());
-        showUnmarked(text);
+        showUnmarked(text, true);
         this.failure.setText(failure == null
                 ? ""
                 : failure);
@@ -252,9 +280,12 @@ public class Sample extends Component {
     public void showNothing(final String why) {
         samplePane.setNote(null);
         failure.setVisible(false);
-        shownMarks = Marks.render(sample.getText(), List.of());
+        final String text = fromFile
+                ? ""
+                : sample.getText();
+        shownMarks = Marks.render(text, List.of());
         matches.setHTML(shownMarks);
-        showUnmarked(sample.getText());
+        showUnmarked(text, false);
         if (!why.isEmpty()) {
             nothing.setText(why);
             nothing.setVisible(true);
@@ -263,13 +294,18 @@ public class Sample extends Component {
         noDetail.setVisible(false);
     }
 
-    // The sample shown, and in place of it, if it is empty, what to do about that
-    private void showUnmarked(final String text) {
+    // The sample shown, and in place of it, if it is empty, what to do about that: a file that was
+    // run over and is empty is said to be so, not to be missing
+    private void showUnmarked(final String text, final boolean run) {
         final boolean empty = text == null || text.isEmpty();
         matches.setVisible(!empty);
-        nothing.setText(empty
-                ? "No sample. Click to type or paste one."
-                : "");
+        nothing.setText(!empty
+                ? ""
+                : !fromFile
+                        ? "No sample. Click to type or paste one."
+                        : run
+                                ? "The file chosen is empty."
+                                : "No file uploaded. Choose one beside the read to try it on.");
         nothing.setVisible(empty);
     }
 

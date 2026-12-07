@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.docstore.api.DocumentStoreBinder;
+import stroom.resource.api.ResourceStore;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 import stroom.util.entityevent.EntityEvent;
@@ -26,6 +27,7 @@ import stroom.util.shared.Clearable;
 
 import com.google.inject.AbstractModule;
 import com.google.inject.multibindings.Multibinder;
+import com.google.inject.multibindings.OptionalBinder;
 
 /// The document type, its REST resource and the compiled-configuration pool. The pipeline element
 /// itself is bound by [ShapeshifterPipelineElementModule], because element modules are
@@ -39,6 +41,9 @@ public class ShapeshifterModule extends AbstractModule {
         RestResourcesBinder.create(binder())
                 .bind(ShapeshifterResourceImpl.class);
 
+        // A binary read's sample is a file uploaded to the user's resource store (design 50 step
+        // 4d2), which a Stroom with no uploads, as headless is, does not bind
+        OptionalBinder.newOptionalBinder(binder(), ResourceStore.class);
         bind(ShapeshifterParserFactoryPool.class).to(ShapeshifterParserFactoryPoolImpl.class);
         // Design 26: Stroom's functions as Shapeshifter functions, one multibinder like the XSLT ones.
         install(new ShapeshifterFunctionModule());

@@ -62,8 +62,8 @@ public interface ProjectHost {
     ///
     /// @param read The read, as its card holds it.
     /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param notTried Why the read cannot be tried there, or null where it can.
-    void tryRead(ReadFormat read, String mode, String notTried);
+    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
+    void tryRead(ReadFormat read, String mode, boolean binary);
 
     void declareMode(String mode);
 

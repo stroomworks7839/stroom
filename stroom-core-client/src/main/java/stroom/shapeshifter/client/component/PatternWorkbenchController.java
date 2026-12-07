@@ -17,6 +17,7 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.alert.client.event.AlertEvent;
+import stroom.importexport.client.ImportUtil;
 import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.ReadForms;
@@ -28,6 +29,7 @@ import stroom.svg.shared.SvgImage;
 import stroom.widget.button.client.ToolbarButton;
 import stroom.widget.component.client.Contexts;
 import stroom.widget.component.client.Controller;
+import stroom.widget.form.client.component.FileChooserController;
 import stroom.widget.util.client.MouseUtil;
 
 import com.google.inject.Inject;
@@ -53,6 +55,7 @@ public class PatternWorkbenchController extends Controller {
     private final MatchEditorController matchEditor;
     private final GuardAndLimitsController guardAndLimits;
     private final ReadSubject readSubject;
+    private final FileChooserController fileChooser;
     private final ToolbarButton closeButton;
 
     private ProjectHost host;
@@ -74,9 +77,16 @@ public class PatternWorkbenchController extends Controller {
                                      final SampleController sample,
                                      final MatchEditorController matchEditor,
                                      final GuardAndLimitsController guardAndLimits,
-                                     final ReadSubject readSubject) {
+                                     final ReadSubject readSubject,
+                                     final FileChooserController fileChooser) {
         super(eventBus);
         this.readSubject = readSubject;
+        // A binary read's sample is a file chosen (design 50 step 4d2): uploaded as it is chosen,
+        // and tried by its key, the server reading it as the uploader's
+        this.fileChooser = own(fileChooser);
+        fileChooser.attach(readSubject.getFileChooser());
+        fileChooser.setTaskMonitorFactory(null, "Uploading the sample");
+        readSubject.getFileChooser().setOnChange(this::uploadSample);
         this.view = view;
         initWidget(view);
         this.sample = own(sample);
@@ -296,8 +306,8 @@ public class PatternWorkbenchController extends Controller {
     ///
     /// @param read The read, as its card holds it.
     /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param notTried Why the read cannot be tried here, or null where it can.
-    public void setRead(final ReadFormat read, final String mode, final String notTried) {
+    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
+    public void setRead(final ReadFormat read, final String mode, final boolean binary) {
         // A part's name being typed goes with the part, as it does when another part is shown
         view.getSubject().close();
         part = null;
@@ -306,9 +316,30 @@ public class PatternWorkbenchController extends Controller {
         view.showGuardAndLimits(false);
         readSubject.setRead(ReadForms.readLine(read), ReadForms.optionsLine(read));
         readSubject.setFields(ReadForms.fieldLines(host.getProject(), mode));
-        readSubject.setDescription(ReadForms.TRIAL);
+        readSubject.setDescription(binary
+                ? ReadForms.FILE_TRIAL
+                : ReadForms.TRIAL);
+        readSubject.setFileVisible(binary);
         view.setEditor(readSubject);
         recolour(null, null);
-        sample.setRead(read, mode, notTried);
+        sample.setRead(read, mode, binary);
+    }
+
+    // The file chosen for a binary read's sample, uploaded and tried. The file held until now is
+    // let go of at once, so that a choice cancelled or an upload failed tries nothing rather than
+    // the last file; and the input lets go of the file once it is sent, so that the same file can
+    // be chosen again, as it must be once the server no longer holds it.
+    private void uploadSample() {
+        sample.setReadFile(null);
+        if (fileChooser.getFilename().isEmpty()) {
+            return;
+        }
+        fileChooser.upload(ImportUtil.getImportFileURL(), key -> {
+            readSubject.getFileChooser().releaseFile();
+            sample.setReadFile(key);
+        }, message -> {
+            readSubject.getFileChooser().releaseFile();
+            AlertEvent.fireError(this, "The sample could not be uploaded: " + message, null);
+        });
     }
 }

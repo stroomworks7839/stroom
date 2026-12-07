@@ -25,6 +25,7 @@ import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
+import stroom.ui.config.shared.SourceConfig;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -38,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -190,7 +192,7 @@ class TestShapeshifterFormats {
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
-    });
+    }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
 
     /// A parser from a factory made the ordinary way reads the json template's records.
     @Test
@@ -540,7 +542,8 @@ class TestShapeshifterFormats {
         when(samples.read(any(), anyBoolean())).thenReturn(
                 new StreamSamples.Sample(Files.readAllBytes(CITIES_INPUT), false));
         final ShapeshifterResourceImpl streaming = new ShapeshifterResourceImpl(null, null,
-                () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> samples);
+                () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> samples,
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
         final SourceLocation location = SourceLocation.builder(42L).build();
 
         streaming.preview(new ShapeshifterPreviewRequest(CITIES, null, location));
@@ -631,6 +634,7 @@ class TestShapeshifterFormats {
         final StreamSamples samples = mock(StreamSamples.class);
         when(samples.read(any(), anyBoolean())).thenReturn(sample);
         return new ShapeshifterResourceImpl(null, null, () -> new StroomFunctionLibrary(Set.of()),
-                () -> InstalledFormats.STROOM, () -> samples);
+                () -> InstalledFormats.STROOM, () -> samples,
+                () -> new UploadedSamples(Optional.empty(), SourceConfig::new));
     }
 }

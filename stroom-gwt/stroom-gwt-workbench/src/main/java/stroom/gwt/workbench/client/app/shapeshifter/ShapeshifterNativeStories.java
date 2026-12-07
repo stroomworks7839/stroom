@@ -17,8 +17,10 @@
 package stroom.gwt.workbench.client.app.shapeshifter;
 
 import stroom.gwt.workbench.client.app.rest.JsonValues;
+import stroom.gwt.workbench.client.app.rest.RequestMatcher;
 import stroom.gwt.workbench.client.app.rest.RestFixtures;
 import stroom.gwt.workbench.client.app.rest.RestReply;
+import stroom.gwt.workbench.client.app.rest.UploadReply;
 import stroom.gwt.workbench.client.app.screen.ScreenHarness;
 import stroom.gwt.workbench.client.app.screen.StroomDom;
 import stroom.gwt.workbench.framework.client.play.Play;
@@ -64,6 +66,11 @@ public final class ShapeshifterNativeStories {
     private static final String TRY = "try this read on a sample";
     private static final String SAMPLE_REGION = "Sample, its matches marked: Enter to edit it";
     private static final String SAMPLE_FIELD = "Sample text to match against";
+    // A binary read's sample, a file chosen, and the file
+    private static final String FILE_REGION = "Sample, the file chosen, its records marked";
+    private static final String PARQUET_FILE = "orders.parquet";
+    private static final String NO_UPLOAD = "No file uploaded.";
+    private static final String FORGET_PATH = "/shapeshifter/v1/forgetSample";
     // What is pasted for the line's read, and the two records the trial finds in it, where they lie
     private static final String PAYLOAD = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";
     private static final String TRIAL_TRACE = """
@@ -435,7 +442,8 @@ public final class ShapeshifterNativeStories {
                 })
                 // A read the format refuses, its route here, is said where the records would be
                 .story("ATrialsRefusalIsSaid", context -> renderTrial(context, """
-                        {"compiled": false, "input": INPUT, "frames": [], "groups": [], "attempts": [],
+                        {"compiled": false, "sampleRead": true, "input": INPUT,
+                         "frames": [], "groups": [], "attempts": [],
                          "messages": [{"severity": "FATAL", "text": "json cannot follow the route people[*]/@x",
                                        "frameId": -1}]}""".replace("INPUT",
                         ShapeshifterEditorStories.asJsonString(PAYLOAD))))
@@ -457,18 +465,77 @@ public final class ShapeshifterNativeStories {
                             .toBeVisible());
                     play.expect(play.getByText(TextMatch.regex("^No records$"))).toBeVisible();
                 })
-                // A binary format's sample is a file, which the workbench cannot take yet: said, and
-                // nothing is asked of the server (the fixtures route no preview)
-                .story("ABinaryReadIsNotTriedYet", ShapeshifterNativeStories::render)
+                // A binary format's sample is a file chosen beside the read (design 50 step 4d2):
+                // asked for, uploaded as it is chosen, tried by its key, and shown, not edited
+                .story("ABinaryReadIsTriedOnAFileChosen", context -> renderFileTrial(context,
+                        UploadReply.success("res-1", PARQUET_FILE)))
                 .withPlay(play -> {
-                    final Play screen = play.screen();
-                    select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "parquet");
-                    play.click(card.getByRole("button", TRY));
-                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
-                            "parquet is a binary format: its sample is a file's bytes"))).toBeVisible());
+                    tryParquetRead(play);
+                    play.expect(play.getByText(TextMatch.containing(NO_UPLOAD))).toBeVisible();
+                    play.upload(play.querySelector(StroomDom.FILE_INPUT), PARQUET_FILE, PAYLOAD, "");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.regex("^2 records$"))).toBeVisible());
+                    // Let go of once sent, so the same file can be chosen again; its name still shown
+                    play.expect(play.querySelector(StroomDom.FILE_INPUT)).toHaveValue("");
+                    play.expect(play.getByText(PARQUET_FILE)).toBeVisible();
+                    play.expect(play.spy(ScreenHarness.UPLOAD_SPY))
+                            .toHaveBeenCalledWith("importfile.rpc", PARQUET_FILE, PAYLOAD);
+                    play.expect(play.spy(ScreenHarness.REQUEST_SPY)).toHaveBeenCalledWith(
+                            RequestMatcher.post(Walkthrough.PREVIEW_PATH)
+                                    .withJsonBodyContaining("{\"sampleFile\": {\"key\": \"res-1\"}}")
+                                    .toSpyMatcher());
+                    // A file's sample is shown as the run read it, and not opened to be typed in
+                    play.click(play.getByLabelText(FILE_REGION));
+                    play.keyboard("{Enter}");
+                    play.expect(play.getByLabelText(SAMPLE_FIELD)).not().toBeVisible();
+                })
+                // An upload that fails is said, and nothing is tried
+                .story("AFailedUploadIsSaid", context -> renderFileTrial(context,
+                        UploadReply.failure("the disk is full")))
+                .withPlay(play -> {
+                    tryParquetRead(play);
+                    final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
+                    play.upload(play.querySelector(StroomDom.FILE_INPUT), PARQUET_FILE, PAYLOAD, "");
+                    play.waitFor(() -> play.expect("told the upload failed",
+                            () -> String.valueOf(alert.getCalls()).contains(
+                                    "The sample could not be uploaded: the disk is full")).toEqual(true));
+                    play.expect(play.getByText(TextMatch.containing(NO_UPLOAD))).toBeVisible();
+                })
+                // A file replaced by one whose upload fails: the first let go of, on the server too,
+                // and nothing tried, rather than the first file under the second's name
+                .story("AFileReplacedIsLetGoOf", context -> renderFileTrial(context,
+                        UploadReply.success("res-1", PARQUET_FILE), UploadReply.failure("the disk is full")))
+                .withPlay(play -> {
+                    tryParquetRead(play);
+                    play.upload(play.querySelector(StroomDom.FILE_INPUT), PARQUET_FILE, PAYLOAD, "");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.regex("^2 records$"))).toBeVisible());
+                    play.upload(play.querySelector(StroomDom.FILE_INPUT), "other.parquet", PAYLOAD, "");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(NO_UPLOAD))).toBeVisible());
+                    play.expect(play.queryByText(TextMatch.regex("^2 records$"))).toBeNull();
+                    play.waitFor(() -> play.expect(play.spy(ScreenHarness.REQUEST_SPY)).toHaveBeenCalledWith(
+                            RequestMatcher.post(FORGET_PATH).withJsonBodyContaining("{\"key\": \"res-1\"}")
+                                    .toSpyMatcher()));
+                })
+                // A file the server no longer holds is said as the sample's fault, not the read's
+                .story("AFileNoLongerHeldIsSaid", context -> renderFileTrial(context, """
+                        {"compiled": false, "sampleRead": false, "input": "", "frames": [], "groups": [],
+                         "attempts": [], "messages": [{"severity": "FATAL", "frameId": -1, "text":
+                         "The sample could not be read: the file chosen is no longer held: choose it again"}]}""",
+                        UploadReply.success("res-1", PARQUET_FILE)))
+                .withPlay(play -> {
+                    tryParquetRead(play);
+                    play.upload(play.querySelector(StroomDom.FILE_INPUT), PARQUET_FILE, PAYLOAD, "");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.regex(
+                            "^The sample could not be read: the file chosen is no longer held"))).toBeVisible());
+                })
+                // An empty file, uploaded and run over, is said to be empty, not missing
+                .story("AnEmptyFileIsSaid", context -> renderFileTrial(context, """
+                        {"compiled": true, "sampleRead": true, "input": "", "frames": [], "groups": [],
+                         "attempts": [], "messages": []}""", UploadReply.success("res-1", PARQUET_FILE)))
+                .withPlay(play -> {
+                    tryParquetRead(play);
+                    play.upload(play.querySelector(StroomDom.FILE_INPUT), PARQUET_FILE, "", "");
+                    play.waitFor(() -> play.expect(play.getByText("The file chosen is empty.")).toBeVisible());
+                    play.expect(play.queryByText(TextMatch.containing(NO_UPLOAD))).toBeNull();
                 })
                 // A read that cannot be written is not tried: refused as OK refuses it, and the
                 // workbench stays shut
@@ -688,6 +755,19 @@ public final class ShapeshifterNativeStories {
         play.waitFor(() -> play.expect(play.getByText("json into mode people")).toBeVisible());
     }
 
+    // The line template's read made a Parquet one on its card, and tried: the workbench open on
+    // it, asking for a file
+    private static void tryParquetRead(final Play play) {
+        final Play screen = play.screen();
+        select(play, "line");
+        final Play card = openCard(play);
+        play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+        ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "parquet");
+        play.click(card.getByRole("button", TRY));
+        play.waitFor(() -> play.expect(play.getByText("parquet into mode people")).toBeVisible());
+        play.expect(play.getByText("Sample file")).toBeVisible();
+    }
+
     // A sample pasted into the workbench's empty sample, and the field left
     private static void paste(final Play play, final String text) {
         play.click(play.getByLabelText(SAMPLE_REGION));
@@ -808,6 +888,25 @@ public final class ShapeshifterNativeStories {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
                 .post(Walkthrough.PREVIEW_PATH, RestReply.json(trace))
+                .build());
+    }
+
+    // The document, a file's upload answered with the reply given and a read's trial with the
+    // trial's trace
+    private static Widget renderFileTrial(final StoryContext context, final UploadReply upload,
+                                          final UploadReply... more) {
+        return renderFileTrial(context, TRIAL_TRACE, upload, more);
+    }
+
+    // The document, a file's uploads answered with the replies given, a read's trial with the
+    // trace given, and an upload replaced let go of
+    private static Widget renderFileTrial(final StoryContext context, final String trace, final UploadReply upload,
+                                          final UploadReply... more) {
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .upload(upload, more)
+                .post(Walkthrough.PREVIEW_PATH, RestReply.json(trace))
+                .post(FORGET_PATH, RestReply.noContent())
                 .build());
     }
 

@@ -1273,11 +1273,11 @@ public class ShapeshifterDesignController
     ///
     /// @param read The read, as its card holds it.
     /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param notTried Why the read cannot be tried there, or null where it can.
+    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
     @Override
-    public void tryRead(final ReadFormat read, final String mode, final String notTried) {
+    public void tryRead(final ReadFormat read, final String mode, final boolean binary) {
         workbenchOpen = true;
-        workbench.setRead(read, mode, notTried);
+        workbench.setRead(read, mode, binary);
         view.showWorkbench(true);
     }
 

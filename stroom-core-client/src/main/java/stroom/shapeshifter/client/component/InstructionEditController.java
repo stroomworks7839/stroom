@@ -134,7 +134,7 @@ public class InstructionEditController extends Controller {
     private Predicate<String> onDeclare = name -> false;
     // The project as it is now, for what the card says of the mode it dispatches into
     private Supplier<Project> project = () -> null;
-    private OnTry onTry = (read, mode, notTried) -> {
+    private OnTry onTry = (read, mode, binary) -> {
     };
 
     @Inject
@@ -1056,7 +1056,7 @@ public class InstructionEditController extends Controller {
     }
 
     // The read as the form holds it, tried: refused as OK would refuse it, said; and where its
-    // format is binary, its sample is a file, which the workbench cannot take yet (design 50 4d2)
+    // format is binary, tried on a file chosen rather than text pasted (design 50 step 4d2)
     private void tryRead() {
         final ReadFormat read;
         try {
@@ -1069,11 +1069,7 @@ public class InstructionEditController extends Controller {
             return;
         }
         final ShapeshifterFormats.Format format = formats.format(read.format());
-        final String notTried = format != null && format.isBinary()
-                ? read.format() + " is a binary format: its sample is a file's bytes, which the workbench cannot"
-                  + " take yet."
-                : null;
-        onTry.tryRead(read, blankToNull(view.getMode()), notTried);
+        onTry.tryRead(read, blankToNull(view.getMode()), format != null && format.isBinary());
     }
 
     /// The edited instruction, or null after telling the user what is wrong.
@@ -1608,7 +1604,7 @@ public class InstructionEditController extends Controller {
         ///
         /// @param read The read, as the card holds it.
         /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-        /// @param notTried Why the read cannot be tried on a sample, or null where it can.
-        void tryRead(ReadFormat read, String mode, String notTried);
+        /// @param binary Whether the read's format is binary, so its sample is a file chosen.
+        void tryRead(ReadFormat read, String mode, boolean binary);
     }
 }
