@@ -172,7 +172,7 @@ ShapeshifterDesignPresenter                    root; owns the Project, the run, 
 │  │  ├─ PatternTreePresenter                  nested node editor over the design 38 vocabulary (bespoke DOM);
 │  │  │                                        live regex rendering from the print endpoint; std library, read-only
 │  │  ├─ PartsPresenter                        the match sequence: pattern / take / seek / read (design 39)
-│  │  └─ NativeMatchPresenter                  design 42 arms — format, select route, fields (phase 42.x)
+│  │  └─ RecordMatch                           a record template's fields (design 50; the arms are gone)
 │  ├─ DeclarationsPresenter                    scalar/list/map/set with scope (design 35) — new since the mockup
 │  ├─ CapturesPresenter                        label or group → declaration, with cast and codec
 │  ├─ GuardAndLimitsPresenter                  guard condition, min/max/only match
@@ -504,7 +504,9 @@ shippable.
 - **C — stepping.** `SteppingEditor` + registry + `DefaultSteppingEditor` extraction in
   `stroom-core-client`; `SteppingDetail` + `detail` through the store in `stroom-pipeline`;
   the recorder in both elements; `ShapeshifterSteppingEditor`.
-- **42.x** — `NativeMatchPresenter`, when design 42's arms exist to edit.
+- **42.x** — `NativeMatchPresenter` was never built: design 50 took the formats off the match and
+  put them on the dispatch, so a record template's match is its fields (`RecordMatch`), and the
+  read is authored on the `apply-templates` card and tried in the workbench (design 50 phase 4).
 
 C's `stroom-core-client`/`stroom-pipeline` changes are the only ones outside the
 Shapeshifter modules, and both are pure extractions plus one optional field: the generic

@@ -31,6 +31,7 @@ import stroom.gwt.workbench.framework.client.play.TextMatch;
 import stroom.gwt.workbench.framework.client.story.ComponentStories;
 import stroom.gwt.workbench.framework.client.story.StoryLayout;
 import stroom.gwt.workbench.framework.client.story.StoryRegistry;
+import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import java.util.LinkedHashMap;
@@ -113,35 +114,20 @@ final class Walkthrough {
     }
 
     /// The routes a rung is served, its workbench's trials answered apart from the document's
-    /// runs: a trial is the subject's match alone (`Templates.experiment`), and a rung whose
-    /// sample page is part of the walk serves it what the server answers for that.
+    /// runs: a trial is the subject's match alone (`Templates.experiment`), or a read alone
+    /// (`Templates.readExperiment`), and a rung whose sample page or read is part of the walk
+    /// serves it what the server answers for that.
     ///
     /// @param trace The preview reply for a run of the document, which says how far the build
     ///              has got.
-    /// @param trial The preview reply for a trial of a template's match on the sample.
+    /// @param trial The preview reply for a trial of a template's match, or a read, on the sample.
     /// @return The routes.
     static RestFixtures routes(final String trace, final String trial) {
-        return routes(trace, trial, "");
-    }
-
-    /// The routes of a rung that starts from a project the editor cannot yet author, rather than
-    /// from blank text: what it holds is the part of the fixture that is not the editor's to make
-    /// (design 50 Q-P4: a read on a dispatch, until phase 4 gives it a form), and the walk makes
-    /// the rest.
-    ///
-    /// @param trace The preview reply for a run of the document.
-    /// @param start The project the document holds when it opens, as JSON.
-    /// @return The routes.
-    static RestFixtures startingFrom(final String trace, final String start) {
-        return routes(trace, trace, start);
-    }
-
-    private static RestFixtures routes(final String trace, final String trial, final String start) {
         final String doc = "{\n"
                            + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                            + " \"uuid\": \"ss-blank\", \"name\": \"New Project\",\n"
                            + "  \"description\": null,\n"
-                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(start) + ",\n"
+                           + "  \"data\": \"\",\n"
                            + "  \"sampleText\": null,\n"
                            + "  \"sampleKind\": \"PASTED\"\n"
                            + "}";
@@ -257,6 +243,26 @@ final class Walkthrough {
                         : null;
                 if (project != null && !isExperiment(String.valueOf(project))) {
                     return ShapeshifterEditorStories.withoutIds(String.valueOf(project));
+                }
+            }
+        }
+        return null;
+    }
+
+    /// The project the workbench last tried a read in (design 50 step 4d): the read's trial,
+    /// which [#projectBuilt] passes over as the experiment it is.
+    ///
+    /// @param requests The request spy.
+    /// @return The trial's project JSON, ids removed, or null if no read has been tried.
+    static String readTried(final Spy requests) {
+        final List<List<Object>> calls = requests.getCalls();
+        for (int i = calls.size() - 1; i >= 0; i--) {
+            final RecordedRequest request =
+                    RecordedRequest.parse(String.valueOf(calls.get(i).get(0)));
+            if ("POST".equals(request.getMethod()) && PREVIEW_PATH.equals(request.getPath())) {
+                final String project = String.valueOf(projectOf(request.getBody()));
+                if (project.contains(Templates.TRIAL_DOCUMENT_ID)) {
+                    return ShapeshifterEditorStories.withoutIds(project);
                 }
             }
         }
@@ -516,8 +522,10 @@ final class Walkthrough {
                 : null;
     }
 
+    // A trial rather than the document's run: a template's match alone, which has no stream
+    // root, or a read's (design 50 step 4d), whose stream root has the trial's own id
     private static boolean isExperiment(final String project) {
-        return !project.contains("\"match\": \"source\"");
+        return !project.contains("\"match\": \"source\"") || project.contains(Templates.TRIAL_DOCUMENT_ID);
     }
 
     /// One step of a walkthrough: the name its story and screenshot take, and what the author

@@ -420,7 +420,7 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.querySelector(".sample__table")).toHaveTextContent(
                             TextMatch.containing("name—items—"));
                     play.waitFor(() -> play.expect("the read sent as the trial's dispatch",
-                            () -> JsonValues.jsonContains(Walkthrough.projectBuilt(requests), TRIAL_SENT))
+                            () -> JsonValues.jsonContains(Walkthrough.readTried(requests), TRIAL_SENT))
                             .toEqual(true));
                     play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
                     final Play card = ShapeshifterEditorStories.cardEditor(play);

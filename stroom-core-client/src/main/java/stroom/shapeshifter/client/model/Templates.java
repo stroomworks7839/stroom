@@ -404,9 +404,10 @@ public final class Templates {
     /// The mode the records of a read's trial are dispatched into ([#readExperiment]).
     public static final String TRIAL_MODE = "records";
 
-    // The trial's two templates, by ids of their own: the same project text for the same read,
-    // so that a trial asked again is known to be the one already run
-    private static final String TRIAL_DOCUMENT_ID = "00000000-0000-0000-0000-00000000d0c0";
+    /// The id of a read trial's stream root ([#readExperiment]), by which a trial is told from a
+    /// run of the document. The trial's two templates have ids of their own: the same project
+    /// text for the same read, so that a trial asked again is known to be the one already run.
+    public static final String TRIAL_DOCUMENT_ID = "00000000-0000-0000-0000-00000000d0c0";
     private static final String TRIAL_RECORD_ID = "00000000-0000-0000-0000-00000000ec0d";
 
     /// The project the trial of a read is run with (design 50 step 4d): a stream root whose

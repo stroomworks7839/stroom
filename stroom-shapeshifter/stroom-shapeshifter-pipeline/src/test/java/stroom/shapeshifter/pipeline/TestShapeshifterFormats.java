@@ -94,8 +94,9 @@ class TestShapeshifterFormats {
 
     /// `json_to_xml_native` as the editor writes it (design 46's seventh rung): `text` cards for the
     /// envelope, and the record's line as the cards a typed line splits into, the document reading
-    /// its input as JSON (design 50 §15). The twin of `ShapeshifterJsonNativeStories.PROJECT`: the
-    /// client module cannot be read from here, so a change to either is made to both.
+    /// its input as JSON (design 50 §15), the read authored on the dispatch's card (design 50 step
+    /// 4e). The twin of `ShapeshifterJsonNativeStories.PROJECT`: the client module cannot be read
+    /// from here, so a change to either is made to both.
     private static final String AS_THE_EDITOR_WRITES_IT = """
             {
              "name": "json_to_xml_native",

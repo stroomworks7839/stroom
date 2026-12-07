@@ -252,7 +252,7 @@ Ruled (S9):
 | 1 | **The plug-in.** `RecordFormat`, its registry, the Guice multibinding; JSON, XML and Parquet as formats opening streams, each a module and package of its own and the seam held by a test (S9), Parquet spilling a forward source (S4). The native arms still compile, through the new formats. §14 holds its steps. | the corpus; each reader's tests against a stream |
 | 2 | **The read on the dispatch.** The model's `read`, record modes choosing as S5 rules, the union of fields told to the reader; the native arms and the one-format rule gone; the fixtures rewritten. | the corpus byte for byte; `json_native`, `xml_native` and the parse rows against design 42's readings |
 | 3 | **Streaming.** JSON and XML read forward from a stream in bounded memory; the 256 MiB limit gone; the parse rows at 1M records, which design 42 3e could not run. | a memory test over an input larger than the heap; the 1M rows |
-| 4 | **The editor.** The read on the `apply-templates` card, its form the plug-in's options; the reader kinds out of the picker and the line; the trial of a read. | client tests; stories under the leak check |
+| 4 | **The editor.** The read on the `apply-templates` card, its form the plug-in's options; the reader kinds out of the picker and the line; the trial of a read. **Built 2026-12-07** in §18's steps, 4a to 4e. | client tests; stories under the leak check |
 | 5 | **Stroom's sources.** The stream store's parts and child streams as seekable streams; the editor's Run over a large native stream, read as a stream and shown in part (design 42 3c's finding). | pipeline tests; a story |
 | 6 | **Markers, and matches that outrun the window** (S6 amended, S14, S15). A byte template's captures over a seekable input are windows onto the source, not copies; a delimiter, a take-until or a seek whose end lies past the window is carried across refills by the engine, and the region it spans handed on as a stream; the regex library still sees complete views (D37). §12 holds its steps and their gates. | §12's gates: the cheap check first, then the regex rows, the full suite interleaved, a memory test |
 
@@ -1085,6 +1085,17 @@ chosen again once the server no longer holds it. A sample that could not be read
 sample's fault, not as *The read cannot be tried*; an empty file run over is said to be empty,
 not missing; the server's messages call a file a file, not a record; and the sample's tooltip
 offers no editing while it is a file.
+
+**Built, 4e (2026-12-07).** The json rung authors its read. It starts from a blank document, as
+every rung does, rather than from one whose dispatch already reads: the author adds the
+`records` mode and dispatches into it from the mode's pane (step 4), chooses JSON on the
+dispatch's card (5), tries it on the workbench over the records pasted for it, which lists the
+three where they lie, with no fields yet as the mode has no record template (6), and closes the
+workbench to find the card as it was left, and keeps the read (7). The record template is born a
+record (4c), and the walk goes on as before to the same keystone, fifteen stories now. The
+project it builds is `TestShapeshifterFormats.AS_THE_EDITOR_WRITES_IT` again, which pins its
+output against the server. `Walkthrough` answers a read's trial as a trial, by the trial's own
+stream root, rather than as the document's run.
 
 Ruled 2026-12-06, each as proposed, with the alternative it was weighed against:
 

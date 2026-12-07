@@ -1061,9 +1061,10 @@ shared one label, so neither a screen reader nor the walk could tell them apart;
 ### 6.6 Rung 7 — `json_to_xml_native` (design 42 §9c, F4)
 
 The sample: JSON lines, a record each, in; a `<record>` per line with its five fields as
-elements out. Two templates: the root, wrapping the records, and `record` in mode `records`, a
-json match with no route, since each line is a top-level value (design 42 ruling P2), listing
-the five fields. Added on 2026-11-28 when design 42 gave the json match a form (F2) and a trial
+elements out. Two templates: the root, wrapping the records, whose dispatch into mode `records`
+reads JSON with no route, since each line is a top-level value (design 42 ruling P2; design 50
+puts the read on the dispatch), and `record` in that mode, a record match listing the five
+fields. Added on 2026-11-28 when design 42 gave the json match a form (F2) and a trial
 on the sample (F3); until then no author could have been walked to it.
 
 | # | The author does | Status |
@@ -1071,15 +1072,18 @@ on the sample (F3); until then no author could have been walked to it.
 | 1 | Settings: name `json_to_xml_native`, encoding `utf-8` | built |
 | 2 | Data: types three of the fixture's lines | built |
 | 3 | Renames the root `source` | built |
-| 4 | Adds mode `records`, dispatches it from the document, adds `record` in it | built |
-| 5 | Chooses json on the match line, the route left empty, and Enter: no route, the fields as read (design 42 F5) | built |
-| 6 | Opens the workbench and adds the five fields, in the fixture's order, through the name prompt | built |
-| 7 | Sees the three records marked in the sample before writing any output | built |
-| 8 | Types the record's line, `<record><name>$name</name>…</record>\n`, eleven cards | built |
-| 9 | `<records>\n` in the root's body, moved above the dispatch | built |
-| 10 | Sees the dispatch card say `in mode records` | built |
-| 11 | `</records>\n` after it | built |
-| 12 | Runs: the fixture's output, `record` matched three times | built |
+| 4 | Adds mode `records` and dispatches it from the document | built |
+| 5 | Chooses json on the dispatch's card, the route left empty: each top-level value | built |
+| 6 | Tries the read on the workbench over the three records pasted for it: the three marked | built |
+| 7 | Closes the workbench, and keeps the read on the card | built |
+| 8 | Adds `record` in the mode, born a record match | built |
+| 9 | Sees its kind, record, with nothing chosen | built |
+| 10 | Opens the workbench and adds the five fields, in the fixture's order, through the name prompt | built |
+| 11 | Types the record's line, `<record><name>$name</name>…</record>\n`, eleven cards | built |
+| 12 | `<records>\n` in the root's body, moved above the dispatch | built |
+| 13 | Sees the dispatch card say `read as json in mode records` | built |
+| 14 | `</records>\n` after it | built |
+| 15 | Runs: the fixture's output, `record` matched three times | built |
 
 ### 6.6a Driven 2026-11-28 — twelve stories
 
@@ -1115,6 +1119,17 @@ and the template's trial.
   The route's form is driven by `ShapeshifterNative`'s stories, not by a rung.
 - **W2 again.** The record's line is eleven cards for one line of output, the same shape the
   other rungs count.
+
+### 6.6b Driven again 2026-12-07 — fifteen stories, the read authored
+
+Design 50 moved the format from the match to the dispatch, and until its phase 4 the editor
+could show a read but not make one, so from 2026-12-05 the rung opened on a document whose
+dispatch already read JSON. Design 50 step 4e has it author the read again, on the dispatch's
+card, and try it on the workbench before the template that is handed its records exists: the
+table above is that walk. The trial is the read alone over what it reads, pasted (design 50
+Q-E5), so step 6 pastes the three lines the document's sample holds; that the workbench does
+not seed it from the document's sample is the ruling, not an oversight, since what a dispatch
+hands its read is in general not the document's input.
 
 ## 7. The large samples: a probe, not a test — run 2026-11-12
 
