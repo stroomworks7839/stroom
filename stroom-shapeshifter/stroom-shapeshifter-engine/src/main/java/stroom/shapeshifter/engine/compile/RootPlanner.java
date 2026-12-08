@@ -93,15 +93,15 @@ final class RootPlanner {
         final boolean binary = readsBinary(project, formats);
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, null, binary, false, false, null);
+                    new CompiledOp.Element[0], NO_BODIES, null, binary, false, null);
         }
         if (streamRoot(source.template())) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
             // any template's does, rather than the first one's gating them all
             final boolean once = readsOnce(source.template(), documentReads);
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, source, binary,
-                    binaryRead(source.template(), formats) != null, once, seek(source.template(), once, formats));
+                    new CompiledOp.Element[0], NO_BODIES, source, binary, once,
+                    seek(source.template(), once, formats));
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -125,7 +125,7 @@ final class RootPlanner {
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES), null, binary, false, false, null);
+                tails.toArray(NO_BODIES), null, binary, false, null);
     }
 
     /// What makes a stream root's document seek in its input (design 51 M1, step 1a): anything it

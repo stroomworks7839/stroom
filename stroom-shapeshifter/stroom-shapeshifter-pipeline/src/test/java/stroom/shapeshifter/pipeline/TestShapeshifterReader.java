@@ -262,10 +262,11 @@ class TestShapeshifterReader {
         assertThat(files(directory)).isEmpty();
     }
 
-    /// A text run is located by the lines of its input as it is read in order: over a stored part
-    /// it reads the preview and the part on from it, and never seeks.
+    /// A text run is handed a stored part where it lies (design 51 step 1e): sought once to its
+    /// start, the encoding having been sniffed from its head, and then read in order, every byte
+    /// once, the line index counting what the run reads rather than reading the part again.
     @Test
-    void aTextRunOfAStoredPartReadsItInOrder() throws IOException, SAXException {
+    void aTextRunOfAStoredPartReadsItInOrderOnce() throws IOException, SAXException {
         final String text = "a run read in order, a byte at a time";
         final Part part = new Part(text.getBytes(StandardCharsets.UTF_8), true);
 
@@ -273,11 +274,13 @@ class TestShapeshifterReader {
 
         assertThat(parsed.messages()).isEmpty();
         assertThat(parsed.output()).isEqualTo(text);
-        assertThat(part.seeks).isZero();
+        assertThat(part.seeks).isEqualTo(1);
+        assertThat(part.read).isEqualTo(text.length() + part.readBeforeSeek);
     }
 
     /// A text root with a binary read below it reads a stored part through the window, in order,
-    /// and its events are located on the lines they are on (5b's review).
+    /// sought once to its start, and its events are located on the lines they are on (5b's review,
+    /// design 51 step 1e).
     @Test
     void aTextRootWithABinaryReadBelowItKeepsItsLines() throws IOException, SAXException {
         final Part part = new Part("first\nsecond\nthird\n".getBytes(StandardCharsets.UTF_8), true);
@@ -303,7 +306,7 @@ class TestShapeshifterReader {
         reader.parse(new InputSource(previewed(part)));
 
         assertThat(lines).containsExactly(1, 2, 3);
-        assertThat(part.seeks).isZero();
+        assertThat(part.seeks).isEqualTo(1);
     }
 
     /// A part whose length the store cannot say is read in order, as before 5b.
@@ -641,6 +644,9 @@ class TestShapeshifterReader {
         private final boolean seekable;
         private int at;
         private int seeks;
+        // Bytes read, and of them those read before the first seek
+        private int read;
+        private int readBeforeSeek;
         private boolean sizeFails;
 
         private Part(final byte[] bytes, final boolean seekable) {
@@ -663,13 +669,20 @@ class TestShapeshifterReader {
 
         @Override
         public void seek(final long position) {
+            if (seeks == 0) {
+                readBeforeSeek = read;
+            }
             seeks++;
             at = (int) position;
         }
 
         @Override
         public int read() {
-            return at < bytes.length ? bytes[at++] & 0xff : -1;
+            if (at >= bytes.length) {
+                return -1;
+            }
+            read++;
+            return bytes[at++] & 0xff;
         }
 
         @Override
@@ -683,6 +696,7 @@ class TestShapeshifterReader {
             final int n = Math.min(length, bytes.length - at);
             System.arraycopy(bytes, at, into, offset, n);
             at += n;
+            read += n;
             return n;
         }
 

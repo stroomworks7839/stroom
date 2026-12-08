@@ -137,7 +137,8 @@ class TestLineIndex {
     }
 
     /// A source that seeks is read by the index itself: an offset ahead of anything read, one
-    /// behind, and one between, each placed from its checkpoint, no more than a chunk of bytes held.
+    /// behind, and one between, each placed from its checkpoint, no more held than
+    /// [LineIndex#HELD_BEHIND] and a spacing.
     @Test
     void aSourceThatSeeksIsReadByTheIndexAheadAndBehind(@TempDir final Path directory) throws IOException {
         final byte[] line = ascii("short\n");
@@ -150,13 +151,16 @@ class TestLineIndex {
         final StreamSource source = new StreamSource.File(file, (long) line.length * lines);
 
         try (index) {
-            assertThat(index.reading(source)).isSameAs(source);
+            final StreamSource read = index.reading(source);
+            assertThat(read.access()).isEqualTo(StreamSource.Access.SEEKABLE);
+            assertThat(read.length()).isEqualTo(source.length());
 
             final long far = (long) (lines - 1) * line.length + 2;
             assertThat(index.locate(far)).isEqualTo(new InputLocations.Position(lines, 3));
             assertThat(index.locate(line.length * 10L)).isEqualTo(new InputLocations.Position(11, 1));
             assertThat(index.locate(line.length * 200_000L + 5)).isEqualTo(new InputLocations.Position(200_001, 6));
-            assertThat(index.heldBytes()).isLessThanOrEqualTo(LineIndex.CHUNK);
+            // From the checkpoint before what is held behind: never more than that and a spacing
+            assertThat(index.heldBytes()).isLessThanOrEqualTo(LineIndex.HELD_BEHIND + LineIndex.SPACING);
             assertThat(index.heldCheckpoints()).isBetween(6, 9);
             // Past the end there is nothing to place
             assertThat(index.locate((long) line.length * lines + 1)).isEqualTo(InputLocations.Position.NONE);
@@ -172,7 +176,7 @@ class TestLineIndex {
 
         assertThat(LineIndex.transcoded(StandardCharsets.UTF_16LE).reading(source).access())
                 .isEqualTo(StreamSource.Access.FORWARD);
-        assertThat(LineIndex.utf8().reading(source)).isSameAs(source);
+        assertThat(LineIndex.utf8().reading(source).access()).isEqualTo(StreamSource.Access.SEEKABLE);
     }
 
     /// A stream root over UTF-16 is read by its format as stored, which the engine does not
@@ -253,7 +257,7 @@ class TestLineIndex {
     @Test
     void aSourceThatSeeksIsReadOnceWhenPlacedInOrder() {
         final byte[] line = ascii("short\n");
-        // Some 200 KiB past the second checkpoint: the bytes held start after it
+        // Some 460 KB, more than a checkpoint's spacing and less than what is held behind
         final int lines = 77_000;
         final byte[] bytes = new byte[line.length * lines];
         for (int i = 0; i < lines; i++) {
@@ -275,9 +279,147 @@ class TestLineIndex {
             assertThat(index.locate(last - line.length)).isEqualTo(new InputLocations.Position(lastLine - 1, 3));
             assertThat(index.locate(last - 9 * line.length)).isEqualTo(new InputLocations.Position(lastLine - 9, 3));
             assertThat(source.opens).isEqualTo(1);
-            // Far behind: read again from its checkpoint
+            // The whole input, under what is held behind the reading: nothing is read again
             assertThat(index.locate(line.length * 3L)).isEqualTo(new InputLocations.Position(4, 1));
+            assertThat(source.opens).isEqualTo(1);
+        }
+    }
+
+    /// A source that seeks, read by the run in order as a text root reads it, is counted as it
+    /// passes (design 51 step 1e): the index opens it no further time and reads none of it again,
+    /// and holds only what an open match can reach.
+    @Test
+    void aSourceThatSeeksReadInOrderByTheRunIsCountedAsItPasses() throws IOException {
+        final byte[] line = ascii("short\n");
+        final int lines = 200_000;
+        final Opened source = new Opened(repeated(line, lines).readAllBytes());
+        try (LineIndex index = LineIndex.utf8()) {
+            final StreamSource read = index.reading(source);
+            try (InputStream in = read.open(0)) {
+                final byte[] buffer = new byte[8192];
+                long reached = 0;
+                int n;
+                while ((n = in.read(buffer)) >= 0) {
+                    reached += n;
+                    // Matches placed a little behind the reading, closing as it goes
+                    final long behind = Math.max(0, reached - 4096) / line.length * line.length;
+                    assertThat(index.locate(behind)).isEqualTo(
+                            new InputLocations.Position((int) (behind / line.length) + 1, 1));
+                    index.forget(behind);
+                }
+            }
+
+            assertThat(source.opens).isEqualTo(1);
+            assertThat(source.read).isEqualTo((long) line.length * lines);
+            assertThat(index.heldBytes()).isLessThan(LineIndex.SPACING + 8192L);
+            // Behind what is held, the source is read again from a checkpoint
+            assertThat(index.locate(line.length * 5L)).isEqualTo(new InputLocations.Position(6, 1));
+        }
+    }
+
+    /// An offset ahead of the run's reading is read by the index itself, and what the run then
+    /// reads of it is not counted twice; a reader opened past where the counting has got is not
+    /// counted at all, the bytes between it and the counting being unknown.
+    @Test
+    void aSourceThatSeeksIsReadAheadOfTheRunAndNotCountedTwice() throws IOException {
+        final byte[] bytes = ascii("ab\ncd\nef\ngh\nij\n");
+        final Opened source = new Opened(bytes);
+        try (LineIndex index = LineIndex.utf8()) {
+            final StreamSource read = index.reading(source);
+            // A reader opened ahead reads, uncounted
+            try (InputStream far = read.open(9)) {
+                assertThat(far.readAllBytes()).hasSize(bytes.length - 9);
+            }
+            try (InputStream in = read.open(0)) {
+                assertThat(in.readNBytes(4)).hasSize(4);
+                // Ahead of the run: the index reads to it itself
+                assertThat(index.locate(12)).isEqualTo(new InputLocations.Position(5, 1));
+                // The run reads on over what the index read: counted once
+                in.readAllBytes();
+            }
+            assertThat(index.locate(3)).isEqualTo(new InputLocations.Position(2, 1));
+            assertThat(index.locate(14)).isEqualTo(new InputLocations.Position(5, 3));
+            assertThat(index.locate(15)).isEqualTo(new InputLocations.Position(6, 1));
+            // The run has read past where the index's own reader stopped: it opens a new one
+            assertThat(index.locate(bytes.length + 1L)).isEqualTo(InputLocations.Position.NONE);
+        }
+    }
+
+    /// Over a source that seeks, what is held is bounded even where no match closes, or one stays
+    /// open over the whole input: what is further behind the reading than [LineIndex#HELD_BEHIND]
+    /// is let go of, and read again from its checkpoint when it is asked.
+    @Test
+    void aSourceThatSeeksHoldsABoundedWindowWhateverStaysOpen() throws IOException {
+        final byte[] line = ascii("short\n");
+        final int lines = 1_000_000;
+        final Opened source = new Opened(repeated(line, lines).readAllBytes());
+        try (LineIndex index = LineIndex.utf8()) {
+            try (InputStream in = index.reading(source).open(0)) {
+                // A match open from the start to the end: nothing is ever forgotten
+                index.forget(0);
+                in.readAllBytes();
+            }
+
+            assertThat(index.heldBytes()).isLessThanOrEqualTo(LineIndex.HELD_BEHIND + LineIndex.SPACING);
+            assertThat(source.opens).isEqualTo(1);
+            assertThat(index.locate(line.length * 3L + 1)).isEqualTo(new InputLocations.Position(4, 2));
             assertThat(source.opens).isEqualTo(2);
+            // A little behind the reading is still held
+            assertThat(index.locate((long) (lines - 1000) * line.length)).isEqualTo(
+                    new InputLocations.Position(lines - 999, 1));
+            assertThat(source.opens).isEqualTo(2);
+        }
+    }
+
+    /// Where the index's own reader fails part way, the next offset asked ahead is read by a reader
+    /// opened at where the counting has got, not by the one whose place is unknown.
+    @Test
+    void aReaderThatFailsIsNotReadOn() {
+        final byte[] bytes = ascii("ab\ncd\nef\ngh\n");
+        final Opened source = new Opened(bytes);
+        source.failAfter = 5;
+        try (LineIndex index = LineIndex.utf8()) {
+            index.reading(source);
+
+            assertThat(index.locate(9)).isEqualTo(InputLocations.Position.NONE);
+            source.failAfter = -1;
+            assertThat(index.locate(9)).isEqualTo(new InputLocations.Position(4, 1));
+            assertThat(index.locate(4)).isEqualTo(new InputLocations.Position(2, 2));
+        }
+    }
+
+    /// A run that reads a source that seeks a byte at a time, as a binary format may, has every
+    /// byte counted as it passes, the index reading none of it itself.
+    @Test
+    void aSourceThatSeeksReadAByteAtATimeIsCountedAsItPasses() throws IOException {
+        final Opened source = new Opened(ascii("ab\ncd\n"));
+        try (LineIndex index = LineIndex.utf8()) {
+            try (InputStream in = index.reading(source).open(0)) {
+                while (in.read() >= 0) {
+                    // counted as it passes
+                }
+            }
+
+            assertThat(index.locate(4)).isEqualTo(new InputLocations.Position(2, 2));
+            assertThat(source.opens).isEqualTo(1);
+        }
+    }
+
+    /// A run's reader that skips is where it skipped to: what it reads after is not counted as if
+    /// from where it began, and the index reads what it passed over itself.
+    @Test
+    void aSkipOverASourceThatSeeksLeavesNothingMiscounted() throws IOException {
+        // Lines of different lengths, so that a count from the wrong place lands elsewhere
+        final byte[] bytes = ascii("abcd\nx\nef\n");
+        try (LineIndex index = LineIndex.utf8()) {
+            final StreamSource read = index.reading(new Opened(bytes));
+            try (InputStream in = read.open(0)) {
+                assertThat(in.skip(5)).isEqualTo(5);
+                in.readAllBytes();
+            }
+            assertThat(index.locate(3)).isEqualTo(new InputLocations.Position(1, 4));
+            assertThat(index.locate(5)).isEqualTo(new InputLocations.Position(2, 1));
+            assertThat(index.locate(8)).isEqualTo(new InputLocations.Position(3, 2));
         }
     }
 
@@ -368,6 +510,9 @@ class TestLineIndex {
         private final byte[] bytes;
         private int opens;
         private long read;
+        // The first reader opened fails, having read past where it said, after so many bytes; or
+        // never, where negative
+        private int failAfter = -1;
 
         private Opened(final byte[] bytes) {
             this.bytes = bytes;
@@ -386,9 +531,15 @@ class TestLineIndex {
         @Override
         public InputStream open(final long position) {
             opens++;
+            final int fails = failAfter;
             return new ByteArrayInputStream(bytes, (int) position, bytes.length - (int) position) {
                 @Override
                 public synchronized int read(final byte[] into, final int offset, final int length) {
+                    if (fails >= 0 && read + length > fails) {
+                        // Moves on, as a failing channel may, and says nothing of what it read
+                        skip(length);
+                        throw new java.io.UncheckedIOException(new IOException("the disk went away"));
+                    }
                     final int n = super.read(into, offset, length);
                     read += Math.max(n, 0);
                     return n;

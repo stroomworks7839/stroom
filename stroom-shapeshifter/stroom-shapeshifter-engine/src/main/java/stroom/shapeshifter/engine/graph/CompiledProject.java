@@ -143,24 +143,11 @@ public final class CompiledProject {
         return rootPlan.readsBinary();
     }
 
-    /// Whether the document reads the input itself as a binary format, a stream root whose own read
-    /// names one (design 50 5b's review): its input is read where it lies, and a source that seeks
-    /// is worth handing it. A project whose binary reads are all below its root reads its input
-    /// through the window, in order, as text is read.
-    ///
-    /// @return true where the stream root's document reads a binary format
-    public boolean documentReadsBytes() {
-        return rootPlan.streamReadsBinary();
-    }
-
     /// What makes a run of the project seek in its input, where something does (design 51 M1, step
     /// 1a). Where it is present, the input must be handed over as a source that seeks and says its
     /// length: a streamed run handed it read once, in order, is refused before it reads, with a
     /// FATAL naming the template (step 1c), and Stroom copies such an input to a file first (step
     /// 1b). Where it is empty, the input is read once, in order, whatever source it comes from.
-    ///
-    /// [#documentReadsBytes] is what Stroom asks today, to hand a stored part to a document that
-    /// reads its input as a binary format; step 1e replaces that question with this one.
     ///
     /// @return what seeks, or empty where reading the input once, in order, is enough
     public Optional<RootPlan.Seek> seeks() {

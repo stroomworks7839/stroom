@@ -641,6 +641,49 @@ pair of surrogates two characters, and the earlier off-by-one placing) are caugh
 only once a test was made to reach the path, and the cursor kept after a read ahead, which spared
 no work the held start did not, is deleted.
 
+**Built, 1e, 2026-12-08.** The parser hands the engine a stored part for every run where the
+processor hands one over, not only where the document reads its input as a binary format:
+`CompiledProject.documentReadsBytes()` and `RootPlan.streamReadsBinary`, which asked that, are
+gone. A text root reads the part through its window in order, as it reads any input, sought once
+to its start (the encoding is sniffed from the head first, so the head is read twice) and every
+other byte read once. The line index
+stays out of the way of that: a source that seeks is handed to the run still one that seeks, each
+reader the run opens on it watched, and what a reader reads from where the counting has got is
+counted as it passes, as an input read once is. Only where an offset is asked ahead of the run's
+reading does the index read the part itself, and a reader of its own left behind by the run is
+opened again rather than read on. What is held follows the open matches over a stored part as over
+an input read once, the checkpoints being kept since what is behind can be read again; and what is
+held always starts at a checkpoint, so the count carried at its start (1d's review) is gone, and
+with it a second pass over every byte let go of. The editor's preview already ran every sample over
+its source and placed its marks from offsets (`ShownText`, `TraceChars`), so it is unchanged.
+
+*Gate:* every located event and message in the pipeline tests unchanged, save the two that said a
+text run of a stored part never seeks it, which now say it seeks once, to its start, and, for the
+one, that every byte of the part is read once; Stroom's own runs of the parser, filter and lookup
+over stored data (`stroom-app`'s `stroom.shapeshifter` tests) pass. *Not run:* the suite at the base
+and the head. The engine's benchmarks run `Shapeshifter.run` with no parser and no line index, and
+nothing in the engine's run moved (a record component no run read is gone), so they cannot see the
+step; no benchmark runs the parser over a stored part. One would be the place to measure what the
+watched reader costs per read against the counting stream it replaces for text, the same loop.
+Eight mutants (no stored part for a text run, every read counted, what was counted counted again,
+a stale reader of the index's read on, nothing let go of over a source that seeks, the run not
+watched, what is held starting at no checkpoint, a skip not followed) are caught, the last once
+the test's lines were of different lengths.
+
+From the review: over a stored part, what was held had come to depend on matches closing alone,
+where the index's own reads had been held a chunk back; one match open over a part of gigabytes,
+or none ever closing, would have held it all. Over a source that seeks nothing further behind the
+reading than 1 MiB (`HELD_BEHIND`), from a checkpoint, is held, whatever a match can reach, since
+it can be read again: far more than a window's usual buffer, so a run placing its matches a little
+behind its reading never reads again. The index's own reader is closed where a read of it fails,
+so the next opens one at the counting rather than reading on from a place unknown. A watched
+reader's one-byte read allocates nothing, and takes the index's lock only where the byte may not
+have been counted yet. Comments in `Run`, `RootPlan`, the reader and the index that still said a
+document reading once is handed its input read once, or that the index holds a chunk, are
+brought up to date. Four mutants more (no bound, a failed reader read on, the byte at
+the counting or a read from it left uncounted) are caught, the third once a test read a byte at a
+time.
+
 ### 11.2 Phase 2, one bytes type (M5)
 
 | Step | What | Gate |

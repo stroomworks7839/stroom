@@ -71,11 +71,11 @@ import java.util.Optional;
 /// of the innermost running match at the moment it was made ([InputLocations]), so stepping
 /// and indicators point at the record that produced it.
 ///
-/// The input is streamed through the engine's window (design 23), never read whole: a document
-/// that reads its input as a stream is handed it read once in order, or, where the project seeks in
-/// it ([CompiledProject#seeks()]), a stored part where it lies, or the input copied by the parser
-/// to Stroom's temporary directory up to `stroom.shapeshifter.spillLimit` ([InputCopy], design 51
-/// step 1b). It is the feed's
+/// The input is streamed through the engine's window (design 23), never read whole. Every run is
+/// handed a stored part where it lies, where the processor hands one over (design 51 step 1e), and
+/// otherwise the input read once in order; where the project seeks in an input read once
+/// ([CompiledProject#seeks()]), it is copied by the parser to Stroom's temporary directory up to
+/// `stroom.shapeshifter.spillLimit` ([InputCopy], step 1b). It is the feed's
 /// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
 /// `source.encoding` is real; or, when a reader element upstream has already decoded it,
 /// characters encoded to UTF-8 as they are read, which are read as UTF-8 whatever the
@@ -141,9 +141,7 @@ public class ShapeshifterReader extends AbstractParser {
             }
             return;
         }
-        parseLive(chosen, chosen.project().documentReadsBytes()
-                ? storedPart(input.getByteStream())
-                : Optional.empty());
+        parseLive(chosen, storedPart(input.getByteStream()));
     }
 
     /// The part of Stroom's store the input is, as a source that seeks, where the processor hands
@@ -151,10 +149,11 @@ public class ShapeshifterReader extends AbstractParser {
     /// segment stream, the segments the task processes included, and nothing between it and the
     /// parser. A reader element, a filter's image or anything else is read once in order.
     ///
-    /// Asked only where the document reads the input itself as a binary format: a run through the
-    /// window, a text root's with a binary read below it as well, reads the input in order. Either
-    /// way its events are located by the lines of the input ([LineIndex]), which reads a part that
-    /// seeks for itself, as far as a match asks and no further (design 51 step 1d).
+    /// Asked for every run (design 51 step 1e): a run through the window reads the part in order
+    /// as it would read any input, and a stream root's document reads it where it lies. Either way
+    /// its events are located from their offsets ([LineIndex]), which counts what the run reads in
+    /// order as it passes and reads the part itself only for an offset ahead of the run, so no
+    /// longer keeps a text run from the part.
     ///
     /// @param input the parser's byte stream, or null where it was handed characters
     /// @return the part as a source, or empty where the input is no stored part that seeks, or
@@ -307,11 +306,12 @@ public class ShapeshifterReader extends AbstractParser {
         return runInto(compiled, StreamSource.forward(input), lines, locations, handler);
     }
 
-    // The run over its input, the lines locating its events from their offsets (design 51 step
-    // 1d): counted as the run reads an input once in order, or read by the index itself from a
-    // source that seeks. Where the project seeks in an input read once in order, the run is handed
-    // it copied to a file (step 1b), which the index reads for itself: the copy is not counted as
-    // it is made. One that cannot be copied is not run, and the document is empty.
+    // The run over its input, the lines locating its events from their offsets (design 51 steps
+    // 1d, 1e): counted as the run reads its input, whether read once in order or from a source
+    // that seeks, and over a source that seeks read by the index itself only for an offset ahead
+    // of the run. Where the project seeks in an input read once in order, the run is handed it
+    // copied to a file (step 1b), which the index watches as it watches a stored part: the copy is
+    // not counted as it is made. One that cannot be copied is not run, and the document is empty.
     private List<Message> runInto(final CompiledProject compiled,
                                   final StreamSource input,
                                   final LineIndex lines,

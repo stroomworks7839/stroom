@@ -44,15 +44,13 @@ import stroom.shapeshifter.config.Dispatch;
 /// @param readsBinary      whether any template of the project, at any depth, reads a binary
 ///                         format (design 50 Q-S5): the input is then bytes as stored, which no
 ///                         encoding describes
-/// @param streamReadsBinary whether the stream root's document itself reads its input as a binary
-///                         format (design 50 5b's review): the input is then read where it lies,
-///                         by a reader that may seek, and has no lines a run in order would count
 /// @param readsOnce        whether the stream root's document reads its input once and does nothing
 ///                         else with it (design 50 Q-S1): it captures nothing, has no guard,
-///                         and its one apply-templates, run once, reads its group 0. Its input is then handed
-///                         to it read once in order, held nowhere, unless the format of that one
-///                         read seeks, which [#seek] says; any other stream root seeks in its
-///                         input, and a run of it is refused one read once in order
+///                         and its one apply-templates, run once, reads its group 0. Its input is then
+///                         read once in order, from whatever source it is handed, held nowhere,
+///                         unless the format of that one read seeks, which [#seek] says; any other
+///                         stream root seeks in its input, and a run of it is refused one read once
+///                         in order
 /// @param seek             what makes a run of the project seek in its input (design 51 M1), or
 ///                         null where reading it once, in order, is enough
 public record RootPlan(Dispatch dispatch,
@@ -63,7 +61,6 @@ public record RootPlan(Dispatch dispatch,
                        CompiledOp[][] tails,
                        CompiledTemplate stream,
                        boolean readsBinary,
-                       boolean streamReadsBinary,
                        boolean readsOnce,
                        Seek seek) {
 

@@ -53,10 +53,15 @@ import java.util.Arrays;
 ///   open match can still reach ([#forget]) to where the reading has got. What nothing can reach
 ///   is let go of, its checkpoints with it: memory is the window and a checkpoint's spacing, not
 ///   the input.
-/// - **A source that seeks** (a stored part, Stroom's copy) is read by the index itself, as far as
-///   an offset asks and no further, holding the last [#CHUNK] of it read for an offset a little
-///   behind; one further behind is counted again from its checkpoint. The checkpoints are kept,
-///   a few for every megabyte.
+/// - **A source that seeks** (a stored part, Stroom's copy) stays one the run can seek in. What the
+///   run reads of it in order passes through the index, counted and held as above; where an offset
+///   is asked ahead of that, the index reads the source itself, as far as the offset and no
+///   further. Nothing is read twice where the run reads in order, as a text root does (design 51
+///   step 1e). An offset behind what is held is counted again from its checkpoint, read from the
+///   source, so the checkpoints are kept, a few for every megabyte.
+///
+/// What is held always starts at a checkpoint, so an offset in it is counted from the checkpoint
+/// before it without reading anything again.
 ///
 /// An offset the index cannot reach, behind what it holds over an input read once or past the
 /// end, has no position.
@@ -66,9 +71,15 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     /// past each step of this many offsets.
     static final int SPACING = 256 * 1024;
 
-    /// How much is read from a source that seeks at a time, and how much of what was read last is
-    /// held for an offset a little behind.
+    /// How much the index reads of a source that seeks at a time.
     static final int CHUNK = 64 * 1024;
+
+    /// How far behind the reading of a source that seeks its bytes are held, at the most, whatever
+    /// an open match can still reach: what is further behind is read again from its checkpoint.
+    /// Far more than a window's usual buffer, so that a run placing its matches a little behind
+    /// its reading never reads again; and a bound where one match stays open over a part of
+    /// gigabytes, or none closes.
+    static final int HELD_BEHIND = 1024 * 1024;
 
     /// How a byte moves a count: the characters of the offsets' space.
     private final Characters characters;
@@ -97,13 +108,16 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     private int heldCount;
     private long keepFrom;
 
-    /// The source that seeks, read by the index itself; null where the input is read once.
+    /// The source that seeks, read by the index itself where the run has not read as far as an
+    /// offset asks; null where the input is read once.
     private StreamSource source;
-    /// Over a source that seeks, the count at `heldFrom`, carried on over the bytes let go of, so
-    /// that an offset a little behind is counted from what is held rather than read again.
-    private Count heldStart;
-    /// The source, read on from where the counting has got.
+    /// The index's own reader of the source, and where it has got.
     private InputStream ahead;
+    private long aheadAt;
+    /// Where the counting has got, for a reader of a source that seeks to see without the lock
+    /// that what it reads was counted already: it only grows, so a stale value is behind, never
+    /// ahead.
+    private volatile long countedTo;
 
     /// The last offset placed, for the next to count on from; null where there is none, or the
     /// count cannot start again there.
@@ -117,8 +131,8 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     private LineIndex(final Characters characters, final Charset transcodedFrom, final Charset space) {
         this.characters = characters;
         this.transcodedFrom = transcodedFrom;
-        this.mark = space != null && space.newEncoder().canEncode('﻿')
-                ? "﻿".getBytes(space)
+        this.mark = space != null && space.newEncoder().canEncode('\uFEFF')
+                ? "\uFEFF".getBytes(space)
                 : null;
         this.counted = new Count(0, 0, 0, characters.fresh());
         addCheckpoint(0, 0, 0);
@@ -184,10 +198,11 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         return new LineIndex(new Decoded(charset), null, charset);
     }
 
-    /// The source the run is to read, the index counting from it: a source that seeks, which the
-    /// run does not transcode, is read by the index itself, and handed on as it is; any other is
-    /// read once in order through the index, which counts it as it passes. A project that seeks is
-    /// always a stream root, which is never transcoded, so a source it seeks in is never wrapped.
+    /// The source the run is to read, the index counting from it. A source that seeks, which the
+    /// run does not transcode, stays one: what the run reads of it in order from where the counting
+    /// has got is counted as it passes, and the index reads it itself for an offset ahead. Any
+    /// other is read once in order through the index. A project that seeks is always a stream
+    /// root, which is never transcoded, so a source it seeks in still seeks.
     ///
     /// @param input what the run reads
     /// @return what the run is to read in its place
@@ -196,8 +211,7 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
             && input.access() == StreamSource.Access.SEEKABLE
             && input.length() != StreamSource.UNKNOWN) {
             source = input;
-            heldStart = new Count(heldFrom, 0, 0, characters.fresh());
-            return input;
+            return new Watched(input);
         }
         return StreamSource.forward(counting(input.open(0)));
     }
@@ -212,19 +226,19 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     }
 
     /// Let go of what no open match can reach: the bytes before the checkpoint at or before the
-    /// floor, and those checkpoints, over an input read once in order. A source that seeks is read
-    /// again for what is behind, so nothing more is let go of.
+    /// floor, and, over an input read once in order, those checkpoints. A source that seeks is read
+    /// again for what is behind, so its checkpoints are kept.
     ///
     /// @param floor the least offset still to be placed
     synchronized void forget(final long floor) {
-        if (source != null) {
-            return;
-        }
         final int at = checkpointAtOrBefore(Math.min(floor, counted.offset));
         if (at <= 0) {
             return;
         }
         keepFrom = Math.max(keepFrom, offsets[at]);
+        if (source != null) {
+            return;
+        }
         System.arraycopy(offsets, at, offsets, 0, checkpoints - at);
         System.arraycopy(lines, at, lines, 0, checkpoints - at);
         System.arraycopy(columns, at, columns, 0, checkpoints - at);
@@ -283,6 +297,10 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     /// Close what the index has open on a source that seeks.
     @Override
     public synchronized void close() {
+        closeAhead();
+    }
+
+    private void closeAhead() {
         if (ahead != null) {
             try {
                 ahead.close();
@@ -302,20 +320,13 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         return new InputLocations.Position((int) (count.line + 1), (int) column);
     }
 
-    // The nearest count at or before the offset to count on from: the last offset placed, the
-    // start of what is held over a source that seeks, or the checkpoint
+    // The nearest count at or before the offset to count on from: the last offset placed, or the
+    // checkpoint
     private Count nearest(final int at, final long offset) {
-        Count nearest = new Count(offsets[at], lines[at], columns[at], characters.fresh());
-        if (heldStart != null && heldStart.offset <= offset && heldStart.offset > nearest.offset) {
-            final Characters restart = heldStart.characters.restart();
-            if (restart != null) {
-                nearest = new Count(heldStart.offset, heldStart.line, heldStart.column, restart);
-            }
+        if (cursor != null && cursor.offset <= offset && cursor.offset >= offsets[at]) {
+            return cursor;
         }
-        if (cursor != null && cursor.offset <= offset && cursor.offset >= nearest.offset) {
-            nearest = cursor;
-        }
-        return nearest;
+        return new Count(offsets[at], lines[at], columns[at], characters.fresh());
     }
 
     // The count kept as the cursor, where a count can start again from it
@@ -366,9 +377,9 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         }
     }
 
-    // Read a source that seeks on to the offset and no further, counting, and holding the last
-    // chunk read; false where it cannot be, or ends first. Over an input read once, the counting
-    // has only where the reading has got.
+    // Read a source that seeks on to the offset and no further, counting and holding what it read
+    // as the run's reading is; false where it cannot be, or ends first. Over an input read once,
+    // the counting has only where the reading has got.
     private boolean readTo(final long offset) {
         if (offset == counted.offset) {
             return true;
@@ -377,8 +388,13 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
             return false;
         }
         try {
+            if (ahead != null && aheadAt != counted.offset) {
+                // The run read on from where the index's reader stopped: it is behind
+                closeAhead();
+            }
             if (ahead == null) {
                 ahead = source.open(counted.offset);
+                aheadAt = counted.offset;
             }
             final byte[] buffer = new byte[(int) Math.min(CHUNK, offset - counted.offset)];
             while (counted.offset < offset) {
@@ -386,14 +402,13 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
                 if (read < 0) {
                     return false;
                 }
-                keepFrom = Math.max(keepFrom, counted.offset + read - CHUNK);
-                hold(buffer, 0, read);
-                for (int i = 0; i < read; i++) {
-                    first(buffer[i]);
-                }
+                aheadAt += read;
+                fed(buffer, 0, read);
             }
             return true;
         } catch (final IOException | UncheckedIOException e) {
+            // Where the reader got to is unknown: the next read opens one at the counting
+            closeAhead();
             return false;
         }
     }
@@ -401,13 +416,37 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     // Bytes of the input as stored, as the run reads them once in order
     private synchronized void observed(final byte[] bytes, final int from, final int length) {
         if (transcodedFrom == null) {
-            hold(bytes, from, length);
-            for (int i = from; i < from + length; i++) {
-                first(bytes[i]);
-            }
+            fed(bytes, from, length);
             return;
         }
         decode(bytes, from, length, false);
+    }
+
+    // Bytes the run read of a source that seeks, from the place it read them at: those from where
+    // the counting has got, where they reach it, are counted; what is behind it was, and what
+    // starts past it waits for the index to read itself
+    private synchronized void watched(final long at, final byte[] bytes, final int from, final int length) {
+        if (at <= counted.offset && counted.offset < at + length) {
+            final int skip = (int) (counted.offset - at);
+            fed(bytes, from + skip, length - skip);
+        }
+    }
+
+    // Bytes in the offsets' space, from where the counting has got: held and counted. Over a
+    // source that seeks, what is further behind than [#HELD_BEHIND] is let go of, from a
+    // checkpoint, whatever an open match can reach, since it can be read again.
+    private void fed(final byte[] bytes, final int from, final int length) {
+        hold(bytes, from, length);
+        for (int i = from; i < from + length; i++) {
+            first(bytes[i]);
+        }
+        if (source != null) {
+            final int at = checkpointAtOrBefore(counted.offset - HELD_BEHIND);
+            if (at >= 0) {
+                keepFrom = Math.max(keepFrom, offsets[at]);
+            }
+            countedTo = counted.offset;
+        }
     }
 
     // The input decoded as the engine decodes it, the UTF-8 it makes counted. A decoder never ends
@@ -447,11 +486,6 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         if (heldCount + length > held.length) {
             final int drop = (int) Math.min(keepFrom - heldFrom, heldCount);
             if (drop > 0) {
-                if (heldStart != null) {
-                    for (int i = 0; i < drop; i++) {
-                        step(heldStart, held[i]);
-                    }
-                }
                 System.arraycopy(held, drop, held, 0, heldCount - drop);
                 heldCount -= drop;
                 heldFrom += drop;
@@ -661,8 +695,102 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         }
     }
 
+    /// A source that seeks, as the run reads it: still one that seeks, of the same length, each
+    /// reader of it watched by the index.
+    private final class Watched implements StreamSource {
+
+        private final StreamSource source;
+
+        private Watched(final StreamSource source) {
+            this.source = source;
+        }
+
+        @Override
+        public Access access() {
+            return source.access();
+        }
+
+        @Override
+        public long length() {
+            return source.length();
+        }
+
+        @Override
+        public InputStream open(final long position) {
+            return new Watching(source.open(position), position);
+        }
+
+        @Override
+        public String toString() {
+            return source.toString();
+        }
+    }
+
+    /// A reader of a source that seeks, what it reads told to the index with where it read it,
+    /// unless it was counted already.
+    private final class Watching extends FilterInputStream {
+
+        private final byte[] one = new byte[1];
+        private long at;
+
+        private Watching(final InputStream in, final long at) {
+            super(in);
+            this.at = at;
+        }
+
+        @Override
+        public int read() throws IOException {
+            final int b = super.read();
+            if (b >= 0) {
+                if (at >= countedTo) {
+                    one[0] = (byte) b;
+                    watched(at, one, 0, 1);
+                }
+                at++;
+            }
+            return b;
+        }
+
+        @Override
+        public int read(final byte[] into, final int offset, final int length) throws IOException {
+            final int n = super.read(into, offset, length);
+            if (n > 0) {
+                if (at + n > countedTo) {
+                    watched(at, into, offset, n);
+                }
+                at += n;
+            }
+            return n;
+        }
+
+        @Override
+        public long skip(final long n) throws IOException {
+            final long skipped = super.skip(n);
+            at += Math.max(skipped, 0);
+            return skipped;
+        }
+
+        // Marked and reset, where it is read would be lost
+        @Override
+        public boolean markSupported() {
+            return false;
+        }
+
+        @Override
+        public synchronized void mark(final int limit) {
+            // Not supported, and so nothing to do
+        }
+
+        @Override
+        public synchronized void reset() throws IOException {
+            throw new IOException("mark/reset not supported");
+        }
+    }
+
     /// The input read once in order, counted as it passes.
     private final class Counting extends FilterInputStream {
+
+        private final byte[] one = new byte[1];
 
         private Counting(final InputStream in) {
             super(in);
@@ -672,7 +800,8 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         public int read() throws IOException {
             final int b = super.read();
             if (b >= 0) {
-                observed(new byte[]{(byte) b}, 0, 1);
+                one[0] = (byte) b;
+                observed(one, 0, 1);
             } else {
                 ended();
             }

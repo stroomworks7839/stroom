@@ -267,9 +267,10 @@ public final class Run {
 
     /// A stream root (design 50 §15, Q-P8): the document's body run once over the input as a
     /// stream, its group 0. A whole-buffer run's input is held already, a stream over memory. A
-    /// streamed run's is never held (3e): a document that reads it once is handed it read once in
-    /// order (Q-S1); any other seeks in it, and was refused before the run began where the input
-    /// does not seek (design 51 M1), so it is handed the input where it lies. The bytes are as
+    /// streamed run's is never held (3e): a document that reads it once reads it once in order
+    /// (Q-S1), whatever source it comes from, one that seeks included (a stored part, design 51
+    /// step 1e); any other seeks in it, and was refused before the run began where the input does
+    /// not seek (design 51 M1), so it is handed the input where it lies. The bytes are as
     /// stored (Q-P9): what a byte-order mark means, or whether one is a mark at all, is the
     /// configuration's to say.
     private void streamRoot(final RootPlan plan,
