@@ -4,10 +4,11 @@
 adding these parsers we have potentially ended up changing shapeshifter in ways I never fully
 intended or realised would be necessary. Before we go any further I would like to clarify a few
 things and change course if necessary." Twelve questions were ruled the same day, each as
-proposed: M1 to M8 in §2, M9 to M12 in §9. Later the same day M7 and M9 were amended, when
+proposed: M1 to M8 in §2, M9 to M12 in §10. Later the same day M7 and M9 were amended, when
 conditions in the match gained functions, and M13 to M15 added; on review, M16 to M19 settled
 what the first draft left unsaid or had decided without a ruling, and M20 and M21 how readers
-and functions are registered and which a `where` may call. Nothing is built.*
+and functions are registered and which a `where` may call. M22 to M25 settle what the design
+changes about encodings (§9). Nothing is built.*
 
 *It suspends design 50's phase 6 after 6a (§8), replaces design 50 §4's spelling of a reader,
 withdraws design 50's spill (S4), and redraws design 42 §2a's line against XPath (§6.4).
@@ -394,7 +395,52 @@ stored part seeks, so a regex capture over a stored part can be a marker after a
 every seeking run is handed a source that seeks, so a marker never meets a forward source. Phase
 6 is asked again when this design's phases are done.
 
-## 9. Rulings, 2026-12-08, continued
+## 9. Encodings
+
+Design 50's encoding review (§17 there) left a model this design keeps whole: every value carries
+the encoding its bytes are text in, or is raw; a reader reads the encoding its bytes carry, decoded
+to UTF-8 as it reads (`TextInput`), and does not obey an encoding the document declares (X6); a
+reader's fields are UTF-8; and a template that declares no encoding reads what the templates
+handing it text read, compiled once for each it can be handed (`EncodingInheritance`). A `where`
+is compiled per encoding as the guard was, reading values by the encodings they carry. Four of
+this design's changes cross that model, and each has a rule.
+
+**The copy Stroom makes is UTF-8** (M25). After a reader element, Stroom holds characters, not
+the feed's bytes, and design 50 settled (fault A) that such text is handed as UTF-8 and read as
+UTF-8, whatever `source.encoding` says. The seekable copy of it (§3.1) is written as UTF-8 and
+handed over marked so, carrying that fix through the copy. Its locations are of the filtered text,
+as they are now.
+
+**A line is found in the run's encoding, and a column counts characters** (M22). Today's
+`LineIndex` counts every `0x0A` byte a newline and a column in bytes: right for ASCII and the
+single-byte encodings, wrong in UTF-16 and UTF-32, where a newline is two or four bytes, a line
+start lands within one, and an `0x0A` byte is part of other characters too; and a column in UTF-8
+counts a multibyte character more than once. Under M6 a newline is found as a character of the
+run's encoding, resolved (a byte order mark read under `auto`), and a column counts characters
+from the line's start, decoded from there over a seekable source. Under E3, a row declaring
+another encoding is placed by the run's lines, as now.
+
+**The index is sparse** (M23). The index today forgets the lines behind the reading, so that its
+memory is bounded (design 23 §1). Placing any offset on demand needs the lines behind it, which a
+terabyte of short lines cannot hold. So the index keeps a checkpoint, an offset and the line count
+there, every so many MiB as the input is first read, and places an offset by counting newlines
+forward from the checkpoint before it: memory in proportion to the input's size over the
+interval, and a placement's cost bounded by the interval.
+
+**A reader's call may say the encoding** (M24), as the owner's first sketch had it,
+`parseParquet(stream, [optional encoding])`. With one bytes type (M5), the tag is all that tells
+raw bytes from text, and a tag can be wrong or absent where bytes were cut from somewhere. What a
+text format reads by is, in order: the `encoding` on the call, where there is one; the encoding the
+bytes carry; and for raw bytes, the format's own reckoning (a byte order mark, then UTF-8). A
+binary format, Parquet or Avro, reads its bytes as they are and refuses an `encoding` on its call;
+its strings are UTF-8 by its own specification. A byte mode keeps the template's declaration (E3).
+No other way to retag bytes is added.
+
+What is to be checked rather than ruled: a `where` comparing a reader's UTF-8 field with a group
+read in ISO-8859-1, or with a literal, compares characters, not bytes. Step 4a carries the test,
+and fixes the comparison if it fails.
+
+## 10. Rulings, 2026-12-08, continued
 
 Each as proposed.
 
@@ -413,8 +459,12 @@ Each as proposed.
 | M19 | How is a template offered a plain value spelt? | **`"match": "value"`**, any plain value, or `{"value": {"type": "integer"}}` for one type, with a `where` over `.` (§6.1). |
 | M20 | How is a reader registered, now that it is a function? | **One name space, two contracts.** Formats stay plug-ins in their own `FormatRegistry`, with `RecordFormat`'s richer contract; `call` resolves a name across both registries, and a clash is refused at start-up. `Kind` gains `BYTES` and `EVENTS` (§5.5). |
 | M21 | Which registered functions may a `where` call? | **`PURE` and `CONTEXT`**, by the purity each declares (design 26 §4); `IMPURE` is refused when the project compiles (§6.4). |
+| M22 | What are a line and a column? | **A line is found in the run's encoding, resolved; a column counts characters.** Today's index counts `0x0A` bytes and byte columns, wrong for UTF-16 and UTF-32 and for multibyte UTF-8 columns (§9). |
+| M23 | How is the line index bounded over a seekable input? | **Sparse checkpoints**: an offset and a line count every so many MiB, an offset placed by counting forward from the checkpoint before it (§9). |
+| M24 | How does an author say what encoding a reader's bytes are in? | **An `encoding` on the reader's call.** A text format reads by the call's encoding, else the bytes' own, else, for raw bytes, its own reckoning; a binary format refuses one. No general retagging instruction (§9). |
+| M25 | In what encoding is Stroom's copy of a reader element's output? | **UTF-8, handed over marked as UTF-8**, carrying design 50's fault-A fix through the copy (§9). |
 
-## 10. Phases, in steps — proposed 2026-12-08
+## 11. Phases, in steps — proposed 2026-12-08
 
 M12 sets the order: the input, the type, the readers, the templates, then the editor. Each phase
 leaves the engine whole and the corpus green, so the work can stop after any of them. Each step
@@ -433,48 +483,48 @@ is built, gated, mutation-checked, reviewed and committed on its own, as design 
   full suite at the base and the head, five forks, interleaved by round with the order
   alternated, every byte row within its 99.9% interval, at a quiet load.
 
-### 10.1 Phase 1, the input (M1, M6)
+### 11.1 Phase 1, the input (M1, M6)
 
 | Step | What | Gate |
 |---|---|---|
 | 1a | **`seeks()`.** The compiled project says whether it reads its input other than once, in order, and which template makes it so: a reader whose format is `SEEKABLE`, a slice behind the cursor, the input's size where the source has not said it, a reader's stream read twice. Computed where the root is planned (`RootPlanner`), published on the compiled project, nothing else infers it. Nothing yet acts on it. | a test per cause and one for none; a mutant that drops each cause caught |
-| 1b | **Stroom provides.** Where `seeks()` is true and the input is not a stored part that seeks, `ShapeshifterReader` copies the input to a local temporary file, with a limit of its own in Stroom's configuration, hands the engine that, and deletes it after the run, however the run ends. The S3 store's part is downloaded the same way until it seeks by itself. | pipeline tests over a reader element's output and a forward stream with a seeking project; the file gone after a failed run; `expected.yaml` regenerated |
+| 1b | **Stroom provides.** Where `seeks()` is true and the input is not a stored part that seeks, `ShapeshifterReader` copies the input to a local temporary file, with a limit of its own in Stroom's configuration, hands the engine that, and deletes it after the run, however the run ends. Characters from a reader element are written as UTF-8 and handed over marked so (M25). The S3 store's part is downloaded the same way until it seeks by itself. | pipeline tests over a reader element's output and a forward stream with a seeking project; a reader element's output under a project declaring ISO-8859-1 read as UTF-8; the file gone after a failed run; `expected.yaml` regenerated |
 | 1c | **The engine refuses.** A run handed a forward source where `seeks()` is true fails before it reads, naming the template. `Spill`, the run's spill branch in `Run` and `Body`, its two seek guards, its messages and `spillLimit` go. | the refusal tested per cause; design 50's E8 tests re-pointed at a seekable source, their byte counts unchanged; `trailer_seek` rows unchanged |
-| 1d | **Lines from offsets.** `InputLocations.LineIndex` becomes an index of newline offsets, built as the input is first read and extended as it is read further, answering any offset with a line and a column in the input's encoding; `RunLocations` and `FilterRun` ask it for what they counted. | every located event and message in the corpus and the pipeline tests unchanged; a test of a line asked behind the reading and ahead of it over a seekable source; the text rows gated as the byte path |
+| 1d | **Lines from offsets.** `InputLocations.LineIndex` becomes a sparse index (M23), checkpoints of an offset and a line count built as the input is first read, an offset placed by counting forward from the one before it; newlines found as characters of the run's resolved encoding, columns counted in characters (M22); `RunLocations` and `FilterRun` ask it for what they counted. | every located event and message in the corpus and the pipeline tests unchanged, save where a column moves from bytes to characters, each such change listed; UTF-16 and UTF-32 inputs located right, which today they are not; a multibyte UTF-8 column; an offset placed behind the reading and ahead of it; memory flat over a large input of short lines; the text rows gated as the byte path |
 | 1e | **Text roots seek.** `ShapeshifterReader.storedPart` hands the engine a stored part for every run, not only a binary root's, and stepping and the editor's marks are located from offsets. | stepping's and the editor's location tests unchanged; the full suite once at the base and the head |
 
-### 10.2 Phase 2, one bytes type (M5)
+### 11.2 Phase 2, one bytes type (M5)
 
 | Step | What | Gate |
 |---|---|---|
 | 2a | **One declared type.** `stream` and the byte types are one `bytes` to the type system: a declaration, a parameter, a comparison and every accessor (`size`, `slice`, `bytes`, a decode) take either. `TypedValue.Stream` stays the engine's form for a region of a source, and arrays stay what a match makes. | the config and engine tests; the one fixture that declares a stream rewritten; `PrintInlining` of `ByteSource`'s eight sites unchanged (no byte-path code moves, so that is the gate, not the suite) |
 | 2b | **`Kind.BYTES` and `Kind.EVENTS`.** A registered function's signature can take bytes and return a reader's stream. No function uses `EVENTS` yet. | the Stroom function tests; a signature check refusing bytes where a string is declared |
 
-### 10.3 Phase 3, readers as functions (M4, M15, M16, M20)
+### 11.3 Phase 3, readers as functions (M4, M15, M16, M20)
 
 | Step | What | Gate |
 |---|---|---|
-| 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option |
+| 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else, and an `encoding` on a reader's call (M24), which a binary format refuses; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option; an encoding's precedence tested per format: the call's, the bytes', a raw input's byte order mark; Parquet refusing one |
 | 3b | **The events value.** A reader's call binds an unread document: its bytes, its format and its options. Dispatched, its events are pulled and the mode's template paths, relative to what was dispatched, pick the records, through `RecordLevel` as now, in place of a route. Iterated with `for-each`, it yields the format's natural items, built whole, which each format names. | a fixture per format dispatched and iterated; the readers' own tests unchanged |
 | 3c | **Projection through the variable.** The compiler follows the call's name to where it is dispatched and tells the reader the union of that mode's fields; where it goes anywhere the compiler cannot follow, the reader decodes everything and the compiler says why. | Parquet's columns read counted: only the fields read through a variable; a note where the stream escapes |
 | 3d | **Read again** (M4). A second use reopens the reader over its bytes; `seeks()` counts it (1a). | a stream dispatched twice reads twice and holds nothing between; the editor's note's text tested in 5d |
 | 3e | **`read` goes.** `ApplyDirective.read`, `ReadFormat` and the dispatch's read path go; the corpus's sixteen configurations that read are rewritten to a `call` and a dispatch. DS3 migration writes no reads and is untouched. | every golden unchanged; the reader rows (`json_in_log_line`, `avro_users`, the Parquet and XML rows) each within its interval at the base and the head |
 | 3f | **Paths, not fields** (M15). The compiler tells a reader the paths read, `b/c` from `get(get(., "b"), "c")`, and Jackson's, StAX's and Parquet's readers build those alone, skipping the rest; a node is built whole only for its image, an unfollowed dispatch, a function or a variable, and the compiler says which. Last in the phase because field projection, which the readers have, is enough until it lands. | an allocation test: a record with a large unread member allocates flat as the member grows; the reader rows unchanged or better; the whole-node notes tested |
 
-### 10.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
+### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 
 The guard is removed last, after every configuration that writes one has a `where` to move to,
 so that no step leaves the corpus without a spelling for what it does.
 
 | Step | What | Gate |
 |---|---|---|
-| 4a | **The `where`, on every kind of match.** `let` and `test` in the model and its JSON; compiled once, evaluated after the pattern matches: in `Level` for bytes, in `RecordLevel` for records. A `where` that fails is no match: it moves no count and no match number, and under lax dispatch the template gives up the attempt (M18). The compiler refuses a writing instruction or an `IMPURE` function in `let` (M9, M21), and evaluates a `where` that reads no group or field before the pattern. Guards still work beside it. | the semantics tested per dispatch strategy; purity refusals; the pre-match licence tested by a counter of regex attempts; the hot-path gate in full, since this is a branch in the dispatch loop |
+| 4a | **The `where`, on every kind of match.** `let` and `test` in the model and its JSON; compiled once, evaluated after the pattern matches: in `Level` for bytes, in `RecordLevel` for records. A `where` that fails is no match: it moves no count and no match number, and under lax dispatch the template gives up the attempt (M18). The compiler refuses a writing instruction or an `IMPURE` function in `let` (M9, M21), and evaluates a `where` that reads no group or field before the pattern. Guards still work beside it. | the semantics tested per dispatch strategy; purity refusals; a `where` comparing a UTF-8 field with an ISO-8859-1 group and with a literal compares characters (§9); the pre-match licence tested by a counter of regex attempts; the hot-path gate in full, since this is a branch in the dispatch loop |
 | 4b | **`path` and `value`.** `path` takes a route and a `where` and replaces `record`; `value` takes any plain value or one type (M19). The compiler refuses a mode where one template's path lies inside another's, naming both (M14). `named` stops being a match kind: a template with no match, called by name (M11). `source` and `all` stay (M17). | compile tests for each; the corpus's eighteen `record` configurations rewritten to `path`, goldens unchanged; the reader rows within their intervals |
 | 4c | **The parent's count** (M10). `match_limits` gains `"of": "parent"`; DS3 migration writes it in place of the guard over `matchIndex()` it writes now. | `015_regex_only_match` and `018_split_only_match` migrated anew, goldens unchanged; design 45's head-to-head unchanged |
 | 4d | **The warning under `any`** (M13). Where a `where` under `any` dispatch reads a variable a sibling template writes, the compiler warns, naming both. | a test that warns, and one under strict that does not |
 | 4e | **Guards go.** `Template.guard`, its JSON, `Level.guarded`, `Instrument.onGuard` and its trace, and their uses in the compiler, `RootPlanner` and `ReferenceCheck` go; the corpus's guards are rewritten as a `where`. | every golden unchanged; the full suite at the base and the head in an evening, filed in `design/benchmarks` |
 
-### 10.5 Phase 5, the editor (M3, M5, M11, M15, M20)
+### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,
 default, read-only, and a dialog's OK and Cancel, run with the leak check at a load under 8.
@@ -487,7 +537,7 @@ default, read-only, and a dialog's OK and Cancel, run with the leak check at a l
 | 5d | **One bytes type and the notes.** The type picker offers `bytes`; the editor says where an input is read twice (M4), where a reader decodes everything (§5.4) and where a node is built whole (M15), and why. | stories for each note |
 | 5e | **The rungs again.** Design 46's rungs run on the new model, and design 47's counts and design 48's concepts are taken again. | the rungs' stories green; the counts recorded in design 46, 47 and 48 |
 
-### 10.6 After
+### 11.6 After
 
 The whole suite once more in an evening, filed in `design/benchmarks`, against the base this
 design started from. Then design 50's phase 6 is asked again (§8), and Avro and protobuf come in
