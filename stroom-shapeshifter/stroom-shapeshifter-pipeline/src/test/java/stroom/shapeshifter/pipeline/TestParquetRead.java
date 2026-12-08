@@ -20,17 +20,15 @@ import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -38,7 +36,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -91,72 +88,56 @@ class TestParquetRead {
         assertGolden(ROOT);
     }
 
-    /// E9 (design 50 phase 3): Parquet read by the document over a streamed run, its input read once
-    /// in order, is handed the input spilled to a file, which an INFO says, and writes the golden.
+    /// E9 (design 50 phase 3): Parquet read by the document over a streamed run of a file, which
+    /// seeks, reads it where it lies and writes the golden, with nothing to say.
     @Test
-    void aReadOnTheDocumentsDispatchOfAStreamReadOnceIsSpilledAndWritesTheArmsGolden(@TempDir final Path directory)
-            throws IOException {
-        final long size = Files.size(CITIES.resolve("input.bin"));
-        final Streamed streamed = stream(ROOT, new SpillPlace(directory, size));
+    void aReadOnTheDocumentsDispatchOfAFileReadsItWhereItLiesAndWritesTheArmsGolden() throws IOException {
+        final Path input = CITIES.resolve("input.bin");
 
-        assertThat(streamed.messages()).extracting(Message::toString).containsExactly("Info\tThe parquet format "
-                + "seeks, and its input is read once in order: " + size + " bytes were copied to a temporary file "
-                + "for it");
+        final Streamed streamed = stream(ROOT, new StreamSource.File(input, Files.size(input)));
+
+        assertThat(streamed.messages()).isEmpty();
         assertThat(streamed.output())
                 .isEqualTo(Files.readString(CITIES.resolve("example_output.xml"), StandardCharsets.UTF_8));
-        try (Stream<Path> files = Files.list(directory)) {
-            assertThat(files).isEmpty();
-        }
-        // The facade's own entry point gives a run the JDK's temporary directory
-        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+    }
+
+    /// Read once in order, the Parquet is refused before a byte is read, a FATAL naming the template
+    /// whose read seeks (design 51 step 1c): the caller copies, as Stroom's parser does, and the
+    /// engine does not. The facade's own entry point over a stream is refused alike.
+    @Test
+    void aStreamReadOnceIsRefused() throws IOException {
+        final String refused = "Fatal\tTemplate 'source' reads its input as parquet, a format that seeks, and its "
+                               + "input is read once in order: it must be handed a source that seeks, and is not run";
+        final Streamed streamed;
         try (InputStream input = Files.newInputStream(CITIES.resolve("input.bin"))) {
-            Shapeshifter.run(compile(ROOT), input, new XmlByteSink(output));
+            streamed = stream(ROOT, StreamSource.forward(input));
         }
-        assertThat(output.toString(StandardCharsets.UTF_8))
-                .isEqualTo(Files.readString(CITIES.resolve("example_output.xml"), StandardCharsets.UTF_8));
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> facade;
+        try (InputStream input = Files.newInputStream(CITIES.resolve("input.bin"))) {
+            facade = Shapeshifter.run(compile(ROOT), input, new XmlByteSink(output));
+        }
+
+        assertThat(streamed.output()).isEmpty();
+        assertThat(streamed.messages()).extracting(Message::toString).containsExactly(refused);
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEmpty();
+        assertThat(facade).extracting(Message::toString).containsExactly(refused);
     }
 
-    /// Spilled past its bound, the Parquet is not read, an ERROR saying why; with no place to spill
-    /// to, the run ends with a FATAL. Nothing is written.
+    /// An empty input that seeks is read as nothing, as one held is: no rows, and nothing said.
     @Test
-    void aStreamReadOnceThatCannotBeSpilledIsNotRead(@TempDir final Path directory) throws IOException {
-        final long size = Files.size(CITIES.resolve("input.bin"));
-        final Streamed past = stream(ROOT, new SpillPlace(directory, size - 1));
-        final Streamed nowhere = stream(ROOT, null);
+    void anEmptyInputIsReadAsNothing() {
+        final Streamed empty = stream(ROOT, StreamSource.memory(new byte[0], 0, 0));
 
-        assertThat(past.output()).isEmpty();
-        assertThat(past.messages()).extracting(Message::toString).containsExactly("Error\tThe parquet format "
-                + "seeks, and its input, read once in order, is more than " + (size - 1) + " bytes, the most copied "
-                + "to a temporary file for what seeks: it is not read");
-        assertThat(nowhere.output()).isEmpty();
-        assertThat(nowhere.messages()).extracting(Message::toString).containsExactly("Fatal\tThe parquet format "
-                + "seeks, and its input is read once in order: it must be copied to a temporary file, and the run "
-                + "was given no place for one, no SpillPlace among its services");
-    }
-
-    /// An empty input, read once in order, is copied to nothing and read as nothing, as one held
-    /// is: no rows, and nothing said of it but its copy.
-    @Test
-    void anEmptyStreamReadOnceIsReadAsNothing(@TempDir final Path directory) {
-        final Streamed empty = stream(ROOT, new ByteArrayInputStream(new byte[0]), new SpillPlace(directory, 10));
-
-        assertThat(empty.messages()).extracting(Message::toString).containsExactly("Info\tThe parquet format "
-                + "seeks, and its input is read once in order: 0 bytes were copied to a temporary file for it");
+        assertThat(empty.messages()).isEmpty();
         assertThat(empty.output()).doesNotContain("<city");
     }
 
-    // A streamed run of the input, given a place to spill to, or none where it is null
-    private static Streamed stream(final String project, final SpillPlace place) throws IOException {
-        try (InputStream input = Files.newInputStream(CITIES.resolve("input.bin"))) {
-            return stream(project, input, place);
-        }
-    }
-
-    private static Streamed stream(final String project, final InputStream input, final SpillPlace place) {
+    // A streamed run of the input
+    private static Streamed stream(final String project, final StreamSource input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final Services services = type -> type == SpillPlace.class ? place : null;
         final List<Message> messages = Shapeshifter.run(compile(project), input, new XmlByteSink(output),
-                Instrument.NONE, RunMode.NORMAL, services);
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
         return new Streamed(output.toString(StandardCharsets.UTF_8), messages);
     }
 

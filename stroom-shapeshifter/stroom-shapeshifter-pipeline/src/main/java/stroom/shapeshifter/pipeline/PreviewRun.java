@@ -21,7 +21,6 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
@@ -61,7 +60,8 @@ final class PreviewRun {
     /// @param project   the project, or null where it could not be read
     /// @param compiled  the project compiled, or null where it could not be
     /// @param compiling what compiling it said that the run will not say again
-    /// @param services  what a run over a source may reach: where it spills an input it must seek in
+    /// @param services  what a run over a source may reach, and where its input is copied where the
+    ///                  project seeks in it
     PreviewRun(final Project project,
                final CompiledProject compiled,
                final List<ShapeshifterMessage> compiling,
@@ -114,9 +114,7 @@ final class PreviewRun {
         // step 1b), as a pipeline's parser copies its input; a record that cannot be copied is
         // shown not run, with why, and the file, where one was made, is gone however the run ends
         final List<ShapeshifterMessage> copying = new ArrayList<>();
-        final InputCopy copy = new InputCopy(services.lookup(SpillPlace.class) instanceof final SpillPlace place
-                ? place
-                : null);
+        final InputCopy copy = new InputCopy(CopyPlace.in(services));
         final TraceRecorder recorder = TraceRecorder.upTo(input.length, OUTPUT_LIMIT);
         final KeptOutput out = new KeptOutput(OUTPUT_LIMIT);
         final StreamSource seekable;

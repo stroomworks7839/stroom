@@ -309,7 +309,7 @@ class TestShapeshifterFormats {
                            + "startElement {}city []characters \"Paris 2100000\"endElement {}city"
                            + "startElement {}city []characters \"Berlin 3700000\"endElement {}city"
                            + "endElement {}cities" + "endDocument");
-        assertSpilledOnly(receiver);
+        assertCopiedOnly(receiver);
     }
 
     /// The editor's validate compiles a parquet template, with nothing to say about it.
@@ -322,7 +322,7 @@ class TestShapeshifterFormats {
     }
 
     /// A Parquet stream reaches the parser as its bytes, whatever encoding the feed declares,
-    /// which means nothing to them: nothing is said about it but its spill.
+    /// which means nothing to them: nothing is said about it but Stroom's copy of it.
     ///
     /// @throws Exception when the fixture cannot be read
     @Test
@@ -336,7 +336,7 @@ class TestShapeshifterFormats {
 
         parser.parse(input);
 
-        assertSpilledOnly(receiver);
+        assertCopiedOnly(receiver);
     }
 
     /// A parser from a factory made the ordinary way reads the xml template's records.
@@ -591,13 +591,13 @@ class TestShapeshifterFormats {
         assertThat(trace.getOutput()).contains("<city>London 8900000</city>", "<city>Berlin 3700000</city>");
     }
 
-    /// A Parquet record the store can only read once in order is spilled where Stroom spills, to no
-    /// more than `stroom.shapeshifter.spillLimit`, as an element's run would spill it.
+    /// A Parquet record the store can only read once in order is copied where Stroom copies, to no
+    /// more than `stroom.shapeshifter.spillLimit`, as an element's parser would copy it.
     ///
     /// @param directory Stroom's temporary directory
     /// @throws Exception when the fixture cannot be read
     @Test
-    void aParquetRecordReadInOrderSpillsWhereStroomSpills(@TempDir final Path directory) throws Exception {
+    void aParquetRecordReadInOrderIsCopiedWhereStroomCopies(@TempDir final Path directory) throws Exception {
         final byte[] file = Files.readAllBytes(CITIES_INPUT);
         final ShapeshifterServices services = new ShapeshifterServices(null, null, null, null, null, null, null,
                 null, null, null, null, null, null, () -> () -> directory,
@@ -674,7 +674,7 @@ class TestShapeshifterFormats {
 
     // The parser read Parquet's input once in order, so Stroom copied it to seek in (design 51
     // step 1b), which is all that was said
-    private static void assertSpilledOnly(final LoggingErrorReceiver receiver) throws IOException {
+    private static void assertCopiedOnly(final LoggingErrorReceiver receiver) throws IOException {
         assertThat(receiver.getIndicatorsMap().values()).singleElement().asString().contains(
                 "INFO: Template 'root' reads its input as parquet, a format that seeks, and its input is read once "
                 + "in order: Stroom copied " + Files.size(CITIES_INPUT) + " bytes of it to a temporary file");

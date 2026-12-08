@@ -23,6 +23,7 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.TrailerFile;
 import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 
 import org.openjdk.jmh.annotations.Benchmark;
@@ -100,7 +101,7 @@ public class TrailerSeekBenchmark {
             }
         };
         final List<Message> messages = Shapeshifter.run(compiled, file, counting, Instrument.NONE, RunMode.NORMAL,
-                Shapeshifter.ownServices());
+                Services.NONE);
         blackhole.consume(messages);
         return position[0];
     }

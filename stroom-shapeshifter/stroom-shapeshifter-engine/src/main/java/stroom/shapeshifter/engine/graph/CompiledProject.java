@@ -154,13 +154,13 @@ public final class CompiledProject {
     }
 
     /// What makes a run of the project seek in its input, where something does (design 51 M1, step
-    /// 1a). Where it is present, handing the input over as a source that seeks spares the run a
-    /// copy of it; until step 1c a run handed it read once, in order, copies it to a file in the
-    /// place its services give, and ends where they give none. Where it is empty, the input is read
-    /// once, in order, whatever source it comes from.
+    /// 1a). Where it is present, the input must be handed over as a source that seeks and says its
+    /// length: a streamed run handed it read once, in order, is refused before it reads, with a
+    /// FATAL naming the template (step 1c), and Stroom copies such an input to a file first (step
+    /// 1b). Where it is empty, the input is read once, in order, whatever source it comes from.
     ///
     /// [#documentReadsBytes] is what Stroom asks today, to hand a stored part to a document that
-    /// reads its input as a binary format; steps 1b and 1e replace that question with this one.
+    /// reads its input as a binary format; step 1e replaces that question with this one.
     ///
     /// @return what seeks, or empty where reading the input once, in order, is enough
     public Optional<RootPlan.Seek> seeks() {

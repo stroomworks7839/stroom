@@ -95,15 +95,11 @@ final class Body {
     /// one chunk, and is therefore fine.
     private boolean chunkedRoot;
 
-    /// A stream root's input's source (design 50 §15): held whole, read once in order, or spilled to
-    /// a file (3e). A stream over it, or a slice of one, lies in the input where it starts, and what
-    /// is read or dispatched from it is placed there. Null for a byte root, whose input is never a
-    /// stream a configuration reaches.
+    /// A stream root's input's source (design 50 §15): held whole, read once in order, or one that
+    /// seeks, which the caller made so (design 51 M1). A stream over it, or a slice of one, lies in
+    /// the input where it starts, and what is read or dispatched from it is placed there. Null for a
+    /// byte root, whose input is never a stream a configuration reaches.
     private StreamSource streamRootSource;
-
-    /// Where a stream read once in order is copied for a format that seeks (design 50 S4); null
-    /// where the run was given no place to copy to.
-    private Spill spill;
 
     /// The run's encoding in force, told by the run, which a nested dispatch is handed.
     private final Encoding encoding;
@@ -148,16 +144,9 @@ final class Body {
     /// The source of a stream root's input, for what is read or dispatched from it to be placed in
     /// it; set by the run before the document's body runs.
     ///
-    /// @param source the input's source: memory, the input read once in order, or its spill
+    /// @param source the input's source: memory, the input read once in order, or one that seeks
     void streamRootSource(final StreamSource source) {
         this.streamRootSource = source;
-    }
-
-    /// Where a stream read once in order is copied for a format that seeks; set by the run.
-    ///
-    /// @param spill the run's spill, or null where it was given no place to copy to
-    void spill(final Spill spill) {
-        this.spill = spill;
     }
 
 
@@ -170,31 +159,6 @@ final class Body {
         return stream.source() instanceof final StreamSource.Memory memory
                 ? memory.from() + stream.start()
                 : stream.start();
-    }
-
-    // A stream a format that seeks can read: itself where it seeks, else its spill (S4), which an
-    // INFO says; null where it cannot be had, which an ERROR says
-    private TypedValue.Stream seekable(final TypedValue.Stream stream, final String format) {
-        final String needs = "The " + format + " format seeks";
-        if (stream.source().access() == StreamSource.Access.SEEKABLE && stream.length() != StreamSource.UNKNOWN) {
-            return stream;
-        }
-        return spill(needs).seekable(stream, needs);
-    }
-
-    /// The run's spill, for what must seek in a stream read once in order; where the run was given
-    /// no place to copy to, the run ends with a FATAL that says so (design 50 Q-S3).
-    ///
-    /// @param needs what must seek, as the message says it
-    /// @return the spill
-    Spill spill(final String needs) {
-        if (spill == null) {
-            messages.add(new Message(Severity.FATAL, needs + ", and its input is read once in order: it must be "
-                                                     + "copied to a temporary file, and the run was given no place "
-                                                     + "for one, no SpillPlace among its services"));
-            throw new AbortRun();
-        }
-        return spill;
     }
 
     /// Whether the root reads its input in pieces whose counters restart; set by the run before the loop.
@@ -1525,17 +1489,15 @@ final class Body {
         }
         if (selected instanceof final TypedValue.Stream given) {
             // Any other stream is read as it is, placed in the input where it is the stream root's
-            // or a slice of it, unless it is text decoded as it is read; a format that seeks is
-            // handed it spilled where it is read once in order (S4), or not at all
+            // or a slice of it, unless it is text decoded as it is read. A format that seeks is
+            // handed it where it lies: the run was refused before it began where the input does
+            // not seek (design 51 M1), and every stream is the input's or held
             final long base = given.encoding().decodesToUtf8() ? Instrument.UNLOCATABLE : placed(op, given);
-            final TypedValue.Stream stream = records.seeks()
-                    ? refusing(() -> seekable(given, directive.read().format()))
-                    : given;
-            if (stream == null || stream.isEmpty()) {
-                // Spilled, an empty stream is seen to be empty, as one held is above
+            if (given.isEmpty()) {
+                // An empty stream is seen to be empty, as one held is above
                 return;
             }
-            try (Records read = refusing(() -> records.reader().open(stream))) {
+            try (Records read = refusing(() -> records.reader().open(given))) {
                 level.offer(op.candidates(), records, read, null, 0, out, base, gated, depth + 1,
                         op.dispatch(), encoding, mode);
             }

@@ -19,7 +19,6 @@ package stroom.shapeshifter.pipeline;
 import stroom.data.store.api.SegmentInputStream;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.ProjectReader;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.util.io.PreviewInputStream;
@@ -121,8 +120,8 @@ class TestShapeshifterReader {
     }
 
     /// Parquet read by the document seeks in its input: over a stored part, previewed as the
-    /// processor previews it, the part is read where it lies, and the run, given no place to spill
-    /// to, needs none.
+    /// processor previews it, the part is read where it lies, and the parser, given no place to
+    /// copy to, needs none.
     @Test
     void aBinaryReadOfAStoredPartReadsItWhereItLies() throws IOException, SAXException {
         final Part part = new Part(Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin")), true);
@@ -341,6 +340,19 @@ class TestShapeshifterReader {
         assertThat(files(directory)).isEmpty();
     }
 
+    /// A parser outside Stroom, given no services, copies an input a project seeks in to the JDK's
+    /// temporary directory, as Stroom's parser copies to its own (design 51 step 1c).
+    @Test
+    void aParserGivenNoServicesCopiesToTheJdksTemporaryDirectory() throws IOException, SAXException {
+        final Parsed parsed = parse(twice("utf-8", N),
+                new InputSource(previewed(new ByteArrayInputStream("{\"n\":1}".getBytes(StandardCharsets.UTF_8)))),
+                null);
+
+        assertThat(parsed.output()).isEqualTo("11");
+        assertThat(parsed.messages()).singleElement().asString().endsWith("Stroom copied 7 bytes of it to a "
+                                                                          + "temporary file");
+    }
+
     // A document that reads its input as JSON twice, and so seeks in it, in the encoding given,
     // writing each record with the instruction given
     private static String twice(final String encoding, final String record) {
@@ -357,7 +369,7 @@ class TestShapeshifterReader {
                 """.replace("READ", read).replace("ENCODING", encoding).replace("RECORD", record);
     }
 
-    // A parse of the input under the project, given no place to spill to
+    // A parse of the input under the project, given no place to copy to
     private static Parsed parse(final String project, final PreviewInputStream input)
             throws IOException, SAXException {
         return parse(project, new InputSource(input), type -> null);
@@ -368,14 +380,17 @@ class TestShapeshifterReader {
         return parse(project, input, services, new ArrayList<>());
     }
 
-    // A parse of the input under the project, with the services given, the document's start and
-    // end kept in the events
+    // A parse of the input under the project, with the services given, or the parser's own where
+    // they are null, the document's start and end kept in the events
     private static Parsed parse(final String project,
                                 final InputSource input,
                                 final Services services,
                                 final List<String> events) throws IOException, SAXException {
-        final ShapeshifterReader reader = reader(project);
-        reader.setServices(services);
+        final ShapeshifterReader reader = new ShapeshifterReader(new CompiledProjects(
+                ProjectReader.read(project), FunctionRegistry.EMPTY, InstalledFormats.REGISTRY));
+        if (services != null) {
+            reader.setServices(services);
+        }
         final StringBuilder output = new StringBuilder();
         final List<String> messages = new ArrayList<>();
         reader.setContentHandler(new DefaultHandler() {
@@ -427,8 +442,8 @@ class TestShapeshifterReader {
 
     // Services giving only a place to copy to, up to a bound
     private static Services placed(final Path directory, final long bound) {
-        final SpillPlace place = new SpillPlace(directory, bound);
-        return type -> type == SpillPlace.class ? place : null;
+        final CopyPlace place = new CopyPlace(directory, bound);
+        return type -> type == CopyPlace.class ? place : null;
     }
 
     private static List<Path> files(final Path directory) throws IOException {
@@ -437,7 +452,7 @@ class TestShapeshifterReader {
         }
     }
 
-    // A reader of the project, given no place to spill to
+    // A reader of the project, given no place to copy to
     private static ShapeshifterReader reader(final String project) {
         final ShapeshifterReader reader = new ShapeshifterReader(new CompiledProjects(
                 ProjectReader.read(project), FunctionRegistry.EMPTY, InstalledFormats.REGISTRY));

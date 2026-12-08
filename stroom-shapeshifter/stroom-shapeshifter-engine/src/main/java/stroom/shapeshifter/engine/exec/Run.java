@@ -71,9 +71,6 @@ public final class Run {
     /// Whether the run is watched: a watched root slices its groups so the trace can place captures,
     /// a whole buffer's and a window's alike.
     private final boolean watched;
-    /// Where an input the run must seek in and is handed read once in order is copied (design 50
-    /// S4, Q-S3), from the run's services; null where they give none.
-    private final SpillPlace spillPlace;
 
     private Run(final CompiledProject compiled,
                 final OutputSink sink,
@@ -81,7 +78,6 @@ public final class Run {
                 final RunMode mode,
                 final Services services) {
         this.compiled = compiled;
-        this.spillPlace = services.lookup(SpillPlace.class) instanceof final SpillPlace place ? place : null;
         this.out = Output.of(sink);
         this.encoding = compiled.encoding();
         this.messages = new MessageLog(instrument);
@@ -95,12 +91,12 @@ public final class Run {
 
     /// Run a compiled configuration over a stream, through the window: memory is bounded by the
     /// configuration's buffer size, and a single match must fit within it (E13, design 23). A
-    /// stream root's input is never held: read once in order where its document reads it once,
-    /// and otherwise copied to a file in the [SpillPlace] the services give (design 50 Q-S1), the
-    /// run having none of its own.
+    /// stream root's input is never held, and a stream is read once in order: a project that seeks
+    /// ([CompiledProject#seeks()]) is refused over it, before it is read (design 51 M1), and is to
+    /// be run over a [StreamSource] that seeks.
     ///
     /// @param mode     normal, or a preview, which does not call impure functions (design 26 §4)
-    /// @param services what the functions bound to this run may reach, and where it may spill
+    /// @param services what the functions bound to this run may reach
     /// @return everything the engine had to say, in the order it said it
     public static List<Message> stream(final CompiledProject compiled,
                                        final InputStream input,
@@ -111,10 +107,12 @@ public final class Run {
         return new Run(compiled, sink, instrument, mode, services).run(StreamSource.forward(input), false);
     }
 
-    /// Run a compiled configuration over a source, through the window, as a run over a stream is:
-    /// where the source seeks, a stream root that must seek in its input reads it where it lies
-    /// rather than a copy (design 50 phase 5, 5b). An input to be transcoded is read once in order
-    /// whatever its source, since what is decoded is no longer where the source has it.
+    /// Run a compiled configuration over a source, through the window, as a run over a stream is: a
+    /// project that seeks ([CompiledProject#seeks()]) reads the source where it lies, and is refused
+    /// before it reads where the source does not seek, or does not say its length (design 51 M1):
+    /// the caller makes an input seekable, the engine copies nothing. An input to be transcoded is
+    /// read once in order whatever its source, since what is decoded is no longer where the source
+    /// has it.
     ///
     /// @param compiled   the configuration, compiled
     /// @param input      the input's bytes as stored: the run closes every reader it opens on the
@@ -122,7 +120,7 @@ public final class Run {
     /// @param sink       where the output is written
     /// @param instrument what watches the run, or [Instrument#NONE]
     /// @param mode       normal, or a preview, which does not call impure functions (design 26 §4)
-    /// @param services   what the functions bound to this run may reach, and where it may spill
+    /// @param services   what the functions bound to this run may reach
     /// @return everything the engine had to say, in the order it said it
     public static List<Message> stream(final CompiledProject compiled,
                                        final StreamSource input,
@@ -168,9 +166,10 @@ public final class Run {
     /// input to be transcoded is opened, decoded as it is read, and closed within the run, so a
     /// failure to read or close it is the run's last message.
     private List<Message> run(final StreamSource input, final boolean wholeBuffer) {
-        // Every file it copies deleted however the run ends
-        final Spill spill = spillPlace == null ? null : new Spill(spillPlace, messages);
-        body.spill(spill);
+        // A run held whole reads its input into memory, where anything may seek in it
+        if (!wholeBuffer && refusesToSeek(input)) {
+            return List.copyOf(messages);
+        }
         try (InputStream decoding = transcodes() ? input.open(0) : null) {
             functions.bind();
             final StreamSource read = decoding == null
@@ -196,12 +195,23 @@ public final class Run {
             // A stream's read the configuration asked for and cannot have (design 50 S10): the
             // run's last word, as a misplaced write is.
             messages.add(new Message(Severity.FATAL, "Reading a stream: " + e.getMessage()));
-        } finally {
-            if (spill != null) {
-                spill.close();
-            }
         }
         return List.copyOf(messages);
+    }
+
+    // Whether the project seeks in an input that cannot be sought in, which a FATAL naming the
+    // template says before a byte is read (design 51 M1): the caller copies, the engine does not.
+    // A source that seeks and does not say its length is read once in order, as Stroom's copy and
+    // the formats that seek treat it
+    private boolean refusesToSeek(final StreamSource input) {
+        final RootPlan.Seek seek = compiled.seeks().orElse(null);
+        if (seek == null
+            || (input.access() == StreamSource.Access.SEEKABLE && input.length() != StreamSource.UNKNOWN)) {
+            return false;
+        }
+        messages.add(new Message(Severity.FATAL, seek.reason() + ", and its input is read once in order: it "
+                                                 + "must be handed a source that seeks, and is not run"));
+        return true;
     }
 
     /// The document template: its prologue, the loop over the input where its apply-templates was,
@@ -258,11 +268,10 @@ public final class Run {
     /// A stream root (design 50 §15, Q-P8): the document's body run once over the input as a
     /// stream, its group 0. A whole-buffer run's input is held already, a stream over memory. A
     /// streamed run's is never held (3e): a document that reads it once is handed it read once in
-    /// order (Q-S1); any other, which captures it or reads it more than once, must seek in it, and
-    /// is handed it copied to a file, up to the spill's bound, which an INFO says. One that cannot be
-    /// copied is an ERROR, and the document's body is not run; a run given no place to copy to ends
-    /// with a FATAL. The bytes are as stored (Q-P9): what
-    /// a byte-order mark means, or whether one is a mark at all, is the configuration's to say.
+    /// order (Q-S1); any other seeks in it, and was refused before the run began where the input
+    /// does not seek (design 51 M1), so it is handed the input where it lies. The bytes are as
+    /// stored (Q-P9): what a byte-order mark means, or whether one is a mark at all, is the
+    /// configuration's to say.
     private void streamRoot(final RootPlan plan,
                             final boolean rootIgnoreErrors,
                             final TypedValue.Stream stream,
@@ -276,13 +285,8 @@ public final class Run {
             final byte[] all = InputWindow.read(stream.open(), Integer.MAX_VALUE);
             final byte[] bytes = all == null ? new byte[0] : all;
             input = TypedValue.Stream.of(bytes, 0, bytes.length);
-        } else if (plan.readsOnce()) {
-            input = stream;
         } else {
-            input = spilled(stream, plan.seek());
-            if (input == null) {
-                return;
-            }
+            input = stream;
         }
         body.streamRootSource(input.source());
         final int advance = input.length() == StreamSource.UNKNOWN
@@ -290,18 +294,6 @@ public final class Run {
                 : (int) Math.min(input.length(), Integer.MAX_VALUE);
         final MatchResult match = new MatchResult(new TypedValue[]{input.in(stored)}, advance, 0);
         level.document(document, match, out, rootIgnoreErrors);
-    }
-
-    // A stream root's input copied to a file to seek in, or null where it cannot be, which an ERROR
-    // says; with no place to copy to, the run ends
-    private TypedValue.Stream spilled(final TypedValue.Stream stream, final RootPlan.Seek seek) {
-        // An input that seeks is read where it lies, and asks for no place to copy to
-        if (stream.source().access() == StreamSource.Access.SEEKABLE && stream.length() != StreamSource.UNKNOWN) {
-            return stream;
-        }
-        // Said as the compile says it (design 51 step 1a), so that the two cannot be worded apart
-        final String needs = seek.reason();
-        return body.spill(needs).seekable(stream, needs);
     }
 
     /// Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the

@@ -539,14 +539,9 @@ class TestFormatsReadFromTheEnd {
         if (root == Root.CAPTURED) {
             return EngineHarness.runProjectWholeBuffer(project, input);
         }
-        // The stream root is run streamed, and captures its input, so it is copied to seek in
-        // (design 50 Q-S1), which its first message says; the rest are the reading's
-        final EngineHarness.Outcome outcome = EngineHarness.runProject(project, input);
-        assertThat(outcome.messages()).first().isEqualTo(new EngineHarness.Message("Info", "Template 'source' "
-                + "does more with its input than read it once, and its input is read once in order: "
-                + input.length + " bytes were copied to a temporary file for it"));
-        return new EngineHarness.Outcome(outcome.output(),
-                outcome.messages().subList(1, outcome.messages().size()));
+        // The stream root is run streamed, and captures its input, so it seeks in it: it is handed a
+        // source that seeks, as its caller would hand it (design 51 M1), and reads it where it lies
+        return EngineHarness.runProjectSought(project, input);
     }
 
     private static String text(final EngineHarness.Outcome outcome) {

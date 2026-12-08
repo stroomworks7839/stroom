@@ -31,8 +31,6 @@ import stroom.pipeline.state.MetaDataHolder;
 import stroom.pipeline.state.MetaHolder;
 import stroom.pipeline.state.PipelineHolder;
 import stroom.pipeline.state.SearchIdHolder;
-import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.util.io.PathCreator;
 import stroom.util.io.TempDirProvider;
@@ -46,8 +44,8 @@ import java.util.List;
 /// Everything Stroom's context functions are injected with, gathered once so an element can hand
 /// a document's run all of it (design 26 §5): the pipeline-scoped holders through their
 /// providers, the services behind meta attributes, parts, feeds and dictionaries, reference
-/// data and the HTTP clients; and where a run spills an input it must seek in, Stroom's temporary
-/// directory and `stroom.shapeshifter.spillLimit` (design 50 Q-S3). Null
+/// data and the HTTP clients; and where Stroom copies an input a project seeks in, its temporary
+/// directory and `stroom.shapeshifter.spillLimit` ([CopyPlace], design 51 step 1b). Null
 /// where a build has none — a harness outside Stroom — and then absent from the services.
 public class ShapeshifterServices {
 
@@ -126,25 +124,26 @@ public class ShapeshifterServices {
         services.put(WordListProvider.class, get(wordListProvider));
         services.put(ReferenceData.class, get(referenceData));
         services.put(HttpClientProviderCache.class, get(httpClients));
-        services.put(SpillPlace.class, spillPlace());
+        services.put(CopyPlace.class, copyPlace());
         return services;
     }
 
     /// What the editor's preview of a stored record or a file chosen may reach (design 50 step
-    /// 5c): nothing but where to spill an input it must seek in, as an element's run would, and
-    /// where a build has no temporary directory, the engine's own place.
+    /// 5c): nothing but where to copy an input a project seeks in, as an element's parser would,
+    /// and where a build has no temporary directory, the JDK's.
     ///
     /// @return the services
     public Services forPreview() {
-        final SpillPlace place = spillPlace();
+        final CopyPlace place = copyPlace();
         return place == null
-                ? Shapeshifter.ownServices()
-                : type -> type == SpillPlace.class ? place : null;
+                ? CopyPlace.ALONE
+                : CopyPlace.only(place);
     }
 
-    // Where a run copies an input it must seek in (design 50 Q-S3): Stroom's temporary directory,
-    // up to `stroom.shapeshifter.spillLimit`; none where a build has no temporary directory
-    private SpillPlace spillPlace() {
+    // Where Stroom copies an input a project seeks in (design 51 step 1b): its temporary
+    // directory, up to `stroom.shapeshifter.spillLimit`; none where a build has no temporary
+    // directory
+    private CopyPlace copyPlace() {
         final TempDirProvider directory = get(tempDir);
         if (directory == null) {
             return null;
@@ -153,7 +152,7 @@ public class ShapeshifterServices {
         final long bound = shapeshifter == null
                 ? ShapeshifterConfig.DEFAULT_SPILL_LIMIT.getBytes()
                 : shapeshifter.getSpillLimit().getBytes();
-        return new SpillPlace(directory.get(), bound);
+        return new CopyPlace(directory.get(), bound);
     }
 
     private static <T> T get(final Provider<T> provider) {

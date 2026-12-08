@@ -50,10 +50,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Whether a stream root's document reads its input once (design 50 Q-S1, step 3e): only then is
-/// it handed its input read once in order, and every other is spilled to seek in. What reads it
-/// more than once, or may, is never taken to read it once. And what makes a run seek in its input
-/// (design 51 M1, step 1a), which the compile says once and a run over an input read in order
-/// agrees with.
+/// it handed its input read once in order, and every other seeks in it. What reads it more than
+/// once, or may, is never taken to read it once. And what makes a run seek in its input (design 51
+/// M1, step 1a), which the compile says once, and which a run refuses an input read in order for
+/// (step 1c).
 class TestRootPlanner {
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
@@ -186,29 +186,34 @@ class TestRootPlanner {
         assertThat(seek.reason()).isEqualTo("Template 'source' reads its input as seeking, a format that seeks");
     }
 
-    /// What the compile says agrees with what a run does: over an input read once, in order, and
-    /// with no place to copy it to, a run ends for want of one exactly where the project seeks, and
-    /// runs cleanly to its end, writing what it reads, where it does not.
+    /// What the compile says agrees with what a run does: over an input read once, in order, a
+    /// run is refused exactly where the project seeks, and where it does not, runs cleanly to its
+    /// end, writing what it reads, with nothing between them to copy what was missed (design 51
+    /// step 1c). Over a source that seeks, every project runs cleanly.
     @ParameterizedTest(name = "{0}")
     @MethodSource("everyProject")
-    void aRunOverAnInputReadInOrderNeedsToSeekExactlyWhereTheProjectSeeks(final String what,
-                                                                         final String project,
-                                                                         final String written) {
+    void aRunOverAnInputReadInOrderIsRefusedExactlyWhereTheProjectSeeks(final String what,
+                                                                        final String project,
+                                                                        final String written) {
         final CompiledProject compiled = compile(project);
+        final byte[] records = RECORDS.getBytes(StandardCharsets.UTF_8);
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
 
-        final List<Message> messages = Run.stream(compiled,
-                new ByteArrayInputStream(RECORDS.getBytes(StandardCharsets.UTF_8)),
+        final List<Message> messages = Run.stream(compiled, new ByteArrayInputStream(records),
                 new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, Services.NONE);
+        final List<Message> sought = Run.stream(compiled, StreamSource.memory(records, 0, records.length),
+                new XmlByteSink(new ByteArrayOutputStream()), Instrument.NONE, RunMode.NORMAL, Services.NONE);
 
-        final boolean wantedToCopy = messages.stream().anyMatch(message -> message.severity() == Severity.FATAL
-                                                                           && message.text().contains("SpillPlace"));
-        assertThat(wantedToCopy).isEqualTo(compiled.seeks().isPresent());
+        final boolean refused = messages.stream()
+                .anyMatch(message -> message.severity() == Severity.FATAL
+                                     && message.text().contains("a source that seeks"));
+        assertThat(refused).isEqualTo(compiled.seeks().isPresent());
         if (compiled.seeks().isEmpty()) {
             assertThat(messages).extracting(Message::severity)
                     .doesNotContain(Severity.ERROR, Severity.FATAL);
             assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo(written);
         }
+        assertThat(sought).extracting(Message::severity).doesNotContain(Severity.ERROR, Severity.FATAL);
     }
 
     // Every way a document does more than read its input once, as a project each, with what it
@@ -302,9 +307,8 @@ class TestRootPlanner {
                                    final Map<String, String> options,
                                    final List<String> fields,
                                    final boolean image) {
-            return stream -> {
-                throw new IllegalStateException("The seeking format is never read in these tests");
-            };
+            // JSON's reader: what makes it seek is what it says, not how it reads
+            return new JsonFormat().reader(route, options, fields, image);
         }
     }
 }

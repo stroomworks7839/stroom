@@ -22,6 +22,7 @@ import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -103,7 +104,7 @@ class TestOnlyTheEndIsReadFromTheStore {
 
             final long before = threads.getCurrentThreadAllocatedBytes();
             final List<Message> messages = Shapeshifter.run(COMPILED, source, new XmlByteSink(out),
-                    Instrument.NONE, RunMode.NORMAL, Shapeshifter.ownServices());
+                    Instrument.NONE, RunMode.NORMAL, Services.NONE);
             final long allocated = threads.getCurrentThreadAllocatedBytes() - before;
             return new Ran(messages, out.toString(StandardCharsets.UTF_8), source.read,
                     part.compressedRead() - opened, allocated);

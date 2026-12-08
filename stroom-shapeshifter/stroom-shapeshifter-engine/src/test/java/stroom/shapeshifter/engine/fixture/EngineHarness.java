@@ -16,14 +16,18 @@
 
 package stroom.shapeshifter.engine.fixture;
 
+import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
 import stroom.shapeshifter.format.xml.XmlFormat;
 
@@ -73,6 +77,20 @@ public final class EngineHarness {
                 compile(projectJson),
                 new ByteArrayInputStream(input),
                 new XmlByteSink(output));
+        return outcome(output, messages);
+    }
+
+    /// Run a `project.json` configuration streamed over the input in memory, a source that seeks, as
+    /// a caller hands a project that seeks (design 51 M1): the input is read where it lies.
+    ///
+    /// @param projectJson the configuration
+    /// @param input       the input
+    /// @return the output and the messages
+    public static Outcome runProjectSought(final String projectJson, final byte[] input) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<stroom.shapeshifter.engine.Message> messages = Shapeshifter.run(compile(projectJson),
+                StreamSource.memory(input, 0, input.length), new XmlByteSink(output), Instrument.NONE,
+                RunMode.NORMAL, Services.NONE);
         return outcome(output, messages);
     }
 

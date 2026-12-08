@@ -175,7 +175,7 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             compiling.add(message(Severity.FATAL, e.getMessage()));
         }
         final PreviewRun run = new PreviewRun(project, compiled, compiling, servicesProvider == null
-                ? Shapeshifter.ownServices()
+                ? CopyPlace.ALONE
                 : servicesProvider.get().forPreview());
         if (request.getSample() != null) {
             // In the charset it was shown in, where it came from a trace: a binary record's text

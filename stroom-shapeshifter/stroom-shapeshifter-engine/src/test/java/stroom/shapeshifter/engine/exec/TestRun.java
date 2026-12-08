@@ -32,7 +32,6 @@ import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -40,10 +39,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
-import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -112,74 +108,101 @@ class TestRun {
     private static final String RECORDS = "{\"n\":1}{\"n\":2}{\"n\":3}{\"n\":4}{\"n\":5}";
 
     /// A document that reads its input once is handed it read once in order (design 50 Q-S1):
-    /// nothing is held or copied however long it is, and the spill it is given, which could copy
-    /// nothing, is never asked.
+    /// nothing is held, and nothing is refused, however it is handed over.
     @Test
-    void aStreamRootThatReadsItsInputOnceIsHandedItReadOnceAndNothingIsCopied(@TempDir final Path directory)
-            throws IOException {
-        final Ran ran = stream(READ, RECORDS, new SpillPlace(directory, 0));
+    void aStreamRootThatReadsItsInputOnceIsHandedItReadOnce() {
+        final Ran ran = stream(READ, RECORDS);
 
-        assertThat(compile(READ).rootPlan().readsOnce()).isTrue();
+        assertThat(compile(READ).seeks()).isEmpty();
         assertThat(ran.messages()).isEmpty();
         assertThat(ran.output()).isEqualTo("12345");
-        assertThat(files(directory)).isEmpty();
     }
 
-    /// One that reads it twice, or captures it, must seek in it: it is copied to a file, which an
-    /// INFO says, read from there, and the file deleted with the run.
+    /// One that reads it twice, or captures it, seeks in it: over a source that seeks it reads the
+    /// input where it lies, and the engine copies nothing (design 51 M1).
     @Test
-    void aStreamRootThatReadsItsInputTwiceOrCapturesItReadsItCopiedToAFile(@TempDir final Path directory)
-            throws IOException {
-        final String copied = "Template 'source' does more with its input than read it once, and its input "
-                              + "is read once in order: 35 bytes were copied to a temporary file for it";
-        final Ran twice = stream(TWICE, RECORDS, new SpillPlace(directory, RECORDS.length()));
-        final Ran captured = stream(CAPTURED, RECORDS, new SpillPlace(directory, RECORDS.length()));
+    void aStreamRootThatReadsItsInputTwiceOrCapturesItReadsItWhereItLies() {
+        final byte[] bytes = RECORDS.getBytes(StandardCharsets.UTF_8);
+        final Ran twice = stream(TWICE, StreamSource.memory(bytes, 0, bytes.length));
+        final Ran captured = stream(CAPTURED, StreamSource.memory(bytes, 0, bytes.length));
 
-        assertThat(compile(TWICE).rootPlan().readsOnce()).isFalse();
-        assertThat(compile(CAPTURED).rootPlan().readsOnce()).isFalse();
+        assertThat(twice.messages()).isEmpty();
         assertThat(twice.output()).isEqualTo("1234512345");
+        assertThat(captured.messages()).isEmpty();
         assertThat(captured.output()).isEqualTo("12345");
-        assertThat(twice.messages()).extracting(Message::severity, Message::text)
-                .containsExactly(tuple(Severity.INFO, copied));
-        assertThat(captured.messages()).extracting(Message::severity, Message::text)
-                .containsExactly(tuple(Severity.INFO, copied));
-        assertThat(files(directory)).isEmpty();
     }
 
-    /// An input one byte past the spill's bound is an error, and the document is not run.
+    /// Handed its input read once in order, a project that seeks is refused before a byte is read,
+    /// a FATAL naming the template that seeks (design 51 step 1c): the caller makes an input
+    /// seekable, the engine copies nothing.
     @Test
-    void anInputPastTheSpillsBoundIsNotRead(@TempDir final Path directory) throws IOException {
-        final Ran past = stream(TWICE, RECORDS, new SpillPlace(directory, RECORDS.length() - 1));
+    void aProjectThatSeeksIsRefusedAnInputReadOnceInOrderUnread() {
+        for (final String project : List.of(TWICE, CAPTURED)) {
+            final Unread input = new Unread(RECORDS.getBytes(StandardCharsets.UTF_8));
+            final ByteArrayOutputStream output = new ByteArrayOutputStream();
 
-        assertThat(past.output()).isEmpty();
-        assertThat(past.messages()).extracting(Message::severity, Message::text).containsExactly(tuple(
-                Severity.ERROR, "Template 'source' does more with its input than read it once, and its input, "
-                                + "read once in order, is more than 34 bytes, the most copied to a temporary file "
-                                + "for what seeks: it is not read"));
-        assertThat(files(directory)).isEmpty();
+            final List<Message> messages = Run.stream(compile(project), input, new XmlByteSink(output),
+                    Instrument.NONE, RunMode.NORMAL, Services.NONE);
+
+            assertThat(messages).extracting(Message::severity, Message::text).containsExactly(tuple(
+                    Severity.FATAL, "Template 'source' does more with its input than read it once, and its input "
+                                    + "is read once in order: it must be handed a source that seeks, and is not "
+                                    + "run"));
+            assertThat(output.toString(StandardCharsets.UTF_8)).isEmpty();
+            assertThat(input.read).isZero();
+        }
+        // The probe counts: a project read once takes every byte of the same input
+        final Unread read = new Unread(RECORDS.getBytes(StandardCharsets.UTF_8));
+        Run.stream(compile(READ), read, new XmlByteSink(new ByteArrayOutputStream()), Instrument.NONE,
+                RunMode.NORMAL, Services.NONE);
+        assertThat(read.read).isEqualTo(RECORDS.length());
     }
 
-    /// A run given no place to spill to has none of its own: one whose input must be copied ends,
-    /// a FATAL naming what it was not given, and one read once is read.
+    /// A source that seeks but cannot say how long it is is read once in order, as the formats that
+    /// seek and Stroom's copy take it, and so is refused too.
     @Test
-    void aRunGivenNoPlaceToSpillToEndsWhereItMustCopy() {
-        final Ran twice = stream(TWICE, RECORDS, null);
-        final Ran once = stream(READ, RECORDS, null);
+    void aSourceThatSeeksWithoutALengthIsRefused() {
+        final byte[] bytes = RECORDS.getBytes(StandardCharsets.UTF_8);
+        final StreamSource unmeasured = new StreamSource() {
+            @Override
+            public Access access() {
+                return Access.SEEKABLE;
+            }
 
-        assertThat(twice.output()).isEmpty();
-        assertThat(twice.messages()).extracting(Message::severity, Message::text).containsExactly(tuple(
-                Severity.FATAL, "Template 'source' does more with its input than read it once, and its input is "
-                                + "read once in order: it must be copied to a temporary file, and the run was given "
-                                + "no place for one, no SpillPlace among its services"));
-        assertThat(once.messages()).isEmpty();
-        assertThat(once.output()).isEqualTo("12345");
+            @Override
+            public long length() {
+                return UNKNOWN;
+            }
+
+            @Override
+            public InputStream open(final long position) {
+                return new ByteArrayInputStream(bytes, (int) position, bytes.length - (int) position);
+            }
+        };
+
+        final Ran refused = stream(TWICE, unmeasured);
+
+        assertThat(refused.output()).isEmpty();
+        assertThat(refused.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
     }
 
-    /// A byte root streams through its window, and a whole-buffer run's input is its caller's
-    /// already: neither copies anything.
+    /// A refused run says the project's compile warnings first, as any run does.
     @Test
-    void aByteRootAndAWholeBufferRunCopyNothing(@TempDir final Path directory) throws IOException {
-        final Ran bytes = stream(BYTES, RECORDS, new SpillPlace(directory, 0));
+    void aRefusedRunSaysTheCompilesWarningsFirst() {
+        final String warned = TWICE.replace("{\"capture\": {\"label\": \"n\"}}",
+                "{\"function\": {\"name\": \"groupKey\"}}");
+
+        final Ran refused = stream(warned, RECORDS);
+
+        assertThat(refused.messages()).extracting(Message::severity)
+                .containsExactly(Severity.WARNING, Severity.FATAL);
+    }
+
+    /// A byte root streams through its window, and a whole-buffer run's input is held already:
+    /// neither is refused, a whole-buffer run of a project that seeks included.
+    @Test
+    void aByteRootAndAWholeBufferRunAreNotRefused() {
+        final Ran bytes = stream(BYTES, RECORDS);
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<Message> whole = Shapeshifter.runWhole(compile(TWICE), RECORDS.getBytes(StandardCharsets.UTF_8),
                 new XmlByteSink(output));
@@ -188,7 +211,6 @@ class TestRun {
         assertThat(bytes.output()).isEqualTo(RECORDS);
         assertThat(whole).isEmpty();
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("1234512345");
-        assertThat(files(directory)).isEmpty();
     }
 
     /// A text format read under a single-byte feed encoding reads its text as that encoding says
@@ -272,7 +294,7 @@ class TestRun {
                 Severity.FATAL, "Reading the input failed: java.io.IOException: The reader cannot be closed"));
     }
 
-    // A run over a source, given no place to spill to
+    // A run over a source
     private static Ran stream(final String project, final StreamSource source) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<Message> messages = Run.stream(compile(project), source, new XmlByteSink(output),
@@ -295,7 +317,7 @@ class TestRun {
 
         assertThat(messages).isEmpty();
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("1122334455")
-                .isEqualTo(stream(KEPT, input, null).output());
+                .isEqualTo(stream(KEPT, input).output());
         final List<Long> lines = recorder.frames().stream()
                 .filter(frame -> frame.templateName().equals("line"))
                 .map(TraceRecorder.Frame::id)
@@ -307,20 +329,13 @@ class TestRun {
                 .containsExactly(tuple(2, 2), tuple(2, 2), tuple(2, 2), tuple(2, 2), tuple(2, 2));
     }
 
-    // A streamed run, given a place to spill to, or none where it is null
-    private static Ran stream(final String project, final String input, final SpillPlace place) {
+    // A streamed run of the input read once in order
+    private static Ran stream(final String project, final String input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final Services services = type -> type == SpillPlace.class ? place : null;
         final List<Message> messages = Run.stream(compile(project),
                 new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)), new XmlByteSink(output),
-                Instrument.NONE, RunMode.NORMAL, services);
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
         return new Ran(output.toString(StandardCharsets.UTF_8), messages);
-    }
-
-    private static List<Path> files(final Path directory) throws IOException {
-        try (Stream<Path> files = Files.list(directory)) {
-            return files.toList();
-        }
     }
 
     private static CompiledProject compile(final String project) {
@@ -370,6 +385,43 @@ class TestRun {
                     }
                 }
             };
+        }
+    }
+
+    /// An input read once in order that counts what is taken of it. A plain stream, whose every way
+    /// of reading, skipping or transferring goes through the two reads counted here.
+    private static final class Unread extends InputStream {
+
+        private final byte[] bytes;
+        private int at;
+        private int read;
+
+        private Unread(final byte[] bytes) {
+            this.bytes = bytes;
+        }
+
+        @Override
+        public int read() {
+            if (at == bytes.length) {
+                return -1;
+            }
+            read++;
+            return bytes[at++] & 0xFF;
+        }
+
+        @Override
+        public int read(final byte[] into, final int offset, final int length) {
+            if (length == 0) {
+                return 0;
+            }
+            if (at == bytes.length) {
+                return -1;
+            }
+            final int taken = Math.min(length, bytes.length - at);
+            System.arraycopy(bytes, at, into, offset, taken);
+            at += taken;
+            read += taken;
+            return taken;
         }
     }
 }

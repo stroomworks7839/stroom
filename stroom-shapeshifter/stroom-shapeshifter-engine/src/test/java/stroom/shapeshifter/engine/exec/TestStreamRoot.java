@@ -64,9 +64,6 @@ class TestStreamRoot {
              ]}
             """;
 
-    // A run's services giving the JDK's temporary directory to spill to
-    private static final Services SPILLS = type -> type == SpillPlace.class ? SpillPlace.temporary() : null;
-
     // A document that holds the input as `file` and says how long it is
     private static final String SIZE = """
             "declarations": [{"name": "file", "type": "stream"}],
@@ -142,14 +139,14 @@ class TestStreamRoot {
         final List<Long> latin = placed(project("windows-1252", READ_ITEMS.replace("FORMAT", "json"), ITEM),
                 input.getBytes(StandardCharsets.ISO_8859_1));
 
-        // Read once in order, and spilled to a file where the document captures it too (3e)
-        final List<Long> spilled = placed(project("utf-8", """
+        // Read where it lies, where the document captures it too and so seeks (design 51 M1)
+        final List<Long> sought = placed(project("utf-8", """
                 "declarations": [{"name": "file", "type": "stream"}],
                 "captures": [{"name": "file", "select": {"group": 0}}],
                 """ + READ_ITEMS.replace("FORMAT", "json"), ITEM), input.getBytes(StandardCharsets.UTF_8));
 
         assertThat(utf8).containsExactly((long) input.indexOf("{\"v\": \"1"), (long) input.indexOf("{\"v\": \"2"));
-        assertThat(spilled).isEqualTo(utf8);
+        assertThat(sought).isEqualTo(utf8);
         // Counted in what was decoded, the places would be wrong as soon as a character were two bytes
         assertThat(latin).containsExactly(Instrument.UNLOCATABLE, Instrument.UNLOCATABLE);
     }
@@ -283,8 +280,8 @@ class TestStreamRoot {
         // Three bytes of mark and three of text: the mark is the configuration's to say, not skipped
         final Outcome outcome = run(project("utf-8", SIZE, ""), utf8("\uFEFFabc"));
 
-        // Captured, it is copied to seek in (design 50 Q-S1)
-        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(copied(6));
+        // Captured, it is read where it lies (design 51 M1)
+        assertThat(outcome.messages()).isEmpty();
         assertThat(outcome.output()).isEqualTo("size 6");
     }
 
@@ -311,9 +308,9 @@ class TestStreamRoot {
 
         final Outcome outcome = run(project("utf-8", document, ITEM), utf8("{\"v\": "));
 
-        // Read twice, it is copied to seek in (design 50 Q-S1)
+        // Read twice, it is read where it lies (design 51 M1)
         assertThat(outcome.messages()).extracting(Message::severity)
-                .containsExactly(Severity.INFO, Severity.ERROR, Severity.FATAL);
+                .containsExactly(Severity.ERROR, Severity.FATAL);
     }
 
     @Test
@@ -366,25 +363,25 @@ class TestStreamRoot {
     void anEmptyInputIsAnEmptyStreamAndTheBodyRunsOnce() {
         final Outcome outcome = run(project("utf-8", SIZE, ""), new byte[0]);
 
-        // Captured, it is copied to seek in (design 50 Q-S1)
-        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(copied(0));
+        // Captured, it is read where it lies (design 51 M1)
+        assertThat(outcome.messages()).isEmpty();
         assertThat(outcome.output()).isEqualTo("size 0");
     }
 
+    /// A document that captures its input seeks in it: handed it read once in order, it is refused
+    /// before the run reads it, its prologue unwritten (design 51 step 1c).
     @Test
-    void anInputLargerThanTheSpillsBoundIsNotRead() {
+    void aStreamRootThatSeeksIsRefusedAnInputReadOnceInOrder() {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final SpillPlace small = new SpillPlace(SpillPlace.temporary().directory(), 4);
 
         final List<Message> messages = Run.stream(compile(project("utf-8", SIZE, "")),
                 new ByteArrayInputStream("0123456789".getBytes(StandardCharsets.US_ASCII)), new XmlByteSink(output),
-                Instrument.NONE, RunMode.NORMAL, type -> type == SpillPlace.class ? small : null);
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
 
         assertThat(output.toString(StandardCharsets.UTF_8)).isEmpty();
         assertThat(messages).extracting(Message::toString).containsExactly(
-                "Error\tTemplate 'source' does more with its input than read it once, and its input, read once "
-                + "in order, is more than 4 bytes, the most copied to a temporary file for what seeks: it is not "
-                + "read");
+                "Fatal\tTemplate 'source' does more with its input than read it once, and its input is read once "
+                + "in order: it must be handed a source that seeks, and is not run");
     }
 
     @Test
@@ -437,28 +434,34 @@ class TestStreamRoot {
                 FormatRegistry.builder().register(new JsonFormat()).register(new BinaryJson()).build());
     }
 
-    // Where each frame of a watched run says its match lies in the input
+    // Where each frame of a watched run says its match lies in the input, handed over as a caller
+    // hands it
     private static List<Long> placed(final String project, final byte[] input) {
         final TraceRecorder recorder = new TraceRecorder();
-        Run.stream(compile(project), new ByteArrayInputStream(input), new XmlByteSink(new ByteArrayOutputStream()),
-                recorder, RunMode.NORMAL, SPILLS);
+        final CompiledProject compiled = compile(project);
+        Run.stream(compiled, handed(compiled, input), new XmlByteSink(new ByteArrayOutputStream()), recorder,
+                RunMode.NORMAL, Services.NONE);
         return recorder.frames().stream().map(TraceRecorder.Frame::inputOffset).toList();
+    }
+
+    // The input as a pipeline's parser hands it: read once in order, unless the project seeks in it,
+    // when it is in a source that seeks, as Stroom's copy is (design 51 M1)
+    private static StreamSource handed(final CompiledProject compiled, final byte[] input) {
+        return compiled.seeks().isPresent()
+                ? StreamSource.memory(input, 0, input.length)
+                : StreamSource.forward(new ByteArrayInputStream(input));
     }
 
     private static byte[] utf8(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
-    // What a stream root that captures or reads its input twice is told, the input copied
-    private static String copied(final int bytes) {
-        return "Info\tTemplate 'source' does more with its input than read it once, and its input is read once "
-               + "in order: " + bytes + " bytes were copied to a temporary file for it";
-    }
-
+    // A run over the input, handed over as a caller hands it
     private static Outcome run(final String project, final byte[] input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        final List<Message> messages = Run.stream(compile(project), new ByteArrayInputStream(input),
-                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, SPILLS);
+        final CompiledProject compiled = compile(project);
+        final List<Message> messages = Run.stream(compiled, handed(compiled, input), new XmlByteSink(output),
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
         return new Outcome(output.toString(StandardCharsets.UTF_8), messages);
     }
 

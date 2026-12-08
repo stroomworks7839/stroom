@@ -271,7 +271,7 @@ final class ParquetRecords implements Records {
             } catch (final IOException e) {
                 // The records are finished, so a failure has nowhere to be said. What is held open
                 // is the region's bytes, which the engine owns, or a channel on a file, which the
-                // run's spill deletes as the run ends (design 50 S4)
+                // run's caller owns (design 51 M1)
             }
             reader = null;
         }

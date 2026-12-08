@@ -43,8 +43,8 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
     }
 
     /// The records of a stream: one held in memory read in place, one that seeks read by seeking
-    /// in it ([ParquetStream]), and one read once in order held whole, until phase 3 spills it to
-    /// a file for this reader to seek in (S4).
+    /// in it ([ParquetStream]), and one read once in order held whole, which only a caller of the
+    /// reader itself hands it: the engine refuses a run that would (design 51 M1).
     @Override
     public Records open(final TypedValue.Stream stream) {
         if (stream.source() instanceof StreamSource.Memory

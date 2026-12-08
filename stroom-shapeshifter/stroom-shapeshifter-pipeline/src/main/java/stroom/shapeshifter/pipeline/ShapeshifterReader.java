@@ -22,7 +22,6 @@ import stroom.pipeline.xml.converter.AbstractParser;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
@@ -90,9 +89,9 @@ public class ShapeshifterReader extends AbstractParser {
 
     private final CompiledProjects compiled;
     // Design 26: what this document's run makes reachable to its functions, and how it is run; a
-    // reader outside a pipeline reaches nothing but the JDK's temporary directory to spill to
-    // (design 50 Q-S3), and an element sets its own
-    private Services services = Shapeshifter.ownServices();
+    // reader outside a pipeline reaches nothing but the JDK's temporary directory to copy its
+    // input to (design 51 step 1b), and an element sets its own
+    private Services services = CopyPlace.ALONE;
     private RunMode mode = RunMode.NORMAL;
 
     public ShapeshifterReader(final CompiledProjects compiled) {
@@ -117,7 +116,7 @@ public class ShapeshifterReader extends AbstractParser {
     @Override
     public void parse(final InputSource input) throws IOException, SAXException {
         // Design 23: the input is streamed through the engine's window, never read whole, a stream
-        // root's spilled where it must seek (design 50 Q-S1) — a byte stream as it is, a reader
+        // copied where the project seeks in it (design 51 step 1b) — a byte stream as it is, a reader
         // encoded to UTF-8 as it is read. A project that reads a binary format anywhere (Q-S5) is
         // handed only the bytes as stored.
         final InputStream stream = streamOf(input);
@@ -316,9 +315,7 @@ public class ShapeshifterReader extends AbstractParser {
                                   final InputLocations.LineIndex lines,
                                   final InputLocations locations,
                                   final ContentHandler handler) {
-        final InputCopy copy = new InputCopy(services.lookup(SpillPlace.class) instanceof final SpillPlace place
-                ? place
-                : null);
+        final InputCopy copy = new InputCopy(CopyPlace.in(services));
         final List<Message> messages = new ArrayList<>();
         try {
             final StreamSource seekable = copy.seekable(compiled, input);

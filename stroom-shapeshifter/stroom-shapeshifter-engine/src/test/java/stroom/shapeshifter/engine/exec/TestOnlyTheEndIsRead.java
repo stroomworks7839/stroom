@@ -16,14 +16,17 @@
 
 package stroom.shapeshifter.engine.exec;
 
+import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.TrailerFile;
 import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.assertj.core.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -39,6 +42,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /// Only the end is read (design 50 §13.2, E8): E1's reading of a trailer over a file of E1's
 /// layout that holds nothing, which counts what is asked of it. A document that seeks in a source
@@ -107,14 +111,21 @@ class TestOnlyTheEndIsRead {
         assertThat(Shapeshifter.runWhole(COMPILED, held, new XmlByteSink(whole))).isEmpty();
         assertThat(whole.toString(StandardCharsets.UTF_8)).isEqualTo(TrailerFile.OUTPUT);
 
-        // Read once in order, it is copied to a file to seek in, which an INFO says
+        // In memory that seeks, it is read where it lies as the file is
+        final ByteArrayOutputStream sought = new ByteArrayOutputStream();
+        assertThat(Shapeshifter.run(COMPILED, StreamSource.memory(held, 0, held.length), new XmlByteSink(sought),
+                Instrument.NONE, RunMode.NORMAL, Services.NONE)).isEmpty();
+        assertThat(sought.toString(StandardCharsets.UTF_8)).isEqualTo(TrailerFile.OUTPUT);
+
+        // Read once in order, it is refused before it is read: the caller copies, the engine does
+        // not (design 51 step 1c)
         final ByteArrayOutputStream streamed = new ByteArrayOutputStream();
         assertThat(Shapeshifter.run(COMPILED, new ByteArrayInputStream(held), new XmlByteSink(streamed)))
-                .extracting(Message::text)
-                .containsExactly("Template 'source' does more with its input than read it once, and its input is "
-                                 + "read once in order: " + held.length + " bytes were copied to a temporary file "
-                                 + "for it");
-        assertThat(streamed.toString(StandardCharsets.UTF_8)).isEqualTo(TrailerFile.OUTPUT);
+                .extracting(Message::severity, Message::text)
+                .containsExactly(tuple(Severity.FATAL, "Template 'source' does more with its input than read it "
+                                                       + "once, and its input is read once in order: it must be "
+                                                       + "handed a source that seeks, and is not run"));
+        assertThat(streamed.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
     @Test
@@ -133,7 +144,7 @@ class TestOnlyTheEndIsRead {
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
         final long before = threads.getCurrentThreadAllocatedBytes();
         final List<Message> messages = Shapeshifter.run(COMPILED, file, new XmlByteSink(out), Instrument.NONE,
-                RunMode.NORMAL, Shapeshifter.ownServices());
+                RunMode.NORMAL, Services.NONE);
         final long allocated = threads.getCurrentThreadAllocatedBytes() - before;
         return new Ran(messages, out.toString(StandardCharsets.UTF_8), allocated);
     }

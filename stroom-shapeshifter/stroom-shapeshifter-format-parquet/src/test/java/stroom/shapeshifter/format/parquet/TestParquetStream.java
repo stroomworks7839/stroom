@@ -85,13 +85,13 @@ class TestParquetStream {
     }
 
     @Test
-    void aFileASpillWouldMakeIsReadWithinTheSliceItIs(@TempDir final Path directory) throws IOException {
+    void aFileAsAStoredPartIsIsReadWithinTheSliceItIs(@TempDir final Path directory) throws IOException {
         // A file read from its end finds its footer at the slice's end, not the file's
         final byte[] file = wide(CompressionCodecName.GZIP);
         final byte[] padded = new byte[file.length + 8];
         Arrays.fill(padded, (byte) 'x');
         System.arraycopy(file, 0, padded, 4, file.length);
-        final Path path = Files.write(directory.resolve("spilled"), padded);
+        final Path path = Files.write(directory.resolve("part"), padded);
         final TypedValue.Stream slice = TypedValue.Stream.over(StreamSource.file(path)).slice(4, file.length);
 
         final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, List.of("id")).open(slice), 1);

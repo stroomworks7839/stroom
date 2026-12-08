@@ -23,8 +23,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// `stroom.shapeshifter`: the spill limit a run copies an input it must seek in up to (design 50
-/// Q-S3), 10 GiB unless it is set.
+/// `stroom.shapeshifter`: the most of one input Stroom copies for a project that seeks in it
+/// (design 51 step 1b), 10 GiB unless it is set.
 class TestShapeshifterConfig {
 
     @Test

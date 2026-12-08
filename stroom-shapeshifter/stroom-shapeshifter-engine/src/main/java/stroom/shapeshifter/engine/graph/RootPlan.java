@@ -51,8 +51,8 @@ import stroom.shapeshifter.config.Dispatch;
 ///                         else with it (design 50 Q-S1): it captures nothing, has no guard,
 ///                         and its one apply-templates, run once, reads its group 0. Its input is then handed
 ///                         to it read once in order, held nowhere, unless the format of that one
-///                         read seeks, which [#seek] says; any other stream root's is spilled, to
-///                         seek in
+///                         read seeks, which [#seek] says; any other stream root seeks in its
+///                         input, and a run of it is refused one read once in order
 /// @param seek             what makes a run of the project seek in its input (design 51 M1), or
 ///                         null where reading it once, in order, is enough
 public record RootPlan(Dispatch dispatch,

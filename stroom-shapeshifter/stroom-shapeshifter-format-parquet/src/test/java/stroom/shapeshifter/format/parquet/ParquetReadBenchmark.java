@@ -16,13 +16,17 @@
 
 package stroom.shapeshifter.format.parquet;
 
+import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.hadoop.metadata.CompressionCodecName;
@@ -37,22 +41,26 @@ import org.openjdk.jmh.annotations.Param;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
+import org.openjdk.jmh.annotations.TearDown;
 import org.openjdk.jmh.annotations.Warmup;
 
-import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /// The Parquet row of design 50's phase 3 gate (step 3g): a generated file of rows, read by a
-/// document that reads its input as Parquet and writes each row's three columns as text. `streamed`
-/// is a pipeline's run, the input read once in order and so spilled to a temporary file for the
-/// reader to seek in; `held` is the editor's, the same file held in memory. The two are the
-/// spill's cost, the copy and the reading from disk, against a reading of the same bytes in place.
+/// document that reads its input as Parquet and writes each row's three columns as text. `onDisk`
+/// is a pipeline's run, the input a file that the reader seeks in, as a stored part or Stroom's
+/// copy of an input read once in order is (design 51 M1); `held` is the editor's, the same file
+/// held in memory. The two are the reading from disk against a reading of the same bytes in place.
+/// The copy is Stroom's, not the engine's, and is not measured here.
 ///
-/// A run given no services spills to `java.io.tmpdir`, and where that is a tmpfs, as `/tmp` often
-/// is, the copy is to memory and the row measures no disk: name a directory on the disk Stroom's
-/// temporary directory would be on, `-jvmArgsAppend -Djava.io.tmpdir=<directory>`.
+/// The file is written to `java.io.tmpdir`, and where that is a tmpfs, as `/tmp` often is, the
+/// row measures no disk: name a directory on the disk Stroom's temporary directory would be on,
+/// `-jvmArgsAppend -Djava.io.tmpdir=<directory>`.
 @BenchmarkMode(Mode.SingleShotTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
 @Warmup(iterations = 3)
@@ -88,30 +96,43 @@ public class ParquetReadBenchmark {
     public int rows;
 
     private byte[] file;
+    private Path onDisk;
     private CompiledProject compiled;
 
-    /// Write the file and compile the configuration, and check each row says only what it should.
+    /// Write the file, in memory and to disk, and compile the configuration, and check each row
+    /// says only what it should.
+    ///
+    /// @throws IOException where the file cannot be written
     @Setup
-    public void setup() {
+    public void setup() throws IOException {
         file = generate(rows);
+        onDisk = Files.createTempFile("parquet-read-benchmark-", ".parquet");
+        Files.write(onDisk, file);
         compiled = Shapeshifter.compile(ProjectReader.read(PROJECT), FunctionRegistry.EMPTY,
                 FormatRegistry.builder().register(new ParquetFormat()).build());
-        final Counted streamed = streamedRun();
+        final Counted read = onDiskRun();
         final Counted held = heldRun();
-        if (held.lines() != rows || streamed.bytes() != held.bytes() || streamed.lines() != held.lines()
-            || !held.messages().isEmpty() || streamed.messages().size() != 1
-            || !streamed.messages().getFirst().text().contains(file.length + " bytes were copied")) {
-            throw new IllegalStateException("The rows do not read the same file the same way: streamed "
-                                            + streamed + ", held " + held);
+        if (held.lines() != rows || read.bytes() != held.bytes() || read.lines() != held.lines()
+            || !held.messages().isEmpty() || !read.messages().isEmpty()) {
+            throw new IllegalStateException("The rows do not read the same file the same way: on disk "
+                                            + read + ", held " + held);
         }
     }
 
-    /// The file read once in order, as a pipeline hands it, and spilled.
+    /// Delete the file on disk.
+    ///
+    /// @throws IOException where it cannot be deleted
+    @TearDown
+    public void tearDown() throws IOException {
+        Files.deleteIfExists(onDisk);
+    }
+
+    /// The file on disk, sought in, as a pipeline's parser hands it a stored part or its copy.
     ///
     /// @return how many bytes were written
     @Benchmark
-    public long streamed() {
-        return streamedRun().bytes();
+    public long onDisk() {
+        return onDiskRun().bytes();
     }
 
     /// The file held in memory, as the editor holds it, read in place.
@@ -122,9 +143,10 @@ public class ParquetReadBenchmark {
         return heldRun().bytes();
     }
 
-    private Counted streamedRun() {
+    private Counted onDiskRun() {
         final Counting sink = new Counting();
-        final List<Message> messages = Shapeshifter.run(compiled, new ByteArrayInputStream(file), sink);
+        final List<Message> messages = Shapeshifter.run(compiled, new StreamSource.File(onDisk, file.length), sink,
+                Instrument.NONE, RunMode.NORMAL, Services.NONE);
         return new Counted(sink.bytes, sink.lines, messages);
     }
 

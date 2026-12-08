@@ -545,6 +545,46 @@ The copy reads the input through `InputLocations.LineIndex`, as the engine's spi
 index holds every line start of a large copied input before the run begins. 1d's sparse index
 mends this; its gate now says so.
 
+**Built, 1c, 2026-12-08.** A streamed run of a project that seeks is refused before it reads a
+byte where its source does not seek or does not say its length: a FATAL, "Template 'source' …, and
+its input is read once in order: it must be handed a source that seeks, and is not run", after the
+compile's warnings, as every run says them first. A run held whole is never refused, its input
+being in memory. `Spill`, `SpillPlace`, `TestSpill`, the run's spill branch, `Body`'s spill and
+its seek guard, and the engine's own services (`Shapeshifter.ownServices()`, whose only service
+was a place to spill to) are gone; the engine's entry points that take no services give a run
+`Services.NONE`. A format that seeks is handed the stream where it lies: every stream below a
+stream root is a region of its input or of bytes held, and the input was checked as the run began.
+The place to copy to moved to the pipeline, as `CopyPlace` beside `InputCopy`, and a parser or
+preview outside Stroom copies to the JDK's temporary directory (`CopyPlace.ALONE`) as before.
+
+`TestRootPlanner`'s agreement test now runs every project twice: over an input read in order it
+is refused exactly where `seeks()` says it seeks, and otherwise runs cleanly with nothing to copy
+what it missed; over a source that seeks, every project runs cleanly. Design 50's E tests
+(`TestFormatsReadFromTheEnd`, `TestOnlyTheEndIsRead`, `TestParquetRead`, `TestStreamRoot`) are
+re-pointed at a source that seeks, through a new `EngineHarness.runProjectSought`; their outputs
+and the trailer's allocation bounds are unchanged, and the INFO that counted the bytes copied is
+gone with the copy. Each now also shows the refusal over a stream. Eight mutants (never refusing,
+a source that seeks and says no length let through, a source that seeks refused, a run held whole
+refused, a refused run run anyway, the place to copy to never found, Stroom giving none, a parser
+outside Stroom given none) are caught, the last by a test added for it.
+
+From the review: `ParquetReadBenchmark`'s `streamed` row, which measured the engine's copy, would
+have failed at setup; it is now `onDisk`, the file read where it lies on disk against `held` in
+memory, Stroom's copy not measured there. `TestStreamRoot` hands a project that reads its input
+once a stream read once, and memory only to one that seeks, so both of `Body`'s paths stay
+covered. `TestSpill`'s edge cases moved to `TestInputCopy` (the bound met and passed by one byte,
+a bound of nothing and of the longest there is, a source that seeks without a length, a directory
+not there, a file that will not be deleted warned of once), and `TestCopyPlace` is new. The probe
+that shows a refused input unread counts every way of reading it. Four mutants more (a negative
+bound, the bound summed where it wraps, a read-once root unplaced, the input drained before the
+refusal) are caught; the wrapped bound only once the test's time limit ran on its own thread, as
+a loop asking for no bytes is never interrupted.
+
+*Not run:* the `trailer_seek` rows. The benchmark's source is a `TrailerFile`, which seeks, so
+the spill was never reached; per run, the change takes away a `Spill` allocated and closed and adds
+one `seeks()` lookup, and nothing it reads or how it reads it moves. The rows are for a quiet
+evening run if wanted.
+
 ### 11.2 Phase 2, one bytes type (M5)
 
 | Step | What | Gate |

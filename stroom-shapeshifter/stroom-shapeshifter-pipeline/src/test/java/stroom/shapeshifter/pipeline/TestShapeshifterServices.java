@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.util.io.ByteSize;
 import stroom.util.io.TempDirProvider;
@@ -30,36 +29,37 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Where an element's runs spill (design 50 Q-S3): Stroom's temporary directory, up to
-/// `stroom.shapeshifter.spillLimit`; nowhere where a build has no temporary directory.
+/// Where an element's parser copies an input a project seeks in (design 51 step 1b): Stroom's
+/// temporary directory, up to `stroom.shapeshifter.spillLimit`; nowhere where a build has no
+/// temporary directory.
 class TestShapeshifterServices {
 
     @Test
-    void aRunSpillsToStroomsTemporaryDirectoryUpToTheConfiguredLimit(@TempDir final Path directory) {
+    void anInputIsCopiedToStroomsTemporaryDirectoryUpToTheConfiguredLimit(@TempDir final Path directory) {
         final TempDirProvider temp = () -> directory;
         final ShapeshifterConfig config = new ShapeshifterConfig(ByteSize.ofMebibytes(3));
 
         final Services services = services(() -> temp, () -> config);
 
-        assertThat(services.lookup(SpillPlace.class)).isEqualTo(new SpillPlace(directory, 3L * 1024 * 1024));
+        assertThat(services.lookup(CopyPlace.class)).isEqualTo(new CopyPlace(directory, 3L * 1024 * 1024));
     }
 
     @Test
-    void aRunWithNoConfigurationSpillsUpToTheDefault(@TempDir final Path directory) {
+    void anInputIsCopiedUpToTheDefaultWithNoConfiguration(@TempDir final Path directory) {
         final TempDirProvider temp = () -> directory;
 
         final Services services = services(() -> temp, null);
 
-        assertThat(services.lookup(SpillPlace.class)).isEqualTo(new SpillPlace(directory, 10L << 30));
+        assertThat(services.lookup(CopyPlace.class)).isEqualTo(new CopyPlace(directory, 10L << 30));
     }
 
     @Test
     void aBuildWithNoTemporaryDirectoryGivesNoPlace() {
-        assertThat(services(null, ShapeshifterConfig::new).lookup(SpillPlace.class)).isNull();
+        assertThat(services(null, ShapeshifterConfig::new).lookup(CopyPlace.class)).isNull();
     }
 
     @Test
-    void aPreviewSpillsWhereAnElementsRunWouldAndReachesNothingElse(@TempDir final Path directory) {
+    void aPreviewCopiesWhereAnElementsParserWouldAndReachesNothingElse(@TempDir final Path directory) {
         final TempDirProvider temp = () -> directory;
         final ShapeshifterServices services = new ShapeshifterServices(null, null, null, null, null, null, null,
                 null, null, null, null, null, null, () -> temp,
@@ -67,16 +67,17 @@ class TestShapeshifterServices {
 
         final Services preview = services.forPreview();
 
-        assertThat(preview.lookup(SpillPlace.class)).isEqualTo(new SpillPlace(directory, 3L * 1024 * 1024));
+        assertThat(preview.lookup(CopyPlace.class)).isEqualTo(new CopyPlace(directory, 3L * 1024 * 1024));
         assertThat(preview.lookup(TempDirProvider.class)).isNull();
     }
 
     @Test
-    void aPreviewInABuildWithNoTemporaryDirectorySpillsWhereTheEngineWould() {
+    void aPreviewInABuildWithNoTemporaryDirectoryCopiesToTheJdksOwn() {
         final ShapeshifterServices services = new ShapeshifterServices(null, null, null, null, null, null, null,
                 null, null, null, null, null, null, null, ShapeshifterConfig::new);
 
-        assertThat(services.forPreview().lookup(SpillPlace.class)).isEqualTo(SpillPlace.temporary());
+        assertThat(services.forPreview().lookup(CopyPlace.class)).isEqualTo(new CopyPlace(
+                Path.of(System.getProperty("java.io.tmpdir")), CopyPlace.DEFAULT_BOUND));
     }
 
     // An element's services, from a build with only a temporary directory and a configuration

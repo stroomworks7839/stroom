@@ -22,7 +22,6 @@ import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
@@ -116,10 +115,10 @@ class TestPreviewRun {
                                              final long bound,
                                              final long shownUpTo) {
         final Project project = ProjectReader.read(json);
-        final SpillPlace place = new SpillPlace(directory, bound);
+        final CopyPlace place = new CopyPlace(directory, bound);
         final PreviewRun run = new PreviewRun(project,
                 Shapeshifter.compile(project, FunctionRegistry.EMPTY, InstalledFormats.REGISTRY), List.of(),
-                type -> type == SpillPlace.class ? place : null);
+                type -> type == CopyPlace.class ? place : null);
         return run.streamed(SampleSource.inOrder(new ByteArrayInputStream(RECORDS), shownUpTo), "record");
     }
 

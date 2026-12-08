@@ -20,12 +20,13 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.value.StreamSource;
 
+import org.assertj.core.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayInputStream;
@@ -35,8 +36,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermission;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -76,7 +80,7 @@ class TestInputCopy {
     void anInputAProjectReadsOnceInOrderIsHandedOverAsItIs(@TempDir final Path directory) throws IOException {
         final StreamSource input = forward(RECORDS);
 
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, 0))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 0))) {
             assertThat(copy.seekable(compile(ONCE), input)).isSameAs(input);
             assertThat(copy.said()).isEmpty();
             assertThat(files(directory)).isEmpty();
@@ -88,7 +92,7 @@ class TestInputCopy {
     void anInputThatSeeksIsHandedOverAsItIsToAProjectThatSeeks(@TempDir final Path directory) throws IOException {
         final StreamSource input = StreamSource.memory(RECORDS, 0, RECORDS.length);
 
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, 0))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 0))) {
             assertThat(copy.seekable(compile(TWICE), input)).isSameAs(input);
             assertThat(copy.said()).isEmpty();
             assertThat(files(directory)).isEmpty();
@@ -100,7 +104,7 @@ class TestInputCopy {
     @Test
     void anInputReadInOrderIsCopiedForAProjectThatSeeks(@TempDir final Path directory) throws IOException {
         final StreamSource copied;
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, RECORDS.length))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, RECORDS.length))) {
             copied = copy.seekable(compile(TWICE), forward(RECORDS));
 
             assertThat(copied.access()).isEqualTo(StreamSource.Access.SEEKABLE);
@@ -119,7 +123,7 @@ class TestInputCopy {
     /// An input one byte past the bound is not copied, which an ERROR says, and nothing is left.
     @Test
     void anInputPastTheBoundIsNotCopied(@TempDir final Path directory) throws IOException {
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, RECORDS.length - 1))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, RECORDS.length - 1))) {
             assertThat(copy.seekable(compile(TWICE), forward(RECORDS))).isNull();
             assertThat(copy.said()).extracting(Message::severity, Message::text).containsExactly(tuple(
                     Severity.ERROR, "Template 'source' does more with its input than read it once, and its input, "
@@ -149,7 +153,7 @@ class TestInputCopy {
             }
         };
 
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, RECORDS.length - 1))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, RECORDS.length - 1))) {
             assertThat(copy.seekable(compile(TWICE), known)).isNull();
             assertThat(copy.said()).extracting(Message::severity).containsExactly(Severity.ERROR);
             assertThat(files(directory)).isEmpty();
@@ -191,7 +195,7 @@ class TestInputCopy {
             }
         };
 
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, 1024))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 1024))) {
             assertThat(copy.seekable(compile(TWICE), StreamSource.forward(failing))).isNull();
             assertThat(copy.said()).extracting(Message::severity, Message::text).containsExactly(tuple(
                     Severity.FATAL, "Reading the input failed: java.io.IOException: The input broke"));
@@ -202,7 +206,7 @@ class TestInputCopy {
     /// An input that will not open is the input's failure too.
     @Test
     void anInputThatWillNotOpenIsAFatal(@TempDir final Path directory) throws IOException {
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, 1024))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 1024))) {
             assertThat(copy.seekable(compile(TWICE), source(StreamSource.UNKNOWN, () -> {
                 throw new IOException("The input is gone");
             }))).isNull();
@@ -216,7 +220,7 @@ class TestInputCopy {
     /// as the engine's own copy refused it.
     @Test
     void anInputEndingShortOfItsLengthIsNotCopied(@TempDir final Path directory) throws IOException {
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, 1024))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 1024))) {
             assertThat(copy.seekable(compile(TWICE), source(RECORDS.length + 1,
                     () -> new ByteArrayInputStream(RECORDS)))).isNull();
             assertThat(copy.said()).extracting(Message::severity, Message::text).containsExactly(tuple(
@@ -229,11 +233,124 @@ class TestInputCopy {
     /// An input that says its length and gives it all is copied whole.
     @Test
     void anInputGivingTheLengthItSaidIsCopied(@TempDir final Path directory) throws IOException {
-        try (InputCopy copy = new InputCopy(new SpillPlace(directory, 1024))) {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 1024))) {
             final StreamSource copied = copy.seekable(compile(TWICE), source(RECORDS.length,
                     () -> new ByteArrayInputStream(RECORDS)));
             assertThat(copied.length()).isEqualTo(RECORDS.length);
             assertThat(copy.said()).extracting(Message::severity).containsExactly(Severity.INFO);
+        }
+    }
+
+    /// An input exactly as long as the bound is copied.
+    @Test
+    void anInputAsLongAsTheBoundIsCopied(@TempDir final Path directory) throws IOException {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, RECORDS.length))) {
+            assertThat(read(copy.seekable(compile(TWICE), forward(RECORDS)))).isEqualTo(RECORDS);
+            assertThat(copy.said()).extracting(Message::severity).containsExactly(Severity.INFO);
+        }
+    }
+
+    /// Past the bound, one byte past it is all that is read of the input, the rest never.
+    @Test
+    void anInputPastTheBoundIsReadOnlyOneBytePastIt(@TempDir final Path directory) throws IOException {
+        final Counting input = new Counting(new byte[1000]);
+
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 9))) {
+            assertThat(copy.seekable(compile(TWICE), StreamSource.forward(input))).isNull();
+        }
+        assertThat(input.read).isEqualTo(10);
+    }
+
+    /// A bound of nothing copies an empty input, and nothing more.
+    @Test
+    void aBoundOfNothingCopiesOnlyAnEmptyInput(@TempDir final Path directory) throws IOException {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 0))) {
+            assertThat(read(copy.seekable(compile(TWICE), forward(new byte[0])))).isEmpty();
+            assertThat(copy.seekable(compile(TWICE), forward(new byte[]{'x'}))).isNull();
+        }
+    }
+
+    /// The longest bound there is is no bound: what is left of it, and a byte past it, is summed
+    /// only where that cannot wrap, which once asked the input for no bytes at a time, for ever.
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void aBoundOfTheLongestThereIsIsNoBound(@TempDir final Path directory) throws IOException {
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, Long.MAX_VALUE))) {
+            assertThat(read(copy.seekable(compile(TWICE), forward(RECORDS)))).isEqualTo(RECORDS);
+        }
+    }
+
+    /// A source that seeks but cannot say how long it is is read once in order, as the engine
+    /// takes it, and so is copied, its length then known.
+    @Test
+    void aSourceThatSeeksWithoutALengthIsCopied(@TempDir final Path directory) throws IOException {
+        final StreamSource unmeasured = new StreamSource() {
+            @Override
+            public Access access() {
+                return Access.SEEKABLE;
+            }
+
+            @Override
+            public long length() {
+                return UNKNOWN;
+            }
+
+            @Override
+            public InputStream open(final long position) {
+                return new ByteArrayInputStream(RECORDS, (int) position, RECORDS.length - (int) position);
+            }
+        };
+
+        try (InputCopy copy = new InputCopy(new CopyPlace(directory, 1024))) {
+            final StreamSource copied = copy.seekable(compile(TWICE), unmeasured);
+
+            assertThat(copied).isNotSameAs(unmeasured);
+            assertThat(copied.length()).isEqualTo(RECORDS.length);
+            assertThat(copy.said()).extracting(Message::severity).containsExactly(Severity.INFO);
+        }
+    }
+
+    /// A temporary directory that is not there is an ERROR naming it, and the input is not read.
+    @Test
+    void aDirectoryThatIsNotThereIsAnError(@TempDir final Path directory) {
+        final Path missing = directory.resolve("missing");
+
+        try (InputCopy copy = new InputCopy(new CopyPlace(missing, 1024))) {
+            assertThat(copy.seekable(compile(TWICE), forward(RECORDS))).isNull();
+            assertThat(copy.said()).singleElement().satisfies(message -> {
+                assertThat(message.severity()).isEqualTo(Severity.ERROR);
+                assertThat(message.text()).contains("cannot be copied to a temporary file in " + missing);
+            });
+        }
+    }
+
+    /// A file that will not be deleted is a WARNING naming it, said once however often the copy is
+    /// closed.
+    @Test
+    void aFileThatWillNotBeDeletedIsWarnedOfOnce(@TempDir final Path directory) throws IOException {
+        // A directory that cannot be written to keeps its files, but not from the superuser
+        Assumptions.assumeThat(System.getProperty("user.name")).isNotEqualTo("root");
+        final InputCopy copy = new InputCopy(new CopyPlace(directory, 1024));
+        copy.seekable(compile(TWICE), forward(RECORDS));
+        copy.said();
+        final Set<PosixFilePermission> was = Files.getPosixFilePermissions(directory);
+        Files.setPosixFilePermissions(directory, PosixFilePermissions.fromString("r-x------"));
+        try {
+            copy.close();
+            copy.close();
+        } finally {
+            Files.setPosixFilePermissions(directory, was);
+        }
+
+        assertThat(copy.said()).singleElement().satisfies(message -> {
+            assertThat(message.severity()).isEqualTo(Severity.WARNING);
+            assertThat(message.text()).startsWith("The temporary file " + directory);
+        });
+    }
+
+    private static byte[] read(final StreamSource source) throws IOException {
+        try (InputStream in = source.open(0)) {
+            return in.readAllBytes();
         }
     }
 
@@ -272,6 +389,43 @@ class TestInputCopy {
     private static List<Path> files(final Path directory) throws IOException {
         try (Stream<Path> files = Files.list(directory)) {
             return files.toList();
+        }
+    }
+
+    /// An input read once in order that counts the bytes taken of it, every read going through
+    /// the two counted here.
+    private static final class Counting extends InputStream {
+
+        private final byte[] bytes;
+        private int at;
+        private int read;
+
+        private Counting(final byte[] bytes) {
+            this.bytes = bytes;
+        }
+
+        @Override
+        public int read() {
+            if (at == bytes.length) {
+                return -1;
+            }
+            read++;
+            return bytes[at++] & 0xFF;
+        }
+
+        @Override
+        public int read(final byte[] into, final int offset, final int length) {
+            if (length == 0) {
+                return 0;
+            }
+            if (at == bytes.length) {
+                return -1;
+            }
+            final int taken = Math.min(length, bytes.length - at);
+            System.arraycopy(bytes, at, into, offset, taken);
+            at += taken;
+            read += taken;
+            return taken;
         }
     }
 

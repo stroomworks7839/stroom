@@ -18,7 +18,6 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Message;
-import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.RootPlan;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -41,8 +40,9 @@ import java.util.Optional;
 /// where it lies. Where the project seeks and the input cannot be sought in, a reader element's
 /// characters, a filter's image, a record read in order, the input is copied to a temporary file
 /// in the place Stroom gives, up to its bound, and the run is handed the file. The copy is said
-/// with an INFO, in words of its own, so that it is never taken for the engine's; an input that
-/// cannot be copied is an ERROR, and is not read.
+/// with an INFO in Stroom's words: the engine copies nothing, and refuses a project that seeks over
+/// an input that does not (design 51 M1). An input that cannot be copied is an ERROR, and is not
+/// read.
 ///
 /// The copy holds the input's bytes as they are. Characters a reader element decoded reach the
 /// parser encoded as UTF-8, and the project is compiled for UTF-8 to read them, whatever its
@@ -55,7 +55,7 @@ final class InputCopy implements AutoCloseable {
     /// How much is copied at a time.
     private static final int CHUNK = 64 * 1024;
 
-    private final SpillPlace place;
+    private final CopyPlace place;
     private final List<Message> said = new ArrayList<>();
     private Path file;
 
@@ -63,7 +63,7 @@ final class InputCopy implements AutoCloseable {
     ///
     /// @param place where the temporary file is made, and the most copied to it; null where Stroom
     ///              has no temporary directory
-    InputCopy(final SpillPlace place) {
+    InputCopy(final CopyPlace place) {
         this.place = place;
     }
 
