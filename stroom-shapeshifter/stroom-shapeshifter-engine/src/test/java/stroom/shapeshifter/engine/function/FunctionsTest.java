@@ -159,10 +159,10 @@ class FunctionsTest {
     void unknownFunctionIsRefusedByName() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(lines(call("nope", GROUP1, null))), REGISTRY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("Unknown function: 'nope'");
+                .hasMessageContaining("Unknown function or format: 'nope'");
         assertThatThrownBy(() -> Shapeshifter.compile(project(lines(call("upper", GROUP1, null)))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("no functions are registered");
+                .hasMessageContaining("no functions or formats are registered");
     }
 
     @Test

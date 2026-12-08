@@ -213,15 +213,19 @@ public class InstructionEditController extends Controller {
         final String kind = node == null
                 ? newKind
                 : Instructions.kind(node);
+        final boolean readerCall = beyondTheCallForm(node);
         final boolean formable = node == null || FORMABLE.contains(kind) && spellable(node);
         if (!formable) {
-            // The wire form, with the kind fixed: a transform, or a card whose reference is a
-            // path and has no field spelling.
+            // The wire form, with the kind fixed: a transform, a card whose reference is a path and
+            // has no field spelling, or a call giving a format options, which the form has no field for
             showKind(WIRE);
             view.setKind(kind);
             view.setWire(JsonText.printPretty(ProjectJson.writeOutput(node)));
             view.setForced(true);
-            view.setNote(FORMABLE.contains(kind)
+            view.setNote(readerCall
+                    ? "This call gives a format options or an encoding, which the form has no field for, so it"
+                      + " is edited as its wire form."
+                    : FORMABLE.contains(kind)
                     ? "This " + kind + " holds a reference with no field spelling — a path, an accessor — so it"
                       + " is edited as its wire form."
                     : "A " + kind + " is edited as its wire form: " + Instructions.category(kind).label() + ".");
@@ -309,7 +313,17 @@ public class InstructionEditController extends Controller {
         return true;
     }
 
-    /// Whether every reference the form would show has a field spelling.
+    /// Whether a node is a call giving a format options or an encoding (design 51 M24), which the
+    /// call's form has no field for, and would drop.
+    ///
+    /// @param node any node, null included
+    /// @return true for such a call
+    static boolean beyondTheCallForm(final OutputNode node) {
+        return node instanceof final Call call && (!call.options().isEmpty() || call.encoding() != null);
+    }
+
+    /// Whether the form can show a node: every reference it would show has a field spelling, and a
+    /// call gives no format options or an encoding, which it has no field for.
     public static boolean spellable(final OutputNode node) {
         if (node instanceof ValueOf v) {
             return Instructions.spell(v.select()) != null;
@@ -353,6 +367,10 @@ public class InstructionEditController extends Controller {
         } else if (node instanceof Decode d) {
             return oneSelect(d.select());
         } else if (node instanceof Call c) {
+            // Options or an encoding are a format's, which the form has no field for
+            if (beyondTheCallForm(c)) {
+                return false;
+            }
             // A function of no arguments is legal — current-user takes none — so an empty list
             // is a form to show, not a reason to refuse one.
             for (final RefExpression select : c.select()) {

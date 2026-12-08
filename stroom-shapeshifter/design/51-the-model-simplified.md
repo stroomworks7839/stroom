@@ -793,12 +793,42 @@ was 286, under `FreqInlineSize`, and off the hot arms. Six mutants more are caug
 
 | Step | What | Gate |
 |---|---|---|
-| 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else, and an `encoding` on a reader's call (M24), which a binary format refuses; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option; an encoding's precedence tested per format: the call's, the bytes', a raw input's byte order mark; Parquet refusing one |
-| 3b | **The events value.** A reader's call binds an unread document: its bytes, its format and its options. Dispatched, its events are pulled and the mode's template paths, relative to what was dispatched, pick the records, through `RecordLevel` as now, in place of a route. Iterated with `for-each`, it yields the format's natural items, built whole, which each format names. | a fixture per format dispatched and iterated; the readers' own tests unchanged |
+| 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else, and an `encoding` on a reader's call (M24), which a binary format refuses; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option; Parquet refusing an encoding |
+| 3b | **The events value.** A reader's call binds an unread document: its bytes, its format and its options. Dispatched, its events are pulled and the mode's template paths, relative to what was dispatched, pick the records, through `RecordLevel` as now, in place of a route. Iterated with `for-each`, it yields the format's natural items, built whole, which each format names. | a fixture per format dispatched and iterated; the readers' own tests unchanged; an encoding's precedence tested per format: the call's, the bytes', a raw input's byte order mark (moved from 3a, which reads nothing) |
 | 3c | **Projection through the variable.** The compiler follows the call's name to where it is dispatched and tells the reader the union of that mode's fields; where it goes anywhere the compiler cannot follow, the reader decodes everything and the compiler says why. | Parquet's columns read counted: only the fields read through a variable; a note where the stream escapes |
 | 3d | **Read again** (M4). A second use reopens the reader over its bytes; `seeks()` counts it (1a). | a stream dispatched twice reads twice and holds nothing between; the editor's note's text tested in 5d |
 | 3e | **`read` goes.** `ApplyDirective.read`, `ReadFormat` and the dispatch's read path go; the corpus's sixteen configurations that read are rewritten to a `call` and a dispatch. DS3 migration writes no reads and is untouched. | every golden unchanged; the reader rows (`json_in_log_line`, `avro_users`, the Parquet and XML rows) each within its interval at the base and the head |
 | 3f | **Paths, not fields** (M15). The compiler tells a reader the paths read, `b/c` from `get(get(., "b"), "c")`, and Jackson's, StAX's and Parquet's readers build those alone, skipping the rest; a node is built whole only for its image, an unfollowed dispatch, a function or a variable, and the compiler says which. Last in the phase because field projection, which the readers have, is enough until it lands. | an allocation test: a record with a large unread member allocates flat as the member grows; the reader rows unchanged or better; the whole-node notes tested |
+
+**Built, 3a, 2026-12-08.** A call names a registered function or a format, looked up in that
+order, and no name may be both: a compile refuses registries that share one, naming every shared
+name, and Stroom refuses them as it starts, since `StroomFormats` is built then and now checks its
+formats' names against `StroomFunctionLibrary`'s. A format's signature is
+`RecordFormat.SIGNATURE`, bytes to its events, a constant rather than a method every format would
+answer alike; that a reader is pure, reading its bytes and nothing else, `RecordFormat`'s
+documentation says, since nothing yet asks a reader's purity. A call carries `options`, a map
+kept in the order written, and an `encoding`, both written only where given. On a call to a
+format they are checked as they will be when it runs: one argument; the options by the format's
+own `check`, as a read's are; the encoding refused on a binary format, refused unknown, and
+refused as `auto`, which names none (leaving it out reads the bytes in their own). On a call to a
+function either is refused. Having passed, a call to a format is refused, naming step 3b, since
+nothing can yet hold or dispatch its events; this was ruled as the step's scope, so the gate's
+tests of which encoding a reader reads by move to 3b, which reads. A charset this runtime lacks is
+refused as a template's is, untested as that is, since this runtime lacks none. The unknown-name
+message says "function or format". The editor shows a call with options or an encoding as its
+wire form, with a note saying why, so that its form, which has no field for either, cannot drop
+them; the picker offering both is phase 5's. Stroom's own functions are installed beside the
+formats where the tests build Stroom's formats, so every such test also shows no installed format
+is named as a Stroom function. Fifteen mutants are caught.
+
+From the review: a compile given registries that share a name refuses the project as its other
+refusals are, a `ConfigException`, which the editor's validate shows; Stroom's start-up keeps the
+`IllegalArgumentException`, and its test now binds `StroomFormats` eagerly, as Stroom does, and
+expects making the injector to fail. The hint that nothing is registered is given only where no
+function and no format is. A function given both options and an encoding is told of both at once.
+`spellable` says no to a call with options or an encoding, so the census and the editor agree.
+The installed Parquet format is tested refusing an encoding on its call, which the gate named.
+Four mutants more are caught.
 
 ### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 

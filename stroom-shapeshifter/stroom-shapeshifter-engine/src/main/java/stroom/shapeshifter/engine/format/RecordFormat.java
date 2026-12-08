@@ -17,6 +17,8 @@
 package stroom.shapeshifter.engine.format;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.StreamSource;
 
 import java.util.HashSet;
@@ -32,7 +34,13 @@ import java.util.Set;
 /// a module of its own, and reach the engine through this package and a few value classes alone
 /// (S9, P2). A format is shared by every compile that registers it, at once, so it holds nothing a
 /// compile or a reading changes.
+///
+/// To an author a format is a function, called by its name as a registered function is (design 51
+/// M20): it takes bytes and returns its events, [#SIGNATURE], reading those bytes and nothing else.
 public interface RecordFormat {
+
+    /// What a format is called with and returns: one argument, bytes, and its events.
+    Signature SIGNATURE = Signature.of(Kind.EVENTS, Kind.BYTES);
 
     /// The format's name, as a configuration says it: `json`, `xml`, `parquet`.
     ///

@@ -16,6 +16,8 @@
 
 package stroom.shapeshifter.engine.format;
 
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
@@ -66,6 +68,25 @@ public final class FormatRegistry {
     /// @return the format, or null where none of that name is registered
     public RecordFormat format(final String name) {
         return formats.get(name);
+    }
+
+    /// Refuse a format and a function of one name (design 51 M20): a call names either, and one name
+    /// for two would make a configuration mean different things where different plug-ins are
+    /// installed.
+    ///
+    /// @param functions the functions registered beside these formats
+    /// @throws IllegalArgumentException naming every name both have
+    public void refuseNamesOf(final FunctionRegistry functions) {
+        final Set<String> both = new TreeSet<>();
+        for (final String name : formats.keySet()) {
+            if (functions.lookup(name) != null) {
+                both.add(name);
+            }
+        }
+        if (!both.isEmpty()) {
+            throw new IllegalArgumentException("A format and a function are both named " + both
+                                               + ": a call names either, so each name is one or the other");
+        }
     }
 
     /// The names of the formats registered.

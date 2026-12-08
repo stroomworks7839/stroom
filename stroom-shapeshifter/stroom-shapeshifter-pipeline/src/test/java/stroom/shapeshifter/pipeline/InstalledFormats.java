@@ -27,12 +27,14 @@ import com.google.inject.multibindings.Multibinder;
 
 /// The formats as Stroom installs them (design 50 S7), for the tests that compile a configuration
 /// reading one: the set [ShapeshifterModule] declares and each format's own module fills, made
-/// by Guice, so that what a test compiles against is what Stroom's assemblies do.
+/// by Guice, so that what a test compiles against is what Stroom's assemblies do. Stroom's functions
+/// are installed beside them, as Stroom installs them, which no format may share a name with.
 public final class InstalledFormats {
 
     /// JSON, Parquet and XML, collected by Stroom's own [StroomFormats].
     public static final StroomFormats STROOM = Guice.createInjector(
                     binder -> Multibinder.newSetBinder(binder, RecordFormat.class),
+                    new ShapeshifterFunctionModule(),
                     new JsonFormatModule(),
                     new ParquetFormatModule(),
                     new XmlFormatModule())

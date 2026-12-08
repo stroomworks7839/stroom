@@ -172,7 +172,8 @@ class ShapeshifterResourceEndpointsTest {
     @Test
     void aFormatsOptionsAreToldInItsOrderEachWithItsKindAndHelp() {
         final ShapeshifterResourceImpl optioned = new ShapeshifterResourceImpl(null, null,
-                () -> new StroomFunctionLibrary(Set.of()), () -> new StroomFormats(Set.of(new Delimited())),
+                () -> new StroomFunctionLibrary(Set.of()),
+                () -> new StroomFormats(Set.of(new Delimited()), new StroomFunctionLibrary(Set.of())),
                 () -> {
                     throw new IllegalStateException("no stream store here");
                 }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);

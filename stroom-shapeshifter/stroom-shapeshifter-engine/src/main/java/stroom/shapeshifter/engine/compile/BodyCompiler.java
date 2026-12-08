@@ -26,6 +26,7 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.RecordFormat;
@@ -604,17 +605,24 @@ final class BodyCompiler {
     /// arity checked now against the signature; a `SEQUENCE` position required to name a
     /// list, since that is what it receives. The definition is remembered so the run can bind it.
     private CompiledOp.CallFunction call(final OutputNode.Call value) {
-        final FunctionDefinition definition = functions.resolve(value.function());
-        final Signature signature = definition.signature();
-        final int written = value.select().size();
-        if (written < signature.minArgs() || written > signature.maxArgs()) {
-            throw new ConfigException("Function '" + value.function() + "' takes "
-                                      + (signature.minArgs() == signature.maxArgs()
-                    ? "exactly " + signature.maxArgs()
-                    : signature.minArgs() + " to " + signature.maxArgs())
-                                      + (signature.maxArgs() == 1 ? " argument" : " arguments")
-                                      + ", but the call has " + written);
+        // A name is a function's or a format's, never both (design 51 M20)
+        if (!functions.registered(value.function())) {
+            final RecordFormat format = formats.format(value.function());
+            if (format != null) {
+                readerCall(value, format);
+            }
         }
+        final FunctionDefinition definition = functions.resolve(value.function());
+        if (!value.options().isEmpty() || value.encoding() != null) {
+            throw new ConfigException("Template '" + template + "' gives function '" + value.function() + "' "
+                                      + (value.options().isEmpty()
+                ? "an encoding"
+                : value.encoding() == null ? "options" : "options and an encoding")
+                                      + ", which only a format's call takes (design 51 M24)");
+        }
+        final Signature signature = definition.signature();
+        arity("Function", value, signature);
+        final int written = value.select().size();
         final CompiledRef[] select = new CompiledRef[written];
         final VarName[] sequences = new VarName[written];
         for (int i = 0; i < written; i++) {
@@ -640,6 +648,57 @@ final class BodyCompiler {
         }
         return new CompiledOp.CallFunction(definition, functions.slot(definition.name()),
                 select, sequences, names.intern(value.name()), signature.result() == Kind.BYTES);
+    }
+
+    /// A call to a format, a reader (design 51 M20): checked as it will be when it runs, its one
+    /// argument, its options by the format and its encoding against what the format reads, and
+    /// then refused, since what a reader returns is held and dispatched from step 3b.
+    private void readerCall(final OutputNode.Call value, final RecordFormat format) {
+        arity("Format", value, RecordFormat.SIGNATURE);
+        final String refused = format.check(Route.ROOT, value.options());
+        if (refused != null) {
+            throw new ConfigException("Template '" + template + "' calls " + format.name() + ": " + refused);
+        }
+        if (value.encoding() != null) {
+            readerEncoding(value, format);
+        }
+        throw new ConfigException("Template '" + template + "' calls the format '" + format.name() + "', whose"
+                                  + " events a configuration can hold and dispatch from design 51 step 3b; until"
+                                  + " then, read it with a read on an apply-templates");
+    }
+
+    // The encoding a reader's call names: a text format's, which this build can decode; a binary
+    // format reads its bytes as they are, and its text by its own specification (design 51 M24)
+    private void readerEncoding(final OutputNode.Call value, final RecordFormat format) {
+        if (format.binary()) {
+            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with an encoding,"
+                                      + " and " + format.name() + " is binary: it reads its bytes as they are,"
+                                      + " its text as its specification says (design 51 M24)");
+        }
+        final Encoding encoding = Encoding.fromLabel(value.encoding());
+        if (encoding == null || encoding == Encoding.AUTO) {
+            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
+                                      + (encoding == null ? "an unknown encoding, " + value.encoding()
+                                      : "auto, which names no encoding: leave it out to read the bytes in"
+                                        + " their own"));
+        }
+        if (!encoding.isAvailable()) {
+            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
+                                      + encoding.label() + ", and this build has no charset for it");
+        }
+    }
+
+    // A call's arguments against the signature: as many as it takes, and no more
+    private static void arity(final String what, final OutputNode.Call value, final Signature signature) {
+        final int written = value.select().size();
+        if (written < signature.minArgs() || written > signature.maxArgs()) {
+            throw new ConfigException(what + " '" + value.function() + "' takes "
+                                      + (signature.minArgs() == signature.maxArgs()
+                    ? "exactly " + signature.maxArgs()
+                    : signature.minArgs() + " to " + signature.maxArgs())
+                                      + (signature.maxArgs() == 1 ? " argument" : " arguments")
+                                      + ", but the call has " + written);
+        }
     }
 
     private CompiledOp.Transform transform(final List<RefExpression> select,

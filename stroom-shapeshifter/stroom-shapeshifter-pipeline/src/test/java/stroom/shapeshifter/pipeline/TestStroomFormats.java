@@ -23,12 +23,18 @@ import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Purity;
+import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.format.json.JsonFormat;
 import stroom.shapeshifter.format.json.JsonFormatModule;
 
 import com.google.inject.AbstractModule;
+import com.google.inject.CreationException;
 import com.google.inject.Guice;
 import com.google.inject.Module;
 import com.google.inject.multibindings.Multibinder;
@@ -59,8 +65,11 @@ class TestStroomFormats {
              ]}
             """;
 
-    /// What [ShapeshifterModule] declares, alone: the set, which no format has filled.
-    private static final Module DECLARED = binder -> Multibinder.newSetBinder(binder, RecordFormat.class);
+    /// What [ShapeshifterModule] declares, alone: the sets, which no format and no function has filled.
+    private static final Module DECLARED = binder -> {
+        Multibinder.newSetBinder(binder, RecordFormat.class);
+        Multibinder.newSetBinder(binder, FunctionDefinition.class);
+    };
 
     @Test
     void theFormatsStroomInstallsAreEachInTheRegistry() {
@@ -110,6 +119,51 @@ class TestStroomFormats {
                 .getInstance(StroomFormats.class);
 
         assertThat(formats.registry()).isSameAs(formats.registry());
+    }
+
+    @Test
+    void noFormatStroomInstallsIsNamedAsOneOfItsFunctions() {
+        // InstalledFormats is built as Stroom starts, which a shared name would have stopped
+        assertThat(InstalledFormats.REGISTRY.names()).doesNotContainAnyElementsOf(
+                ShapeshifterFunctionModule.all().stream().map(FunctionDefinition::name).toList());
+    }
+
+    @Test
+    void aFormatAndAFunctionOfOneNameStopStroomStarting() {
+        // Design 51 M20: a call names either, so one name for both would mean two things
+        final Module jsonFunction = binder -> Multibinder.newSetBinder(binder, FunctionDefinition.class).addBinding()
+                .toInstance(FunctionDefinition.of("json", Signature.of(Kind.STRING), Purity.PURE,
+                        context -> args -> TypedValue.of("not a reader")));
+
+        // Bound eagerly, as ShapeshifterModule binds it, so that making the injector, Stroom starting,
+        // is what is refused, not the first compile
+        final Module eager = binder -> binder.bind(StroomFormats.class).asEagerSingleton();
+
+        assertThatThrownBy(() -> Guice.createInjector(DECLARED, new JsonFormatModule(), jsonFunction, eager))
+                .isInstanceOf(CreationException.class)
+                .hasRootCauseInstanceOf(IllegalArgumentException.class)
+                .hasRootCauseMessage("A format and a function are both named [json]: a call names either, so each"
+                                     + " name is one or the other");
+    }
+
+    @Test
+    void parquetRefusesAnEncodingOnItsCall() {
+        // Design 51 M24: a binary format reads its bytes as they are
+        final String project = """
+                {"name": "columns", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
+                   "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                     "encoding": "utf-8", "name": "rows"}}]}
+                 ]}
+                """;
+
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,
+                InstalledFormats.REGISTRY))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'root' calls parquet with an encoding, and parquet is binary: it reads its"
+                            + " bytes as they are, its text as its specification says (design 51 M24)");
     }
 
     private static void compile(final StroomFormats formats) {

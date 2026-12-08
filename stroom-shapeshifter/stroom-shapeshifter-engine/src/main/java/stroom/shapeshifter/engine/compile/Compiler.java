@@ -145,7 +145,14 @@ public final class Compiler {
                                       + "an instruction rather than one: settle the encoding "
                                       + "against the input before compiling (design 32)");
         }
-        final Functions functions = new Functions(registry);
+        // A call names a function or a format, which no name may be both (design 51 M20); said as
+        // a compile's refusals are, where the editor shows them
+        try {
+            formats.refuseNamesOf(registry);
+        } catch (final IllegalArgumentException e) {
+            throw new ConfigException(e.getMessage());
+        }
+        final Functions functions = new Functions(registry, formats);
         // A transcode-family source (design 19 phase 6) is decoded whole to UTF-8 before the
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —

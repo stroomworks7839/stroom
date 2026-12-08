@@ -46,9 +46,11 @@ final class OutputJson {
             case "text" -> new OutputNode.Text(JsonFields.text(body, "text"));
             case "value-of" -> new OutputNode.ValueOf(ReferenceJson.readRef(body));
             case "call" -> {
-                JsonFields.checkFields(body, "call", "function", "select", "name");
+                JsonFields.checkFields(body, "call", "function", "select", "options", "encoding", "name");
                 yield new OutputNode.Call(JsonFields.text(body, "function", "call"),
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
+                        readOptions(JsonFields.optional(body, "options"), "call"),
+                        JsonFields.optionalText(body, "encoding"),
                         JsonFields.optionalText(body, "name"));
             }
             case "if" -> {
@@ -301,6 +303,10 @@ final class OutputJson {
             final JsonObject body = new JsonObject();
             body.put("function", value.function());
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
+            if (!value.options().isEmpty()) {
+                body.put("options", writeOptions(value.options()));
+            }
+            JsonFields.putIfPresent(body, "encoding", value.encoding());
             JsonFields.putIfPresent(body, "name", value.name());
             return JsonFields.wrap("call", body);
         } else if (output instanceof OutputNode.If value) {
@@ -643,20 +649,33 @@ final class OutputJson {
         }
         JsonFields.checkFields(node, "read", "format", "route", "options");
         final String route = JsonFields.optionalText(node, "route");
-        final JsonValue optionsNode = JsonFields.optional(node, "options");
+        return new ReadFormat(JsonFields.text(node, "format", "read"),
+                route == null ? Route.ROOT : Route.parse(route),
+                readOptions(JsonFields.optional(node, "options"), "read"));
+    }
+
+    // A reader's options, {"name": "value"}, by name in the order written: a read's or a call's
+    private static Map<String, String> readOptions(final JsonValue node, final String owner) {
         final Map<String, String> options = new LinkedHashMap<>();
-        if (optionsNode != null) {
-            if (!optionsNode.isObject()) {
-                throw new ConfigException("A read's options are an object of names and values, not "
-                                          + optionsNode.shape());
+        if (node != null) {
+            if (!node.isObject()) {
+                throw new ConfigException("A " + owner + "'s options are an object of names and values, not "
+                                          + node.shape());
             }
-            for (final Map.Entry<String, JsonValue> option : ((JsonObject) optionsNode).entries()) {
-                options.put(option.getKey(), JsonFields.text(option.getValue(), "read option '" + option.getKey()
-                                                                               + "'"));
+            for (final Map.Entry<String, JsonValue> option : ((JsonObject) node).entries()) {
+                options.put(option.getKey(),
+                        JsonFields.text(option.getValue(), owner + " option '" + option.getKey() + "'"));
             }
         }
-        return new ReadFormat(JsonFields.text(node, "format", "read"),
-                route == null ? Route.ROOT : Route.parse(route), options);
+        return options;
+    }
+
+    private static JsonObject writeOptions(final Map<String, String> options) {
+        final JsonObject node = new JsonObject();
+        for (final Map.Entry<String, String> option : options.entrySet()) {
+            node.put(option.getKey(), option.getValue());
+        }
+        return node;
     }
 
     private static JsonObject writeRead(final ReadFormat read) {
@@ -665,11 +684,7 @@ final class OutputJson {
             node.put("route", read.route().text());
         }
         if (!read.options().isEmpty()) {
-            final JsonObject options = new JsonObject();
-            for (final Map.Entry<String, String> option : read.options().entrySet()) {
-                options.put(option.getKey(), option.getValue());
-            }
-            node.put("options", options);
+            node.put("options", writeOptions(read.options()));
         }
         return node;
     }

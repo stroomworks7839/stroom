@@ -51,6 +51,7 @@ import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -95,6 +96,14 @@ class EveryVariantTest {
         final String written = ProjectReader.write(ProjectReader.read(json));
         assertThat(written).contains("\"is-first\"").contains("\"is-last\"")
                 .doesNotContainPattern("\"is-first\"\\s*:\\s*\\{").doesNotContainPattern("\"is-last\"\\s*:\\s*\\{");
+    }
+
+    // Two options, written out of order, which a call keeps as written
+    private static Map<String, String> readerOptions() {
+        final Map<String, String> options = new LinkedHashMap<>();
+        options.put("z", "1");
+        options.put("a", "2");
+        return options;
     }
 
     @Test
@@ -238,6 +247,8 @@ class EveryVariantTest {
                 new OutputNode.Text("literal"),
                 new OutputNode.ValueOf(ref()),
                 new OutputNode.Call("hex-to-dec", List.of(ref()), "called"),
+                // A reader's call, its options in the order written and its encoding (design 51 M24)
+                new OutputNode.Call("json", List.of(ref()), readerOptions(), "utf-16", "event"),
                 new OutputNode.If(eq(ref(), "x"), List.of(new OutputNode.Text("then"))),
                 new OutputNode.Choose(
                         List.of(new WhenBranch(new Condition.Compare(Condition.Compare.Op.NE,

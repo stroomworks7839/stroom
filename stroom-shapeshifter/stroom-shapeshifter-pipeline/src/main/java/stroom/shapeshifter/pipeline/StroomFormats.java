@@ -35,12 +35,15 @@ public class StroomFormats {
 
     private final FormatRegistry registry;
 
-    /// The registry of the formats bound.
+    /// The registry of the formats bound, built as Stroom starts, which a format named as a
+    /// function stops: a call names either (design 51 M20).
     ///
-    /// @param formats every format a module bound, two of one name refused unless one class
+    /// @param formats   every format a module bound, two of one name refused unless one class
+    /// @param functions the functions bound, none of which may share a format's name
     @Inject
-    public StroomFormats(final Set<RecordFormat> formats) {
+    public StroomFormats(final Set<RecordFormat> formats, final StroomFunctionLibrary functions) {
         this.registry = FormatRegistry.of(formats);
+        registry.refuseNamesOf(functions.registry());
     }
 
     /// The formats, built once and not changed after.

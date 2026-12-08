@@ -249,11 +249,39 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // Transform functions
     // -----------------------------------------------------------------------------------
 
-    /// A call to a registered function (design 26 §3): the function by name, its arguments as a
-    /// select list — positional, absent where a reference resolves to nothing — and, with a
-    /// name, a binding rather than a write.
-    record Call(String function, List<RefExpression> select, String name) implements Transform {
+    /// A call to a registered function (design 26 §3) or a format, a reader (design 51 M20): the
+    /// function by name, its arguments as a select list — positional, absent where a reference
+    /// resolves to nothing — and, with a name, a binding rather than a write. Which it names, and
+    /// whether it takes the options and the encoding, is the registries', checked when the
+    /// configuration compiles.
+    ///
+    /// @param function the function's or the format's name, as it is registered
+    /// @param select   the arguments
+    /// @param options  a reader's options by name, in the order written; empty (or null) for none
+    /// @param encoding the encoding a text reader reads its bytes in, where the call says (design 51
+    ///                 M24); null to read them in their own
+    /// @param name     the name the result is bound to; null to write it
+    record Call(String function,
+                List<RefExpression> select,
+                Map<String, String> options,
+                String encoding,
+                String name) implements Transform {
 
+        /// A call, its options kept in the order written.
+        public Call {
+            options = options == null || options.isEmpty()
+                    ? Map.of()
+                    : Collections.unmodifiableMap(new LinkedHashMap<>(options));
+        }
+
+        /// A call with no options or encoding, as a call to a function is.
+        ///
+        /// @param function the function's name
+        /// @param select   the arguments
+        /// @param name     the name the result is bound to; null to write it
+        public Call(final String function, final List<RefExpression> select, final String name) {
+            this(function, select, Map.of(), null, name);
+        }
     }
 
     /// Substitute substrings, one search string at a time, in order: each `from` entry is
