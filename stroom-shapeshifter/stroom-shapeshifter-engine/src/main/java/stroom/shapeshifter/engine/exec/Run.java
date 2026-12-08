@@ -279,7 +279,7 @@ public final class Run {
         } else if (plan.readsOnce()) {
             input = stream;
         } else {
-            input = spilled(stream, document);
+            input = spilled(stream, plan.seek());
             if (input == null) {
                 return;
             }
@@ -294,13 +294,13 @@ public final class Run {
 
     // A stream root's input copied to a file to seek in, or null where it cannot be, which an ERROR
     // says; with no place to copy to, the run ends
-    private TypedValue.Stream spilled(final TypedValue.Stream stream, final CompiledTemplate document) {
+    private TypedValue.Stream spilled(final TypedValue.Stream stream, final RootPlan.Seek seek) {
         // An input that seeks is read where it lies, and asks for no place to copy to
         if (stream.source().access() == StreamSource.Access.SEEKABLE && stream.length() != StreamSource.UNKNOWN) {
             return stream;
         }
-        final String needs = "Template '" + document.template().name() + "' captures its input, or reads it "
-                             + "more than once";
+        // Said as the compile says it (design 51 step 1a), so that the two cannot be worded apart
+        final String needs = seek.reason();
         return body.spill(needs).seekable(stream, needs);
     }
 

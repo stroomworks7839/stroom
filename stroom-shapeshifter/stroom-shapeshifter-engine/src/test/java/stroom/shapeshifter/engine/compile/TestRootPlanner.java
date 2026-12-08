@@ -16,28 +16,73 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.engine.Instrument;
+import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.exec.Run;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
+import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.RootPlan;
+import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Whether a stream root's document reads its input once (design 50 Q-S1, step 3e): only then is
 /// it handed its input read once in order, and every other is spilled to seek in. What reads it
-/// more than once, or may, is never taken to read it once.
+/// more than once, or may, is never taken to read it once. And what makes a run seek in its input
+/// (design 51 M1, step 1a), which the compile says once and a run over an input read in order
+/// agrees with.
 class TestRootPlanner {
 
-    private static final FormatRegistry JSON = FormatRegistry.builder().register(new JsonFormat()).build();
+    private static final FormatRegistry FORMATS = FormatRegistry.builder()
+            .register(new JsonFormat())
+            .register(new Seeking())
+            .build();
 
     // The one apply-templates that reads the input as JSON
     private static final String READ = """
             {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
               "read": {"format": "json"}, "mode": "records"}}""";
+
+    // The one apply-templates that reads the input as a format that seeks
+    private static final String SEEKING_READ = READ.replace("\"json\"", "\"seeking\"");
+
+    // Each line written out by a root that loops over the input through the window
+    private static final String WINDOW = """
+            {"name": "window", "version": 5,
+             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "c"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "c", "mode": "c",
+               "match": {"regex": {"pattern": "."}},
+               "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
+            """;
+
+    // Five records, read as JSON
+    private static final String RECORDS = "{\"n\":1}{\"n\":2}{\"n\":3}{\"n\":4}{\"n\":5}";
 
     @Test
     void oneReadOfTheInputReadsItOnce() {
@@ -109,22 +154,158 @@ class TestRootPlanner {
         assertThat(plan(guard, "[" + READ + "]").readsOnce()).isFalse();
     }
 
+    /// A document that reads its input once, as a format that reads forward, seeks in nothing; nor
+    /// does a root that loops over the input through the window.
+    @Test
+    void aDocumentThatReadsItsInputOnceAndARootOverTheWindowSeekNothing() {
+        assertThat(plan("", "[" + READ + "]").seek()).isNull();
+        assertThat(compile(project("", "[" + READ + "]", "")).seeks()).isEmpty();
+        assertThat(compile(WINDOW).seeks()).isEmpty();
+    }
+
+    /// Anything a document does with its input but read it once makes it seek, and the document
+    /// is named.
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("readingMoreThanOnce")
+    void aDocumentThatDoesMoreThanReadItsInputOnceSeeks(final String what, final String project) {
+        final RootPlan.Seek seek = compile(project).seeks().orElseThrow();
+
+        assertThat(seek).isEqualTo(new RootPlan.Seek("source", null));
+        assertThat(seek.reason()).isEqualTo("Template 'source' does more with its input than read it once");
+    }
+
+    /// A document whose one read is of a format that seeks seeks, however deep in its body the read
+    /// lies, and the format is named.
+    @Test
+    void aDocumentWhoseOneReadIsOfAFormatThatSeeksSeeks() {
+        final String element = "[{\"element\": {\"name\": \"rows\", \"body\": [" + SEEKING_READ + "]}}]";
+        final RootPlan.Seek seek = compile(project("", "[" + SEEKING_READ + "]", "")).seeks().orElseThrow();
+
+        assertThat(seek).isEqualTo(new RootPlan.Seek("source", "seeking"));
+        assertThat(compile(project("", element, "")).seeks()).contains(seek);
+        assertThat(seek.reason()).isEqualTo("Template 'source' reads its input as seeking, and the seeking format "
+                                            + "seeks");
+    }
+
+    /// What the compile says agrees with what a run does: over an input read once, in order, and
+    /// with no place to copy it to, a run ends for want of one exactly where the project seeks, and
+    /// runs cleanly to its end, writing what it reads, where it does not.
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("everyProject")
+    void aRunOverAnInputReadInOrderNeedsToSeekExactlyWhereTheProjectSeeks(final String what,
+                                                                         final String project,
+                                                                         final String written) {
+        final CompiledProject compiled = compile(project);
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+
+        final List<Message> messages = Run.stream(compiled,
+                new ByteArrayInputStream(RECORDS.getBytes(StandardCharsets.UTF_8)),
+                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, Services.NONE);
+
+        final boolean wantedToCopy = messages.stream().anyMatch(message -> message.severity() == Severity.FATAL
+                                                                           && message.text().contains("SpillPlace"));
+        assertThat(wantedToCopy).isEqualTo(compiled.seeks().isPresent());
+        if (compiled.seeks().isEmpty()) {
+            assertThat(messages).extracting(Message::severity)
+                    .doesNotContain(Severity.ERROR, Severity.FATAL);
+            assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo(written);
+        }
+    }
+
+    // Every way a document does more than read its input once, as a project each, with what it
+    // would write: nothing, as it seeks
+    private static Stream<Arguments> seekingProjects() {
+        return readingMoreThanOnce().map(arguments -> Arguments.of(arguments.get()[0], arguments.get()[1], null));
+    }
+
+    // Every way a document does more than read its input once, as a project each
+    private static Stream<Arguments> readingMoreThanOnce() {
+        final String items = "\"declarations\": [{\"name\": \"items\", \"type\": \"list\"}],";
+        final String captures = "\"declarations\": [{\"name\": \"file\", \"type\": \"stream\"}], "
+                                + "\"captures\": [{\"name\": \"file\", \"select\": {\"group\": 0}}],";
+        final String size = "{\"value-of\": {\"parts\": [{\"size\": {\"of\": {\"parts\": [{\"capture\": "
+                            + "{\"group\": 0}}]}}}]}}";
+        final String header = """
+                ,
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "match": "named", "body": []}""";
+        final String call = "{\"call-template\": {\"name\": \"header\", \"with-param\": []}}";
+        final String guard = "\"guard\": {\"exists\": {\"select\": {\"parts\": [{\"text\": \"x\"}]}}},";
+        return Stream.of(
+                Arguments.of("read twice", project("", "[" + READ + ", " + READ + "]", "")),
+                Arguments.of("read in a for-each", project(items, "[{\"for-each\": {\"select\": \"items\", "
+                        + "\"as\": \"item\", \"body\": [" + READ + "]}}]", "")),
+                Arguments.of("read in a for-each-group", project(items, "[{\"for-each-group\": {\"select\": "
+                        + "\"items\", \"group_by\": {\"parts\": [{\"text\": \"k\"}]}, \"body\": [" + READ + "]}}]",
+                        "")),
+                Arguments.of("captured", project(captures, "[" + READ + "]", "")),
+                Arguments.of("its size asked", project("", "[" + READ + ", " + size + "]", "")),
+                Arguments.of("a template called", project("", "[" + READ + ", " + call + "]", header)),
+                Arguments.of("a guard", project(guard, "[" + READ + "]", "")),
+                Arguments.of("read twice as a format that seeks", project("", "[" + SEEKING_READ + ", "
+                                                                              + SEEKING_READ + "]", "")));
+    }
+
+    // Every project these tests compile, seeking or not
+    private static Stream<Arguments> everyProject() {
+        return Stream.concat(Stream.of(
+                Arguments.of("read once", project("", "[" + READ + "]", ""), "12345"),
+                Arguments.of("read once as a format that seeks", project("", "[" + SEEKING_READ + "]", ""), null),
+                Arguments.of("a root over the window", WINDOW, RECORDS)), seekingProjects());
+    }
+
     private static RootPlan plan(final String document, final String body) {
         return plan(document, body, "");
     }
 
-    // The plan of a project whose document is given its fields and body, and whose mode `records`
-    // writes nothing
     private static RootPlan plan(final String document, final String body, final String more) {
-        final String project = """
+        return compile(project(document, body, more)).rootPlan();
+    }
+
+    private static CompiledProject compile(final String project) {
+        return Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY, FORMATS);
+    }
+
+    // A project whose document is given its fields and body, and whose mode `records` writes each
+    // record's `n`
+    private static String project(final String document, final String body, final String more) {
+        return """
                 {"name": "plan", "version": 5,
                  "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source", DOCUMENT
                    "body": BODY},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-                   "match": "record", "body": []}MORE]}
+                   "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}MORE]}
                 """.replace("DOCUMENT", document).replace("BODY", body).replace("MORE", more);
-        return Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY, JSON).rootPlan();
+    }
+
+    /// A format that seeks, as Parquet does, whose reader is never opened here: a run that would
+    /// open it over an input read in order ends first, for want of a place to copy the input to.
+    private record Seeking() implements RecordFormat {
+
+        @Override
+        public String name() {
+            return "seeking";
+        }
+
+        @Override
+        public StreamSource.Access access() {
+            return StreamSource.Access.SEEKABLE;
+        }
+
+        @Override
+        public boolean takesRoute() {
+            return true;
+        }
+
+        @Override
+        public RecordReader reader(final Route route,
+                                   final Map<String, String> options,
+                                   final List<String> fields,
+                                   final boolean image) {
+            return stream -> {
+                throw new IllegalStateException("The seeking format is never read in these tests");
+            };
+        }
     }
 }

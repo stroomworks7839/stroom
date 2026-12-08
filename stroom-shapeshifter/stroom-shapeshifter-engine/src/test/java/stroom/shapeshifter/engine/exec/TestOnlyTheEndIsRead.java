@@ -111,7 +111,7 @@ class TestOnlyTheEndIsRead {
         final ByteArrayOutputStream streamed = new ByteArrayOutputStream();
         assertThat(Shapeshifter.run(COMPILED, new ByteArrayInputStream(held), new XmlByteSink(streamed)))
                 .extracting(Message::text)
-                .containsExactly("Template 'source' captures its input, or reads it more than once, and its input is "
+                .containsExactly("Template 'source' does more with its input than read it once, and its input is "
                                  + "read once in order: " + held.length + " bytes were copied to a temporary file "
                                  + "for it");
         assertThat(streamed.toString(StandardCharsets.UTF_8)).isEqualTo(TrailerFile.OUTPUT);

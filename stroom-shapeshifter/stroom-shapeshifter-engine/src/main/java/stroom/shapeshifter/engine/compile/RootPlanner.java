@@ -31,6 +31,7 @@ import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.RootPlan;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -92,14 +93,15 @@ final class RootPlanner {
         final boolean binary = readsBinary(project, formats);
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, null, binary, false, false);
+                    new CompiledOp.Element[0], NO_BODIES, null, binary, false, false, null);
         }
         if (streamRoot(source.template())) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
             // any template's does, rather than the first one's gating them all
+            final boolean once = readsOnce(source.template(), documentReads);
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
                     new CompiledOp.Element[0], NO_BODIES, source, binary,
-                    binaryRead(source.template(), formats) != null, readsOnce(source.template(), documentReads));
+                    binaryRead(source.template(), formats) != null, once, seek(source.template(), once, formats));
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -123,7 +125,43 @@ final class RootPlanner {
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES), null, binary, false, false);
+                tails.toArray(NO_BODIES), null, binary, false, false, null);
+    }
+
+    /// What makes a stream root's document seek in its input (design 51 M1, step 1a): anything it
+    /// does with its input but read it once, or a format that seeks in the one read it makes.
+    ///
+    /// @param document  the document template, a stream root
+    /// @param readsOnce whether it reads its input once and does nothing else with it
+    /// @param formats   the formats the compile reads with, which say which seek
+    /// @return what seeks, or null where reading the input once, in order, is enough
+    static RootPlan.Seek seek(final Template document, final boolean readsOnce, final FormatRegistry formats) {
+        if (!readsOnce) {
+            return new RootPlan.Seek(document.name(), null);
+        }
+        final String format = seekingRead(document.body(), formats);
+        return format == null ? null : new RootPlan.Seek(document.name(), format);
+    }
+
+    // The format of a read in a body, any element or branch within it, that seeks, or null
+    private static String seekingRead(final List<OutputNode> body, final FormatRegistry formats) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
+                final RecordFormat format = formats.format(apply.directive().read().format());
+                if (format != null && format.access() == StreamSource.Access.SEEKABLE) {
+                    return format.name();
+                }
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    final String seeking = seekingRead(inner, formats);
+                    if (seeking != null) {
+                        return seeking;
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     /// Whether a stream root's document reads its input once and does nothing else with it (design

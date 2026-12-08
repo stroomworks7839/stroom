@@ -130,7 +130,7 @@ class TestRun {
     @Test
     void aStreamRootThatReadsItsInputTwiceOrCapturesItReadsItCopiedToAFile(@TempDir final Path directory)
             throws IOException {
-        final String copied = "Template 'source' captures its input, or reads it more than once, and its input "
+        final String copied = "Template 'source' does more with its input than read it once, and its input "
                               + "is read once in order: 35 bytes were copied to a temporary file for it";
         final Ran twice = stream(TWICE, RECORDS, new SpillPlace(directory, RECORDS.length()));
         final Ran captured = stream(CAPTURED, RECORDS, new SpillPlace(directory, RECORDS.length()));
@@ -153,7 +153,7 @@ class TestRun {
 
         assertThat(past.output()).isEmpty();
         assertThat(past.messages()).extracting(Message::severity, Message::text).containsExactly(tuple(
-                Severity.ERROR, "Template 'source' captures its input, or reads it more than once, and its input, "
+                Severity.ERROR, "Template 'source' does more with its input than read it once, and its input, "
                                 + "read once in order, is more than 34 bytes, the most copied to a temporary file "
                                 + "for what seeks: it is not read"));
         assertThat(files(directory)).isEmpty();
@@ -168,7 +168,7 @@ class TestRun {
 
         assertThat(twice.output()).isEmpty();
         assertThat(twice.messages()).extracting(Message::severity, Message::text).containsExactly(tuple(
-                Severity.FATAL, "Template 'source' captures its input, or reads it more than once, and its input is "
+                Severity.FATAL, "Template 'source' does more with its input than read it once, and its input is "
                                 + "read once in order: it must be copied to a temporary file, and the run was given "
                                 + "no place for one, no SpillPlace among its services"));
         assertThat(once.messages()).isEmpty();

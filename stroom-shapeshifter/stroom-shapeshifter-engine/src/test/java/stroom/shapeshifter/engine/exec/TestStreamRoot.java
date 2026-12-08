@@ -382,7 +382,7 @@ class TestStreamRoot {
 
         assertThat(output.toString(StandardCharsets.UTF_8)).isEmpty();
         assertThat(messages).extracting(Message::toString).containsExactly(
-                "Error\tTemplate 'source' captures its input, or reads it more than once, and its input, read once "
+                "Error\tTemplate 'source' does more with its input than read it once, and its input, read once "
                 + "in order, is more than 4 bytes, the most copied to a temporary file for what seeks: it is not "
                 + "read");
     }
@@ -451,7 +451,7 @@ class TestStreamRoot {
 
     // What a stream root that captures or reads its input twice is told, the input copied
     private static String copied(final int bytes) {
-        return "Info\tTemplate 'source' captures its input, or reads it more than once, and its input is read once "
+        return "Info\tTemplate 'source' does more with its input than read it once, and its input is read once "
                + "in order: " + bytes + " bytes were copied to a temporary file for it";
     }
 

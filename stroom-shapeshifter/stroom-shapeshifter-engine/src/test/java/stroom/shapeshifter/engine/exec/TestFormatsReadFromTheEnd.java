@@ -543,7 +543,7 @@ class TestFormatsReadFromTheEnd {
         // (design 50 Q-S1), which its first message says; the rest are the reading's
         final EngineHarness.Outcome outcome = EngineHarness.runProject(project, input);
         assertThat(outcome.messages()).first().isEqualTo(new EngineHarness.Message("Info", "Template 'source' "
-                + "captures its input, or reads it more than once, and its input is read once in order: "
+                + "does more with its input than read it once, and its input is read once in order: "
                 + input.length + " bytes were copied to a temporary file for it"));
         return new EngineHarness.Outcome(outcome.output(),
                 outcome.messages().subList(1, outcome.messages().size()));

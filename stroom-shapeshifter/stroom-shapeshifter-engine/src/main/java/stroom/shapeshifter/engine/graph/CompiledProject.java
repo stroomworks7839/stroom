@@ -22,6 +22,7 @@ import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.text.Encoding;
 
 import java.util.List;
+import java.util.Optional;
 
 /// A configuration ready to run — the executable graph, and the second of the only two layers
 /// there are (D35).
@@ -150,6 +151,20 @@ public final class CompiledProject {
     /// @return true where the stream root's document reads a binary format
     public boolean documentReadsBytes() {
         return rootPlan.streamReadsBinary();
+    }
+
+    /// What makes a run of the project seek in its input, where something does (design 51 M1, step
+    /// 1a). Where it is present, handing the input over as a source that seeks spares the run a
+    /// copy of it; until step 1c a run handed it read once, in order, copies it to a file in the
+    /// place its services give, and ends where they give none. Where it is empty, the input is read
+    /// once, in order, whatever source it comes from.
+    ///
+    /// [#documentReadsBytes] is what Stroom asks today, to hand a stored part to a document that
+    /// reads its input as a binary format; steps 1b and 1e replace that question with this one.
+    ///
+    /// @return what seeks, or empty where reading the input once, in order, is enough
+    public Optional<RootPlan.Seek> seeks() {
+        return Optional.ofNullable(rootPlan.seek());
     }
 
     /// Compilation's messages, reported at the start of every run.

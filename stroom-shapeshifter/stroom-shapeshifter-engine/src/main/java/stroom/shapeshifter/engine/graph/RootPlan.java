@@ -50,8 +50,11 @@ import stroom.shapeshifter.config.Dispatch;
 /// @param readsOnce        whether the stream root's document reads its input once and does nothing
 ///                         else with it (design 50 Q-S1): it captures nothing, has no guard,
 ///                         and its one apply-templates, run once, reads its group 0. Its input is then handed
-///                         to it read once in order, held nowhere; any other stream root's is
-///                         spilled, to seek in
+///                         to it read once in order, held nowhere, unless the format of that one
+///                         read seeks, which [#seek] says; any other stream root's is spilled, to
+///                         seek in
+/// @param seek             what makes a run of the project seek in its input (design 51 M1), or
+///                         null where reading it once, in order, is enough
 public record RootPlan(Dispatch dispatch,
                        CompiledTemplate[] roots,
                        boolean ignoreErrors,
@@ -61,6 +64,31 @@ public record RootPlan(Dispatch dispatch,
                        CompiledTemplate stream,
                        boolean readsBinary,
                        boolean streamReadsBinary,
-                       boolean readsOnce) {
+                       boolean readsOnce,
+                       Seek seek) {
 
+    /// What makes a run of a project seek in its input, settled when it compiles (design 51 M1,
+    /// step 1a): the one place that says so, which the caller asks before it hands the input over.
+    ///
+    /// Only a stream root's input is ever sought in: a root that loops over the input reads it
+    /// once, in order, through the window, and every stream a run makes below the root is a region
+    /// of the root's input or of bytes held. A stream root's document seeks where it does anything
+    /// with its input but read it once, or where the one read it makes is a format that seeks.
+    ///
+    /// @param template the name of the template whose reading seeks, the stream root's document
+    /// @param format   the format that seeks, where the document's one read is what seeks; null
+    ///                 where the document captures its input, references it again, reads it more
+    ///                 than once or may, calls a template, or has a guard
+    public record Seek(String template, String format) {
+
+        /// What seeks, as a message says it.
+        ///
+        /// @return the template, and why it seeks
+        public String reason() {
+            return format == null
+                    ? "Template '" + template + "' does more with its input than read it once"
+                    : "Template '" + template + "' reads its input as " + format + ", and the " + format
+                      + " format seeks";
+        }
+    }
 }

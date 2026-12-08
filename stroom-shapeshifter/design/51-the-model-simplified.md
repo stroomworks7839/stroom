@@ -493,6 +493,24 @@ is built, gated, mutation-checked, reviewed and committed on its own, as design 
 | 1d | **Lines from offsets.** `InputLocations.LineIndex` becomes a sparse index (M23), checkpoints of an offset and a line count built as the input is first read, an offset placed by counting forward from the one before it; newlines found as characters of the run's resolved encoding, columns counted in characters (M22); `RunLocations` and `FilterRun` ask it for what they counted. | every located event and message in the corpus and the pipeline tests unchanged, save where a column moves from bytes to characters, each such change listed; UTF-16 and UTF-32 inputs located right, which today they are not; a multibyte UTF-8 column; an offset placed behind the reading and ahead of it; memory flat over a large input of short lines; the text rows gated as the byte path |
 | 1e | **Text roots seek.** `ShapeshifterReader.storedPart` hands the engine a stored part for every run, not only a binary root's, and stepping and the editor's marks are located from offsets. | stepping's and the editor's location tests unchanged; the full suite once at the base and the head |
 
+**Built, 1a, 2026-12-08.** `CompiledProject.seeks()` publishes a `RootPlan.Seek`, the template
+and, where it is the cause, the format, settled by `RootPlanner` beside the plan's other facts.
+Today's engine has two causes, not the four the step lists, because only a stream root's input is
+ever read forward: a root over the window reads its input once through it, and every stream made
+below a root is a region of the root's input or of bytes held. So a slice taken behind the
+cursor, the input's size, a second read, and also a capture, a call, a guard or a read in a loop,
+are all one cause, *the document does more with its input than read it once* (`readsOnce`,
+design 50 Q-S1); the other is *its one read is of a format that seeks*. A reader's stream read
+twice (M4) joins the first when phase 3 builds it. `TestRootPlanner` names each cause and none,
+and runs every project it compiles over an input read in order with no place to copy it to: the
+run ends for want of one exactly where `seeks()` says it seeks, so the compile's fact and the
+run's behaviour cannot drift apart, and where it does not seek, runs cleanly and writes what it
+reads. The run's message when it copies is now the `Seek`'s own, worded for every cause: "Template
+'source' does more with its input than read it once", where it said the template "captures its
+input, or reads it more than once", which a guard or a call does not. Seven mutants (each cause
+dropped, a read inside an element missed, the fact never published, a document that reads once
+said to seek, a document read once never run, the run wording its own reason) are caught.
+
 ### 11.2 Phase 2, one bytes type (M5)
 
 | Step | What | Gate |
