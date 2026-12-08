@@ -44,21 +44,23 @@ public class ShapeshifterConfig extends AbstractConfig implements IsStroomConfig
 
     /// The configuration as it is read.
     ///
-    /// @param spillLimit how much of one input a run copies to seek in; the default where null
+    /// @param spillLimit how much of one input Stroom copies for a project to seek in; the default where null
     @SuppressWarnings("unused")
     @JsonCreator
     public ShapeshifterConfig(@JsonProperty("spillLimit") final ByteSize spillLimit) {
         this.spillLimit = Objects.requireNonNullElse(spillLimit, DEFAULT_SPILL_LIMIT);
     }
 
-    /// How much of one input a run copies to Stroom's temporary directory to seek in.
+    /// How much of one input Stroom copies to its temporary directory for a project that seeks in it
+    /// (design 51 step 1b).
     ///
     /// @return the limit
     @JsonProperty("spillLimit")
-    @JsonPropertyDescription("The most of one input a Shapeshifter run copies to Stroom's temporary directory "
-                             + "when it must seek in an input it is handed read once in order: a document "
-                             + "template that captures its input or reads it more than once, or a Parquet read. "
-                             + "An input longer than this is not read, and an error says so. E.g. \"10GiB\".")
+    @JsonPropertyDescription("The most of one input Stroom copies to its temporary directory for a Shapeshifter "
+                             + "project that seeks in an input it is handed read once in order: a document "
+                             + "template that does more with its input than read it once, or reads it in a "
+                             + "format that seeks, such as Parquet. An input longer than this is not read, and "
+                             + "an error says so. E.g. \"10GiB\".")
     public ByteSize getSpillLimit() {
         return spillLimit;
     }

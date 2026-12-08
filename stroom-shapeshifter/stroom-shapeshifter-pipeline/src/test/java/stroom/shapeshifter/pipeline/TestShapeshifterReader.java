@@ -19,10 +19,13 @@ package stroom.shapeshifter.pipeline;
 import stroom.data.store.api.SegmentInputStream;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.Services;
 import stroom.util.io.PreviewInputStream;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.Locator;
@@ -34,10 +37,13 @@ import org.xml.sax.helpers.DefaultHandler;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -81,6 +87,12 @@ class TestShapeshifterReader {
 
     /// Each line written as an element by a regex root, and a Parquet read below it, in a mode
     /// nothing dispatches to, which makes the project one that reads a binary format (Q-S5).
+    // A record's `n` written
+    private static final String N = "{\"value-of\": {\"parts\": [{\"capture\": {\"label\": \"n\"}}]}}";
+
+    // A name that only a grouping sets, read outside one: a compile warning
+    private static final String GROUP_KEY = "{\"value-of\": {\"parts\": [{\"function\": {\"name\": \"groupKey\"}}]}}";
+
     private static final String LINES = """
             {"name": "lines", "version": 5,
              "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
@@ -137,8 +149,9 @@ class TestShapeshifterReader {
         assertThat(part.seeks).isPositive();
     }
 
-    /// The same bytes in a stream that cannot seek are read once in order, and copied to a file to
-    /// be sought in: given no place to copy to, the run ends.
+    /// The same bytes in a stream that cannot seek are read once in order, and must be copied to a
+    /// file to be sought in: given no place to copy to, the parser does not run the project, and
+    /// says why (design 51 step 1b).
     @Test
     void aBinaryReadOfAnInputReadInOrderMustCopyIt() throws IOException, SAXException {
         final byte[] bytes = Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin"));
@@ -148,9 +161,67 @@ class TestShapeshifterReader {
 
         for (final Parsed parsed : List.of(overStream, overPartInOrder)) {
             assertThat(parsed.output()).isEmpty();
-            assertThat(parsed.messages()).singleElement().asString()
-                    .contains("its input is read once in order: it must be copied to a temporary file");
+            assertThat(parsed.messages()).containsExactly("Error\tTemplate 'source' reads its input as parquet, a "
+                    + "format that seeks, and its input, read once in order, cannot be copied to a temporary file, "
+                    + "as there is no temporary directory: it is not read");
         }
+    }
+
+    /// Given a place, the parser copies an input read in order to a file for a project that seeks
+    /// in it, says so in Stroom's words, hands the run the file, which writes the golden, and
+    /// deletes it after (design 51 step 1b): the engine copies nothing.
+    @Test
+    void aBinaryReadOfAnInputReadInOrderIsCopiedByTheParser(@TempDir final Path directory)
+            throws IOException, SAXException {
+        final byte[] bytes = Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin"));
+
+        final Parsed parsed = parse(TestParquetRead.ROOT,
+                new InputSource(previewed(new ByteArrayInputStream(bytes))), placed(directory, bytes.length));
+
+        assertThat(parsed.messages()).containsExactly("Warning\tTemplate 'source' reads its input as parquet, a "
+                + "format that seeks, and its input is read once in order: Stroom copied " + bytes.length
+                + " bytes of it to a temporary file");
+        assertThat(parsed.output()).isEqualTo(Files.readString(
+                TestParquetRead.CITIES.resolve("example_output.xml"), StandardCharsets.UTF_8));
+        assertThat(files(directory)).isEmpty();
+    }
+
+    /// An input past the bound is not copied: the project is not run, an ERROR says why, the
+    /// document handed on is empty, and nothing is left behind.
+    @Test
+    void anInputReadInOrderPastTheBoundIsNotRun(@TempDir final Path directory) throws IOException, SAXException {
+        final byte[] bytes = Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin"));
+        final List<String> events = new ArrayList<>();
+
+        final Parsed parsed = parse(TestParquetRead.ROOT,
+                new InputSource(previewed(new ByteArrayInputStream(bytes))), placed(directory, bytes.length - 1),
+                events);
+
+        assertThat(parsed.output()).isEmpty();
+        assertThat(parsed.messages()).singleElement().asString()
+                .startsWith("Error\tTemplate 'source' reads its input as parquet")
+                .endsWith("is more than " + (bytes.length - 1) + " bytes, the most copied to a temporary file for "
+                          + "what seeks: it is not read");
+        assertThat(events).containsExactly("startDocument", "endDocument");
+        assertThat(files(directory)).isEmpty();
+    }
+
+    /// A reader element's characters reach the parser as UTF-8 and are read as UTF-8 whatever the
+    /// configuration declares (design 50's fault A); copied for a project that seeks, they are the
+    /// same bytes, read the same way (design 51 M25).
+    @Test
+    void aReaderElementsCharactersCopiedForAProjectThatSeeksAreReadAsUtf8(@TempDir final Path directory)
+            throws IOException, SAXException {
+        final String text = "{\"n\":\"café\"}";
+
+        final Parsed parsed = parse(twice("iso-8859-1", N), new InputSource(new StringReader(text)),
+                placed(directory, 1024));
+
+        assertThat(parsed.output()).isEqualTo("cafécafé");
+        assertThat(parsed.messages()).containsExactly("Warning\tTemplate 'source' does more with its input than "
+                + "read it once, and its input is read once in order: Stroom copied "
+                + text.getBytes(StandardCharsets.UTF_8).length + " bytes of it to a temporary file");
+        assertThat(files(directory)).isEmpty();
     }
 
     /// A text run is located by the lines of its input as it is read in order: over a stored part
@@ -227,13 +298,97 @@ class TestShapeshifterReader {
         return preview;
     }
 
+    /// A project that seeks and compiles with a warning says the warning before the refusal to
+    /// copy, as its run would have said it first (design 51 step 1b's review).
+    @Test
+    void aProjectNotRunForWantOfACopySaysItsWarningsFirst() throws IOException, SAXException {
+        final Parsed parsed = parse(twice("utf-8", GROUP_KEY),
+                new InputSource(previewed(new ByteArrayInputStream("{}".getBytes(StandardCharsets.UTF_8)))),
+                type -> null);
+
+        assertThat(parsed.messages()).hasSize(2);
+        assertThat(parsed.messages().get(0)).startsWith("Warning\tTemplate 'record' reads groupKey");
+        assertThat(parsed.messages().get(1)).startsWith("Error\tTemplate 'source' does more with its input")
+                .endsWith("as there is no temporary directory: it is not read");
+    }
+
+    /// An input that fails as it is copied is a FATAL in the run's own words, the document handed
+    /// on is empty, and what was copied is gone (design 51 step 1b's review).
+    @Test
+    void anInputThatFailsAsItIsCopiedIsAFatalAndAnEmptyDocument(@TempDir final Path directory)
+            throws IOException, SAXException {
+        final InputStream failing = new InputStream() {
+            private int given;
+
+            @Override
+            public int read() throws IOException {
+                if (given < 100_000) {
+                    given++;
+                    return ' ';
+                }
+                throw new IOException("The input broke");
+            }
+        };
+        final List<String> events = new ArrayList<>();
+
+        final Parsed parsed = parse(twice("utf-8", N), new InputSource(failing), placed(directory, 1_000_000),
+                events);
+
+        assertThat(parsed.output()).isEmpty();
+        assertThat(parsed.messages())
+                .containsExactly("Fatal\tReading the input failed: java.io.IOException: The input broke");
+        assertThat(events).containsExactly("startDocument", "endDocument");
+        assertThat(files(directory)).isEmpty();
+    }
+
+    // A document that reads its input as JSON twice, and so seeks in it, in the encoding given,
+    // writing each record with the instruction given
+    private static String twice(final String encoding, final String record) {
+        final String read = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
+                            + "\"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}";
+        return """
+                {"name": "twice", "version": 5,
+                 "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "ENCODING"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [READ, READ]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
+                   "match": "record", "body": [RECORD]}]}
+                """.replace("READ", read).replace("ENCODING", encoding).replace("RECORD", record);
+    }
+
     // A parse of the input under the project, given no place to spill to
     private static Parsed parse(final String project, final PreviewInputStream input)
             throws IOException, SAXException {
+        return parse(project, new InputSource(input), type -> null);
+    }
+
+    private static Parsed parse(final String project, final InputSource input, final Services services)
+            throws IOException, SAXException {
+        return parse(project, input, services, new ArrayList<>());
+    }
+
+    // A parse of the input under the project, with the services given, the document's start and
+    // end kept in the events
+    private static Parsed parse(final String project,
+                                final InputSource input,
+                                final Services services,
+                                final List<String> events) throws IOException, SAXException {
         final ShapeshifterReader reader = reader(project);
+        reader.setServices(services);
         final StringBuilder output = new StringBuilder();
         final List<String> messages = new ArrayList<>();
         reader.setContentHandler(new DefaultHandler() {
+            @Override
+            public void startDocument() {
+                events.add("startDocument");
+            }
+
+            @Override
+            public void endDocument() {
+                events.add("endDocument");
+            }
+
             @Override
             public void characters(final char[] chars, final int start, final int length) {
                 output.append(chars, start, length);
@@ -266,8 +421,20 @@ class TestShapeshifterReader {
                 messages.add("Fatal\t" + exception.getMessage());
             }
         });
-        reader.parse(new InputSource(input));
+        reader.parse(input);
         return new Parsed(output.toString(), messages);
+    }
+
+    // Services giving only a place to copy to, up to a bound
+    private static Services placed(final Path directory, final long bound) {
+        final SpillPlace place = new SpillPlace(directory, bound);
+        return type -> type == SpillPlace.class ? place : null;
+    }
+
+    private static List<Path> files(final Path directory) throws IOException {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.toList();
+        }
     }
 
     // A reader of the project, given no place to spill to

@@ -183,8 +183,7 @@ class TestRootPlanner {
 
         assertThat(seek).isEqualTo(new RootPlan.Seek("source", "seeking"));
         assertThat(compile(project("", element, "")).seeks()).contains(seek);
-        assertThat(seek.reason()).isEqualTo("Template 'source' reads its input as seeking, and the seeking format "
-                                            + "seeks");
+        assertThat(seek.reason()).isEqualTo("Template 'source' reads its input as seeking, a format that seeks");
     }
 
     /// What the compile says agrees with what a run does: over an input read once, in order, and

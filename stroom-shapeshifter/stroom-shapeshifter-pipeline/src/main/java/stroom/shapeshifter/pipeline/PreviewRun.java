@@ -18,12 +18,15 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 
@@ -103,28 +106,46 @@ final class PreviewRun {
         final byte[] input = sample.shown();
         final ShownText shown = shownInput(input);
         if (compiled == null) {
-            final List<ShapeshifterMessage> messages = new ArrayList<>();
-            if (!sample.lengthKnown()) {
-                // Read once in order, and no further than was shown: how long it is, nothing says
-                messages.add(message(Severity.INFO, "The input shown is the first " + input.length
-                                                    + " bytes of the " + from + ", which holds more"));
-            } else if (sample.length() > input.length) {
-                messages.add(message(Severity.INFO, "The input shown is the first " + input.length
-                                                    + " bytes of the " + sample.length() + " the " + from + " holds"));
-            }
+            final List<ShapeshifterMessage> messages = headShown(sample, input, from);
             messages.addAll(compiling);
             return unrun(input, shown, messages);
         }
+        // A record read in order is copied to a file where the project seeks in it (design 51
+        // step 1b), as a pipeline's parser copies its input; a record that cannot be copied is
+        // shown not run, with why, and the file, where one was made, is gone however the run ends
+        final List<ShapeshifterMessage> copying = new ArrayList<>();
+        final InputCopy copy = new InputCopy(services.lookup(SpillPlace.class) instanceof final SpillPlace place
+                ? place
+                : null);
         final TraceRecorder recorder = TraceRecorder.upTo(input.length, OUTPUT_LIMIT);
         final KeptOutput out = new KeptOutput(OUTPUT_LIMIT);
-        started = true;
-        final long begun = System.nanoTime();
-        Shapeshifter.run(compiled, sample.source(), new XmlByteSink(out), recorder, RunMode.NORMAL, services);
-        final long runNanos = System.nanoTime() - begun;
+        final StreamSource seekable;
+        long runNanos = 0;
+        try {
+            seekable = copy.seekable(compiled, sample.source());
+            copy.said().forEach(said -> copying.add(message(said)));
+            if (seekable != null) {
+                started = true;
+                final long begun = System.nanoTime();
+                Shapeshifter.run(compiled, seekable, new XmlByteSink(out), recorder, RunMode.NORMAL, services);
+                runNanos = System.nanoTime() - begun;
+            }
+        } finally {
+            copy.close();
+        }
+        copy.said().forEach(said -> copying.add(message(said)));
+        if (seekable == null) {
+            // Not run, so the warnings the run says first are said here, ahead of why
+            final List<ShapeshifterMessage> messages = headShown(sample, input, from);
+            compiled.warnings().forEach(warning -> messages.add(message(warning)));
+            messages.addAll(copying);
+            messages.addAll(compiling);
+            return notRun(input, shown, messages);
+        }
+        final List<ShapeshifterMessage> messages = new ArrayList<>(copying);
 
         // What was left out, each said where something was: the input, the output, the matches
         // and the messages
-        final List<ShapeshifterMessage> messages = new ArrayList<>();
         if (sample.length() > input.length) {
             messages.add(message(Severity.INFO, "The input shown is the first " + input.length + " bytes of the "
                                                 + sample.length() + " the " + from + " was run over"));
@@ -147,6 +168,22 @@ final class PreviewRun {
         return traced(recorder, input, shown, output, messages, runNanos);
     }
 
+    // Where the input shown is only the head of a sample not run over, which part it is
+    private static List<ShapeshifterMessage> headShown(final SampleSource sample,
+                                                       final byte[] input,
+                                                       final String from) {
+        final List<ShapeshifterMessage> messages = new ArrayList<>();
+        if (!sample.lengthKnown()) {
+            // Read once in order, and no further than was shown: how long it is, nothing says
+            messages.add(message(Severity.INFO, "The input shown is the first " + input.length
+                                                + " bytes of the " + from + ", which holds more"));
+        } else if (sample.length() > input.length) {
+            messages.add(message(Severity.INFO, "The input shown is the first " + input.length
+                                                + " bytes of the " + sample.length() + " the " + from + " holds"));
+        }
+        return messages;
+    }
+
     /// What is kept of a run's output, and of its trace only the spans that end within it: cut
     /// where a character ends, the output may keep less than the recorder's bound.
     ///
@@ -164,6 +201,15 @@ final class PreviewRun {
         return ShownText.input(input, project == null || project.source() == null
                 ? null
                 : project.source().encoding());
+    }
+
+    // The input alone, for a project that compiled but was not run over it: an input that must
+    // be copied and could not be, which the messages say
+    private static ShapeshifterTrace notRun(final byte[] input,
+                                            final ShownText shown,
+                                            final List<ShapeshifterMessage> messages) {
+        return new ShapeshifterTrace(true, true, shown.text(input), "", List.of(), List.of(), List.of(),
+                List.of(), List.of(), List.of(), List.of(), 0, List.of(), messages, 0, shown.charset().name());
     }
 
     // The input alone, for a project that did not compile
@@ -207,6 +253,11 @@ final class PreviewRun {
 
     private static ShapeshifterMessage message(final Severity severity, final String text) {
         return new ShapeshifterMessage(severity.name(), text);
+    }
+
+    // What the engine's own vocabulary said, as the editor shows it
+    private static ShapeshifterMessage message(final Message message) {
+        return message(message.severity(), message.text());
     }
 
     /// An output that keeps up to a limit of what is written to it, and counts the rest.

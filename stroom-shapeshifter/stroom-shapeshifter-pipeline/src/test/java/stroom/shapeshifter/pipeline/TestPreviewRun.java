@@ -16,16 +16,118 @@
 
 package stroom.shapeshifter.pipeline;
 
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.TraceRecorder;
+import stroom.shapeshifter.engine.exec.SpillPlace;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.shared.ShapeshifterMessage;
+import stroom.shapeshifter.shared.ShapeshifterTrace;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
-// The output of a preview run kept to a bound (design 50 5c)
+// The output of a preview run kept to a bound (design 50 5c), and a record read in order copied
+// for a project that seeks in it (design 51 step 1b)
 class TestPreviewRun {
+
+    // A document that reads its input as JSON twice, and so seeks in it
+    private static final String TWICE = """
+            {"name": "twice", "version": 5,
+             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [READ, READ]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
+               "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
+            """.replace("READ", "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
+                                + "\"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}");
+
+    private static final byte[] RECORDS = "{\"n\":1}{\"n\":2}".getBytes(StandardCharsets.UTF_8);
+
+    /// A record read in order is copied for a project that seeks, which the preview says in
+    /// Stroom's words, and run over the copy, which is gone after.
+    @Test
+    void aRecordReadInOrderIsCopiedForAProjectThatSeeks(@TempDir final Path directory) throws IOException {
+        final ShapeshifterTrace trace = preview(directory, RECORDS.length);
+
+        assertThat(trace.getOutput()).isEqualTo("1212");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity, ShapeshifterMessage::getText)
+                .containsExactly(tuple("INFO", "Template 'source' does more with its input than read it once, and "
+                                               + "its input is read once in order: Stroom copied 14 bytes of it to "
+                                               + "a temporary file"));
+        assertThat(files(directory)).isEmpty();
+    }
+
+    /// A record past the bound is shown compiled but not run, with no output and why.
+    @Test
+    void aRecordReadInOrderPastTheBoundIsShownNotRun(@TempDir final Path directory) throws IOException {
+        final ShapeshifterTrace trace = preview(directory, RECORDS.length - 1);
+
+        assertThat(trace.isCompiled()).isTrue();
+        assertThat(trace.getInput()).isEqualTo(new String(RECORDS, StandardCharsets.UTF_8));
+        assertThat(trace.getOutput()).isEmpty();
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity).containsExactly("ERROR");
+        assertThat(files(directory)).isEmpty();
+    }
+
+    /// A record shown only in part and not run says that the input shown is its head, and says the
+    /// project's warnings before why it was not run, as a run would have (design 51 step 1b's
+    /// review).
+    @Test
+    void aRecordNotRunSaysItsHeadAndTheWarningsFirst(@TempDir final Path directory) throws IOException {
+        final String warned = TWICE.replace("{\"capture\": {\"label\": \"n\"}}",
+                "{\"function\": {\"name\": \"groupKey\"}}");
+
+        final ShapeshifterTrace trace = preview(warned, directory, RECORDS.length - 1, 4);
+
+        assertThat(trace.getInput()).isEqualTo("{\"n\"");
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity)
+                .containsExactly("INFO", "WARNING", "ERROR");
+        assertThat(trace.getMessages().get(0).getText()).startsWith("The input shown is the first 4 bytes of the "
+                                                                    + "record");
+        assertThat(trace.getMessages().get(1).getText()).startsWith("Template 'record' reads groupKey");
+        assertThat(files(directory)).isEmpty();
+    }
+
+    // A preview of the record read in order, under the project that seeks, given a place to copy to
+    private static ShapeshifterTrace preview(final Path directory, final long bound) {
+        return preview(TWICE, directory, bound, 100);
+    }
+
+    // A preview of the record read in order, under the project, given a place to copy to, the record
+    // shown up to the bytes given
+    private static ShapeshifterTrace preview(final String json,
+                                             final Path directory,
+                                             final long bound,
+                                             final long shownUpTo) {
+        final Project project = ProjectReader.read(json);
+        final SpillPlace place = new SpillPlace(directory, bound);
+        final PreviewRun run = new PreviewRun(project,
+                Shapeshifter.compile(project, FunctionRegistry.EMPTY, InstalledFormats.REGISTRY), List.of(),
+                type -> type == SpillPlace.class ? place : null);
+        return run.streamed(SampleSource.inOrder(new ByteArrayInputStream(RECORDS), shownUpTo), "record");
+    }
+
+    private static List<Path> files(final Path directory) throws IOException {
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.toList();
+        }
+    }
 
     @Test
     void anOutputCutShortEndsWhereACharacterDoes() {

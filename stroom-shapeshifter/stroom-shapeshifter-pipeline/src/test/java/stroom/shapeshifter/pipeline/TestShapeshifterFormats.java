@@ -606,7 +606,9 @@ class TestShapeshifterFormats {
         final ShapeshifterTrace trace = streamingInOrder(file, services)
                 .preview(new ShapeshifterPreviewRequest(CITIES, null, SourceLocation.builder(42L).build()));
 
-        // Refused at Stroom's limit, one byte short of the record: the engine's own is 10 GiB
+        // Refused at Stroom's limit, one byte short of the record, by the copy Stroom makes: the
+        // project compiled, and is not run
+        assertThat(trace.isCompiled()).isTrue();
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity).contains("ERROR");
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText)
                 .anySatisfy(text -> assertThat(text).contains("read once in order"));
@@ -670,12 +672,12 @@ class TestShapeshifterFormats {
         });
     }
 
-    // The parser read Parquet's input once in order, so it was copied to seek in (design 50 S4),
-    // which is all that was said
+    // The parser read Parquet's input once in order, so Stroom copied it to seek in (design 51
+    // step 1b), which is all that was said
     private static void assertSpilledOnly(final LoggingErrorReceiver receiver) throws IOException {
         assertThat(receiver.getIndicatorsMap().values()).singleElement().asString().contains(
-                "INFO: The parquet format seeks, and its input is read once in order: " + Files.size(CITIES_INPUT)
-                + " bytes were copied to a temporary file for it");
+                "INFO: Template 'root' reads its input as parquet, a format that seeks, and its input is read once "
+                + "in order: Stroom copied " + Files.size(CITIES_INPUT) + " bytes of it to a temporary file");
     }
 
     /// A pipeline's parser over a configuration, compiled against the formats Stroom installs.

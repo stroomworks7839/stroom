@@ -490,7 +490,7 @@ is built, gated, mutation-checked, reviewed and committed on its own, as design 
 | 1a | **`seeks()`.** The compiled project says whether it reads its input other than once, in order, and which template makes it so: a reader whose format is `SEEKABLE`, a slice behind the cursor, the input's size where the source has not said it, a reader's stream read twice. Computed where the root is planned (`RootPlanner`), published on the compiled project, nothing else infers it. Nothing yet acts on it. | a test per cause and one for none; a mutant that drops each cause caught |
 | 1b | **Stroom provides.** Where `seeks()` is true and the input is not a stored part that seeks, `ShapeshifterReader` copies the input to a local temporary file, with a limit of its own in Stroom's configuration, hands the engine that, and deletes it after the run, however the run ends. Characters from a reader element are written as UTF-8 and handed over marked so (M25). The S3 store's part is downloaded the same way until it seeks by itself. | pipeline tests over a reader element's output and a forward stream with a seeking project; a reader element's output under a project declaring ISO-8859-1 read as UTF-8; the file gone after a failed run; `expected.yaml` regenerated |
 | 1c | **The engine refuses.** A run handed a forward source where `seeks()` is true fails before it reads, naming the template. `Spill`, the run's spill branch in `Run` and `Body`, its two seek guards, its messages and `spillLimit` go. | the refusal tested per cause; design 50's E8 tests re-pointed at a seekable source, their byte counts unchanged; `trailer_seek` rows unchanged |
-| 1d | **Lines from offsets.** `InputLocations.LineIndex` becomes a sparse index (M23), checkpoints of an offset and a line count built as the input is first read, an offset placed by counting forward from the one before it; newlines found as characters of the run's resolved encoding, columns counted in characters (M22); `RunLocations` and `FilterRun` ask it for what they counted. | every located event and message in the corpus and the pipeline tests unchanged, save where a column moves from bytes to characters, each such change listed; UTF-16 and UTF-32 inputs located right, which today they are not; a multibyte UTF-8 column; an offset placed behind the reading and ahead of it; memory flat over a large input of short lines; the text rows gated as the byte path |
+| 1d | **Lines from offsets.** `InputLocations.LineIndex` becomes a sparse index (M23), checkpoints of an offset and a line count built as the input is first read, an offset placed by counting forward from the one before it; newlines found as characters of the run's resolved encoding, columns counted in characters (M22); `RunLocations` and `FilterRun` ask it for what they counted. | every located event and message in the corpus and the pipeline tests unchanged, save where a column moves from bytes to characters, each such change listed; UTF-16 and UTF-32 inputs located right, which today they are not; a multibyte UTF-8 column; an offset placed behind the reading and ahead of it; memory flat over a large input of short lines, read in order and over Stroom's copy of one (1b); the text rows gated as the byte path |
 | 1e | **Text roots seek.** `ShapeshifterReader.storedPart` hands the engine a stored part for every run, not only a binary root's, and stepping and the editor's marks are located from offsets. | stepping's and the editor's location tests unchanged; the full suite once at the base and the head |
 
 **Built, 1a, 2026-12-08.** `CompiledProject.seeks()` publishes a `RootPlan.Seek`, the template
@@ -510,6 +510,40 @@ reads. The run's message when it copies is now the `Seek`'s own, worded for ever
 input, or reads it more than once", which a guard or a call does not. Seven mutants (each cause
 dropped, a read inside an element missed, the fact never published, a document that reads once
 said to seek, a document read once never run, the run wording its own reason) are caught.
+
+**Built, 1b, 2026-12-08.** The pipeline's `InputCopy` is handed every run's input and the compiled
+project. Where `seeks()` is empty, or the input already seeks and says its length, it hands the
+input on untouched; otherwise it copies it to Stroom's temporary directory, up to
+`stroom.shapeshifter.spillLimit`, and the run is handed the file, which is deleted when the run
+ends, however it ends. `ShapeshifterReader`'s one run method uses it, so the element and the
+filter both do, and so does the editor's preview of a record read in order. Any part that does not
+seek is copied the same way, whichever store it comes from. The copy is said as an INFO in Stroom's
+own words ("…: Stroom copied N bytes of it to a temporary file"), so that it is never taken for
+the engine's spill, which is no longer reached and goes in 1c. An input that cannot be copied
+(past the limit, known to be so before a byte is read, no temporary directory, a write that fails)
+is an ERROR naming the template that seeks, and so is an input that said its length and ended short
+of it, as the engine's copy refused it. An input that fails to open or to be read as it is copied
+is a FATAL in the run's own words, "Reading the input failed: …", and what was copied is deleted
+at once. A run not made says the project's compile warnings first, as the run would have; the
+parser then hands on an empty document, and the preview shows the input compiled but not run,
+saying where it shows only the record's head. Characters from a reader
+element are already encoded as UTF-8 for the parser and the project compiled for UTF-8 to read
+them (design 50's fault A), so a project declaring ISO-8859-1 copies and reads "café" unchanged;
+M25 needed no new code, only the test. The format cause's reason is reworded "reads its input as
+parquet, a format that seeks", so that the copy's message reads as one sentence.
+
+*Deviation from §3.1:* `spillLimit` does not go. It stays, under the same name, as the limit of
+Stroom's own copy that §3.1 asks for, its description reworded; `expected.yaml` holds only its
+value, which is unchanged, so it was not regenerated. 1c removes the engine's `spillLimit` use,
+not the setting. Nine mutants (never copying, copying an input that seeks, never deleting, the
+bound unchecked after the copy and before it, no place not refused, a refusal handing on no
+document, the parser and the preview each running over the input rather than the copy) are caught,
+and six more from the review (each refusal dropping the warnings, a short input run as whole, an
+input's failure escaping, the head left unsaid, a failed copy kept until close).
+
+The copy reads the input through `InputLocations.LineIndex`, as the engine's spill did, so the
+index holds every line start of a large copied input before the run begins. 1d's sparse index
+mends this; its gate now says so.
 
 ### 11.2 Phase 2, one bytes type (M5)
 

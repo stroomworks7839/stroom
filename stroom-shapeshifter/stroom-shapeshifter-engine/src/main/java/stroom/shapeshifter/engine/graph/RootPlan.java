@@ -87,8 +87,7 @@ public record RootPlan(Dispatch dispatch,
         public String reason() {
             return format == null
                     ? "Template '" + template + "' does more with its input than read it once"
-                    : "Template '" + template + "' reads its input as " + format + ", and the " + format
-                      + " format seeks";
+                    : "Template '" + template + "' reads its input as " + format + ", a format that seeks";
         }
     }
 }

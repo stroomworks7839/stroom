@@ -22,6 +22,7 @@ import stroom.pipeline.xml.converter.AbstractParser;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.Shapeshifter;
+import stroom.shapeshifter.engine.exec.SpillPlace;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
@@ -72,9 +73,10 @@ import java.util.Optional;
 /// and indicators point at the record that produced it.
 ///
 /// The input is streamed through the engine's window (design 23), never read whole: a document
-/// that reads its input as a stream is handed it read once in order, or, where it must seek in it,
-/// copied to Stroom's temporary directory up to `stroom.shapeshifter.spillLimit` (design 50 Q-S1,
-/// Q-S3). It is the feed's
+/// that reads its input as a stream is handed it read once in order, or, where the project seeks in
+/// it ([CompiledProject#seeks()]), a stored part where it lies, or the input copied by the parser
+/// to Stroom's temporary directory up to `stroom.shapeshifter.spillLimit` ([InputCopy], design 51
+/// step 1b). It is the feed's
 /// bytes as they are when the pipeline hands the element a byte stream, so the configuration's
 /// `source.encoding` is real; or, when a reader element upstream has already decoded it,
 /// characters encoded to UTF-8 as they are read, which are read as UTF-8 whatever the
@@ -305,12 +307,55 @@ public class ShapeshifterReader extends AbstractParser {
     }
 
     // The run over its input, the lines locating its events whether or not the input is read
-    // through them
+    // through them. Where the project seeks in an input read once in order, the run is handed it
+    // copied to a file (design 51 step 1b), read through the lines as it is copied, so that they
+    // are counted as a run in order counts them; one that cannot be copied is not run, and the
+    // document is empty.
     private List<Message> runInto(final CompiledProject compiled,
                                   final StreamSource input,
                                   final InputLocations.LineIndex lines,
                                   final InputLocations locations,
                                   final ContentHandler handler) {
+        final InputCopy copy = new InputCopy(services.lookup(SpillPlace.class) instanceof final SpillPlace place
+                ? place
+                : null);
+        final List<Message> messages = new ArrayList<>();
+        try {
+            final StreamSource seekable = copy.seekable(compiled, input);
+            if (seekable == null) {
+                // Not run, so the warnings the run says first are said here, ahead of why
+                messages.addAll(compiled.warnings());
+                messages.addAll(copy.said());
+                emptyDocument(handler, messages);
+            } else {
+                messages.addAll(copy.said());
+                messages.addAll(run(compiled, seekable, lines, locations, handler));
+            }
+        } finally {
+            copy.close();
+        }
+        messages.addAll(copy.said());
+        return messages;
+    }
+
+    // A run that was not made still hands on a document, empty, so that what follows the parser is
+    // not left waiting for one; a refusal of it is the last message
+    private static void emptyDocument(final ContentHandler handler, final List<Message> messages) {
+        try {
+            handler.startDocument();
+            handler.endDocument();
+        } catch (final SAXException e) {
+            messages.add(new Message(stroom.shapeshifter.config.Severity.FATAL, "Output structure: "
+                                                                                + e.getMessage()));
+        }
+    }
+
+    // The run itself, over a source it can read as the project reads it
+    private List<Message> run(final CompiledProject compiled,
+                              final StreamSource input,
+                              final InputLocations.LineIndex lines,
+                              final InputLocations locations,
+                              final ContentHandler handler) {
         // This run's own service: where an offset is, over the same line index that locates
         // the events (design 26 phase 3).
         final RunLocations runLocations = new RunLocations(lines);
