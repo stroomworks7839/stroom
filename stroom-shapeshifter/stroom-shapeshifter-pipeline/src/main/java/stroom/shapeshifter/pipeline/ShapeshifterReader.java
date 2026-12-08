@@ -152,8 +152,9 @@ public class ShapeshifterReader extends AbstractParser {
     /// parser. A reader element, a filter's image or anything else is read once in order.
     ///
     /// Asked only where the document reads the input itself as a binary format: a run through the
-    /// window, a text root's with a binary read below it as well, has its events located by the
-    /// lines of the input as it is read in order, which a run that seeks does not read.
+    /// window, a text root's with a binary read below it as well, reads the input in order. Either
+    /// way its events are located by the lines of the input ([LineIndex]), which reads a part that
+    /// seeks for itself, as far as a match asks and no further (design 51 step 1d).
     ///
     /// @param input the parser's byte stream, or null where it was handed characters
     /// @return the part as a source, or empty where the input is no stored part that seeks, or
@@ -286,9 +287,9 @@ public class ShapeshifterReader extends AbstractParser {
             throw new SAXException("No content handler set");
         }
         final InputLocations locations = new InputLocations();
-        final InputLocations.LineIndex lines = new InputLocations.LineIndex(chosen.stream());
+        final LineIndex lines = LineIndex.of(chosen.project());
         locations.bound(lines);
-        reportAll(runInto(chosen.project(), stored.orElseGet(() -> StreamSource.forward(lines)), lines,
+        reportAll(runInto(chosen.project(), stored.orElseGet(() -> StreamSource.forward(chosen.stream())), lines,
                 locations, new LiveLocatingHandler(target, locations, lines)));
     }
 
@@ -299,20 +300,21 @@ public class ShapeshifterReader extends AbstractParser {
     /// is the run's last message, in the words the engine uses for a refusal mid-run, rather than
     /// an exception that would carry the messages away with it (phase 1 audit).
     List<Message> runInto(final CompiledProject compiled,
-                          final InputLocations.LineIndex lines,
+                          final InputStream input,
+                          final LineIndex lines,
                           final InputLocations locations,
                           final ContentHandler handler) {
-        return runInto(compiled, StreamSource.forward(lines), lines, locations, handler);
+        return runInto(compiled, StreamSource.forward(input), lines, locations, handler);
     }
 
-    // The run over its input, the lines locating its events whether or not the input is read
-    // through them. Where the project seeks in an input read once in order, the run is handed it
-    // copied to a file (design 51 step 1b), read through the lines as it is copied, so that they
-    // are counted as a run in order counts them; one that cannot be copied is not run, and the
-    // document is empty.
+    // The run over its input, the lines locating its events from their offsets (design 51 step
+    // 1d): counted as the run reads an input once in order, or read by the index itself from a
+    // source that seeks. Where the project seeks in an input read once in order, the run is handed
+    // it copied to a file (step 1b), which the index reads for itself: the copy is not counted as
+    // it is made. One that cannot be copied is not run, and the document is empty.
     private List<Message> runInto(final CompiledProject compiled,
                                   final StreamSource input,
-                                  final InputLocations.LineIndex lines,
+                                  final LineIndex lines,
                                   final InputLocations locations,
                                   final ContentHandler handler) {
         final InputCopy copy = new InputCopy(CopyPlace.in(services));
@@ -326,9 +328,11 @@ public class ShapeshifterReader extends AbstractParser {
                 emptyDocument(handler, messages);
             } else {
                 messages.addAll(copy.said());
-                messages.addAll(run(compiled, seekable, lines, locations, handler));
+                messages.addAll(run(compiled, lines.reading(seekable), lines, locations, handler));
             }
         } finally {
+            // What the index has open on the copy closed before the copy is deleted
+            lines.close();
             copy.close();
         }
         messages.addAll(copy.said());
@@ -350,7 +354,7 @@ public class ShapeshifterReader extends AbstractParser {
     // The run itself, over a source it can read as the project reads it
     private List<Message> run(final CompiledProject compiled,
                               final StreamSource input,
-                              final InputLocations.LineIndex lines,
+                              final LineIndex lines,
                               final InputLocations locations,
                               final ContentHandler handler) {
         // This run's own service: where an offset is, over the same line index that locates
@@ -463,7 +467,7 @@ public class ShapeshifterReader extends AbstractParser {
                 target.setDocumentLocator(locator);
                 located = true;
             }
-            locator.at(lines.locate(locations.currentInputOffset()));
+            locator.at(locations.currentPosition(lines));
         }
 
         @Override

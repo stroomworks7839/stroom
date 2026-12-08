@@ -99,13 +99,13 @@ final class FilterRun {
             // The image is UTF-8 the filter wrote, whatever the configuration declares its feed in
             final ShapeshifterReader.Chosen chosen = reader.chooseUtf8(pipe.reader());
             final InputLocations locations = new InputLocations();
-            final InputLocations.LineIndex lines = new InputLocations.LineIndex(chosen.stream());
+            final LineIndex lines = LineIndex.of(chosen.project());
             locations.bound(lines);
             if (chosen.project().readsBytes()) {
                 messages = refuseBinary(new Enqueuer(locations, lines));
                 return;
             }
-            messages = reader.runInto(chosen.project(), lines, locations,
+            messages = reader.runInto(chosen.project(), chosen.stream(), lines, locations,
                     new Enqueuer(locations, lines));
         } catch (final Throwable t) {
             failure = t;
@@ -277,7 +277,7 @@ final class FilterRun {
         }
 
         private InputLocations.Position here() {
-            return lines.locate(locations.currentInputOffset());
+            return locations.currentPosition(lines);
         }
 
         @Override

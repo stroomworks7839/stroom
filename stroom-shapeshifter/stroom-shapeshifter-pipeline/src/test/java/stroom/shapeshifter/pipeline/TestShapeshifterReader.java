@@ -37,6 +37,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.StringReader;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -91,6 +92,44 @@ class TestShapeshifterReader {
 
     // A name that only a grouping sets, read outside one: a compile warning
     private static final String GROUP_KEY = "{\"value-of\": {\"parts\": [{\"function\": {\"name\": \"groupKey\"}}]}}";
+
+    // Each word an element, in the encoding named: a space or newline between them eaten
+    private static final String WORDS = """
+            {"name": "words", "version": 5,
+             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "ENCODING"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"element": {"name": "words", "body": [{"apply-templates": {
+                 "select": {"parts": [{"capture": {"group": 0}}]}, "mode": "word"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "word", "mode": "word",
+               "match": {"regex": {"pattern": "[^ \\n]+"}},
+               "body": [{"element": {"name": "w", "body": [
+                 {"value-of": {"parts": [{"capture": {"group": 0}}]}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "gap", "mode": "word",
+               "match": {"regex": {"pattern": "[ \\n]"}}, "body": []}]}
+            """;
+
+    // A document that reads its input as JSON, READS standing for its reads, each record's `n` an
+    // element
+    private static final String RECORDS = """
+            {"name": "records", "version": 5,
+             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"element": {"name": "records", "body": [READS]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
+               "match": "record", "body": [{"element": {"name": "r", "body": [
+                 {"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}}]}]}
+            """;
+
+    private static final String READ = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": "
+                                       + "{\"group\": 0}}]}, \"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}";
+
+    // Read twice, and so seeking in its input
+    private static final String RECORDS_TWICE = RECORDS.replace("READS", READ + ", " + READ);
+
+    // Read once, in order
+    private static final String RECORDS_ONCE = RECORDS.replace("READS", READ);
 
     private static final String LINES = """
             {"name": "lines", "version": 5,
@@ -351,6 +390,136 @@ class TestShapeshifterReader {
         assertThat(parsed.output()).isEqualTo("11");
         assertThat(parsed.messages()).singleElement().asString().endsWith("Stroom copied 7 bytes of it to a "
                                                                           + "temporary file");
+    }
+
+    /// An event is located at the line and column its match began, the column counting characters
+    /// of the run's encoding (design 51 M22, step 1d): past "café" is the ninth character, though in
+    /// UTF-8 it is the tenth byte. A UTF-16 input, which the run reads as the UTF-8 it transcodes
+    /// it to, is located the same, where it was once counted in bytes no line of it ends in.
+    @Test
+    void anEventIsLocatedInCharactersOfTheRunsEncoding() throws IOException, SAXException {
+        final String text = "ab café x\nde f";
+        for (final String encoding : List.of("utf-8", "windows-1252", "utf-16le", "utf-16be")) {
+            final List<String> located = located(WORDS.replace("ENCODING", encoding),
+                    new InputSource(new ByteArrayInputStream(text.getBytes(Charset.forName(encoding)))), null);
+
+            assertThat(located).as(encoding).containsExactly("ab 1:1", "café 1:4", "x 1:9", "de 2:1", "f 2:4");
+        }
+    }
+
+    /// A project that seeks is run over Stroom's copy of an input read once in order, and its
+    /// records are located from the copy, which the index reads for itself: the copy is not counted
+    /// as it is made (design 51 step 1d).
+    @Test
+    void recordsReadFromStroomsCopyAreLocated(@TempDir final Path directory) throws IOException, SAXException {
+        final byte[] input = "{\"n\":1} {\"n\":2}\n{\"n\":3}".getBytes(StandardCharsets.UTF_8);
+        final List<String> messages = new ArrayList<>();
+
+        final List<String> located = located(RECORDS_TWICE,
+                new InputSource(previewed(new ByteArrayInputStream(input))), placed(directory, 1024), messages);
+
+        assertThat(located).containsExactly("1 1:1", "2 1:9", "3 2:1", "1 1:1", "2 1:9", "3 2:1");
+        assertThat(messages).singleElement().asString().contains("Stroom copied " + input.length + " bytes");
+        assertThat(files(directory)).isEmpty();
+    }
+
+    /// A stream root over UTF-16, which the engine reads as stored and does not transcode, is run
+    /// over Stroom's copy where it seeks, not refused (design 51 step 1d review). JSON read in
+    /// another encoding than UTF-8 has no byte offsets to place a record by (`JsonRecords`), so its
+    /// records have no position, where it seeks and where it reads its input once alike.
+    @Test
+    void aStreamRootOverUtf16IsRunOverTheCopy(@TempDir final Path directory) throws IOException, SAXException {
+        final byte[] input = "{\"n\":1} {\"n\":2}\n{\"n\":3}".getBytes(StandardCharsets.UTF_16LE);
+        final List<String> messages = new ArrayList<>();
+
+        final List<String> twice = located(RECORDS_TWICE.replace("utf-8", "utf-16le"),
+                new InputSource(previewed(new ByteArrayInputStream(input))), placed(directory, 1024), messages);
+        final List<String> once = located(RECORDS_ONCE.replace("utf-8", "utf-16le"),
+                new InputSource(new ByteArrayInputStream(input)), null);
+
+        assertThat(twice).containsExactly("1 -1:-1", "2 -1:-1", "3 -1:-1", "1 -1:-1", "2 -1:-1", "3 -1:-1");
+        assertThat(messages).singleElement().asString().contains("Stroom copied " + input.length + " bytes");
+        assertThat(once).containsExactly("1 -1:-1", "2 -1:-1", "3 -1:-1");
+    }
+
+    /// A byte order mark opening the input is no column: the first word after it, which the engine
+    /// matches without the mark, is at the first.
+    @Test
+    void aByteOrderMarkIsNoColumn() throws IOException, SAXException {
+        for (final String encoding : List.of("utf-8", "utf-16le")) {
+            final byte[] input = "\uFEFFab cd\nef".getBytes(Charset.forName(encoding));
+
+            final List<String> located = located(WORDS.replace("ENCODING", encoding),
+                    new InputSource(new ByteArrayInputStream(input)), null);
+
+            assertThat(located).as(encoding).containsExactly("ab 1:1", "cd 1:4", "ef 2:1");
+        }
+    }
+
+    // Each element's text, at the line and column the locator gave when it started
+    private static List<String> located(final String project, final InputSource input, final Services services)
+            throws IOException, SAXException {
+        return located(project, input, services, new ArrayList<>());
+    }
+
+    private static List<String> located(final String project,
+                                        final InputSource input,
+                                        final Services services,
+                                        final List<String> messages) throws IOException, SAXException {
+        final ShapeshifterReader reader = new ShapeshifterReader(new CompiledProjects(
+                ProjectReader.read(project), FunctionRegistry.EMPTY, InstalledFormats.REGISTRY));
+        reader.setServices(services == null ? type -> null : services);
+        final List<String> located = new ArrayList<>();
+        reader.setContentHandler(new DefaultHandler() {
+            private Locator locator;
+            private String at;
+            private StringBuilder text;
+
+            @Override
+            public void setDocumentLocator(final Locator locator) {
+                this.locator = locator;
+            }
+
+            @Override
+            public void startElement(final String uri, final String local, final String name,
+                                     final Attributes attributes) {
+                at = locator.getLineNumber() + ":" + locator.getColumnNumber();
+                text = new StringBuilder();
+            }
+
+            @Override
+            public void characters(final char[] chars, final int start, final int length) {
+                if (text != null) {
+                    text.append(chars, start, length);
+                }
+            }
+
+            @Override
+            public void endElement(final String uri, final String local, final String name) {
+                if (text != null) {
+                    located.add(text + " " + at);
+                    text = null;
+                }
+            }
+        });
+        reader.setErrorHandler(new DefaultHandler() {
+            @Override
+            public void warning(final SAXParseException exception) {
+                messages.add("Warning\t" + exception.getMessage());
+            }
+
+            @Override
+            public void error(final SAXParseException exception) {
+                messages.add("Error\t" + exception.getMessage());
+            }
+
+            @Override
+            public void fatalError(final SAXParseException exception) {
+                messages.add("Fatal\t" + exception.getMessage());
+            }
+        });
+        reader.parse(input);
+        return located;
     }
 
     // A document that reads its input as JSON twice, and so seeks in it, in the encoding given,

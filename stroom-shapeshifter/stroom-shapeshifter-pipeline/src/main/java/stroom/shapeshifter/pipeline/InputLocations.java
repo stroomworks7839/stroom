@@ -22,7 +22,6 @@ import stroom.shapeshifter.engine.OutputSink;
 import org.xml.sax.Locator;
 
 import java.util.ArrayDeque;
-import java.util.Arrays;
 import java.util.Deque;
 
 /// Where in the *input* each part of the output came from — the locator work D10 owed and
@@ -38,14 +37,11 @@ import java.util.Deque;
 /// than at text the user never sees.
 ///
 /// Spans nest, so "innermost" is the shortest span containing the offset. Content that came
-/// from a variable has no input position ([Instrument#UNLOCATABLE]) and reports none. The
-/// parser's column counts characters; the input's column is in bytes — the same for the ASCII
-/// these configurations mostly carry, and named here so the difference is not mistaken for a bug.
+/// from a variable has no input position ([Instrument#UNLOCATABLE]) and reports none. Both the
+/// parser's column and the input's count characters, the input's in the run's encoding
+/// ([LineIndex], design 51 M22).
 final class InputLocations implements Instrument {
 
-    private record Open(String templateId, int matchIndex, long inputOffset) {
-
-    }
 
     /// Matches whose bodies are running, innermost last. `onMatch` opens one and the
     /// `onOutput` for the same template and match closes it — they bracket the body in
@@ -53,7 +49,8 @@ final class InputLocations implements Instrument {
     /// with each parent match, which is why a key would not have worked. An eater reports a match
     /// and no output; its entry is discarded when the enclosing match closes.
     private final Deque<Open> open = new ArrayDeque<>();
-    /// The live path's line index, told what it may forget; null on the byte path.
+    /// The live path's line index, told what it may forget, and which places the open matches;
+    /// null on the byte path.
     private LineIndex lines;
 
     /// How many matches are open right now: nesting depth, never the stream's length.
@@ -115,10 +112,22 @@ final class InputLocations implements Instrument {
     // Locating, live
     // -----------------------------------------------------------------------------------
 
-    /// Where the innermost running match began in the input, or [#UNLOCATABLE] — live.
-    long currentInputOffset() {
+    /// The line and column the innermost running match began at, or [Position#NONE] — live. Placed
+    /// once, when an event first asks, and kept with the match: every event its body makes is at
+    /// the same place, and an enclosing match asked again after an inner one has moved the index on
+    /// is not counted again.
+    ///
+    /// @param lines the input's lines
+    /// @return where the match began
+    Position currentPosition(final Lines lines) {
         final Open innermost = open.peek();
-        return innermost == null ? Instrument.UNLOCATABLE : innermost.inputOffset;
+        if (innermost == null) {
+            return lines.locate(Instrument.UNLOCATABLE);
+        }
+        if (innermost.position == null) {
+            innermost.position = lines.locate(innermost.inputOffset);
+        }
+        return innermost.position;
     }
 
     /// A line and column, one-based; `-1` when there is none.
@@ -133,81 +142,19 @@ final class InputLocations implements Instrument {
         Position locate(long offset);
     }
 
-    /// An input stream that records where its lines start as they are read.
-    static final class LineIndex extends java.io.FilterInputStream implements Lines {
+    /// A match whose body is running: which it is, where it began, and, once asked, the line and
+    /// column that is.
+    private static final class Open {
 
-        private long[] starts = new long[16];
-        private int count = 1;
-        /// The line number (zero-based) of `starts[0]`: what has been forgotten is counted, not kept.
-        private long base;
-        private long position;
+        private final String templateId;
+        private final int matchIndex;
+        private final long inputOffset;
+        private Position position;
 
-        LineIndex(final java.io.InputStream in) {
-            super(in);
-        }
-
-
-        /// How many line starts are held right now — the bound the contract is about.
-        synchronized int held() {
-            return count;
-        }
-
-        /// Forget every line start before the line containing `floor`. The window is the
-        /// memory (design 23 §1); an index that remembered every line of a terabyte would not be.
-        /// Line numbers stay right because what is dropped is counted in [#base].
-        synchronized void forget(final long floor) {
-            int keepFrom = 0;
-            while (keepFrom + 1 < count && starts[keepFrom + 1] <= floor) {
-                keepFrom++;
-            }
-            if (keepFrom > 0) {
-                System.arraycopy(starts, keepFrom, starts, 0, count - keepFrom);
-                count -= keepFrom;
-                base += keepFrom;
-            }
-        }
-
-        /// Locate without copying: the read is always ahead of any match, so the line is known.
-        @Override
-        public synchronized Position locate(final long offset) {
-            if (offset >= Instrument.UNLOCATABLE) {
-                return Position.NONE;
-            }
-            int at = Arrays.binarySearch(starts, 0, count, offset);
-            if (at < 0) {
-                at = -at - 2;
-            }
-            at = Math.max(0, Math.min(at, count - 1));
-            return new Position((int) (base + at + 1), (int) (offset - starts[at]) + 1);
-        }
-
-        @Override
-        public synchronized int read() throws java.io.IOException {
-            final int b = super.read();
-            if (b >= 0) {
-                note((byte) b);
-                position++;
-            }
-            return b;
-        }
-
-        @Override
-        public synchronized int read(final byte[] into, final int offset, final int length) throws java.io.IOException {
-            final int n = super.read(into, offset, length);
-            for (int i = 0; i < n; i++) {
-                note(into[offset + i]);
-                position++;
-            }
-            return n;
-        }
-
-        private void note(final byte b) {
-            if (b == '\n') {
-                if (count == starts.length) {
-                    starts = Arrays.copyOf(starts, count * 2);
-                }
-                starts[count++] = position + 1;
-            }
+        private Open(final String templateId, final int matchIndex, final long inputOffset) {
+            this.templateId = templateId;
+            this.matchIndex = matchIndex;
+            this.inputOffset = inputOffset;
         }
     }
 }

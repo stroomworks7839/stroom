@@ -17,10 +17,12 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -37,12 +39,14 @@ class StreamingMemoryTest {
     @Test
     void openMatchesFallBackToTheEnclosingOneOnTheEventPathAndDoNotAccumulate() {
         final InputLocations locations = new InputLocations();
+        // Lines that place an offset at the column of its own number
+        final InputLocations.Lines lines = offset -> new InputLocations.Position(1, (int) offset);
         locations.onMatch(1, 0, ROOT, "root", 100, 50, 100, 50, 1, 0);
         locations.onMatch(2, 1, CHILD, "child", 120, 10, 20, 10, 1, 1);
-        assertThat(locations.currentInputOffset()).isEqualTo(120);
+        assertThat(locations.currentPosition(lines).column()).isEqualTo(120);
         locations.onOutput(2, CHILD, 1, 0, 3, OutputSink.Unit.EVENTS);
         // The parent's later events belong to the parent, not to the child that just closed.
-        assertThat(locations.currentInputOffset()).isEqualTo(100);
+        assertThat(locations.currentPosition(lines).column()).isEqualTo(100);
         for (int i = 2; i <= 10_000; i++) {
             locations.onMatch(2L + i, 1, CHILD, "child", 120L + i, 10, 20 + i, 10, i, 1);
             locations.onOutput(2L + i, CHILD, i, 0, 3, OutputSink.Unit.EVENTS);
@@ -53,25 +57,25 @@ class StreamingMemoryTest {
     }
 
     @Test
-    void theLineIndexForgetsWhatNoOpenMatchCanReachAndStillCountsLines() throws Exception {
+    void theLineIndexKeepsNothingPerLineAndStillCountsLines() throws Exception {
         final StringBuilder text = new StringBuilder();
         for (int i = 0; i < 10_000; i++) {
             text.append("line").append(i).append('\n');
         }
         final byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
-        final InputLocations.LineIndex index = new InputLocations.LineIndex(new ByteArrayInputStream(bytes));
-        assertThat(index.readAllBytes()).hasSize(bytes.length);
-        assertThat(index.held()).isEqualTo(10_001);
+        final LineIndex index = LineIndex.utf8();
+        try (InputStream read = index.reading(StreamSource.forward(new ByteArrayInputStream(bytes))).open(0)) {
+            assertThat(read.readAllBytes()).hasSize(bytes.length);
+        }
+        // Nothing is kept per line: the bytes read, and a checkpoint
+        assertThat(index.heldBytes()).isEqualTo(bytes.length);
+        assertThat(index.heldCheckpoints()).isEqualTo(1);
 
         // The offset of "line9990" is what the outermost open match could still refer to.
         final long floor = text.indexOf("line9990");
         index.forget(floor);
-        assertThat(index.held()).isLessThan(20);
         assertThat(index.locate(floor).line()).isEqualTo(9991);
         assertThat(index.locate(text.indexOf("line9999")).line()).isEqualTo(10_000);
-        // Forgetting up to the last line keeps that line, since a match may still begin in it.
-        index.forget(text.indexOf("line9999"));
-        assertThat(index.held()).isEqualTo(2);
     }
 
     @Test

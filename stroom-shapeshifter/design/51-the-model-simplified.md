@@ -585,6 +585,62 @@ the spill was never reached; per run, the change takes away a `Spill` allocated 
 one `seeks()` lookup, and nothing it reads or how it reads it moves. The rows are for a quiet
 evening run if wanted.
 
+**Built, 1d, 2026-12-08.** `InputLocations.LineIndex` is gone; `LineIndex` (pipeline) places an
+offset from sparse checkpoints, a line and column at the first character past every 256 KiB,
+counting forward from the one before it, or from the last offset placed where that is nearer. It
+counts in the engine's offset space: the bytes as stored, or, where the window transcodes (UTF-16,
+the CJK family), the UTF-8 it reads in their place, decoded as `Transcode` decodes. A newline is a character of that
+space, and a column counts characters: a UTF-8 byte that continues a character starts none, and in a single-byte
+encoding every byte is one. Over an input read once in order the run reads through the index,
+which holds the bytes from the checkpoint at or before what an open match can reach and lets go of
+the rest, checkpoints with them; a source that seeks and says its length (a stored part, Stroom's
+copy) the index reads for itself, from a checkpoint, ahead of the run or behind it, holding at
+most the last chunk it read. Stroom's copy is therefore no longer counted as it is made: the copy reads the input as it
+came, and the index reads the copy. Each open match keeps its position once placed, so
+the events of its body, and an enclosing match asked again after an inner one moved the cursor on,
+are not counted again. `ShapeshifterReader`, `FilterRun` and `RunLocations` share the one index.
+
+*Columns moved:* none. Every located event and message in the pipeline tests is unchanged, the
+DS3 corpus's included. *UTF-32:*
+Shapeshifter offers no UTF-32 encoding, so the gate's UTF-32 half has nothing to locate; UTF-16LE
+and BE are located right (`TestLineIndex`, and end to end through the parser in
+`TestShapeshifterReader`, with UTF-8 and windows-1252 beside them), where before no line of a
+UTF-16 input ended and its columns were bytes of the stored text. A multibyte UTF-8 column, an
+offset ahead of the reading and behind it, past the end and let go of, and memory over two million
+short lines read once (under two spacings of bytes, under four checkpoints) and over a file read
+by the index (a chunk of bytes, a checkpoint per spacing) are tested; so is a project that seeks located
+over Stroom's copy, the copy deleted after. Six mutants (columns in bytes, a transcoded input
+counted as stored, nothing let go of, one checkpoint only, a source that seeks read through the
+index, an open match placed one byte on) are caught; a seventh found a guard no input reaches,
+which is deleted.
+
+*The text rows:* not run, and not needed. The step touches only the pipeline; the engine suite's
+text rows run `Shapeshifter.run` with no line index, so nothing they measure moved. The live
+path's cost is a byte loop per read, where there was one before.
+
+From the review: the index decided it was transcoding on `transcodeFrom()` alone, where the engine
+also asks that the project is no stream root (`Run.transcodes()`): a stream root over UTF-16 or the
+CJK family is read by its format as stored. So a project that seeks over UTF-16, which compiles
+where its source template only reads, was handed Stroom's copy wrapped to be read once and refused,
+and a stream root read once was counted in the wrong space. The index now asks as the engine asks:
+a stream root over such an encoding is counted in its stored bytes, its characters decoded a byte
+at a time (slow, and only there), a count starting again with a fresh decoder between characters
+or, in ISO-2022-JP, whose shift state is known only at a line's start, only there. A project that
+seeks is always a stream root, so a source it seeks in is never wrapped; one over UTF-16 now runs
+over the copy. JSON in another encoding than UTF-8 gives no byte offsets (`JsonRecords`), so its
+records have no position either way; the decoded counting is tested on the index. A byte order
+mark opening the input is no column. Over a source that seeks, the index reads only as far as an
+offset asks, holds the last 64 KiB it read and the count at the start of it, so a stored part is
+read once when placed in order and opened again only for an offset further behind. The stream the
+run reads through the index skips nothing for a count of nothing and cannot be reset; the hold-back
+of half a pair of surrogates, which no decoder needs, and `InputLocations.currentInputOffset()`,
+which nothing but a test called, are gone. Ten mutants (a stream root counted as transcoded, the
+mark a column, a shifting encoding started again mid-shift, what is held not counted from, its
+start not carried on, the source read past the offset asked, a negative skip, a reset passed on, a
+pair of surrogates two characters, and the earlier off-by-one placing) are caught; four of them
+only once a test was made to reach the path, and the cursor kept after a read ahead, which spared
+no work the held start did not, is deleted.
+
 ### 11.2 Phase 2, one bytes type (M5)
 
 | Step | What | Gate |

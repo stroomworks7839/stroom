@@ -361,7 +361,8 @@ class FilterRunTest {
             @Override
             List<stroom.shapeshifter.engine.Message> runInto(
                     final stroom.shapeshifter.engine.graph.CompiledProject compiled,
-                    final InputLocations.LineIndex lines,
+                    final java.io.InputStream input,
+                    final LineIndex lines,
                     final InputLocations locations,
                     final ContentHandler handler) {
                 throw new IllegalStateException("the engine fell over");
