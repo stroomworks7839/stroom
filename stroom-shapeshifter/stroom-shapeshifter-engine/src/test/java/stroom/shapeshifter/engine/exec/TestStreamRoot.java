@@ -66,7 +66,7 @@ class TestStreamRoot {
 
     // A document that holds the input as `file` and says how long it is
     private static final String SIZE = """
-            "declarations": [{"name": "file", "type": "stream"}],
+            "declarations": [{"name": "file", "type": "bytes"}],
             "captures": [{"name": "file", "select": {"group": 0}}],
             "body": [{"value-of": {"parts": [{"text": "size "}, {"size": {"of": "file"}}]}}]""";
 
@@ -141,7 +141,7 @@ class TestStreamRoot {
 
         // Read where it lies, where the document captures it too and so seeks (design 51 M1)
         final List<Long> sought = placed(project("utf-8", """
-                "declarations": [{"name": "file", "type": "stream"}],
+                "declarations": [{"name": "file", "type": "bytes"}],
                 "captures": [{"name": "file", "select": {"group": 0}}],
                 """ + READ_ITEMS.replace("FORMAT", "json"), ITEM), input.getBytes(StandardCharsets.UTF_8));
 
@@ -183,7 +183,7 @@ class TestStreamRoot {
         // Captured into a stream first, the bytes read are still the input's
         final String captured = file.replace("FORMAT", "binary_json")
                 .replace("\"match\": \"all\",", "\"match\": \"all\", \"declarations\": [{\"name\": "
-                         + "\"payload\", \"type\": \"stream\"}], \"captures\": [{\"name\": \"payload\", "
+                         + "\"payload\", \"type\": \"bytes\"}], \"captures\": [{\"name\": \"payload\", "
                          + "\"select\": {\"group\": 0}}],")
                 .replace("{\"capture\": {\"group\": 0}}]},\n   \"read\"",
                         "{\"capture\": {\"var_id\": \"payload\"}}]},\n   \"read\"");
@@ -319,18 +319,18 @@ class TestStreamRoot {
                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "items"}}]""";
 
         assertThatThrownBy(() -> compile(project("utf-8", document, ITEM).replace("\"body\": [{\"apply",
-                        "\"declarations\": [{\"name\": \"file\", \"type\": \"stream\"}], \"captures\": [{\"name\": "
+                        "\"declarations\": [{\"name\": \"file\", \"type\": \"bytes\"}], \"captures\": [{\"name\": "
                         + "\"file\", \"select\": {\"group\": 0}}], \"body\": [{\"apply")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'source' reads capture group 0, the input as a stream, to hand to "
+                .hasMessageStartingWith("Template 'source' reads capture group 0, the input's bytes, to hand to "
                                         + "mode 'items', which reads records or a format, with no read on the "
-                                        + "dispatch to read a stream");
+                                        + "dispatch to read bytes");
     }
 
     @Test
     void aTemplateAStreamRootCallsReadsNoGroupButTheInput() {
         final String document = """
-                "declarations": [{"name": "file", "type": "stream"}],
+                "declarations": [{"name": "file", "type": "bytes"}],
                 "captures": [{"name": "file", "select": {"group": 0}}],
                 "body": [{"call-template": {"name": "header"}}]""";
         final String header = """
@@ -356,7 +356,7 @@ class TestStreamRoot {
         assertThatThrownBy(() -> compile(project("utf-8", document, other)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' captures group 0 into scalar 'file': the document's group 0 is the "
-                            + "input, which is captured into a stream, read where it lies");
+                            + "input, which is captured into bytes, read where it lies");
     }
 
     @Test
@@ -394,13 +394,13 @@ class TestStreamRoot {
         assertThatThrownBy(() -> compile(project("utf-8", document, "")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' captures group 0 into scalar 'file': the document's group 0 is the "
-                            + "input, which is captured into a stream, read where it lies");
+                            + "input, which is captured into bytes, read where it lies");
     }
 
     @Test
     void aStreamRootsBodyReadsNoGroupButTheInput() {
         final String document = """
-                "declarations": [{"name": "file", "type": "stream"}],
+                "declarations": [{"name": "file", "type": "bytes"}],
                 "captures": [{"name": "file", "select": {"group": 0}}],
                 "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]""";
 

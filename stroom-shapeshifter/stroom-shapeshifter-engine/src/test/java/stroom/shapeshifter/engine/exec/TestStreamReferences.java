@@ -36,13 +36,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
-/// The stream as a configuration declares and reads it (design 50 step 0b, S3, S10, S11): a
-/// capture into a stream holds a window onto what it captured; `size`, `slice` and `bytes` are
-/// all a configuration asks of one; and every other use is refused when the configuration
-/// compiles, naming the template and the name.
+/// Bytes as a configuration declares and reads them (design 50 step 0b, S3, S10, S11, design 51
+/// M5): a capture into bytes holds what it captured, a group as the match made it; `size`,
+/// `slice` and `bytes` are what a configuration asks of them; and every use that wants text or a
+/// value is refused when the configuration compiles, naming the template and the name.
 class TestStreamReferences {
 
-    // Each line's payload captured into a stream, and the line's body the test's
+    // Each line's payload captured into bytes, and the line's body the test's
     private static final String PROJECT = """
             {"name": "streams", "version": 5,
              "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "ENCODING"},
@@ -50,7 +50,7 @@ class TestStreamReferences {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
-               "declarations": [{"name": "payload", "type": "stream"}, {"name": "part", "type": "stream"},
+               "declarations": [{"name": "payload", "type": "bytes"}, {"name": "part", "type": "bytes"},
                                 {"name": "seen", "type": "list"}, {"name": "text", "type": "scalar"}],
                "match": {"regex": {"pattern": "<p>(.*)</p>\\\\n"}},
                "captures": CAPTURES,
@@ -114,7 +114,7 @@ class TestStreamReferences {
 
         assertThat(text(outcome)).isEqualTo("abc\n");
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                "Fatal\tReading a stream: bytes reads at most 4 bytes of a stream, and this one holds 8");
+                "Fatal\tReading bytes: bytes reads at most 4 bytes, and these are 8");
     }
 
     @Test
@@ -127,41 +127,42 @@ class TestStreamReferences {
                 StandardCharsets.UTF_8);
 
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                "Fatal\tReading a stream: A stream of 3 bytes has no slice of 5 bytes from byte 2");
+                "Fatal\tReading bytes: 3 bytes have no slice of 5 bytes from byte 2");
     }
 
     @Test
     void aStreamIsNeverTextNorAValueACollectionOrACallHolds() {
         // S3, refused when the configuration compiles, each naming the template and the name
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}}]"))
-                .isEqualTo("Template 'line' reads 'payload', which is declared as a stream, where text is wanted: "
-                           + "a stream is captured into another stream, handed to a byte mode by apply-templates or "
-                           + "read as a format on one, measured with size, cut with slice, or read with bytes and "
-                           + "a limit (design 50 S3).");
+                .isEqualTo("Template 'line' reads 'payload', which is declared as bytes, where text is wanted: "
+                           + "bytes are captured into bytes, handed to a byte mode by apply-templates or read as a "
+                           + "format on one, compared with eq or ne, passed to a called template's parameter, "
+                           + "measured with size, cut with slice, or read with bytes and a limit, which reads them as "
+                           + "text (design 51 M5).");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"slice\": {\"of\": \"payload\", \"from\": 1}}]}}]"))
-                .startsWith("Template 'line' slices a stream where text is wanted");
+                .startsWith("Template 'line' slices bytes where text is wanted");
         assertThat(refusal(PAYLOAD, "[{\"append\": {\"name\": \"seen\", \"select\": {\"parts\": "
                                     + "[{\"capture\": {\"var_id\": \"payload\"}}]}}}]"))
-                .startsWith("Template 'line' reads 'payload', which is declared as a stream, as a value");
+                .startsWith("Template 'line' reads 'payload', which is declared as bytes, as a value");
         assertThat(refusal(PAYLOAD, "[{\"for-each\": {\"select\": \"payload\", \"as\": \"b\", \"body\": []}}]"))
-                .contains("'payload'").contains("declared as a stream");
+                .contains("'payload'").contains("declared as bytes");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"get\": {\"of\": \"payload\", \"key\": 1}}]}}]"))
-                .contains("'payload'").contains("declared as a stream");
+                .contains("'payload'").contains("declared as bytes");
         assertThat(refusal(PAYLOAD, "[{\"variable\": {\"name\": \"payload\", \"body\": [{\"text\": \"x\"}]}}]"))
-                .isEqualTo("Template 'line' writes a body into 'payload', which is declared as a stream; that "
+                .isEqualTo("Template 'line' writes a body into 'payload', which is declared as bytes; that "
                            + "takes list or map or scalar or set.");
         // Whether one is there is asked with size, as of a collection
         assertThat(refusal(PAYLOAD, "[{\"if\": {\"test\": {\"exists\": {\"select\": {\"parts\": "
                                     + "[{\"capture\": {\"var_id\": \"payload\"}}]}}}, \"then\": []}}]"))
-                .startsWith("Template 'line' reads 'payload', which is declared as a stream, where text is wanted");
+                .startsWith("Template 'line' reads 'payload', which is declared as bytes, where text is wanted");
         // Into a scalar, a stream is text wanted
         assertThat(refusal("[{\"name\": \"payload\", \"select\": {\"group\": 1}}, {\"name\": \"text\", \"select\": "
                            + "{\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}}}]", "[]"))
-                .startsWith("Template 'line' reads 'payload', which is declared as a stream, where text is wanted");
+                .startsWith("Template 'line' reads 'payload', which is declared as bytes, where text is wanted");
         // A cast has nothing to convert
         assertThat(refusal("[{\"name\": \"payload\", \"select\": {\"group\": 1}, \"as\": \"number\"}]", "[]"))
-                .isEqualTo("Template 'line' casts its capture into 'payload', which is declared as a stream: a "
-                           + "stream is bytes unread, with nothing for a cast to convert (design 50 S3).");
+                .isEqualTo("Template 'line' casts its capture into 'payload', which is declared as bytes: bytes "
+                           + "are kept as they are, with nothing for a cast to convert (design 51 M5).");
     }
 
     @Test
@@ -169,7 +170,7 @@ class TestStreamReferences {
         // The review of 0b: an index is a list's, and a stream has no positions
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\", "
                                     + "\"match_index\": {\"index\": 1}}}]}}]"))
-                .contains("'payload'").contains("declared as a stream");
+                .contains("'payload'").contains("declared as bytes");
     }
 
     @Test
@@ -178,14 +179,14 @@ class TestStreamReferences {
         // read as nothing, or as text a stream has not
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"bytes\": {\"of\": {\"parts\": "
                                     + "[{\"capture\": {\"group\": 1}}]}, \"limit\": 10}}]}}]"))
-                .startsWith("Template 'line' reads bytes of what is not a stream");
+                .startsWith("Template 'line' reads bytes of what is not bytes");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"size\": {\"of\": {\"parts\": "
                                     + "[{\"text\": \"a\"}, {\"capture\": {\"var_id\": \"payload\"}}]}}}]}}]"))
-                .contains("'payload'").contains("declared as a stream");
+                .contains("'payload'").contains("declared as bytes");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"bytes\": {\"of\": {\"parts\": "
                                     + "[{\"slice\": {\"of\": {\"parts\": [{\"capture\": {\"group\": 1}}]}, "
                                     + "\"from\": 1}}]}, \"limit\": 10}}]}}]"))
-                .startsWith("Template 'line' slices what is not a stream");
+                .startsWith("Template 'line' slices what is not bytes");
     }
 
     @Test
@@ -200,7 +201,7 @@ class TestStreamReferences {
 
         assertThat(text(outcome)).isEmpty();
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                "Fatal\tReading a stream: slice has a length of -1, and a length is a whole number of bytes, "
+                "Fatal\tReading bytes: slice has a length of -1, and a length is a whole number of bytes, "
                 + "none fewer than 0");
     }
 
@@ -218,20 +219,20 @@ class TestStreamReferences {
                 StandardCharsets.UTF_8);
 
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                "Fatal\tReading a stream: slice starts at 'x', which is no whole number of bytes");
+                "Fatal\tReading bytes: slice starts at 'x', which is no whole number of bytes");
     }
 
     @Test
-    void aGroupCapturedIntoAStreamIsTracedAsAStream() {
-        // The review of 0b: the trace was handed the group before it was made a stream, and showed
-        // its text, which S3 says nothing reads
+    void aGroupCapturedIntoBytesIsTracedAsAWindowNeverDecoded() {
+        // Design 51 M5: a group is held bytes, kept as the match made them, and traced as a window
+        // onto them, as a stream is, never decoded whole for the trace (the review of 2a)
         final TraceRecorder trace = new TraceRecorder();
         Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read(project("utf-8", PAYLOAD, "[]")),
                         FunctionRegistry.EMPTY, FormatRegistry.EMPTY),
                 "<p>abc</p>\n".getBytes(StandardCharsets.UTF_8), new XmlByteSink(new ByteArrayOutputStream()), trace);
 
         assertThat(trace.captures()).extracting(TraceRecorder.Capture::type, TraceRecorder.Capture::value)
-                .containsExactly(tuple("stream", "stream of 3 bytes from byte 0 of memory of 3 bytes"));
+                .containsExactly(tuple("bytes", "stream of 3 bytes from byte 0 of memory of 3 bytes"));
     }
 
     private static String refusal(final String captures, final String body) {

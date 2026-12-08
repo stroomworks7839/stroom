@@ -868,7 +868,7 @@ public sealed interface TypedValue {
             // Counted from what is left, not summed, which a count near a long's range would wrap
             if (length != StreamSource.UNKNOWN && (from > length || count != StreamSource.UNKNOWN
                                                                     && count > length - from)) {
-                throw new IllegalArgumentException("A stream of " + length + " bytes has no slice of "
+                throw new IllegalArgumentException(length + " bytes have no slice of "
                                                    + (count == StreamSource.UNKNOWN ? "the rest" : count + " bytes")
                                                    + " from byte " + from);
             }

@@ -194,7 +194,7 @@ public final class Run {
         } catch (final StreamRefused e) {
             // A stream's read the configuration asked for and cannot have (design 50 S10): the
             // run's last word, as a misplaced write is.
-            messages.add(new Message(Severity.FATAL, "Reading a stream: " + e.getMessage()));
+            messages.add(new Message(Severity.FATAL, "Reading bytes: " + e.getMessage()));
         }
         return List.copyOf(messages);
     }

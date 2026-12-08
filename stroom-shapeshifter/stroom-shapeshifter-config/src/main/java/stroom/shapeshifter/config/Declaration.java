@@ -45,7 +45,7 @@ public record Declaration(String name, Type type, List<Entry> entries) {
             throw new ConfigException("A declaration needs a name");
         }
         if (type == null) {
-            throw new ConfigException("Declaration '" + name + "' needs a type: scalar, list, map, set or stream");
+            throw new ConfigException("Declaration '" + name + "' needs a type: scalar, list, map, set or bytes");
         }
     }
 
@@ -61,14 +61,16 @@ public record Declaration(String name, Type type, List<Entry> entries) {
     }
 
     /// What a declared variable holds. One element type, so a collection needs no parameter (design 35 §5).
-    /// A stream is a window onto a source by position and length, holding no bytes (design 50 §3): read
-    /// with `bytes` and a limit, cut with `slice`, measured with `size`, and never text by
-    /// itself.
+    /// Bytes are a run of bytes from somewhere (design 51 §4, M5): held, as a match makes them, or
+    /// a window onto a source by position and length, holding none of them (design 50 §3). Which
+    /// is the engine's business, not the author's: either is measured with `size`, cut with
+    /// `slice`, read with `bytes` and a limit, compared, and passed to a parameter, and neither is
+    /// text by itself.
     public enum Type {
         SCALAR,
         LIST,
         MAP,
         SET,
-        STREAM
+        BYTES
     }
 }

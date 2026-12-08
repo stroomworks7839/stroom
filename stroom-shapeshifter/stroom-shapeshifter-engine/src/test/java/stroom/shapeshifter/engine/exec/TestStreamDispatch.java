@@ -63,7 +63,7 @@ class TestStreamDispatch {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
-               "declarations": [{"name": "payload", "type": "stream"}, {"name": "raw", "type": "scalar"}],
+               "declarations": [{"name": "payload", "type": "bytes"}, {"name": "raw", "type": "scalar"}],
                "match": {"regex": {"pattern": "<p>(.*)</p>\\\\n"}},
                "captures": [{"name": "payload", "select": {"group": 1}}],
                "body": BODY},
@@ -169,7 +169,7 @@ class TestStreamDispatch {
         final Outcome outcome = run(project(4096, body, READERS), "<p></p>\n");
 
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
-                "Reading a stream: Mode 'rows' reads records, and was handed stream of 10 bytes from byte 0 of"
+                "Reading bytes: Mode 'rows' reads records, and was handed stream of 10 bytes from byte 0 of"
                 + " generated letters, with no read on the dispatch to read it");
     }
 
@@ -182,7 +182,7 @@ class TestStreamDispatch {
         final Outcome outcome = run(project(4096, body, LETTER), "<p></p>\n");
 
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
-                "Reading a stream: the source went away");
+                "Reading bytes: the source went away");
     }
 
     @Test
@@ -196,7 +196,7 @@ class TestStreamDispatch {
         // The window fills before it is matched, so the shortfall is found before anything is written
         assertThat(outcome.output()).isEmpty();
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
-                "Reading a stream: The stream's source ended 10 bytes into it, short of its 20");
+                "Reading bytes: The stream's source ended 10 bytes into it, short of its 20");
     }
 
     @Test
@@ -224,7 +224,7 @@ class TestStreamDispatch {
         final Outcome outcome = run(project(4096, body, LETTER), "<p></p>\n");
 
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
-                "Reading a stream: Mode 'letters' dispatches by any, which reads its content whole, and was handed "
+                "Reading bytes: Mode 'letters' dispatches by any, which reads its content whole, and was handed "
                 + "stream of 10 bytes from byte 0 of generated letters, which is read through a window");
     }
 
@@ -236,11 +236,12 @@ class TestStreamDispatch {
                  "match": {"record": {"fields": []}}, "body": []}""";
 
         assertThatThrownBy(() -> compile(project(4096, body, rows))).isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' reads 'payload', which is declared as a stream, to hand to mode 'rows', "
-                            + "which reads records or a format, with no read on the dispatch to read a stream: a "
-                            + "stream is captured into another stream, handed to a byte mode by apply-templates or "
-                            + "read as a format on one, measured with size, cut with slice, or read with bytes and "
-                            + "a limit (design 50 S3).");
+                .hasMessage("Template 'line' reads 'payload', which is declared as bytes, to hand to mode 'rows', "
+                            + "which reads records or a format, with no read on the dispatch to read bytes: bytes "
+                            + "are captured into bytes, handed to a byte mode by apply-templates or read as a format "
+                            + "on one, compared with eq or ne, passed to a called template's parameter, measured "
+                            + "with size, cut with slice, or read with bytes and a limit, which reads them as text "
+                            + "(design 51 M5).");
     }
 
     @Test
@@ -250,7 +251,7 @@ class TestStreamDispatch {
                 .replace("MODE", "letters");
 
         assertThatThrownBy(() -> compile(project(4096, body, LETTER))).isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'line' reads 'payload', which is declared as a stream, where text "
+                .hasMessageStartingWith("Template 'line' reads 'payload', which is declared as bytes, where text "
                                         + "is wanted");
     }
 

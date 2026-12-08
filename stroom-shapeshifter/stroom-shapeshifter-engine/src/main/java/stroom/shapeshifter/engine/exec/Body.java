@@ -800,7 +800,7 @@ final class Body {
             case LIST -> vars.list(name);
             case MAP -> vars.map(name);
             case SET -> vars.setOf(name);
-            case SCALAR, STREAM -> null;
+            case SCALAR, BYTES -> null;
         };
     }
 
@@ -1181,18 +1181,26 @@ final class Body {
 
         // Arguments resolve in the caller's scope — an argument may legitimately read the very
         // variable its parameter will shadow — and only then does the call's own scope open.
-        final List<byte[]> resolved = new ArrayList<>(value.args().length);
-        for (final CompiledOp.Arg arg : value.args()) {
-            resolved.add(CompiledRefs.resolve(arg.value(), match, matchCount, vars));
+        // Bytes are handed on as they are, held or over a source (design 51 M5); anything else
+        // as text.
+        final TypedValue[] resolved = new TypedValue[value.args().length];
+        for (int i = 0; i < resolved.length; i++) {
+            final CompiledOp.Arg arg = value.args()[i];
+            if (arg.bytes()) {
+                resolved[i] = CompiledRefs.resolveValue(arg.value(), match, matchCount, vars);
+            } else {
+                final byte[] text = CompiledRefs.resolve(arg.value(), match, matchCount, vars);
+                resolved[i] = text == null ? null : TypedValue.utf8(text);
+            }
         }
 
         // The parameters are declarations scoped to the callee's body (design 35 §4).
         vars.push();
-        for (int i = 0; i < value.args().length; i++) {
+        for (int i = 0; i < resolved.length; i++) {
             final CompiledOp.Arg arg = value.args()[i];
             vars.declare(arg.name());
-            if (resolved.get(i) != null) {
-                vars.set(arg.name(), TypedValue.utf8(resolved.get(i)));
+            if (resolved[i] != null) {
+                vars.set(arg.name(), resolved[i]);
             }
         }
         // Which parameters this site leaves unsupplied, and their defaults encoded, were

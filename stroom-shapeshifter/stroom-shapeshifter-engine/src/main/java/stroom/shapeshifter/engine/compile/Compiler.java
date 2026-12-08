@@ -165,6 +165,7 @@ public final class Compiler {
         // variable — the same shape the match compiler interns patterns with, and no second
         // walk to keep in step with the first (design 30 §5.5).
         final Interner names = new Interner();
+        names.bytes(BytesParams.of(project));
         // Every declaration first (design 35 §5): what a name holds decides how a capture or a
         // bind anywhere writes it, and a template's captures may be declared by a template
         // compiled after it.
@@ -212,6 +213,7 @@ public final class Compiler {
                 others[i - 1] = inherited(project, settled, position, declared, other, encoding,
                         () -> matches.compile(template, other, names));
             }
+            names.template(template.name());
             final CompiledOp[] body = bodies.compile(template.name(), template.body());
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
             // The guard's patterns were interned by the match compile above. A record template's

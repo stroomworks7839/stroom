@@ -1436,9 +1436,9 @@ final class Level {
             final TypedValue read = switch (capture.source()) {
                 case final CompiledCapture.Source.Group group -> match.group(group.group());
                 case final CompiledCapture.Source.Select select -> {
-                    if (capture.target() == Declaration.Type.STREAM) {
-                        // A stream or a slice of one is taken as the window it is, never read
-                        // (design 50 S3); anything else is made a stream below
+                    if (capture.target() == Declaration.Type.BYTES) {
+                        // Bytes are taken as they are, a stream never read (design 50 S3) and
+                        // held bytes never copied (design 51 M5); anything else is made bytes below
                         yield CompiledRefs.resolveValue(select.ref(), match, matchCount, vars);
                     }
                     final byte[] bytes = CompiledRefs.resolve(select.ref(), match, matchCount, vars);
@@ -1447,10 +1447,10 @@ final class Level {
                 case final CompiledCapture.Source.KeyValue ignored ->
                         throw new IllegalStateException("key-value bound above");
             };
-            // A stream is made before a trace sees it, so the trace shows the stream held, not text
-            // it never reads (S3); a cast into a stream is refused when the configuration compiles
-            final TypedValue value = capture.target() == Declaration.Type.STREAM
-                    ? streamed(read)
+            // Bytes are made before a trace sees them, so the trace shows what is held, not text a
+            // stream never reads (S3); a cast into bytes is refused when the configuration compiles
+            final TypedValue value = capture.target() == Declaration.Type.BYTES
+                    ? bytes(read)
                     : cast(read, capture.as());
             if (value != null && instrument != Instrument.NONE) {
                 // Placed when the group and the content are ranges of one array - a slice's
@@ -1463,7 +1463,10 @@ final class Level {
                         && bytes.readOffset() + bytes.readLength() <= range.readOffset() + range.readLength()
                         ? bytes.readOffset() - range.readOffset()
                         : Instrument.NOT_A_SLICE;
-                instrument.onCapture(frameId, compiledTemplate.template().id(), capture.name().name(), value,
+                // Bytes are shown by what they are, held or a window, never decoded whole for a
+                // trace (design 51 M5): held, as a window onto the array they are in
+                instrument.onCapture(frameId, compiledTemplate.template().id(), capture.name().name(),
+                        capture.target() == Declaration.Type.BYTES ? window(value) : value,
                         matchCount, at, at == Instrument.NOT_A_SLICE
                                 ? 0
                                 : ((TypedValue.Bytes) read).readLength());
@@ -1482,19 +1485,24 @@ final class Level {
     }
 
 
-    /// What a capture into a stream holds (design 50 §3.2): a stream it was handed, as it is; bytes
-    /// as a stream over them, held already and so read from memory, in the encoding they are text
-    /// in; anything else as its UTF-8 bytes. Absence stays absence.
-    private static TypedValue streamed(final TypedValue value) {
-        if (value == null || value instanceof TypedValue.Stream) {
+    /// What a capture into bytes holds (design 51 M5): a stream or held bytes, as they are, the
+    /// array a match made never copied (D37); anything else as its UTF-8 bytes. Absence stays
+    /// absence.
+    private static TypedValue bytes(final TypedValue value) {
+        if (value == null || value instanceof TypedValue.Stream || value instanceof TypedValue.Bytes) {
             return value;
         }
-        if (value instanceof final TypedValue.Bytes bytes) {
-            return TypedValue.Stream.of(bytes.readArray(), bytes.readOffset(), bytes.readOffset() + bytes.readLength())
-                    .in(bytes.encoding());
+        return TypedValue.utf8(value.asUtf8());
+    }
+
+    /// Bytes as a trace is shown them: a stream as it is, held bytes as a window onto their array,
+    /// copying nothing, in the encoding they are text in.
+    private static TypedValue window(final TypedValue value) {
+        if (value instanceof final TypedValue.Bytes held) {
+            return TypedValue.Stream.of(held.readArray(), held.readOffset(), held.readOffset() + held.readLength())
+                    .in(held.encoding());
         }
-        final byte[] text = value.asUtf8();
-        return TypedValue.Stream.of(text, 0, text.length);
+        return value;
     }
 
     /// A watched match's groups, each placed in the frame's content the way a capture is.

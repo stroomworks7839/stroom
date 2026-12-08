@@ -98,8 +98,9 @@ public final class Conditions {
         final Integer order = Comparisons.compare(left, right);
         if (order == null) {
             // Absent, or a cross-kind pair: the comparison cannot be made, and a
-            // comparison that cannot be made is false — ne included (design/17 §8).
-            return false;
+            // comparison that cannot be made is false — ne included (design/17 §8). Bytes over a
+            // source are compared by reading them, behind a call (design 51 M5).
+            return StreamComparison.compared(value.op(), left, right);
         }
         return switch (value.op()) {
             case EQ -> order == 0;

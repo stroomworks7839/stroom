@@ -68,10 +68,10 @@ class TestStream {
 
         assertThatThrownBy(() -> stream.slice(15, 6))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("A stream of 20 bytes has no slice of 6 bytes from byte 15");
+                .hasMessage("20 bytes have no slice of 6 bytes from byte 15");
         assertThatThrownBy(() -> stream.slice(21, StreamSource.UNKNOWN))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("A stream of 20 bytes has no slice of the rest from byte 21");
+                .hasMessage("20 bytes have no slice of the rest from byte 21");
         assertThatThrownBy(() -> stream.slice(-1, 2)).isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -129,7 +129,7 @@ class TestStream {
 
         assertThat(recorder.captures().getFirst().value()).isEqualTo("stream of 10 bytes from byte 10 of memory of "
                                                                      + "20 bytes");
-        assertThat(recorder.captures().getFirst().type()).isEqualTo("stream");
+        assertThat(recorder.captures().getFirst().type()).isEqualTo("bytes");
     }
 
     @Test

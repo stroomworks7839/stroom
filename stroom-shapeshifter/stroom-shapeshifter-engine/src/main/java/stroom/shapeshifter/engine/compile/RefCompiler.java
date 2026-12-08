@@ -82,11 +82,18 @@ final class RefCompiler {
                     accessor.orElse() == null ? null : compile(accessor.orElse(), names),
                     accessor.as(),
                     accessor.length() == null ? null : compile(accessor.length(), names),
-                    accessor.limit() == null ? -1 : accessor.limit());
+                    accessor.limit() == null ? -1 : accessor.limit(),
+                    readsBytes(accessor.kind()) && names.isBytes(accessor.of()));
             // A function is a compile-time pointer to the frame that answers it (design 35 §6).
             case final RefPart.Counter counter ->
                 new CompiledRef.Context(counter.counter(), index(counter.matchIndex(), names));
         };
+    }
+
+    /// Whether an accessor asks what bytes answer: size, slice and bytes (design 50 S11).
+    private static boolean readsBytes(final RefPart.Accessor.Kind kind) {
+        return kind == RefPart.Accessor.Kind.SIZE || kind == RefPart.Accessor.Kind.SLICE
+               || kind == RefPart.Accessor.Kind.BYTES;
     }
 
     /// Compile an authored index rule, or null when the reference carries none.

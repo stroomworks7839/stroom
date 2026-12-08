@@ -101,18 +101,18 @@ public record RefExpression(List<RefPart> parts) {
         /// A function over a collection, in an expression (design 35 §5's accessors and folds,
         /// named after XPath 3.1's `array:` and `map:` libraries): `get`,
         /// `size`, `contains`, `last`, `head`, `keys`,
-        /// `values`, `sum`, `avg`, `min`, `max`; and over a stream
-        /// (design 50 S11), `size` its length, `slice` a window onto part of it and
-        /// `bytes` its bytes, read within a limit. Nothing here mutates; a mutation is a
+        /// `values`, `sum`, `avg`, `min`, `max`; and over bytes, held or over a source
+        /// (design 50 S11, design 51 M5), `size` their length, `slice` a part of them and
+        /// `bytes` the bytes themselves, read within a limit. Nothing here mutates; a mutation is a
         /// statement in a body.
         ///
-        /// @param of     the collection or stream, as a reference — a declared name, or another
+        /// @param of     the collection or bytes, as a reference — a declared name, or another
         ///               accessor, which is how nesting is read one level at a time
         /// @param key    `get`'s position or key, `contains`'s value and `slice`'s
         ///               start, else null
         /// @param orElse `get`'s default when there is no such entry, or null
         /// @param as     `min` and `max`'s ordering cast, or null for string form
-        /// @param length `slice`'s length, or null for the rest of the stream
+        /// @param length `slice`'s length, or null for the rest of the bytes
         /// @param limit  `bytes`' limit, the most bytes it reads (S10), else null
         record Accessor(Kind kind, RefExpression of, RefExpression key, RefExpression orElse, Cast as,
                         RefExpression length, java.lang.Integer limit)
@@ -144,7 +144,7 @@ public record RefExpression(List<RefPart> parts) {
                 }
             }
 
-            /// An accessor of a collection, with nothing of a stream's.
+            /// An accessor of a collection, with nothing of bytes'.
             ///
             /// @param kind   what it asks
             /// @param of     the collection

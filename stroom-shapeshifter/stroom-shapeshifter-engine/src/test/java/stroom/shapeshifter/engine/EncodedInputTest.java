@@ -798,7 +798,7 @@ class EncodedInputTest {
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
                      "mode": "inner"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "unicode", "encoding": "utf-8",
-                   "declarations": [{"name": "payload", "type": "stream"}],
+                   "declarations": [{"name": "payload", "type": "bytes"}],
                    "match": {"regex": {"pattern": "U([^\\n]*)\\n"}},
                    "captures": [{"name": "payload", "select": {"group": 1}}],
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "payload"}}]},

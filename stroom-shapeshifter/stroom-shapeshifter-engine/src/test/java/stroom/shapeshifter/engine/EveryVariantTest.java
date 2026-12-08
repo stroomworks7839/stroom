@@ -215,7 +215,7 @@ class EveryVariantTest {
                 List.of(new Declaration("declared", Declaration.Type.LIST),
                         new Declaration("total", Declaration.Type.SCALAR),
                         new Declaration("seq", Declaration.Type.LIST),
-                        new Declaration("payload", Declaration.Type.STREAM),
+                        new Declaration("payload", Declaration.Type.BYTES),
                         new Declaration("lookup", Declaration.Type.MAP,
                                 List.of(new Declaration.Entry("1", "one"), new Declaration.Entry("2", "two")))),
                 new MatchExpression.Pattern(nodes),

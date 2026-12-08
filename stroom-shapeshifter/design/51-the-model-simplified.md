@@ -691,6 +691,76 @@ time.
 | 2a | **One declared type.** `stream` and the byte types are one `bytes` to the type system: a declaration, a parameter, a comparison and every accessor (`size`, `slice`, `bytes`, a decode) take either. `TypedValue.Stream` stays the engine's form for a region of a source, and arrays stay what a match makes. | the config and engine tests; the one fixture that declares a stream rewritten; `PrintInlining` of `ByteSource`'s eight sites unchanged (no byte-path code moves, so that is the gate, not the suite) |
 | 2b | **`Kind.BYTES` and `Kind.EVENTS`.** A registered function's signature can take bytes and return a reader's stream. No function uses `EVENTS` yet. | the Stroom function tests; a signature check refusing bytes where a string is declared |
 
+**Built, 2a, 2026-12-08.** `Declaration.Type.STREAM` is `BYTES`, spelt `"bytes"`; `stream` is no
+longer read, and the two configurations that declared one (`trailer_seek`'s and the tests') are
+rewritten. A `bytes` variable holds whichever form it was given: a capture keeps a group as the
+array, or the range of one, that the match made, where it was made a stream over memory before,
+and a stream or a slice as the window it is. `size`, `slice` and `bytes` answer held bytes as they
+answer a stream, counting the bytes as read, in their own encoding, so a group of a windows-1252
+line is the size it was read, not its UTF-8 form's, and a slice of one is a range of the same array,
+copying nothing. The compiler's refusals say bytes, not a stream, as do the run's: `Reading bytes:
+…`, one wording for a slice or a limit refused whichever form refused it.
+
+Two uses are new, each as the owner chose on 2026-12-08:
+
+- **A comparison.** Bytes are compared with `eq` and `ne`, as the whole of an operand; ordering
+  them, or casting them in the comparison, is refused when the project compiles, naming the
+  template, since either would read them whole as text, which `bytes` and a limit does. Held bytes
+  compare as any held value does, on their UTF-8 form. A stream is compared only where the strict
+  comparison finds no pair, behind a call (`StreamComparison`), so the comparison's hot path is one
+  call longer on a branch that answered false before: where both lengths are known and differ,
+  nothing is read; otherwise both sides are read a chunk (8 KiB) at a time to the first that differs,
+  a stream in an encoding other than UTF-8 decoded as it is read, a pair of surrogates split between
+  chunks kept whole, and a source that ends short of the length it said refused as a read of it is.
+- **A parameter.** A `call-template`'s `with-param` may hand bytes, which reach the parameter as
+  they are, held or a stream, where anything else still arrives as text. A parameter has no
+  declared type, so what it holds is what its callers hand it: `BytesParams` follows bytes from a
+  name declared so, a slice or a stream root's input through every call that passes them on, and
+  the called template reads such a parameter as bytes are read, a use that wants text refused
+  naming the template that hands it them. `apply-templates` parses a `with-param` and has never
+  passed one: that is as it was, and is left to the dispatch's own steps.
+
+*Gate:* the standing gates; the editor's client compiles, its type picker offering `bytes` from the
+enum. New tests: held bytes counted as read; a stream compared equal and not, over UTF-8 and
+windows-1252, a slice against a slice; held bytes compared; a parameter handed a stream, a slice,
+held bytes in windows-1252 and bytes passed on through a second call, and one handed text still
+text; the ordering, the cast, bytes beside text and a parameter's text use refused; the comparison
+unit-tested for what it reads (nothing where lengths differ, one chunk to a difference at the
+start, one byte past a held value of unknown length's end), a split surrogate pair and a short
+source; the parameters followed through three calls written callee first. *Inlining*, by the
+cheap check (`javap` at the base and the head): no class on `ByteSource`'s path changed, and the
+methods that call it are the size they were but for `Level.bindCaptures`, 571 bytes after the
+review's trace change where it was 552, over `FreqInlineSize` both before and after; the capture's
+`bytes` is 30 bytes where `streamed` was 78; `Conditions.compare` is 204 bytes where it was 192,
+under `FreqInlineSize` (325) as before; `Conditions.evaluate` is unchanged at 248, and
+`CompiledRefs.accessor`, 776 where it was 744, was over the limit before. So no verdict can have
+moved, and `PrintInlining` was not run. Twenty-two mutants (the parameters followed one pass only;
+a slice, a stream root's input or a parameter's shadowing not seen; bytes ordered, cast, read as
+text through a parameter, or refused one; bytes handed on as text; a group recopied as UTF-8; held
+bytes measured in UTF-8, sliced one short, read one past the limit or sliced past their end
+unrefused; a stream not compared, its length not checked first, a short source not refused, a
+split pair not kept, a decoded stream's length taken as its UTF-8 one or never decoded; `ne` read
+as `eq`; a stream compared with what is no bytes) are caught: the limit's once a test read held
+bytes at their limit and one past it, the split pair's once a reader that splits one was the
+test's, since the JDK's decoders never end a read within a pair.
+
+From the review: held bytes had been answered by `size`, `slice` and `bytes` wherever they were
+met, and a scalar's text is held bytes too, so a text parameter's size, 0 before, had become its
+length, and a loop's `as` could be sliced. The compiler now marks each of the three whose subject
+it knows is bytes (`CompiledRef.Accessor.bytes`, from `BytesParams` through the `Interner`, which
+is told the template compiling), and only those answer held bytes; text answers as it did before
+step 2a. Bytes handed to a name the called template declares no parameter of are refused, naming
+both templates, where they had reached it as a stream that a text read there would have thrown on.
+A loop's `as` or `as_key` shadows a declaration of its name in `BytesParams`, as it does in the
+reference check, which had refused a text comparison in such a loop as ordering bytes. A stream
+whose length is known is refused where its source ends short of it whatever its encoding, under the
+decoder too, where a decoded stream's UTF-8 length is never known and the end had gone unseen. A
+capture into bytes is traced as a window onto them, never decoded whole, held or not, and the trace
+calls either `bytes`. Eight mutants more (any text answered as bytes, held bytes never answered,
+bytes to an undeclared parameter, a loop's `as` not shadowing, a short source unseen or one short by
+a byte unseen, bytes traced decoded or as a stream) are caught, the short-by-a-byte once a test's
+source was short by one.
+
 ### 11.3 Phase 3, readers as functions (M4, M15, M16, M20)
 
 | Step | What | Gate |

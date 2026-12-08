@@ -249,11 +249,11 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                 }
                 // A name is declared once, by whichever template, so its declaration is looked for in all
                 for (final Declaration declaration : declarations(project)) {
-                    if (declaration.name().equals(capture.name()) && declaration.type() != Declaration.Type.STREAM) {
+                    if (declaration.name().equals(capture.name()) && declaration.type() != Declaration.Type.BYTES) {
                         throw new ConfigException("Template '" + template.name() + "' captures group 0 into "
                                                   + declaration.type().name().toLowerCase(Locale.ROOT) + " '"
                                                   + capture.name() + "': the document's group 0 is the input,"
-                                                  + " which is captured into a stream, read where it lies");
+                                                  + " which is captured into bytes, read where it lies");
                     }
                 }
             }

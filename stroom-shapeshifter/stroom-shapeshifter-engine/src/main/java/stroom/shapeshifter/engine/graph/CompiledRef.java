@@ -81,13 +81,17 @@ public sealed interface CompiledRef {
     ///
     /// @param length `slice`'s length, or null for the rest of the stream
     /// @param limit  `bytes`' limit, or -1 for an accessor that has none
+    /// @param bytes  whether it is `size`, `slice` or `bytes` of what the compiler knows is bytes,
+    ///               which held are answered as a stream is (design 51 M5); a scalar's text is
+    ///               not, and is answered as before
     record Accessor(RefExpression.RefPart.Accessor.Kind kind,
                     CompiledRef of,
                     CompiledRef key,
                     CompiledRef orElse,
                     Cast as,
                     CompiledRef length,
-                    int limit) implements CompiledRef {
+                    int limit,
+                    boolean bytes) implements CompiledRef {
 
     }
 

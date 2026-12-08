@@ -57,7 +57,7 @@ class TestParquetFooterReadFromTheEnd {
              "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "declarations": [{"name": "file", "type": "stream"}, {"name": "at", "type": "scalar"},
+               "declarations": [{"name": "file", "type": "bytes"}, {"name": "at", "type": "scalar"},
                 {"name": "footer_at", "type": "scalar"}],
                "captures": [{"name": "file", "select": {"group": 0}}],
                "body": [

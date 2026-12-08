@@ -411,7 +411,8 @@ final class BodyCompiler {
                             value.name(),
                             value.withParam().stream()
                                     .map(param -> new CompiledOp.Arg(names.intern(param.name()),
-                                            RefCompiler.compile(param.value(), names)))
+                                            RefCompiler.compile(param.value(), names),
+                                            names.isBytes(param.value())))
                                     .toArray(CompiledOp.Arg[]::new));
                     calls.add(call);
                     names.called();

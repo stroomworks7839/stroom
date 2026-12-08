@@ -317,7 +317,8 @@ public final class TraceRecorder implements Instrument {
         } else if (value instanceof TypedValue.Set) {
             return "set";
         } else if (value instanceof TypedValue.Stream) {
-            return "stream";
+            // One bytes type to an author, held or not (design 51 M5)
+            return "bytes";
         }
         return "value";
     }

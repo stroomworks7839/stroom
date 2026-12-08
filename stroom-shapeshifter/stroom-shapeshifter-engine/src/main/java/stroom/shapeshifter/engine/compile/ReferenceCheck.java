@@ -104,25 +104,37 @@ final class ReferenceCheck {
 
     private final List<TypedUse> typedUses = new ArrayList<>();
 
-    /// What a stream may be used for, said where a use is refused (design 50 S3, S11).
-    private static final String STREAM_USES = ": a stream is captured into another stream, handed to a byte mode"
-                                              + " by apply-templates or read as a format on one, measured with size,"
-                                              + " cut with slice, or read with bytes and a limit (design 50 S3).";
+    /// What bytes may be used for, said where a use is refused (design 50 S3, S11, design 51 M5).
+    private static final String BYTES_USES = ": bytes are captured into bytes, handed to a byte mode by"
+                                             + " apply-templates or read as a format on one, compared with eq or ne,"
+                                             + " passed to a called template's parameter, measured with size, cut"
+                                             + " with slice, or read with bytes and a limit, which reads them as text"
+                                             + " (design 51 M5).";
 
     /// Whether the reference being read must produce text — a collection there is refused.
     private boolean asText = true;
 
-    /// Whether the reference being read is a stream accessor's stream, which a stream may be.
-    private boolean streamOk;
+    /// Whether the reference being read goes where bytes may: an accessor's bytes, a comparison's
+    /// operand or a called template's parameter.
+    private boolean bytesOk;
 
-    /// The mode of records an apply's select is handed to with no read, where a stream may not go.
+    /// The mode of records an apply's select is handed to with no read, where bytes may not go.
     private String handedTo;
 
     /// The modes whose templates are records (`BodyCompiler.recordModes`).
     private final Set<String> recordModes;
 
-    /// The capture whose select is being read, where a stream may be what it captures.
-    private String streamTarget;
+    /// The capture whose select is being read, where bytes may be what it captures.
+    private String bytesTarget;
+
+    /// Which references are bytes, and which parameters are handed them (design 51 M5).
+    private final BytesParams bytesParams;
+
+    /// The template being walked.
+    private Template template;
+
+    /// The comparisons, judged at report where an operand is bytes: compared, never ordered or cast.
+    private final List<Compared> compared = new ArrayList<>();
 
     private final List<CastCapture> castCaptures = new ArrayList<>();
 
@@ -139,6 +151,7 @@ final class ReferenceCheck {
         this.project = project;
         this.recordModes = BodyCompiler.recordModes(project);
         this.warnings = warnings;
+        this.bytesParams = BytesParams.of(project);
     }
 
     /// Note that a name is bound: a capture, a variable, a transform's target, a put into a
@@ -165,6 +178,7 @@ final class ReferenceCheck {
     /// captures, then body, which is the order that decides which of two unknown names a
     /// template reports.
     void template(final Template template) {
+        this.template = template;
         templateName = template.name();
         inDocumentTemplate = template.match() instanceof MatchExpression.Source;
         streamRoot = inDocumentTemplate && RootPlanner.streamRoot(template);
@@ -205,14 +219,14 @@ final class ReferenceCheck {
                 // A capture assigns a scalar or appends to a list (design 35 §4): into a map or a
                 // set it would overwrite the collection with one value.
                 typedUses.add(new TypedUse(templateName, capture.name(), "captures into",
-                        Set.of(Declaration.Type.SCALAR, Declaration.Type.LIST, Declaration.Type.STREAM)));
+                        Set.of(Declaration.Type.SCALAR, Declaration.Type.LIST, Declaration.Type.BYTES)));
             }
             switch (capture.select()) {
                 case CaptureBinding.CaptureSource.Select select -> {
-                    // A capture into a stream may capture a stream: judged at report
-                    streamTarget = capture.name();
+                    // A capture into bytes may capture bytes: judged at report
+                    bytesTarget = capture.name();
                     read(select.select());
-                    streamTarget = null;
+                    bytesTarget = null;
                 }
                 case CaptureBinding.CaptureSource.KeyValue keyValue -> {
                     // The pairs go into the map the capture names (design 35 §5), so every read
@@ -266,14 +280,14 @@ final class ReferenceCheck {
             }
             case OutputNode.ApplyTemplates value -> {
                 inApplySelect = true;
-                // A byte mode is handed a stream and reads it through a window (design 50 0c), and
-                // a read on the dispatch reads one (§15); a mode of records handed one without a
-                // read is refused it
+                // A byte mode is handed bytes and reads a stream through a window (design 50 0c),
+                // and a read on the dispatch reads them (§15); a mode of records handed them
+                // without a read is refused them
                 final String mode = value.directive().mode();
-                streamOk = !recordModes.contains(mode) || value.directive().read() != null;
-                handedTo = streamOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
+                bytesOk = !recordModes.contains(mode) || value.directive().read() != null;
+                handedTo = bytesOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
                 read(value.directive().select());
-                streamOk = false;
+                bytesOk = false;
                 handedTo = null;
                 inApplySelect = false;
                 for (final OutputNode.Param param : value.directive().withParam()) {
@@ -285,13 +299,23 @@ final class ReferenceCheck {
                 callsByTemplate.computeIfAbsent(templateName, name -> new LinkedHashSet<>()).add(value.name());
                 for (final OutputNode.Param param : value.withParam()) {
                     writable.add(param.name());
+                    // A parameter may be handed bytes, which the called template reads as bytes
+                    // (design 51 M5); a name it declares no parameter of reads them as nothing does
+                    if (bytesParams.isBytes(template, param.value())
+                        && !bytesParams.declares(value.name(), param.name())) {
+                        throw new ConfigException("Template '" + templateName + "' hands bytes to '" + param.name()
+                                + "', which template '" + value.name() + "' declares no parameter of: bytes go"
+                                + " only to a parameter, which reads them as bytes (design 51 M5).");
+                    }
+                    bytesOk = true;
                     read(param.value());
+                    bytesOk = false;
                 }
             }
             case OutputNode.Variable value -> {
                 bind(value.name());
-                // A variable's body writes text, or captures into a list, a map or a set: a
-                // stream is bytes unread, which no body writes (design 50 S3)
+                // A variable's body writes text, or captures into a list, a map or a set: bytes
+                // are not text, and no body writes them (design 50 S3)
                 typedUses.add(new TypedUse(templateName, value.name(), "writes a body into",
                         Set.of(Declaration.Type.SCALAR, Declaration.Type.LIST, Declaration.Type.MAP,
                                 Declaration.Type.SET)));
@@ -458,27 +482,27 @@ final class ReferenceCheck {
         asText = was;
     }
 
-    /// Slice and bytes read nothing but a stream (design 50 S11): a stream's name, judged as a
-    /// typed use, or a slice of one. Anything else is no stream, and would read as nothing.
-    private void streamOnly(final RefExpression.RefPart.Accessor accessor) {
+    /// Slice and bytes read nothing but bytes (design 50 S11): a name, judged as a typed use, or a
+    /// slice. Anything else is no bytes, and would read as nothing.
+    private void bytesOnly(final RefExpression.RefPart.Accessor accessor) {
         final RefExpression.RefPart.Accessor.Kind kind = accessor.kind();
         if (kind != RefExpression.RefPart.Accessor.Kind.SLICE && kind != RefExpression.RefPart.Accessor.Kind.BYTES) {
             return;
         }
         final RefExpression of = accessor.of();
-        final boolean aStream = of.bareName() != null
+        final boolean bytes = of.bareName() != null
                                 || (of.parts().size() == 1
                                     && of.parts().getFirst() instanceof final RefExpression.RefPart.Accessor inner
                                     && inner.kind() == RefExpression.RefPart.Accessor.Kind.SLICE);
-        if (!aStream) {
+        if (!bytes) {
             throw new ConfigException("Template '" + templateName + "' "
                     + (kind == RefExpression.RefPart.Accessor.Kind.SLICE ? "slices" : "reads bytes of")
-                    + " what is not a stream: it reads a stream's name or a slice of one" + STREAM_USES);
+                    + " what is not bytes: it reads a name declared bytes or a slice" + BYTES_USES);
         }
     }
 
-    /// Whether an accessor reads a stream: size, slice and bytes (design 50 S11).
-    private static boolean readsAStream(final RefExpression.RefPart.Accessor.Kind kind) {
+    /// Whether an accessor reads bytes: size, slice and bytes (design 50 S11).
+    private static boolean readsBytes(final RefExpression.RefPart.Accessor.Kind kind) {
         return kind == RefExpression.RefPart.Accessor.Kind.SIZE || kind == RefExpression.RefPart.Accessor.Kind.SLICE
                || kind == RefExpression.RefPart.Accessor.Kind.BYTES;
     }
@@ -488,10 +512,10 @@ final class ReferenceCheck {
         return switch (kind) {
             case GET -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP};
             case SIZE -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
-                    Declaration.Type.SET, Declaration.Type.STREAM};
+                    Declaration.Type.SET, Declaration.Type.BYTES};
             case CONTAINS -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
                     Declaration.Type.SET};
-            case SLICE, BYTES -> new Declaration.Type[]{Declaration.Type.STREAM};
+            case SLICE, BYTES -> new Declaration.Type[]{Declaration.Type.BYTES};
             case LAST, HEAD -> new Declaration.Type[]{Declaration.Type.LIST};
             case KEYS -> new Declaration.Type[]{Declaration.Type.MAP};
             case VALUES -> new Declaration.Type[]{Declaration.Type.MAP, Declaration.Type.SET};
@@ -528,12 +552,17 @@ final class ReferenceCheck {
     private void condition(final Condition condition) {
         switch (condition) {
             case Condition.Compare value -> {
+                // Either side may be bytes, compared as they are (design 51 M5), which is judged
+                // at report, when what a parameter is handed is known
+                bytesOk = true;
                 if (value.left().ref() != null) {
                     read(value.left().ref());
                 }
                 if (value.right().ref() != null) {
                     read(value.right().ref());
                 }
+                bytesOk = false;
+                compared.add(new Compared(template, value));
                 if (mismatch(value.left(), value.right()) || mismatch(value.right(), value.left())) {
                     warnings.add(new Message(Severity.WARNING, "Template '" + templateName
                             + "' compares a typed literal against an uncast reference:"
@@ -610,21 +639,21 @@ final class ReferenceCheck {
         if (ref == null) {
             return;
         }
-        reads.add(new Read(templateName, ref, asText, streamOk, streamTarget, handedTo));
+        reads.add(new Read(template, ref, asText, bytesOk, bytesTarget, handedTo));
         // An accessor's collection and arguments are references of their own: the collection
         // read as one, the arguments as values.
-        final boolean wasStreamOk = streamOk;
-        final String wasTarget = streamTarget;
+        final boolean wasBytesOk = bytesOk;
+        final String wasTarget = bytesTarget;
         final String wasHandedTo = handedTo;
-        streamTarget = null;
+        bytesTarget = null;
         handedTo = null;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Accessor accessor) {
-                streamOnly(accessor);
-                // What size, slice and bytes read may be a stream (design 50 S11)
-                streamOk = readsAStream(accessor.kind());
+                bytesOnly(accessor);
+                // What size, slice and bytes read may be bytes (design 50 S11)
+                bytesOk = readsBytes(accessor.kind());
                 target(accessor.of(), accessor.kind().spelling() + " reads", accepts(accessor.kind()));
-                streamOk = false;
+                bytesOk = false;
                 if (accessor.key() != null) {
                     // A key or position is a scalar, so it is read as text is: a collection
                     // there is refused where it is written.
@@ -638,8 +667,8 @@ final class ReferenceCheck {
                 }
             }
         }
-        streamOk = wasStreamOk;
-        streamTarget = wasTarget;
+        bytesOk = wasBytesOk;
+        bytesTarget = wasTarget;
         handedTo = wasHandedTo;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Capture capture
@@ -760,12 +789,16 @@ final class ReferenceCheck {
             }
             for (final CastCapture cast : castCaptures) {
                 final Declaration declaration = declarations.get(cast.name());
-                if (declaration != null && declaration.type() == Declaration.Type.STREAM) {
-                    // A stream holds bytes it has not read: there is nothing for a cast to convert
+                if (declaration != null && declaration.type() == Declaration.Type.BYTES) {
+                    // Bytes are kept as they are, which a cast would make a value of another kind
                     throw new ConfigException("Template '" + cast.templateName() + "' casts its capture into '"
-                            + cast.name() + "', which is declared as a stream: a stream is bytes unread, with"
-                            + " nothing for a cast to convert (design 50 S3).");
+                            + cast.name() + "', which is declared as bytes: bytes are kept as they are, with"
+                            + " nothing for a cast to convert (design 51 M5).");
                 }
+            }
+            for (final Compared comparison : compared) {
+                comparedBytes(comparison, comparison.compare().left());
+                comparedBytes(comparison, comparison.compare().right());
             }
             // An operation that disagrees with the declared type (design 35 §5): every
             // collection operation on a bare name, judged against what the name holds.
@@ -780,8 +813,7 @@ final class ReferenceCheck {
                         : Declaration.Type.SCALAR;
                 if (!use.accepts().contains(type)) {
                     throw new ConfigException("Template '" + use.templateName() + "' " + use.verb()
-                            + " '" + use.name() + "', which is declared as a "
-                            + type.name().toLowerCase(Locale.ROOT) + "; that takes "
+                            + " '" + use.name() + "', which is declared as " + aType(type) + "; that takes "
                             + use.accepts().stream().map(t -> t.name().toLowerCase(Locale.ROOT))
                                     .sorted().collect(java.util.stream.Collectors.joining(" or ")) + ".");
                 }
@@ -835,27 +867,35 @@ final class ReferenceCheck {
         for (final RefExpression.RefPart part : read.ref().parts()) {
             if (part instanceof final RefExpression.RefPart.Accessor accessor
                 && accessor.kind() == RefExpression.RefPart.Accessor.Kind.SLICE
-                && !streamWanted(read)) {
-                // A slice is a stream, which goes only where one is wanted (design 50 S3)
-                throw new ConfigException("Template '" + read.templateName() + "' slices a stream "
-                        + where(read) + STREAM_USES);
+                && !bytesWanted(read)) {
+                // A slice is bytes, which go only where bytes are wanted (design 50 S3)
+                throw new ConfigException("Template '" + read.templateName() + "' slices bytes "
+                        + where(read) + BYTES_USES);
             }
             if (part instanceof RefExpression.RefPart.Capture capture) {
                 if (capture.varId() != null) {
                     declaredAndWritten(read.templateName(), capture.varId(), "reads");
                     final Declaration declaration = declarations.get(capture.varId());
                     // A name bound in place — a loop's as, a parameter — shadows a declaration
-                    // of the same name and holds a scalar, whatever the declaration says.
+                    // of the same name and holds a scalar, whatever the declaration says, or the
+                    // bytes a call hands a parameter (design 51 M5).
                     final boolean implicit = implicitIn(read.templateName(), capture.varId());
-                    if (declaration != null && declaration.type() == Declaration.Type.STREAM && !implicit
-                        && capture.matchIndex() == null && !streamWanted(read)) {
-                        // A stream is never text, nor a value a list, a map or a call holds (S3)
+                    final String handedBy = implicit
+                            ? bytesParams.handedBy(read.templateName(), capture.varId())
+                            : null;
+                    final boolean bytes = implicit
+                            ? handedBy != null
+                            : declaration != null && declaration.type() == Declaration.Type.BYTES;
+                    if (bytes && capture.matchIndex() == null && !bytesWanted(read)) {
+                        // Bytes are never text, nor a value a list, a map or a call holds (S3)
                         throw new ConfigException("Template '" + read.templateName() + "' reads '"
-                                + capture.varId() + "', which is declared as a stream, "
-                                + where(read) + STREAM_USES);
+                                + capture.varId() + "', " + (implicit
+                                ? "a parameter template '" + handedBy + "' hands bytes"
+                                : "which is declared as bytes") + ", "
+                                + where(read) + BYTES_USES);
                     }
                     final boolean collection = declaration != null && declaration.type() != Declaration.Type.SCALAR
-                                               && declaration.type() != Declaration.Type.STREAM && !implicit;
+                                               && declaration.type() != Declaration.Type.BYTES && !implicit;
                     if (collection && capture.matchIndex() == null && read.asText()) {
                         // A collection has no text form, so a reference to the whole of one
                         // where text is wanted could only fail at run time. Where a value is
@@ -871,10 +911,10 @@ final class ReferenceCheck {
                     }
                 }
                 if (capture.varId() == null && capture.label() == null && capture.group() == 0
-                    && read.templateName().equals(streamRootTemplate) && !streamWanted(read)) {
-                    // A stream root's group 0 is the input as a stream, which goes where a stream goes
+                    && read.templateName().equals(streamRootTemplate) && !bytesWanted(read)) {
+                    // A stream root's group 0 is the input, bytes over a source, which go where bytes go
                     throw new ConfigException("Template '" + read.templateName() + "' reads capture group 0, the"
-                            + " input as a stream, " + where(read) + STREAM_USES);
+                            + " input's bytes, " + where(read) + BYTES_USES);
                 }
                 if (capture.matchIndex() != null && capture.matchIndex().varRef() != null) {
                     declaredAndWritten(read.templateName(), capture.matchIndex().varRef(), "indexes by");
@@ -883,24 +923,24 @@ final class ReferenceCheck {
         }
     }
 
-    /// Where a stream was read that it may not go, as a refusal says it.
+    /// Where bytes were read that they may not go, as a refusal says it.
     private static String where(final Read read) {
         if (read.handedTo() != null) {
             return "to hand to " + read.handedTo() + ", which reads records or a format, with no read on the"
-                   + " dispatch to read a stream";
+                   + " dispatch to read bytes";
         }
         return read.asText() ? "where text is wanted" : "as a value";
     }
 
-    /// Whether a read may produce a stream: an accessor's stream, or the whole select of a
-    /// capture into a name declared a stream.
-    private boolean streamWanted(final Read read) {
-        if (read.streamOk() && read.ref().parts().size() == 1) {
-            // An accessor's stream is the whole of its reference: beside other parts, it is text
+    /// Whether a read may produce bytes: an accessor's, a comparison's operand, a called
+    /// template's parameter, or the whole select of a capture into a name declared bytes.
+    private boolean bytesWanted(final Read read) {
+        if (read.bytesOk() && read.ref().parts().size() == 1) {
+            // Bytes are the whole of a reference: beside other parts, it is text
             return true;
         }
-        final Declaration target = read.streamTarget() == null ? null : declarations.get(read.streamTarget());
-        return target != null && target.type() == Declaration.Type.STREAM && read.ref().parts().size() == 1;
+        final Declaration target = read.bytesTarget() == null ? null : declarations.get(read.bytesTarget());
+        return target != null && target.type() == Declaration.Type.BYTES && read.ref().parts().size() == 1;
     }
 
     /// Design 35's two halves of an unknown reference: no declaration names it; nothing writes
@@ -935,23 +975,54 @@ final class ReferenceCheck {
         final Declaration declaration = declarations.get(use.name());
         if (declaration != null && declaration.type() != type) {
             throw new ConfigException("Template '" + use.templateName() + "' " + verb + " '"
-                    + use.name() + "' as a " + type.name().toLowerCase(Locale.ROOT)
-                    + ", but it is declared as a "
-                    + declaration.type().name().toLowerCase(Locale.ROOT) + ".");
+                    + use.name() + "' as " + aType(type) + ", but it is declared as "
+                    + aType(declaration.type()) + ".");
         }
     }
 
-    /// A reference read, and where a stream may be what it reads (design 50 S3): as an accessor's
-    /// stream (`streamOk`), or as the select of a capture into the name `streamTarget`, which is
-    /// judged once every declaration is known.
-    /// A stream handed to a mode of records with no read on the dispatch
-    /// (`handedTo`, its name) is refused, as nothing there reads it.
-    private record Read(String templateName, RefExpression ref, boolean asText, boolean streamOk,
-                        String streamTarget, String handedTo) {
+    /// A declared type as a sentence says it: "a list", but "bytes".
+    private static String aType(final Declaration.Type type) {
+        return type == Declaration.Type.BYTES ? "bytes" : "a " + type.name().toLowerCase(Locale.ROOT);
+    }
+
+    /// Bytes compared (design 51 M5): equal or not, which reads only as far as the first byte that
+    /// differs; never ordered, nor cast, which would read them whole as text.
+    private void comparedBytes(final Compared comparison, final Condition.Operand operand) {
+        if (!bytesParams.isBytes(comparison.template(), operand.ref())) {
+            return;
+        }
+        final Condition.Compare.Op op = comparison.compare().op();
+        if (op != Condition.Compare.Op.EQ && op != Condition.Compare.Op.NE) {
+            throw new ConfigException("Template '" + comparison.template().name() + "' orders bytes with "
+                    + op.name().toLowerCase(Locale.ROOT) + ": bytes compare equal or not, with eq or ne;"
+                    + " read them with bytes and a limit to order them as text.");
+        }
+        if (operand.as() != null) {
+            throw new ConfigException("Template '" + comparison.template().name() + "' casts bytes to "
+                    + operand.as().name().toLowerCase(Locale.ROOT) + " in a comparison: bytes are compared as"
+                    + " they are; read them with bytes and a limit to cast them.");
+        }
+    }
+
+    /// A reference read, and where bytes may be what it reads (design 50 S3, design 51 M5): as an
+    /// accessor's, a comparison's operand or a parameter (`bytesOk`), or as the select of a capture
+    /// into the name `bytesTarget`, which is judged once every declaration is known.
+    /// Bytes handed to a mode of records with no read on the dispatch
+    /// (`handedTo`, its name) are refused, as nothing there reads them.
+    private record Read(Template template, RefExpression ref, boolean asText, boolean bytesOk,
+                        String bytesTarget, String handedTo) {
+
+        String templateName() {
+            return template.name();
+        }
+    }
+
+    /// A comparison, in the template it is written in.
+    private record Compared(Template template, Condition.Compare compare) {
 
     }
 
-    /// A capture with a cast: refused at report where its name is declared a stream.
+    /// A capture with a cast: refused at report where its name is declared bytes.
     private record CastCapture(String templateName, String name) {
 
     }

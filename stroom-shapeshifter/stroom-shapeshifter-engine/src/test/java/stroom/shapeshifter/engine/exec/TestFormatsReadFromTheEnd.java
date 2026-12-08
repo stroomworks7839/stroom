@@ -98,7 +98,7 @@ class TestFormatsReadFromTheEnd {
              "body": [{"value-of": {"parts": [{"text": "record "}, {"capture": {"group": 1}}, {"text": "\\n"}]}}]}""";
 
     private static final String TRAILER_DECLARATIONS = """
-            {"name": "file", "type": "stream"}, {"name": "at", "type": "scalar"}""";
+            {"name": "file", "type": "bytes"}, {"name": "at", "type": "scalar"}""";
 
     @ParameterizedTest
     @EnumSource(Root.class)
@@ -123,7 +123,7 @@ class TestFormatsReadFromTheEnd {
     // field's name, offset and width. The dictionary is read first, into the document's declared
     // list and maps from the template it is dispatched to (G2), and the rows are then cut by them
     private static final String DICTIONARY_DECLARATIONS = """
-            {"name": "file", "type": "stream"}, {"name": "at", "type": "scalar"},
+            {"name": "file", "type": "bytes"}, {"name": "at", "type": "scalar"},
             {"name": "names", "type": "list"}, {"name": "widths", "type": "list"},
             {"name": "offset_of", "type": "map"}, {"name": "width_of", "type": "map"},
             {"name": "row_width", "type": "scalar"}""";
@@ -151,7 +151,7 @@ class TestFormatsReadFromTheEnd {
                 "value_ref": {"parts": [{"capture": {"group": 3}}]}}}}],
              "body": []},
             {"id": "00000000-0000-0000-0000-000000000005", "name": "row", "mode": "rows", "encoding": "raw",
-             "declarations": [{"name": "row", "type": "stream"}],
+             "declarations": [{"name": "row", "type": "bytes"}],
              "match": {"parts": [{"take": {"length": {"var": "row_width"}}}]},
              "captures": [{"name": "row", "select": {"group": 0}}],
              "body": [
@@ -190,7 +190,7 @@ class TestFormatsReadFromTheEnd {
               "mode": "segments"}}]""";
 
     private static final String JPEG_DECLARATIONS = """
-            {"name": "file", "type": "stream"}""";
+            {"name": "file", "type": "bytes"}""";
 
     @ParameterizedTest
     @EnumSource(Root.class)
@@ -223,7 +223,7 @@ class TestFormatsReadFromTheEnd {
     // E5: a ZIP's end record lies behind a comment of any length up to 65,535 bytes, so the last
     // 65,557 bytes at most are searched for its signature, and the last found wins
     private static final String ZIP_DECLARATIONS = """
-            {"name": "file", "type": "stream"}, {"name": "tail", "type": "scalar"},
+            {"name": "file", "type": "bytes"}, {"name": "tail", "type": "scalar"},
             {"name": "directory_at", "type": "scalar"}, {"name": "directory_size", "type": "scalar"}""";
 
     private static final String ZIP_BODY = """
@@ -296,7 +296,7 @@ class TestFormatsReadFromTheEnd {
         // What the value-of wrote before its read was refused stands, as a run's output does
         assertThat(text(outcome)).isEqualTo("Make ");
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                "Fatal\tReading a stream: A stream of " + (DATE_AT + 20) + " bytes has no slice of 5 bytes from byte "
+                "Fatal\tReading bytes: " + (DATE_AT + 20) + " bytes have no slice of 5 bytes from byte "
                 + "1000");
     }
 
@@ -312,7 +312,7 @@ class TestFormatsReadFromTheEnd {
 
         assertThat(text(outcome)).isEmpty();
         assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
-                "Fatal\tReading a stream: A stream of " + file.length + " bytes has no slice of 100000 bytes from "
+                "Fatal\tReading bytes: " + file.length + " bytes have no slice of 100000 bytes from "
                 + "byte " + ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN).getInt(end + 16));
     }
 
@@ -431,7 +431,7 @@ class TestFormatsReadFromTheEnd {
                 [{"apply-templates": {"select": {"parts": [{"capture": {"label": "payload"}}]}, "mode": "app"}}]"""));
         templates.append(',').append(template("exif", "app",
                 "{\"regex\": {\"pattern\": \"Exif\\\\x00\\\\x00((?s).*)\"}}", """
-                "declarations": [{"name": "tiff", "type": "stream"}],
+                "declarations": [{"name": "tiff", "type": "bytes"}],
                 "captures": [{"name": "tiff", "select": {"group": 1}}],""", """
                 [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "tiff"}}]}, "mode": "tiff"}}]"""));
         templates.append(',').append(template("other_app", "app", "{\"regex\": {\"pattern\": \"(?s).+\"}}", "",
@@ -450,7 +450,7 @@ class TestFormatsReadFromTheEnd {
                     {"parts": [{"read": {"as": "uint16%s", "label": "count"}},
                       {"pattern": {"take_while": "[\\\\x00-\\\\xff]", "min": 0, "label": "rest"}}]}""").formatted(o),
                     """
-                    "declarations": [{"name": "entries_%s", "type": "stream"}, {"name": "span_%s", "type": "scalar"},
+                    "declarations": [{"name": "entries_%s", "type": "bytes"}, {"name": "span_%s", "type": "scalar"},
                       {"name": "chars_%s", "type": "scalar"}],
                     "captures": [{"name": "entries_%s", "select": {"label": "rest"}}],""".formatted(o, o, o, o), ("""
                     [{"multiply": {"select": [{"parts": [{"capture": {"label": "count"}}]},

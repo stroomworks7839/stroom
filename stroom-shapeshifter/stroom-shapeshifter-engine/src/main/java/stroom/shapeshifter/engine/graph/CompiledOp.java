@@ -334,7 +334,12 @@ public sealed interface CompiledOp {
     }
 
     /// One argument of a [CallTemplate].
-    record Arg(VarName name, CompiledRef value) {
+    ///
+    /// @param name  the parameter it binds
+    /// @param value what it binds it to
+    /// @param bytes whether the value is bytes, handed on as they are, held or over a source
+    ///              (design 51 M5); anything else is handed on as text, as it always was
+    record Arg(VarName name, CompiledRef value, boolean bytes) {
 
     }
 

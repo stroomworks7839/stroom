@@ -54,7 +54,7 @@ class TestParquetRead {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "file", "mode": "file", "match": "all",
-               "declarations": [{"name": "payload", "type": "stream"}],
+               "declarations": [{"name": "payload", "type": "bytes"}],
                "captures": [{"name": "payload", "select": {"group": 0}}],
                "body": [{"apply-templates": {"select": SELECT, "read": {"format": "parquet"}, "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "parquet_row", "mode": "rows",

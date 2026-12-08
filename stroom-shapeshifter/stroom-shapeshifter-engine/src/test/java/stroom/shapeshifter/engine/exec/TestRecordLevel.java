@@ -193,10 +193,10 @@ class TestRecordLevel {
 
     @Test
     void aReadIsOfAStreamAsItIs() {
-        // The line's group 1 captured into a stream, read where it is held
+        // The line's group 1 captured into bytes, read where it is held
         final String project = project(read(JSON_ITEMS, "strict"), record("t", "[\"v\"]", null, "", "v"))
                 .replace("\"match\": {\"regex\"",
-                        "\"declarations\": [{\"name\": \"payload\", \"type\": \"stream\"}],"
+                        "\"declarations\": [{\"name\": \"payload\", \"type\": \"bytes\"}],"
                         + " \"captures\": [{\"name\": \"payload\", \"select\": {\"group\": 1}}],"
                         + " \"match\": {\"regex\"")
                 .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}");

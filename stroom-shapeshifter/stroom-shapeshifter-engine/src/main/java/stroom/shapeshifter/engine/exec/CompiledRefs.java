@@ -310,6 +310,9 @@ final class CompiledRefs {
         if (of instanceof final TypedValue.Stream stream) {
             return stream(accessor, stream, match, matchCount, vars);
         }
+        if (accessor.bytes() && of instanceof final TypedValue.Bytes held) {
+            return held(accessor, held, match, matchCount, vars);
+        }
         final TypedValue.Collection collection = of instanceof final TypedValue.Collection reached
                 ? reached
                 : emptyDeclared(accessor.of(), vars);
@@ -399,12 +402,51 @@ final class CompiledRefs {
                     throw new StreamRefused(e.getCause().getMessage());
                 }
                 if (bytes == null) {
-                    throw new StreamRefused("bytes reads at most " + accessor.limit() + " bytes of a stream, and this "
-                                            + "one holds " + (stream.length() == StreamSource.UNKNOWN
+                    throw new StreamRefused("bytes reads at most " + accessor.limit() + " bytes, and these are "
+                                            + (stream.length() == StreamSource.UNKNOWN
                             ? "more"
                             : stream.length()));
                 }
                 yield TypedValue.of(bytes, stream.encoding());
+            }
+            default -> null;
+        };
+    }
+
+    /// What a configuration asks of bytes held (design 51 M5), as it asks a stream: their length,
+    /// a part of them, which is a range of the same array and copies nothing, or the bytes
+    /// themselves within a limit. Counted in the bytes as read, in the encoding they are in.
+    private static TypedValue held(final CompiledRef.Accessor accessor,
+                                   final TypedValue.Bytes bytes,
+                                   final MatchResult match,
+                                   final int matchCount,
+                                   final VarRegistry vars) {
+        final int length = bytes.readLength();
+        return switch (accessor.kind()) {
+            case SIZE -> new TypedValue.Integer(length);
+            case SLICE -> {
+                final long from = whole(accessor.key(), "starts at", match, matchCount, vars);
+                final long count = accessor.length() == null
+                        ? length - from
+                        : whole(accessor.length(), "has a length of", match, matchCount, vars);
+                if (accessor.length() != null && count < 0) {
+                    throw new StreamRefused("slice has a length of " + count + ", and a length is a whole number "
+                                            + "of bytes, none fewer than 0");
+                }
+                // Counted from what is left, as a stream's slice is, which a sum near a long's range would wrap
+                if (from < 0 || from > length || count > length - from) {
+                    throw new StreamRefused(length + " bytes have no slice of "
+                                            + (accessor.length() == null ? "the rest" : count + " bytes")
+                                            + " from byte " + from);
+                }
+                yield bytes.range((int) from, (int) (from + count));
+            }
+            case BYTES -> {
+                if (length > accessor.limit()) {
+                    throw new StreamRefused("bytes reads at most " + accessor.limit() + " bytes, and these are "
+                                            + length);
+                }
+                yield bytes;
             }
             default -> null;
         };
@@ -437,7 +479,7 @@ final class CompiledRefs {
                 case LIST -> new TypedValue.List();
                 case MAP -> new TypedValue.Map();
                 case SET -> new TypedValue.Set();
-                case SCALAR, STREAM -> null;
+                case SCALAR, BYTES -> null;
             };
         }
         return null;

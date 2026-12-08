@@ -123,7 +123,7 @@ class TestRootPlanner {
 
     @Test
     void aCaptureOfTheInputDoesNotReadItOnce() {
-        final String captures = "\"declarations\": [{\"name\": \"file\", \"type\": \"stream\"}], "
+        final String captures = "\"declarations\": [{\"name\": \"file\", \"type\": \"bytes\"}], "
                                 + "\"captures\": [{\"name\": \"file\", \"select\": {\"group\": 0}}],";
 
         assertThat(plan(captures, "[" + READ + "]").readsOnce()).isFalse();
@@ -225,7 +225,7 @@ class TestRootPlanner {
     // Every way a document does more than read its input once, as a project each
     private static Stream<Arguments> readingMoreThanOnce() {
         final String items = "\"declarations\": [{\"name\": \"items\", \"type\": \"list\"}],";
-        final String captures = "\"declarations\": [{\"name\": \"file\", \"type\": \"stream\"}], "
+        final String captures = "\"declarations\": [{\"name\": \"file\", \"type\": \"bytes\"}], "
                                 + "\"captures\": [{\"name\": \"file\", \"select\": {\"group\": 0}}],";
         final String size = "{\"value-of\": {\"parts\": [{\"size\": {\"of\": {\"parts\": [{\"capture\": "
                             + "{\"group\": 0}}]}}}]}}";

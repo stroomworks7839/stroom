@@ -84,7 +84,7 @@ class TestRun {
     private static final String CAPTURED = READ.replace(
             "\"name\": \"source\", \"match\": \"source\",",
             "\"name\": \"source\", \"match\": \"source\", "
-            + "\"declarations\": [{\"name\": \"file\", \"type\": \"stream\"}], "
+            + "\"declarations\": [{\"name\": \"file\", \"type\": \"bytes\"}], "
             + "\"captures\": [{\"name\": \"file\", \"select\": {\"group\": 0}}],");
 
     /// Each line's field kept in a list through a window of eight bytes, the list written out once

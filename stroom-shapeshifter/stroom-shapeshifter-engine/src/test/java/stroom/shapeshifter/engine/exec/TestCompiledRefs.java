@@ -42,7 +42,7 @@ class TestCompiledRefs {
     void aStreamWhoseSourceFailsIsRefusedAsTheStreamsNotTheInputs() {
         // The review of 0b: the source's failure came out as the run's input failing
         final VarRegistry vars = new VarRegistry(new Names(Map.of(PAYLOAD.name(), PAYLOAD),
-                Map.of(PAYLOAD.name(), Declaration.Type.STREAM)));
+                Map.of(PAYLOAD.name(), Declaration.Type.BYTES)));
         vars.set(PAYLOAD, TypedValue.Stream.over(StreamSource.forward(new InputStream() {
             @Override
             public int read() throws IOException {
@@ -50,7 +50,7 @@ class TestCompiledRefs {
             }
         })));
         final CompiledRef bytes = new CompiledRef.Accessor(RefExpression.RefPart.Accessor.Kind.BYTES,
-                new CompiledRef.RemoteVar(PAYLOAD, null), null, null, null, null, 10);
+                new CompiledRef.RemoteVar(PAYLOAD, null), null, null, null, null, 10, true);
 
         assertThatThrownBy(() -> CompiledRefs.resolveValue(bytes, null, 1, vars))
                 .isInstanceOf(StreamRefused.class)

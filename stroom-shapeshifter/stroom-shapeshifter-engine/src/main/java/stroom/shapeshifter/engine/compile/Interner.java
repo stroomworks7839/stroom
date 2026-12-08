@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.engine.graph.Names;
 import stroom.shapeshifter.engine.graph.VarName;
 
@@ -54,10 +55,36 @@ final class Interner {
     /// Whether a label not yet in the table is the next group rather than a refusal.
     private boolean open;
 
+    /// Which references are bytes (design 51 M5), and the template whose references are compiling.
+    private BytesParams bytesParams;
+    private String template;
+
     /// How often the current template reads its match's group 0 (design 42 §3): a reader whose
     /// image of a record has to be made is told, so that it makes one only where it is read; and a
     /// stream root that reads it once is handed its input read once in order (design 50 Q-S1).
     private int wholeReads;
+
+    /// Say which references are bytes, once, before any template compiles.
+    ///
+    /// @param bytesParams what the configuration's calls hand bytes
+    void bytes(final BytesParams bytesParams) {
+        this.bytesParams = bytesParams;
+    }
+
+    /// Say which template's references compile next, as a reference is bytes in a template.
+    ///
+    /// @param template the template's name
+    void template(final String template) {
+        this.template = template;
+    }
+
+    /// Whether a reference, read whole in the template compiling, is bytes (design 51 M5).
+    ///
+    /// @param ref the reference
+    /// @return true where it is: never before [#bytes] and [#template] are said
+    boolean isBytes(final RefExpression ref) {
+        return bytesParams != null && template != null && bytesParams.isBytes(template, ref);
+    }
 
     void labels(final Map<String, Integer> labels) {
         this.labels = labels == null ? Map.of() : labels;
