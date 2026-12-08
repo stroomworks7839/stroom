@@ -257,12 +257,15 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     ///
     /// @param function the function's or the format's name, as it is registered
     /// @param select   the arguments
+    /// @param route    where a reader's records are, from where the format starts, until the
+    ///                 templates say it (design 51 step 4b); null for none
     /// @param options  a reader's options by name, in the order written; empty (or null) for none
     /// @param encoding the encoding a text reader reads its bytes in, where the call says (design 51
     ///                 M24); null to read them in their own
     /// @param name     the name the result is bound to; null to write it
     record Call(String function,
                 List<RefExpression> select,
+                Route route,
                 Map<String, String> options,
                 String encoding,
                 String name) implements Transform {
@@ -280,7 +283,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         /// @param select   the arguments
         /// @param name     the name the result is bound to; null to write it
         public Call(final String function, final List<RefExpression> select, final String name) {
-            this(function, select, Map.of(), null, name);
+            this(function, select, null, Map.of(), null, name);
         }
     }
 

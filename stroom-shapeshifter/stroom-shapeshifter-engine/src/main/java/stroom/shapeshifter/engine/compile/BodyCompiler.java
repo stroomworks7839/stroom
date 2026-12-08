@@ -86,9 +86,9 @@ final class BodyCompiler {
     private final List<CompiledOp.Apply> applies = new ArrayList<>();
     private final List<CompiledOp.CallTemplate> calls = new ArrayList<>();
 
-    /// The applies into a mode of records, each with the format it reads or null for one handed
-    /// values, in the order they were built: [#link] gives each its level (design 50 §15).
-    private final Map<CompiledOp.Apply, RecordFormat> recordApplies = new LinkedHashMap<>();
+    /// The applies into a mode of records, each with what it reads or null for one handed values,
+    /// in the order they were built: [#link] gives each its level (design 50 §15).
+    private final Map<CompiledOp.Apply, Reads.Read> recordApplies = new LinkedHashMap<>();
 
     /// The formats a read on a dispatch may name (design 50 S7).
     private final FormatRegistry formats;
@@ -96,20 +96,26 @@ final class BodyCompiler {
     /// The modes whose templates are records, which an apply into enters by a level of records.
     private final Set<String> recordModes;
 
+    /// What each dispatch reads, by a read on it or a reader's events it selects (design 51 M16).
+    private final Reads reads;
+
     /// @param patterns the project's interned patterns, already collected — a regex replace
     ///                 resolves its [BytePattern] here, once
     /// @param formats  the formats registered with this compile, which a read names
+    /// @param reads    what each dispatch reads
     BodyCompiler(final Map<PatternKey, BytePattern> patterns,
                  final Project project,
                  final Functions functions,
                  final Interner names,
-                 final FormatRegistry formats) {
+                 final FormatRegistry formats,
+                 final Reads reads) {
         this.patterns = patterns;
         this.project = project;
         this.functions = functions;
         this.names = names;
         this.formats = formats;
         this.recordModes = recordModes(project);
+        this.reads = reads;
     }
 
     // The template whose body is compiling
@@ -159,7 +165,7 @@ final class BodyCompiler {
             }
             apply.link(candidates, otherText ? handedIn(candidates, run) : null, byReading, targets);
         }
-        for (final Map.Entry<CompiledOp.Apply, RecordFormat> apply : recordApplies.entrySet()) {
+        for (final Map.Entry<CompiledOp.Apply, Reads.Read> apply : recordApplies.entrySet()) {
             apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue()));
         }
         for (final CompiledOp.CallTemplate call : calls) {
@@ -253,15 +259,14 @@ final class BodyCompiler {
         return reads == Encoding.RAW ? null : reads;
     }
 
-    /// The format a read names, found in the registry and asked whether it takes the read's route
-    /// and options (design 50 §4.1): an unregistered name is refused as an unregistered function
-    /// is.
+    /// The format a read on a dispatch names, found in the registry and asked whether it takes the
+    /// read's route and options (design 50 §4.1): an unregistered name is refused as an unregistered
+    /// function is. A reader's call was asked as it compiled.
     ///
     /// @param read the read on a dispatch, or null for none
-    /// @return the format, or null where there is no read
-    private RecordFormat readFormat(final OutputNode.ReadFormat read) {
+    private void checkRead(final OutputNode.ReadFormat read) {
         if (read == null) {
-            return null;
+            return;
         }
         final RecordFormat format = formats.format(read.format());
         if (format == null) {
@@ -274,18 +279,18 @@ final class BodyCompiler {
             throw new ConfigException("Template '" + template + "' reads " + read.format()
                                       + " on an apply-templates: " + refused);
         }
-        return format;
     }
 
     /// A mode of records as an apply enters it: the union of the fields its templates read, in the
     /// order they are first read, template by template; each template's groups as indexes into it;
     /// and, where the apply reads a format, the reader, told the union and asked for an image
     /// where any template reads group 0 (design 50 §4.3).
-    private static RecordLevel recordLevel(final CompiledOp.Apply apply, final RecordFormat format) {
+    private RecordLevel recordLevel(final CompiledOp.Apply apply, final Reads.Read read) {
+        final RecordFormat format = read == null ? null : formats.format(read.format());
         final CompiledTemplate[] candidates = apply.candidates();
         final Map<String, Integer> union = new LinkedHashMap<>();
         boolean image = false;
-        String reads = null;
+        String readsAlone = null;
         int readers = 0;
         for (final CompiledTemplate candidate : candidates) {
             if (candidate.match() instanceof final CompiledMatch.Record record) {
@@ -294,7 +299,7 @@ final class BodyCompiler {
                     union.putIfAbsent(groupNames[group], union.size() + 1);
                 }
                 image |= record.image();
-                reads = candidate.template().name();
+                readsAlone = candidate.template().name();
                 readers++;
             }
         }
@@ -309,7 +314,6 @@ final class BodyCompiler {
         for (int i = 0; i < fields.size(); i++) {
             keys[i + 1] = TypedValue.of(fields.get(i));
         }
-        final OutputNode.ReadFormat read = apply.directive().read();
         final String refused = format == null ? null : format.checkFields(fields);
         if (refused != null) {
             throw new ConfigException("Template '" + apply.template() + "' reads " + read.format()
@@ -317,7 +321,8 @@ final class BodyCompiler {
         }
         return new RecordLevel(keys, indexes,
                 format == null ? null : format.reader(read.route(), read.options(), fields, image),
-                readers == 1 ? reads : null,
+                format == null ? null : format.name(),
+                readers == 1 ? readsAlone : null,
                 format != null && format.access() == StreamSource.Access.SEEKABLE);
     }
 
@@ -385,13 +390,15 @@ final class BodyCompiler {
                         RefCompiler.compile(value.select(), names), cases(value), compile(value.defaultBody()));
                 case final OutputNode.ApplyTemplates apply -> {
                     // Whole-parent-content is the group-0 special case of a local group, so
-                    // being a local group is the whole of being locatable.
+                    // being a local group is the whole of being locatable. A dispatch of a
+                    // reader's events is placed by the bytes its call read (design 51 M16).
                     final RefExpression select = apply.directive().select();
+                    final Reads.Read read = reads.of(template, apply.directive());
                     final CompiledOp.Apply applyOp = new CompiledOp.Apply(
                             apply.directive(),
                             RefCompiler.compile(select, names),
                             isWholeParentContent(select),
-                            isLocalGroup(select),
+                            isLocalGroup(read == null || read.bytes() == null ? select : read.bytes()),
                             Dispatch.effective(apply.directive().dispatch(), project),
                             template);
                     applies.add(applyOp);
@@ -399,8 +406,9 @@ final class BodyCompiler {
                     // by an instruction of its own, so the byte apply gains no test (design 42 §3).
                     // A read hands records whatever the mode holds; a mode it reaches that holds
                     // anything else is refused once every template is known (TemplateUses.refuseReads).
-                    if (apply.directive().read() != null || recordModes.contains(apply.directive().mode())) {
-                        recordApplies.put(applyOp, readFormat(apply.directive().read()));
+                    if (read != null || recordModes.contains(apply.directive().mode())) {
+                        checkRead(apply.directive().read());
+                        recordApplies.put(applyOp, read);
                         yield new CompiledOp.ApplyRecords(applyOp);
                     }
                     yield applyOp;
@@ -604,21 +612,29 @@ final class BodyCompiler {
     /// A call to a registered function (design 26 §3): the name resolved now, by name; the
     /// arity checked now against the signature; a `SEQUENCE` position required to name a
     /// list, since that is what it receives. The definition is remembered so the run can bind it.
-    private CompiledOp.CallFunction call(final OutputNode.Call value) {
+    private CompiledOp call(final OutputNode.Call value) {
         // A name is a function's or a format's, never both (design 51 M20)
         if (!functions.registered(value.function())) {
             final RecordFormat format = formats.format(value.function());
             if (format != null) {
-                readerCall(value, format);
+                return readerCall(value, format);
             }
         }
         final FunctionDefinition definition = functions.resolve(value.function());
-        if (!value.options().isEmpty() || value.encoding() != null) {
+        final List<String> given = new ArrayList<>();
+        if (value.route() != null) {
+            given.add("a route");
+        }
+        if (!value.options().isEmpty()) {
+            given.add("options");
+        }
+        if (value.encoding() != null) {
+            given.add("an encoding");
+        }
+        if (!given.isEmpty()) {
             throw new ConfigException("Template '" + template + "' gives function '" + value.function() + "' "
-                                      + (value.options().isEmpty()
-                ? "an encoding"
-                : value.encoding() == null ? "options" : "options and an encoding")
-                                      + ", which only a format's call takes (design 51 M24)");
+                                      + String.join(" and ", given)
+                                      + ", which only a format's call takes (design 51 M16, M24)");
         }
         final Signature signature = definition.signature();
         arity("Function", value, signature);
@@ -650,26 +666,29 @@ final class BodyCompiler {
                 select, sequences, names.intern(value.name()), signature.result() == Kind.BYTES);
     }
 
-    /// A call to a format, a reader (design 51 M20): checked as it will be when it runs, its one
-    /// argument, its options by the format and its encoding against what the format reads, and
-    /// then refused, since what a reader returns is held and dispatched from step 3b.
-    private void readerCall(final OutputNode.Call value, final RecordFormat format) {
+    /// A call to a format, a reader (design 51 M16, M20): its one argument, its route and options
+    /// checked by the format, and its encoding against what the format reads. Its events are bound
+    /// to a name, which the apply-templates that dispatches them selects; the reader is made there,
+    /// for the dispatch's mode.
+    private CompiledOp.CallReader readerCall(final OutputNode.Call value, final RecordFormat format) {
         arity("Format", value, RecordFormat.SIGNATURE);
-        final String refused = format.check(Route.ROOT, value.options());
+        if (value.name() == null) {
+            throw new ConfigException("Template '" + template + "' calls " + format.name() + " and writes what it"
+                                      + " returns: a reader's events are bound to a name, which an"
+                                      + " apply-templates dispatches");
+        }
+        final String refused = format.check(value.route() == null ? Route.ROOT : value.route(), value.options());
         if (refused != null) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + ": " + refused);
         }
-        if (value.encoding() != null) {
-            readerEncoding(value, format);
-        }
-        throw new ConfigException("Template '" + template + "' calls the format '" + format.name() + "', whose"
-                                  + " events a configuration can hold and dispatch from design 51 step 3b; until"
-                                  + " then, read it with a read on an apply-templates");
+        final Encoding encoding = value.encoding() == null ? null : readerEncoding(value, format);
+        return new CompiledOp.CallReader(RefCompiler.compile(value.select().getFirst(), names), encoding,
+                names.intern(value.name()));
     }
 
     // The encoding a reader's call names: a text format's, which this build can decode; a binary
     // format reads its bytes as they are, and its text by its own specification (design 51 M24)
-    private void readerEncoding(final OutputNode.Call value, final RecordFormat format) {
+    private Encoding readerEncoding(final OutputNode.Call value, final RecordFormat format) {
         if (format.binary()) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + " with an encoding,"
                                       + " and " + format.name() + " is binary: it reads its bytes as they are,"
@@ -686,6 +705,7 @@ final class BodyCompiler {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
                                       + encoding.label() + ", and this build has no charset for it");
         }
+        return encoding;
     }
 
     // A call's arguments against the signature: as many as it takes, and no more

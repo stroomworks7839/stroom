@@ -337,6 +337,7 @@ final class Body {
             }
             case final CompiledOp.CallFunction value ->
                 callFunction(value, match, matchCount, out, inputBase);
+            case final CompiledOp.CallReader value -> bind(value.name(), matchCount, events(value, match, matchCount));
             case final CompiledOp.Append value -> {
                 final TypedValue appended = CompiledRefs.resolveValue(
                         value.select(), match, matchCount, vars);
@@ -510,6 +511,32 @@ final class Body {
                 new Arguments(values, raw, sequences),
                 Level.locate(inputBase, match.matchStart()), match.advance() - match.matchStart());
         emit(op.bytes() && result != null ? bytesOf(result, definition) : result, op.name(), matchCount, out);
+    }
+
+    /// A reader's events (design 51 M16): its bytes, unread, in the encoding the call says they are
+    /// in, or their own. A scalar is its UTF-8 bytes, as a bytes position takes it; a collection is
+    /// kept, for the dispatch to say it has no bytes to read.
+    private TypedValue events(final CompiledOp.CallReader op, final MatchResult match, final int matchCount) {
+        final TypedValue resolved = CompiledRefs.resolveValue(op.bytes(), match, matchCount, vars);
+        if (resolved == null) {
+            return null;
+        }
+        final TypedValue bytes = resolved instanceof TypedValue.Collection ? resolved : castTo(resolved, Kind.BYTES);
+        return new TypedValue.Events(op.encoding() == null ? bytes : retagged(bytes, op.encoding()));
+    }
+
+    // Bytes in the encoding a reader's call says they are in: a stream as the same window in it,
+    // held bytes as the same range of their array in it, copying nothing, so that either is still
+    // placed in the input where it lies
+    private static TypedValue retagged(final TypedValue bytes, final Encoding encoding) {
+        if (bytes instanceof final TypedValue.Stream stream) {
+            return stream.in(encoding);
+        }
+        if (bytes instanceof final TypedValue.Bytes held) {
+            return TypedValue.slice(held.readArray(), held.readOffset(), held.readOffset() + held.readLength(),
+                    encoding);
+        }
+        return bytes;
     }
 
     /// A value read as a kind through the casting table (design 17 §3.1); null when it has no such reading.
@@ -1465,13 +1492,15 @@ final class Body {
             tooDeep(op, match, matchCount, parentContent, inheritedIgnoreErrors, true);
             return;
         }
-        final TypedValue selected = handed(op, match, matchCount, parentContent);
+        final TypedValue handed = handed(op, match, matchCount, parentContent);
+        // A reader's events are read as their bytes, by the reader made for this dispatch (M16)
+        final TypedValue selected = handed instanceof final TypedValue.Events events ? events.bytes() : handed;
         final boolean gated = inheritedIgnoreErrors || directive.ignoreErrors();
         final RecordLevel records = op.records();
         // The mode as the level's messages name it is made only when one is said: an apply runs
         // once for every line a byte template hands on, and the name is for errors alone
         final String mode = directive.mode();
-        if (directive.read() == null) {
+        if (records.reader() == null) {
             // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
             // says so by having no records or no fields.
             if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
@@ -1489,7 +1518,7 @@ final class Body {
         if (selected instanceof final TypedValue.Collection collection) {
             // A collection has no bytes, empty or not: said as a record that cannot be read is, an
             // error under the gate and the end of the run without it.
-            final String said = modeName(mode) + " is handed what is read as " + directive.read().format() + ", and was"
+            final String said = modeName(mode) + " is handed what is read as " + records.format() + ", and was"
                                 + " handed a " + collection.kind() + ", which has no bytes to read";
             messages.add(new Message(gated ? Severity.ERROR : Severity.FATAL, said));
             if (!gated) {

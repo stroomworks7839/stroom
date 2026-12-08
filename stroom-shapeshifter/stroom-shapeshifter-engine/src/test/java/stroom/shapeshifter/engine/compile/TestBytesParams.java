@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 
 import org.junit.jupiter.api.Test;
 
@@ -56,7 +57,7 @@ class TestBytesParams {
 
     @Test
     void aNameDeclaredBytesASliceAndAStreamRootsInputAreBytes() {
-        final BytesParams params = BytesParams.of(project("[]"));
+        final BytesParams params = params(project("[]"));
         final Template source = template(project("[]"), "source");
 
         assertThat(params.isBytes(source, ref("@first"))).isTrue();
@@ -68,7 +69,7 @@ class TestBytesParams {
 
     @Test
     void whatIsNotBytesIsNot() {
-        final BytesParams params = BytesParams.of(project("[]"));
+        final BytesParams params = params(project("[]"));
         final Template source = template(project("[]"), "source");
         final Template top = template(project("[]"), "top");
 
@@ -85,7 +86,7 @@ class TestBytesParams {
 
     @Test
     void aParameterHandedBytesHoldsThemThroughEveryCallThatPassesThemOn() {
-        final BytesParams params = BytesParams.of(project("""
+        final BytesParams params = params(project("""
                 [{"call-template": {"name": "top", "with-param": [["a", @first], ["t", @second]]}}]"""));
 
         assertThat(params.holdsBytes("top", "a")).isTrue();
@@ -102,7 +103,7 @@ class TestBytesParams {
     void aParameterShadowsADeclarationOfItsName() {
         // `middle`'s parameter `first` is handed nothing, so it is not the declared bytes
         final Project project = project("[]");
-        final BytesParams params = BytesParams.of(project);
+        final BytesParams params = params(project);
 
         assertThat(params.isBytes(template(project, "middle"), ref("@first"))).isFalse();
         assertThat(params.isBytes(template(project, "source"), ref("@first"))).isTrue();
@@ -112,7 +113,7 @@ class TestBytesParams {
     void aLoopsAsShadowsADeclarationOfItsName() {
         // The review of 2a: `last` loops with `first` as each entry, which is a scalar there
         final Project project = project("[]");
-        final BytesParams params = BytesParams.of(project);
+        final BytesParams params = params(project);
 
         assertThat(params.isBytes(template(project, "last"), ref("@first"))).isFalse();
         assertThat(params.declares("last", "c")).isTrue();
@@ -122,13 +123,18 @@ class TestBytesParams {
 
     @Test
     void aParameterHandedNothingOrToATemplateThatDeclaresNoneHoldsNothing() {
-        final BytesParams params = BytesParams.of(project("""
+        final BytesParams params = params(project("""
                 [{"call-template": {"name": "top", "with-param": [["zz", @first]]}},
                  {"call-template": {"name": "nowhere", "with-param": [["a", @first]]}}]"""));
 
         assertThat(params.holdsBytes("top", "zz")).isFalse();
         assertThat(params.holdsBytes("top", "a")).isFalse();
         assertThat(params.holdsBytes("middle", "b")).isFalse();
+    }
+
+    // What a configuration hands bytes, with no format to read
+    private static BytesParams params(final Project project) {
+        return BytesParams.of(project, Reads.of(project.templates(), FormatRegistry.EMPTY));
     }
 
     private static Project project(final String body) {

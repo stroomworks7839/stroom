@@ -46,16 +46,20 @@ final class BytesParams {
     private final Map<Param, String> handedBy = new HashMap<>();
     /// The names each template's loops bind, by template.
     private final Map<String, Set<String>> loopNames = new HashMap<>();
+    /// What each dispatch reads, which says whether the document is a stream root.
+    private final Reads reads;
 
-    private BytesParams() {
+    private BytesParams(final Reads reads) {
+        this.reads = reads;
     }
 
     /// The parameters a configuration hands bytes.
     ///
     /// @param project the configuration
+    /// @param reads   what each dispatch reads
     /// @return what it hands bytes, followed through every call
-    static BytesParams of(final Project project) {
-        final BytesParams params = new BytesParams();
+    static BytesParams of(final Project project, final Reads reads) {
+        final BytesParams params = new BytesParams(reads);
         for (final Template template : project.templates()) {
             params.templates.putIfAbsent(template.name(), template);
             loops(template.body(), params.loopNames.computeIfAbsent(template.name(), name -> new HashSet<>()));
@@ -91,7 +95,7 @@ final class BytesParams {
         if (ref.parts().getFirst() instanceof final RefExpression.RefPart.Capture capture
             && capture.varId() == null && capture.label() == null && capture.group() == 0
             && capture.matchIndex() == null) {
-            return template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template);
+            return template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template, reads);
         }
         final String name = ref.bareName();
         if (name == null) {

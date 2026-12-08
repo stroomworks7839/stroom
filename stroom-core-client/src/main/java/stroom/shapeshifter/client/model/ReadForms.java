@@ -26,9 +26,11 @@ import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// A read on a dispatch as the `apply-templates` card's form holds it (design 50 step 4b): the
 /// format picked, the route typed and a value per option, made into the read the card saves.
@@ -94,6 +96,21 @@ public final class ReadForms {
         return read == null || read.route().isRoot()
                 ? ""
                 : read.route().text();
+    }
+
+    /// The names of the formats the server says it has, which a call may name as a reader (design 51
+    /// M20).
+    ///
+    /// @param formats the formats, as the server tells them
+    /// @return their names, none where it has told none
+    public static Set<String> names(final ShapeshifterFormats formats) {
+        final Set<String> names = new HashSet<>();
+        if (formats != null && formats.getFormats() != null) {
+            for (final ShapeshifterFormats.Format format : formats.getFormats()) {
+                names.add(format.getName());
+            }
+        }
+        return names;
     }
 
     /// What a read's trial is, beside it in the workbench (design 50 step 4d).

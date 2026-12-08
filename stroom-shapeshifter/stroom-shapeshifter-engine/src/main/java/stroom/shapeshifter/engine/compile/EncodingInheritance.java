@@ -60,12 +60,16 @@ final class EncodingInheritance {
     /// @param declared  each template's declared encoding, null where it declares none, in the
     ///                  same order
     /// @param run       the encoding the project is being compiled for
+    /// @param dispatchReads what each dispatch reads: one that reads hands records, not text
     /// @return the encodings each template reads, in the same order: its declaration alone, or every
     ///         encoding it can be handed, the run's first where it is one of them; and who hands
     ///         each its text
-    static Readings settle(final List<Template> templates, final Encoding[] declared, final Encoding run) {
+    static Readings settle(final List<Template> templates,
+                           final Encoding[] declared,
+                           final Encoding run,
+                           final Reads dispatchReads) {
         final int count = templates.size();
-        final List<List<Integer>> handedBy = handedBy(templates);
+        final List<List<Integer>> handedBy = handedBy(templates, dispatchReads);
         final boolean[] inherits = new boolean[count];
         // Sets of encodings are enum sets, never hashed. Hashed here, before the run, they cost
         // win_sec, a map per record, the faster of the two shapes its JIT settles into, in every
@@ -144,7 +148,7 @@ final class EncodingInheritance {
     /// For each template, the templates that hand it text: those that apply its mode with no read
     /// (a read hands records, not text), and those that call it. -1 stands for the run,
     /// which hands the input to the root mode where no template matches the input.
-    private static List<List<Integer>> handedBy(final List<Template> templates) {
+    private static List<List<Integer>> handedBy(final List<Template> templates, final Reads reads) {
         final Map<String, List<Integer>> byMode = new HashMap<>();
         final Map<String, Integer> byName = new HashMap<>();
         boolean matchesInput = false;
@@ -168,7 +172,7 @@ final class EncodingInheritance {
         for (int hander = 0; hander < uses.size(); hander++) {
             final TemplateUses use = uses.get(hander);
             for (final OutputNode.ApplyDirective apply : use.applies()) {
-                if (apply.read() == null) {
+                if (reads.of(use.template().name(), apply) == null) {
                     for (final int handed : byMode.getOrDefault(apply.mode(), List.of())) {
                         handedBy.get(handed).add(hander);
                     }

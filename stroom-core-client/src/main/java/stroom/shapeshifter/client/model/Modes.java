@@ -22,6 +22,7 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
 import stroom.shapeshifter.config.OutputNode.Attribute;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.Choose;
 import stroom.shapeshifter.config.OutputNode.Element;
 import stroom.shapeshifter.config.OutputNode.ForEach;
@@ -32,9 +33,11 @@ import stroom.shapeshifter.config.OutputNode.SwitchCase;
 import stroom.shapeshifter.config.OutputNode.Variable;
 import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -204,20 +207,23 @@ public final class Modes {
         return null;
     }
 
-    /// Whether any dispatch into a mode reads a format: a template added to the mode is then for
-    /// the records the read hands it (design 50 step 4c).
+    /// Whether any dispatch into a mode reads a format, by a read on it or a reader's events it
+    /// selects: a template added to the mode is then for the records the read hands it (design 50
+    /// step 4c, design 51 M16).
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.
+    /// @param formats The names of the formats a call may name, as far as they are known.
     /// @return Whether a read reaches it.
-    public static boolean readInto(final Project project, final String mode) {
+    public static boolean readInto(final Project project, final String mode, final Collection<String> formats) {
         if (project == null) {
             return false;
         }
         final boolean[] found = {false};
         for (final Template template : project.templates()) {
             mapApply(template.body(), directive -> {
-                if (directive.read() != null && Objects.equals(directive.mode(), mode)) {
+                if (Objects.equals(directive.mode(), mode)
+                    && (directive.read() != null || readsEvents(template, directive.select(), formats))) {
                     found[0] = true;
                 }
                 return directive;
@@ -226,14 +232,30 @@ public final class Modes {
         return found[0];
     }
 
+    /// Whether a dispatch's select is a reader's events: a name alone, which a call to a format in
+    /// the dispatch's template binds (design 51 M16). The compile reads them with the format's reader
+    /// as it does a read on the dispatch.
+    ///
+    /// @param template The template the dispatch is in, or null for none.
+    /// @param select The dispatch's select, or null for none.
+    /// @param formats The names of the formats a call may name, as far as they are known.
+    /// @return Whether it selects a reader's events.
+    public static boolean readsEvents(final Template template,
+                                      final RefExpression select,
+                                      final Collection<String> formats) {
+        final String name = select == null ? null : select.bareName();
+        return template != null && name != null && bindsReader(template.body(), name, formats);
+    }
+
     /// Whether a mode is one of records: a read reaches it, or it already holds a record template,
     /// as the compile counts a mode of records. A template added to it is then a record match, since
     /// a template that matches bytes there is refused (design 50 step 4c).
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.
+    /// @param formats The names of the formats a call may name, as far as they are known.
     /// @return Whether a template added to it is a record.
-    public static boolean ofRecords(final Project project, final String mode) {
+    public static boolean ofRecords(final Project project, final String mode, final Collection<String> formats) {
         if (project == null) {
             return false;
         }
@@ -242,7 +264,26 @@ public final class Modes {
                 return true;
             }
         }
-        return readInto(project, mode);
+        return readInto(project, mode, formats);
+    }
+
+    // Whether a call to a format in a body, however deep, binds its events to the name
+    private static boolean bindsReader(final List<OutputNode> body,
+                                       final String name,
+                                       final Collection<String> formats) {
+        for (final OutputNode node : body) {
+            if (node instanceof final Call call && name.equals(call.name()) && formats.contains(call.function())) {
+                return true;
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (bindsReader(inner, name, formats)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /// The fields a mode's record templates list, each once, in the order the templates and their

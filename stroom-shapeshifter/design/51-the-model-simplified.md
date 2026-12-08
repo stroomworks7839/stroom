@@ -794,7 +794,7 @@ was 286, under `FreqInlineSize`, and off the hot arms. Six mutants more are caug
 | Step | What | Gate |
 |---|---|---|
 | 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else, and an `encoding` on a reader's call (M24), which a binary format refuses; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option; Parquet refusing an encoding |
-| 3b | **The events value.** A reader's call binds an unread document: its bytes, its format and its options. Dispatched, its events are pulled and the mode's template paths, relative to what was dispatched, pick the records, through `RecordLevel` as now, in place of a route. Iterated with `for-each`, it yields the format's natural items, built whole, which each format names. | a fixture per format dispatched and iterated; the readers' own tests unchanged; an encoding's precedence tested per format: the call's, the bytes', a raw input's byte order mark (moved from 3a, which reads nothing) |
+| 3b | **The events value.** A reader's call binds an unread document to a name: its bytes, in the call's encoding where it gives one. Dispatched, its events are pulled through `RecordLevel` as a read's are, by the reader made for the dispatch's mode; the route is on the call until 4b moves it onto the templates. Every site that asked a dispatch's read asks one index, which follows a dispatch's select to the call that bound it, so 3e only deletes the read. Iteration is 4f's. | a fixture per format dispatched; the readers' own tests unchanged; an encoding's precedence tested per format: the call's, the bytes', a raw input's byte order mark (moved from 3a, which reads nothing) |
 | 3c | **Projection through the variable.** The compiler follows the call's name to where it is dispatched and tells the reader the union of that mode's fields; where it goes anywhere the compiler cannot follow, the reader decodes everything and the compiler says why. | Parquet's columns read counted: only the fields read through a variable; a note where the stream escapes |
 | 3d | **Read again** (M4). A second use reopens the reader over its bytes; `seeks()` counts it (1a). | a stream dispatched twice reads twice and holds nothing between; the editor's note's text tested in 5d |
 | 3e | **`read` goes.** `ApplyDirective.read`, `ReadFormat` and the dispatch's read path go; the corpus's sixteen configurations that read are rewritten to a `call` and a dispatch. DS3 migration writes no reads and is untouched. | every golden unchanged; the reader rows (`json_in_log_line`, `avro_users`, the Parquet and XML rows) each within its interval at the base and the head |
@@ -830,10 +830,50 @@ function and no format is. A function given both options and an encoding is told
 The installed Parquet format is tested refusing an encoding on its call, which the gate named.
 Four mutants more are caught.
 
+**Built, 3b, 2026-12-08.** A call to a format binds a `TypedValue.Events` to its name: the bytes it
+was given, retagged where the call gives an encoding, a stream as the same window in it and held
+bytes as a window onto their array, copying nothing. A call carries a `route`, which a format checks
+as it does a read's, and a function's call refuses it with its options and encoding. A reader's
+call must bind a name; the name is the template's own, declared in place, which no declaration may
+also name, and two readers' events may not share one. It is read only as the whole select of an
+apply-templates, which dispatches the events with the reader `RecordLevel` makes for that mode, as
+a read on the dispatch does, its format now carried by `RecordLevel` for the run's messages. A
+compile index, `Reads`, answers for every apply-templates what it reads, from its read or by
+following its select to the call that bound it, and every site that asked a dispatch's read asks
+it instead: the root planner (stream root, reading once, seeking, a binary read of the input), the
+modes' checks, encoding inheritance, the bytes a call hands, the reference check and the body
+compiler. So 3e deletes `read`, `ReadFormat` and the index's one branch for them. Reading the name
+anywhere else is refused, naming this step, since 3c follows it there; a `for-each` over it is
+refused naming phase 4, to which the owner moved iteration (4f). The route on the call was ruled
+for this step and moves to the templates in 4b. The pipeline's format tests rewrite each read
+configuration to a call and a dispatch and compare the run with the read's, for JSON, XML and
+Parquet at the root and below it; the encoding tests run through a pipeline's parser, for JSON and
+XML: a call's encoding over UTF-16 the configuration declares UTF-8, the bytes' own declared
+encoding, and `auto` over a byte order mark, with Parquet's call unasked its encoding. The engine
+tests the same for held bytes: a captured group, a variable's bytes, and a call's encoding over a
+windows-1252 line, and a collection handed to a reader's call is said at its dispatch as a read's
+is. The editor shows a call with a route as its wire form, as it does one with options or an
+encoding. Twenty-three mutants are caught; one, a reader's dispatch counted as handing its mode
+text, changes nothing a run or a message shows, since record templates never inherit an encoding,
+and is caught by testing what `EncodingInheritance.settle` returns.
+
+From the review: a reader's dispatch is placed in the input by the bytes its call read, as a read's
+was by its select, and held bytes retagged stay a range of their array, so their records are
+placed too. A reader's name is read in the template that binds it alone, since the run's slot for
+a name is every template's; another template reading it is refused unless it binds the name in
+place itself, and the binding template may not bind it in place again. `Reads` merges the readers
+of templates that share a name, as a lookup by the name finds either. A dispatch of a reader's
+events refuses a read of its own. A call's route is written only where it is not the root, which
+reads back as none. A reader whose events no apply-templates in its template dispatches is warned
+of. The editor counts a mode a reader's events reach as one of records, by the formats it has been
+told of, both when a template is added to it and in the dispatch card's note; until the formats
+are known a call is not taken for a reader's. `Reads` has tests of its own.
+
 ### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 
-The guard is removed last, after every configuration that writes one has a `where` to move to,
-so that no step leaves the corpus without a spelling for what it does.
+The guard is removed in 4e, after every configuration that writes one has a `where` to move to,
+so that no step leaves the corpus without a spelling for what it does. Iterating a reader's events,
+4f, was 3b's until it was ruled to wait for built records; it touches no guard.
 
 | Step | What | Gate |
 |---|---|---|
@@ -842,6 +882,7 @@ so that no step leaves the corpus without a spelling for what it does.
 | 4c | **The parent's count** (M10). `match_limits` gains `"of": "parent"`; DS3 migration writes it in place of the guard over `matchIndex()` it writes now. | `015_regex_only_match` and `018_split_only_match` migrated anew, goldens unchanged; design 45's head-to-head unchanged |
 | 4d | **The warning under `any`** (M13). Where a `where` under `any` dispatch reads a variable a sibling template writes, the compiler warns, naming both. | a test that warns, and one under strict that does not |
 | 4e | **Guards go.** `Template.guard`, its JSON, `Level.guarded`, `Instrument.onGuard` and its trace, and their uses in the compiler, `RootPlanner` and `ReferenceCheck` go; the corpus's guards are rewritten as a `where`. | every golden unchanged; the full suite at the base and the head in an evening, filed in `design/benchmarks` |
+| 4f | **Events iterated** (M16, moved from 3b). `for-each` over a reader's events yields the format's natural items, built whole, which each format names; 3b refuses it, naming this step. It needs records built in the configuration (§6.7), so it follows 4b. | a fixture per format iterated; the refusal's test turned to a run |
 
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 

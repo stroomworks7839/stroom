@@ -20,7 +20,9 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
+import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 
@@ -130,6 +132,22 @@ class TestEncodingInheritance {
                 {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
                  "body": []}""";
         assertThat(reads(LATIN, reading, item)).containsEntry("item", List.of(Encoding.LATIN_1));
+        assertThat(handers(LATIN, reading, item)).containsEntry("item", List.of());
+    }
+
+    @Test
+    void aReadersDispatchHandsRecordsNotText() {
+        // Its events are records, as a read's are (design 51 step 3b)
+        final String reading = """
+                {"id": "ID", "name": "row", "encoding": "utf-8", "match": {"regex": {"pattern": "x"}},
+                 "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "name": "events"}},
+                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "items"}}]}""";
+        final String item = """
+                {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
+                 "body": []}""";
+        assertThat(reads(LATIN, reading, item)).containsEntry("item", List.of(Encoding.LATIN_1));
+        assertThat(handers(LATIN, reading, item)).containsEntry("item", List.of());
     }
 
     @Test
@@ -141,6 +159,30 @@ class TestEncodingInheritance {
 
     // Each template's readings by name, settled over a project of the templates given
     private static Map<String, List<Encoding>> reads(final String source, final String... templates) {
+        final List<Template> list = templates(source, templates);
+        final Encoding[][] reads = settle(source, list).reads();
+        final Map<String, List<Encoding>> byName = new LinkedHashMap<>();
+        for (int i = 0; i < reads.length; i++) {
+            byName.put(list.get(i).name(), Arrays.asList(reads[i]));
+        }
+        return byName;
+    }
+
+    // The names of the templates that hand each template text, by its name, "the run" for the run
+    private static Map<String, List<String>> handers(final String source, final String... templates) {
+        final List<Template> list = templates(source, templates);
+        final List<List<Integer>> handedBy = settle(source, list).handedBy();
+        final Map<String, List<String>> byName = new LinkedHashMap<>();
+        for (int i = 0; i < handedBy.size(); i++) {
+            byName.put(list.get(i).name(), handedBy.get(i).stream()
+                    .map(hander -> hander < 0 ? "the run" : list.get(hander).name())
+                    .toList());
+        }
+        return byName;
+    }
+
+    // The templates of a configuration in the encoding given, each "ID" made an id
+    private static List<Template> templates(final String source, final String... templates) {
         final List<String> numbered = new ArrayList<>();
         for (int i = 0; i < templates.length; i++) {
             numbered.add(templates[i].replace("\"ID\"",
@@ -151,19 +193,19 @@ class TestEncodingInheritance {
                  "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "%s"},
                  "templates": [%s]}
                 """.formatted(source, String.join(",\n", numbered)));
-        final List<Template> list = project.templates();
+        return project.templates();
+    }
+
+    // What the templates read, settled as a compile settles them, with JSON to read
+    private static EncodingInheritance.Readings settle(final String source, final List<Template> list) {
         final Encoding[] declared = new Encoding[list.size()];
         for (int i = 0; i < declared.length; i++) {
             final String label = list.get(i).encoding();
             final Encoding named = label == null ? null : Encoding.fromLabel(label);
             declared[i] = named == Encoding.AUTO ? null : named;
         }
-        final Encoding[][] reads = EncodingInheritance.settle(list, declared, Encoding.fromLabel(source)).reads();
-        final Map<String, List<Encoding>> byName = new LinkedHashMap<>();
-        for (int i = 0; i < reads.length; i++) {
-            byName.put(list.get(i).name(), Arrays.asList(reads[i]));
-        }
-        return byName;
+        return EncodingInheritance.settle(list, declared, Encoding.fromLabel(source),
+                Reads.of(list, FormatRegistry.builder().register(new JsonFormat()).build()));
     }
 
     // A row of the root mode, declaring the encoding given or none, handing its group 1 to the mode

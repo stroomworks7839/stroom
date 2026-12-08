@@ -73,6 +73,7 @@ import stroom.shapeshifter.config.OutputNode.Variable;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
@@ -134,6 +135,9 @@ public class InstructionEditController extends Controller {
     private Predicate<String> onDeclare = name -> false;
     // The project as it is now, for what the card says of the mode it dispatches into
     private Supplier<Project> project = () -> null;
+    // The template the card is in, as it is now, whose call to a format may bind the events the
+    // card dispatches (design 51 M16)
+    private Supplier<Template> template = () -> null;
     private OnTry onTry = (read, mode, binary) -> {
     };
 
@@ -217,14 +221,15 @@ public class InstructionEditController extends Controller {
         final boolean formable = node == null || FORMABLE.contains(kind) && spellable(node);
         if (!formable) {
             // The wire form, with the kind fixed: a transform, a card whose reference is a path and
-            // has no field spelling, or a call giving a format options, which the form has no field for
+            // has no field spelling, or a call giving a format a route, options or an encoding, which
+            // the form has no field for
             showKind(WIRE);
             view.setKind(kind);
             view.setWire(JsonText.printPretty(ProjectJson.writeOutput(node)));
             view.setForced(true);
             view.setNote(readerCall
-                    ? "This call gives a format options or an encoding, which the form has no field for, so it"
-                      + " is edited as its wire form."
+                    ? "This call gives a format a route, options or an encoding, which the form has no field"
+                      + " for, so it is edited as its wire form."
                     : FORMABLE.contains(kind)
                     ? "This " + kind + " holds a reference with no field spelling — a path, an accessor — so it"
                       + " is edited as its wire form."
@@ -313,17 +318,18 @@ public class InstructionEditController extends Controller {
         return true;
     }
 
-    /// Whether a node is a call giving a format options or an encoding (design 51 M24), which the
-    /// call's form has no field for, and would drop.
+    /// Whether a node is a call giving a format a route, options or an encoding (design 51 M16,
+    /// M24), which the call's form has no field for, and would drop.
     ///
     /// @param node any node, null included
     /// @return true for such a call
     static boolean beyondTheCallForm(final OutputNode node) {
-        return node instanceof final Call call && (!call.options().isEmpty() || call.encoding() != null);
+        return node instanceof final Call call
+               && (call.route() != null || !call.options().isEmpty() || call.encoding() != null);
     }
 
     /// Whether the form can show a node: every reference it would show has a field spelling, and a
-    /// call gives no format options or an encoding, which it has no field for.
+    /// call gives no format a route, options or an encoding, which it has no field for.
     public static boolean spellable(final OutputNode node) {
         if (node instanceof ValueOf v) {
             return Instructions.spell(v.select()) != null;
@@ -746,6 +752,10 @@ public class InstructionEditController extends Controller {
     public void setFormats(final ShapeshifterFormats told) {
         formats = told;
         view.setFormats(told.getFormats());
+        // Known now, a format's call may be what the dispatch reads
+        if ("apply-templates".equals(view.getKind())) {
+            noteMode();
+        }
     }
 
     // The read the form holds, or null for none. A format this Stroom does not have has no form
@@ -1043,10 +1053,29 @@ public class InstructionEditController extends Controller {
         this.project = project;
     }
 
+    /// The template the card is in, as it is when asked, for whether the card's dispatch reads a
+    /// reader's events, which a call to a format in it binds (design 51 M16).
+    ///
+    /// @param template Gives the template.
+    public void setTemplate(final Supplier<Template> template) {
+        this.template = template;
+    }
+
     // Says beneath the mode where the read and the mode's templates disagree (design 50 Q-E4)
     private void noteMode() {
         view.setModeNote(Modes.readNote(project.get(), blankToNull(view.getMode()),
-                view.getReadFormat() != null));
+                view.getReadFormat() != null || readsEvents()));
+    }
+
+    // Whether the card's select is a reader's events, which a call to a format in its template
+    // binds (design 51 M16): a select that does not read as a reference yet is none
+    private boolean readsEvents() {
+        try {
+            return Modes.readsEvents(template.get(), Instructions.read(view.getField(0).trim()),
+                    ReadForms.names(formats));
+        } catch (final ConfigException e) {
+            return false;
+        }
     }
 
     /// Says whether a `for-each` or a `for-each-group` holds the card, where `index()` is set

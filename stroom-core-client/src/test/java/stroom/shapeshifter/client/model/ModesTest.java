@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.Choose;
 import stroom.shapeshifter.config.OutputNode.Element;
 import stroom.shapeshifter.config.OutputNode.If;
@@ -37,11 +38,15 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Modes exist through templates and apply sites; the editor's rewrites reach both, at any depth.
 class ModesTest {
+
+    // The formats the server has, as far as a test needs: a call to json is a reader's
+    private static final Set<String> JSON = Set.of("json");
 
     private static ApplyTemplates apply(final String mode) {
         return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
@@ -401,6 +406,11 @@ class ModesTest {
         assertThat(Modes.removeQuestion("kv", 2)).contains("2 apply-templates sites still dispatch into it");
     }
 
+    // A call to the function or format named, of the match, its result bound to `x`
+    private static Call reader(final String function) {
+        return new Call(function, List.of(ProjectJson.readRefOrName("$0")), null, Map.of(), null, "x");
+    }
+
     private static ApplyTemplates reading(final String mode) {
         return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
                 ApplyDirective.DEFAULT_MAX_DEPTH, false, null, new ReadFormat("json", Route.ROOT, Map.of())));
@@ -466,10 +476,10 @@ class ModesTest {
                 template("root", null, List.of(
                         apply("lines"),
                         new If(new Condition.IsFirst(), List.of(reading("rows")))))), null);
-        assertThat(Modes.readInto(project, "rows")).isTrue();
-        assertThat(Modes.readInto(project, "lines")).isFalse();
-        assertThat(Modes.readInto(project, null)).isFalse();
-        assertThat(Modes.readInto(null, "rows")).isFalse();
+        assertThat(Modes.readInto(project, "rows", JSON)).isTrue();
+        assertThat(Modes.readInto(project, "lines", JSON)).isFalse();
+        assertThat(Modes.readInto(project, null, JSON)).isFalse();
+        assertThat(Modes.readInto(null, "rows", JSON)).isFalse();
     }
 
     @Test
@@ -480,11 +490,46 @@ class ModesTest {
                 template("root", null, List.of(reading("rows"), apply("items"), apply("lines"))),
                 matching("item", "items", RECORD),
                 template("line", "lines", List.of())), null);
-        assertThat(Modes.ofRecords(project, "rows")).isTrue();
-        assertThat(Modes.ofRecords(project, "items")).isTrue();
-        assertThat(Modes.ofRecords(project, "lines")).isFalse();
-        assertThat(Modes.ofRecords(project, null)).isFalse();
-        assertThat(Modes.ofRecords(null, "rows")).isFalse();
+        assertThat(Modes.ofRecords(project, "rows", JSON)).isTrue();
+        assertThat(Modes.ofRecords(project, "items", JSON)).isTrue();
+        assertThat(Modes.ofRecords(project, "lines", JSON)).isFalse();
+        assertThat(Modes.ofRecords(project, null, JSON)).isFalse();
+        assertThat(Modes.ofRecords(null, "rows", JSON)).isFalse();
+    }
+
+    @Test
+    void aModeAReadersEventsReachIsOneOfRecords() {
+        // A call to a format binds `x`, which the dispatch selects (design 51 M16)
+        final Project project = new Project("p", 5, null, List.of(
+                template("root", null, List.of(reader("json"), apply("rows"))),
+                template("other", null, List.of(apply("lines")))), null);
+
+        assertThat(Modes.readInto(project, "rows", JSON)).isTrue();
+        assertThat(Modes.ofRecords(project, "rows", JSON)).isTrue();
+        // Another template's `x` is its own, and nothing reads it
+        assertThat(Modes.readInto(project, "lines", JSON)).isFalse();
+        // Until the formats are known, a call is not known for a reader's
+        assertThat(Modes.readInto(project, "rows", Set.of())).isFalse();
+    }
+
+    @Test
+    void aFunctionsResultDispatchedIsNoReadersEvents() {
+        final Project project = new Project("p", 5, null, List.of(
+                template("root", null, List.of(reader("upper"), apply("rows")))), null);
+
+        assertThat(Modes.readInto(project, "rows", JSON)).isFalse();
+    }
+
+    @Test
+    void aDispatchSelectsAReadersEventsByTheirNameAlone() {
+        final Template template = template("root", null,
+                List.of(new Element("e", null, false, List.of(reader("json")))));
+
+        assertThat(Modes.readsEvents(template, ProjectJson.readRefOrName("x"), JSON)).isTrue();
+        assertThat(Modes.readsEvents(template, ProjectJson.readRefOrName("y"), JSON)).isFalse();
+        assertThat(Modes.readsEvents(template, ProjectJson.readRefOrName("$1"), JSON)).isFalse();
+        assertThat(Modes.readsEvents(template, null, JSON)).isFalse();
+        assertThat(Modes.readsEvents(null, ProjectJson.readRefOrName("x"), JSON)).isFalse();
     }
 
     @Test

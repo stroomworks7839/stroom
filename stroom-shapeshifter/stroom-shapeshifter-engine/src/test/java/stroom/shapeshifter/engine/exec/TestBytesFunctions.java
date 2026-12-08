@@ -258,12 +258,12 @@ class TestBytesFunctions {
     }
 
     @Test
-    void aReadersEventsCannotYetBeCalled() {
+    void onlyAFormatsCallReturnsEvents() {
         final String body = "[{\"call\": {\"function\": \"read\", \"select\": [" + PAYLOAD + "]}}]";
 
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' calls 'read', which returns a reader's events, which a configuration"
-                            + " cannot yet hold or dispatch (design 51 phase 3).");
+                .hasMessage("Template 'line' calls function 'read', which says it returns a reader's events: only a"
+                            + " format's call returns them (design 51 M20).");
     }
 
     @Test

@@ -69,6 +69,14 @@ class TestRootPlanner {
     // The one apply-templates that reads the input as a format that seeks
     private static final String SEEKING_READ = READ.replace("\"json\"", "\"seeking\"");
 
+    // A reader's call of the input as JSON, its events bound to `events` (design 51 step 3b)
+    private static final String CALL = """
+            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}}""";
+
+    // The dispatch of the reader's events into mode `records`
+    private static final String DISPATCH = """
+            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}}""";
+
     // Each line written out by a root that loops over the input through the window
     private static final String WINDOW = """
             {"name": "window", "version": 5,
@@ -97,6 +105,24 @@ class TestRootPlanner {
 
         assertThat(plan("", element).readsOnce()).isTrue();
         assertThat(plan("", branch).readsOnce()).isTrue();
+    }
+
+    @Test
+    void aReadersCallDispatchedOnceReadsItOnce() {
+        assertThat(plan("", "[" + CALL + ", " + DISPATCH + "]").readsOnce()).isTrue();
+    }
+
+    @Test
+    void aReadersEventsDispatchedTwiceDoNotReadItOnce() {
+        assertThat(plan("", "[" + CALL + ", " + DISPATCH + ", " + DISPATCH + "]").readsOnce()).isFalse();
+    }
+
+    @Test
+    void aReadersCallOfAFormatThatSeeksSeeks() {
+        final String call = CALL.replace("\"json\"", "\"seeking\"");
+
+        assertThat(compile(project("", "[" + call + ", " + DISPATCH + "]", "")).seeks())
+                .contains(new RootPlan.Seek("source", "seeking"));
     }
 
     @Test

@@ -153,6 +153,8 @@ public final class Compiler {
             throw new ConfigException(e.getMessage());
         }
         final Functions functions = new Functions(registry, formats);
+        // What each dispatch reads, by a read on it or a reader's events it selects (design 51 M16)
+        final Reads dispatchReads = Reads.of(project.templates(), formats);
         // A transcode-family source (design 19 phase 6) is decoded whole to UTF-8 before the
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
@@ -162,8 +164,8 @@ public final class Compiler {
                 ? source
                 : null;
         if (transcodeFrom != null) {
-            refuseStreamRoot(project, transcodeFrom);
-            refuseBinaryReads(project, transcodeFrom, formats);
+            refuseStreamRoot(project, transcodeFrom, dispatchReads);
+            refuseBinaryReads(project, transcodeFrom, formats, dispatchReads);
         }
         final Encoding encoding = transcodeFrom != null
                 ? Encoding.UTF_8
@@ -172,7 +174,7 @@ public final class Compiler {
         // variable — the same shape the match compiler interns patterns with, and no second
         // walk to keep in step with the first (design 30 §5.5).
         final Interner names = new Interner();
-        names.bytes(BytesParams.of(project));
+        names.bytes(BytesParams.of(project, dispatchReads));
         // Every declaration first (design 35 §5): what a name holds decides how a capture or a
         // bind anywhere writes it, and a template's captures may be declared by a template
         // compiled after it.
@@ -186,7 +188,8 @@ public final class Compiler {
         final List<CompiledTemplate> templates = new ArrayList<>(project.templates().size());
         final List<Message> warnings = new ArrayList<>();
 
-        final BodyCompiler bodies = new BodyCompiler(matches.patterns(), project, functions, names, formats);
+        final BodyCompiler bodies =
+                new BodyCompiler(matches.patterns(), project, functions, names, formats, dispatchReads);
         // How often the document template reads its group 0, the input, which a stream root that
         // reads it once is handed read once in order (design 50 Q-S1)
         int documentReads = 0;
@@ -198,7 +201,7 @@ public final class Compiler {
             declarations[i] = declaredEncoding(project.templates().get(i), transcodeFrom);
         }
         final EncodingInheritance.Readings settled =
-                EncodingInheritance.settle(project.templates(), declarations, encoding);
+                EncodingInheritance.settle(project.templates(), declarations, encoding, dispatchReads);
         final Encoding[][] reads = settled.reads();
         // A template handed text in more than one encoding is compiled for each: these are its
         // others, beside the one in the list every template is in, by position
@@ -256,10 +259,10 @@ public final class Compiler {
         TemplateUses.lintDispatch(project, templates, uses, warnings);
         // A read's refusals first: a mode a read reaches is refused for what the read finds there,
         // before the mode's kinds are compared
-        TemplateUses.refuseReads(project, uses);
-        TemplateUses.refuseMixedModes(project);
+        TemplateUses.refuseReads(project, uses, dispatchReads);
+        TemplateUses.refuseMixedModes(project, dispatchReads);
         TemplateUses.refuseDocumentCaptures(project);
-        final boolean structured = bodyChecks(project, registry, warnings);
+        final boolean structured = bodyChecks(project, registry, dispatchReads, warnings);
         // The bodies were compiled before the templates they name existed; now they do. This
         // runs before the graph is built rather than after, because linking interns the last
         // names — a call's parameters — and the table handed to the graph has to be the finished
@@ -270,7 +273,7 @@ public final class Compiler {
         bodies.link(compiled, variants, encoding);
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
-                RootPlanner.plan(project, compiled, formats, documentReads));
+                RootPlanner.plan(project, compiled, formats, documentReads, dispatchReads));
     }
 
     /// A template's match compiled for an encoding, and where the encoding is one it inherits
@@ -364,8 +367,9 @@ public final class Compiler {
     /// @return whether any template writes structure (design 20 §7)
     private static boolean bodyChecks(final Project project,
                                       final FunctionRegistry registry,
+                                      final Reads reads,
                                       final List<Message> warnings) {
-        final ReferenceCheck references = new ReferenceCheck(project, registry, warnings);
+        final ReferenceCheck references = new ReferenceCheck(project, registry, reads, warnings);
         boolean structured = false;
         for (final Template template : project.templates()) {
             references.template(template);
@@ -475,11 +479,12 @@ public final class Compiler {
     // stored, and is not refused; one that hands them to a byte mode is, above.
     private static void refuseBinaryReads(final Project project,
                                           final Encoding transcodeFrom,
-                                          final FormatRegistry formats) {
+                                          final FormatRegistry formats,
+                                          final Reads reads) {
         for (final Template template : project.templates()) {
             final String format = template.match() instanceof MatchExpression.Source
                     ? null
-                    : RootPlanner.binaryRead(template, formats);
+                    : RootPlanner.binaryRead(template, formats, reads);
             if (format != null) {
                 throw new ConfigException("Template '" + template.name() + "' reads " + format + ", a binary "
                                           + "format, from the input's bytes, but the source is "
@@ -489,10 +494,10 @@ public final class Compiler {
         }
     }
 
-    private static void refuseStreamRoot(final Project project, final Encoding transcodeFrom) {
+    private static void refuseStreamRoot(final Project project, final Encoding transcodeFrom, final Reads reads) {
         for (final Template template : project.templates()) {
-            if (template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template)
-                && !(template.captures().isEmpty() && RootPlanner.onlyReads(template.body()))) {
+            if (template.match() instanceof MatchExpression.Source && RootPlanner.streamRoot(template, reads)
+                && !(template.captures().isEmpty() && reads.only(template, template.body()))) {
                 throw new ConfigException("Template '" + template.name() + "' reads its input as a stream, its"
                                           + " bytes as stored, but the source is " + transcodeFrom.label()
                                           + ", which is decoded to UTF-8 before it is read, and every byte mode"

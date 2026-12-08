@@ -23,6 +23,7 @@ import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.Patterns;
 import stroom.shapeshifter.client.model.Profile;
 import stroom.shapeshifter.client.model.ProjectHost;
+import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.TemplateRowData;
 import stroom.shapeshifter.client.model.Templates;
@@ -245,9 +246,10 @@ public class TemplatePanelController extends Controller {
             names.add(template.name());
         }
         final Template created = Templates.create(unused(NEW_TEMPLATE, names), mode, false);
-        // A mode of records, which a read reaches or a record template is already in, is matched
-        // only by record templates
-        final Template template = Modes.ofRecords(host.getProject(), mode)
+        // A mode of records, which a read or a reader's events reach or a record template is already
+        // in, is matched only by record templates. A reader's call is known by its format, which
+        // the host knows once a card has asked for the formats
+        final Template template = Modes.ofRecords(host.getProject(), mode, ReadForms.names(host.knownFormats()))
                 ? Templates.withMatch(created, new MatchExpression.Record(List.of()))
                 : created;
         host.replace(host.withTemplate(template));

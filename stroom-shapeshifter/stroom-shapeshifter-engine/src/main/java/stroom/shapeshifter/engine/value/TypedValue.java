@@ -967,6 +967,57 @@ public sealed interface TypedValue {
         }
     }
 
+    /// A reader's events, unread (design 51 M16): what a call to a format binds, the bytes it reads
+    /// in the encoding the call says they are in. Nothing is read until a dispatch reads them,
+    /// whose mode's templates the reader was made for when the project compiled. Like a stream it is
+    /// never text or bytes by itself; only a dispatch reads it.
+    ///
+    /// @param bytes the bytes the reader reads: held, a stream, or what has none to read
+    record Events(TypedValue bytes) implements TypedValue {
+
+        /// Events, checked however they are made.
+        ///
+        /// @throws NullPointerException where there are no bytes
+        public Events {
+            java.util.Objects.requireNonNull(bytes, "bytes");
+        }
+
+        @Override
+        public boolean isEmpty() {
+            return bytes.isEmpty();
+        }
+
+        @Override
+        public byte[] asBytes() {
+            throw new IllegalStateException("A reader's events have no byte form; dispatch them with apply-templates");
+        }
+
+        @Override
+        public String asString() {
+            throw new IllegalStateException("A reader's events have no text form; dispatch them with apply-templates");
+        }
+
+        @Override
+        public java.lang.Double asNumber() {
+            return null;
+        }
+
+        @Override
+        public Long asInteger() {
+            return null;
+        }
+
+        @Override
+        public Boolean asBoolean() {
+            return null;
+        }
+
+        @Override
+        public String toString() {
+            return "events read from " + bytes;
+        }
+    }
+
     // -----------------------------------------------------------------------------------
     // Collections: values that hold values (design 35 §5)
     // -----------------------------------------------------------------------------------

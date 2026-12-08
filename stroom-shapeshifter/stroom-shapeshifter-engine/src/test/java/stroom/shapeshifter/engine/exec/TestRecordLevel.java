@@ -292,6 +292,59 @@ class TestRecordLevel {
     }
 
     @Test
+    void aReadersCallOfACaptureDispatchedReadsItsRecords() {
+        // A reader's call binds its events, and the dispatch reads them by the mode's templates
+        // (design 51 step 3b)
+        final Outcome outcome = run(project(called("json", "items[*]", null), record("t", "[\"v\"]", null, "", "v")),
+                ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("1;2;3;\n");
+    }
+
+    @Test
+    void aReadersCallOfBytesHeldInAVariableReadsThemAsTheyAre() {
+        final String project = project(called("json", "items[*]", null), record("t", "[\"v\"]", null, "", "v"))
+                .replace("\"match\": {\"regex\"",
+                        "\"declarations\": [{\"name\": \"payload\", \"type\": \"bytes\"}],"
+                        + " \"captures\": [{\"name\": \"payload\", \"select\": {\"group\": 1}}],"
+                        + " \"match\": {\"regex\"")
+                .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}");
+
+        final Outcome outcome = run(project, ITEMS);
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("1;2;3;\n");
+    }
+
+    @Test
+    void aReadersCallOfACaptureReadsByTheEncodingTheCaptureCarries() {
+        // With no encoding on the call, the group is read in the windows-1252 it was matched in
+        // (design 51 M24)
+        assertThat(inWindows1252(called("json", "items[*]", null), "{\"items\": [{\"v\": \"café\"}, {\"v\": \"€1\"}]}\n"
+                .getBytes(Charset.forName("windows-1252")))).isEqualTo("café;€1;\n");
+    }
+
+    @Test
+    void aReadersCallOfACaptureReadsByItsOwnEncodingAheadOfTheCaptures() {
+        // UTF-8 in a windows-1252 line, which the call says it is in: read as UTF-8, where the
+        // capture's own encoding would make é two characters
+        assertThat(inWindows1252(called("json", "items[*]", "utf-8"),
+                "{\"items\": [{\"v\": \"café\"}]}\n".getBytes(StandardCharsets.UTF_8))).isEqualTo("café;\n");
+    }
+
+    @Test
+    void aReadersCallOfACaptureThatIsNoJsonSaysWhyAsTheReadDid() {
+        final Outcome called = run(project(called("json", "items[*]", null), record("t", "[\"v\"]", null, "", "v")),
+                "not json\n");
+        final Outcome read = run(project(read(JSON_ITEMS, "strict"), record("t", "[\"v\"]", null, "", "v")),
+                "not json\n");
+
+        assertThat(called.messages()).isNotEmpty();
+        assertThat(called).isEqualTo(read);
+    }
+
+    @Test
     void aGuardReadsTheParentsMatchCountForEveryRecord() {
         // The line is the parent's first match: `ta`'s guard sees 1 for every record, not the count
         // its own second record left
@@ -429,6 +482,27 @@ class TestRecordLevel {
     private static String read(final String read, final String dispatch) {
         return "{\"apply-templates\": {\"select\": LINE_SELECT, \"read\": " + read + ", \"dispatch\": \"" + dispatch
                + "\", \"mode\": \"events\"}}";
+    }
+
+    // A reader's call of the line's group 1 (or LINE_SELECT), its events bound to `events` and
+    // dispatched into mode `events` (design 51 step 3b)
+    private static String called(final String format, final String route, final String encoding) {
+        return "{\"call\": {\"function\": \"" + format + "\", \"select\": [LINE_SELECT], \"route\": \"" + route
+               + "\"" + (encoding == null ? "" : ", \"encoding\": \"" + encoding + "\"") + ", \"name\": \"events\"}},"
+               + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]},"
+               + " \"dispatch\": \"strict\", \"mode\": \"events\"}}";
+    }
+
+    // What a configuration declaring its input windows-1252, whose line holds the apply, writes
+    // from an input, which says nothing
+    private static String inWindows1252(final String apply, final byte[] input) {
+        final CompiledProject compiled = compile(project(apply, record("t", "[\"v\"]", null, "", "v"))
+                .replace("\"encoding\": \"utf-8\"}", "\"encoding\": \"windows-1252\"}"), formats());
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Run.stream(compiled, new ByteArrayInputStream(input),
+                new XmlByteSink(output), Instrument.NONE, RunMode.NORMAL, Services.NONE);
+        assertThat(messages).isEmpty();
+        return output.toString(StandardCharsets.UTF_8);
     }
 
     // A record template in mode `events` writing its prefix, its field `field` and a semicolon

@@ -473,6 +473,25 @@ class TestLevel {
     }
 
     @Test
+    void aCollectionHandedToAReadersCallHasNoBytesToRead() {
+        // A reader's call keeps a collection it is handed, for its dispatch to say what a read on
+        // the dispatch says of one (design 51 step 3b)
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1", 1));
+        final Reader inner = new Reader(record(0, 1, null, utf8("never"), null));
+        final String innerTemplate = template("inner", ROW, "").replace("\"mode\": \"records\"", "\"mode\": \"inner\"");
+
+        final Ran ended = runWhole(config(template("people", called("inner", "{\"label\": \"age\"}", "inner"), ""),
+                        innerTemplate),
+                Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
+                        "inner", inner), "x");
+
+        assertThat(ended.messages()).containsExactly(new Message(Severity.FATAL,
+                "Mode 'inner' is handed what is read as json, and was handed a list, which has no bytes to read"));
+        assertThat(inner.opened).isEmpty();
+    }
+
+    @Test
     void aNamedTemplateInAModeOfRecordsReadsNothing() {
         // A named template may sit in any mode, and an apply hands the level every template in
         // its mode: the record template reads, and the named one is passed over.
@@ -674,6 +693,13 @@ class TestLevel {
     private static String read(final String mode, final String capture, final String route) {
         return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": " + capture + "}]}, "
                + "\"read\": {\"format\": \"json\", \"route\": \"" + route + "\"}, \"mode\": \"" + mode + "\"}}";
+    }
+
+    // A reader's call of JSON from a capture, its events bound to `events` and dispatched into a mode
+    private static String called(final String mode, final String capture, final String route) {
+        return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": " + capture + "}]}],"
+               + " \"route\": \"" + route + "\", \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
+               + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"" + mode + "\"}}";
     }
 
     /// A configuration whose document hands its input to byte mode `rootMode`, reading nothing.

@@ -165,8 +165,9 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     /// (design 50 Q-P8), and checked as theirs are.
     ///
     /// @param project the configuration
+    /// @param reads   what each dispatch reads, which says whether the document is a stream root
     /// @throws ConfigException naming the template that mixes a mode, or the root's mode
-    static void refuseMixedModes(final Project project) {
+    static void refuseMixedModes(final Project project, final Reads reads) {
         final Set<String> recordModes = BodyCompiler.recordModes(project);
         for (final Template template : project.templates()) {
             if (recordModes.contains(template.mode()) && matchesBytes(template.match())) {
@@ -179,7 +180,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                 .filter(template -> template.match() instanceof MatchExpression.Source)
                 .findFirst()
                 .orElse(null);
-        if (document != null && RootPlanner.streamRoot(document)) {
+        if (document != null && RootPlanner.streamRoot(document, reads)) {
             // A stream root's apply-templates are dispatches like any other's (design 50 Q-P8)
             return;
         }
@@ -201,16 +202,18 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     ///
     /// @param project the configuration
     /// @param uses    each template's applies
+    /// @param reads   what each dispatch reads, by a read on it or a reader's events it selects
     /// @throws ConfigException naming the template a read cannot hand records to, or the dispatch
-    static void refuseReads(final Project project, final List<TemplateUses> uses) {
+    static void refuseReads(final Project project, final List<TemplateUses> uses, final Reads reads) {
         final Set<String> recordModes = BodyCompiler.recordModes(project);
         for (final TemplateUses use : uses) {
             for (final OutputNode.ApplyDirective directive : use.applies()) {
                 final String mode = directive.mode();
-                if (directive.read() != null) {
-                    refuseNonRecords(project, use.template(), directive);
+                final Reads.Read read = reads.of(use.template().name(), directive);
+                if (read != null) {
+                    refuseNonRecords(project, use.template(), directive, read.format());
                 }
-                if (directive.read() == null && !recordModes.contains(mode)) {
+                if (read == null && !recordModes.contains(mode)) {
                     continue;
                 }
                 final Dispatch effective = Dispatch.effective(directive.dispatch(), project);
@@ -272,12 +275,13 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     // A template in the mode a read reaches that is not a record, nor a named or the document's
     private static void refuseNonRecords(final Project project,
                                          final Template reading,
-                                         final OutputNode.ApplyDirective directive) {
+                                         final OutputNode.ApplyDirective directive,
+                                         final String format) {
         for (final Template template : project.templates()) {
             if (Objects.equals(template.mode(), directive.mode()) && matchesBytes(template.match())) {
                 throw new ConfigException("Template '" + template.name() + "' matches bytes in "
                                           + modeName(directive.mode()) + ", which template '" + reading.name()
-                                          + "' reads " + directive.read().format() + " into: a read hands a"
+                                          + "' reads " + format + " into: a read hands a"
                                           + " mode records, and only record templates match them");
             }
         }

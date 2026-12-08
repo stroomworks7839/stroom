@@ -17,7 +17,9 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatOption;
@@ -30,6 +32,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
+import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -38,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// A format called as a function is (design 51 step 3a): one name space with the registered
@@ -51,11 +55,21 @@ class TestReaderCalls {
              "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": BODY}
+               "declarations": DECLARATIONS, "body": BODY},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "record",
+               "body": []},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "LINE_NAME", "mode": "lines",
+               "match": {"regex": {"pattern": "x"}}, "body": LINE_BODY},
+              {"id": "00000000-0000-0000-0000-000000000004", "name": "named", "match": "named",
+               "param": NAMED_PARAMS, "body": NAMED_BODY}
              ]}
             """;
 
     private static final String DOCUMENT = "{\"parts\": [{\"capture\": {\"group\": 0}}]}";
+
+    // A dispatch of the events bound to `read` into the mode of records
+    private static final String DISPATCH = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
+                                           + " {\"var_id\": \"read\"}}]}, \"mode\": \"rows\"}}";
 
     private static final FunctionRegistry FUNCTIONS = FunctionRegistry.of(
             FunctionDefinition.of("upper", Signature.of(Kind.STRING, Kind.STRING), Purity.PURE,
@@ -67,12 +81,162 @@ class TestReaderCalls {
             .build();
 
     @Test
-    void aFormatCalledIsCheckedAndThenRefusedUntilStep3b() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, "{\"separator\": \";\"}", "windows-1252")))
+    void aFormatCalledAndItsEventsDispatchedCompile() {
+        final String body = then(call("lines", DOCUMENT, "{\"separator\": \";\"}", "windows-1252"), DISPATCH);
+
+        compile(body);
+    }
+
+    @Test
+    void aReadersEventsAreReadOnlyByTheirDispatch() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}");
+
+        assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls the format 'lines', whose events a configuration can hold and"
-                            + " dispatch from design 51 step 3b; until then, read it with a read on an"
-                            + " apply-templates");
+                .hasMessage("Template 'source' reads 'read', a reader's events, other than as what an"
+                            + " apply-templates selects: they are dispatched, and read nowhere else yet (design 51"
+                            + " step 3b)");
+    }
+
+    @Test
+    void aReadersEventsAreNotIteratedYet() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"body\": []}}");
+
+        assertThatThrownBy(() -> compile(body))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' walks 'read', a reader's events, which are dispatched with"
+                            + " apply-templates: iterating them waits for records built in the configuration"
+                            + " (design 51 §6.7, phase 4)");
+    }
+
+    @Test
+    void aReadersEventsAreBoundToANameNoDeclarationNames() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH);
+
+        assertThatThrownBy(() -> compile(body, "[{\"name\": \"read\", \"type\": \"scalar\"}]"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' binds a reader's events to 'read', which is declared: a reader's"
+                            + " events are bound to a name of the template's own, which no declaration names.");
+    }
+
+    @Test
+    void twoReadersEventsAreNotBoundToOneName() {
+        final String one = call("lines", DOCUMENT, null, null);
+        final String body = then(one, one.substring(1, one.length() - 1));
+
+        assertThatThrownBy(() -> compile(body))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' binds two readers' events to 'read': each reader's events have a name"
+                            + " of their own");
+    }
+
+    @Test
+    void aReadersEventsAreDispatchedOnlyIntoRecords() {
+        final String bytesMode = DISPATCH.replace("\"rows\"", "\"lines\"");
+        final String body = then(call("lines", DOCUMENT, null, null), bytesMode);
+
+        assertThatThrownBy(() -> compile(body))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' matches bytes in mode 'lines', which template 'source' reads lines"
+                            + " into: a read hands a mode records, and only record templates match them");
+    }
+
+    @Test
+    void aReadersEventsAreNotReadInAnotherTemplate() {
+        // The run's slot for a name is every template's, so a template called would be handed them
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"call-template\": {\"name\": \"named\", \"with-param\": []}}");
+
+        assertThatThrownBy(() -> compileWith(body, Map.of("NAMED_BODY",
+                "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'named' reads 'read', the name template 'source' binds a reader's events to:"
+                            + " they are read in the template that binds them alone.");
+    }
+
+    @Test
+    void aReadersEventsAreNotWalkedInAnotherTemplate() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH);
+
+        assertThatThrownBy(() -> compileWith(body, Map.of("NAMED_BODY",
+                "[{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"body\": []}}]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'named' reads 'read', the name template 'source' binds");
+    }
+
+    @Test
+    void anotherTemplateMayBindTheNameAsItsOwn() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH);
+
+        compileWith(body, Map.of("NAMED_PARAMS", "[{\"name\": \"read\"}]",
+                "NAMED_BODY", "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}]"));
+    }
+
+    @Test
+    void aReadersNameIsNotBoundInPlaceAgainInItsTemplate() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"for-each\": {\"select\": \"items\", \"as\": \"read\", \"body\": []}}");
+
+        assertThatThrownBy(() -> compile(body, "[{\"name\": \"items\", \"type\": \"list\"}]"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' binds 'read' in place, the name it binds a reader's events to: a"
+                            + " reader's events have a name of their own (design 51 M16).");
+    }
+
+    @Test
+    void aDispatchOfAReadersEventsTakesNoRead() {
+        final String body = then(call("lines", DOCUMENT, null, null),
+                DISPATCH.replace("\"mode\"", "\"read\": {\"format\": \"lines\"}, \"mode\""));
+
+        assertThatThrownBy(() -> compile(body))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' dispatches 'read', a reader's events, with a read: its call reads"
+                            + " them, so their dispatch takes no read");
+    }
+
+    @Test
+    void aReadersEventsNeverDispatchedAreWarnedOf() {
+        assertThat(compileWith("[]", Map.of("LINE_BODY", call("lines", DOCUMENT, null, null))).warnings())
+                .extracting(Message::text)
+                .containsExactly("Template 'line' calls lines and binds its events to 'read', which no"
+                                 + " apply-templates in it dispatches: the reader is never read (design 51 M16).");
+        assertThat(compileWith("[]", Map.of("LINE_BODY", then(call("lines", DOCUMENT, null, null), DISPATCH)))
+                .warnings()).isEmpty();
+    }
+
+    @Test
+    void aTemplateSharingAnothersNameKeepsItsReaders() {
+        // The line template named as the record template before it, which binds no reader: a lookup
+        // by the name finds the line's reader all the same
+        compileWith("[]", Map.of("LINE_NAME", "row", "LINE_BODY", then(call("lines", DOCUMENT, null, null),
+                DISPATCH)));
+    }
+
+    @Test
+    void aReadersCallBindsItsEventsToAName() {
+        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, null).replace(", \"name\": \"read\"", "")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' calls lines and writes what it returns: a reader's events are bound"
+                            + " to a name, which an apply-templates dispatches");
+    }
+
+    @Test
+    void aRouteOnAFunctionIsRefused() {
+        assertThatThrownBy(() -> compile(call("upper", DOCUMENT, null, null).replace("\"select\"",
+                "\"route\": \"a[*]\", \"select\"")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' gives function 'upper' a route, which only a format's call takes"
+                            + " (design 51 M16, M24)");
+    }
+
+    @Test
+    void aRouteAFormatTakesNoneOfIsRefused() {
+        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, null).replace("\"select\"",
+                "\"route\": \"a[*]\", \"select\"")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' calls lines: The lines format takes no route, and was given a[*]");
     }
 
     @Test
@@ -88,7 +252,7 @@ class TestReaderCalls {
                 FunctionDefinition.of("lines", Signature.of(Kind.STRING), Purity.PURE,
                         context -> args -> TypedValue.of("not a reader")));
 
-        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(PROJECT.replace("BODY", "[]")), clashing,
+        assertThatThrownBy(() -> Shapeshifter.compile(project("[]", "[]"), clashing,
                 FORMATS))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("A format and a function are both named [lines]: a call names either, so each name is"
@@ -107,7 +271,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(call("upper", DOCUMENT, "{\"separator\": \";\"}", null)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' gives function 'upper' options, which only a format's call takes"
-                            + " (design 51 M24)");
+                            + " (design 51 M16, M24)");
     }
 
     @Test
@@ -115,13 +279,13 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(call("upper", DOCUMENT, "{\"separator\": \";\"}", "utf-8")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' gives function 'upper' options and an encoding, which only a"
-                            + " format's call takes (design 51 M24)");
+                            + " format's call takes (design 51 M16, M24)");
     }
 
     @Test
     void anUnknownNameWithFormatsRegisteredIsNotToldThereAreNone() {
-        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(PROJECT.replace("BODY",
-                call("jsno", DOCUMENT, null, null))), FunctionRegistry.EMPTY, FORMATS))
+        assertThatThrownBy(() -> Shapeshifter.compile(project(call("jsno", DOCUMENT, null, null), "[]"),
+                FunctionRegistry.EMPTY, FORMATS))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Unknown function or format: 'jsno'");
     }
@@ -131,7 +295,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(call("upper", DOCUMENT, null, "utf-8")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' gives function 'upper' an encoding, which only a format's call takes"
-                            + " (design 51 M24)");
+                            + " (design 51 M16, M24)");
     }
 
     @Test
@@ -182,8 +346,39 @@ class TestReaderCalls {
                + ", \"name\": \"read\"}}]";
     }
 
-    private static void compile(final String body) {
-        Shapeshifter.compile(ProjectReader.read(PROJECT.replace("BODY", body)), FUNCTIONS, FORMATS);
+    // A body with more nodes written after it
+    private static String then(final String body, final String... nodes) {
+        return body.substring(0, body.length() - 1) + ", " + String.join(", ", nodes) + "]";
+    }
+
+    private static CompiledProject compile(final String body) {
+        return compile(body, "[]");
+    }
+
+    private static CompiledProject compile(final String body, final String declarations) {
+        return compileWith(body, Map.of("DECLARATIONS", declarations));
+    }
+
+    // The project with the document's body given and any other of its placeholders filled as given,
+    // the rest left empty: the line template's name and body, and the named template's parameters
+    // and body
+    private static CompiledProject compileWith(final String body, final Map<String, String> filled) {
+        String project = PROJECT;
+        for (final Map.Entry<String, String> fill : filled.entrySet()) {
+            project = project.replace(fill.getKey(), fill.getValue());
+        }
+        return Shapeshifter.compile(filled(project, body), FUNCTIONS, FORMATS);
+    }
+
+    private static Project project(final String body, final String declarations) {
+        return filled(PROJECT.replace("DECLARATIONS", declarations), body);
+    }
+
+    // A project's text with the document's body given and every placeholder left empty
+    private static Project filled(final String project, final String body) {
+        return ProjectReader.read(project.replace("LINE_BODY", "[]").replace("NAMED_BODY", "[]")
+                .replace("LINE_NAME", "line").replace("NAMED_PARAMS", "[]").replace("DECLARATIONS", "[]")
+                .replace("BODY", body));
     }
 
     /// A format of a test's own, text or binary, taking one option, a one-character separator,

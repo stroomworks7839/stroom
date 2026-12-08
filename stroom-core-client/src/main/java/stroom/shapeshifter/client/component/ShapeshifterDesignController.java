@@ -893,6 +893,11 @@ public class ShapeshifterDesignController
     }
 
     @Override
+    public ShapeshifterFormats knownFormats() {
+        return formats;
+    }
+
+    @Override
     public void formats(final Consumer<ShapeshifterFormats> then) {
         if (formats != null) {
             then.accept(formats);

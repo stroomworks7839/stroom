@@ -364,6 +364,16 @@ public sealed interface CompiledOp {
 
     }
 
+    /// A call to a format, a reader (design 51 M16): its events, unread, bound to a name, which the
+    /// apply-templates that dispatches them reads with the reader made for that dispatch's mode.
+    ///
+    /// @param bytes    what the reader reads
+    /// @param encoding the encoding the call says the bytes are in, or null for their own (M24)
+    /// @param name     the name the events are bound to
+    record CallReader(CompiledRef bytes, Encoding encoding, VarName name) implements CompiledOp {
+
+    }
+
     /// A call to a registered function (design 26): `select.get(i)` is the reference at
     /// position `i`, or null where `sequences.get(i)` names the list whose entries
     /// that position receives.

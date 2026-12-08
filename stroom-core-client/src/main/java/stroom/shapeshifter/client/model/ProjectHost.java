@@ -57,6 +57,14 @@ public interface ProjectHost {
     /// @param then Given the formats, now or when they arrive.
     void formats(Consumer<ShapeshifterFormats> then);
 
+    /// The record formats this Stroom has, where they have already been asked for and told, without
+    /// asking: what a call may name as a reader, as far as it is known (design 51 M20).
+    ///
+    /// @return The formats, or null until they are known.
+    default ShapeshifterFormats knownFormats() {
+        return null;
+    }
+
     /// Opens the workbench on a read, to try it on a sample pasted for it (design 50 step 4d).
     /// What opened it is left as it was behind the workbench.
     ///

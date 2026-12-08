@@ -248,7 +248,8 @@ class EveryVariantTest {
                 new OutputNode.ValueOf(ref()),
                 new OutputNode.Call("hex-to-dec", List.of(ref()), "called"),
                 // A reader's call, its options in the order written and its encoding (design 51 M24)
-                new OutputNode.Call("json", List.of(ref()), readerOptions(), "utf-16", "event"),
+                new OutputNode.Call("json", List.of(ref()), Route.parse("people[*]"), readerOptions(), "utf-16",
+                        "event"),
                 new OutputNode.If(eq(ref(), "x"), List.of(new OutputNode.Text("then"))),
                 new OutputNode.Choose(
                         List.of(new WhenBranch(new Condition.Compare(Condition.Compare.Op.NE,

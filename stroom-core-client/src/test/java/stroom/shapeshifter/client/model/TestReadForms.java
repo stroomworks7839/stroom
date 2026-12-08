@@ -60,6 +60,14 @@ class TestReadForms {
             false, false, OPTIONS);
 
     @Test
+    void theFormatsNamesAreWhatACallMayNameAsAReader() {
+        assertThat(ReadForms.names(new ShapeshifterFormats(List.of(JSON, DELIMITED))))
+                .containsExactlyInAnyOrder("json", "delimited");
+        assertThat(ReadForms.names(new ShapeshifterFormats(null))).isEmpty();
+        assertThat(ReadForms.names(null)).isEmpty();
+    }
+
+    @Test
     void noFormatIsNoRead() {
         assertThat(ReadForms.read(null, "people[*]", Map.of(), null)).isNull();
     }

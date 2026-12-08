@@ -64,11 +64,13 @@ final class RootPlanner {
     ///                  in the project
     /// @param documentReads how often the document template references its group 0, in its body and
     ///                  captures, a call counted as more than one
+    /// @param reads     what each dispatch reads
     /// @return the plan
     static RootPlan plan(final Project project,
                          final CompiledTemplate[] templates,
                          final FormatRegistry formats,
-                         final int documentReads) {
+                         final int documentReads,
+                         final Reads reads) {
         final CompiledTemplate source = Arrays.stream(templates)
                 .filter(t -> t.match() instanceof CompiledMatch.Source)
                 .findFirst()
@@ -90,18 +92,18 @@ final class RootPlanner {
 
         // Any read in the project, at any depth, that names a binary format makes its input bytes
         // no encoding describes (design 50 Q-S5)
-        final boolean binary = readsBinary(project, formats);
+        final boolean binary = readsBinary(project, formats, reads);
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
                     new CompiledOp.Element[0], NO_BODIES, null, binary, false, null);
         }
-        if (streamRoot(source.template())) {
+        if (streamRoot(source.template(), reads)) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
             // any template's does, rather than the first one's gating them all
-            final boolean once = readsOnce(source.template(), documentReads);
+            final boolean once = readsOnce(source.template(), documentReads, reads);
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
                     new CompiledOp.Element[0], NO_BODIES, source, binary, once,
-                    seek(source.template(), once, formats));
+                    seek(source.template(), once, formats, reads));
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
@@ -134,27 +136,37 @@ final class RootPlanner {
     /// @param document  the document template, a stream root
     /// @param readsOnce whether it reads its input once and does nothing else with it
     /// @param formats   the formats the compile reads with, which say which seek
+    /// @param reads     what each dispatch reads
     /// @return what seeks, or null where reading the input once, in order, is enough
-    static RootPlan.Seek seek(final Template document, final boolean readsOnce, final FormatRegistry formats) {
+    static RootPlan.Seek seek(final Template document,
+                              final boolean readsOnce,
+                              final FormatRegistry formats,
+                              final Reads reads) {
         if (!readsOnce) {
             return new RootPlan.Seek(document.name(), null);
         }
-        final String format = seekingRead(document.body(), formats);
+        final String format = seekingRead(document, document.body(), formats, reads);
         return format == null ? null : new RootPlan.Seek(document.name(), format);
     }
 
     // The format of a read in a body, any element or branch within it, that seeks, or null
-    private static String seekingRead(final List<OutputNode> body, final FormatRegistry formats) {
+    private static String seekingRead(final Template template,
+                                      final List<OutputNode> body,
+                                      final FormatRegistry formats,
+                                      final Reads reads) {
         for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
-                final RecordFormat format = formats.format(apply.directive().read().format());
+            final Reads.Read read = node instanceof final OutputNode.ApplyTemplates apply
+                    ? reads.of(template.name(), apply.directive())
+                    : null;
+            if (read != null) {
+                final RecordFormat format = formats.format(read.format());
                 if (format != null && format.access() == StreamSource.Access.SEEKABLE) {
                     return format.name();
                 }
             }
             if (node instanceof final OutputNode.Holder holder) {
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    final String seeking = seekingRead(inner, formats);
+                    final String seeking = seekingRead(template, inner, formats, reads);
                     if (seeking != null) {
                         return seeking;
                     }
@@ -171,23 +183,29 @@ final class RootPlanner {
     ///
     /// @param document      the document template, a stream root
     /// @param documentReads how often its body and captures reference its group 0
+    /// @param reads         what each dispatch reads
     /// @return whether its input can be handed to it read once in order
-    static boolean readsOnce(final Template document, final int documentReads) {
-        return document.guard() == null && documentReads == 1 && onlyReads(document.body())
-               && applies(document.body(), false) == 1;
+    static boolean readsOnce(final Template document, final int documentReads, final Reads reads) {
+        return document.guard() == null && documentReads == 1 && reads.only(document, document.body())
+               && applies(document, document.body(), false, reads) == 1;
     }
 
     // How many apply-templates a body runs that read its whole group 0: any that does not, or one
-    // in a for-each or a for-each-group, which may run it again and again, counts as more than one
-    private static int applies(final List<OutputNode> body, final boolean repeated) {
+    // in a for-each or a for-each-group, which may run it again and again, counts as more than one.
+    // What a dispatch reads is its read's bytes, a reader call's argument where it selects one's events
+    private static int applies(final Template template,
+                               final List<OutputNode> body,
+                               final boolean repeated,
+                               final Reads reads) {
         int count = 0;
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply) {
-                count += repeated || !wholeGroup(apply.directive().select()) ? 2 : 1;
+                final Reads.Read read = reads.of(template.name(), apply.directive());
+                count += repeated || !wholeGroup(read == null ? apply.directive().select() : read.bytes()) ? 2 : 1;
             }
             if (node instanceof final OutputNode.Holder holder) {
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    count += applies(inner, repeated || repeats(node));
+                    count += applies(template, inner, repeated || repeats(node), reads);
                 }
             }
         }
@@ -213,22 +231,23 @@ final class RootPlanner {
     /// any other document template's apply-templates is the loop over the input's bytes.
     ///
     /// @param document the document template
+    /// @param reads    what each dispatch reads
     /// @return whether it is a stream root
-    static boolean streamRoot(final Template document) {
+    static boolean streamRoot(final Template document, final Reads reads) {
         for (final CaptureBinding capture : document.captures()) {
             if (capture.select() instanceof final CaptureBinding.CaptureSource.Group group && group.group() == 0) {
                 return true;
             }
         }
-        return reads(document.body());
+        return reads.any(document, document.body());
     }
 
     // Whether any template of a project reads its input's bytes as a binary format, however deep,
     // and whether or not the root reaches it: conservative, as Q-S5 rules, where a read is
     // unreachable, which a project has no reason to hold
-    private static boolean readsBinary(final Project project, final FormatRegistry formats) {
+    private static boolean readsBinary(final Project project, final FormatRegistry formats, final Reads reads) {
         for (final Template template : project.templates()) {
-            if (binaryRead(template, formats) != null) {
+            if (binaryRead(template, formats, reads) != null) {
                 return true;
             }
         }
@@ -244,31 +263,36 @@ final class RootPlanner {
     ///
     /// @param template the template
     /// @param formats  the formats the compile reads with, which say which are binary
+    /// @param reads    what each dispatch reads
     /// @return the format's name, or null where the template reads none of the input as binary
-    static String binaryRead(final Template template, final FormatRegistry formats) {
+    static String binaryRead(final Template template, final FormatRegistry formats, final Reads reads) {
         if (template.match() instanceof MatchExpression.Record) {
             return null;
         }
-        return binaryRead(template, template.body(), formats);
+        return binaryRead(template, template.body(), formats, reads);
     }
 
     // The binary format an apply-templates in a body, any element or branch within it, reads the
     // template's input bytes as, or null
     private static String binaryRead(final Template template,
                                      final List<OutputNode> body,
-                                     final FormatRegistry formats) {
+                                     final FormatRegistry formats,
+                                     final Reads reads) {
         for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
-                final RecordFormat format = formats.format(apply.directive().read().format());
-                if (format != null && format.binary() && inputBytes(template, apply.directive().select())) {
+            final Reads.Read read = node instanceof final OutputNode.ApplyTemplates apply
+                    ? reads.of(template.name(), apply.directive())
+                    : null;
+            if (read != null) {
+                final RecordFormat format = formats.format(read.format());
+                if (format != null && format.binary() && inputBytes(template, read.bytes())) {
                     return format.name();
                 }
             }
             if (node instanceof final OutputNode.Holder holder) {
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    final String read = binaryRead(template, inner, formats);
-                    if (read != null) {
-                        return read;
+                    final String inInner = binaryRead(template, inner, formats, reads);
+                    if (inInner != null) {
+                        return inInner;
                     }
                 }
             }
@@ -291,43 +315,6 @@ final class RootPlanner {
                 && (binding.select() instanceof CaptureBinding.CaptureSource.Group
                     || binding.select() instanceof CaptureBinding.CaptureSource.Label)) {
                 return true;
-            }
-        }
-        return false;
-    }
-
-    /// Whether every apply-templates in a body, any element or branch within it, reads a format.
-    ///
-    /// @param body the body
-    /// @return true where none hands what it selects to a byte mode or a mode of values
-    static boolean onlyReads(final List<OutputNode> body) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() == null) {
-                return false;
-            }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (!onlyReads(inner)) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return true;
-    }
-
-    // Whether a body, any element or branch within it, holds an apply-templates that reads
-    private static boolean reads(final List<OutputNode> body) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply && apply.directive().read() != null) {
-                return true;
-            }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (reads(inner)) {
-                        return true;
-                    }
-                }
             }
         }
         return false;

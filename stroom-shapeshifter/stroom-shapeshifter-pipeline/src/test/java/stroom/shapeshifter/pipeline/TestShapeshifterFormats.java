@@ -42,9 +42,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -79,6 +82,24 @@ class TestShapeshifterFormats {
 
     private static final String INPUT = "{\"people\": [{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"},\n"
                                         + "            {\"name\": \"Bob\", \"age\": 7}]}";
+
+    /// Each line's JSON read by a reader's call in the encoding it names, and dispatched: its
+    /// events are held bytes, a group of the line (design 51 step 3b).
+    private static final String LINES = """
+            {"name": "lines", "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+               "match": {"regex": {"pattern": "(\\\\S+) ([^\\\\n]*)\\\\n"}},
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 2}}]}],
+                 "encoding": "utf-8", "name": "events"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "people"}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people", "match": "record",
+               "body": [{"value-of": {"parts": [{"capture": {"label": "name"}}]}}]}
+             ]}
+            """;
 
     /// A read of `people[*]` and nothing done with what it reads: the document reading its input
     /// into one record template with no body.
@@ -191,6 +212,11 @@ class TestShapeshifterFormats {
     /// parquet_cities' input, written by parquet-rs: three rows of id, city and population.
     private static final Path CITIES_INPUT = PROJECTS.resolve("parquet_cities").resolve("input.bin");
 
+    /// A dispatch of the input that reads a format: its select, the format, its route and its mode.
+    private static final Pattern READ = Pattern.compile("\\{\"apply-templates\": \\{\"select\": (\\{\"parts\":"
+            + " \\[\\{\"capture\": \\{\"group\": 0}}]}),\\s*\"read\": \\{\"format\": \"(\\w+)\"(?:, \"route\":"
+            + " \"([^\"]*)\")?}, \"mode\": \"(\\w+)\"}}");
+
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
         throw new IllegalStateException("no stream store here");
@@ -251,6 +277,39 @@ class TestShapeshifterFormats {
                 .extracting(ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
                 .containsExactly(tuple((long) INPUT.indexOf(ann), ann.length()),
                         tuple((long) INPUT.indexOf(bob), bob.length()));
+    }
+
+    /// A reader's call dispatched from the input is placed where its records lie, as the read on
+    /// the dispatch was (design 51 step 3b).
+    @Test
+    void aJsonReadersCallIsPlacedWhereItsRecordsLie() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(called(READ_ALONE, null),
+                INPUT));
+
+        assertThat(trace.getMessages()).isEmpty();
+        final String ann = "{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"}";
+        final String bob = "{\"name\": \"Bob\", \"age\": 7}";
+        assertThat(trace.getFrames())
+                .extracting(ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
+                .containsExactly(tuple((long) INPUT.indexOf(ann), ann.length()),
+                        tuple((long) INPUT.indexOf(bob), bob.length()));
+    }
+
+    /// A reader's call of a line's group, in the encoding it names, is placed where its records lie
+    /// in the input: the group retagged is the same bytes.
+    @Test
+    void aReadersCallOfAGroupInAnEncodingIsPlacedWhereItsRecordsLie() {
+        final String ann = "{\"name\": \"Ann\", \"age\": 41}";
+        final String bob = "{\"name\": \"Bob\", \"age\": 7}";
+        final String input = "a " + ann + "\nb " + bob + "\n";
+
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(LINES, input));
+
+        assertThat(trace.getMessages()).isEmpty();
+        assertThat(trace.getFrames()).filteredOn(frame -> "person".equals(frame.getTemplateName()))
+                .extracting(ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
+                .containsExactly(tuple((long) input.indexOf(ann), ann.length()),
+                        tuple((long) input.indexOf(bob), bob.length()));
     }
 
     /// A sample the reader cannot read says so in the preview's messages, for the sample page to
@@ -443,26 +502,16 @@ class TestShapeshifterFormats {
     /// @throws Exception when the fixture cannot be read
     @Test
     void aBinaryReadWithNoEncodingDeclaredIsNotSniffed() throws Exception {
-        final String undeclared = CITIES_BELOW.replace(", \"encoding\": \"utf-8\"", "");
-        assertThat(undeclared).doesNotContain("encoding");
-        final EventRecorder recorder = new EventRecorder();
-        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final ShapeshifterReader parser = (ShapeshifterReader) parser(undeclared);
-        parser.setContentHandler(recorder);
-        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+        assertBinaryReadNotSniffed(CITIES_BELOW);
+    }
 
-        parser.parse(new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT))));
-
-        assertThat(receiver.getIndicatorsMap()).isEmpty();
-        assertThat(recorder.events()).contains("characters \"London 8900000\"");
-        assertThat(parser.compiled().size()).isEqualTo(1);
-        // A head a sniffer would take for UTF-16, as a binary file's zeros between bytes may be
-        final byte[] utf16Like = "a\u0000b\u0000c\u0000d\u0000e\u0000f\u0000g\u0000h\u0000"
-                .repeat(64).getBytes(StandardCharsets.ISO_8859_1);
-        final ShapeshifterReader.Chosen chosen = parser.choose(new ByteArrayInputStream(utf16Like), null);
-
-        assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
-        assertThat(chosen.project().transcodeFrom()).isNull();
+    /// A binary format's reader called, with no encoding declared, is no more sniffed than its read
+    /// on a dispatch (design 51 step 3b).
+    ///
+    /// @throws Exception when the parser fails
+    @Test
+    void aBinaryReadersCallWithNoEncodingDeclaredIsNotSniffed() throws Exception {
+        assertBinaryReadNotSniffed(called(CITIES_BELOW, null));
     }
 
     /// A document that reads JSON from its input as a stream (design 50 step 2b) reads text: a
@@ -672,12 +721,195 @@ class TestShapeshifterFormats {
         });
     }
 
+    /// A json reader's call, its events dispatched, runs as the read on the dispatch did (design 51
+    /// step 3b).
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void aJsonReadersCallDispatchedRunsAsTheReadOnTheDispatch() throws Exception {
+        assertCalledRunsAsRead(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /// An xml reader's call, its events dispatched, runs as the read on the dispatch did.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void anXmlReadersCallDispatchedRunsAsTheReadOnTheDispatch() throws Exception {
+        assertCalledRunsAsRead(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /// A Parquet reader's call, its events dispatched, runs as the read on the dispatch did, the
+    /// input copied to seek in as it was.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void aParquetReadersCallDispatchedRunsAsTheReadOnTheDispatch() throws Exception {
+        assertCalledRunsAsRead(CITIES, Files.readAllBytes(CITIES_INPUT));
+    }
+
+    /// A Parquet reader's call below the root, from the input its template is handed whole, runs as
+    /// the read on the dispatch did.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void aParquetReadersCallBelowTheRootRunsAsTheReadOnTheDispatch() throws Exception {
+        assertCalledRunsAsRead(CITIES_BELOW, Files.readAllBytes(CITIES_INPUT));
+    }
+
+    /// The encoding on a reader's call is what it reads by, ahead of what the bytes carry (design 51
+    /// M24): UTF-16 the configuration declares as UTF-8 is read as UTF-16.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void aJsonReadersCallReadsByItsEncodingAheadOfTheBytesOwn() throws Exception {
+        assertThat(run(called(PEOPLE, "utf-16le"), INPUT.getBytes(StandardCharsets.UTF_16LE)))
+                .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /// With no encoding on the call, a json reader reads by the encoding the bytes carry: the one
+    /// the configuration declares its input in.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void aJsonReadersCallReadsByTheBytesOwnEncoding() throws Exception {
+        assertThat(run(declaring(called(PEOPLE, null), "utf-16le"), INPUT.getBytes(StandardCharsets.UTF_16LE)))
+                .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /// With no encoding on the call or declared, a json reader reads a raw input by its byte order
+    /// mark.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void aJsonReadersCallReadsARawInputByItsByteOrderMark() throws Exception {
+        assertThat(run(declaring(called(PEOPLE, null), "auto"), marked(INPUT)))
+                .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /// The encoding on an xml reader's call is what it reads by, ahead of what the bytes carry.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void anXmlReadersCallReadsByItsEncodingAheadOfTheBytesOwn() throws Exception {
+        assertThat(run(called(EVENTS, "utf-16le"), EVENTS_INPUT.getBytes(StandardCharsets.UTF_16LE)))
+                .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /// With no encoding on the call, an xml reader reads by the encoding the bytes carry.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void anXmlReadersCallReadsByTheBytesOwnEncoding() throws Exception {
+        assertThat(run(declaring(called(EVENTS, null), "utf-16le"), EVENTS_INPUT.getBytes(StandardCharsets.UTF_16LE)))
+                .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /// With no encoding on the call or declared, an xml reader reads a raw input by its byte order
+    /// mark.
+    ///
+    /// @throws Exception when the parser cannot be made or run
+    @Test
+    void anXmlReadersCallReadsARawInputByItsByteOrderMark() throws Exception {
+        assertThat(run(declaring(called(EVENTS, null), "auto"), marked(EVENTS_INPUT)))
+                .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /// A Parquet reader's call reads its bytes as they are, whatever encoding the feed declares:
+    /// nothing is said but Stroom's copy of them.
+    ///
+    /// @throws Exception when the fixture cannot be read
+    @Test
+    void aParquetReadersCallIsNotAskedItsEncoding() throws Exception {
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = parser(called(CITIES, null));
+        parser.setContentHandler(new EventRecorder());
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+        final InputSource input = new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT)));
+        input.setEncoding("windows-1252");
+
+        parser.parse(input);
+
+        assertCopiedOnly(receiver);
+    }
+
     // The parser read Parquet's input once in order, so Stroom copied it to seek in (design 51
     // step 1b), which is all that was said
     private static void assertCopiedOnly(final LoggingErrorReceiver receiver) throws IOException {
         assertThat(receiver.getIndicatorsMap().values()).singleElement().asString().contains(
                 "INFO: Template 'root' reads its input as parquet, a format that seeks, and its input is read once "
                 + "in order: Stroom copied " + Files.size(CITIES_INPUT) + " bytes of it to a temporary file");
+    }
+
+    // A configuration whose reads on a dispatch are each a reader's call, its events bound to
+    // `events`, and a dispatch of them (design 51 step 3b): what step 3e rewrites the corpus to
+    private static String called(final String project, final String encoding) {
+        final String called = READ.matcher(project).replaceAll(read -> Matcher.quoteReplacement(
+                "{\"call\": {\"function\": \"" + read.group(2) + "\", \"select\": [" + read.group(1) + "]"
+                + (read.group(3) == null ? "" : ", \"route\": \"" + read.group(3) + "\"")
+                + (encoding == null ? "" : ", \"encoding\": \"" + encoding + "\"")
+                + ", \"name\": \"events\"}}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
+                + " {\"var_id\": \"events\"}}]}, \"mode\": \"" + read.group(4) + "\"}}"));
+        assertThat(called).doesNotContain("\"read\"");
+        return called;
+    }
+
+    // A configuration declaring its input in another encoding
+    private static String declaring(final String project, final String encoding) {
+        return project.replace("\"encoding\": \"utf-8\"", "\"encoding\": \"" + encoding + "\"");
+    }
+
+    // Text in UTF-16, little-endian, behind its byte order mark
+    private static byte[] marked(final String text) {
+        final byte[] body = text.getBytes(StandardCharsets.UTF_16LE);
+        final byte[] marked = new byte[body.length + 2];
+        marked[0] = (byte) 0xFF;
+        marked[1] = (byte) 0xFE;
+        System.arraycopy(body, 0, marked, 2, body.length);
+        return marked;
+    }
+
+    // A project reading its input as Parquet below its root, declaring no encoding, is run without
+    // a sniff, and a head a sniffer would take for UTF-16 is still read as its bytes
+    private static void assertBinaryReadNotSniffed(final String project) throws Exception {
+        final String undeclared = project.replace(", \"encoding\": \"utf-8\"", "");
+        assertThat(undeclared).doesNotContain("encoding");
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final ShapeshifterReader parser = (ShapeshifterReader) parser(undeclared);
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+
+        parser.parse(new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT))));
+
+        assertThat(receiver.getIndicatorsMap()).isEmpty();
+        assertThat(recorder.events()).contains("characters \"London 8900000\"");
+        assertThat(parser.compiled().size()).isEqualTo(1);
+        // A head a sniffer would take for UTF-16, as a binary file's zeros between bytes may be
+        final byte[] utf16Like = "a\u0000b\u0000c\u0000d\u0000e\u0000f\u0000g\u0000h\u0000"
+                .repeat(64).getBytes(StandardCharsets.ISO_8859_1);
+        final ShapeshifterReader.Chosen chosen = parser.choose(new ByteArrayInputStream(utf16Like), null);
+
+        assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
+        assertThat(chosen.project().transcodeFrom()).isNull();
+    }
+
+    // The reader's call dispatched gives the events the read on the dispatch gave, and says what
+    // it said
+    private static void assertCalledRunsAsRead(final String project, final byte[] input) throws Exception {
+        assertThat(run(called(project, null), input)).isEqualTo(run(project, input));
+    }
+
+    // What a pipeline's parser over a configuration writes from an input, and what it says
+    private static List<String> run(final String project, final byte[] input) throws Exception {
+        final EventRecorder recorder = new EventRecorder();
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final XMLReader parser = parser(project);
+        parser.setContentHandler(recorder);
+        parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
+
+        parser.parse(new InputSource(new ByteArrayInputStream(input)));
+
+        return List.of(String.join("", recorder.events()), receiver.getIndicatorsMap().values().toString());
     }
 
     /// A pipeline's parser over a configuration, compiled against the formats Stroom installs.
