@@ -639,7 +639,7 @@ final class BodyCompiler {
             }
         }
         return new CompiledOp.CallFunction(definition, functions.slot(definition.name()),
-                select, sequences, names.intern(value.name()));
+                select, sequences, names.intern(value.name()), signature.result() == Kind.BYTES);
     }
 
     private CompiledOp.Transform transform(final List<RefExpression> select,

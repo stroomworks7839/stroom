@@ -252,7 +252,7 @@ public final class Compiler {
         TemplateUses.refuseReads(project, uses);
         TemplateUses.refuseMixedModes(project);
         TemplateUses.refuseDocumentCaptures(project);
-        final boolean structured = bodyChecks(project, warnings);
+        final boolean structured = bodyChecks(project, registry, warnings);
         // The bodies were compiled before the templates they name existed; now they do. This
         // runs before the graph is built rather than after, because linking interns the last
         // names — a call's parameters — and the table handed to the graph has to be the finished
@@ -355,8 +355,10 @@ public final class Compiler {
     /// template has been seen.
     ///
     /// @return whether any template writes structure (design 20 §7)
-    private static boolean bodyChecks(final Project project, final List<Message> warnings) {
-        final ReferenceCheck references = new ReferenceCheck(project, warnings);
+    private static boolean bodyChecks(final Project project,
+                                      final FunctionRegistry registry,
+                                      final List<Message> warnings) {
+        final ReferenceCheck references = new ReferenceCheck(project, registry, warnings);
         boolean structured = false;
         for (final Template template : project.templates()) {
             references.template(template);

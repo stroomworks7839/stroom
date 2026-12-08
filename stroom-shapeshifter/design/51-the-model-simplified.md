@@ -761,6 +761,34 @@ bytes to an undeclared parameter, a loop's `as` not shadowing, a short source un
 a byte unseen, bytes traced decoded or as a stream) are caught, the short-by-a-byte once a test's
 source was short by one.
 
+**Built, 2b, 2026-12-08.** `Kind` has `BYTES` and `EVENTS`. A `BYTES` position is handed bytes as
+they are, held or a stream, and a scalar as its UTF-8 bytes; a list has no bytes reading, and the
+position is null, as any value is that has no reading of its position's kind. A `BYTES` result is
+made bytes whatever the function returned it as, a number as the UTF-8 bytes of its text, and is
+bound to a name declared bytes, which only such a call binds; the reference check follows it from
+there as it does a capture's. Each is refused where the project compiles otherwise: bytes handed
+to any other position, `ANY` included, naming the function, the argument and the kind it takes; a
+`BYTES` result written as text, or bound to a scalar; a text result bound to a name declared bytes.
+`EVENTS` is a result only, which `Signature` refuses as an argument, and a call to a function
+returning it is refused until readers are functions (phase 3), since nothing could hold or
+dispatch what it returns. The engine's own stand-in for a function returning a stream, which
+returned `ANY` into a scalar the compile saw as text, now returns `BYTES` into a name declared
+bytes, so what reached a mode of records with no read is refused where the project compiles; the
+run's refusal stays, reached by a function that says it returns `ANY`, and is tested so. No Stroom
+function's signature changes, and none takes or returns bytes yet. Eleven mutants are caught, the
+result left unconverted once the test's function returned a number: text is UTF-8 bytes already,
+so for a function returning text that mutant changes nothing.
+
+From the review: a call's bytes could be bound to a parameter or a loop's `as`, which are declared
+in place and so went unjudged, and a text read of the name threw out of the run; binding bytes to
+either is now refused, naming the name. A function returning a list, map or set for bytes breaks
+its own signature, and ends the run naming it, where it was bound as absent. Bytes refused at a
+sequence position are told a sequence takes a name declared a list or a set, not to read them as
+text, which a sequence position cannot take either. Whether a call returns bytes is settled as it
+compiles (`CompiledOp.CallFunction.bytes`), and a bytes position tests the final byte classes
+(`TypedValue.isBytes`, now public) before the interface. `Body.callFunction` is 309 bytes where it
+was 286, under `FreqInlineSize`, and off the hot arms. Six mutants more are caught.
+
 ### 11.3 Phase 3, readers as functions (M4, M15, M16, M20)
 
 | Step | What | Gate |

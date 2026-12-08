@@ -85,8 +85,11 @@ public sealed interface TypedValue {
     /// (measured, design 37 §7), but `Bytes` and [Collection] are *interfaces*,
     /// and an interface test is a secondary-supers search — half as slow again under a mixed
     /// stream, doubled when followed by a class test. The equalities below test the final classes
-    /// they accept, never the interface, commonest first.
-    private static boolean isBytes(final Object other) {
+    /// they accept, never the interface, commonest first, and so does a function's bytes position.
+    ///
+    /// @param other any object, null included
+    /// @return true where it is held bytes
+    static boolean isBytes(final Object other) {
         return other instanceof Utf8Bytes || other instanceof EncodedBytes || other instanceof ByteSlice;
     }
 

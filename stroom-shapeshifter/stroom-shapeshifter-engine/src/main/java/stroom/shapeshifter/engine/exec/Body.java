@@ -509,13 +509,17 @@ final class Body {
         final TypedValue result = functions.invoke(op.slot(), definition.name(),
                 new Arguments(values, raw, sequences),
                 Level.locate(inputBase, match.matchStart()), match.advance() - match.matchStart());
-        emit(result, op.name(), matchCount, out);
+        emit(op.bytes() && result != null ? bytesOf(result, definition) : result, op.name(), matchCount, out);
     }
 
     /// A value read as a kind through the casting table (design 17 §3.1); null when it has no such reading.
     private static TypedValue castTo(final TypedValue value, final Kind kind) {
         return switch (kind) {
-            case ANY, SEQUENCE -> value;
+            case ANY, SEQUENCE, EVENTS -> value;
+            // Bytes as they are; a scalar as its UTF-8 bytes; a collection has no bytes reading
+            case BYTES -> TypedValue.isBytes(value) || value instanceof TypedValue.Stream
+                    ? value
+                    : value instanceof TypedValue.Collection ? null : TypedValue.utf8(value.asUtf8());
             case STRING -> Comparisons.cast(value, Cast.STRING);
             case NUMBER -> Comparisons.cast(value, Cast.NUMBER);
             case INTEGER -> {
@@ -525,6 +529,18 @@ final class Body {
             case BOOLEAN -> Comparisons.cast(value, Cast.BOOLEAN);
             case DATE -> Comparisons.cast(value, Cast.DATE);
         };
+    }
+
+    /// What a function returning bytes returned, made bytes: a scalar as its UTF-8 bytes (design 51
+    /// M5). A collection breaks the function's own signature, which ends the run naming it.
+    private TypedValue bytesOf(final TypedValue result, final FunctionDefinition definition) {
+        final TypedValue bytes = castTo(result, Kind.BYTES);
+        if (bytes == null) {
+            // Only a list, a map or a set has no bytes reading
+            fatal("Function '" + definition.name() + "' returns bytes, and returned a "
+                  + result.getClass().getSimpleName().toLowerCase(Locale.ROOT));
+        }
+        return bytes;
     }
 
     /// Run a transform function and either write its result or bind it to a variable.
@@ -606,11 +622,14 @@ final class Body {
         }
     }
 
-    /// Bind a name to one value, absence included. The compiler refuses a one-value binder on a
-    /// list-declared name (design 35 §5), so the one way here with a list is a `variable`
-    /// whose body wrote text rather than capturing — which has no position to go to, and stops.
+    /// Bind a name to one value, absence included, or to the bytes a call returns. The compiler
+    /// refuses a one-value binder on a list-declared name (design 35 §5), so the one way here with a
+    /// list is a `variable` whose body wrote text rather than capturing — which has no position to
+    /// go to, and stops.
     private void bind(final VarName name, final int matchCount, final TypedValue value) {
-        if (vars.typeOf(name) != Declaration.Type.SCALAR) {
+        // A name declared bytes is bound only by a call returning bytes, which the compiler requires
+        final Declaration.Type type = vars.typeOf(name);
+        if (type != Declaration.Type.SCALAR && type != Declaration.Type.BYTES) {
             fatal("'" + name + "' is declared as a " + vars.typeOf(name).name().toLowerCase(Locale.ROOT)
                   + ", and a variable body that writes text binds one value: append to it, or declare it a scalar");
         }

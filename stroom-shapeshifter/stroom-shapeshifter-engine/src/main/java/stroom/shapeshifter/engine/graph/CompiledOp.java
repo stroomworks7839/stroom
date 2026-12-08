@@ -368,13 +368,16 @@ public sealed interface CompiledOp {
     /// position `i`, or null where `sequences.get(i)` names the list whose entries
     /// that position receives.
     ///
-    /// @param slot where the run's bindings hold this function, so the call reads an array rather
-    ///             than hashing its name
+    /// @param slot  where the run's bindings hold this function, so the call reads an array rather
+    ///              than hashing its name
+    /// @param bytes whether the function returns bytes, which its result is made, settled as the
+    ///              call compiles (design 51 M5)
     record CallFunction(FunctionDefinition definition,
                         int slot,
                         CompiledRef[] select,
                         VarName[] sequences,
-                        VarName name) implements CompiledOp {
+                        VarName name,
+                        boolean bytes) implements CompiledOp {
 
     }
 

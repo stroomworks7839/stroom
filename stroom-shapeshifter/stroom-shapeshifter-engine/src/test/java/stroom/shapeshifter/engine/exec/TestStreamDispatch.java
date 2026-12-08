@@ -63,7 +63,8 @@ class TestStreamDispatch {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
-               "declarations": [{"name": "payload", "type": "bytes"}, {"name": "raw", "type": "scalar"}],
+               "declarations": [{"name": "payload", "type": "bytes"}, {"name": "raw", "type": "bytes"},
+                                {"name": "loose", "type": "scalar"}],
                "match": {"regex": {"pattern": "<p>(.*)</p>\\\\n"}},
                "captures": [{"name": "payload", "select": {"group": 1}}],
                "body": BODY},
@@ -160,10 +161,24 @@ class TestStreamDispatch {
     }
 
     @Test
-    void aStreamThatReachesAModeOfRecordsWithNoReadAtRunTimeEndsTheRunSayingSo() {
-        // 0c's review: the compile refuses a declared stream, but a function's value bound to a
-        // scalar reached the mode and threw out of the run
+    void bytesAFunctionReturnsAreJudgedWhereTheProjectCompiles() {
+        // Design 51 step 2b: a function's bytes are bound to a name declared bytes, which the
+        // compile follows to where they go, as it does a capture's
         final String body = GENERATE.replace("COUNT", "10") + ", {\"apply-templates\": {\"select\": " + RAW
+                            + ", \"mode\": \"rows\"}}]";
+
+        assertThatThrownBy(() -> compile(project(4096, body, READERS))).isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'line' reads 'raw', which is declared as bytes, to hand to mode"
+                                        + " 'rows'");
+    }
+
+    @Test
+    void aStreamThatReachesAModeOfRecordsWithNoReadAtRunTimeEndsTheRunSayingSo() {
+        // 0c's review: a function that says it returns anything, and returns a stream into a scalar,
+        // reaches the mode where the compile cannot see it, and is refused by the run
+        final String body = GENERATE.replace("generated", "anything").replace("COUNT", "10")
+                            .replace("\"raw\"", "\"loose\"")
+                            + ", {\"apply-templates\": {\"select\": " + RAW.replace("raw", "loose")
                             + ", \"mode\": \"rows\"}}]";
 
         final Outcome outcome = run(project(4096, body, READERS), "<p></p>\n");
@@ -273,8 +288,7 @@ class TestStreamDispatch {
 
     private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}";
 
-    // Until phase 2 a configuration reaches no stream that memory does not hold: a test function's
-    // value is one, handed on from the scalar a call binds, which the compile sees as text
+    // A test function's bytes, over a source memory does not hold, bound by a call (design 51 step 2b)
     private static final String RAW = "{\"parts\": [{\"capture\": {\"var_id\": \"raw\"}}]}";
 
     // A seekable source of `length` bytes, the letters a to i over and over, which holds none of them
@@ -364,11 +378,13 @@ class TestStreamDispatch {
     }
 
     private static final FunctionRegistry FUNCTIONS = FunctionRegistry.of(
-            FunctionDefinition.of("generated", Signature.of(Kind.ANY, Kind.INTEGER), Purity.PURE,
+            FunctionDefinition.of("generated", Signature.of(Kind.BYTES, Kind.INTEGER), Purity.PURE,
                     context -> args -> TypedValue.Stream.over(letters(args.integer(0)))),
-            FunctionDefinition.of("short", Signature.of(Kind.ANY, Kind.INTEGER), Purity.PURE,
+            FunctionDefinition.of("short", Signature.of(Kind.BYTES, Kind.INTEGER), Purity.PURE,
                     context -> args -> TypedValue.Stream.over(shortOf(args.integer(0)))),
-            FunctionDefinition.of("failing", Signature.of(Kind.ANY, Kind.INTEGER), Purity.PURE,
+            FunctionDefinition.of("anything", Signature.of(Kind.ANY, Kind.INTEGER), Purity.PURE,
+                    context -> args -> TypedValue.Stream.over(letters(args.integer(0)))),
+            FunctionDefinition.of("failing", Signature.of(Kind.BYTES, Kind.INTEGER), Purity.PURE,
                     context -> args -> TypedValue.Stream.over(failing(args.integer(0)))));
 
     // The formats the engine registers none of: json, whose reader no test here reaches

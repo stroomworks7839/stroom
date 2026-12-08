@@ -29,6 +29,10 @@ import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.function.FunctionDefinition;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Signature;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -54,6 +58,8 @@ import java.util.Set;
 final class ReferenceCheck {
 
     private final Project project;
+    /// The functions a call may name, whose signatures say what each argument and result is.
+    private final FunctionRegistry registry;
     private final List<Message> warnings;
     private final Set<String> writable = new HashSet<>();
     private final List<Read> reads = new ArrayList<>();
@@ -103,6 +109,9 @@ final class ReferenceCheck {
     private final Map<String, String> matchReadByTemplate = new HashMap<>();
 
     private final List<TypedUse> typedUses = new ArrayList<>();
+    /// The uses among [#typedUses] that bind the bytes a call returns, which only a name declared
+    /// bytes takes (design 51 M5).
+    private final Set<TypedUse> bytesBinds = new HashSet<>();
 
     /// What bytes may be used for, said where a use is refused (design 50 S3, S11, design 51 M5).
     private static final String BYTES_USES = ": bytes are captured into bytes, handed to a byte mode by"
@@ -147,8 +156,9 @@ final class ReferenceCheck {
     /// How many `for-each-group` bodies enclose the node being visited.
     private int groupDepth;
 
-    ReferenceCheck(final Project project, final List<Message> warnings) {
+    ReferenceCheck(final Project project, final FunctionRegistry registry, final List<Message> warnings) {
         this.project = project;
+        this.registry = registry;
         this.recordModes = BodyCompiler.recordModes(project);
         this.warnings = warnings;
         this.bytesParams = BytesParams.of(project);
@@ -327,13 +337,7 @@ final class ReferenceCheck {
             }
             // A call's arguments are values: a SEQUENCE position receives a whole collection,
             // which the function's signature settles at compile time and its casts at run time.
-            case OutputNode.Call value -> {
-                value.select().forEach(this::value);
-                if (value.name() != null) {
-                    bind(value.name());
-                    oneValue(value.name());
-                }
-            }
+            case OutputNode.Call value -> call(value);
             // Tokenize with a name fills a list with the pieces (design/17 §16.4).
             case OutputNode.Tokenize value -> {
                 transform(value.select(), value.name());
@@ -423,6 +427,53 @@ final class ReferenceCheck {
                 body(value.body());
                 iterationDepth--;
             }
+        }
+    }
+
+    /// A call's arguments are values, judged by the signature where the function is known (an unknown
+    /// one is refused where the call compiles): bytes go only to a `BYTES` position (design 51 M5),
+    /// and a `BYTES` result only to a name declared bytes, never written as text. A function returning
+    /// a reader's events cannot be called until readers are functions (phase 3).
+    private void call(final OutputNode.Call value) {
+        final FunctionDefinition definition = registry.lookup(value.function());
+        final Signature signature = definition == null ? null : definition.signature();
+        if (signature != null && signature.result() == Kind.EVENTS) {
+            throw new ConfigException("Template '" + templateName + "' calls '" + value.function() + "', which"
+                    + " returns a reader's events, which a configuration cannot yet hold or dispatch (design 51"
+                    + " phase 3).");
+        }
+        for (int i = 0; i < value.select().size(); i++) {
+            final RefExpression argument = value.select().get(i);
+            final Kind kind = signature == null || i >= signature.maxArgs() ? null : signature.argKinds().get(i);
+            if (kind == Kind.BYTES) {
+                bytesOk = true;
+                value(argument);
+                bytesOk = false;
+            } else {
+                if (kind != null && bytesParams.isBytes(template, argument)) {
+                    throw new ConfigException("Template '" + templateName + "' hands bytes to '" + value.function()
+                            + "' as argument " + (i + 1) + ", which takes " + kind.name().toLowerCase(Locale.ROOT)
+                            + ": bytes go only where a function takes bytes; " + (kind == Kind.SEQUENCE
+                            ? "a sequence takes a name declared a list or a set"
+                            : "read them with bytes and a limit to hand it text") + " (design 51 M5).");
+                }
+                value(argument);
+            }
+        }
+        final boolean bytes = signature != null && signature.result() == Kind.BYTES;
+        if (value.name() != null) {
+            bind(value.name());
+            if (bytes) {
+                final TypedUse use = new TypedUse(templateName, value.name(), "binds the bytes '" + value.function()
+                        + "' returns to", Set.of(Declaration.Type.BYTES));
+                typedUses.add(use);
+                bytesBinds.add(use);
+            } else {
+                oneValue(value.name());
+            }
+        } else if (bytes) {
+            throw new ConfigException("Template '" + templateName + "' writes what '" + value.function()
+                    + "' returns, which is bytes, not text: bind it to a name declared bytes (design 51 M5).");
         }
     }
 
@@ -804,6 +855,13 @@ final class ReferenceCheck {
             // collection operation on a bare name, judged against what the name holds.
             for (final TypedUse use : typedUses) {
                 if (implicitIn(use.templateName(), use.name())) {
+                    // A parameter or a loop's name is declared in place, and holds what it is handed:
+                    // bytes are bound only to a name declared bytes, which the check follows (design 51 M5)
+                    if (bytesBinds.contains(use)) {
+                        throw new ConfigException("Template '" + use.templateName() + "' " + use.verb() + " '"
+                                + use.name() + "', a parameter or a loop's name: bytes are bound only to a name"
+                                + " declared bytes (design 51 M5).");
+                    }
                     continue;
                 }
                 declared(use.templateName(), use.name(), use.verb());
