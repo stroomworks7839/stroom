@@ -1,0 +1,494 @@
+# Design 51 — The model, simplified: seekable input, one bytes type, readers as functions, matches by what is offered
+
+*Proposed 2026-12-08, from the owner's review after design 50's phase 5: "during the process of
+adding these parsers we have potentially ended up changing shapeshifter in ways I never fully
+intended or realised would be necessary. Before we go any further I would like to clarify a few
+things and change course if necessary." Twelve questions were ruled the same day, each as
+proposed: M1 to M8 in §2, M9 to M12 in §9. Later the same day M7 and M9 were amended, when
+conditions in the match gained functions, and M13 to M15 added; on review, M16 to M19 settled
+what the first draft left unsaid or had decided without a ruling, and M20 and M21 how readers
+and functions are registered and which a `where` may call. Nothing is built.*
+
+*It suspends design 50's phase 6 after 6a (§8), replaces design 50 §4's spelling of a reader,
+withdraws design 50's spill (S4), and redraws design 42 §2a's line against XPath (§6.4).
+Shapeshifter is unreleased, so nothing is kept for compatibility: the fixture configurations
+are rewritten, their inputs and goldens fixed, and DS3 migration retargeted (the corpus's rule).*
+
+---
+
+## 1. What grew, and why it is worth stopping
+
+Design 42 added native readers to a byte engine. Design 50 turned them into plug-ins on the
+dispatch and added a stream value. Each step was argued on its own, and each was reasonable.
+What they add up to is not the model the owner had in mind:
+
+| Where | What an author meets today |
+|---|---|
+| A template | a mode, an encoding, `consume`, a guard, parameters, declarations, one of eight match kinds (`regex`, `delimiter`, `pattern`, `parts`, `record`, `source`, `all`, `named`), match limits, captures, `ignore_errors`, the body |
+| An `apply-templates` | a select, a mode, parameters, a depth limit, `ignore_errors`, a dispatch strategy, and a `read` of its own: a format, a route and options |
+| A value | in-memory bytes and a stream: two types for one idea |
+| The input | seekable or forward, and a spill to a temporary file when a forward input must seek, with a limit in Stroom's configuration |
+| A condition | a guard before the match, `if` and `choose` in the body, and a match limit, which is a condition on a count |
+
+The owner's model is shorter. A reader is a function like any other: it is given bytes and
+returns a stream of events that is pulled, and templates pick from that stream what they match. A template's
+match depends on what it is offered: byte patterns for bytes, path patterns for structured
+items, value tests for plain values. The caller, Stroom, provides input that seeks.
+
+This design is that model, and a list of what goes to make room for it.
+
+## 2. Rulings, 2026-12-08
+
+Each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| M1 | Who makes the input seekable? | **The caller, and only where the project needs it.** The compiled project says whether it seeks anywhere. Where it does, Stroom provides a seekable source, copying to a local file where it holds none. The engine refuses a forward source where it must seek, naming the template. `Spill` and `spillLimit` leave the engine (§3). |
+| M2 | What do templates match when a reader yields items? | **Records at a path.** The reader is pulled as events inside the engine. A template's path pattern picks which nodes are built, and each picked node is built as a map or list that its body reads freely, of only what the templates read (M15). Live matching of the open-event stack, as XSLT 3 streaming does, is not taken (§6.2). |
+| M3 | Do guards survive? | **No.** A test on the item's values is a `where` in the match (§6.3). Counts stay match limits, with a setting that counts the parent's matches as DS3's `onlyMatch` does (§6.5). A test on a variable is a `where` that reads it. |
+| M4 | What is a reader's stream used twice? | **Read again from the source.** With seekable input guaranteed, a second use opens the reader from the start. Nothing is held. The editor can say that the input is read twice (§5.3). |
+| M5 | Does the language have one bytes type? | **Yes, for authors.** One `bytes` type, held or not. The engine keeps arrays inside, so that a regex is handed one with no copy (D37 stands), on the hottest path, gated as it always is (§4). |
+| M6 | How are line and column known? | **From offsets.** Offsets are the truth, as they are now. A line and column are worked out from an offset when a message or an event asks, from a newline index over the input. Text runs seek like any other (§3.3). |
+| M7 | How is a path pattern written? | **Design 42's route grammar, positional as it is, with a `where` beside it.** *Amended later the same day, when predicates gained functions (M9): the first ruling put predicates in the route's text, `Event[System/EventID = 4624]`, which with functions would make the route the only place with an expression language. The route stays names and `[*]`; the condition is a `where` of `let` and `test` in the vocabulary bodies already have (design 17 §4), §6.3.* |
+| M8 | Do byte templates take a `where`? | **Yes, the same one.** One form for every kind of match: over a record's fields, a byte match's named groups, or a plain value itself. A `where` that fails is a match that fails, so the next template is tried (§6.3). |
+
+## 3. The input
+
+### 3.1 Who seeks
+
+The engine reads its input through a `StreamSource`, which is `SEEKABLE` or `FORWARD`. Today a
+forward source that must be sought in is copied by the engine to a temporary file, bounded by
+`spillLimit` (design 50 S4). Under M1 the engine stops doing that:
+
+- **The compiled project publishes `seeks()`.** It is true where any part of the project reads
+  the input other than once, in order: a reader whose format's `access()` is `SEEKABLE`
+  (Parquet), a slice taken behind the cursor, the input's size where the source has not said
+  it, a reader's stream read twice (M4). The compiler knows each of these; it states them, and nothing outside it guesses.
+- **Stroom asks before it runs.** Where `seeks()` is true and the input is not a stored part
+  that seeks, Stroom's adapter copies it to a local file and hands that over. A stored part on
+  the file store seeks already (5a, 5b). One on S3 is downloaded to a local file first, or read by
+  its compressed frames where the store can do that; which is Stroom's choice, not the engine's.
+  What does not seek: characters after a reader
+  element (`InvalidCharFilterReader`, find and replace, an encoding conversion), the output of an
+  earlier stage, a stream that is not the stored part.
+- **The engine refuses what it cannot do.** A run handed a forward source where `seeks()` is true
+  fails at the start, before reading, with a message that names the template that seeks.
+
+What goes from the engine: `Spill`, its two seek guards, its messages and the run's spill
+branch. What goes from Stroom: `spillLimit`. What moves to Stroom's adapter: the copy, with a
+limit of Stroom's own, said in Stroom's terms.
+
+### 3.2 What stays forward
+
+A project that does not seek is handed its input as it comes, read once. Most text feeds are
+this, and pay nothing for M1.
+
+### 3.3 Lines and columns
+
+The engine already places everything by byte offset (`long`, since design 50 step 3a). Line and
+column exist only for Stroom's locations and the editor's marks, and are counted as the bytes
+pass, which is why a text run is read in order today (`ShapeshifterReader.storedPart`).
+
+Under M6 the line is worked out from the offset. A newline index over the input, built as the
+input is first read and extended as it is read further, answers any offset with a line and a
+column in the input's encoding. Over a seekable source it can be built ahead or on demand. The
+reason text runs are not handed a stored part goes, and with it the rule that only a binary root
+seeks.
+
+## 4. One bytes type
+
+Authors see one type, `bytes`: a run of bytes from somewhere, with a `size` where it is known,
+a `slice`, a bounded read, a decode as text, and a reader it can be handed to. Whether it is
+held in memory is not the author's business.
+
+Inside, the engine keeps what it has, because what it has is measured:
+
+- A group made by a byte match is an array or a slice of one. `ByteSource` stays at two classes
+  (6a's finding: a third receiver at its eight sites makes them megamorphic across a node).
+- A region of a source, a payload, the input itself, is a stream over the source.
+- The regex library is handed an array (D37). A `bytes` held in memory is its array; one over a
+  source is read through a window, as the input is now.
+
+What changes is the type system and what the editor offers: `stream` and the byte types
+collapse into one declared type, and every function that takes one takes either.
+
+## 5. Readers as functions
+
+### 5.1 How it is spelt
+
+A reader is called as any registered function is, with design 26's `call`, which binds its
+result to a name. In the document's template the input is its group 0, as it is now:
+
+```json
+{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+          "options": {}, "name": "rows"}}
+{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}
+```
+
+and, for an embedded format, over a capture:
+
+```json
+{"call": {"function": "json", "select": [{"parts": [{"capture": {"label": "payload"}}]}],
+          "name": "event"}}
+{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "event"}}]}, "mode": "event"}}
+```
+
+`apply-templates` loses `read`. A format's options, a dictionary, a reader schema, are the
+call's `options`, a map the format checks when the project compiles, as it checks them now;
+`options` on a call to anything but a reader is refused. A name no plug-in has registered is
+refused when the project compiles, as now. How a reader is registered is §5.5.
+
+### 5.2 What the reader returns
+
+A **pulled event stream** (M16): an unread document, its bytes, its format and its options.
+Nothing is read until it is dispatched or iterated.
+
+- **Dispatched**, its events are pulled and the paths of the mode's templates pick the records
+  from them (§6.2). A path is relative to what was dispatched: here the document, for a built
+  map or list the value itself.
+- **Iterated** with `for-each`, which has no templates to pick, it yields the format's natural
+  items, each built whole: a Parquet file's rows, a JSON document's top-level values, an XML
+  document's root element.
+
+Inside, a reader is `Records` as now (`next`, `start`, `end`, `problem`), told the paths to stop
+at in place of a route, so the readers themselves change little.
+
+### 5.3 Read again, not held
+
+Under M4 a stream used twice is read twice: the second use opens the reader again over its
+bytes, which seek (M1, and `seeks()` is true for such a project). Nothing is held behind the
+author's back (design 23's contract). The editor says so on the variable.
+
+### 5.4 Which fields a reader decodes
+
+Parquet decodes only the columns its templates read, because the compiler tells it (design 42,
+1b). With a reader's stream in a variable, the compiler follows the variable to where it is dispatched
+and takes the union of the paths and fields of that mode's templates. Where the stream also
+goes somewhere the compiler cannot see through (handed to a function, stored in a map), the
+reader decodes everything, and the compiler says why.
+
+### 5.5 How a reader is registered
+
+Shapeshifter has three kinds of function today. **Built-in instructions** (design 17):
+`substring`, `add`, `format-date` and the rest, a fixed vocabulary the compiler knows, no
+registry. **Registered functions** (design 26): a `FunctionDefinition`, a name, a `Signature`,
+a `Purity` and a binding to a run, bound by its module into a Guice set that becomes the
+`FunctionRegistry`, and called with `call`. **Formats** (design 50 S9): a `RecordFormat`, bound
+by its module into another Guice set that becomes the `FormatRegistry`, and reached today by the
+`read` on a dispatch.
+
+Readers stay plug-ins, installed as they are now, and become functions to the author (M20):
+
+- **One name space.** `call` names a registered function or a format; the compiler looks the name
+  up in both registries, and Stroom refuses at start-up a format and a function of one name.
+  The editor offers both in one picker.
+- **Two contracts.** A format keeps `RecordFormat`, because a reader has facts an ordinary
+  function has not, and the compiler needs them: whether it must seek (`access()`, which
+  `seeks()` reads, M1), its options checked when the project compiles, the paths it is to
+  project (M15), and whether it makes an image. `FunctionDefinition` stays as small as it is.
+- **Two new kinds.** `Kind` gains `BYTES`, the one bytes type (M5), and `EVENTS`, the stream a
+  reader returns, so that a reader's signature can be stated and checked like any other.
+- **A reader is `PURE`**: it reads its bytes and nothing else.
+
+## 6. Templates
+
+### 6.1 A match depends on what it is offered
+
+| Offered | Matched by | Kinds |
+|---|---|---|
+| bytes | byte patterns | regex, delimiter, pattern tree, parts: as now |
+| a structured item: a reader's stream, a record, a built map or list | a path pattern | `path`, a route, with a `where` (§6.3) |
+| a plain value: a number, a string, a date | a value match | `value`, any plain value or one of a type, with a `where` over `.` (M19) |
+
+A mode may hold templates of more than one kind; the item decides which are tried. Every kind
+takes a `where`. `record` goes: it is a `path` of one step. `named` goes as a kind: a named
+template is a template with no match, called by name (M11). `source`, the document's template,
+matched once with its body split around the loop over the input, and `all`, which takes the
+whole of what it is offered faster than any pattern, stay as they are (M17).
+
+### 6.2 Records at a path
+
+Under M2 a reader yields events inside the engine, and the path patterns of the templates it is
+dispatched to decide which nodes are built. Each node a template picks is built as the engine's
+maps and lists, of what the templates read of it (§6.7), and the body reads it freely: `get`,
+`for-each`, a nested dispatch. A node no template picks is passed over without being built. One
+record at a time is held, and a file of any size streams, as design 42 phase 3 and design 50
+phase 3 read today.
+
+The record is complete before a template sees it: the reader has passed its end event, so a
+`where` that reads a descendant reads the built value, not the stream, and nothing is read ahead
+or rewound. A template that refuses the record leaves it for the next template, the same value;
+the reader goes on from after it either way. Deciding at a node's start, without building it,
+is what an event stack would need, and is why M2 refused one.
+
+### 6.3 The `where`
+
+A `where` is a condition inside the match, beside the pattern. A template whose pattern matches
+and whose `where` fails has not matched, and the next template is tried, as if the bytes or the
+item had not fitted. A match that fails its `where` is no match: it counts toward no match
+limit and moves no match number.
+
+Under lax dispatch, which searches the region, a template's pattern finds its first occurrence;
+if the `where` fails there, that template has failed this attempt, as if its pattern had found
+nothing, and the other templates are tried (M18). It does not search on for a later occurrence
+that would pass: that would put a loop in the hottest code, and an author who wants the first
+`ERROR` line writes `ERROR` into the pattern.
+
+It is written in the vocabulary a body already has (M7, amended), because design 17 §4 ruled
+"instructions, not expressions" and that ruling stands: a function is an instruction that binds
+a name, and a condition compares references. A `where` has two parts: `let`, the function
+instructions it needs, each binding a name; and `test`, one condition, as an `if` takes.
+
+```json
+"match": {"path": "Event",
+  "where": {
+    "let":  [{"substring": {"select": [{"parts": [{"capture": {"field": "Name"}}]}],
+                            "start": 0, "length": 3, "name": "prefix"}}],
+    "test": {"eq": {"left": {"ref": "prefix"}, "right": {"value": "abc"}}}}}
+```
+
+- **Over a record**, a `where` reads its fields.
+- **Over a byte match**, it reads the match's groups: a line regex whose `level` group must be
+  `ERROR`. A `where` costs nothing where none is written: the compiled match has none, and
+  the dispatch loop takes no branch for one (§7.2).
+- **Over a plain value**, it reads the value itself.
+
+A `where` may read a variable or a parameter in scope. That is how the guard's one other use
+is spelt (M3), and how a record is tested against one before it: the parent declares the
+variable, the earlier sibling's template writes it (design 35: a descendant shares its
+ancestor's variable), and the later one's `where` reads it as it stands when that record is
+reached (§6.6). Under `any` dispatch, which tries templates in list order over a working copy,
+"before it" is not before it in the data; the compiler warns where a `where` under `any`
+reads a variable a sibling template writes (M13).
+
+Every field and group a `where` reads is a reference the compiler sees, so the reader is told
+of it as it is told of a body's (§5.4), and Parquet still decodes only the columns read.
+
+A `where` that reads no group and no field of the item, only variables and parameters, cannot
+change its answer by matching, so the engine may evaluate it before the match and skip the
+attempt where it fails. That is an optimisation the compiler licenses from what the `where`
+reads, and is invisible to the author.
+
+In substance this is today's guard condition moved into the match, given pure functions, and
+run after the match so that it sees the captures and fields. Before a byte match, the guard ran
+first and could not see captures; over records, it saw fields but was not part of the match.
+
+### 6.4 The line, redrawn
+
+Design 42 §2a held that selection is by position alone and every decision about a value is made
+in a guard or the body, because "once a match can ask a question about a value, the pattern
+language grows predicates, axes and functions until it is a query language and the body is an
+afterthought." M3, M8 and M9 cross that line. This draws a new one (M9, amended):
+
+> **A `where` is an `if` test that runs before the template takes the item, and can neither
+> write nor change anything.**
+
+So: `let` takes pure functions only, and the compiler refuses output, `append`, `put`,
+`remove`, `clear`, `apply-templates`, `call-template` and `emit-error` there. A registered
+function is admitted by the purity it declares (design 26 §4): `PURE` and `CONTEXT`, which reads
+the run's context, the feed or the clock, with no effect, are allowed; `IMPURE` is refused
+(M21). A `where` reads
+its own item, its match's groups, and variables and parameters in scope; nothing else. No axes,
+no `//`, no `where` over another record. What design 42 said about the rest stands: anything
+across records is a list or a map the author keeps.
+
+A descendant within the picked record is the item's own, built before the `where` runs, and is
+read with `get` as a body reads it: `a` whose `b.c` is `x` is a `where` over
+`get(get(., "b"), "c")`. What a `where` cannot ask is whether *any* element of a list
+satisfies a test, since nothing in the reference vocabulary iterates, and a `for-each` setting
+a flag writes; `contains` answers it for a list of plain values only. That question is the
+body's, or a pure `any` and `every` condition, ruled on its own should it prove common.
+
+The route stays design 42's: positional, a chain of names and `[*]`, parsed once by its owner,
+which publishes every fact about it (the standing rule), and rendered by the editor as crumbs.
+It does not grow conditions in text. Should the JSON prove too heavy to author, design 17 left
+one door open, an expression front end that compiles down to these instructions; it would be
+added for bodies and `where` at once, never for `where` alone.
+
+### 6.5 Counts
+
+Match limits stay, as an attribute of the template: the fewest, the most, and which of its
+matches produce output. Under M3 they gain a setting that counts the **parent's** matches, which
+is what DS3's `onlyMatch` counts; the migration writes that in place of the guard over
+`matchIndex()` it writes now, spelt `"of": "parent"` beside `min`, `max` and `only` (M10).
+
+### 6.6 Context lives in variables
+
+The engine builds no document and keeps no state behind the author's back (design 23's
+contract). Records at a path (M2) were chosen over an event stack for that reason, and what
+design 42 §2a said of context stands unchanged: *capture above, dispatch below, decide in the
+body.* Whatever a template needs beyond its own record, the author keeps, in the open:
+
+| What is needed | How it is reached |
+|---|---|
+| A parent or an ancestor | A capture or a variable set above is in scope for everything dispatched below it. Nothing is kept for it. |
+| An earlier sibling | Put in a variable, a list or a map as it passes, which costs only what is kept. |
+| A later sibling, or any record by key | Two dispatches: the first fills a list or a map, the second reads it. The second reads the source again (M4), so the first pass is not held. |
+| A descendant | In the record the template picked: read with `get`, `for-each` or a nested dispatch. |
+
+Two things are held, both bounded, and neither is a document: the reader's stack of open nodes,
+as deep as the nesting, which is how a path pattern knows where it is; and the one record a
+template picked, built of what is read of it (§6.7) so that its body reads it freely. A
+template that reads a very large node whole, the root of a gigabyte document, builds all of it;
+the remedy is to pick lower and keep what is needed in variables. The editor says where a node
+is built whole (M15).
+
+### 6.7 What a record holds
+
+**One pick a mode** (M14). A reader builds a node where a template's path picks it. Where two
+templates of one mode pick at different depths, one at `a` and another at `a/b`, the reader
+would have to build `a` and offer `a/b` from inside it as well, which is the overlapping,
+stateful reading M2 refused. So the outermost pick is the record, and what lies inside it is
+reached by dispatching the built value to a mode of its own. The compiler refuses a mode where
+one template's path lies inside another's, naming both.
+
+**The paths read, and nothing else** (M15). Today a reader is told the fields its templates
+name, skips every other member as it streams past (Jackson's `skipChildren`, StAX's
+`skipElement`, Parquet's column projection), and builds a named field all the way down. Under
+M15 it is told the **paths** read, as the compiler sees them in every `where` and body: a
+`get(get(., "b"), "c")` is the path `b/c`, and the reader builds `b/c` alone and skips the rest
+of `b`. What a record holds is then exactly what its templates reference.
+
+A node is built whole only where something reads it whole, and the compiler says which:
+
+- its image, group 0, where a template reads it (X5, as now);
+- a dispatch of the node, or of one of its members, to another mode: the paths that mode's
+  templates read are added to the projection, where the compiler can follow the dispatch;
+- a node handed to a function, stored in a variable, or dispatched where the compiler cannot
+  follow it.
+
+The editor shows where a node is built whole and why, as §5.4 does for a reader that decodes
+every column. The projection is a fact the compiler publishes; the readers act on it and nothing
+else infers it (the standing rule).
+
+## 7. What goes, and what it costs
+
+### 7.1 What goes
+
+- **The engine:** `Spill`, the run's spill branch and its seek guards; the guard, its evaluation
+  before the match (`Level.guarded`) and its instrumentation; `MatchExpression.Record`, for
+  `path`, and `Named` as a kind of match; `ApplyDirective.read` and `ReadFormat`; the stream type
+  as a type of its own.
+- **Stroom:** `spillLimit`; the rule that only a binary root is handed a stored part.
+- **The editor:** the guard's card; the read on the `apply-templates` card; `stream` in the type
+  picker as a type apart from bytes.
+- **The corpus:** every configuration that writes a guard, a `read` or a `record` match is
+  rewritten. Inputs and goldens stay.
+
+### 7.2 What it costs
+
+- **The hot path.** A `where` on a byte match adds a branch where they are written and none
+  where they are not. The byte rows are gated as always: the full suite at the base and the head,
+  five forks, interleaved, `PrintInlining` of the dispatch loop against the base.
+- **Lines from offsets.** A newline index replaces counting. The text rows are gated the same
+  way.
+- **The editor.** The match picker, the read card and the guard card change together. Design 46's
+  rungs and design 47's counts are re-taken on the new model.
+
+## 8. Design 50's phase 6
+
+6a's note (design 50 §12.1) stands: a third `ByteSource` class is refuted by the compiler, and
+markers, if they come, are made at a site of their own. 6b to 6d are **suspended** until this
+design is built. Two of 6a's findings change under this design: under M6 a text root over a
+stored part seeks, so a regex capture over a stored part can be a marker after all; and under M1
+every seeking run is handed a source that seeks, so a marker never meets a forward source. Phase
+6 is asked again when this design's phases are done.
+
+## 9. Rulings, 2026-12-08, continued
+
+Each as proposed.
+
+| # | Question | Ruling |
+|---|---|---|
+| M9 | Where is the new line (§6.4)? | **A `where` is an `if` test that runs before the template takes the item, and can neither write nor change anything.** *Amended later the same day, on the owner's "I can envisage situations where a user would want to test the value of something after a substring etc so I think adding function support is the right call": first ruled as comparisons alone, no functions. Pure functions are allowed in `let`; a `where` reads its item, its groups, and variables and parameters in scope; no axes, no `where` over another record.* |
+| M10 | How is a count of the parent's matches spelt? | **`match_limits.of: "parent"`**, beside `min`, `max` and `only`, which count the template's own matches where it is absent. |
+| M11 | Does `named` stay a kind of match? | **No**: a named template is a template with no match, called by name. The editor shows it apart, as it does now. |
+| M12 | In what order is it built? | **Input first, then the type, then readers, then templates**: (1) `seeks()`, the engine's refusal, Stroom's copy, lines from offsets, `Spill` removed; (2) one `bytes` type; (3) readers as functions, `read` removed; (4) path patterns, `where`, the parent count, guards removed; (5) the editor and the rungs. Each phase is gated, reviewed and committed apart. |
+| M13 | Under `any` dispatch, may a `where` read a variable a sibling template writes? | **Yes, with a warning** naming the `where` and the template that writes the variable: `any` tries templates in list order over a working copy, so "the record before" is not the one before in the data. Strict and lax dispatch, and readers, go in data order and are not warned. |
+| M14 | Where templates of one mode pick at different depths, which is the record? | **The outermost pick.** What lies inside it is reached by dispatching the built value to a mode of its own; the compiler refuses a mode where one template's path lies inside another's (§6.7). |
+| M15 | How much of a picked record is built? | **The paths its templates read, and nothing else.** The reader is told paths, not fields, and skips the rest as it streams. A node is built whole only where something reads it whole (its image, a dispatch the compiler cannot follow, a function, a variable), and the editor says where and why (§6.7). |
+| M16 | What does a reader function return? | **A pulled event stream**, as in the owner's first sketch: dispatched, the mode's template paths pick records from it; iterated with `for-each`, it yields the format's natural items, built whole. A path is relative to what was dispatched (§5.2). |
+| M17 | Do `source` and `all` stay kinds of match? | **Yes.** The first draft dropped them unruled. `source` is the document's template, matched once with its body split around the input's loop; `all` takes the whole of what it is offered, faster than a pattern could. `record` (now a `path`) and `named` (M11) go (§6.1). |
+| M18 | Under lax dispatch, what follows a `where` that fails at a pattern's first occurrence? | **That template has failed this attempt**, as if its pattern had found nothing; the others are tried. It does not search on. A match that fails its `where` counts toward no limit and moves no match number (§6.3). |
+| M19 | How is a template offered a plain value spelt? | **`"match": "value"`**, any plain value, or `{"value": {"type": "integer"}}` for one type, with a `where` over `.` (§6.1). |
+| M20 | How is a reader registered, now that it is a function? | **One name space, two contracts.** Formats stay plug-ins in their own `FormatRegistry`, with `RecordFormat`'s richer contract; `call` resolves a name across both registries, and a clash is refused at start-up. `Kind` gains `BYTES` and `EVENTS` (§5.5). |
+| M21 | Which registered functions may a `where` call? | **`PURE` and `CONTEXT`**, by the purity each declares (design 26 §4); `IMPURE` is refused when the project compiles (§6.4). |
+
+## 10. Phases, in steps — proposed 2026-12-08
+
+M12 sets the order: the input, the type, the readers, the templates, then the editor. Each phase
+leaves the engine whole and the corpus green, so the work can stop after any of them. Each step
+is built, gated, mutation-checked, reviewed and committed on its own, as design 50's were.
+
+**The standing gates**, which every step meets unless it says otherwise:
+
+- the engine, config, pipeline, format, regex and xmlbench modules' tests (the xmlbench and regex
+  modules read configurations too, and a syntax change has broken them unseen before);
+- Checkstyle on every module touched;
+- every fixture's golden unchanged, byte for byte: the corpus's inputs and outputs are fixed,
+  its configurations rewritten where a step changes the syntax;
+- mutation checks of what the step adds, each kept and restored by copy and checked with `cmp`;
+- a step that touches the dispatch loop, `Level`, `Body`, `Splitter` or `InputWindow` is also
+  gated as the byte path always is: `PrintInlining` of the hot methods against the base, and the
+  full suite at the base and the head, five forks, interleaved by round with the order
+  alternated, every byte row within its 99.9% interval, at a quiet load.
+
+### 10.1 Phase 1, the input (M1, M6)
+
+| Step | What | Gate |
+|---|---|---|
+| 1a | **`seeks()`.** The compiled project says whether it reads its input other than once, in order, and which template makes it so: a reader whose format is `SEEKABLE`, a slice behind the cursor, the input's size where the source has not said it, a reader's stream read twice. Computed where the root is planned (`RootPlanner`), published on the compiled project, nothing else infers it. Nothing yet acts on it. | a test per cause and one for none; a mutant that drops each cause caught |
+| 1b | **Stroom provides.** Where `seeks()` is true and the input is not a stored part that seeks, `ShapeshifterReader` copies the input to a local temporary file, with a limit of its own in Stroom's configuration, hands the engine that, and deletes it after the run, however the run ends. The S3 store's part is downloaded the same way until it seeks by itself. | pipeline tests over a reader element's output and a forward stream with a seeking project; the file gone after a failed run; `expected.yaml` regenerated |
+| 1c | **The engine refuses.** A run handed a forward source where `seeks()` is true fails before it reads, naming the template. `Spill`, the run's spill branch in `Run` and `Body`, its two seek guards, its messages and `spillLimit` go. | the refusal tested per cause; design 50's E8 tests re-pointed at a seekable source, their byte counts unchanged; `trailer_seek` rows unchanged |
+| 1d | **Lines from offsets.** `InputLocations.LineIndex` becomes an index of newline offsets, built as the input is first read and extended as it is read further, answering any offset with a line and a column in the input's encoding; `RunLocations` and `FilterRun` ask it for what they counted. | every located event and message in the corpus and the pipeline tests unchanged; a test of a line asked behind the reading and ahead of it over a seekable source; the text rows gated as the byte path |
+| 1e | **Text roots seek.** `ShapeshifterReader.storedPart` hands the engine a stored part for every run, not only a binary root's, and stepping and the editor's marks are located from offsets. | stepping's and the editor's location tests unchanged; the full suite once at the base and the head |
+
+### 10.2 Phase 2, one bytes type (M5)
+
+| Step | What | Gate |
+|---|---|---|
+| 2a | **One declared type.** `stream` and the byte types are one `bytes` to the type system: a declaration, a parameter, a comparison and every accessor (`size`, `slice`, `bytes`, a decode) take either. `TypedValue.Stream` stays the engine's form for a region of a source, and arrays stay what a match makes. | the config and engine tests; the one fixture that declares a stream rewritten; `PrintInlining` of `ByteSource`'s eight sites unchanged (no byte-path code moves, so that is the gate, not the suite) |
+| 2b | **`Kind.BYTES` and `Kind.EVENTS`.** A registered function's signature can take bytes and return a reader's stream. No function uses `EVENTS` yet. | the Stroom function tests; a signature check refusing bytes where a string is declared |
+
+### 10.3 Phase 3, readers as functions (M4, M15, M16, M20)
+
+| Step | What | Gate |
+|---|---|---|
+| 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option |
+| 3b | **The events value.** A reader's call binds an unread document: its bytes, its format and its options. Dispatched, its events are pulled and the mode's template paths, relative to what was dispatched, pick the records, through `RecordLevel` as now, in place of a route. Iterated with `for-each`, it yields the format's natural items, built whole, which each format names. | a fixture per format dispatched and iterated; the readers' own tests unchanged |
+| 3c | **Projection through the variable.** The compiler follows the call's name to where it is dispatched and tells the reader the union of that mode's fields; where it goes anywhere the compiler cannot follow, the reader decodes everything and the compiler says why. | Parquet's columns read counted: only the fields read through a variable; a note where the stream escapes |
+| 3d | **Read again** (M4). A second use reopens the reader over its bytes; `seeks()` counts it (1a). | a stream dispatched twice reads twice and holds nothing between; the editor's note's text tested in 5d |
+| 3e | **`read` goes.** `ApplyDirective.read`, `ReadFormat` and the dispatch's read path go; the corpus's sixteen configurations that read are rewritten to a `call` and a dispatch. DS3 migration writes no reads and is untouched. | every golden unchanged; the reader rows (`json_in_log_line`, `avro_users`, the Parquet and XML rows) each within its interval at the base and the head |
+| 3f | **Paths, not fields** (M15). The compiler tells a reader the paths read, `b/c` from `get(get(., "b"), "c")`, and Jackson's, StAX's and Parquet's readers build those alone, skipping the rest; a node is built whole only for its image, an unfollowed dispatch, a function or a variable, and the compiler says which. Last in the phase because field projection, which the readers have, is enough until it lands. | an allocation test: a record with a large unread member allocates flat as the member grows; the reader rows unchanged or better; the whole-node notes tested |
+
+### 10.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
+
+The guard is removed last, after every configuration that writes one has a `where` to move to,
+so that no step leaves the corpus without a spelling for what it does.
+
+| Step | What | Gate |
+|---|---|---|
+| 4a | **The `where`, on every kind of match.** `let` and `test` in the model and its JSON; compiled once, evaluated after the pattern matches: in `Level` for bytes, in `RecordLevel` for records. A `where` that fails is no match: it moves no count and no match number, and under lax dispatch the template gives up the attempt (M18). The compiler refuses a writing instruction or an `IMPURE` function in `let` (M9, M21), and evaluates a `where` that reads no group or field before the pattern. Guards still work beside it. | the semantics tested per dispatch strategy; purity refusals; the pre-match licence tested by a counter of regex attempts; the hot-path gate in full, since this is a branch in the dispatch loop |
+| 4b | **`path` and `value`.** `path` takes a route and a `where` and replaces `record`; `value` takes any plain value or one type (M19). The compiler refuses a mode where one template's path lies inside another's, naming both (M14). `named` stops being a match kind: a template with no match, called by name (M11). `source` and `all` stay (M17). | compile tests for each; the corpus's eighteen `record` configurations rewritten to `path`, goldens unchanged; the reader rows within their intervals |
+| 4c | **The parent's count** (M10). `match_limits` gains `"of": "parent"`; DS3 migration writes it in place of the guard over `matchIndex()` it writes now. | `015_regex_only_match` and `018_split_only_match` migrated anew, goldens unchanged; design 45's head-to-head unchanged |
+| 4d | **The warning under `any`** (M13). Where a `where` under `any` dispatch reads a variable a sibling template writes, the compiler warns, naming both. | a test that warns, and one under strict that does not |
+| 4e | **Guards go.** `Template.guard`, its JSON, `Level.guarded`, `Instrument.onGuard` and its trace, and their uses in the compiler, `RootPlanner` and `ReferenceCheck` go; the corpus's guards are rewritten as a `where`. | every golden unchanged; the full suite at the base and the head in an evening, filed in `design/benchmarks` |
+
+### 10.5 Phase 5, the editor (M3, M5, M11, M15, M20)
+
+The editor's screens change together, and each that changes keeps its workbench stories,
+default, read-only, and a dialog's OK and Cancel, run with the leak check at a load under 8.
+
+| Step | What | Gate |
+|---|---|---|
+| 5a | **The match picker.** Byte patterns, `path`, `value`, `source` and `all`; a named template shown apart, with no match. | stories for each kind; the picker's tests |
+| 5b | **The `where` card.** It takes the guard's place (`GuardClause`, `GuardAndLimits`): the `test` in the condition editor the body's `if` uses, the `let` in the instruction editor offering pure functions only; match limits with `of`. | stories; a writing instruction not offered in `let`; an `IMPURE` function not offered |
+| 5c | **A reader is a call.** The call card offers functions and formats in one picker, and a format's options as the form it has now (`ReadForms`); the `apply-templates` card loses its read. | stories; `ShapeshifterJsonNativeStories` rewritten to the call |
+| 5d | **One bytes type and the notes.** The type picker offers `bytes`; the editor says where an input is read twice (M4), where a reader decodes everything (§5.4) and where a node is built whole (M15), and why. | stories for each note |
+| 5e | **The rungs again.** Design 46's rungs run on the new model, and design 47's counts and design 48's concepts are taken again. | the rungs' stories green; the counts recorded in design 46, 47 and 48 |
+
+### 10.6 After
+
+The whole suite once more in an evening, filed in `design/benchmarks`, against the base this
+design started from. Then design 50's phase 6 is asked again (§8), and Avro and protobuf come in
+as plug-ins on the new contract: each a `RecordFormat` and nothing else.

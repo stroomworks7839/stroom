@@ -479,6 +479,70 @@ D37: the library matches complete views, and what crosses a refill is the engine
 | S14 | Does a regex ever match across a refill? | **No: D37 holds.** The library matches complete views; the engine carries delimiters, take-untils and seeks across refills (6c), whose ends are literals or bounded patterns it can search for piece by piece. A general regex whose match outruns the window fails as DS3's does. Reopening D37 for a resumable matcher (the Pike VM, held in escrow) is the alternative, and would put state back on the signatures that measured −8.6%. |
 | S15 | Where does phase 6 sit? | **After phase 5**: markers pay off over a seekable input, and phase 5 is where Stroom's seekable sources arrive; phases 0 to 4 do not need them. |
 
+### 12.1 The cheap check (6a), 2026-12-07
+
+**What a group is.** Every group a byte template makes is made by one call, `ByteSource.slice`,
+at eight sites: in `Level`, `regexMatch`, `partsMatch`, `literal`, `take` and the `All` arm of
+`match`; in `Splitter`, two in `splitOnByte` and one in `build`. The source is a `Copying` over bytes that move (the input window, a whole-buffer
+chunk, the compacting buffer of an `ANY` level) and a `Slicing` over bytes that do not (a value
+a nested match runs over; since 5c, a watched run's window too). `ByteSource` is sealed at those
+two on purpose (design 37 §5).
+
+**What the compiler does with it**, `PrintInlining` at `396a18ffed` on six rows, one fork each
+after warm-up:
+
+| Row | `regexMatch`'s group site | `partsMatch`'s | `take`'s |
+|---|---|---|---|
+| `regex_lines` | `Slicing` only, inlined | | |
+| `win_sec` | `Copying` 2%, `Slicing` 98%: bimorphic, both inlined | | |
+| `progressive_text` | `Copying` only (1.6M calls), inlined | | |
+| `json_in_log_line` | `Copying` only, inlined | | |
+| `avro_users` | | `Copying` 3 in 27,853, `Slicing` the rest: both inlined | `Slicing` only, inlined |
+
+`regexMatch` (177 bytes) and `partsMatch` (282) are compiled as units of their own, `match` (289)
+failing to take them in as "too large" or "already compiled into a big method", so each group
+site's type profile is one per JVM: every template of every pipeline the JVM runs adds to it.
+C2 records two receivers a site (`TypeProfileWidth=2`) and inlines both (`UseBimorphicInlining`).
+A third class seen at a site makes it megamorphic: only a receiver of 90% or more of the calls
+(`TypeProfileMajorReceiverPercent`) is still inlined, behind a guard, and the rest go through the
+interface's itable.
+
+**What that says about 6b as written.** "`ByteSource` gains the marking source beside copying and
+slicing" is refuted before it is measured. A marking source would be a third receiver at the
+sites above, and since the profile is the JVM's, a Stroom node running feeds read in order (copies)
+beside stored parts that seek (markers), and nested matches (slices) under both, would pollute
+every one of them for every pipeline, including those that never mark. Whether one receiver keeps
+90% there depends on the node's mix of feeds, which no benchmark here can stand in for. And
+`regexMatch` cannot take the choice inside itself: design 37's 3d grew it from 177 to 261 bytes
+and read `win_sec` −6% to −10%.
+
+**Where a marker would be made instead.** Which groups are handed on whole, captured as a
+`stream` or dispatched to a reader, is known when the project compiles, so the marker can be made
+at a site of its own, by a match variant that only such a template compiles to, from what the
+level already holds: the window's source and its offset in it (`inputBase`, `InputWindow.offsetOf`).
+`ByteSource` stays at two classes, and the methods holding the eight sites are not touched. The
+benchmark then has one question, whether the extra arm in `match`'s switch costs the byte rows
+anything, which 6b's gate already asks; `PrintInlining` of the group sites against the base should
+show the same profiles.
+
+**Where a marker would pay, as Stroom stands.** Only over a seekable input, and since 5b the parser
+hands the engine a stored part as a source that seeks only where the document reads its input
+itself as a binary format; a run through the window, every regex root over a text feed, is read in
+order, so that its events are located by the input's lines (`ShapeshifterReader.storedPart`). A
+regex capture over the window, the case §12 opens with, cannot be a marker in production today:
+markers would reach byte modes reading a stream under a seekable binary root, and the editor's
+preview, which runs every record over its source (5c). Making text roots over stored parts seek,
+with their events located some other way, is what would bring the text case in, and is a step of
+its own.
+
+**So the note stops 6b as written** (the standing rule: a mechanism the compiler refutes is not
+benchmarked). What it would go ahead as, if it goes ahead: markers made at their own site, by
+templates that hand a group on whole, over a seekable input, `ByteSource` untouched; and with
+the reach above stated, whether that is worth building before the text case is, is the owner's
+question. 6c, spans that outrun the window, does not depend on it: a span carried across refills
+is a stream over the source either way, a marker where the source seeks and a forward slice where
+it does not.
+
 ## 13. Formats read from the end — proposed and ruled 2026-12-04
 
 Many binary formats are not read front to back. A trailer at the end of the file says where the
