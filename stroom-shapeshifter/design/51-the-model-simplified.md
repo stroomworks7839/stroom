@@ -168,6 +168,14 @@ and takes the union of the paths and fields of that mode's templates. Where the 
 goes somewhere the compiler cannot see through (handed to a function, stored in a map), the
 reader decodes everything, and the compiler says why.
 
+*Amended at 3c, 2026-12-08.* Since each dispatch reads again (M4), a dispatch always knows its
+mode's fields, wherever the events came from: nothing a dispatch reads is decoded whole. Events
+handed on where the compiler does not follow them, as a parameter or into a map or a list, are
+read by a reader made as the dispatch runs, told that mode's fields as one made at compile is; the
+compiler warns where they are handed on, since the reader's format refusals are then found as the
+run goes. A function is refused events still (2b). "Decodes everything" returns only where events
+are iterated (4f) or built into nodes (3f).
+
 ### 5.5 How a reader is registered
 
 Shapeshifter has three kinds of function today. **Built-in instructions** (design 17):
@@ -795,7 +803,7 @@ was 286, under `FreqInlineSize`, and off the hot arms. Six mutants more are caug
 |---|---|---|
 | 3a | **One name space.** `call` resolves a name in the `FunctionRegistry` and then the `FormatRegistry`; a format declares a signature (`BYTES` to `EVENTS`) and is `PURE`; `call` takes `options`, checked by the format at compile, refused on anything else, and an `encoding` on a reader's call (M24), which a binary format refuses; Stroom refuses at start-up a format and a function of one name. | compile tests: a reader called, an unknown name, a clash, options refused on a function, a format's own refusal of an option; Parquet refusing an encoding |
 | 3b | **The events value.** A reader's call binds an unread document to a name: its bytes, in the call's encoding where it gives one. Dispatched, its events are pulled through `RecordLevel` as a read's are, by the reader made for the dispatch's mode; the route is on the call until 4b moves it onto the templates. Every site that asked a dispatch's read asks one index, which follows a dispatch's select to the call that bound it, so 3e only deletes the read. Iteration is 4f's. | a fixture per format dispatched; the readers' own tests unchanged; an encoding's precedence tested per format: the call's, the bytes', a raw input's byte order mark (moved from 3a, which reads nothing) |
-| 3c | **Projection through the variable.** The compiler follows the call's name to where it is dispatched and tells the reader the union of that mode's fields; where it goes anywhere the compiler cannot follow, the reader decodes everything and the compiler says why. | Parquet's columns read counted: only the fields read through a variable; a note where the stream escapes |
+| 3c | **Projection through the variable.** A reader's events go anywhere a value goes: dispatched in their template by the reader made at compile for that mode, or handed on whole, as a parameter or a value put, appended or inserted, and dispatched there by a reader made as the run goes, told that mode's fields (§5.4, amended). The compiler warns where they are handed on. | Parquet's columns read counted: only the fields read through a variable; a note where the stream escapes |
 | 3d | **Read again** (M4). A second use reopens the reader over its bytes; `seeks()` counts it (1a). | a stream dispatched twice reads twice and holds nothing between; the editor's note's text tested in 5d |
 | 3e | **`read` goes.** `ApplyDirective.read`, `ReadFormat` and the dispatch's read path go; the corpus's sixteen configurations that read are rewritten to a `call` and a dispatch. DS3 migration writes no reads and is untouched. | every golden unchanged; the reader rows (`json_in_log_line`, `avro_users`, the Parquet and XML rows) each within its interval at the base and the head |
 | 3f | **Paths, not fields** (M15). The compiler tells a reader the paths read, `b/c` from `get(get(., "b"), "c")`, and Jackson's, StAX's and Parquet's readers build those alone, skipping the rest; a node is built whole only for its image, an unfollowed dispatch, a function or a variable, and the compiler says which. Last in the phase because field projection, which the readers have, is enough until it lands. | an allocation test: a record with a large unread member allocates flat as the member grows; the reader rows unchanged or better; the whole-node notes tested |
@@ -868,6 +876,33 @@ reads back as none. A reader whose events no apply-templates in its template dis
 of. The editor counts a mode a reader's events reach as one of records, by the formats it has been
 told of, both when a template is added to it and in the dispatch card's note; until the formats
 are known a call is not taken for a reader's. `Reads` has tests of its own.
+
+**Built, 3c, 2026-12-08.** Two rulings: a reader's events go anywhere a value goes, and the note
+is a warning where they are handed on (§5.4, amended). `TypedValue.Events` carries what reads
+them, the call's `CallReader` op, which now holds its format, route and options. A dispatch with
+no reader of its own handed events makes one from them, told the mode's fields and whether a
+template of it reads a record's image, which `RecordLevel` now says. The reference check lets a
+reader's name be read whole as a parameter's value or a value put, appended or inserted; a key,
+a default or a length is read, not handed on, so the name there is refused as anywhere else. A
+call-template hands events on as it hands bytes, as they are. Read as text or bytes at run time,
+as a collection holding them hides from the compile, or handed to templates that match bytes,
+events end the run with a FATAL message naming them. The root planner takes a document that calls
+a format for a stream root, a call of a binary format of the input for a binary read wherever its
+events go, and a document that hands events on as not reading its input once. The gate: Parquet's
+events handed to a template called and put into a map, dispatched there into a mode that reads
+`id`, read round a broken page in the `name` column, and decode it where the mode reads `name`.
+
+From the review: a call-template hands events on as they are whatever holds them, a parameter or
+a map's entry, which only the run knows, so they go through any number of templates. A reader made
+as the run goes is checked by its format's `checkFields`, as one the compile makes is, and is made
+once a run for each dispatch and call; a refusal, or a format failing to make it, ends the run
+with a FATAL message. Events handed into a dispatch with a read of its own (until 3e deletes it)
+are refused, since the read would take them for its own format's. An apply-templates' `with-param`
+is never bound at run time, which is older than this step, so a reader's name there is refused
+rather than dropped. The root planner finds a document's reader calls in its own body, not by its
+name, which a template of another mode may share, and passes over a call with no argument, which
+its template refuses. Events handed to templates that match bytes when empty were not refused: a
+call of empty bytes binds nothing, and a name read empty is absent, so no dispatch is handed them.
 
 ### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 

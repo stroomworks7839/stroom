@@ -323,7 +323,9 @@ final class BodyCompiler {
                 format == null ? null : format.reader(read.route(), read.options(), fields, image),
                 format == null ? null : format.name(),
                 readers == 1 ? readsAlone : null,
-                format != null && format.access() == StreamSource.Access.SEEKABLE);
+                format != null && format.access() == StreamSource.Access.SEEKABLE,
+                image,
+                read != null && read.events() != null);
     }
 
     /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in
@@ -677,13 +679,14 @@ final class BodyCompiler {
                                       + " returns: a reader's events are bound to a name, which an"
                                       + " apply-templates dispatches");
         }
-        final String refused = format.check(value.route() == null ? Route.ROOT : value.route(), value.options());
+        final Route route = value.route() == null ? Route.ROOT : value.route();
+        final String refused = format.check(route, value.options());
         if (refused != null) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + ": " + refused);
         }
         final Encoding encoding = value.encoding() == null ? null : readerEncoding(value, format);
         return new CompiledOp.CallReader(RefCompiler.compile(value.select().getFirst(), names), encoding,
-                names.intern(value.name()));
+                names.intern(value.name()), format, route, value.options());
     }
 
     // The encoding a reader's call names: a text format's, which this build can decode; a binary

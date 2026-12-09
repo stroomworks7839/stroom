@@ -968,18 +968,21 @@ public sealed interface TypedValue {
     }
 
     /// A reader's events, unread (design 51 M16): what a call to a format binds, the bytes it reads
-    /// in the encoding the call says they are in. Nothing is read until a dispatch reads them,
-    /// whose mode's templates the reader was made for when the project compiled. Like a stream it is
-    /// never text or bytes by itself; only a dispatch reads it.
+    /// in the encoding the call says they are in, and what reads them. Nothing is read until a
+    /// dispatch reads them: with the reader made for its mode when the project compiled, where the
+    /// compile followed them there, or one made as it runs, told the same fields, where they were
+    /// handed on (step 3c). Like a stream it is never text or bytes by itself.
     ///
-    /// @param bytes the bytes the reader reads: held, a stream, or what has none to read
-    record Events(TypedValue bytes) implements TypedValue {
+    /// @param bytes   the bytes the reader reads: held, a stream, or what has none to read
+    /// @param reading what reads them, the format's call
+    record Events(TypedValue bytes, Reading reading) implements TypedValue {
 
         /// Events, checked however they are made.
         ///
-        /// @throws NullPointerException where there are no bytes
+        /// @throws NullPointerException where there are no bytes or nothing reads them
         public Events {
             java.util.Objects.requireNonNull(bytes, "bytes");
+            java.util.Objects.requireNonNull(reading, "reading");
         }
 
         @Override
@@ -989,12 +992,12 @@ public sealed interface TypedValue {
 
         @Override
         public byte[] asBytes() {
-            throw new IllegalStateException("A reader's events have no byte form; dispatch them with apply-templates");
+            throw refused();
         }
 
         @Override
         public String asString() {
-            throw new IllegalStateException("A reader's events have no text form; dispatch them with apply-templates");
+            throw refused();
         }
 
         @Override
@@ -1014,7 +1017,24 @@ public sealed interface TypedValue {
 
         @Override
         public String toString() {
-            return "events read from " + bytes;
+            return reading.formatName() + " events read from " + bytes;
+        }
+
+        // Read as text or bytes, which they have no form as
+        private EventsRefused refused() {
+            return new EventsRefused("a reader's events, read as " + reading.formatName() + ", were read as text"
+                                     + " or bytes, which they have no form as: they are dispatched with"
+                                     + " apply-templates");
+        }
+
+        /// What reads a reader's events: the format's call, which the engine's graph knows and this
+        /// package, below the formats, does not.
+        public interface Reading {
+
+            /// The format that reads them, by name.
+            ///
+            /// @return the name of the format that reads them, for what is said of them
+            String formatName();
         }
     }
 

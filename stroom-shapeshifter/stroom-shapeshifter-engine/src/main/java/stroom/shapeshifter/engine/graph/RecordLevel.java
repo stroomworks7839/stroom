@@ -19,6 +19,9 @@ package stroom.shapeshifter.engine.graph;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /// A mode of records as an apply enters it (design 50 §15): one reading for the dispatch, its
 /// records offered to the mode's templates. What is read is the union of the fields the mode's
 /// templates read, in the order they are first read, template by template; each template's groups
@@ -38,12 +41,18 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                as it did when every template read for itself; null where there are more or none
 /// @param seeks   whether the read's format must seek, as Parquet must: a run whose input is read
 ///                once in order is refused before it starts (design 51 M1)
+/// @param image   whether a template of the mode reads a record's image, its group 0, which a reader
+///                made as the dispatch runs is told, as the one made when it compiled was
+/// @param called  whether the reader is the one a reader's call in the dispatch's template made,
+///                rather than a read's on the dispatch, which events handed on are refused
 public record RecordLevel(TypedValue[] keys,
                           int[][] indexes,
                           RecordReader reader,
                           String format,
                           String reads,
-                          boolean seeks) {
+                          boolean seeks,
+                          boolean image,
+                          boolean called) {
 
     /// The indexes of a template whose groups are the union's own, needing no copy.
     public static final int[] SAME = new int[0];
@@ -53,5 +62,16 @@ public record RecordLevel(TypedValue[] keys,
     /// @return the union's width
     public int width() {
         return keys.length;
+    }
+
+    /// The union's fields, by group from 1, as a reader is told them.
+    ///
+    /// @return each field's name, in group order
+    public List<String> fields() {
+        final List<String> fields = new ArrayList<>(keys.length - 1);
+        for (int group = 1; group < keys.length; group++) {
+            fields.add(keys[group].asString());
+        }
+        return fields;
     }
 }

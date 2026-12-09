@@ -71,6 +71,18 @@ class TestReaderCalls {
     private static final String DISPATCH = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
                                            + " {\"var_id\": \"read\"}}]}, \"mode\": \"rows\"}}";
 
+    // The events bound to `read`, by name alone
+    private static final String READ = "{\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}";
+
+    private static final String READ_WHOLE = "Template 'source' reads 'read', a reader's events, other than"
+                                             + " whole: they are dispatched by an apply-templates that selects"
+                                             + " them, or handed on by name alone, as a parameter or a value"
+                                             + " put, appended or inserted (design 51 M16)";
+
+    private static final String HANDED_ON = "Template 'source' calls lines and hands its events, 'read', on:"
+                                            + " where they are dispatched, a reader is made for them as the run"
+                                            + " goes, rather than when the project compiles (design 51 step 3c).";
+
     private static final FunctionRegistry FUNCTIONS = FunctionRegistry.of(
             FunctionDefinition.of("upper", Signature.of(Kind.STRING, Kind.STRING), Purity.PURE,
                     context -> args -> TypedValue.of(args.string(0))));
@@ -88,15 +100,71 @@ class TestReaderCalls {
     }
 
     @Test
-    void aReadersEventsAreReadOnlyByTheirDispatch() {
+    void aReadersEventsAreReadOnlyWhole() {
         final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
                 "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}");
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' reads 'read', a reader's events, other than as what an"
-                            + " apply-templates selects: they are dispatched, and read nowhere else yet (design 51"
-                            + " step 3b)");
+                .hasMessage(READ_WHOLE);
+    }
+
+    @Test
+    void aReadersEventsHandedOnCompileAndAreWarnedOf() {
+        // As a parameter of a template called, and as a value put into a map, appended or inserted
+        final String param = then(call("lines", DOCUMENT, null, null),
+                "{\"call-template\": {\"name\": \"named\", \"with-param\": [[\"rows\", " + READ
+                + "]]}}");
+        final String put = then(call("lines", DOCUMENT, null, null),
+                "{\"put\": {\"name\": \"held\", \"key\": \"k\", \"select\": " + READ + "}}");
+        final String append = then(call("lines", DOCUMENT, null, null),
+                "{\"append\": {\"name\": \"list\", \"select\": " + READ + "}}");
+
+        final String inElement = then(call("lines", DOCUMENT, null, null), "{\"element\": {\"name\": \"rows\","
+                + " \"body\": [" + param.substring(param.lastIndexOf("{\"call-template\""), param.length() - 1)
+                + "]}}");
+
+        final CompiledProject called = compileWith(param, Map.of("NAMED_PARAMS", "[{\"name\": \"rows\"}]"));
+        assertThat(called.warnings()).extracting(Message::text).containsExactly(HANDED_ON);
+        assertThat(compileWith(inElement, Map.of("NAMED_PARAMS", "[{\"name\": \"rows\"}]")).warnings())
+                .as("handed on however deep").extracting(Message::text).containsExactly(HANDED_ON);
+        assertThat(compile(put, "[{\"name\": \"held\", \"type\": \"map\"}]").warnings())
+                .extracting(Message::text).containsExactly(HANDED_ON);
+        assertThat(compile(append, "[{\"name\": \"list\", \"type\": \"list\"}]").warnings())
+                .extracting(Message::text).containsExactly(HANDED_ON);
+    }
+
+    @Test
+    void aReadersEventsAreNotAnApplyTemplatesParameter() {
+        // Which binds nothing as the run goes, so they would go nowhere
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH.replace("\"mode\"",
+                "\"with-param\": [[\"rows\", " + READ + "]], \"mode\""));
+
+        assertThatThrownBy(() -> compile(body))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' hands 'read', a reader's events, to an apply-templates as its"
+                            + " parameter 'rows', which binds nothing as the run goes: hand them to a call-template"
+                            + " (design 51 step 3c)");
+    }
+
+    @Test
+    void aReadersEventsHandedOnAreHandedWhole() {
+        // A key is read, not handed on, though the value it reads from is
+        final String put = then(call("lines", DOCUMENT, null, null),
+                "{\"put\": {\"name\": \"held\", \"key\": \"k\", \"select\": {\"parts\": [{\"get\":"
+                + " {\"of\": \"held\", \"key\": " + READ + "}}]}}}");
+
+        // Nor is a reference that reads more than the name
+        final String joined = then(call("lines", DOCUMENT, null, null),
+                "{\"call-template\": {\"name\": \"named\", \"with-param\": [[\"rows\", {\"parts\": [{\"capture\":"
+                + " {\"var_id\": \"read\"}}, {\"text\": \"!\"}]}]]}}");
+
+        assertThatThrownBy(() -> compile(put, "[{\"name\": \"held\", \"type\": \"map\"}]"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(READ_WHOLE);
+        assertThatThrownBy(() -> compileWith(joined, Map.of("NAMED_PARAMS", "[{\"name\": \"rows\"}]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(READ_WHOLE);
     }
 
     @Test

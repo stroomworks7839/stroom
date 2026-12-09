@@ -187,7 +187,18 @@ final class RootPlanner {
     /// @return whether its input can be handed to it read once in order
     static boolean readsOnce(final Template document, final int documentReads, final Reads reads) {
         return document.guard() == null && documentReads == 1 && reads.only(document, document.body())
-               && applies(document, document.body(), false, reads) == 1;
+               && applies(document, document.body(), false, reads) == 1 && !handsOn(document, reads);
+    }
+
+    // Whether a template hands a reader's events on (design 51 step 3c), to be read wherever they
+    // are dispatched next, as often as they are: the compile cannot say they are read once
+    private static boolean handsOn(final Template template, final Reads reads) {
+        for (final OutputNode.Call call : reads.calls(template)) {
+            if (call.name() != null && Reads.handedOn(template.body(), call.name())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // How many apply-templates a body runs that read its whole group 0: any that does not, or one
@@ -226,7 +237,8 @@ final class RootPlanner {
     }
 
     /// Whether a document template is a stream root (design 50 §15, Q-P8): it captures its group 0,
-    /// the input, or one of its apply-templates reads a format. Its body then runs once, whole,
+    /// the input, or one of its apply-templates reads a format, or it calls one (design 51 step 3c),
+    /// whose events may be dispatched elsewhere. Its body then runs once, whole,
     /// over the input held as a stream, and its apply-templates are dispatches like any other's;
     /// any other document template's apply-templates is the loop over the input's bytes.
     ///
@@ -239,7 +251,7 @@ final class RootPlanner {
                 return true;
             }
         }
-        return reads.any(document, document.body());
+        return reads.any(document, document.body()) || !reads.calls(document).isEmpty();
     }
 
     // Whether any template of a project reads its input's bytes as a binary format, however deep,
@@ -268,6 +280,15 @@ final class RootPlanner {
     static String binaryRead(final Template template, final FormatRegistry formats, final Reads reads) {
         if (template.match() instanceof MatchExpression.Record) {
             return null;
+        }
+        // A call to a format reads its argument wherever its events are dispatched (design 51 step 3c)
+        for (final OutputNode.Call call : reads.calls(template)) {
+            final RecordFormat format = formats.format(call.function());
+            // A call with no argument is refused for it when its template compiles
+            if (format != null && format.binary() && !call.select().isEmpty()
+                && inputBytes(template, call.select().getFirst())) {
+                return format.name();
+            }
         }
         return binaryRead(template, template.body(), formats, reads);
     }

@@ -25,6 +25,7 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.Arguments;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
@@ -43,6 +44,7 @@ import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.ByteSource;
 import stroom.shapeshifter.engine.value.Comparisons;
 import stroom.shapeshifter.engine.value.Dates;
+import stroom.shapeshifter.engine.value.EventsRefused;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.Transforms;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -103,6 +105,9 @@ final class Body {
 
     /// The run's encoding in force, told by the run, which a nested dispatch is handed.
     private final Encoding encoding;
+    /// The readers made for events handed on, by the dispatch and then the call (design 51 step
+    /// 3c): made once a run, as a reader the compile makes is once a project.
+    private final Map<RecordLevel, Map<CompiledOp.CallReader, RecordReader>> handedReaders = new IdentityHashMap<>();
 
     /// The one list every transform's inputs are resolved into; see [#inputs].
     private final ArrayList<TypedValue> scratchInputs = new ArrayList<>(4);
@@ -152,8 +157,8 @@ final class Body {
 
     // Where a stream lies in a stream root's input: where it starts, where it is the input or a
     // slice of it; nowhere for any other
-    private long placed(final CompiledOp.Apply op, final TypedValue.Stream stream) {
-        if (!op.locatable() || streamRootSource == null || stream.source() != streamRootSource) {
+    private long placed(final boolean locatable, final TypedValue.Stream stream) {
+        if (!locatable || streamRootSource == null || stream.source() != streamRootSource) {
             return Instrument.UNLOCATABLE;
         }
         return stream.source() instanceof final StreamSource.Memory memory
@@ -522,7 +527,7 @@ final class Body {
             return null;
         }
         final TypedValue bytes = resolved instanceof TypedValue.Collection ? resolved : castTo(resolved, Kind.BYTES);
-        return new TypedValue.Events(op.encoding() == null ? bytes : retagged(bytes, op.encoding()));
+        return new TypedValue.Events(op.encoding() == null ? bytes : retagged(bytes, op.encoding()), op);
     }
 
     // Bytes in the encoding a reader's call says they are in: a stream as the same window in it,
@@ -1227,17 +1232,16 @@ final class Body {
 
         // Arguments resolve in the caller's scope — an argument may legitimately read the very
         // variable its parameter will shadow — and only then does the call's own scope open.
-        // Bytes are handed on as they are, held or over a source (design 51 M5); anything else
-        // as text.
+        // Bytes are handed on as they are, held or over a source (design 51 M5), and so are a
+        // reader's events, whatever holds them, a parameter or a collection, which only the run
+        // knows (step 3c); anything else as text.
         final TypedValue[] resolved = new TypedValue[value.args().length];
         for (int i = 0; i < resolved.length; i++) {
             final CompiledOp.Arg arg = value.args()[i];
-            if (arg.bytes()) {
-                resolved[i] = CompiledRefs.resolveValue(arg.value(), match, matchCount, vars);
-            } else {
-                final byte[] text = CompiledRefs.resolve(arg.value(), match, matchCount, vars);
-                resolved[i] = text == null ? null : TypedValue.utf8(text);
-            }
+            final TypedValue given = CompiledRefs.resolveValue(arg.value(), match, matchCount, vars);
+            resolved[i] = arg.bytes() || given == null || given instanceof TypedValue.Events
+                    ? given
+                    : TypedValue.utf8(given.asUtf8());
         }
 
         // The parameters are declarations scoped to the callee's body (design 35 §4).
@@ -1305,6 +1309,8 @@ final class Body {
             // Tested after bytes, so the usual content pays nothing for it (design 50 0c)
             applyStream(op, stream, out, inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1);
             return;
+        } else if (selected instanceof final TypedValue.Events events) {
+            throw handedEvents(directive, events);
         } else {
             content = (TypedValue.Bytes) TypedValue.utf8(selected.asUtf8());
         }
@@ -1416,7 +1422,7 @@ final class Body {
             && stream.length() != StreamSource.UNKNOWN) {
             final int from = memory.from() + (int) stream.start();
             level.dispatch(candidates(op, stream), memory.array(), from, from + (int) stream.length(), out,
-                    placed(op, stream), ignoreErrors, depth, op.dispatch(), encoding,
+                    placed(op.locatable(), stream), ignoreErrors, depth, op.dispatch(), encoding,
                     new ByteSource.Slicing(memory.array()));
             return;
         }
@@ -1441,7 +1447,7 @@ final class Body {
             final InputWindow window = InputWindow.handed(reader,
                     Math.max(1, compiled.project().source().bufferSize()));
             // Placed where the window's offsets are the input's: the stream root's input whole
-            final boolean root = placed(op, stream) == 0;
+            final boolean root = placed(op.locatable(), stream) == 0;
             level.stream(candidates(op, stream), window, out, ignoreErrors, op.dispatch(), encoding, depth, root);
         } catch (final IOException e) {
             throw new StreamRefused(e.getMessage());
@@ -1500,7 +1506,25 @@ final class Body {
         // The mode as the level's messages name it is made only when one is said: an apply runs
         // once for every line a byte template hands on, and the name is for errors alone
         final String mode = directive.mode();
-        if (records.reader() == null) {
+        final RecordReader reader;
+        final String format;
+        if (records.reader() != null) {
+            if (!records.called() && handed instanceof final TypedValue.Events events) {
+                // A read on the dispatch would read another format's events as its own
+                throw new EventsRefused(modeName(mode) + " is dispatched with a read of " + records.format()
+                                        + ", and was handed a reader's events, read as "
+                                        + events.reading().formatName() + ": events are dispatched without a"
+                                        + " read");
+            }
+            reader = records.reader();
+            format = records.format();
+        } else if (handed instanceof final TypedValue.Events events
+                   && events.reading() instanceof final CompiledOp.CallReader call) {
+            // Events handed on, which the compile did not follow here: read by a reader made now,
+            // told this mode's fields as one made when the project compiled is (design 51 step 3c)
+            reader = handedReader(call, records, mode);
+            format = call.formatName();
+        } else {
             // Absent, or empty bytes: nothing to read. An empty list or map is still a value, and
             // says so by having no records or no fields.
             if (selected == null || selected instanceof final TypedValue.Bytes bytes && bytes.isEmpty()) {
@@ -1515,10 +1539,12 @@ final class Body {
             }
             return;
         }
+        // A stream is placed where it is the input's, which events handed on may be as well
+        final boolean streamPlaced = op.locatable() || records.reader() == null;
         if (selected instanceof final TypedValue.Collection collection) {
             // A collection has no bytes, empty or not: said as a record that cannot be read is, an
             // error under the gate and the end of the run without it.
-            final String said = modeName(mode) + " is handed what is read as " + records.format() + ", and was"
+            final String said = modeName(mode) + " is handed what is read as " + format + ", and was"
                                 + " handed a " + collection.kind() + ", which has no bytes to read";
             messages.add(new Message(gated ? Severity.ERROR : Severity.FATAL, said));
             if (!gated) {
@@ -1536,9 +1562,10 @@ final class Body {
             // they are text a format decodes as it reads, whose records lie in what it decoded
             final int from = memory.from() + (int) stream.start();
             final boolean asStored = !stream.encoding().decodesToUtf8();
-            try (Records read = records.reader().open(stream)) {
+            try (Records read = reader.open(stream)) {
                 level.offer(op.candidates(), records, read, asStored ? memory.array() : null, from, out,
-                        asStored ? placed(op, stream) : Instrument.UNLOCATABLE, gated, depth + 1, op.dispatch(),
+                        asStored ? placed(streamPlaced, stream) : Instrument.UNLOCATABLE, gated, depth + 1,
+                        op.dispatch(),
                         encoding, mode);
             }
             return;
@@ -1548,12 +1575,12 @@ final class Body {
             // or a slice of it, unless it is text decoded as it is read. A format that seeks is
             // handed it where it lies: the run was refused before it began where the input does
             // not seek (design 51 M1), and every stream is the input's or held
-            final long base = given.encoding().decodesToUtf8() ? Instrument.UNLOCATABLE : placed(op, given);
+            final long base = given.encoding().decodesToUtf8() ? Instrument.UNLOCATABLE : placed(streamPlaced, given);
             if (given.isEmpty()) {
                 // An empty stream is seen to be empty, as one held is above
                 return;
             }
-            try (Records read = refusing(() -> records.reader().open(given))) {
+            try (Records read = refusing(() -> reader.open(given))) {
                 level.offer(op.candidates(), records, read, null, 0, out, base, gated, depth + 1,
                         op.dispatch(), encoding, mode);
             }
@@ -1570,11 +1597,47 @@ final class Body {
                 : Instrument.UNLOCATABLE;
         final int from = content.readOffset();
         final byte[] data = content.readArray();
-        try (Records read = records.reader().open(TypedValue.Stream.of(data, from, from + content.readLength())
+        try (Records read = reader.open(TypedValue.Stream.of(data, from, from + content.readLength())
                 .in(content.encoding()))) {
             level.offer(op.candidates(), records, read, asStored ? data : null, from, out, childBase, gated, depth + 1,
                     op.dispatch(), encoding, mode);
         }
+    }
+
+    // Events handed on to a dispatch into templates that match bytes, which the compile could not
+    // see was of them (design 51 step 3c)
+    private EventsRefused handedEvents(final ApplyDirective directive, final TypedValue.Events events) {
+        return new EventsRefused(modeName(directive.mode()) + " matches bytes, and was handed a reader's events,"
+                                 + " read as " + events.reading().formatName() + ": only record templates match"
+                                 + " them");
+    }
+
+    // The reader for events handed on into a dispatch, made the first time the dispatch is handed
+    // them from the call and kept for the run: told the mode's fields, which the format checks as
+    // it does when the project compiles, a refusal the run's end, as nothing could see it sooner
+    private RecordReader handedReader(final CompiledOp.CallReader call, final RecordLevel records, final String mode) {
+        final Map<CompiledOp.CallReader, RecordReader> made =
+                handedReaders.computeIfAbsent(records, level -> new IdentityHashMap<>());
+        final RecordReader known = made.get(call);
+        if (known != null) {
+            return known;
+        }
+        final List<String> fields = records.fields();
+        final String refused = call.format().checkFields(fields);
+        if (refused != null) {
+            throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                    + ", which refuses the fields it reads: " + refused);
+        }
+        final RecordReader reader;
+        try {
+            reader = call.format().reader(call.route(), call.options(), fields, records.image());
+        } catch (final RuntimeException e) {
+            // A format's own failure, said as its refusal is: a run never throws through its caller
+            throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                    + ", whose reader could not be made: " + e.getMessage());
+        }
+        made.put(call, reader);
+        return reader;
     }
 
     // What opening a stream gives, or the run's end where it cannot be read from its start: a source

@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
@@ -76,6 +77,19 @@ class TestRootPlanner {
     // The dispatch of the reader's events into mode `records`
     private static final String DISPATCH = """
             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}}""";
+
+    // The reader's events handed to the template HANDED, which dispatches them (design 51 step 3c)
+    private static final String HAND_ON = """
+            {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
+              {"var_id": "events"}}]}]]}}""";
+
+    // The template the events are handed to, which dispatches them into mode `records`
+    private static final String HANDED = """
+            ,
+            {"id": "00000000-0000-0000-0000-000000000003", "name": "handed", "match": "named",
+             "param": [{"name": "rows"}],
+             "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+               "mode": "records"}}]}""";
 
     // Each line written out by a root that loops over the input through the window
     private static final String WINDOW = """
@@ -180,6 +194,48 @@ class TestRootPlanner {
         assertThat(plan(guard, "[" + READ + "]").readsOnce()).isFalse();
     }
 
+    @Test
+    void aReadersCallOfABinaryFormatReadsTheInputAsBinaryWhereverItsEventsGo() {
+        final FormatRegistry formats = FormatRegistry.builder().register(new Binary()).build();
+        final String call = CALL.replace("\"json\"", "\"binary\"");
+        final Project project = ProjectReader.read(project("", "[" + call + ", " + HAND_ON + "]", HANDED));
+        final Project dispatched = ProjectReader.read(project("", "[" + call + ", " + DISPATCH + "]", ""));
+
+        assertThat(RootPlanner.binaryRead(project.templates().getFirst(), formats,
+                Reads.of(project.templates(), formats))).isEqualTo("binary");
+        assertThat(RootPlanner.binaryRead(dispatched.templates().getFirst(), formats,
+                Reads.of(dispatched.templates(), formats))).isEqualTo("binary");
+        assertThat(RootPlanner.streamRoot(project.templates().getFirst(), Reads.of(project.templates(), formats)))
+                .as("a document that calls a format is a stream root, wherever its events go").isTrue();
+    }
+
+    @Test
+    void aReadersCallWithNoArgumentReadsNothingAsBinary() {
+        // Refused for its arity where its template compiles, which this asks before
+        final FormatRegistry formats = FormatRegistry.builder().register(new Binary()).build();
+        final String call = "{\"call\": {\"function\": \"binary\", \"name\": \"events\"}}";
+        final Project project = ProjectReader.read(project("", "[" + call + "]", ""));
+
+        assertThat(RootPlanner.binaryRead(project.templates().getFirst(), formats,
+                Reads.of(project.templates(), formats))).isNull();
+    }
+
+    @Test
+    void aTemplateSharingTheDocumentsNameLendsItNoCalls() {
+        final FormatRegistry formats = FormatRegistry.builder().register(new Binary()).build();
+        final String other = """
+                ,
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "source", "mode": "other",
+                 "match": {"regex": {"pattern": "x"}}, "body": [CALL]}""".replace("CALL",
+                CALL.replace("\"json\"", "\"binary\""));
+        final Project project = ProjectReader.read(project("", "[]", other));
+        final Reads reads = Reads.of(project.templates(), formats);
+
+        assertThat(RootPlanner.streamRoot(project.templates().getFirst(), reads)).isFalse();
+        assertThat(RootPlanner.binaryRead(project.templates().getFirst(), formats, reads)).isNull();
+        assertThat(RootPlanner.binaryRead(project.templates().getLast(), formats, reads)).isEqualTo("binary");
+    }
+
     /// A document that reads its input once, as a format that reads forward, seeks in nothing; nor
     /// does a root that loops over the input through the window.
     @Test
@@ -271,6 +327,13 @@ class TestRootPlanner {
                 Arguments.of("its size asked", project("", "[" + READ + ", " + size + "]", "")),
                 Arguments.of("a template called", project("", "[" + READ + ", " + call + "]", header)),
                 Arguments.of("a guard", project(guard, "[" + READ + "]", "")),
+                Arguments.of("a reader's events handed on", project("", "[" + CALL + ", " + HAND_ON + "]", HANDED)),
+                Arguments.of("a reader's events dispatched and handed on",
+                        project("", "[" + CALL + ", " + DISPATCH + ", " + HAND_ON + "]", HANDED)),
+                Arguments.of("a reader's events dispatched and put in a map", project("\"declarations\": [{\"name\":"
+                        + " \"held\", \"type\": \"map\"}],", "[" + CALL + ", " + DISPATCH + ", {\"put\": {\"name\":"
+                        + " \"held\", \"key\": \"k\", \"select\": {\"parts\": [{\"capture\": {\"var_id\":"
+                        + " \"events\"}}]}}}]", "")),
                 Arguments.of("read twice as a format that seeks", project("", "[" + SEEKING_READ + ", "
                                                                               + SEEKING_READ + "]", "")));
     }
@@ -307,6 +370,38 @@ class TestRootPlanner {
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                    "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}MORE]}
                 """.replace("DOCUMENT", document).replace("BODY", body).replace("MORE", more);
+    }
+
+    /// A binary format, whose reader is never opened here.
+    private record Binary() implements RecordFormat {
+
+        @Override
+        public String name() {
+            return "binary";
+        }
+
+        @Override
+        public boolean binary() {
+            return true;
+        }
+
+        @Override
+        public StreamSource.Access access() {
+            return StreamSource.Access.FORWARD;
+        }
+
+        @Override
+        public boolean takesRoute() {
+            return true;
+        }
+
+        @Override
+        public RecordReader reader(final Route route,
+                                   final Map<String, String> options,
+                                   final List<String> fields,
+                                   final boolean image) {
+            return new JsonFormat().reader(route, options, fields, image);
+        }
     }
 
     /// A format that seeks, as Parquet does, whose reader is never opened here: a run that would

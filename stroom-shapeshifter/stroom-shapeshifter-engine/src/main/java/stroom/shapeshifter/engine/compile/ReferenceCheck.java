@@ -65,6 +65,9 @@ final class ReferenceCheck {
     /// The name of the reader's events the apply-templates being visited dispatches, which its
     /// select alone may read; null elsewhere.
     private String dispatching;
+    /// Whether the reference being visited is handed on whole, as a parameter or a value put,
+    /// appended or inserted, which a reader's events may be (design 51 step 3c).
+    private boolean handing;
     /// Each name a reader's events are bound to, which no declaration may also name.
     private final List<NamedUse> readerBinds = new ArrayList<>();
     /// Each read, in another template, of a name a reader's events are bound to.
@@ -185,17 +188,21 @@ final class ReferenceCheck {
         binds.add(new NamedUse(templateName, name));
     }
 
-    /// A reader's events are read only by the apply-templates that dispatches them, whose select is
-    /// their name alone (design 51 M16): followed anywhere else from step 3c, and iterated with
-    /// `for-each` once records are built (phase 4).
+    /// A reader's events are read whole, by name alone: as what an apply-templates selects, which
+    /// dispatches them (design 51 M16), or handed on as a value is, to be dispatched where they go
+    /// (step 3c). They are no text and have no members, and are iterated with `for-each` once
+    /// records are built (phase 4).
     private void readerEvents(final RefExpression ref) {
+        final boolean whole = ref.bareName() != null;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof final RefExpression.RefPart.Capture capture && capture.varId() != null) {
                 final String name = capture.varId();
-                if (dispatchReads.reader(templateName, name) != null && !name.equals(dispatching)) {
+                if (dispatchReads.reader(templateName, name) != null
+                    && !(whole && (handing || name.equals(dispatching)))) {
                     throw new ConfigException("Template '" + templateName + "' reads '" + name + "', a"
-                            + " reader's events, other than as what an apply-templates selects: they are"
-                            + " dispatched, and read nowhere else yet (design 51 step 3b)");
+                            + " reader's events, other than whole: they are dispatched by an apply-templates"
+                            + " that selects them, or handed on by name alone, as a parameter or a value put,"
+                            + " appended or inserted (design 51 M16)");
                 }
                 elsewhere(name);
             }
@@ -347,6 +354,13 @@ final class ReferenceCheck {
                 inApplySelect = false;
                 for (final OutputNode.Param param : value.directive().withParam()) {
                     writable.add(param.name());
+                    final String name = param.value() == null ? null : param.value().bareName();
+                    if (name != null && dispatchReads.reader(templateName, name) != null) {
+                        throw new ConfigException("Template '" + templateName + "' hands '" + name + "', a reader's"
+                                + " events, to an apply-templates as its parameter '" + param.name() + "', which"
+                                + " binds nothing as the run goes: hand them to a call-template (design 51"
+                                + " step 3c)");
+                    }
                     read(param.value());
                 }
             }
@@ -363,7 +377,7 @@ final class ReferenceCheck {
                                 + " only to a parameter, which reads them as bytes (design 51 M5).");
                     }
                     bytesOk = true;
-                    read(param.value());
+                    handed(param.value());
                     bytesOk = false;
                 }
             }
@@ -414,12 +428,12 @@ final class ReferenceCheck {
             // may be a collection too, which is how nesting is built.
             case OutputNode.Append value -> {
                 target(value.target(), "appends to", Declaration.Type.LIST);
-                value(value.select());
+                handedValue(value.select());
             }
             case OutputNode.Insert value -> {
                 target(value.target(), "inserts into", Declaration.Type.LIST);
                 read(value.position());
-                value(value.select());
+                handedValue(value.select());
             }
             case OutputNode.Put value -> {
                 if (value.key() != null) {
@@ -433,7 +447,7 @@ final class ReferenceCheck {
                         bind(name);
                     }
                 }
-                value(value.select());
+                handedValue(value.select());
             }
             case OutputNode.Remove value -> {
                 target(value.target(), "removes from", Declaration.Type.LIST, Declaration.Type.MAP,
@@ -536,7 +550,14 @@ final class ReferenceCheck {
         writable.add(value.name());
         implicit.add(new NamedUse(templateName, value.name()));
         readerBinds.add(new NamedUse(templateName, value.name()));
-        if (!Reads.dispatched(template.body(), value.name())) {
+        if (Reads.handedOn(template.body(), value.name())) {
+            // Read where they are dispatched next, still told that mode's fields, but by a reader
+            // made as the run goes, whose format's refusals are found then (design 51 step 3c)
+            warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
+                    + " and hands its events, '" + value.name() + "', on: where they are dispatched, a reader"
+                    + " is made for them as the run goes, rather than when the project compiles"
+                    + " (design 51 step 3c)."));
+        } else if (!Reads.dispatched(template.body(), value.name())) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
                     + " and binds its events to '" + value.name() + "', which no apply-templates in it dispatches:"
                     + " the reader is never read (design 51 M16)."));
@@ -597,6 +618,21 @@ final class ReferenceCheck {
     private static boolean mutation(final String verb) {
         return verb.startsWith("appends") || verb.startsWith("inserts") || verb.startsWith("puts")
                || verb.startsWith("removes") || verb.startsWith("clears");
+    }
+
+    /// A reference handed on whole, which a reader's events may be (design 51 step 3c).
+    private void handed(final RefExpression ref) {
+        handing = true;
+        read(ref);
+        handing = false;
+    }
+
+    /// A reference handed on whole as a value, which may be a collection or a reader's events.
+    private void handedValue(final RefExpression ref) {
+        final boolean was = asText;
+        asText = false;
+        handed(ref);
+        asText = was;
     }
 
     /// A reference read for its value, which may be a collection.
@@ -771,8 +807,11 @@ final class ReferenceCheck {
         final boolean wasBytesOk = bytesOk;
         final String wasTarget = bytesTarget;
         final String wasHandedTo = handedTo;
+        final boolean wasHanding = handing;
         bytesTarget = null;
         handedTo = null;
+        // A key, a default or a length is read, not handed on, whatever its reference is
+        handing = false;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Accessor accessor) {
                 bytesOnly(accessor);
@@ -796,6 +835,7 @@ final class ReferenceCheck {
         bytesOk = wasBytesOk;
         bytesTarget = wasTarget;
         handedTo = wasHandedTo;
+        handing = wasHanding;
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof RefExpression.RefPart.Capture capture
                 && (capture.varId() == null || ownCaptures.contains(capture.varId()))) {

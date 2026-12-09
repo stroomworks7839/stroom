@@ -32,6 +32,7 @@ import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.engine.text.Transcode;
 import stroom.shapeshifter.engine.value.ByteSource;
+import stroom.shapeshifter.engine.value.EventsRefused;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -195,6 +196,10 @@ public final class Run {
             // A stream's read the configuration asked for and cannot have (design 50 S10): the
             // run's last word, as a misplaced write is.
             messages.add(new Message(Severity.FATAL, "Reading bytes: " + e.getMessage()));
+        } catch (final EventsRefused e) {
+            // A reader's events read as what they are not, which a collection hid from the compile
+            // (design 51 step 3c): the run's last word, as a refused stream's is
+            messages.add(new Message(Severity.FATAL, "Reading a reader's events: " + e.getMessage()));
         }
         return List.copyOf(messages);
     }

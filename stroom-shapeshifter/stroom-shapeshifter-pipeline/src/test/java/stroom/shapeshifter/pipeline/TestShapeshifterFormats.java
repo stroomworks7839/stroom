@@ -114,6 +114,25 @@ class TestShapeshifterFormats {
              ]}
             """;
 
+    /// JSON's `people[*]` called, its events handed to a template called, which dispatches them, and
+    /// nothing done with what they read (design 51 step 3c).
+    private static final String HANDED_ON = """
+            {"name": "people", "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "route": "people[*]", "name": "events"}},
+                {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
+                  {"var_id": "events"}}]}]]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record"},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "handed", "match": "named",
+               "param": [{"name": "rows"}],
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+                 "mode": "people"}}]}
+             ]}
+            """;
+
     /// `json_to_xml_native` as the editor writes it (design 46's seventh rung): `text` cards for the
     /// envelope, and the record's line as the cards a typed line splits into, the document reading
     /// its input as JSON (design 50 §15), the read authored on the dispatch's card (design 50 step
@@ -287,6 +306,23 @@ class TestShapeshifterFormats {
                 INPUT));
 
         assertThat(trace.getMessages()).isEmpty();
+        final String ann = "{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"}";
+        final String bob = "{\"name\": \"Bob\", \"age\": 7}";
+        assertThat(trace.getFrames())
+                .extracting(ShapeshifterTrace.Frame::getInputOffset, ShapeshifterTrace.Frame::getInputLength)
+                .containsExactly(tuple((long) INPUT.indexOf(ann), ann.length()),
+                        tuple((long) INPUT.indexOf(bob), bob.length()));
+    }
+
+    /// A reader's events handed to a template called, and dispatched there by a reader made as the
+    /// run goes, are placed where their records lie, as those dispatched where they were bound are
+    /// (design 51 step 3c).
+    @Test
+    void aJsonReadersEventsHandedOnArePlacedWhereTheirRecordsLie() {
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(HANDED_ON, INPUT));
+
+        assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).singleElement().asString()
+                .contains("hands its events, 'events', on");
         final String ann = "{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"}";
         final String bob = "{\"name\": \"Bob\", \"age\": 7}";
         assertThat(trace.getFrames())

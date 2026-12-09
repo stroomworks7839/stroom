@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -123,6 +124,78 @@ final class Reads {
             }
         }
         return false;
+    }
+
+    /// Every call to a format in a template's own body, however deep, whether its events are
+    /// dispatched where the compile follows them or handed on: its own, where another template
+    /// shares its name.
+    ///
+    /// @param template the template
+    /// @return its reader calls, in body order
+    List<OutputNode.Call> calls(final Template template) {
+        final List<OutputNode.Call> calls = new ArrayList<>();
+        calls(template.body(), calls);
+        return calls;
+    }
+
+    // The reader calls in a body, however deep, added to `calls`
+    private void calls(final List<OutputNode> body, final List<OutputNode.Call> calls) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.Call call && isReader(call)) {
+                calls.add(call);
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    calls(inner, calls);
+                }
+            }
+        }
+    }
+
+    /// Whether a body, however deep, hands a name on whole (design 51 step 3c): as a parameter of
+    /// a template called, or a value put, appended or inserted. A reader's events handed on are
+    /// read where they are dispatched next, which the compile does not follow. An apply-templates'
+    /// parameter binds nothing as the run goes, and the reference check refuses them there.
+    ///
+    /// @param body the body
+    /// @param name the name
+    /// @return true where one does
+    static boolean handedOn(final List<OutputNode> body, final String name) {
+        for (final OutputNode node : body) {
+            final boolean handed = switch (node) {
+                case final OutputNode.CallTemplate call -> anyParam(call.withParam(), name);
+                case final OutputNode.Put put -> isName(put.select(), name);
+                case final OutputNode.Append append -> isName(append.select(), name);
+                case final OutputNode.Insert insert -> isName(insert.select(), name);
+                default -> false;
+            };
+            if (handed) {
+                return true;
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (handedOn(inner, name)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    // Whether a parameter's value is the name alone
+    private static boolean anyParam(final List<OutputNode.Param> params, final String name) {
+        for (final OutputNode.Param param : params) {
+            if (isName(param.value(), name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Whether a reference is the name alone
+    private static boolean isName(final RefExpression ref, final String name) {
+        return ref != null && name.equals(ref.bareName());
     }
 
     /// The template that binds a reader's events to a name, whichever it is.

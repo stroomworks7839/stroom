@@ -21,7 +21,9 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.Dates;
@@ -338,7 +340,8 @@ public sealed interface CompiledOp {
     /// @param name  the parameter it binds
     /// @param value what it binds it to
     /// @param bytes whether the value is bytes, handed on as they are, held or over a source
-    ///              (design 51 M5); anything else is handed on as text, as it always was
+    ///              (design 51 M5); a reader's events are handed on as they are too (step 3c), and
+    ///              anything else as text
     record Arg(VarName name, CompiledRef value, boolean bytes) {
 
     }
@@ -364,14 +367,28 @@ public sealed interface CompiledOp {
 
     }
 
-    /// A call to a format, a reader (design 51 M16): its events, unread, bound to a name, which the
-    /// apply-templates that dispatches them reads with the reader made for that dispatch's mode.
+    /// A call to a format, a reader (design 51 M16): its events, unread, bound to a name. The
+    /// apply-templates that dispatches them reads them with the reader made for its mode, when the
+    /// project compiled where the compile followed them there, or as it runs from this call's
+    /// format, route and options where they were handed on (step 3c).
     ///
     /// @param bytes    what the reader reads
     /// @param encoding the encoding the call says the bytes are in, or null for their own (M24)
     /// @param name     the name the events are bound to
-    record CallReader(CompiledRef bytes, Encoding encoding, VarName name) implements CompiledOp {
+    /// @param format   the format called
+    /// @param route    where its records are, from where the format starts
+    /// @param options  the format's options, by name
+    record CallReader(CompiledRef bytes,
+                      Encoding encoding,
+                      VarName name,
+                      RecordFormat format,
+                      Route route,
+                      Map<String, String> options) implements CompiledOp, TypedValue.Events.Reading {
 
+        @Override
+        public String formatName() {
+            return format.name();
+        }
     }
 
     /// A call to a registered function (design 26): `select.get(i)` is the reference at
