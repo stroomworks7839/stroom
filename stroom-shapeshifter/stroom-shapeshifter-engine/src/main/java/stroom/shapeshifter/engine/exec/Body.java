@@ -25,6 +25,7 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.Arguments;
@@ -1619,8 +1620,8 @@ final class Body {
         if (known != null) {
             return known;
         }
-        final List<String> fields = records.fields();
-        final String refused = call.format().checkFields(fields);
+        final Projection fields = records.fields();
+        final String refused = call.format().checkFields(fields.names());
         if (refused != null) {
             throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
                                     + ", which refuses the fields it reads: " + refused);

@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -90,7 +91,7 @@ public final class XmlFormat implements RecordFormat {
     @Override
     public RecordReader reader(final Route route,
                                final Map<String, String> options,
-                               final List<String> fields,
+                               final Projection fields,
                                final boolean image) {
         // Group 0 is the record's own bytes (X5): free over a region held, and copied as read, where
         // the template reads it, over a stream read forward (Q-S2)

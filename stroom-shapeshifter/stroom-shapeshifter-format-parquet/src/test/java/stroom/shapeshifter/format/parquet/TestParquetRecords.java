@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.format.parquet.ParquetFiles.Read;
@@ -37,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +67,28 @@ class TestParquetRecords {
               }
             }""");
 
+    private static final MessageType PROFILES = ParquetFiles.schema("""
+            message person {
+              required int64 id;
+              optional group profile {
+                optional binary city (STRING);
+                optional binary bio (STRING);
+                optional group home {
+                  optional binary street (STRING);
+                  optional int32 number;
+                }
+              }
+            }""");
+
+    private static byte[] profiles() {
+        return ParquetFiles.write(PROFILES, row -> {
+            row.append("id", 1L);
+            final Group profile = row.addGroup("profile");
+            profile.append("city", "Leeds").append("bio", "a long story");
+            profile.addGroup("home").append("street", "High Street").append("number", 5);
+        });
+    }
+
     private static byte[] people() {
         return ParquetFiles.write(PEOPLE,
                 row -> {
@@ -79,6 +103,50 @@ class TestParquetRecords {
                     row.append("id", 3L).append("name", "Cy");
                     row.addGroup("orders").addGroup("list").addGroup("element").append("sku", "c3").append("qty", 1);
                 });
+    }
+
+    @Test
+    void aStructIsAskedForTheMembersReadAlone() {
+        // Of profile, city and home's number; bio and home's street never decoded (design 51 M15)
+        final Projection fields = Projection.record(List.of("profile"), Map.of("profile", Projection.members(Map.of(
+                "city", Projection.WHOLE, "home", Projection.members(Map.of("number", Projection.WHOLE))))));
+        final byte[] file = profiles();
+
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, fields).open(file, 0, file.length), 1);
+
+        final TypedValue.Map profile = map("city", TypedValue.of("Leeds"));
+        profile.put(TypedValue.of("home"), map("number", integer(5)));
+        assertThat(reads.getFirst().groups()[1]).isEqualTo(profile);
+    }
+
+    @Test
+    void aRouteIsAskedForWhatItReachesAndTheFieldsReadOfThat() {
+        final Projection fields = Projection.record(List.of("home", "bio"),
+                Map.of("home", Projection.members(Map.of("street", Projection.WHOLE))));
+        final byte[] file = profiles();
+
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.parse("profile"), fields)
+                .open(file, 0, file.length), 2);
+
+        assertThat(reads.getFirst().groups()).containsExactly(null, map("street", TypedValue.of("High Street")), null);
+    }
+
+    @Test
+    void aListIsAskedForWhole() {
+        final Projection fields = Projection.record(List.of("orders"),
+                Map.of("orders", Projection.members(Map.of("sku", Projection.WHOLE))));
+        final byte[] file = people();
+
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, fields).open(file, 0, file.length), 1);
+
+        assertThat(reads.getFirst().groups()[1]).isInstanceOfSatisfying(TypedValue.List.class, orders ->
+                assertThat(((TypedValue.Map) orders.get(0)).get(TypedValue.of("qty"))).isEqualTo(integer(2)));
+    }
+
+    private static TypedValue.Map map(final String key, final TypedValue value) {
+        final TypedValue.Map map = new TypedValue.Map();
+        map.put(TypedValue.of(key), value);
+        return map;
     }
 
     private static TypedValue integer(final long value) {
@@ -108,7 +176,8 @@ class TestParquetRecords {
         final byte[] buffer = new byte[file.length + 7];
         System.arraycopy(file, 0, buffer, 3, file.length);
 
-        final Records records = new ParquetReader(Route.ROOT, List.of("city")).open(buffer, 3, 3 + file.length);
+        final Records records = new ParquetReader(Route.ROOT, Projection.whole(List.of("city")))
+                .open(buffer, 3, 3 + file.length);
         final TypedValue[] groups = new TypedValue[2];
 
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
@@ -213,7 +282,7 @@ class TestParquetRecords {
                 throw new NoClassDefFoundError("Could not initialize class org.xerial.snappy.Snappy");
             }
         };
-        final Records records = new ParquetRecords(failing, new Route.Step[0], List.of("id"));
+        final Records records = new ParquetRecords(failing, new Route.Step[0], Projection.whole(List.of("id")));
         final TypedValue[] groups = new TypedValue[2];
 
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
@@ -266,7 +335,7 @@ class TestParquetRecords {
     @Test
     void twoReadingsOfOneReaderHoldTheirOwnPlaces() throws IOException {
         final byte[] file = Files.readAllBytes(CITIES);
-        final ParquetReader reader = new ParquetReader(Route.ROOT, List.of("id"));
+        final ParquetReader reader = new ParquetReader(Route.ROOT, Projection.whole(List.of("id")));
         final Records outer = reader.open(file, 0, file.length);
         final Records inner = reader.open(file, 0, file.length);
         final TypedValue[] groups = new TypedValue[2];

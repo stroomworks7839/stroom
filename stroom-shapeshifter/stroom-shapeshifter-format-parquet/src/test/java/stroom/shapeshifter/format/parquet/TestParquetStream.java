@@ -19,6 +19,7 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -61,7 +62,8 @@ class TestParquetStream {
         final byte[] file = wide(CompressionCodecName.SNAPPY);
 
         final List<Read> held = ParquetFiles.read(file, "", "id", "note");
-        final List<Read> sought = ParquetFiles.read(new ParquetReader(Route.ROOT, List.of("id", "note"))
+        final List<Read> sought = ParquetFiles.read(new ParquetReader(Route.ROOT,
+                Projection.whole(List.of("id", "note")))
                 .open(TypedValue.Stream.over(new Recording(file))), 2);
 
         assertThat(sought).hasSize(301);
@@ -74,7 +76,7 @@ class TestParquetStream {
         final byte[] file = wide(CompressionCodecName.UNCOMPRESSED);
         final Recording source = new Recording(file);
 
-        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, List.of("id"))
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, Projection.whole(List.of("id")))
                 .open(TypedValue.Stream.over(source)), 1);
 
         assertThat(reads).hasSize(301);
@@ -94,7 +96,8 @@ class TestParquetStream {
         final Path path = Files.write(directory.resolve("part"), padded);
         final TypedValue.Stream slice = TypedValue.Stream.over(StreamSource.file(path)).slice(4, file.length);
 
-        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, List.of("id")).open(slice), 1);
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, Projection.whole(List.of("id")))
+                .open(slice), 1);
 
         assertThat(reads.stream().map(Read::toString)).containsExactlyElementsOf(
                 ParquetFiles.read(file, "", "id").stream().map(Read::toString).toList());
@@ -108,7 +111,8 @@ class TestParquetStream {
                 throw new UncheckedIOException(new IOException("the disk went away"));
             }
         };
-        final Records records = new ParquetReader(Route.ROOT, List.of("id")).open(TypedValue.Stream.over(failing));
+        final Records records = new ParquetReader(Route.ROOT, Projection.whole(List.of("id")))
+                .open(TypedValue.Stream.over(failing));
 
         assertThatThrownBy(() -> records.next(new TypedValue[2]))
                 .isInstanceOf(UncheckedIOException.class)
@@ -132,7 +136,8 @@ class TestParquetStream {
                 };
             }
         };
-        final Records records = new ParquetReader(Route.ROOT, List.of("id")).open(TypedValue.Stream.over(failing));
+        final Records records = new ParquetReader(Route.ROOT, Projection.whole(List.of("id")))
+                .open(TypedValue.Stream.over(failing));
 
         assertThatThrownBy(() -> records.next(new TypedValue[2]))
                 .isInstanceOf(UncheckedIOException.class)
@@ -144,7 +149,7 @@ class TestParquetStream {
         final byte[] file = wide(CompressionCodecName.UNCOMPRESSED);
         final byte[] truncated = Arrays.copyOf(file, file.length - 20);
 
-        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, List.of("id"))
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, Projection.whole(List.of("id")))
                 .open(TypedValue.Stream.over(new Recording(truncated))), 1);
 
         assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE, Records.END);

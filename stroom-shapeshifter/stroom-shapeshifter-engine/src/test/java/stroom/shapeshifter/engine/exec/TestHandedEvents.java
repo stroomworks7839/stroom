@@ -22,6 +22,7 @@ import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
@@ -326,12 +327,12 @@ class TestHandedEvents {
         @Override
         public RecordReader reader(final Route route,
                                    final Map<String, String> options,
-                                   final List<String> fields,
+                                   final Projection fields,
                                    final boolean image) {
-            if (fields.contains("throws")) {
+            if (fields.names().contains("throws")) {
                 throw new IllegalStateException("told fails on 'throws'");
             }
-            told.add(new Told(List.copyOf(fields), image));
+            told.add(new Told(fields.names(), image));
             return new JsonFormat().reader(route, options, fields, image);
         }
 

@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -25,6 +26,8 @@ import org.apache.parquet.hadoop.ParquetFileReader;
 import org.apache.parquet.io.ColumnIOFactory;
 import org.apache.parquet.io.MessageColumnIO;
 import org.apache.parquet.io.RecordReader;
+import org.apache.parquet.schema.GroupType;
+import org.apache.parquet.schema.LogicalTypeAnnotation;
 import org.apache.parquet.schema.MessageType;
 import org.apache.parquet.schema.Type;
 
@@ -42,9 +45,12 @@ import java.util.List;
 /// **Only what the template reads is decoded** (ruling 11's projection, which is what Parquet is
 /// for). With no route, a record is a row and its fields are columns, so the columns read are the
 /// fields the file has. With a route, the fields are members of what it reaches, all within the
-/// column its first step names, so that column, whole, is the one read. Where nothing would be
-/// read, nothing is decoded: rows with no field the file has are counted, not read, and a route
-/// whose column the file has not got reaches nothing.
+/// column its first step names, so that column is the one read. Of either, only the paths the
+/// templates read are (design 51 M15): a struct is asked for the members read, each as it is read,
+/// along the route and in a field, and a list or a map is read whole, its element's struct among
+/// the forms the format's rules allow for older writers not to be asked for in part. Where nothing
+/// would be read, nothing is decoded: rows with no field the file has are counted, not read, and a
+/// route whose column the file has not got reaches nothing.
 ///
 /// **A row** is a map of its columns, built by [Rows], with values spelt as [ParquetValues]
 /// spells them (PQ2); a null is absent. The route walks it as JSON's walks a value: a member of a
@@ -66,7 +72,7 @@ final class ParquetRecords implements Records {
 
     private final ParquetInput file;
     private final Route.Step[] route;
-    private final List<String> fields;
+    private final Projection fields;
 
     /// The key of each group's field, by group number; entry 0 is null.
     private final TypedValue[] keys;
@@ -95,14 +101,15 @@ final class ParquetRecords implements Records {
     ///
     /// @param file   the region, as the file parquet-java reads
     /// @param route  the steps from each row to its records
-    /// @param fields the fields the template reads, in group order from 1
-    ParquetRecords(final ParquetInput file, final Route.Step[] route, final List<String> fields) {
+    /// @param fields the fields the templates name, in group order from 1, and what they read of each
+    ParquetRecords(final ParquetInput file, final Route.Step[] route, final Projection fields) {
         this.file = file;
         this.route = route;
         this.fields = fields;
-        this.keys = new TypedValue[fields.size() + 1];
-        for (int i = 0; i < fields.size(); i++) {
-            keys[i + 1] = TypedValue.of(fields.get(i));
+        final List<String> names = fields.names();
+        this.keys = new TypedValue[names.size() + 1];
+        for (int i = 0; i < names.size(); i++) {
+            keys[i + 1] = TypedValue.of(names.get(i));
         }
         this.members = new TypedValue[route.length];
         for (int i = 0; i < route.length; i++) {
@@ -194,9 +201,10 @@ final class ParquetRecords implements Records {
         final MessageType schema = reader.getFooter().getFileMetaData().getSchema();
         final List<Type> read = new ArrayList<>();
         if (route.length == 0) {
-            for (final String field : fields) {
-                if (schema.containsField(field)) {
-                    read.add(schema.getType(field));
+            for (final String field : fields.names()) {
+                final Projection built = fields.member(field);
+                if (built != null && schema.containsField(field)) {
+                    read.add(pruned(schema.getType(field), built));
                 }
             }
             if (read.isEmpty()) {
@@ -205,7 +213,7 @@ final class ParquetRecords implements Records {
                 return true;
             }
         } else if (members[0] != null && schema.containsField(((Route.Step.Member) route[0]).name())) {
-            read.add(schema.getType(((Route.Step.Member) route[0]).name()));
+            read.add(alongRoute(schema.getType(((Route.Step.Member) route[0]).name()), 1));
         } else {
             return false;
         }
@@ -214,6 +222,49 @@ final class ParquetRecords implements Records {
         columns = new ColumnIOFactory().getColumnIO(requested, schema);
         rows = new Rows(requested);
         return true;
+    }
+
+    // The column the route's first step names, `step` steps along it: of a struct, the member the
+    // next step names alone, and at the route's end the fields read; a list or a map whole, as the
+    // route walks every element or one, and a struct without the member whole, reaching nothing.
+    private Type alongRoute(final Type type, final int step) {
+        if (step == route.length) {
+            return pruned(type, fields);
+        }
+        if (members[step] == null || !struct(type) || !type.asGroupType().containsField(members[step].asString())) {
+            return type;
+        }
+        final GroupType group = type.asGroupType();
+        return group.withNewFields(alongRoute(group.getType(members[step].asString()), step + 1));
+    }
+
+    // What is asked for of a column: a struct's members read, each as it is read, and anything
+    // else whole; a struct none of whose members read the file has is asked for whole, as a group
+    // must hold a field
+    private static Type pruned(final Type type, final Projection read) {
+        if (read.isWhole() || !struct(type)) {
+            return type;
+        }
+        final GroupType group = type.asGroupType();
+        final List<Type> kept = new ArrayList<>();
+        for (final Type field : group.getFields()) {
+            final Projection member = read.member(field.getName());
+            if (member != null) {
+                kept.add(pruned(field, member));
+            }
+        }
+        return kept.isEmpty() ? type : group.withNewFields(kept);
+    }
+
+    // Whether a type is a struct: a group neither a list nor a map, whose fields are its members
+    private static boolean struct(final Type type) {
+        if (type.isPrimitive()) {
+            return false;
+        }
+        final LogicalTypeAnnotation logical = type.getLogicalTypeAnnotation();
+        return !(logical instanceof LogicalTypeAnnotation.ListLogicalTypeAnnotation
+                 || logical instanceof LogicalTypeAnnotation.MapLogicalTypeAnnotation
+                 || logical instanceof LogicalTypeAnnotation.MapKeyValueTypeAnnotation);
     }
 
     // Add what the route reaches from a value `step` steps along it.

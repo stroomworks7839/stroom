@@ -18,6 +18,7 @@ package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -111,6 +112,6 @@ class TestParquetFormat {
     }
 
     private static RecordReader reader() {
-        return new ParquetFormat().reader(Route.ROOT, Map.of(), List.of("city"), true);
+        return new ParquetFormat().reader(Route.ROOT, Map.of(), Projection.whole(List.of("city")), true);
     }
 }

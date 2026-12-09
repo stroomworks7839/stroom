@@ -51,6 +51,9 @@ public final class CompiledProject {
     /// How a run begins and ends, settled here rather than per run (design 29 §3.5).
     private final RootPlan rootPlan;
 
+    /// The nodes the record templates build whole, and why (design 51 M15).
+    private final List<WholeNode> wholeNodes;
+
     /// Every variable name the configuration uses, each with its slot (design 30 phase 5).
     ///
     /// This one **is** read while a record runs, and deliberately: a key-value capture
@@ -71,6 +74,9 @@ public final class CompiledProject {
     /// @param warnings  anything worth saying that did not stop compilation
     /// @param functions the definitions the configuration calls, bound once per run
     /// @param structured whether any template writes structure, decided by the structure check
+    /// @param names     every variable name the configuration uses, each with its slot
+    /// @param rootPlan  how a run begins and ends
+    /// @param wholeNodes the nodes the record templates build whole, and why
     public CompiledProject(final Project project,
                            final CompiledTemplate[] templates,
                            final Encoding encoding,
@@ -79,7 +85,8 @@ public final class CompiledProject {
                            final List<FunctionDefinition> functions,
                            final boolean structured,
                            final Names names,
-                           final RootPlan rootPlan) {
+                           final RootPlan rootPlan,
+                           final List<WholeNode> wholeNodes) {
         this.names = names;
         this.transcodeFrom = transcodeFrom;
         this.functions = List.copyOf(functions);
@@ -89,6 +96,7 @@ public final class CompiledProject {
         this.warnings = List.copyOf(warnings);
         this.structured = structured;
         this.rootPlan = rootPlan;
+        this.wholeNodes = List.copyOf(wholeNodes);
     }
 
     /// Whether the configuration writes structure. A structured configuration can be run straight
@@ -152,6 +160,16 @@ public final class CompiledProject {
     /// @return what seeks, or empty where reading the input once, in order, is enough
     public Optional<RootPlan.Seek> seeks() {
         return Optional.ofNullable(rootPlan.seek());
+    }
+
+    /// The nodes of a record that its templates build whole, and why (design 51 M15, §6.7): a reader
+    /// builds of each record only the paths its templates read, and a node all the way down only
+    /// where something reads it whole, its image, a value an instruction reads, a template called,
+    /// or a dispatch that cannot be followed. The editor says where (design 51 step 5d).
+    ///
+    /// @return the nodes, template by template in authored order and field by field in group order
+    public List<WholeNode> wholeNodes() {
+        return wholeNodes;
     }
 
     /// Compilation's messages, reported at the start of every run.

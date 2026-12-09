@@ -17,13 +17,13 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-import java.util.List;
 
 /// A parquet template's reader: its route and the fields it reads, fixed when the template
 /// compiles; each region it is opened on a [ParquetRecords] of its own. Nothing is shared between
@@ -31,15 +31,15 @@ import java.util.List;
 final class ParquetReader implements RecordReader, WholeStream.Opener {
 
     private final Route.Step[] route;
-    private final List<String> fields;
+    private final Projection fields;
 
     /// A reader for one template.
     ///
     /// @param route  where the records are within each row
-    /// @param fields the fields the template reads, in group order from 1
-    ParquetReader(final Route route, final List<String> fields) {
+    /// @param fields the fields the templates name, in group order from 1, and what they read of each
+    ParquetReader(final Route route, final Projection fields) {
         this.route = route.steps().toArray(new Route.Step[0]);
-        this.fields = List.copyOf(fields);
+        this.fields = fields;
     }
 
     /// The records of a stream: one held in memory read in place, one that seeks read by seeking

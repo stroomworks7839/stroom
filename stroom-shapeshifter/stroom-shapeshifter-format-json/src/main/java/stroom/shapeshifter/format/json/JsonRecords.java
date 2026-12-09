@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.format.WholeStream;
@@ -84,6 +85,7 @@ final class JsonRecords implements Records {
     private final LongFunction<String> shortfall;
     private final Route.Step[] route;
     private final Map<String, Integer> fields;
+    private final Projection[] built;
     private final boolean image;
     private final Image compact;
 
@@ -115,7 +117,9 @@ final class JsonRecords implements Records {
     ///                  past the place. Asked at its end, and where Jackson cannot read it, which a
     ///                  region cut short in a value is
     /// @param route     the steps from each top-level value to its records
-    /// @param fields    the group of each field the template reads, by name
+    /// @param fields    the group of each field the templates name, by name
+    /// @param built     what is built of each field, by group from 1: its projection, or null where
+    ///                  no template reads it (design 51 M15)
     /// @param image     whether each record's compact form is made, as group 0
     /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
@@ -123,6 +127,7 @@ final class JsonRecords implements Records {
                 final LongFunction<String> shortfall,
                 final Route.Step[] route,
                 final Map<String, Integer> fields,
+                final Projection[] built,
                 final boolean image,
                 final int limit) {
         this.factory = factory;
@@ -130,6 +135,7 @@ final class JsonRecords implements Records {
         this.shortfall = shortfall;
         this.route = route;
         this.fields = fields;
+        this.built = built;
         this.image = image;
         this.compact = image ? new Image(limit) : null;
         this.elements = new int[route.length];
@@ -269,16 +275,16 @@ final class JsonRecords implements Records {
                 parser.nextToken();
                 final Integer group = fields.get(name);
                 if (group != null && group < groups.length) {
-                    groups[group] = value(out, true);
+                    groups[group] = value(out, built[group]);
                 } else {
-                    value(out, false);
+                    value(out, null);
                 }
             }
             if (out != null) {
                 out.writeEndObject();
             }
         } else {
-            value(out, false);
+            value(out, null);
         }
         end = end(first);
         if (out != null) {
@@ -292,9 +298,10 @@ final class JsonRecords implements Records {
         return factory.createGenerator(ObjectWriteContext.empty(), compact);
     }
 
-    // The value the parser is at, built where `build` says, written to `out` where there is one,
-    // and skipped by Jackson where neither.
-    private TypedValue value(final JsonGenerator out, final boolean build) {
+    // The value the parser is at, built as its projection says, written to `out` where there is
+    // one, and skipped by Jackson where it is not built and there is none (design 51 M15).
+    private TypedValue value(final JsonGenerator out, final Projection projection) {
+        final boolean build = projection != null;
         if (!build && out == null) {
             parser.skipChildren();
             return null;
@@ -302,10 +309,10 @@ final class JsonRecords implements Records {
         final JsonToken token = parser.currentToken();
         switch (token) {
             case START_OBJECT -> {
-                return object(out, build);
+                return object(out, projection);
             }
             case START_ARRAY -> {
-                return array(out, build);
+                return array(out, projection);
             }
             case VALUE_STRING -> {
                 final String text = parser.getString();
@@ -336,8 +343,9 @@ final class JsonRecords implements Records {
         }
     }
 
-    private TypedValue object(final JsonGenerator out, final boolean build) {
-        final TypedValue.Map map = build ? new TypedValue.Map() : null;
+    // An object, of which the members its projection reads are built, the rest skipped or written
+    private TypedValue object(final JsonGenerator out, final Projection projection) {
+        final TypedValue.Map map = projection != null ? new TypedValue.Map() : null;
         if (out != null) {
             out.writeStartObject();
         }
@@ -347,8 +355,9 @@ final class JsonRecords implements Records {
                 out.writeName(name);
             }
             parser.nextToken();
-            final TypedValue member = value(out, build);
-            if (map != null) {
+            final Projection read = map == null ? null : projection.member(name);
+            final TypedValue member = value(out, read);
+            if (read != null) {
                 map.put(TypedValue.of(name), member);
             }
         }
@@ -358,13 +367,14 @@ final class JsonRecords implements Records {
         return map;
     }
 
-    private TypedValue array(final JsonGenerator out, final boolean build) {
-        final TypedValue.List list = build ? new TypedValue.List() : null;
+    // An array, each element built as its projection says, so that it keeps its length
+    private TypedValue array(final JsonGenerator out, final Projection projection) {
+        final TypedValue.List list = projection != null ? new TypedValue.List() : null;
         if (out != null) {
             out.writeStartArray();
         }
         while (parser.nextToken() != JsonToken.END_ARRAY) {
-            final TypedValue element = value(out, build);
+            final TypedValue element = value(out, projection);
             if (list != null) {
                 list.append(element);
             }

@@ -963,6 +963,55 @@ fetched, keeps its route and options with no form to show them, so the card says
 The refusal of byte templates in a mode a reader's events reach says "the events of its xml
 reader", not "a xml reader's events".
 
+**Built, 3f, 2026-12-09.** A reader is told a `Projection`, not a list of fields: the fields the
+mode's record templates name, in group order, and of each what is read, the whole of it, the
+members read and of each what is read, or nothing. The compiler finds paths where a body, a
+capture or a guard reads a field through `get`s of constant keys, `b/c` from
+`get(get($b, "c"))`; any other read of a field reads it whole. A field named and read by nothing is
+no longer built at all, where it was built whole. A key that is a whole number ends its path and
+the node before it is built whole, since `get` takes it as a list's position as well as a member's
+name and a reader cannot know which it will meet. A field, or a member a path reaches, dispatched
+into a mode of record templates is given what that mode's templates read of it, a list's elements
+each alike; the dispatch is not followed, and the node is built whole, where the mode can dispatch
+back into the dispatching template's mode, as a tree's templates do, where a template of the mode
+reads its record's image, or where the mode holds templates of bytes. So following always ends.
+
+JSON builds an object's members read and each element of an array alike, and still writes the
+whole record to its image. XML keeps an element the kind of value it is, a map where it has
+attributes or children though none is read, and its text where it has neither, and builds the
+attributes, children and `#text` read. Parquet asks for a struct's members read, along the route
+and in each field, so the rest are never decoded; a list or a map is asked for whole, as the forms
+older writers use make asking for part of one a risk this step did not take.
+
+`CompiledProject.wholeNodes()` says which nodes are built whole and why, for the editor's note in
+5d: a template reading its record's image; an instruction reading a node as a value, named; a
+template called; a dispatch not followed; a key that is a position.
+
+The gate. Every golden is unchanged. In an allocation test a record with a member read by its path
+and another of strings passed over, the second grown a hundredfold, allocates under 16 KiB more
+read by JSON, and over a megabyte more built whole. XML is not flat in the letter: Woodstox
+allocates about a third of a byte for each element it passes over, whatever is built, which a
+reading that builds nothing of the record shows alike (325 KB over a million elements), and the
+same `skipElement` passed over a field no template named before this step. Its test measures the
+projected reading against one that builds nothing, within 16 KiB, and the whole build at 24 MB.
+
+The reader rows, five forks each, the base `d363f62174` from 3e's snapshot of its head, whose run
+paths are the base's, and the head, run one after the other, ops/s with their 99.9% intervals:
+`json_in_log_line` 313.2 [304.4, 322.0] and 323.4 [319.3, 327.5]; `avro_users` 369.8 [343.8,
+395.8] and 363.9 [334.5, 393.3]; `json_native` 1553.9 [1516.5, 1591.2] and 1590.5 [1561.4,
+1619.7]; `xml_native` 470.8 [465.6, 476.1] and 469.7 [462.5, 476.9]; `progressive`, the control,
+413.7 [402.0, 425.5] and 418.2 [407.8, 428.7]. Parquet, ms/op: `held` 202.1 [197.6, 206.5] and
+200.3 [195.5, 205.2]; `onDisk` 204.1 [197.7, 210.6] and 198.2 [195.0, 201.4]. Each interval
+overlaps the other's: the corpus's templates read their fields as values, so the readers build what
+they built.
+
+From the review: the document's template and named templates are in the default mode, and were
+taken for templates that read their records whole, so a node dispatched into the default mode was
+never followed and was said to be built whole for a reason that was not so; they are never handed
+a record, and now read nothing of one. A node said to be built whole for a dispatch not followed no
+longer has its members said as well. `Projection.read()`, which no reader used and which gave its
+members in no order, is gone.
+
 ### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 
 The guard is removed in 4e, after every configuration that writes one has a `where` to move to,

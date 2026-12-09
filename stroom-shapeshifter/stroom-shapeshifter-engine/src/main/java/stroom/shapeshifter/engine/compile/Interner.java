@@ -21,6 +21,8 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.engine.graph.Names;
 import stroom.shapeshifter.engine.graph.VarName;
+import stroom.shapeshifter.engine.graph.WholeNode;
+import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -64,6 +66,13 @@ final class Interner {
     /// stream root that reads it once is handed its input read once in order (design 50 Q-S1).
     private int wholeReads;
 
+    /// What the current template reads of its groups, path by path (design 51 M15).
+    private FieldReads fieldReads = new FieldReads();
+
+    /// The instruction whose references are compiling, as the configuration spells it, which a node
+    /// read whole is said to be read by.
+    private String instruction;
+
     /// Say which references are bytes, once, before any template compiles.
     ///
     /// @param bytesParams what the configuration's calls hand bytes
@@ -90,6 +99,7 @@ final class Interner {
         this.labels = labels == null ? Map.of() : labels;
         this.open = false;
         this.wholeReads = 0;
+        this.fieldReads = new FieldReads();
     }
 
     /// Leave the current template's labels open (design 42 §2): a record template that lists no
@@ -99,17 +109,80 @@ final class Interner {
         this.labels = new LinkedHashMap<>();
         this.open = true;
         this.wholeReads = 0;
+        this.fieldReads = new FieldReads();
     }
 
-    /// A group of the current template's match, read by number: noted where it is group 0.
+    /// A group of the current template's match, read by number and whole: noted where it is group
+    /// 0, and otherwise as a field read whole.
     ///
     /// @param group the group's number
     /// @return the same number
     int localGroup(final int group) {
         if (group == 0) {
             wholeReads++;
+            fieldReads.image();
+        } else {
+            fieldReads.whole(group, List.of(), WholeNode.Reason.VALUE, instruction);
         }
         return group;
+    }
+
+    /// Say which instruction's references compile next.
+    ///
+    /// @param instruction the instruction, as the configuration spells it
+    /// @return the instruction said before, to say again once this one is compiled
+    String instruction(final String instruction) {
+        final String before = this.instruction;
+        this.instruction = instruction;
+        return before;
+    }
+
+    /// A path read in the current template's match: a group and the constant keys of the `get`s
+    /// that reach a member of it (design 51 M15), which the instruction compiling reads whole. A
+    /// key that is a list's position as well as a member's name ends the path, the node before it
+    /// read whole, since a reader does not know which it will meet.
+    ///
+    /// @param group the group's number, from 1
+    /// @param keys  the keys, outermost `get`'s last
+    void readPath(final int group, final List<String> keys) {
+        final int position = position(keys);
+        if (position < 0) {
+            fieldReads.whole(group, keys, WholeNode.Reason.VALUE, instruction);
+        } else {
+            fieldReads.whole(group, keys.subList(0, position), WholeNode.Reason.POSITION, instruction);
+        }
+    }
+
+    /// A path dispatched into a mode of records: what that mode's templates read of it is added to
+    /// what is read of it once they have compiled (design 51 §6.7).
+    ///
+    /// @param group the group's number, from 1
+    /// @param keys  the keys of the `get`s that reach it, none for the group itself
+    /// @param mode  the mode
+    void dispatchedPath(final int group, final List<String> keys, final String mode) {
+        final int position = position(keys);
+        if (position < 0) {
+            fieldReads.dispatched(group, keys, mode);
+        } else {
+            fieldReads.whole(group, keys.subList(0, position), WholeNode.Reason.POSITION, instruction);
+        }
+    }
+
+    /// What the current template reads of its groups, as compiled so far.
+    ///
+    /// @return the reads
+    FieldReads fieldReads() {
+        return fieldReads;
+    }
+
+    // The first key that is a list's position, or -1
+    private static int position(final List<String> keys) {
+        for (int i = 0; i < keys.size(); i++) {
+            if (TypedValue.of(keys.get(i)).asInteger() != null) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /// Whether the current template's body or captures read its match's group 0, or call a
@@ -133,6 +206,7 @@ final class Interner {
     /// reader is made, so the call is taken to read it, and more than once.
     void called() {
         wholeReads += 2;
+        fieldReads.calls();
     }
 
     /// Set aside what the current template has read of group 0, for a guard to compile without
@@ -159,8 +233,16 @@ final class Interner {
         return List.copyOf(labels.keySet());
     }
 
-    /// The group a label names in the current template, or a refusal.
+    /// The group a label names in the current template, read whole, or a refusal.
     int group(final String label) {
+        final int group = groupOnPath(label);
+        fieldReads.whole(group, List.of(), WholeNode.Reason.VALUE, instruction);
+        return group;
+    }
+
+    /// The group a label names in the current template, or a refusal, at the start of a path read
+    /// or dispatched, which says what of it is read.
+    int groupOnPath(final String label) {
         if (open) {
             return labels.computeIfAbsent(label, named -> labels.size() + 1);
         }

@@ -18,6 +18,7 @@ package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -93,6 +94,6 @@ class TestJsonFormat {
     }
 
     private static RecordReader reader() {
-        return new JsonFormat().reader(Route.parse("u[*]"), Map.of(), List.of("name"), true);
+        return new JsonFormat().reader(Route.parse("u[*]"), Map.of(), Projection.whole(List.of("name")), true);
     }
 }

@@ -116,12 +116,13 @@ public interface RecordFormat {
     ///
     /// @param route   where the records are within each value read
     /// @param options the options the read gives, by name
-    /// @param fields  the fields the mode's record templates read, together, in group order from 1;
-    ///                only these are to be read, and every other member skipped
+    /// @param fields  the fields the mode's record templates name, together, in group order from 1,
+    ///                and what they read of each (design 51 M15): only that is to be built, and
+    ///                every other member skipped as the reader streams past it
     /// @param image   whether any of them reads group 0. An image that has to be made, a
     ///                serialisation of what was read, is made only where it is; one that costs
     ///                nothing, the record's own bytes in the stream, is given either way, since it
     ///                is what places the record and what its body hands on (design 42 §3)
     /// @return the reader
-    RecordReader reader(Route route, Map<String, String> options, List<String> fields, boolean image);
+    RecordReader reader(Route route, Map<String, String> options, Projection fields, boolean image);
 }

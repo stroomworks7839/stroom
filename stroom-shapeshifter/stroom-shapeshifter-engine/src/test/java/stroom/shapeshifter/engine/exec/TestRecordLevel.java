@@ -144,7 +144,7 @@ class TestRecordLevel {
         final List<List<String>> told = new ArrayList<>();
         final FormatRegistry formats = FormatRegistry.builder()
                 .register(new FakeFormat("fake", (route, fields, image) -> {
-                    told.add(List.copyOf(fields));
+                    told.add(fields.names());
                     return new JsonFormat().reader(Route.parse("items[*]"), Map.of(), fields, image);
                 }))
                 .build();

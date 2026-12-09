@@ -16,11 +16,9 @@
 
 package stroom.shapeshifter.engine.graph;
 
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.TypedValue;
-
-import java.util.ArrayList;
-import java.util.List;
 
 /// A mode of records as an apply enters it (design 50 §15): one reading for the dispatch, its
 /// records offered to the mode's templates. What is read is the union of the fields the mode's
@@ -33,6 +31,8 @@ import java.util.List;
 ///                each of its groups is, entry 0 the record's image; [#SAME] where its groups are the
 ///                union's own, and null for a template that reads no records, a named or the
 ///                document's
+/// @param fields  the union's fields, by group from 1, and what the templates read of each (design
+///                51 M15), as a reader is told them
 /// @param reader  the reader the dispatch reads with, told the union, by the reader's events it
 ///                selects; null for a dispatch that reads nothing, whose records are the values it is
 ///                handed, or reader's events handed on
@@ -45,6 +45,7 @@ import java.util.List;
 ///                made as the dispatch runs is told, as the one made when it compiled was
 public record RecordLevel(TypedValue[] keys,
                           int[][] indexes,
+                          Projection fields,
                           RecordReader reader,
                           String format,
                           String reads,
@@ -59,16 +60,5 @@ public record RecordLevel(TypedValue[] keys,
     /// @return the union's width
     public int width() {
         return keys.length;
-    }
-
-    /// The union's fields, by group from 1, as a reader is told them.
-    ///
-    /// @return each field's name, in group order
-    public List<String> fields() {
-        final List<String> fields = new ArrayList<>(keys.length - 1);
-        for (int group = 1; group < keys.length; group++) {
-            fields.add(keys[group].asString());
-        }
-        return fields;
     }
 }

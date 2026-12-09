@@ -18,6 +18,7 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.text.Encoding;
@@ -95,6 +96,7 @@ final class XmlRecords implements Records {
     private final int limit;
     private final Route.Step[] route;
     private final Map<String, Integer> fields;
+    private final Projection[] built;
 
     /// Made at the first [#next], where what Woodstox throws making it is an answer, not a throw.
     private XMLStreamReader2 reader;
@@ -130,7 +132,9 @@ final class XmlRecords implements Records {
     ///                  the text then keeps as they are read
     /// @param limit     the most bytes a record's image read forward may be
     /// @param route     the steps from each document's root element to its records
-    /// @param fields    the group of each field the template reads, by name
+    /// @param fields    the group of each field the templates name, by name
+    /// @param built     what is built of each field, by group from 1: its projection, or null where
+    ///                  no template reads it (design 51 M15)
     XmlRecords(final XMLInputFactory factory,
                final Utf8Reader characters,
                final byte[] data,
@@ -139,7 +143,8 @@ final class XmlRecords implements Records {
                final boolean image,
                final int limit,
                final Route.Step[] route,
-               final Map<String, Integer> fields) {
+               final Map<String, Integer> fields,
+               final Projection[] built) {
         this.factory = factory;
         this.characters = characters;
         this.data = data;
@@ -149,6 +154,7 @@ final class XmlRecords implements Records {
         this.limit = limit;
         this.route = route;
         this.fields = fields;
+        this.built = built;
         this.steps = new int[route.length];
         this.seen = new int[route.length];
     }
@@ -373,20 +379,20 @@ final class XmlRecords implements Records {
             final boolean attributes = reader.getAttributeCount() > 0;
             for (int i = 0; i < reader.getAttributeCount(); i++) {
                 final Integer group = fields.get("@" + reader.getAttributeLocalName(i));
-                if (group != null && group < groups.length) {
+                if (group != null && group < groups.length && built[group] != null) {
                     groups[group] = TypedValue.of(reader.getAttributeValue(i));
                 }
             }
             final Integer textGroup = fields.get(TEXT);
-            final StringBuilder text = textGroup == null ? null : new StringBuilder();
+            final StringBuilder text = textGroup == null || built[textGroup] == null ? null : new StringBuilder();
             boolean children = false;
             while (reader.next() != XMLStreamConstants.END_ELEMENT) {
                 switch (reader.getEventType()) {
                     case XMLStreamConstants.START_ELEMENT -> {
                         children = true;
                         final Integer group = fields.get(reader.getLocalName());
-                        if (group != null && group < groups.length) {
-                            groups[group] = repeated(groups[group], value());
+                        if (group != null && group < groups.length && built[group] != null) {
+                            groups[group] = repeated(groups[group], value(built[group]));
                         } else {
                             reader.skipElement();
                         }
@@ -510,15 +516,20 @@ final class XmlRecords implements Records {
         return value;
     }
 
-    // The value of the element the parser starts (X2), built all the way down; the parser left at
-    // its end.
-    private TypedValue value() throws XMLStreamException {
+    // The value of the element the parser starts (X2), built as its projection says, the parser left
+    // at its end: an attribute or a child it does not read is passed over, and the element is the
+    // same kind of value however little of it is built, a map where it has attributes or children
+    // and its text where it has neither (design 51 M15).
+    private TypedValue value(final Projection projection) throws XMLStreamException {
         TypedValue.Map map = null;
         for (int i = 0; i < reader.getAttributeCount(); i++) {
             if (map == null) {
                 map = new TypedValue.Map();
             }
-            map.put(TypedValue.of("@" + reader.getAttributeLocalName(i)), TypedValue.of(reader.getAttributeValue(i)));
+            final String name = "@" + reader.getAttributeLocalName(i);
+            if (projection.member(name) != null) {
+                map.put(TypedValue.of(name), TypedValue.of(reader.getAttributeValue(i)));
+            }
         }
         final boolean attributes = map != null;
         final StringBuilder text = new StringBuilder();
@@ -530,8 +541,13 @@ final class XmlRecords implements Records {
                     if (map == null) {
                         map = new TypedValue.Map();
                     }
-                    final TypedValue key = TypedValue.of(reader.getLocalName());
-                    map.put(key, repeated(map.get(key), value()));
+                    final Projection child = projection.member(reader.getLocalName());
+                    if (child == null) {
+                        reader.skipElement();
+                    } else {
+                        final TypedValue key = TypedValue.of(reader.getLocalName());
+                        map.put(key, repeated(map.get(key), value(child)));
+                    }
                 }
                 case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> text.append(reader.getText());
                 default -> {
@@ -542,7 +558,7 @@ final class XmlRecords implements Records {
         if (map == null) {
             return TypedValue.of(text.toString());
         }
-        if (holdsText(text, attributes, children)) {
+        if (projection.member(TEXT) != null && holdsText(text, attributes, children)) {
             map.put(TEXT_KEY, TypedValue.of(text.toString()));
         }
         return map;

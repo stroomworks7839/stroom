@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.format.TextInput;
@@ -62,14 +63,15 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     private final int limit;
     private final Route.Step[] route;
     private final Map<String, Integer> groups;
+    private final Projection[] built;
     private final boolean image;
 
     /// A reader for one template.
     ///
     /// @param route  where the records are within each top-level value
-    /// @param fields the fields the template reads, in group order from 1
+    /// @param fields the fields the templates name, in group order from 1, and what they read of each
     /// @param image  whether the template reads group 0, so that each record's compact form is made
-    JsonReader(final Route route, final List<String> fields, final boolean image) {
+    JsonReader(final Route route, final Projection fields, final boolean image) {
         this(route, fields, image, WholeStream.LIMIT);
     }
 
@@ -77,17 +79,20 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     /// a test can pass one less than the heap.
     ///
     /// @param route  where the records are within each top-level value
-    /// @param fields the fields the template reads, in group order from 1
+    /// @param fields the fields the templates name, in group order from 1, and what they read of each
     /// @param image  whether the template reads group 0, so that each record's compact form is made
     /// @param limit  the most a value's text and a record's image may be, past which the record is
     ///               unreadable
-    JsonReader(final Route route, final List<String> fields, final boolean image, final int limit) {
+    JsonReader(final Route route, final Projection fields, final boolean image, final int limit) {
         this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
         this.limit = limit;
         this.route = route.steps().toArray(new Route.Step[0]);
+        final List<String> names = fields.names();
         this.groups = new HashMap<>();
-        for (int i = 0; i < fields.size(); i++) {
-            this.groups.putIfAbsent(fields.get(i), i + 1);
+        this.built = new Projection[names.size() + 1];
+        for (int i = 0; i < names.size(); i++) {
+            this.groups.putIfAbsent(names.get(i), i + 1);
+            this.built[i + 1] = fields.member(names.get(i));
         }
         this.image = image;
     }
@@ -108,13 +113,13 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), input),
-                input::problemAt, route, groups, image, limit);
+                input::problemAt, route, groups, built, image, limit);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), data, from,
-                to - from), at -> null, route, groups, image, limit);
+                to - from), at -> null, route, groups, built, image, limit);
     }
 
     // Jackson's factory, its limits these

@@ -17,21 +17,25 @@
 package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -473,7 +477,7 @@ class TestJsonRecords {
     @Test
     void aValueLongerThanTheLimitIsUnreadableAndOnePassedOverIsNot() {
         final String longer = "x".repeat(65);
-        final JsonReader reader = new JsonReader(Route.ROOT, List.of("a"), false, 64);
+        final JsonReader reader = new JsonReader(Route.ROOT, Projection.whole(List.of("a")), false, 64);
 
         final List<Read> read = readBoth(reader, "{\"a\": \"" + longer + "\"} {\"a\": 2}", 2);
         final List<Read> passed = readBoth(reader, "{\"pad\": \"" + longer + "\", \"a\": 1}", 2);
@@ -485,7 +489,7 @@ class TestJsonRecords {
 
     @Test
     void aRecordWhoseImageIsLongerThanTheLimitIsUnreadable() {
-        final JsonReader reader = new JsonReader(Route.ROOT, List.of("a"), true, 64);
+        final JsonReader reader = new JsonReader(Route.ROOT, Projection.whole(List.of("a")), true, 64);
         final String many = "1, ".repeat(30) + "1";
 
         final List<Read> reads = readBoth(reader, "{\"a\": [" + many + "]} {\"a\": 2}", 2);
@@ -525,6 +529,83 @@ class TestJsonRecords {
         assertThat(reads).extracting(Read::answer, Read::start, Read::end)
                 .containsExactly(tuple(Records.RECORD, at, at + bytes("{\"a\": 1}").length));
         assertThat(reads.getFirst().groups()[1]).isEqualTo(integer(1));
+    }
+
+    @Test
+    void aFieldIsBuiltOfThePathsReadAloneEachElementOfAListAlike() {
+        // Of b, its member c whole, and of each element of its member e, f; nothing else of b, and
+        // a not at all (design 51 M15)
+        final Projection fields = Projection.record(List.of("a", "b"), Map.of("b", Projection.members(Map.of(
+                "c", Projection.WHOLE, "e", Projection.members(Map.of("f", Projection.WHOLE))))));
+
+        final List<Read> reads = readBoth(new JsonReader(Route.ROOT, fields, false),
+                "{\"a\": 1, \"b\": {\"c\": {\"x\": 1}, \"d\": [1, 2], \"e\": [{\"f\": 1, \"g\": 2}, 3, {\"g\": 4}]}}"
+                + " {\"b\": \"text\"}", 3);
+
+        final TypedValue.List e = new TypedValue.List();
+        e.append(map("f", integer(1)));
+        e.append(integer(3));
+        e.append(new TypedValue.Map());
+        final TypedValue.Map b = map("c", map("x", integer(1)));
+        b.put(TypedValue.of("e"), e);
+        assertThat(reads).extracting(read -> read.groups()[1], read -> read.groups()[2])
+                .containsExactly(tuple(null, b), tuple(null, TypedValue.of("text")));
+    }
+
+    @Test
+    void aRecordsImageIsWholeHoweverLittleOfItIsBuilt() {
+        final Projection fields = Projection.record(List.of("b"),
+                Map.of("b", Projection.members(Map.of("c", Projection.WHOLE))));
+
+        final List<Read> reads = readBoth(new JsonReader(Route.ROOT, fields, true),
+                "{\"b\": {\"c\": 1, \"d\": [2]}, \"e\": 3}", 2);
+
+        assertThat(reads.getFirst().groups()[0].asString()).isEqualTo("{\"b\":{\"c\":1,\"d\":[2]},\"e\":3}");
+        assertThat(reads.getFirst().groups()[1]).isEqualTo(map("c", integer(1)));
+    }
+
+    @Test
+    void aRecordWithALargeMemberNotReadAllocatesFlatAsTheMemberGrows() {
+        // The gate of design 51 step 3f: b/c read, b/big passed over; built whole, b/big is built
+        final JsonReader projected = new JsonReader(Route.ROOT, Projection.record(List.of("b"),
+                Map.of("b", Projection.members(Map.of("c", Projection.WHOLE)))), false);
+        final JsonReader whole = new JsonReader(Route.ROOT, Projection.whole(List.of("b")), false);
+        final byte[] small = withBigMember(1_000);
+        final byte[] large = withBigMember(100_000);
+        allocated(projected, small);
+        allocated(whole, small);
+
+        final long projectedGrowth = allocated(projected, large) - allocated(projected, small);
+        final long wholeGrowth = allocated(whole, large) - allocated(whole, small);
+
+        assertThat(wholeGrowth).as("built whole").isGreaterThan(1_000_000);
+        assertThat(projectedGrowth).as("built of its path").isLessThan(16_384);
+    }
+
+    // A record whose b holds c and a list of `size` strings, big
+    private static byte[] withBigMember(final int size) {
+        return bytes("{\"b\": {\"c\": 1, \"big\": [" + "\"abcdefgh\", ".repeat(size - 1) + "\"abcdefgh\"]}}");
+    }
+
+    // The bytes this thread allocates reading every record of data held in memory
+    private static long allocated(final JsonReader reader, final byte[] data) {
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final TypedValue[] groups = new TypedValue[2];
+        final long before = threads.getCurrentThreadAllocatedBytes();
+        try (Records records = reader.open(data, 0, data.length)) {
+            int answer;
+            do {
+                answer = records.next(groups);
+                assertThat(answer).isNotEqualTo(Records.UNREADABLE);
+            } while (answer != Records.END);
+        }
+        return threads.getCurrentThreadAllocatedBytes() - before;
+    }
+
+    private static TypedValue.Map map(final String key, final TypedValue value) {
+        final TypedValue.Map map = new TypedValue.Map();
+        map.put(TypedValue.of(key), value);
+        return map;
     }
 
     private static List<String> names(final String json, final String route) {
@@ -584,7 +665,7 @@ class TestJsonRecords {
     }
 
     private static JsonReader reader(final Route route, final List<String> fields, final boolean image) {
-        return new JsonReader(route, fields, image);
+        return new JsonReader(route, Projection.whole(fields), image);
     }
 
     // A stream of windows-1252 text with a byte between two parts that is no character in it

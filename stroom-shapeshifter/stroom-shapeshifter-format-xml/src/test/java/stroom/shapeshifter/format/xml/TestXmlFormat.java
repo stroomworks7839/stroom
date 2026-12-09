@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
@@ -155,6 +156,6 @@ class TestXmlFormat {
     }
 
     private static RecordReader reader() {
-        return new XmlFormat().reader(Route.parse("u[*]"), Map.of(), List.of("@name"), false);
+        return new XmlFormat().reader(Route.parse("u[*]"), Map.of(), Projection.whole(List.of("@name")), false);
     }
 }

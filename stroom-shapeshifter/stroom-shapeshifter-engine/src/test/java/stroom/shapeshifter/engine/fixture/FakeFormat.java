@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.fixture;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.WholeStream;
@@ -57,7 +58,7 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
     @Override
     public RecordReader reader(final Route route,
                                final Map<String, String> options,
-                               final List<String> fields,
+                               final Projection fields,
                                final boolean image) {
         return readers.reader(route, fields, image);
     }
@@ -69,10 +70,10 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
         /// A template's reader.
         ///
         /// @param route  the template's route
-        /// @param fields the fields it reads
+        /// @param fields the fields it names, and what it reads of each
         /// @param image  whether it reads group 0
         /// @return the reader
-        RecordReader reader(Route route, List<String> fields, boolean image);
+        RecordReader reader(Route route, Projection fields, boolean image);
     }
 
     /// Makes a template's reader of a region of an array.
@@ -82,9 +83,9 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
         /// A template's reader of a region.
         ///
         /// @param route  the template's route
-        /// @param fields the fields it reads
+        /// @param fields the fields it names, and what it reads of each
         /// @param image  whether it reads group 0
         /// @return the reader
-        WholeStream.Opener reader(Route route, List<String> fields, boolean image);
+        WholeStream.Opener reader(Route route, Projection fields, boolean image);
     }
 }

@@ -29,6 +29,7 @@ import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
@@ -40,6 +41,7 @@ import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.Replacer;
 import stroom.shapeshifter.engine.graph.VarName;
+import stroom.shapeshifter.engine.graph.WholeNode;
 import stroom.shapeshifter.engine.match.Codecs;
 import stroom.shapeshifter.engine.match.PatternKey;
 import stroom.shapeshifter.engine.text.Encoding;
@@ -56,6 +58,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -89,6 +92,13 @@ final class BodyCompiler {
     /// The applies into a mode of records, each with what it reads or null for one handed values,
     /// in the order they were built: [#link] gives each its level (design 50 §15).
     private final Map<CompiledOp.Apply, Reads.Read> recordApplies = new LinkedHashMap<>();
+
+    /// What each template reads of its groups, path by path, by the template (design 51 M15): the
+    /// interner's, as the template's body began to compile, which its captures and guard add to.
+    private final Map<Template, FieldReads> fieldReads = new IdentityHashMap<>();
+
+    /// The nodes the record templates build whole, and why, said once [#link] has resolved them.
+    private List<WholeNode> wholeNodes = List.of();
 
     /// The formats a reader's call may name (design 50 S7).
     private final FormatRegistry formats;
@@ -167,9 +177,11 @@ final class BodyCompiler {
             }
             apply.link(candidates, otherText ? handedIn(candidates, run) : null, byReading, targets);
         }
+        final Projections projections = new Projections(templates, fieldReads);
         for (final Map.Entry<CompiledOp.Apply, Reads.Read> apply : recordApplies.entrySet()) {
-            apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue()));
+            apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue(), projections));
         }
+        wholeNodes = projections.wholeNodes();
         for (final CompiledOp.CallTemplate call : calls) {
             final CompiledTemplate target = byName.get(call.name());
             call.link(target, target == null ? CompiledOp.EMPTY_PARAMS : params(call, target));
@@ -262,13 +274,17 @@ final class BodyCompiler {
     }
 
     /// A mode of records as an apply enters it: the union of the fields its templates read, in the
-    /// order they are first read, template by template; each template's groups as indexes into it;
-    /// and, where the apply dispatches a reader's events, the reader, told the union and asked for
-    /// an image where any template reads group 0 (design 50 §4.3).
-    private RecordLevel recordLevel(final CompiledOp.Apply apply, final Reads.Read read) {
+    /// order they are first read, template by template, and the paths read of each (design 51
+    /// M15); each template's groups as indexes into it; and, where the apply dispatches a reader's
+    /// events, the reader, told the union and asked for an image where any template reads group 0
+    /// (design 50 §4.3).
+    private RecordLevel recordLevel(final CompiledOp.Apply apply,
+                                    final Reads.Read read,
+                                    final Projections projections) {
         final RecordFormat format = read == null ? null : formats.format(read.format());
         final CompiledTemplate[] candidates = apply.candidates();
         final Map<String, Integer> union = new LinkedHashMap<>();
+        final Map<String, Projection> built = new LinkedHashMap<>();
         boolean image = false;
         String readsAlone = null;
         int readers = 0;
@@ -277,6 +293,13 @@ final class BodyCompiler {
                 final String[] groupNames = record.groupNames();
                 for (int group = 1; group < groupNames.length; group++) {
                     union.putIfAbsent(groupNames[group], union.size() + 1);
+                }
+                final Projection fields = projections.fields(candidate);
+                for (final String field : fields.names()) {
+                    final Projection member = fields.member(field);
+                    if (member != null) {
+                        built.merge(field, member, Projection::union);
+                    }
                 }
                 image |= record.image();
                 readsAlone = candidate.template().name();
@@ -290,6 +313,7 @@ final class BodyCompiler {
             }
         }
         final List<String> fields = new ArrayList<>(union.keySet());
+        final Projection projection = Projection.record(fields, built);
         final TypedValue[] keys = new TypedValue[fields.size() + 1];
         for (int i = 0; i < fields.size(); i++) {
             keys[i + 1] = TypedValue.of(fields.get(i));
@@ -299,8 +323,8 @@ final class BodyCompiler {
             throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
                                       + "', read as " + read.format() + ": " + refused);
         }
-        return new RecordLevel(keys, indexes,
-                format == null ? null : format.reader(read.route(), read.options(), fields, image),
+        return new RecordLevel(keys, indexes, projection,
+                format == null ? null : format.reader(read.route(), read.options(), projection, image),
                 format == null ? null : format.name(),
                 readers == 1 ? readsAlone : null,
                 format != null && format.access() == StreamSource.Access.SEEKABLE,
@@ -345,13 +369,18 @@ final class BodyCompiler {
     CompiledOp[] compile(final Template template) {
         this.owner = template;
         this.template = template.name();
+        fieldReads.put(template, names.fieldReads());
         return compile(template.body());
     }
 
     /// Compile a body: one arm per instruction, so the method is as long as the vocabulary.
     private CompiledOp[] compile(final List<OutputNode> body) {
         final List<CompiledOp> ops = new ArrayList<>(body.size());
+        // What a node read whole is said to be read by: each instruction as it compiles, and the
+        // enclosing one again once a body within it is done
+        final String enclosing = names.instruction(null);
         for (final OutputNode node : body) {
+            names.instruction(spelling(node));
             final CompiledOp op = switch (node) {
                 case final OutputNode.Text text ->
                     new CompiledOp.Text(TypedValue.of(text.value()));
@@ -375,9 +404,14 @@ final class BodyCompiler {
                     // reader's events is placed by the bytes its call read (design 51 M16).
                     final RefExpression select = apply.directive().select();
                     final Reads.Read read = reads.of(owner, apply.directive());
+                    // A field, or a member of one, handed to a mode of records is read as that
+                    // mode's templates read it (design 51 §6.7)
+                    final boolean values = read == null && recordModes.contains(apply.directive().mode());
                     final CompiledOp.Apply applyOp = new CompiledOp.Apply(
                             apply.directive(),
-                            RefCompiler.compile(select, names),
+                            values
+                                    ? RefCompiler.dispatched(select, names, apply.directive().mode())
+                                    : RefCompiler.compile(select, names),
                             isWholeParentContent(select),
                             isLocalGroup(read == null || read.bytes() == null ? select : read.bytes()),
                             Dispatch.effective(apply.directive().dispatch(), project),
@@ -574,7 +608,30 @@ final class BodyCompiler {
             };
             ops.add(op);
         }
+        names.instruction(enclosing);
         return ops.toArray(new CompiledOp[0]);
+    }
+
+    /// The nodes the record templates build whole, and why (design 51 M15), once [#link] has run.
+    ///
+    /// @return the nodes, template by template in authored order
+    List<WholeNode> wholeNodes() {
+        return wholeNodes;
+    }
+
+    // An instruction as the configuration spells it: its kind's name in lower case, a hyphen
+    // before each word after the first, as `value-of` and `apply-templates` are
+    private static String spelling(final OutputNode node) {
+        final String kind = node.getClass().getSimpleName();
+        final StringBuilder spelt = new StringBuilder(kind.length() + 4);
+        for (int i = 0; i < kind.length(); i++) {
+            final char c = kind.charAt(i);
+            if (Character.isUpperCase(c) && i > 0) {
+                spelt.append('-');
+            }
+            spelt.append(Character.toLowerCase(c));
+        }
+        return spelt.toString();
     }
 
     /// The declared type of a mutation's target when it is a bare name, or null when the target

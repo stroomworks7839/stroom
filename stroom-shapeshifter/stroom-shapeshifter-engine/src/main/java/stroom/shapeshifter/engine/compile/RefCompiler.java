@@ -24,6 +24,9 @@ import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /// Deciding what an authored reference expression means, once.
 ///
 /// The authored [RefExpression] is a list of parts to be interpreted; a
@@ -76,18 +79,87 @@ final class RefCompiler {
                 }
                 yield new CompiledRef.RemoteVar(names.intern(capture.varId()), index(capture.matchIndex(), names));
             }
-            case final RefPart.Accessor accessor -> new CompiledRef.Accessor(accessor.kind(),
-                    compile(accessor.of(), names),
-                    accessor.key() == null ? null : compile(accessor.key(), names),
-                    accessor.orElse() == null ? null : compile(accessor.orElse(), names),
-                    accessor.as(),
-                    accessor.length() == null ? null : compile(accessor.length(), names),
-                    accessor.limit() == null ? -1 : accessor.limit(),
-                    readsBytes(accessor.kind()) && names.isBytes(accessor.of()));
+            case final RefPart.Accessor accessor -> {
+                // A get of a constant key of a field, or of a member a get reaches, reads its path
+                // alone, which is all a reader need build of it (design 51 M15)
+                final FieldPath path = path(accessor);
+                if (path != null) {
+                    names.readPath(path.group(names), path.keys());
+                    yield onPath(accessor, names);
+                }
+                yield accessor(accessor, compile(accessor.of(), names), names);
+            }
             // A function is a compile-time pointer to the frame that answers it (design 35 §6).
             case final RefPart.Counter counter ->
                 new CompiledRef.Context(counter.counter(), index(counter.matchIndex(), names));
         };
+    }
+
+    /// A dispatch's select into a mode of records (design 51 §6.7): a field, or a member that the
+    /// `get`s of constant keys reach, is dispatched on its path, and what the mode's templates read
+    /// of it is added to what is read of it once they have compiled; anything else is compiled as
+    /// any reference is, and read whole.
+    ///
+    /// @param expression the select
+    /// @param names      the interner
+    /// @param mode       the mode of records it is dispatched into
+    /// @return the select, compiled
+    static CompiledRef dispatched(final RefExpression expression, final Interner names, final String mode) {
+        final FieldPath path = expression == null || expression.parts().size() != 1
+                ? null
+                : path(expression.parts().getFirst());
+        if (path == null) {
+            return compile(expression, names);
+        }
+        names.dispatchedPath(path.group(names), path.keys(), mode);
+        return onPath(expression.parts().getFirst(), names);
+    }
+
+    // The field and the constant keys a part reads: a group of the match by label or by a number
+    // from 1, or a get of a constant key of one; null where it is anything else
+    private static FieldPath path(final RefPart part) {
+        final List<String> keys = new ArrayList<>();
+        RefPart at = part;
+        while (at instanceof final RefPart.Accessor accessor) {
+            if (accessor.kind() != RefPart.Accessor.Kind.GET
+                || accessor.key().parts().size() != 1
+                || !(accessor.key().parts().getFirst() instanceof final RefPart.Text key)
+                || accessor.of().parts().size() != 1) {
+                return null;
+            }
+            keys.addFirst(key.value());
+            at = accessor.of().parts().getFirst();
+        }
+        if (at instanceof final RefPart.Capture capture
+            && capture.varId() == null
+            && capture.matchIndex() == null
+            && (capture.label() != null || capture.group() > 0)) {
+            return new FieldPath(capture.label(), capture.group(), keys);
+        }
+        return null;
+    }
+
+    // A part on a path that is noted already, compiled as any is, but its field not read whole
+    private static CompiledRef onPath(final RefPart part, final Interner names) {
+        if (part instanceof final RefPart.Accessor accessor) {
+            return accessor(accessor, onPath(accessor.of().parts().getFirst(), names), names);
+        }
+        final RefPart.Capture capture = (RefPart.Capture) part;
+        return new CompiledRef.LocalGroup(capture.label() != null
+                ? names.groupOnPath(capture.label())
+                : capture.group());
+    }
+
+    // An accessor, what it reads compiled already
+    private static CompiledRef accessor(final RefPart.Accessor accessor, final CompiledRef of, final Interner names) {
+        return new CompiledRef.Accessor(accessor.kind(),
+                of,
+                accessor.key() == null ? null : compile(accessor.key(), names),
+                accessor.orElse() == null ? null : compile(accessor.orElse(), names),
+                accessor.as(),
+                accessor.length() == null ? null : compile(accessor.length(), names),
+                accessor.limit() == null ? -1 : accessor.limit(),
+                readsBytes(accessor.kind()) && names.isBytes(accessor.of()));
     }
 
     /// Whether an accessor asks what bytes answer: size, slice and bytes (design 50 S11).
@@ -107,5 +179,15 @@ final class RefCompiler {
         }
         return new CompiledIndex(matchIndex.index(), matchIndex.isOffset(), matchIndex.isLast(),
                 names.intern(matchIndex.varRef()), matchIndex.counter());
+    }
+
+    /// A path read in the match: a field, by its label or its number, and the keys of the `get`s
+    /// that reach a member of it, outermost last.
+    private record FieldPath(String label, int number, List<String> keys) {
+
+        // The field's group
+        int group(final Interner names) {
+            return label != null ? names.groupOnPath(label) : number;
+        }
     }
 }

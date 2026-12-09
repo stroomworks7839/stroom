@@ -22,6 +22,7 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -55,7 +56,7 @@ class TestMatchCompiler {
     private final FormatRegistry formats = FormatRegistry.builder()
             .register(new FakeFormat("json", (route, named, image) -> {
                 matches.add(route);
-                fields.add(named);
+                fields.add(named.names());
                 images.add(image);
                 return stream -> new NoRecords();
             }))
@@ -212,7 +213,7 @@ class TestMatchCompiler {
                 }))
                 .register(new FakeFormat("parquet", (route, named, image) -> {
                     parquet.add(route);
-                    parquetFields.add(named);
+                    parquetFields.add(named.names());
                     return stream -> new NoRecords();
                 }))
                 .build();
@@ -249,7 +250,7 @@ class TestMatchCompiler {
                     @Override
                     public RecordReader reader(final Route route,
                                                final Map<String, String> options,
-                                               final List<String> fields,
+                                               final Projection fields,
                                                final boolean image) {
                         throw new AssertionError("a refused template was given a reader");
                     }

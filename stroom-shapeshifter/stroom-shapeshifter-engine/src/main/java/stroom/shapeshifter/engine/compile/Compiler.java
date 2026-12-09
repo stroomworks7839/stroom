@@ -226,7 +226,10 @@ public final class Compiler {
             }
             names.template(template.name());
             final CompiledOp[] body = bodies.compile(template);
+            // A node a capture or the guard reads whole is said to be read by it (design 51 M15)
+            names.instruction("capture");
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
+            names.instruction("guard");
             // The guard's patterns were interned by the match compile above. A record template's
             // guard is decided for each record (design 50 Q-P6), so what it reads of group 0 it
             // reads of the record, and is a reason for a reading to make an image; any other
@@ -234,6 +237,7 @@ public final class Compiler {
             final boolean perRecord = template.match() instanceof MatchExpression.Record;
             final int read = names.setAsideWholeRead();
             final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
+            names.instruction(null);
             if (!perRecord) {
                 names.restoreWholeRead(read);
             }
@@ -274,7 +278,7 @@ public final class Compiler {
         bodies.link(compiled, variants, encoding);
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
-                RootPlanner.plan(project, compiled, formats, documentReads, dispatchReads));
+                RootPlanner.plan(project, compiled, formats, documentReads, dispatchReads), bodies.wholeNodes());
     }
 
     /// A template's match compiled for an encoding, and where the encoding is one it inherits

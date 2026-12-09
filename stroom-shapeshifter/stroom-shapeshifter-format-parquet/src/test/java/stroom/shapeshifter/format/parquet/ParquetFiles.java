@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -110,7 +111,8 @@ final class ParquetFiles {
     /// @param fields the fields read, in group order from 1
     /// @return each answer, the last [Records#END]
     static List<Read> read(final byte[] file, final String route, final String... fields) {
-        return read(new ParquetReader(route.isEmpty() ? Route.ROOT : Route.parse(route), List.of(fields))
+        return read(new ParquetReader(route.isEmpty() ? Route.ROOT : Route.parse(route),
+                Projection.whole(List.of(fields)))
                 .open(file, 0, file.length), fields.length);
     }
 
