@@ -127,7 +127,7 @@ final class ReferenceCheck {
 
     /// What bytes may be used for, said where a use is refused (design 50 S3, S11, design 51 M5).
     private static final String BYTES_USES = ": bytes are captured into bytes, handed to a byte mode by"
-                                             + " apply-templates or read as a format on one, compared with eq or ne,"
+                                             + " apply-templates or to a format's call, compared with eq or ne,"
                                              + " passed to a called template's parameter, measured with size, cut"
                                              + " with slice, or read with bytes and a limit, which reads them as text"
                                              + " (design 51 M5).";
@@ -344,8 +344,8 @@ final class ReferenceCheck {
             case OutputNode.ApplyTemplates value -> {
                 inApplySelect = true;
                 // A byte mode is handed bytes and reads a stream through a window (design 50 0c),
-                // and a read on the dispatch reads them (§15); a mode of records handed them
-                // without a read is refused them
+                // and a reader's events dispatched are read from them (§15); a mode of records
+                // handed bytes otherwise is refused them
                 final String mode = value.directive().mode();
                 final Reads.Read dispatchRead = dispatchReads.of(template, value.directive());
                 bytesOk = !recordModes.contains(mode) || dispatchRead != null;
@@ -1123,8 +1123,8 @@ final class ReferenceCheck {
     /// Where bytes were read that they may not go, as a refusal says it.
     private static String where(final Read read) {
         if (read.handedTo() != null) {
-            return "to hand to " + read.handedTo() + ", which reads records or a format, with no read on the"
-                   + " dispatch to read bytes";
+            return "to hand to " + read.handedTo() + ", which reads records: call a format on the bytes and"
+                   + " dispatch its events";
         }
         return read.asText() ? "where text is wanted" : "as a value";
     }
@@ -1204,8 +1204,8 @@ final class ReferenceCheck {
     /// A reference read, and where bytes may be what it reads (design 50 S3, design 51 M5): as an
     /// accessor's, a comparison's operand or a parameter (`bytesOk`), or as the select of a capture
     /// into the name `bytesTarget`, which is judged once every declaration is known.
-    /// Bytes handed to a mode of records with no read on the dispatch
-    /// (`handedTo`, its name) are refused, as nothing there reads them.
+    /// Bytes handed to a mode of records other than as a reader's events (`handedTo`, its name) are
+    /// refused, as nothing there reads them.
     private record Read(Template template, RefExpression ref, boolean asText, boolean bytesOk,
                         String bytesTarget, String handedTo) {
 

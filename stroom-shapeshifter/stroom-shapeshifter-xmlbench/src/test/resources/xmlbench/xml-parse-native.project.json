@@ -30,19 +30,33 @@
                 }
               },
               {
+                "call": {
+                  "function": "xml",
+                  "select": [
+                    {
+                      "parts": [
+                        {
+                          "capture": {
+                            "group": 0
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "route": "record[*]",
+                  "name": "events"
+                }
+              },
+              {
                 "apply-templates": {
                   "select": {
                     "parts": [
                       {
                         "capture": {
-                          "group": 0
+                          "var_id": "events"
                         }
                       }
                     ]
-                  },
-                  "read": {
-                    "format": "xml",
-                    "route": "record[*]"
                   },
                   "mode": "record"
                 }

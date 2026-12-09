@@ -33,9 +33,9 @@ import java.util.List;
 ///                each of its groups is, entry 0 the record's image; [#SAME] where its groups are the
 ///                union's own, and null for a template that reads no records, a named or the
 ///                document's
-/// @param reader  the reader the dispatch reads with, told the union, by a read on it or the reader's
-///                events it selects; null for a dispatch that reads nothing, whose records are the
-///                values it is handed
+/// @param reader  the reader the dispatch reads with, told the union, by the reader's events it
+///                selects; null for a dispatch that reads nothing, whose records are the values it is
+///                handed, or reader's events handed on
 /// @param format  the name of the format the reader reads, or null with no reader
 /// @param reads   the one template that reads records, whose name says a record that cannot be read
 ///                as it did when every template read for itself; null where there are more or none
@@ -43,16 +43,13 @@ import java.util.List;
 ///                once in order is refused before it starts (design 51 M1)
 /// @param image   whether a template of the mode reads a record's image, its group 0, which a reader
 ///                made as the dispatch runs is told, as the one made when it compiled was
-/// @param called  whether the reader is the one a reader's call in the dispatch's template made,
-///                rather than a read's on the dispatch, which events handed on are refused
 public record RecordLevel(TypedValue[] keys,
                           int[][] indexes,
                           RecordReader reader,
                           String format,
                           String reads,
                           boolean seeks,
-                          boolean image,
-                          boolean called) {
+                          boolean image) {
 
     /// The indexes of a template whose groups are the union's own, needing no copy.
     public static final int[] SAME = new int[0];

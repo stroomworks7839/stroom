@@ -46,6 +46,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 /// One instruction's fields, generic on purpose: five text fields, two flags, one multi-line, a
@@ -60,23 +61,23 @@ public class InstructionEdit extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
 
-    // The formats the read may be picked from, by name, in the server's order
+    // The formats a call may name as a reader, by name, in the server's order
     private final Map<String, ShapeshifterFormats.Format> formats = new LinkedHashMap<>();
-    // The field of each option the picked format asks for, by name
+    // The field of each option the named format asks for, by name
     private final Map<String, Widget> optionFields = new LinkedHashMap<>();
-    // What each format's option fields last held, by format, the read's own from when it was shown
+    // What each format's option fields last held, by format, the call's own from when it was shown
     private final Map<String, Map<String, String>> valuesByFormat = new LinkedHashMap<>();
     // The format whose option fields are made, or null for none
     private String shownFormat;
-    // Whether the server has said which formats it has: until then no format is said to be unknown
-    private boolean formatsKnown;
-    private boolean readShown;
+    // The function the call names, whose form is shown where it is a format; null for none
+    private String readerFormat;
+    private boolean readerShown;
     private Consumer<String> onKind;
     private Runnable onCommit = () -> {
     };
     private Runnable onCancel = () -> {
     };
-    private Runnable onReadOrMode = () -> {
+    private Runnable onMode = () -> {
     };
     private Runnable onTry = () -> {
     };
@@ -146,11 +147,7 @@ public class InstructionEdit extends Component {
     @UiField
     Label modeNote;
     @UiField
-    FormGroup readGroup;
-    @UiField
-    SelectionBox<String> readFormat;
-    @UiField
-    Label readNote;
+    Label readerNote;
     @UiField
     FormGroup routeGroup;
     @UiField
@@ -193,16 +190,7 @@ public class InstructionEdit extends Component {
         dispatch.setNonSelectString("project's");
         dispatch.setDisplayValueFunction(d -> d.name().toLowerCase(Locale.ROOT));
         dispatch.addItems(Dispatch.values());
-        readFormat.setNonSelectString(NO_READ);
-        readFormat.setDisplayValueFunction(name -> formats.containsKey(name)
-                ? name
-                : name + " (not in this Stroom)");
-        readFormat.addValueChangeHandler(event -> {
-            remember();
-            showFormat();
-            onReadOrMode.run();
-        });
-        mode.addValueChangeHandler(event -> onReadOrMode.run());
+        mode.addValueChangeHandler(event -> onMode.run());
         onEnter(route);
         condition.setEmptyText("(no clauses yet)");
         sort.setEmptyText("(walked in the order the entries are in)");
@@ -237,8 +225,6 @@ public class InstructionEdit extends Component {
     }
 
     private static final int FIELD_COUNT = 5;
-    // What the read's picker calls no read
-    private static final String NO_READ = "none";
     // What a true-or-false option's picker calls leaving it out
     private static final String DEFAULT_OPTION = "default";
 
@@ -422,22 +408,21 @@ public class InstructionEdit extends Component {
         modeGroup.setVisible(visible);
     }
 
-    /// Told when the mode or the read's format is picked, either of which may change what is said
-    /// beneath the mode.
+    /// Told when the mode is picked, which may change what is said beneath it.
     ///
-    /// @param onReadOrMode The handler.
-    public void setOnReadOrMode(final Runnable onReadOrMode) {
-        this.onReadOrMode = onReadOrMode;
+    /// @param onMode The handler.
+    public void setOnMode(final Runnable onMode) {
+        this.onMode = onMode;
     }
 
-    /// Told when the read is to be tried on a sample.
+    /// Told when the reader the call names is to be tried on a sample.
     ///
     /// @param onTry The handler.
     public void setOnTry(final Runnable onTry) {
         this.onTry = onTry;
     }
 
-    /// Says beneath the mode where the read and the mode's templates disagree.
+    /// Says beneath the mode where what is dispatched and the mode's templates disagree.
     ///
     /// @param note What is said, or null for nothing.
     public void setModeNote(final String note) {
@@ -447,77 +432,80 @@ public class InstructionEdit extends Component {
         modeNote.setVisible(note != null);
     }
 
-    /// Shows or hides the read's form: its format, and the route and options the format takes.
+    /// Shows or hides a reader's form: the route and options of the format the call names.
     ///
-    /// @param visible Whether the card is a dispatch, which may read.
-    public void setReadVisible(final boolean visible) {
-        readShown = visible;
-        showReadFields();
+    /// @param visible Whether the card is a call, which may name a format.
+    public void setReaderVisible(final boolean visible) {
+        readerShown = visible;
+        showReaderFields();
     }
 
-    /// The formats the read may be picked from, as the server says it has them. The format picked
-    /// stays picked, and what its fields hold is kept: a read shown before the formats arrived
-    /// gets the fields its format asks for, filled from the read.
+    /// The formats a call may name as a reader, as the server says it has them. What the fields of
+    /// the format named hold is kept: a call shown before the formats arrived gets the fields its
+    /// format asks for, filled from the call.
     ///
-    /// @param offered The formats, in the order to offer them.
+    /// @param offered The formats, in the order the server gives them.
     public void setFormats(final List<ShapeshifterFormats.Format> offered) {
         remember();
-        final String picked = readFormat.getValue();
         formats.clear();
         for (final ShapeshifterFormats.Format format : offered) {
             formats.put(format.getName(), format);
         }
-        formatsKnown = true;
-        // Clearing takes the item for no read with the rest
-        readFormat.clear();
-        readFormat.setNonSelectString(NO_READ);
-        readFormat.addItems(formats.keySet());
-        if (picked != null && !formats.containsKey(picked)) {
-            readFormat.addItem(picked);
-        }
-        readFormat.setValue(picked);
         showFormat();
     }
 
-    /// Shows a read in the form: its format picked, its route in the box and each option's value
-    /// in its field. A format not offered is offered too, said to be none this Stroom has once the
-    /// formats are known.
+    /// Shows a reader's call in the form: its route in the box and each option's value in its
+    /// field, for the format it names.
     ///
-    /// @param format    The format, or null for no read.
+    /// @param format    The function the call names, or null for none.
     /// @param routeText The route as the box shows it, empty for the records the format starts with.
     /// @param values    The options' values by name.
-    public void setRead(final String format, final String routeText, final Map<String, String> values) {
+    public void setReader(final String format, final String routeText, final Map<String, String> values) {
         valuesByFormat.clear();
         if (format != null) {
             valuesByFormat.put(format, new LinkedHashMap<>(values));
-            if (!readFormat.getItems().contains(format)) {
-                readFormat.addItem(format);
-            }
         }
-        readFormat.setValue(format);
+        readerFormat = format;
         route.setText(routeText);
         showFormat();
     }
 
-    /// The format the read's picker holds.
+    /// Says beneath the call's fields what of its reader is kept with no form to show it, or
+    /// nothing.
     ///
-    /// @return The format's name, or null for no read.
-    public String getReadFormat() {
-        return readFormat.getValue();
+    /// @param note The note, or null for none.
+    public void setReaderNote(final String note) {
+        readerNote.setText(note == null
+                ? ""
+                : note);
+        readerNote.setVisible(note != null);
     }
 
-    /// The route the read's box holds, whether or not the format picked takes one.
+    /// The function the call names as it is typed: where it is a format, its form is shown, holding
+    /// what it last held for that format.
+    ///
+    /// @param function The function's name, or null for none.
+    public void setReaderFormat(final String function) {
+        if (Objects.equals(function, readerFormat)) {
+            return;
+        }
+        remember();
+        readerFormat = function;
+        showFormat();
+    }
+
+    /// The route the reader's box holds, whether or not the format named takes one.
     ///
     /// @return The route as typed.
     public String getRoute() {
         return route.getText();
     }
 
-    /// What the read's option fields hold: for the format picked, each option by name, its field's
-    /// text, or for a true-or-false option the value picked, empty for the format's default.
+    /// What the reader's option fields hold: for the format named, each option by name, its
+    /// field's text, or for a true-or-false option the value picked, empty for the format's default.
     ///
     /// @return The values, empty where the format has no fields shown.
-    public Map<String, String> getReadOptions() {
+    public Map<String, String> getReaderOptions() {
         return optionValues();
     }
 
@@ -529,8 +517,9 @@ public class InstructionEdit extends Component {
         }
     }
 
-    // A field per option of the format picked, holding what it was last given, made whether or not
-    // the read is shown, so that what it holds outlasts the card's kind changed and changed back
+    // A field per option of the format named, holding what it was last given, made whether or not
+    // the reader's form is shown, so that what it holds outlasts the card's kind changed and changed
+    // back
     private void showFormat() {
         final ShapeshifterFormats.Format format = pickedFormat();
         readOptions.clear();
@@ -540,26 +529,24 @@ public class InstructionEdit extends Component {
             addOptionFields(format, valuesByFormat.getOrDefault(format.getName(), Map.of()));
             shownFormat = format.getName();
         }
-        showReadFields();
+        showReaderFields();
     }
 
-    // The route where the format picked takes one, its options, or a note where this Stroom is
-    // known to have no such format: each only while the read is shown
-    private void showReadFields() {
+    // The route where the format named takes one, and its options: each only while the reader's
+    // form is shown
+    private void showReaderFields() {
         final ShapeshifterFormats.Format format = pickedFormat();
-        readGroup.setVisible(readShown);
-        readNote.setVisible(readShown && formatsKnown && readFormat.getValue() != null && format == null);
-        routeGroup.setVisible(readShown && format != null && format.isTakesRoute());
-        readOptions.setVisible(readShown);
-        // A read of a format this Stroom has can be tried; one it does not have cannot be run
-        tryRead.setVisible(readShown && format != null);
+        routeGroup.setVisible(readerShown && format != null && format.isTakesRoute());
+        readOptions.setVisible(readerShown);
+        // A reader of a format this Stroom has can be tried; a function, or a format it does not
+        // have, cannot
+        tryRead.setVisible(readerShown && format != null);
     }
 
     private ShapeshifterFormats.Format pickedFormat() {
-        final String name = readFormat.getValue();
-        return name == null
+        return readerFormat == null
                 ? null
-                : formats.get(name);
+                : formats.get(readerFormat);
     }
 
     private void addOptionFields(final ShapeshifterFormats.Format format, final Map<String, String> values) {

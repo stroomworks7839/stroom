@@ -110,8 +110,8 @@ class TestSampleTrial {
     @Test
     void aRecordMatchIsHandedValuesAndTheOthersHaveNoPattern() {
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.RECORD)))
-                .isEqualTo("A record match is handed the records a read on a dispatch read, or values, never text:"
-                           + " there is nothing in a sample to try it on.");
+                .isEqualTo("A record match is handed the records of a reader's events dispatched, or values, never"
+                           + " text: there is nothing in a sample to try it on.");
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.SOURCE)))
                 .isEqualTo("A source match has no pattern to try against a sample.");
     }

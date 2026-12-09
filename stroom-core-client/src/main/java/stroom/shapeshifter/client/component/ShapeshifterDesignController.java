@@ -29,7 +29,8 @@ import stroom.shapeshifter.client.model.ProjectText;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterDoc.SampleKind;
@@ -917,11 +918,11 @@ public class ShapeshifterDesignController
                     awaitingFormats.clear();
                     waiting.forEach(waiter -> waiter.accept(told));
                 })
-                // Said, and asked again by the next card: until then a read is kept as it is
-                // written, its format said to be unknown to nobody
+                // Said, and asked again by the next card: until then a reader's call is kept as it
+                // is written
                 .onFailure(error -> {
                     awaitingFormats.clear();
-                    AlertEvent.fireError(this, "The record formats a read may name could not be fetched: "
+                    AlertEvent.fireError(this, "The record formats a call may name could not be fetched: "
                                                + error.getMessage(), null);
                 })
                 .owner(this)
@@ -1273,16 +1274,17 @@ public class ShapeshifterDesignController
         view.showWorkbench(true);
     }
 
-    /// Opens the workbench on a read, to try it on a sample pasted for it (design 50 step 4d). The
-    /// card that asked is still open behind it, in the workspace the workbench takes the place of.
+    /// Opens the workbench on a reader, to try it on a sample pasted for it (design 50 step 4d).
+    /// The card that asked is still open behind it, in the workspace the workbench takes the place
+    /// of.
     ///
-    /// @param read The read, as its card holds it.
-    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
+    /// @param reader The reader's call, as its card holds it.
+    /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
+    /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
     @Override
-    public void tryRead(final ReadFormat read, final String mode, final boolean binary) {
+    public void tryRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
         workbenchOpen = true;
-        workbench.setRead(read, mode, binary);
+        workbench.setRead(reader, dispatch, binary);
         view.showWorkbench(true);
     }
 

@@ -262,11 +262,11 @@ public sealed interface CompiledOp {
 
     }
 
-    /// An apply-templates into a mode of records (design 42 §3), or one that reads a format (design
-    /// 50 §15). With no read, its select is a value, and the level is handed the value rather than
-    /// bytes, a list's elements or the one map; with a read, what it selects, bytes or a stream, is
-    /// read once and the level offered each record. An instruction of its own, so the byte apply
-    /// gains no test.
+    /// An apply-templates into a mode of records (design 42 §3), or one that dispatches a reader's
+    /// events (design 51 M16). With no reader, its select is a value, and the level is handed the
+    /// value rather than bytes, a list's elements or the one map; with one, the bytes its call
+    /// read, held or a stream, are read and the level offered each record. An instruction of its
+    /// own, so the byte apply gains no test.
     ///
     /// @param apply the apply as compiled and linked: its directive, select and candidates
     record ApplyRecords(Apply apply) implements CompiledOp {

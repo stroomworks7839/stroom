@@ -22,7 +22,8 @@ import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.Templates;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.svg.shared.SvgImage;
@@ -35,6 +36,7 @@ import stroom.widget.util.client.MouseUtil;
 import com.google.inject.Inject;
 import com.google.web.bindery.event.shared.EventBus;
 
+import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 
@@ -300,29 +302,31 @@ public class PatternWorkbenchController extends Controller {
         sample.setPattern(name);
     }
 
-    /// A read on a dispatch as the subject (design 50 step 4d): what it reads and the fields of
-    /// the records it hands the mode on the left, written on its card and not here, and on the
-    /// right the sample it is tried on, which is pasted for it.
+    /// A reader's call as the subject (design 50 step 4d): what it reads and the fields of the
+    /// records it hands the mode on the left, written on its card and not here, and on the right
+    /// the sample it is tried on, which is pasted for it.
     ///
-    /// @param read The read, as its card holds it.
-    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
-    public void setRead(final ReadFormat read, final String mode, final boolean binary) {
+    /// @param reader The reader's call, as its card holds it.
+    /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
+    /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
+    public void setRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
         // A part's name being typed goes with the part, as it does when another part is shown
         view.getSubject().close();
         part = null;
         templateId = null;
-        view.setSubject("read", read.format() + " into mode " + Modes.label(mode), false);
+        view.setSubject("reader", ReadForms.subject(reader, dispatch), false);
         view.showGuardAndLimits(false);
-        readSubject.setRead(ReadForms.readLine(read), ReadForms.optionsLine(read));
-        readSubject.setFields(ReadForms.fieldLines(host.getProject(), mode));
+        readSubject.setRead(ReadForms.readLine(reader), ReadForms.optionsLine(reader));
+        readSubject.setFields(dispatch == null
+                ? List.of(ReadForms.undispatched(reader))
+                : ReadForms.fieldLines(host.getProject(), dispatch.mode()));
         readSubject.setDescription(binary
                 ? ReadForms.FILE_TRIAL
                 : ReadForms.TRIAL);
         readSubject.setFileVisible(binary);
         view.setEditor(readSubject);
         recolour(null, null);
-        sample.setRead(read, mode, binary);
+        sample.setRead(reader, dispatch, binary);
     }
 
     // The file chosen for a binary read's sample, uploaded and tried. The file held until now is

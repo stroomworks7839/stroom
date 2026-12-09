@@ -257,7 +257,7 @@ public class TemplatePanelController extends Controller {
             names.add(template.name());
         }
         final Template created = Templates.create(unused(NEW_TEMPLATE, names), mode, false);
-        // A mode of records, which a read or a reader's events reach or a record template is already
+        // A mode of records, which a reader's events reach or a record template is already
         // in, is matched only by record templates. A reader's call is known by its format
         final Template template = Modes.ofRecords(host.getProject(), mode, ReadForms.names(formats))
                 ? Templates.withMatch(created, new MatchExpression.Record(List.of()))

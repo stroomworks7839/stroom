@@ -50,11 +50,11 @@ class TestPreviewRun {
              "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [READ, READ]},
+               "body": [CALL, DISPATCH, CALL_AGAIN, DISPATCH_AGAIN]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
-            """.replace("READ", "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-                                + "\"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}");
+            """.replace("CALL_AGAIN", call("again")).replace("DISPATCH_AGAIN", dispatch("again"))
+            .replace("CALL", call("events")).replace("DISPATCH", dispatch("events"));
 
     private static final byte[] RECORDS = "{\"n\":1}{\"n\":2}".getBytes(StandardCharsets.UTF_8);
 
@@ -126,6 +126,18 @@ class TestPreviewRun {
         try (Stream<Path> files = Files.list(directory)) {
             return files.toList();
         }
+    }
+
+    // A call of the input as JSON, its events bound to `name`
+    private static String call(final String name) {
+        return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}],"
+               + " \"name\": \"" + name + "\"}}";
+    }
+
+    // A dispatch of the events bound to `name` into `records`
+    private static String dispatch(final String name) {
+        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"" + name + "\"}}]},"
+               + " \"mode\": \"records\"}}";
     }
 
     @Test

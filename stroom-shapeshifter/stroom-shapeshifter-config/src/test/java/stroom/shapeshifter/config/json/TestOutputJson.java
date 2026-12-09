@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.config.json;
 
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Route;
 
@@ -25,9 +26,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A call's route as it is written (design 51 step 3b): the root is written as no route, as a read's
-/// is, since an empty route reads back as none.
+/// A call's route as it is written (design 51 step 3b): the root is written as no route, since an
+/// empty route reads back as none. A dispatch takes no read (step 3e): a reader is called.
 class TestOutputJson {
 
     @Test
@@ -46,5 +48,15 @@ class TestOutputJson {
         assertThat(JsonText.print(OutputJson.writeOutput(call))).doesNotContain("route");
         assertThat(OutputJson.readOutput(OutputJson.writeOutput(call)))
                 .isEqualTo(new OutputNode.Call("json", List.of(), null, Map.of(), null, "events"));
+    }
+
+    @Test
+    void aDispatchTakesNoRead() {
+        final String dispatch = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]},"
+                                + " \"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}";
+
+        assertThatThrownBy(() -> OutputJson.readOutput(JsonText.parse(dispatch)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'read' in apply-templates");
     }
 }

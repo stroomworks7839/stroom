@@ -56,7 +56,9 @@ class TestParquetRead {
               {"id": "00000000-0000-0000-0000-000000000002", "name": "file", "mode": "file", "match": "all",
                "declarations": [{"name": "payload", "type": "bytes"}],
                "captures": [{"name": "payload", "select": {"group": 0}}],
-               "body": [{"apply-templates": {"select": SELECT, "read": {"format": "parquet"}, "mode": "rows"}}]},
+               "body": [{"call": {"function": "parquet", "select": [SELECT], "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                             "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "parquet_row", "mode": "rows",
                "match": {"record": {"fields": ["id", "city", "population"]}},
                "body": [{"value-of": {"parts": [{"text": "<city id=\\""}, {"capture": {"label": "id"}},
@@ -68,8 +70,9 @@ class TestParquetRead {
     /// The document reading the input itself as Parquet, a stream root that reads it once.
     static final String ROOT = PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
                     + "[{\"capture\": {\"group\": 0}}]}, \"mode\": \"file\"}}]}",
-            "\"body\": [{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-            + "\"read\": {\"format\": \"parquet\"}, \"mode\": \"rows\"}}]}")
+            "\"body\": [{\"call\": {\"function\": \"parquet\", \"select\": [{\"parts\": [{\"capture\":"
+            + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\": {\"parts\":"
+            + " [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"rows\"}}]}")
             .replace("SELECT", "{\"parts\": [{\"capture\": {\"group\": 0}}]}");
 
     @Test

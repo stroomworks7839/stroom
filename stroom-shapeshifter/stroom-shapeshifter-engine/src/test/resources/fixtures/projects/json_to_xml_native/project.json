@@ -22,18 +22,32 @@
           }
         },
         {
+          "call": {
+            "function": "json",
+            "select": [
+              {
+                "parts": [
+                  {
+                    "capture": {
+                      "group": 0
+                    }
+                  }
+                ]
+              }
+            ],
+            "name": "events"
+          }
+        },
+        {
           "apply-templates": {
             "select": {
               "parts": [
                 {
                   "capture": {
-                    "group": 0
+                    "var_id": "events"
                   }
                 }
               ]
-            },
-            "read": {
-              "format": "json"
             },
             "mode": "records"
           }

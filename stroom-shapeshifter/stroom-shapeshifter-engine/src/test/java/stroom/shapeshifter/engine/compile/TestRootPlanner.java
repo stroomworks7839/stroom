@@ -62,12 +62,16 @@ class TestRootPlanner {
             .register(new Seeking())
             .build();
 
-    // The one apply-templates that reads the input as JSON
+    // A reader's call of the input as JSON, and the one dispatch of its events
     private static final String READ = """
-            {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-              "read": {"format": "json"}, "mode": "records"}}""";
+            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+              "mode": "records"}}""";
 
-    // The one apply-templates that reads the input as a format that seeks
+    // The same, its events bound to another name, so that a template may hold both
+    private static final String READ_AGAIN = READ.replace("\"events\"", "\"again\"");
+
+    // A reader's call of the input as a format that seeks, and the one dispatch of its events
     private static final String SEEKING_READ = READ.replace("\"json\"", "\"seeking\"");
 
     // A reader's call of the input as JSON, its events bound to `events` (design 51 step 3b)
@@ -141,7 +145,7 @@ class TestRootPlanner {
 
     @Test
     void twoReadsOfTheInputDoNotReadItOnce() {
-        assertThat(plan("", "[" + READ + ", " + READ + "]").readsOnce()).isFalse();
+        assertThat(plan("", "[" + READ + ", " + READ_AGAIN + "]").readsOnce()).isFalse();
     }
 
     @Test
@@ -331,7 +335,7 @@ class TestRootPlanner {
         final String call = "{\"call-template\": {\"name\": \"header\", \"with-param\": []}}";
         final String guard = "\"guard\": {\"exists\": {\"select\": {\"parts\": [{\"text\": \"x\"}]}}},";
         return Stream.of(
-                Arguments.of("read twice", project("", "[" + READ + ", " + READ + "]", "")),
+                Arguments.of("read twice", project("", "[" + READ + ", " + READ_AGAIN + "]", "")),
                 Arguments.of("read in a for-each", project(items, "[{\"for-each\": {\"select\": \"items\", "
                         + "\"as\": \"item\", \"body\": [" + READ + "]}}]", "")),
                 Arguments.of("read in a for-each-group", project(items, "[{\"for-each-group\": {\"select\": "
@@ -349,7 +353,8 @@ class TestRootPlanner {
                         + " \"held\", \"key\": \"k\", \"select\": {\"parts\": [{\"capture\": {\"var_id\":"
                         + " \"events\"}}]}}}]", "")),
                 Arguments.of("read twice as a format that seeks", project("", "[" + SEEKING_READ + ", "
-                                                                              + SEEKING_READ + "]", "")));
+                                                                              + SEEKING_READ.replace("\"events\"",
+                        "\"again\"") + "]", "")));
     }
 
     // Every project these tests compile, seeking or not

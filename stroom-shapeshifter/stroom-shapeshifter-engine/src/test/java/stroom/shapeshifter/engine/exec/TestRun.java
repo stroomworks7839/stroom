@@ -56,8 +56,10 @@ class TestRun {
              "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "json"}, "mode": "records"}}]},
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "records"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                "match": "record",
                "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
@@ -78,8 +80,9 @@ class TestRun {
     /// The document reading its input as JSON twice.
     private static final String TWICE = READ.replace(
             "\"mode\": \"records\"}}]},",
-            "\"mode\": \"records\"}}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-            + "\"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}]},");
+            "\"mode\": \"records\"}}, {\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+            + " {\"group\": 0}}]}], \"name\": \"again\"}}, {\"apply-templates\": {\"select\": {\"parts\":"
+            + " [{\"capture\": {\"var_id\": \"again\"}}]}, \"mode\": \"records\"}}]},");
 
     /// The document capturing its input, and reading it as JSON once.
     private static final String CAPTURED = READ.replace(
@@ -108,8 +111,10 @@ class TestRun {
     /// The document calling JSON on its input and dispatching the reader's events twice (design 51
     /// M4).
     private static final String EVENTS_TWICE = READ.replace("""
-            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "json"}, "mode": "records"}}]},""", """
+            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "records"}}]},""", """
             "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "events"}}, DISPATCH, DISPATCH]},""".replace("DISPATCH", """
             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
@@ -117,8 +122,10 @@ class TestRun {
 
     /// The same events handed to a template called twice, which dispatches them each time (step 3c).
     private static final String EVENTS_HANDED_TWICE = READ.replace("""
-            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "json"}, "mode": "records"}}]},""", """
+            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "records"}}]},""", """
             "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "events"}}, CALL, CALL]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "dispatch", "match": "named",

@@ -76,7 +76,7 @@ import java.util.List;
 /// | `POST /shapeshifter/v1/print` | a pattern tree's regex, for the match editor |
 /// | `GET /shapeshifter/v1/library` | the standard library the pattern tree's refs name |
 /// | `GET /shapeshifter/v1/encodings` | the encodings the source and template forms offer |
-/// | `GET /shapeshifter/v1/formats` | the record formats a read on a dispatch may name |
+/// | `GET /shapeshifter/v1/formats` | the record formats a call may name as a reader |
 /// | `POST /permission/doc/v1/fetchDocumentUserPermissions` | the Permissions tab's grid |
 /// | `POST /explorer/v2/fetchExplorerNodes` | the explorer tree ([ExplorerFixture]) |
 ///
@@ -660,8 +660,9 @@ public final class ShapeshifterEditorStories {
                     play.expect(play.getByRole("button", "Save")).not().toHaveAttribute("aria-disabled");
                     expectNoProblems(play);
                 })
-                // A stream is declared as every type is, and listed by its type (design 50 S13)
-                .story("AStreamIsDeclaredFromTheDialog", context -> render(context, false))
+                // Bytes are declared as every type is, and listed by their type (design 50 S13, design 51
+                // step 2a)
+                .story("ABytesIsDeclaredFromTheDialog", context -> render(context, false))
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     selectTemplate(play, "pair");
@@ -670,10 +671,10 @@ public final class ShapeshifterEditorStories {
                             screen.findByText("New Declaration", StroomDom.DIALOG_TITLE)
                                     .closest(StroomDom.DIALOG));
                     dialog.type(dialog.getByRole("textbox").first(), "payload");
-                    pickFromBox(play, screen, dialog.getByLabelText("Type"), "stream");
+                    pickFromBox(play, screen, dialog.getByLabelText("Type"), "bytes");
                     play.click(screen.getByRole("button", StroomDom.button("OK")));
                     play.waitFor(() -> play.expect(play.getByText("payload")).toBeInTheDocument());
-                    play.expect(play.getByText("stream")).toBeInTheDocument();
+                    play.expect(play.getByText("bytes")).toBeInTheDocument();
                     expectNoProblems(play);
                 })
                 // Cancel leaves the template's declarations alone

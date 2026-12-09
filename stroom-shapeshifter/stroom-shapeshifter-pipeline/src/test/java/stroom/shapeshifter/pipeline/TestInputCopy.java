@@ -51,10 +51,11 @@ import static org.assertj.core.api.Assertions.tuple;
 /// the copy closes.
 class TestInputCopy {
 
-    // A read of the document's input as JSON
-    private static final String READ = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": "
-                                       + "{\"group\": 0}}]}, \"read\": {\"format\": \"json\"}, "
-                                       + "\"mode\": \"records\"}}";
+    // A call of the document's input as JSON, and a dispatch of its events
+    private static final String READ = "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\":"
+                                       + " [{\"capture\": {\"group\": 0}}]}], \"name\": \"events\"}},"
+                                       + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
+                                       + " {\"var_id\": \"events\"}}]}, \"mode\": \"records\"}}";
 
     // A document whose body is BODY, its records' `n` written
     private static final String PROJECT = """
@@ -68,7 +69,8 @@ class TestInputCopy {
             """;
 
     // The document reading its input as JSON twice, and so seeking in it
-    private static final String TWICE = PROJECT.replace("BODY", "[" + READ + ", " + READ + "]");
+    private static final String TWICE = PROJECT.replace("BODY",
+            "[" + READ + ", " + READ.replace("\"events\"", "\"again\"") + "]");
 
     // The document reading its input once, which seeks in nothing
     private static final String ONCE = PROJECT.replace("BODY", "[" + READ + "]");

@@ -90,13 +90,13 @@ final class BodyCompiler {
     /// in the order they were built: [#link] gives each its level (design 50 §15).
     private final Map<CompiledOp.Apply, Reads.Read> recordApplies = new LinkedHashMap<>();
 
-    /// The formats a read on a dispatch may name (design 50 S7).
+    /// The formats a reader's call may name (design 50 S7).
     private final FormatRegistry formats;
 
     /// The modes whose templates are records, which an apply into enters by a level of records.
     private final Set<String> recordModes;
 
-    /// What each dispatch reads, by a read on it or a reader's events it selects (design 51 M16).
+    /// What each dispatch reads, by the reader's events it selects (design 51 M16).
     private final Reads reads;
 
     /// @param patterns the project's interned patterns, already collected — a regex replace
@@ -261,32 +261,10 @@ final class BodyCompiler {
         return reads == Encoding.RAW ? null : reads;
     }
 
-    /// The format a read on a dispatch names, found in the registry and asked whether it takes the
-    /// read's route and options (design 50 §4.1): an unregistered name is refused as an unregistered
-    /// function is. A reader's call was asked as it compiled.
-    ///
-    /// @param read the read on a dispatch, or null for none
-    private void checkRead(final OutputNode.ReadFormat read) {
-        if (read == null) {
-            return;
-        }
-        final RecordFormat format = formats.format(read.format());
-        if (format == null) {
-            throw new ConfigException("Template '" + template + "' reads '" + read.format()
-                                      + "' on an apply-templates, and no " + read.format()
-                                      + " reader is registered with this compile");
-        }
-        final String refused = format.check(read.route(), read.options());
-        if (refused != null) {
-            throw new ConfigException("Template '" + template + "' reads " + read.format()
-                                      + " on an apply-templates: " + refused);
-        }
-    }
-
     /// A mode of records as an apply enters it: the union of the fields its templates read, in the
     /// order they are first read, template by template; each template's groups as indexes into it;
-    /// and, where the apply reads a format, the reader, told the union and asked for an image
-    /// where any template reads group 0 (design 50 §4.3).
+    /// and, where the apply dispatches a reader's events, the reader, told the union and asked for
+    /// an image where any template reads group 0 (design 50 §4.3).
     private RecordLevel recordLevel(final CompiledOp.Apply apply, final Reads.Read read) {
         final RecordFormat format = read == null ? null : formats.format(read.format());
         final CompiledTemplate[] candidates = apply.candidates();
@@ -318,16 +296,15 @@ final class BodyCompiler {
         }
         final String refused = format == null ? null : format.checkFields(fields);
         if (refused != null) {
-            throw new ConfigException("Template '" + apply.template() + "' reads " + read.format()
-                                      + " on an apply-templates: " + refused);
+            throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
+                                      + "', read as " + read.format() + ": " + refused);
         }
         return new RecordLevel(keys, indexes,
                 format == null ? null : format.reader(read.route(), read.options(), fields, image),
                 format == null ? null : format.name(),
                 readers == 1 ? readsAlone : null,
                 format != null && format.access() == StreamSource.Access.SEEKABLE,
-                image,
-                read != null && read.events() != null);
+                image);
     }
 
     /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in
@@ -408,10 +385,9 @@ final class BodyCompiler {
                     applies.add(applyOp);
                     // The mode chooses the instruction, once, here: a level of records is entered
                     // by an instruction of its own, so the byte apply gains no test (design 42 §3).
-                    // A read hands records whatever the mode holds; a mode it reaches that holds
+                    // A reader hands records whatever the mode holds; a mode it reaches that holds
                     // anything else is refused once every template is known (TemplateUses.refuseReads).
                     if (read != null || recordModes.contains(apply.directive().mode())) {
-                        checkRead(apply.directive().read());
                         recordApplies.put(applyOp, read);
                         yield new CompiledOp.ApplyRecords(applyOp);
                     }

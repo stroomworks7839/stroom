@@ -227,18 +227,23 @@ class ShapeshifterResourceEndpointsTest {
         assertThat(trace.getRunNanos()).isPositive();
     }
 
-    // A read's trial as the editor sends it (Templates.readExperiment, design 50 step 4d): a stream
-    // root reading the whole sample into one record template that takes every record, strict
-    private static String readTrial(final String read) {
+    // A reader's trial as the editor sends it (Templates.readExperiment, design 50 step 4d): a
+    // stream root calling the reader on the whole sample and dispatching its events into one record
+    // template that takes every record, strict. The reader's format, route and options are given as
+    // a read's JSON named them.
+    private static String readTrial(final String reader) {
+        final String call = reader.replace("{\"format\": ",
+                "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"trial\", \"function\": ");
         return """
                 {"name": "trial", "version": 5,
                  "templates": [
                   {"id": "00000000-0000-0000-0000-00000000d0c0", "name": "document", "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                 "mode": "records", "dispatch": "strict", "read": %s}}]},
+                   "body": [{"call": %s},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
+                                                 "mode": "records", "dispatch": "strict"}}]},
                   {"id": "00000000-0000-0000-0000-00000000ec0d", "name": "record", "mode": "records",
                    "match": {"record": {"fields": ["name", "items"]}}}]}
-                """.formatted(read);
+                """.formatted(call);
     }
 
     private static final String PEOPLE = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";

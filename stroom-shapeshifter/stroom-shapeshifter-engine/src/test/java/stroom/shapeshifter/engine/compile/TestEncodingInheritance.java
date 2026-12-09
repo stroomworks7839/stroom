@@ -111,8 +111,10 @@ class TestEncodingInheritance {
     void aRecordTemplateHandsOnItsFieldsAsTheReadersUtf8() {
         final String reading = """
                 {"id": "ID", "name": "row", "match": {"regex": {"pattern": "x"}},
-                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "json"}, "mode": "items"}}]}""";
+                 "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                    "name": "events"}},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "items"}}]}""";
         final String item = """
                 {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
                  "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "v"}}]},
@@ -126,8 +128,10 @@ class TestEncodingInheritance {
     void aReadHandsRecordsNotText() {
         final String reading = """
                 {"id": "ID", "name": "row", "encoding": "utf-8", "match": {"regex": {"pattern": "x"}},
-                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "json"}, "mode": "items"}}]}""";
+                 "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                    "name": "events"}},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "items"}}]}""";
         final String item = """
                 {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
                  "body": []}""";

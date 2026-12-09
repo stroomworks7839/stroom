@@ -135,8 +135,8 @@ class TestStreamReferences {
         // S3, refused when the configuration compiles, each naming the template and the name
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}}]"))
                 .isEqualTo("Template 'line' reads 'payload', which is declared as bytes, where text is wanted: "
-                           + "bytes are captured into bytes, handed to a byte mode by apply-templates or read as a "
-                           + "format on one, compared with eq or ne, passed to a called template's parameter, "
+                           + "bytes are captured into bytes, handed to a byte mode by apply-templates or to a "
+                           + "format's call, compared with eq or ne, passed to a called template's parameter, "
                            + "measured with size, cut with slice, or read with bytes and a limit, which reads them as "
                            + "text (design 51 M5).");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"slice\": {\"of\": \"payload\", \"from\": 1}}]}}]"))

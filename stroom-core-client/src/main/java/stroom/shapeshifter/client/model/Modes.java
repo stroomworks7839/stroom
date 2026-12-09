@@ -174,18 +174,18 @@ public final class Modes {
         return only;
     }
 
-    /// What a dispatch's card says beneath its mode where its read and the mode's templates
-    /// disagree (design 50 Q-E4), or null where they do not. A read hands a mode records, which
-    /// only record templates match, so a template there that matches bytes is named, as the
-    /// compile will refuse it; and a mode of record templates with no read is handed what is
-    /// selected as it is, which is records only where it is a list or a map, so that is said as
-    /// what the dispatch rests on rather than as a fault. A mode with no
+    /// What a dispatch's card says beneath its mode where what it dispatches and the mode's
+    /// templates disagree (design 50 Q-E4), or null where they do not. A reader's events dispatched
+    /// hand a mode records, which only record templates match, so a template there that matches
+    /// bytes is named, as the compile will refuse it; and a mode of record templates handed anything
+    /// else is handed what is selected as it is, which is records only where it is a list or a map,
+    /// so that is said as what the dispatch rests on rather than as a fault. A mode with no
     /// templates yet, or only the document's or named ones, which read nothing, says nothing. It
-    /// is said and not refused, so that an author may set the read before rewriting the mode.
+    /// is said and not refused, so that an author may call a reader before rewriting the mode.
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode dispatched into, or null for the templates with no mode.
-    /// @param reads Whether the dispatch reads a format.
+    /// @param reads Whether the dispatch dispatches a reader's events.
     /// @return What is said, or null.
     public static String readNote(final Project project, final String mode, final boolean reads) {
         if (project == null) {
@@ -197,24 +197,24 @@ public final class Modes {
             }
             if (reads && matchesBytes(template.match())) {
                 return "Template '" + template.name() + "' in mode '" + label(mode) + "' matches bytes, and a"
-                       + " read hands the mode records, which only record templates match.";
+                       + " reader's events hand the mode records, which only record templates match.";
             }
             if (!reads && template.match() instanceof MatchExpression.Record) {
-                return "Mode '" + label(mode) + "' holds record template '" + template.name() + "': with no"
-                       + " read, what is selected is handed to it as records, so it should be a list or a map.";
+                return "Mode '" + label(mode) + "' holds record template '" + template.name() + "': unless it is"
+                       + " a reader's events, what is selected is handed to it as records, so it should be a list or"
+                       + " a map.";
             }
         }
         return null;
     }
 
-    /// Whether any dispatch into a mode reads a format, by a read on it or a reader's events it
-    /// selects: a template added to the mode is then for the records the read hands it (design 50
-    /// step 4c, design 51 M16).
+    /// Whether any dispatch into a mode dispatches a reader's events: a template added to the mode
+    /// is then for the records the reader hands it (design 50 step 4c, design 51 M16).
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.
     /// @param formats The names of the formats a call may name, as far as they are known.
-    /// @return Whether a read reaches it.
+    /// @return Whether a reader's events reach it.
     public static boolean readInto(final Project project, final String mode, final Collection<String> formats) {
         if (project == null) {
             return false;
@@ -223,7 +223,7 @@ public final class Modes {
         for (final Template template : project.templates()) {
             mapApply(template.body(), directive -> {
                 if (Objects.equals(directive.mode(), mode)
-                    && (directive.read() != null || readsEvents(template, directive.select(), formats))) {
+                    && readsEvents(template, directive.select(), formats)) {
                     found[0] = true;
                 }
                 return directive;
@@ -233,8 +233,8 @@ public final class Modes {
     }
 
     /// Whether a dispatch's select is a reader's events: a name alone, which a call to a format in
-    /// the dispatch's template binds (design 51 M16). The compile reads them with the format's reader
-    /// as it does a read on the dispatch.
+    /// the dispatch's template binds (design 51 M16). The compile reads them with the format's
+    /// reader, made for the mode dispatched into.
     ///
     /// @param template The template the dispatch is in, or null for none.
     /// @param select The dispatch's select, or null for none.
@@ -247,7 +247,7 @@ public final class Modes {
         return template != null && name != null && bindsReader(template.body(), name, formats);
     }
 
-    /// Whether a mode is one of records: a read reaches it, or it already holds a record template,
+    /// Whether a mode is one of records: a reader's events reach it, or it already holds a record template,
     /// as the compile counts a mode of records. A template added to it is then a record match, since
     /// a template that matches bytes there is refused (design 50 step 4c).
     ///
@@ -265,6 +265,27 @@ public final class Modes {
             }
         }
         return readInto(project, mode, formats);
+    }
+
+    /// The first dispatch in a template, however deep, that selects a name alone: where a reader's
+    /// events bound to the name are dispatched, and so the mode a trial of the reader lists the
+    /// fields of (design 50 step 4d).
+    ///
+    /// @param template The template, or null for none.
+    /// @param name The name, or null for none.
+    /// @return The dispatch, or null where none selects it.
+    public static ApplyDirective dispatchOfName(final Template template, final String name) {
+        if (template == null || name == null) {
+            return null;
+        }
+        final ApplyDirective[] found = {null};
+        mapApply(template.body(), directive -> {
+            if (found[0] == null && directive.select() != null && name.equals(directive.select().bareName())) {
+                found[0] = directive;
+            }
+            return directive;
+        });
+        return found[0];
     }
 
     // Whether a call to a format in a body, however deep, binds its events to the name
@@ -287,7 +308,7 @@ public final class Modes {
     }
 
     /// The fields a mode's record templates list, each once, in the order the templates and their
-    /// lists give them: what a read's trial lists of each record (design 50 step 4d). A record
+    /// lists give them: what a reader's trial lists of each record (design 50 step 4d). A record
     /// template that lists none takes its fields from the labels its body reads, which only the
     /// compile knows, and adds none here.
     ///
@@ -319,7 +340,7 @@ public final class Modes {
         return records;
     }
 
-    // Whether a template matches bytes, as the engine says a read cannot hand it records: neither
+    // Whether a template matches bytes, as the engine says a reader cannot hand it records: neither
     // a record, nor the document's, nor a named one, which read nothing and may share any mode
     private static boolean matchesBytes(final MatchExpression match) {
         return !(match instanceof MatchExpression.Record)
@@ -589,7 +610,7 @@ public final class Modes {
         }
         final List<OutputNode> body = mapApply(document.body(), directive -> directive.mode() == null
                 ? new ApplyDirective(directive.select(), mode, directive.withParam(), directive.maxDepth(),
-                directive.ignoreErrors(), directive.dispatch(), directive.read())
+                directive.ignoreErrors(), directive.dispatch())
                 : directive);
         return Templates.replace(project, Templates.withBody(document, body));
     }
@@ -607,7 +628,7 @@ public final class Modes {
             final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
                                                                            && directive.dispatch() != dispatch
                     ? new ApplyDirective(directive.select(), directive.mode(), directive.withParam(),
-                    directive.maxDepth(), directive.ignoreErrors(), dispatch, directive.read())
+                    directive.maxDepth(), directive.ignoreErrors(), dispatch)
                     : directive);
             templates.add(body == t.body()
                     ? t
@@ -625,7 +646,7 @@ public final class Modes {
                     : t.mode();
             final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), from)
                     ? new ApplyDirective(directive.select(), to, directive.withParam(), directive.maxDepth(),
-                    directive.ignoreErrors(), directive.dispatch(), directive.read())
+                    directive.ignoreErrors(), directive.dispatch())
                     : directive);
             templates.add(new Template(t.id(), t.name(), mode, t.consume(), t.guard(), t.param(), t.declarations(),
                     t.match(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors()));
@@ -641,7 +662,7 @@ public final class Modes {
         for (final Template t : project.templates()) {
             final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
                     ? new ApplyDirective(directive.select(), null, directive.withParam(), directive.maxDepth(),
-                    directive.ignoreErrors(), directive.dispatch(), directive.read())
+                    directive.ignoreErrors(), directive.dispatch())
                     : directive);
             templates.add(new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(),
                     t.declarations(), t.match(), t.matchLimits(), t.captures(), body, t.encoding(),

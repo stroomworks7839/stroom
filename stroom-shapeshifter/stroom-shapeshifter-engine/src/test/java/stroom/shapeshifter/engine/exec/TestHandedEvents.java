@@ -73,11 +73,7 @@ class TestHandedEvents {
               {"id": "00000000-0000-0000-0000-000000000006", "name": "relay", "match": "named",
                "param": [{"name": "via"}],
                "body": [{"call-template": {"name": "handed", "with-param": [["given", {"parts": [{"capture":
-                 {"var_id": "via"}}]}]]}}]},
-              {"id": "00000000-0000-0000-0000-000000000007", "name": "reading", "match": "named",
-               "param": [{"name": "given"}],
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "given"}}]},
-                 "read": {"format": "json"}, "mode": "rows"}}]}
+                 {"var_id": "via"}}]}]]}}]}
              ]}
             """;
 
@@ -217,20 +213,6 @@ class TestHandedEvents {
         assertThat(ran.messages()).extracting(Message::text).last().isEqualTo("Reading a reader's events: Mode"
                 + " 'rows' is handed a reader's events, read as told, whose reader could not be made: told"
                 + " fails on 'throws'");
-    }
-
-    @Test
-    void eventsHandedToADispatchThatReadsEndTheRun() {
-        final String reading = """
-                {"call-template": {"name": "reading", "with-param": [["given", {"parts": [{"capture":
-                  {"var_id": "rows"}}]}]]}}""";
-
-        final Ran ran = run(reading, "rows", A, new ArrayList<>());
-
-        assertThat(ran.output()).isEmpty();
-        assertThat(ran.messages()).extracting(Message::text).last().isEqualTo("Reading a reader's events: Mode"
-                + " 'rows' is dispatched with a read of json, and was handed a reader's events, read as told:"
-                + " events are dispatched without a read");
     }
 
     @Test

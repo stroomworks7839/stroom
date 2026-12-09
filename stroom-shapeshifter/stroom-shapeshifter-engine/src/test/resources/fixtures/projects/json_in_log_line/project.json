@@ -104,18 +104,32 @@
                 }
               },
               {
+                "call": {
+                  "function": "json",
+                  "select": [
+                    {
+                      "parts": [
+                        {
+                          "capture": {
+                            "group": 4
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "name": "read"
+                }
+              },
+              {
                 "apply-templates": {
                   "select": {
                     "parts": [
                       {
                         "capture": {
-                          "group": 4
+                          "var_id": "read"
                         }
                       }
                     ]
-                  },
-                  "read": {
-                    "format": "json"
                   },
                   "mode": "detail"
                 }

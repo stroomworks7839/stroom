@@ -293,21 +293,35 @@
           }
         },
         {
+          "call": {
+            "function": "xml",
+            "select": [
+              {
+                "parts": [
+                  {
+                    "capture": {
+                      "var_id": null,
+                      "group": 0,
+                      "match_index": null
+                    }
+                  }
+                ]
+              }
+            ],
+            "route": "Event[*]",
+            "name": "events"
+          }
+        },
+        {
           "apply-templates": {
             "select": {
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
-                    "group": 0,
-                    "match_index": null
+                    "var_id": "events"
                   }
                 }
               ]
-            },
-            "read": {
-              "format": "xml",
-              "route": "Event[*]"
             },
             "mode": "root",
             "max_depth": 64

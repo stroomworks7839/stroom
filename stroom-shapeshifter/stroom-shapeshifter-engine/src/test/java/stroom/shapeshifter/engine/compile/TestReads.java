@@ -33,7 +33,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// What each dispatch reads, from a read on it or the reader's events it selects (design 51 M16).
+/// What each dispatch reads, from the reader's events it selects (design 51 M16).
 class TestReads {
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder().register(new JsonFormat()).build();
@@ -53,22 +53,8 @@ class TestReads {
     private static final String DISPATCH = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
                                            + " {\"var_id\": \"events\"}}]}, \"mode\": \"rows\"}}";
 
-    // A dispatch of the input with a read of it as JSON
-    private static final String READ = "{\"apply-templates\": {\"select\": " + INPUT + ", \"read\": {\"format\":"
-                                       + " \"json\", \"route\": \"items[*]\"}, \"mode\": \"rows\"}}";
-
     // A dispatch of the input to a byte mode
     private static final String BYTES = "{\"apply-templates\": {\"select\": " + INPUT + ", \"mode\": \"lines\"}}";
-
-    @Test
-    void aReadOnADispatchIsWhatItReads() {
-        final List<Template> templates = templates("[" + READ + "]");
-
-        final Reads.Read read = Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 0));
-
-        assertThat(read).isEqualTo(new Reads.Read("json", Route.parse("items[*]"), Map.of(), null,
-                RefExpression.group(0), null));
-    }
 
     @Test
     void aDispatchOfAReadersEventsReadsWhatItsCallSays() {
@@ -121,7 +107,7 @@ class TestReads {
     @Test
     void anyAndOnlySayWhetherABodysDispatchesRead() {
         final List<Template> reading = templates("[" + CALL + ", " + DISPATCH + "]");
-        final List<Template> mixed = templates("[" + READ + ", " + BYTES + "]");
+        final List<Template> mixed = templates("[" + CALL + ", " + DISPATCH + ", " + BYTES + "]");
         final List<Template> bytes = templates("[" + BYTES + "]");
 
         assertThat(Reads.of(reading, FORMATS).any(reading.get(1), reading.get(1).body())).isTrue();
@@ -158,18 +144,6 @@ class TestReads {
         assertThat(reads.reader(templates.get(0), "events")).isNull();
         assertThat(reads.calls(templates.get(0))).isEmpty();
         assertThat(reads.calls(templates.get(1))).hasSize(1);
-    }
-
-    @Test
-    void aDispatchOfAReadersEventsWithAReadIsRefused() {
-        final List<Template> templates = templates("[" + CALL + ", "
-                                                   + DISPATCH.replace("\"mode\"", "\"read\": {\"format\": \"json\"},"
-                                                                                  + " \"mode\"") + "]");
-
-        assertThatThrownBy(() -> Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1)))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' dispatches 'events', a reader's events, with a read: its call reads"
-                            + " them, so their dispatch takes no read");
     }
 
     private static List<Template> templates(final String body) {

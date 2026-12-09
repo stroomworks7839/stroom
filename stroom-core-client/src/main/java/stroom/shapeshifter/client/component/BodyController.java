@@ -376,7 +376,7 @@ public class BodyController extends Controller {
         editing.focus(kind);
     }
 
-    // The formats a read may name, told to the card while it is still the one open
+    // The formats a call may name as a reader, told to the card while it is still the one open
     private void tellFormats(final InstructionEditController card) {
         host.formats(told -> {
             if (editing == card) {

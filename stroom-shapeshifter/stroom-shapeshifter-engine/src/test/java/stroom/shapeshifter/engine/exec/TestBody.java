@@ -75,8 +75,10 @@ class TestBody {
              "match": {"regex": {"pattern": "(?s).+"}},
              "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows",
                        "max_depth": 1}},
-                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "docs",
-                       "read": {"format": "json"}, "max_depth": 1}}]}""";
+                      {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                "name": "events"}},
+                      {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "docs",
+                       "max_depth": 1}}]}""";
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
             .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {

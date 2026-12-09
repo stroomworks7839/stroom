@@ -4,7 +4,7 @@
              xmlns:g="urn:import:com.google.gwt.user.client.ui"
              xmlns:ss="urn:import:stroom.shapeshifter.client.component">
     <!-- A record match (design 42 §9c, design 50 §15): its fields. Where its records come from is
-         the read on the apply-templates that dispatches to its mode. -->
+         the reader whose events an apply-templates dispatches to its mode. -->
     <g:FlowPanel styleName="workbench-form__right">
         <g:FlowPanel styleName="workbench-form__section">
             <ss:DefinitionList ui:field="fields" heading="Fields" kind="field"/>

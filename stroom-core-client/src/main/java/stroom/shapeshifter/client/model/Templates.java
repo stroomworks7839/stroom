@@ -333,7 +333,7 @@ public final class Templates {
     /// row — must produce the same thing.
     public static Template document() {
         final OutputNode apply = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                null, null, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null, null));
+                null, null, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
         return withBody(withMatch(create("document", null, false), new MatchExpression.Source()),
                 List.of(apply));
     }
@@ -401,36 +401,47 @@ public final class Templates {
                 template.ignoreErrors());
     }
 
-    /// The mode the records of a read's trial are dispatched into ([#readExperiment]).
+    /// The mode the records of a reader's trial are dispatched into ([#readExperiment]).
     public static final String TRIAL_MODE = "records";
 
-    /// The id of a read trial's stream root ([#readExperiment]), by which a trial is told from a
+    /// The id of a reader trial's stream root ([#readExperiment]), by which a trial is told from a
     /// run of the document. The trial's two templates have ids of their own: the same project
-    /// text for the same read, so that a trial asked again is known to be the one already run.
+    /// text for the same reader, so that a trial asked again is known to be the one already run.
     public static final String TRIAL_DOCUMENT_ID = "00000000-0000-0000-0000-00000000d0c0";
     private static final String TRIAL_RECORD_ID = "00000000-0000-0000-0000-00000000ec0d";
 
-    /// The project the trial of a read is run with (design 50 step 4d): a stream root whose
-    /// dispatch reads the whole sample as the read says into [#TRIAL_MODE], where one record
-    /// template with no guard takes every record, its fields those the mode's record templates
-    /// list ([Modes#recordFields]). The project's source settings and library are kept. The
-    /// dispatch is strict, so that a record the template could not take would be said, and the
-    /// read's refusals, of its route, its options or the sample, are the run's.
+    /// The name a reader trial's call binds its events to ([#readExperiment]).
+    public static final String TRIAL_EVENTS = "trial";
+
+    /// The project the trial of a reader is run with (design 50 step 4d, design 51 step 3e): a
+    /// stream root that calls the reader on the whole sample, as its card says, and dispatches its
+    /// events into [#TRIAL_MODE], where one record template with no guard takes every record, its
+    /// fields those the mode's record templates list ([Modes#recordFields]). The project's source
+    /// settings and library are kept. The dispatch is strict, so that a record the template could
+    /// not take would be said, and the reader's refusals, of its route, its options or the sample,
+    /// are the run's.
     ///
     /// @param project The project, which is required: its settings and library are the trial's.
-    /// @param read The read, as the card holds it.
-    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
+    /// @param reader The reader's call, as its card holds it: its format, route, options and
+    ///               encoding are the trial's, and its arguments and name are not.
+    /// @param dispatch The dispatch of its events, whose mode's record templates list the trial's
+    ///                 fields; or null where nothing dispatches them yet, so none are listed.
     /// @return The project to try.
     /// @throws NullPointerException Where there is no project.
-    public static Project readExperiment(final Project project, final OutputNode.ReadFormat read, final String mode) {
-        Objects.requireNonNull(project, "A read is tried in a project");
-        final OutputNode dispatch = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                RefExpression.group(0), TRIAL_MODE, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
-                Dispatch.STRICT, read));
+    public static Project readExperiment(final Project project, final OutputNode.Call reader,
+                                         final OutputNode.ApplyDirective dispatch) {
+        Objects.requireNonNull(project, "A reader is tried in a project");
+        final OutputNode call = new OutputNode.Call(reader.function(), List.of(RefExpression.group(0)),
+                reader.route(), reader.options(), reader.encoding(), TRIAL_EVENTS);
+        final OutputNode trialDispatch = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                Instructions.read(TRIAL_EVENTS), TRIAL_MODE, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH,
+                false, Dispatch.STRICT));
         final Template document = new Template(TRIAL_DOCUMENT_ID, "document", null, false, null, null, null,
-                new MatchExpression.Source(), null, null, List.of(dispatch), null, false);
+                new MatchExpression.Source(), null, null, List.of(call, trialDispatch), null, false);
         final Template record = new Template(TRIAL_RECORD_ID, "record", TRIAL_MODE, false, null, null, null,
-                new MatchExpression.Record(Modes.recordFields(project, mode)), null, null, null, null, false);
+                new MatchExpression.Record(dispatch == null
+                        ? List.of()
+                        : Modes.recordFields(project, dispatch.mode())), null, null, null, null, false);
         return project.withTemplates(List.of(document, record));
     }
 

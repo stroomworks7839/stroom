@@ -22,6 +22,7 @@ import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
 import stroom.shapeshifter.config.OutputNode.Attribute;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.CallTemplate;
 import stroom.shapeshifter.config.OutputNode.Choose;
 import stroom.shapeshifter.config.OutputNode.Element;
@@ -30,7 +31,6 @@ import stroom.shapeshifter.config.OutputNode.ForEach;
 import stroom.shapeshifter.config.OutputNode.ForEachGroup;
 import stroom.shapeshifter.config.OutputNode.If;
 import stroom.shapeshifter.config.OutputNode.Namespace;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.Switch;
 import stroom.shapeshifter.config.OutputNode.Text;
 import stroom.shapeshifter.config.OutputNode.Transform;
@@ -176,10 +176,7 @@ public final class Instructions {
         } else if (node instanceof EmitError e) {
             return e.severity().name().toLowerCase(Locale.ROOT) + ": " + ref(e.message());
         } else if (node instanceof ApplyTemplates a) {
-            final String read = readLine(a.directive().read());
-            return "select " + ref(a.directive().select()) + (read == null
-                    ? ""
-                    : " read as " + read) + " in mode " + Modes.label(a.directive().mode());
+            return "select " + ref(a.directive().select()) + " in mode " + Modes.label(a.directive().mode());
         } else if (node instanceof CallTemplate c) {
             return c.name();
         } else if (node instanceof If i) {
@@ -206,7 +203,12 @@ public final class Instructions {
                 }
                 sb.append(ref(select));
             }
-            return sb + (t.name() == null
+            final String read = t instanceof final Call call
+                    ? readLine(call)
+                    : null;
+            return sb + (read == null
+                    ? ""
+                    : " (" + read + ")") + (t.name() == null
                     ? ""
                     : " → " + t.name());
         }
@@ -1076,23 +1078,24 @@ public final class Instructions {
         return !text.isEmpty();
     }
 
-    /// A read on a dispatch as an apply-templates card shows it (design 50 §15, Q-P4): its format,
-    /// its route where it has one, and its options, read-only until phase 4 gives it a form.
+    /// A reader's call's route and options as its card shows them (design 50 §15, Q-P4; design 51
+    /// step 3e): its route where it has one, and its options in name order.
     ///
-    /// @param read The read, or null for none.
-    /// @return The read in a line, or null for none.
-    public static String readLine(final ReadFormat read) {
-        if (read == null) {
+    /// @param call The call.
+    /// @return The route and options in a line, or null for a call with neither.
+    public static String readLine(final Call call) {
+        final boolean routed = call.route() != null && !call.route().isRoot();
+        if (!routed && call.options().isEmpty()) {
             return null;
         }
-        final StringBuilder line = new StringBuilder(read.format());
-        if (!read.route().isRoot()) {
-            line.append(' ').append(read.route().text());
+        final List<String> parts = new ArrayList<>();
+        if (routed) {
+            parts.add(call.route().text());
         }
-        for (final Map.Entry<String, String> option : new TreeMap<>(read.options()).entrySet()) {
-            line.append(' ').append(option.getKey()).append('=').append(option.getValue());
+        for (final Map.Entry<String, String> option : new TreeMap<>(call.options()).entrySet()) {
+            parts.add(option.getKey() + "=" + option.getValue());
         }
-        return line.toString();
+        return String.join(" ", parts);
     }
 
     private static String quote(final String text) {

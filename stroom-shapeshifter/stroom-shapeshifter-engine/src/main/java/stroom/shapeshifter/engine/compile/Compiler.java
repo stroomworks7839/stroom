@@ -154,13 +154,13 @@ public final class Compiler {
             throw new ConfigException(e.getMessage());
         }
         final Functions functions = new Functions(registry, formats);
-        // What each dispatch reads, by a read on it or a reader's events it selects (design 51 M16)
+        // What each dispatch reads, by the reader's events it selects (design 51 M16)
         final Reads dispatchReads = Reads.of(project.templates(), formats);
         // A transcode-family source (design 19 phase 6) is decoded whole to UTF-8 before the
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
         // design 19 §4.0's accepted trade for the encodings that never preserved offsets anyway.
-        // A text format read on a dispatch decodes what it reads itself (TextInput, X6).
+        // A text format a reader calls decodes what it reads itself (TextInput, X6).
         final Encoding transcodeFrom = RegexEncodings.needsTranscode(source)
                 ? source
                 : null;
@@ -258,8 +258,8 @@ public final class Compiler {
         TemplateUses.resolveNames(project, uses);
         TemplateUses.refuseReservedMode(uses);
         TemplateUses.lintDispatch(project, templates, uses, warnings);
-        // A read's refusals first: a mode a read reaches is refused for what the read finds there,
-        // before the mode's kinds are compared
+        // A reader's refusals first: a mode its events reach is refused for what the reader finds
+        // there, before the mode's kinds are compared
         TemplateUses.refuseReads(project, uses, dispatchReads);
         TemplateUses.refuseMixedModes(project, dispatchReads);
         TemplateUses.refuseDocumentCaptures(project);

@@ -79,8 +79,11 @@ class TestStreamRoot {
     @Test
     void aReadOnTheDocumentsDispatchReadsTheInput() {
         final String document = """
-                "body": [{"text": "["}, {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "json", "route": "items[*]"}, "mode": "items"}}, {"text": "]"}]""";
+                "body": [{"text": "["}, {"call": {"function": "json",
+                                                  "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                                  "route": "items[*]", "name": "events"}},
+                                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                  "mode": "items"}}, {"text": "]"}]""";
 
         final Outcome outcome = run(project("utf-8", document, ITEM),
                 utf8("{\"items\": [{\"v\": \"1\"}, {\"v\": \"2\"}]}"));
@@ -92,9 +95,12 @@ class TestStreamRoot {
     @Test
     void aReadNestedInTheDocumentsBodyMakesAStreamRootToo() {
         final String document = """
-                "body": [{"element": {"name": "items", "body": [{"apply-templates": {
-                  "select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "json", "route": "items[*]"}, "mode": "items"}}]}}]""";
+                "body": [{"element": {"name": "items", "body": [
+                  {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                            "route": "items[*]", "name": "events"}},
+                  {"apply-templates": {
+                  "select": {"parts": [{"capture": {"var_id": "events"}}]},
+                  "mode": "items"}}]}}]""";
 
         final Outcome outcome = run(project("utf-8", document, ITEM), utf8("{\"items\": [{\"v\": \"1\"}]}"));
 
@@ -104,8 +110,10 @@ class TestStreamRoot {
 
     // A document reading its input's records, ITEM writing each
     private static final String READ_ITEMS = """
-            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-              "read": {"format": "FORMAT", "route": "items[*]"}, "mode": "items"}}]""";
+            "body": [{"call": {"function": "FORMAT", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                               "route": "items[*]", "name": "events"}},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+              "mode": "items"}}]""";
 
     @Test
     void aTextFormatReadsTheInputInASingleByteEncodingDecoded() {
@@ -154,9 +162,12 @@ class TestStreamRoot {
     @Test
     void aStreamRootThatReadsABinaryFormatIsHandedItsBytesAsStored() {
         final String nested = """
-                "body": [{"element": {"name": "rows", "body": [{"apply-templates": {
-                  "select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}}]""";
+                "body": [{"element": {"name": "rows", "body": [
+                  {"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                            "route": "items[*]", "name": "events"}},
+                  {"apply-templates": {
+                  "select": {"parts": [{"capture": {"var_id": "events"}}]},
+                  "mode": "items"}}]}}]""";
 
         assertThat(compile(project("utf-8", nested, ITEM)).readsBytes()).isTrue();
         assertThat(compile(project("utf-8", READ_ITEMS.replace("FORMAT", "json"), ITEM)).readsBytes()).isFalse();
@@ -170,8 +181,10 @@ class TestStreamRoot {
                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]""";
         final String file = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
-                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "FORMAT", "route": "items[*]"}, "mode": "items"}}]}""";
+                 "body": [{"call": {"function": "FORMAT", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                    "route": "items[*]", "name": "events"}},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "items"}}]}""";
 
         final CompiledProject binary = compile(project("utf-8", document,
                 ITEM + ",\n" + file.replace("FORMAT", "binary_json")));
@@ -185,8 +198,8 @@ class TestStreamRoot {
                 .replace("\"match\": \"all\",", "\"match\": \"all\", \"declarations\": [{\"name\": "
                          + "\"payload\", \"type\": \"bytes\"}], \"captures\": [{\"name\": \"payload\", "
                          + "\"select\": {\"group\": 0}}],")
-                .replace("{\"capture\": {\"group\": 0}}]},\n   \"read\"",
-                        "{\"capture\": {\"var_id\": \"payload\"}}]},\n   \"read\"");
+                .replace("\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}]",
+                        "\"select\": [{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}]");
         assertThat(captured).contains("\"var_id\": \"payload\"");
         assertThat(compile(project("utf-8", document, ITEM + ",\n" + captured)).readsBytes()).isTrue();
     }
@@ -196,15 +209,19 @@ class TestStreamRoot {
         // Q-S5 is conservative: a mode nothing dispatches into, and a project with no document
         final String unreached = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "nowhere", "match": "all",
-                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}""";
+                 "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                    "route": "items[*]", "name": "events"}},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "items"}}]}""";
         final String noDocument = """
                 {"name": "no_document", "version": 5,
                  "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "match": "all",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                     "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]},
+                   "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                      "route": "items[*]", "name": "events"}},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                     "mode": "items"}}]},
                   ITEM]}
                 """.replace("ITEM", ITEM);
 
@@ -226,13 +243,18 @@ class TestStreamRoot {
                  "declarations": [{"name": "decoded", "type": "scalar"}],
                  "body": [{"decode": {"select": [{"parts": [{"capture": {"group": 1}}]}],
                     "codec": "base64", "name": "decoded"}},
-                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "decoded", "group": 0}}]},
-                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}""";
+                  {"call": {"function": "binary_json",
+                            "select": [{"parts": [{"capture": {"var_id": "decoded", "group": 0}}]}],
+                            "route": "items[*]", "name": "events"}},
+                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "items"}}]}""";
         final String field = """
                 {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items",
                  "match": {"record": {"fields": ["v"]}},
-                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "v"}}]},
-                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "inner"}}]},
+                 "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"label": "v"}}]}],
+                                    "route": "items[*]", "name": "events"}},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "inner"}}]},
                 {"id": "00000000-0000-0000-0000-000000000005", "name": "inner", "mode": "inner",
                  "match": {"record": {"fields": ["w"]}}, "body": []}""";
 
@@ -246,8 +268,10 @@ class TestStreamRoot {
                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]""";
         final String file = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
-                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "binary_json", "route": "items[*]"}, "mode": "items"}}]}""";
+                 "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                    "route": "items[*]", "name": "events"}},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "items"}}]}""";
 
         assertThatThrownBy(() -> compile(project("utf-16le", document, ITEM + ",\n" + file)))
                 .isInstanceOf(ConfigException.class)
@@ -262,8 +286,10 @@ class TestStreamRoot {
     @Test
     void aBinaryReadDoesNotExemptAByteModeBesideItFromTheEncodingRefusal() {
         final String both = """
-                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "binary_json"}, "mode": "items"}},
+                "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                   "name": "events"}},
+                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                  "mode": "items"}},
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]""";
         final String lines = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "line", "mode": "lines",
@@ -301,10 +327,14 @@ class TestStreamRoot {
         // The first read ignores errors and the second does not: the second's unreadable record
         // ends the run, as it would were it alone
         final String document = """
-                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "json"}, "ignore_errors": true, "mode": "items"}},
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "json"}, "mode": "items"}}]""";
+                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                   "name": "items_events"}},
+                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "items_events"}}]},
+                  "ignore_errors": true, "mode": "items"}},
+                 {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                           "name": "items_events2"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "items_events2"}}]},
+                  "mode": "items"}}]""";
 
         final Outcome outcome = run(project("utf-8", document, ITEM), utf8("{\"v\": "));
 
@@ -314,7 +344,7 @@ class TestStreamRoot {
     }
 
     @Test
-    void aStreamRootHandsItsInputToAModeOfRecordsOnlyWithARead() {
+    void aStreamRootHandsItsInputToAModeOfRecordsOnlyAsAReadersEvents() {
         final String document = """
                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "items"}}]""";
 
@@ -323,8 +353,8 @@ class TestStreamRoot {
                         + "\"file\", \"select\": {\"group\": 0}}], \"body\": [{\"apply")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageStartingWith("Template 'source' reads capture group 0, the input's bytes, to hand to "
-                                        + "mode 'items', which reads records or a format, with no read on the "
-                                        + "dispatch to read bytes");
+                                        + "mode 'items', which reads records: call a format on the bytes and "
+                                        + "dispatch its events");
     }
 
     @Test

@@ -405,8 +405,7 @@ class TestRecordLevel {
         assertThatThrownBy(() -> compile(project(read("{\"format\": \"avro\"}", "strict"),
                 record("t", "[\"v\"]", null, "", "v")), FormatRegistry.EMPTY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' reads 'avro' on an apply-templates, and no avro reader is registered "
-                            + "with this compile");
+                .hasMessage("Unknown function or format: 'avro' (no functions or formats are registered)");
     }
 
     @Test
@@ -414,20 +413,20 @@ class TestRecordLevel {
         assertThatThrownBy(() -> compile(project(read("{\"format\": \"json\", \"options\": {\"strict\": \"yes\"}}",
                 "strict"), record("t", "[\"v\"]", null, "", "v")), formats()))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' reads json on an apply-templates: The json format takes no option "
-                            + "'strict'");
+                .hasMessage("Template 'line' calls json: The json format takes no option 'strict'");
     }
 
     @Test
-    void aByteTemplateInAModeAReadReachesIsRefused() {
+    void aByteTemplateInAModeAReadersEventsReachIsRefused() {
         final String bytes = """
                 {"id": "00000000-0000-0000-0000-000000000021", "name": "bytes", "mode": "events",
                  "match": {"regex": {"pattern": "x"}}, "body": []}""";
 
         assertThatThrownBy(() -> compile(project(read(JSON_ITEMS, "strict"), bytes), formats()))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'bytes' matches bytes in mode 'events', which template 'line' reads json "
-                            + "into: a read hands a mode records, and only record templates match them");
+                .hasMessage("Template 'bytes' matches bytes in mode 'events', which template 'line' dispatches the"
+                            + " events of its json reader into: a reader hands a mode records, and only record"
+                            + " templates match them");
     }
 
     @Test
@@ -478,10 +477,14 @@ class TestRecordLevel {
         return PROJECT.replace("APPLY", apply).replace("TEMPLATES", templates);
     }
 
-    // An apply of the line's group 1 (or LINE_SELECT, where a test replaces it) with a read
-    private static String read(final String read, final String dispatch) {
-        return "{\"apply-templates\": {\"select\": LINE_SELECT, \"read\": " + read + ", \"dispatch\": \"" + dispatch
-               + "\", \"mode\": \"events\"}}";
+    // A reader's call of the line's group 1 (or LINE_SELECT, where a test replaces it), the format,
+    // route and options `reader` names as a read's JSON did, its events bound to `events` and
+    // dispatched into mode `events`
+    private static String read(final String reader, final String dispatch) {
+        return "{\"call\": " + reader.replace("{\"format\": ", "{\"select\": [LINE_SELECT], \"name\": \"events\","
+                                               + " \"function\": ")
+               + "}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]},"
+               + " \"dispatch\": \"" + dispatch + "\", \"mode\": \"events\"}}";
     }
 
     // A reader's call of the line's group 1 (or LINE_SELECT), its events bound to `events` and

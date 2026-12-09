@@ -21,7 +21,6 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.Param;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.SwitchCase;
 import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.RefExpression;
@@ -51,7 +50,7 @@ final class OutputJson {
                 yield new OutputNode.Call(JsonFields.text(body, "function", "call"),
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         route == null ? null : Route.parse(route),
-                        readOptions(JsonFields.optional(body, "options"), "call"),
+                        readOptions(JsonFields.optional(body, "options")),
                         JsonFields.optionalText(body, "encoding"),
                         JsonFields.optionalText(body, "name"));
             }
@@ -305,7 +304,7 @@ final class OutputJson {
             final JsonObject body = new JsonObject();
             body.put("function", value.function());
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
-            // The root is written as no route, as a read's is: an empty route reads back as none
+            // The root is written as no route: an empty route reads back as none
             if (value.route() != null && !value.route().isRoot()) {
                 body.put("route", value.route().text());
             }
@@ -635,7 +634,7 @@ final class OutputJson {
 
     private static ApplyDirective readApply(final JsonValue node) {
         JsonFields.checkFields(node, "apply-templates", "select", "mode", "with-param", "max_depth",
-                "ignore_errors", "dispatch", "read");
+                "ignore_errors", "dispatch");
         return new ApplyDirective(
                 ReferenceJson.readRef(JsonFields.required(node, "select", "apply-templates")),
                 JsonFields.optionalText(node, "mode"),
@@ -643,34 +642,20 @@ final class OutputJson {
                 JsonFields.integer(node, "max_depth", "apply-templates",
                         ApplyDirective.DEFAULT_MAX_DEPTH),
                 JsonFields.flag(node, "ignore_errors"),
-                JsonFields.readDispatch(node),
-                readRead(JsonFields.optional(node, "read")));
+                JsonFields.readDispatch(node));
     }
 
-    // {"format": "xml", "route": "Event[*]", "options": {"name": "value"}}, route and options
-    // optional (design 50 §4.1)
-    private static ReadFormat readRead(final JsonValue node) {
-        if (node == null) {
-            return null;
-        }
-        JsonFields.checkFields(node, "read", "format", "route", "options");
-        final String route = JsonFields.optionalText(node, "route");
-        return new ReadFormat(JsonFields.text(node, "format", "read"),
-                route == null ? Route.ROOT : Route.parse(route),
-                readOptions(JsonFields.optional(node, "options"), "read"));
-    }
-
-    // A reader's options, {"name": "value"}, by name in the order written: a read's or a call's
-    private static Map<String, String> readOptions(final JsonValue node, final String owner) {
+    // A reader's call's options, {"name": "value"}, by name in the order written
+    private static Map<String, String> readOptions(final JsonValue node) {
         final Map<String, String> options = new LinkedHashMap<>();
         if (node != null) {
             if (!node.isObject()) {
-                throw new ConfigException("A " + owner + "'s options are an object of names and values, not "
+                throw new ConfigException("A call's options are an object of names and values, not "
                                           + node.shape());
             }
             for (final Map.Entry<String, JsonValue> option : ((JsonObject) node).entries()) {
                 options.put(option.getKey(),
-                        JsonFields.text(option.getValue(), owner + " option '" + option.getKey() + "'"));
+                        JsonFields.text(option.getValue(), "call option '" + option.getKey() + "'"));
             }
         }
         return options;
@@ -680,17 +665,6 @@ final class OutputJson {
         final JsonObject node = new JsonObject();
         for (final Map.Entry<String, String> option : options.entrySet()) {
             node.put(option.getKey(), option.getValue());
-        }
-        return node;
-    }
-
-    private static JsonObject writeRead(final ReadFormat read) {
-        final JsonObject node = new JsonObject().put("format", read.format());
-        if (!read.route().isRoot()) {
-            node.put("route", read.route().text());
-        }
-        if (!read.options().isEmpty()) {
-            node.put("options", writeOptions(read.options()));
         }
         return node;
     }
@@ -707,9 +681,6 @@ final class OutputJson {
             node.put("ignore_errors", true);
         }
         JsonFields.writeDispatch(node, directive.dispatch());
-        if (directive.read() != null) {
-            node.put("read", writeRead(directive.read()));
-        }
         return node;
     }
 }

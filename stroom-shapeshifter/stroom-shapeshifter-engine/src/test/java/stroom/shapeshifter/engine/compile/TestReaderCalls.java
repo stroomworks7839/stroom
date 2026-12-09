@@ -232,8 +232,9 @@ class TestReaderCalls {
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' matches bytes in mode 'lines', which template 'source' reads lines"
-                            + " into: a read hands a mode records, and only record templates match them");
+                .hasMessage("Template 'line' matches bytes in mode 'lines', which template 'source' dispatches the"
+                            + " events of its lines reader into: a reader hands a mode records, and only record"
+                            + " templates match them");
     }
 
     @Test
@@ -276,17 +277,6 @@ class TestReaderCalls {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' binds 'read' in place, the name it binds a reader's events to: a"
                             + " reader's events have a name of their own (design 51 M16).");
-    }
-
-    @Test
-    void aDispatchOfAReadersEventsTakesNoRead() {
-        final String body = then(call("lines", DOCUMENT, null, null),
-                DISPATCH.replace("\"mode\"", "\"read\": {\"format\": \"lines\"}, \"mode\""));
-
-        assertThatThrownBy(() -> compile(body))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' dispatches 'read', a reader's events, with a read: its call reads"
-                            + " them, so their dispatch takes no read");
     }
 
     @Test

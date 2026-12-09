@@ -202,8 +202,8 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     ///
     /// @param project the configuration
     /// @param uses    each template's applies
-    /// @param reads   what each dispatch reads, by a read on it or a reader's events it selects
-    /// @throws ConfigException naming the template a read cannot hand records to, or the dispatch
+    /// @param reads   what each dispatch reads, by the reader's events it selects
+    /// @throws ConfigException naming the template a reader cannot hand records to, or the dispatch
     static void refuseReads(final Project project, final List<TemplateUses> uses, final Reads reads) {
         final Set<String> recordModes = BodyCompiler.recordModes(project);
         for (final TemplateUses use : uses) {
@@ -272,7 +272,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         return declarations;
     }
 
-    // A template in the mode a read reaches that is not a record, nor a named or the document's
+    // A template in the mode a reader's events reach that is not a record, nor a named or the document's
     private static void refuseNonRecords(final Project project,
                                          final Template reading,
                                          final OutputNode.ApplyDirective directive,
@@ -281,8 +281,8 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
             if (Objects.equals(template.mode(), directive.mode()) && matchesBytes(template.match())) {
                 throw new ConfigException("Template '" + template.name() + "' matches bytes in "
                                           + modeName(directive.mode()) + ", which template '" + reading.name()
-                                          + "' reads " + format + " into: a read hands a"
-                                          + " mode records, and only record templates match them");
+                                          + "' dispatches the events of its " + format + " reader into: a reader"
+                                          + " hands a mode records, and only record templates match them");
             }
         }
     }

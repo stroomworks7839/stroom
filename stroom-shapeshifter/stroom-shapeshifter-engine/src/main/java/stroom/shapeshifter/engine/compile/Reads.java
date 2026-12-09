@@ -30,10 +30,10 @@ import java.util.List;
 import java.util.Map;
 
 /// What each dispatch reads, and as what (design 51 M16): an apply-templates reads a format where
-/// it says so with a read, or where it selects the name a call to a format, a reader, bound its
-/// events to. Either way the dispatch reads the format's records from some bytes, with a route and
-/// options, and everything the compiler decides about a read asks here, so that it decides it for
-/// both. Settled once, from the configuration and the formats, for every pass of the compile.
+/// it selects the name a call to a format, a reader, bound its events to, and then reads the
+/// format's records from the bytes the call was given, with the call's route and options.
+/// Everything the compiler decides about a dispatch's reading asks here. Settled once, from the
+/// configuration and the formats, for every pass of the compile.
 ///
 /// A reader's name is the template's own, declared in place by the call, as a loop's name is: read
 /// whole by the dispatch that selects it, or handed on (step 3c). Each template has its own readers,
@@ -71,16 +71,8 @@ final class Reads {
     /// @param directive the dispatch
     /// @return the read, or null where it reads nothing: a byte mode's dispatch, or a mode of values'
     Read of(final Template template, final OutputNode.ApplyDirective directive) {
-        final OutputNode.ReadFormat read = directive.read();
         final String name = directive.select() == null ? null : directive.select().bareName();
         final OutputNode.Call call = name == null ? null : reader(template, name);
-        if (read != null && call != null) {
-            throw new ConfigException("Template '" + template.name() + "' dispatches '" + name + "', a reader's events,"
-                                      + " with a read: its call reads them, so their dispatch takes no read");
-        }
-        if (read != null) {
-            return new Read(read.format(), read.route(), read.options(), null, directive.select(), null);
-        }
         return call == null
                 ? null
                 : new Read(call.function(), call.route() == null ? Route.ROOT : call.route(), call.options(),
@@ -277,14 +269,15 @@ final class Reads {
         }
     }
 
-    /// A dispatch's read: a format's records, read from some bytes.
+    /// A dispatch's reading of a reader's events: a format's records, read from the bytes its call
+    /// was given.
     ///
     /// @param format   the format's name
     /// @param route    where the records are, from where the format starts
     /// @param options  the format's options by name
     /// @param encoding the encoding the call says the bytes are in, or null for their own
-    /// @param bytes    what is read: what the dispatch selects, or the reader call's argument
-    /// @param events   the name the reader's events are bound to, or null for a read on the dispatch
+    /// @param bytes    what is read: the reader call's argument, or null where it has none
+    /// @param events   the name the reader's events are bound to
     record Read(String format,
                 Route route,
                 Map<String, String> options,

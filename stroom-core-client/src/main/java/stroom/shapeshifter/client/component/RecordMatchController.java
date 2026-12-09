@@ -44,11 +44,11 @@ public class RecordMatchController
                                              + "name, an attribute @ and its name, and the text beside its children "
                                              + "or attributes #text; a name has no prefix.";
 
-    private static final String DESCRIPTION = "Its matches are the records a read on an apply-templates into its "
-                                              + "mode reads, or the maps handed to it as values, a list's elements "
-                                              + "or the one map. Every template in a mode reads one kind, so a "
-                                              + "record template's mode holds record templates alone, and is never "
-                                              + "a mode the document hands its input to without a read.";
+    private static final String DESCRIPTION = "Its matches are the records of a reader's events an apply-templates "
+                                              + "dispatches into its mode, or the maps handed to it as values, a "
+                                              + "list's elements or the one map. Every template in a mode reads one "
+                                              + "kind, so a record template's mode holds record templates alone, and "
+                                              + "is never a mode the document hands its input to as it is.";
 
     // From Contexts.READ_ONLY: true until the document says otherwise, so a
     // controller with no owner fails closed rather than editable.

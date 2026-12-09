@@ -37,8 +37,8 @@ public enum MatchKind {
     SOURCE("source", "source", "the document itself, matched once"),
     ALL("all", "all", "everything handed to this template"),
     NAMED("named", "named", "invoked by name only"),
-    RECORD("record", "record", "a record a read on a dispatch read, or a map handed to it as a value, its "
-                               + "members the labels");
+    RECORD("record", "record", "a record of a reader's events dispatched, or a map handed to it as a value,"
+                               + " its members the labels");
 
     /// The kinds the match editor's picker offers, in its order: every one.
     public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,

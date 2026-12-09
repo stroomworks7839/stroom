@@ -26,7 +26,8 @@ import stroom.shapeshifter.client.model.SampleTrial;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
@@ -101,7 +102,7 @@ public class SampleController extends Controller {
     };
     private Consumer<String> onPinLabel = label -> {
     };
-    // The project a read on a dispatch is tried with, when a read is the subject, else null
+    // The project a reader is tried with, when a reader is the subject, else null
     // (design 50 step 4d); whether its sample is a file chosen, a binary format's (step 4d2);
     // and the file last uploaded for one, which serves every binary read until another is chosen
     private Project readTrial;
@@ -207,22 +208,22 @@ public class SampleController extends Controller {
         subject(key, experiment, Templates.colour(0), null);
     }
 
-    /// A read on a dispatch as the subject (design 50 step 4d): tried as
-    /// [Templates#readExperiment], on what the author pastes, the payload the dispatch would hand
-    /// the read (Q-E5), not the document's input. A sample seeded from the run, and not changed,
-    /// is the document's, and is cleared; one the author typed is kept. A binary format's sample
-    /// is a file chosen instead ([#setReadFile], step 4d2), shown as the run read it.
+    /// A reader's call as the subject (design 50 step 4d): tried as [Templates#readExperiment], on
+    /// what the author pastes, the payload the call would be handed (Q-E5), not the document's
+    /// input. A sample seeded from the run, and not changed, is the document's, and is cleared; one
+    /// the author typed is kept. A binary format's sample is a file chosen instead
+    /// ([#setReadFile], step 4d2), shown as the run read it.
     ///
-    /// @param read The read, as its card holds it.
-    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
-    public void setRead(final ReadFormat read, final String mode, final boolean binary) {
+    /// @param reader The reader's call, as its card holds it.
+    /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
+    /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
+    public void setRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
         if (host.getProject() == null) {
             // Nothing to try a read in
             view.showNothing("");
             return;
         }
-        final Project trial = Templates.readExperiment(host.getProject(), read, mode);
+        final Project trial = Templates.readExperiment(host.getProject(), reader, dispatch);
         if (newSubject("read\u0000" + ProjectText.print(trial))) {
             // The last subject's trace is no answer for this one: until this one's comes, a repaint
             // would draw its matches as records

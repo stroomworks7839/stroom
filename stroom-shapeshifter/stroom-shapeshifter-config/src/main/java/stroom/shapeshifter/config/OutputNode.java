@@ -779,32 +779,6 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
     }
 
-    /// A format read on a dispatch (design 50 §4.1, S1): what an `apply-templates` selects is read
-    /// as the format, and each record it reads is offered to the mode's templates, which are
-    /// `record` matches. Which formats there are is the registry's (S7), so the name is checked
-    /// when the configuration compiles, not here.
-    ///
-    /// @param format  the format's name, as it is registered
-    /// @param route   where the records are, from where the format starts; [Route#ROOT] (or null)
-    ///                for the records it starts with
-    /// @param options the format's options by name, in the order written; empty (or null) for
-    ///                none
-    record ReadFormat(String format, Route route, Map<String, String> options) {
-
-        /// A read, checked however it is made.
-        ///
-        /// @throws ConfigException where no format is named
-        public ReadFormat {
-            if (format == null || format.isEmpty()) {
-                throw new ConfigException("A read names the format it reads");
-            }
-            route = route == null ? Route.ROOT : route;
-            options = options == null || options.isEmpty()
-                    ? Map.of()
-                    : Collections.unmodifiableMap(new LinkedHashMap<>(options));
-        }
-    }
-
     /// What `apply-templates` should do.
     ///
     /// @param select      the content to match templates against
@@ -818,16 +792,12 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// @param dispatch     how the dispatched level runs (D36), or null to inherit the source
     ///                     default. The container owns this too, exactly as DS3's group owned
     ///                     `matchOrder`
-    /// @param read         the format what is selected is read as, its records offered to the
-    ///                     mode's templates (design 50 S1), or null to hand on what is selected
-    ///                     as it is
     record ApplyDirective(RefExpression select,
                           String mode,
                           List<Param> withParam,
                           int maxDepth,
                           boolean ignoreErrors,
-                          Dispatch dispatch,
-                          ReadFormat read) {
+                          Dispatch dispatch) {
 
 
         /// How deep recursion goes before the engine calls it a runaway.

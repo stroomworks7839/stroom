@@ -54,7 +54,6 @@ import stroom.shapeshifter.config.OutputNode.Order;
 import stroom.shapeshifter.config.OutputNode.Param;
 import stroom.shapeshifter.config.OutputNode.ParseDate;
 import stroom.shapeshifter.config.OutputNode.Put;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.Remove;
 import stroom.shapeshifter.config.OutputNode.Replace;
 import stroom.shapeshifter.config.OutputNode.Sort;
@@ -126,19 +125,20 @@ public class InstructionEditController extends Controller {
     // kind is
     private String newMode;
     private boolean modeOffered;
-    // The formats a read may be picked from: none until the server says, so that a read is kept
-    // as it is written until its format is known
+    // The formats a call may name as a reader: none until the server says, so that a call's route
+    // and options are kept as they are written until its format is known
     private ShapeshifterFormats formats = new ShapeshifterFormats(null);
-    // Whether the read's form holds the card's read yet: it is filled once, when the card is
-    // first a dispatch
-    private boolean readFilled;
+    // Whether the reader's form holds the card's call yet: it is filled once, when the card is
+    // first a call
+    private boolean readerFilled;
     private Predicate<String> onDeclare = name -> false;
     // The project as it is now, for what the card says of the mode it dispatches into
     private Supplier<Project> project = () -> null;
     // The template the card is in, as it is now, whose call to a format may bind the events the
-    // card dispatches (design 51 M16)
+    // card dispatches (design 51 M16), and whose dispatch of a call's events names the mode a
+    // trial of the reader lists the fields of
     private Supplier<Template> template = () -> null;
-    private OnTry onTry = (read, mode, binary) -> {
+    private OnTry onTry = (reader, mode, binary) -> {
     };
 
     @Inject
@@ -179,7 +179,7 @@ public class InstructionEditController extends Controller {
             sortKeys.add(new SortKey("", Order.ASCENDING, null));
             view.getSort().setKeys(sortKeys);
         });
-        view.setOnReadOrMode(this::noteMode);
+        view.setOnMode(this::noteMode);
         view.setOnTry(this::tryRead);
         view.setOnKind(this::showKind);
         view.setOnFieldTyped(this::offer);
@@ -221,15 +221,15 @@ public class InstructionEditController extends Controller {
         final boolean formable = node == null || FORMABLE.contains(kind) && spellable(node);
         if (!formable) {
             // The wire form, with the kind fixed: a transform, a card whose reference is a path and
-            // has no field spelling, or a call giving a format a route, options or an encoding, which
-            // the form has no field for
+            // has no field spelling, or a call giving a format an encoding, which the form has no
+            // field for
             showKind(WIRE);
             view.setKind(kind);
             view.setWire(JsonText.printPretty(ProjectJson.writeOutput(node)));
             view.setForced(true);
             view.setNote(readerCall
-                    ? "This call gives a format a route, options or an encoding, which the form has no field"
-                      + " for, so it is edited as its wire form."
+                    ? "This call gives a format an encoding, which the form has no field for, so it is edited"
+                      + " as its wire form."
                     : FORMABLE.contains(kind)
                     ? "This " + kind + " holds a reference with no field spelling — a path, an accessor — so it"
                       + " is edited as its wire form."
@@ -318,18 +318,17 @@ public class InstructionEditController extends Controller {
         return true;
     }
 
-    /// Whether a node is a call giving a format a route, options or an encoding (design 51 M16,
-    /// M24), which the call's form has no field for, and would drop.
+    /// Whether a node is a call giving a format an encoding (design 51 M24), which the call's form
+    /// has no field for, and would drop. A reader's route and options have the format's form.
     ///
     /// @param node any node, null included
     /// @return true for such a call
     static boolean beyondTheCallForm(final OutputNode node) {
-        return node instanceof final Call call
-               && (call.route() != null || !call.options().isEmpty() || call.encoding() != null);
+        return node instanceof final Call call && call.encoding() != null;
     }
 
     /// Whether the form can show a node: every reference it would show has a field spelling, and a
-    /// call gives no format a route, options or an encoding, which it has no field for.
+    /// call gives no format an encoding, which it has no field for.
     public static boolean spellable(final OutputNode node) {
         if (node instanceof ValueOf v) {
             return Instructions.spell(v.select()) != null;
@@ -373,7 +372,7 @@ public class InstructionEditController extends Controller {
         } else if (node instanceof Decode d) {
             return oneSelect(d.select());
         } else if (node instanceof Call c) {
-            // Options or an encoding are a format's, which the form has no field for
+            // An encoding is a format's, which the form has no field for
             if (beyondTheCallForm(c)) {
                 return false;
             }
@@ -466,7 +465,8 @@ public class InstructionEditController extends Controller {
         v.setMultiVisible(false);
         v.setSeverityVisible(false);
         v.setModeVisible(false);
-        v.setReadVisible(false);
+        v.setReaderVisible(false);
+        v.setReaderNote(null);
         v.setDispatchVisible(false);
         v.setConditionVisible(false);
         v.setSortVisible(false);
@@ -602,11 +602,24 @@ public class InstructionEditController extends Controller {
                 field(1, "Name", NAME_HELP);
                 break;
             case "call":
-                field(0, "Function", "the function to call");
+                field(0, "Function", functionHelp());
                 field(1, "Name", NAME_HELP);
                 v.setMultiVisible(true);
                 v.setMultiLabel("Arguments, one per line");
                 v.setMultiFirst(true);
+                // Filled once, from the card as opened: a kind changed and changed back finds the
+                // reader's form as it was left, as OK keeps it
+                if (!readerFilled) {
+                    final Call written = originalCall();
+                    v.setReader(written == null
+                            ? null
+                            : written.function(), ReadForms.routeText(written), written == null
+                            ? Map.of()
+                            : written.options());
+                    readerFilled = true;
+                }
+                v.setReaderVisible(true);
+                v.setReaderFormat(blankToNull(v.getField(0).trim()));
                 break;
             case "element":
                 field(0, "Name", null);
@@ -637,18 +650,6 @@ public class InstructionEditController extends Controller {
                     modeOffered = true;
                 }
                 field(2, "Max depth", "how deep recursion goes before the engine calls it a runaway");
-                // Filled once, from the card as opened: a kind changed and changed back finds the
-                // read as it was left, as OK keeps it
-                if (!readFilled) {
-                    final ReadFormat written = originalRead();
-                    v.setRead(written == null
-                            ? null
-                            : written.format(), ReadForms.routeText(written), written == null
-                            ? Map.of()
-                            : written.options());
-                    readFilled = true;
-                }
-                v.setReadVisible(true);
                 noteMode();
                 flag(0, "Ignore errors");
                 v.setDispatchVisible(true);
@@ -745,41 +746,62 @@ public class InstructionEditController extends Controller {
         view.setFlagLabel(index, label);
     }
 
-    /// The formats a read may be picked from, as the server says it has them: offered by the read's
-    /// picker, and what its form asks for. What the form holds is kept as it is.
+    /// The formats a call may name as a reader, as the server says it has them: a call naming one
+    /// is shown its form, which asks for what the format takes. What the form holds is kept as it is.
     ///
     /// @param told The formats.
     public void setFormats(final ShapeshifterFormats told) {
         formats = told;
         view.setFormats(told.getFormats());
-        // Known now, a format's call may be what the dispatch reads
+        if ("call".equals(view.getKind())) {
+            // Known now, the formats are named in the function's help, and a format's form shown
+            view.setFieldLabel(0, "Function", functionHelp());
+            noteReader();
+        }
+        // Known now, a format's call may be what the dispatch dispatches
         if ("apply-templates".equals(view.getKind())) {
             noteMode();
         }
     }
 
-    // The read the form holds, or null for none. A format this Stroom does not have has no form
-    // to say what it takes, so its read is the one written, kept as it was.
-    private ReadFormat read() {
-        final String name = view.getReadFormat();
-        if (name == null) {
-            return null;
-        }
-        final ShapeshifterFormats.Format format = formats.format(name);
-        if (format == null) {
-            final ReadFormat written = originalRead();
-            return written != null && name.equals(written.format())
-                    ? written
-                    : null;
-        }
-        return ReadForms.read(format, view.getRoute(), view.getReadOptions(), originalRead());
+    // Says what of the call's reader is kept with no form to show it: a format not known here
+    private void noteReader() {
+        final String function = blankToNull(view.getField(0).trim());
+        view.setReaderNote(ReadForms.keptNote(originalCall(), function, function == null
+                ? null
+                : formats.format(function)));
     }
 
-    // The read of the card as it was opened, which the form starts from. Null for none, or for a
-    // card that was another kind.
-    private ReadFormat originalRead() {
-        return original instanceof final ApplyTemplates applied
-                ? applied.directive().read()
+    // What the call's Function field takes: a function, or a format this Stroom has, whose form
+    // follows (design 51 M20, one name space)
+    private String functionHelp() {
+        final List<String> names = new ArrayList<>();
+        if (formats.getFormats() != null) {
+            for (final ShapeshifterFormats.Format format : formats.getFormats()) {
+                names.add(format.getName());
+            }
+        }
+        return names.isEmpty()
+                ? "the function to call, or a format to read with"
+                : "the function to call, or a format to read with: " + String.join(", ", names)
+                  + ", whose route and options follow";
+    }
+
+    // The call the form holds, its route and options from the reader's form where it names a
+    // format. A format this Stroom does not have has no form to say what it takes, so a call of
+    // one keeps the route and options written.
+    private Call call() {
+        final Call formed = new Call(required(view.getField(0), "A call needs a function"),
+                selects(view.getMulti()), blankToNull(view.getField(1)));
+        return ReadForms.call(formed, formats.format(formed.function()), view.getRoute(), view.getReaderOptions(),
+                originalCall());
+    }
+
+    // The call of the card as it was opened, which the form starts from. Null for a card that was
+    // another kind.
+    private Call originalCall() {
+        return original instanceof final Call called
+                ? called
                 : null;
     }
 
@@ -985,6 +1007,15 @@ public class InstructionEditController extends Controller {
     private void offer() {
         offerToDeclare();
         offerSubscripts();
+        if ("call".equals(view.getKind())) {
+            // A call naming a format is shown the format's form as it is named
+            view.setReaderFormat(blankToNull(view.getField(0).trim()));
+            noteReader();
+        }
+        if ("apply-templates".equals(view.getKind())) {
+            // A select typed may become a reader's events, or stop being them
+            noteMode();
+        }
     }
 
     // A Select naming a declared list is offered what may follow it to say which entry it reads
@@ -1046,7 +1077,7 @@ public class InstructionEditController extends Controller {
     }
 
     /// The project as it is when asked, for what the card says beneath a dispatch's mode where
-    /// its read and the mode's templates disagree.
+    /// what it dispatches and the mode's templates disagree.
     ///
     /// @param project Gives the project.
     public void setProject(final Supplier<Project> project) {
@@ -1054,17 +1085,18 @@ public class InstructionEditController extends Controller {
     }
 
     /// The template the card is in, as it is when asked, for whether the card's dispatch reads a
-    /// reader's events, which a call to a format in it binds (design 51 M16).
+    /// reader's events, which a call to a format in it binds (design 51 M16), and for the mode a
+    /// call's events are dispatched into, which its trial lists the fields of.
     ///
     /// @param template Gives the template.
     public void setTemplate(final Supplier<Template> template) {
         this.template = template;
     }
 
-    // Says beneath the mode where the read and the mode's templates disagree (design 50 Q-E4)
+    // Says beneath the mode where what is dispatched and the mode's templates disagree (design 50
+    // Q-E4)
     private void noteMode() {
-        view.setModeNote(Modes.readNote(project.get(), blankToNull(view.getMode()),
-                view.getReadFormat() != null || readsEvents()));
+        view.setModeNote(Modes.readNote(project.get(), blankToNull(view.getMode()), readsEvents()));
     }
 
     // Whether the card's select is a reader's events, which a call to a format in its template
@@ -1095,28 +1127,30 @@ public class InstructionEditController extends Controller {
                + " \"name\": \"result\"}}";
     }
 
-    /// Told when the read the card holds is to be tried on a sample (design 50 step 4d).
+    /// Told when the reader the card's call names is to be tried on a sample (design 50 step 4d).
     ///
     /// @param onTry The handler.
     public void setOnTry(final OnTry onTry) {
         this.onTry = onTry;
     }
 
-    // The read as the form holds it, tried: refused as OK would refuse it, said; and where its
+    // The reader as the form holds its call, tried: refused as OK would refuse it, said; its
+    // records listed with the fields of the mode its events are dispatched into, where the template
+    // dispatches them, and said to be dispatched nowhere yet where it does not; and where its
     // format is binary, tried on a file chosen rather than text pasted (design 50 step 4d2)
     private void tryRead() {
-        final ReadFormat read;
+        final Call reader;
         try {
-            read = read();
+            reader = call();
         } catch (final ConfigException e) {
             AlertEvent.fireWarn(this, e.getMessage(), null);
             return;
         }
-        if (read == null) {
+        final ShapeshifterFormats.Format format = formats.format(reader.function());
+        if (format == null) {
             return;
         }
-        final ShapeshifterFormats.Format format = formats.format(read.format());
-        onTry.tryRead(read, blankToNull(view.getMode()), format != null && format.isBinary());
+        onTry.tryRead(reader, Modes.dispatchOfName(template.get(), reader.name()), format.isBinary());
     }
 
     /// The edited instruction, or null after telling the user what is wrong.
@@ -1270,8 +1304,7 @@ public class InstructionEditController extends Controller {
                 return new Decode(selectOne(), codec(v.getChoice()),
                         blankToNull(v.getField(1)));
             case "call":
-                return new Call(required(v.getField(0), "A call needs a function"),
-                        selects(v.getMulti()), blankToNull(v.getField(1)));
+                return call();
             case "translate": {
                 final List<String> from = new ArrayList<>();
                 final List<String> to = new ArrayList<>();
@@ -1295,8 +1328,7 @@ public class InstructionEditController extends Controller {
                 return new ApplyTemplates(new ApplyDirective(
                         refOrNull(v.getField(0)), blankToNull(v.getMode()),
                         params(v.getMulti()), integer(v.getField(2), ApplyDirective.DEFAULT_MAX_DEPTH,
-                                "max depth"), v.getFlag(0), v.getDispatch(),
-                        read()));
+                                "max depth"), v.getFlag(0), v.getDispatch()));
             case "call-template":
                 return new CallTemplate(required(v.getField(0), "call-template needs a template name"),
                         params(v.getMulti()));
@@ -1643,15 +1675,16 @@ public class InstructionEditController extends Controller {
         return kinds;
     }
 
-    /// Told when the read a card holds is to be tried on a sample.
+    /// Told when the reader a call card names is to be tried on a sample.
     @FunctionalInterface
     public interface OnTry {
 
-        /// Tries the read.
+        /// Tries the reader.
         ///
-        /// @param read The read, as the card holds it.
-        /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-        /// @param binary Whether the read's format is binary, so its sample is a file chosen.
-        void tryRead(ReadFormat read, String mode, boolean binary);
+        /// @param reader The reader's call, as the card holds it.
+        /// @param dispatch The dispatch of its events in the template as it was saved, or null
+        ///                 where none selects the name the card gives them.
+        /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
+        void tryRead(Call reader, ApplyDirective dispatch, boolean binary);
     }
 }

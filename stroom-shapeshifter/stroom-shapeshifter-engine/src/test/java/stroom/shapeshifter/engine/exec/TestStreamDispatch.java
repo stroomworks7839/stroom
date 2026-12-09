@@ -173,7 +173,7 @@ class TestStreamDispatch {
     }
 
     @Test
-    void aStreamThatReachesAModeOfRecordsWithNoReadAtRunTimeEndsTheRunSayingSo() {
+    void aStreamThatReachesAModeOfRecordsAtRunTimeNotAsEventsEndsTheRunSayingSo() {
         // 0c's review: a function that says it returns anything, and returns a stream into a scalar,
         // reaches the mode where the compile cannot see it, and is refused by the run
         final String body = GENERATE.replace("generated", "anything").replace("COUNT", "10")
@@ -185,7 +185,7 @@ class TestStreamDispatch {
 
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
                 "Reading bytes: Mode 'rows' reads records, and was handed stream of 10 bytes from byte 0 of"
-                + " generated letters, with no read on the dispatch to read it");
+                + " generated letters, which only a reader's call reads");
     }
 
     @Test
@@ -244,7 +244,7 @@ class TestStreamDispatch {
     }
 
     @Test
-    void aStreamIsNotHandedToAModeOfRecordsWithNoRead() {
+    void aStreamIsNotHandedToAModeOfRecordsButAsAReadersEvents() {
         final String body = APPLY.replace("SELECT", PAYLOAD).replace("MODE", "rows");
         final String rows = """
                 {"id": "00000000-0000-0000-0000-000000000006", "name": "row", "mode": "rows",
@@ -252,11 +252,11 @@ class TestStreamDispatch {
 
         assertThatThrownBy(() -> compile(project(4096, body, rows))).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' reads 'payload', which is declared as bytes, to hand to mode 'rows', "
-                            + "which reads records or a format, with no read on the dispatch to read bytes: bytes "
-                            + "are captured into bytes, handed to a byte mode by apply-templates or read as a format "
-                            + "on one, compared with eq or ne, passed to a called template's parameter, measured "
-                            + "with size, cut with slice, or read with bytes and a limit, which reads them as text "
-                            + "(design 51 M5).");
+                            + "which reads records: call a format on the bytes and dispatch its events: bytes are "
+                            + "captured into bytes, handed to a byte mode by apply-templates or to a format's call, "
+                            + "compared with eq or ne, passed to a called template's parameter, measured with size, "
+                            + "cut with slice, or read with bytes and a limit, which reads them as text (design 51 "
+                            + "M5).");
     }
 
     @Test

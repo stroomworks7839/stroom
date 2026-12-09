@@ -372,7 +372,7 @@ class TestLevel {
         final String line = """
                 {"id": "%s", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "[a-z]+\\n?"}},
-                 "body": [%s]}""".formatted(id("line"), read("records", "{\"group\": 0}", "people"));
+                 "body": [%s]}""".formatted(id("line"), called("records", "{\"group\": 0}", "people"));
         final Ran ran = runWhole(rooted("lines", line, template("people", ROW, "")),
                 Map.of("people", reader), "ab\ncd\n");
 
@@ -389,7 +389,7 @@ class TestLevel {
         final String line = """
                 {"id": "%s", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "[a-z]+\\n?"}},
-                 "body": [%s]}""".formatted(id("line"), read("records", "{\"group\": 0}", "people"));
+                 "body": [%s]}""".formatted(id("line"), called("records", "{\"group\": 0}", "people"));
         final Ran ran = runWhole(rooted("lines", line, template("people", ROW, ", \"ignore_errors\": true")),
                 Map.of("people", reader), "ab\ncd\n");
 
@@ -455,14 +455,14 @@ class TestLevel {
         final Reader inner = new Reader(record(0, 1, null, utf8("never"), null));
         final String innerTemplate = template("inner", ROW, "").replace("\"mode\": \"records\"", "\"mode\": \"inner\"");
 
-        final Ran ended = runWhole(config(template("people", read("inner", "{\"label\": \"age\"}", "inner"), ""),
+        final Ran ended = runWhole(config(template("people", called("inner", "{\"label\": \"age\"}", "inner"), ""),
                         innerTemplate),
                 Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
                         "inner", inner), "x");
         assertThat(ended.messages()).containsExactly(new Message(Severity.FATAL,
                 "Mode 'inner' is handed what is read as json, and was handed a list, which has no bytes to read"));
 
-        final String gated = read("inner", "{\"label\": \"age\"}", "inner")
+        final String gated = called("inner", "{\"label\": \"age\"}", "inner")
                 .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
         final Ran skipped = runWhole(config(template("people", gated, ""), innerTemplate),
                 Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
@@ -609,7 +609,7 @@ class TestLevel {
                  "match": {"record": {"fields": ["name", "age"]}},
                  "body": [{"value-of": {"parts": [{"text": "<"}, {"capture": {"label": "name"}}, {"text": ">"}]}}]}"""
                 .formatted(id("inner"));
-        final String handOn = read("inner", "{\"label\": \"name\"}", "inner");
+        final String handOn = called("inner", "{\"label\": \"name\"}", "inner");
         final Ran ran = runWhole(config(template("people", ROW + ", " + handOn, ""),
                         inner),
                 Map.of("people", reader, "inner", reader), "abcd");
@@ -688,13 +688,6 @@ class TestLevel {
                + "\"mode\": \"" + mode + "\"}}";
     }
 
-    /// An apply-templates reading `json` from what the capture reference `capture` names into
-    /// `mode`, its reader the one registered under `route`.
-    private static String read(final String mode, final String capture, final String route) {
-        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": " + capture + "}]}, "
-               + "\"read\": {\"format\": \"json\", \"route\": \"" + route + "\"}, \"mode\": \"" + mode + "\"}}";
-    }
-
     // A reader's call of JSON from a capture, its events bound to `events` and dispatched into a mode
     private static String called(final String mode, final String capture, final String route) {
         return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": " + capture + "}]}],"
@@ -753,7 +746,7 @@ class TestLevel {
 
     /// The same, with the document declaring what `declarations` holds, which lasts the run.
     private static String declaring(final String declarations, final String... templates) {
-        return document(declarations, read("records", "{\"group\": 0}", "people"), templates);
+        return document(declarations, called("records", "{\"group\": 0}", "people"), templates);
     }
 
     /// A configuration whose document declares `declarations` and holds the one apply-templates `apply`.

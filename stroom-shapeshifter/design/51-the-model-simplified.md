@@ -925,6 +925,44 @@ reading them as anything ends the run rather than saying an error and going on. 
 the formats before it adds a template, so that a mode only a reader's call reaches makes a record
 template whether or not a card has asked for them yet.
 
+**Built, 3e, 2026-12-09, with 5c.** `ApplyDirective.read`, `ReadFormat`, the JSON's `read` and the
+index's branch for it are gone; a dispatch written with a `read` is refused as an unknown field. A
+call of a name no function or installed format has is refused as an unknown function or format,
+so a Stroom without a format names it as it names a missing function. Twenty-eight files of the
+corpus and its tests were rewritten by a converter to a call binding `events`, or `<mode>_events`
+where a file holds more than one, and a dispatch of it; where a mode was already called `events`
+the call binds `read`, and a document that reads twice binds `again` the second time, since one
+template may not bind a name twice. Every golden is unchanged. The tests that pinned a read on a
+dispatch beside a reader's call went with it.
+
+5c came forward because the editor wrote the field 3e deletes. The call card's Function field takes
+a function or a format, one name space (M20), so the one picker is that field: where it names a
+format the server has, the format's form follows, a route where it takes one and a field per
+option, and the card's trial of the reader, which lists the fields of the mode the template
+dispatches the call's name into. A call of a format the server does not have keeps its route and
+options as written. An encoding is still the wire form's, so a call giving one opens as it.
+`ShapeshifterJsonNativeStories` points the document's dispatch at `events`, adds the reader's call,
+tries it and keeps it: sixteen stages, not fifteen. A story of declarations still picked the
+`stream` type 2a renamed `bytes`, and now picks that.
+
+The reader rows, five forks each at the base `0f76fc8e0e` and the head, from snapshots, ops/s with
+their 99.9% intervals: `json_in_log_line` 314.8 [299.1, 330.5] and 321.3 [317.5, 325.1];
+`avro_users` 378.3 [355.1, 401.4] and 387.8 [369.9, 405.8]; `json_native` 1572.0 [1545.6, 1598.5]
+and 1578.7 [1546.8, 1610.6]; `xml_native` 466.4 [457.1, 475.7] and 462.2 [454.6, 469.8]. Parquet,
+ms/op: `held` 200.5 [195.6, 205.3] and 199.7 [195.9, 203.5]; `onDisk` 197.6 [195.2, 199.9] and
+200.5 [194.6, 206.3]. Each interval holds the other's score or overlaps it. `progressive`, a row of
+bytes run beside them as a control, read 426.6 [416.5, 436.7] and 409.4 [395.8, 423.0], 4% down
+with its intervals overlapping and one slow fork at each end; no code on its path changed but the
+removal of `Body`'s refusal of a reader handed to a mode without a call.
+
+From the review: a reader whose events no dispatch in the saved template selects, as one whose name
+was changed on its card, was tried as if dispatched into the templates with no mode, and listed
+their fields; the trial is now handed the dispatch, or none, and says the events are not dispatched
+yet and lists no fields. A call of a format not known here, or opened when the formats could not be
+fetched, keeps its route and options with no form to show them, so the card says what it keeps.
+The refusal of byte templates in a mode a reader's events reach says "the events of its xml
+reader", not "a xml reader's events".
+
 ### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 
 The guard is removed in 4e, after every configuration that writes one has a `where` to move to,
@@ -949,7 +987,7 @@ default, read-only, and a dialog's OK and Cancel, run with the leak check at a l
 |---|---|---|
 | 5a | **The match picker.** Byte patterns, `path`, `value`, `source` and `all`; a named template shown apart, with no match. | stories for each kind; the picker's tests |
 | 5b | **The `where` card.** It takes the guard's place (`GuardClause`, `GuardAndLimits`): the `test` in the condition editor the body's `if` uses, the `let` in the instruction editor offering pure functions only; match limits with `of`. | stories; a writing instruction not offered in `let`; an `IMPURE` function not offered |
-| 5c | **A reader is a call.** The call card offers functions and formats in one picker, and a format's options as the form it has now (`ReadForms`); the `apply-templates` card loses its read. | stories; `ShapeshifterJsonNativeStories` rewritten to the call |
+| 5c | **A reader is a call.** The call card offers functions and formats in one picker, and a format's options as the form it has now (`ReadForms`); the `apply-templates` card loses its read. Built with 3e, which could not leave the editor writing a field the configuration no longer has. | stories; `ShapeshifterJsonNativeStories` rewritten to the call |
 | 5d | **One bytes type and the notes.** The type picker offers `bytes`; the editor says where an input is read twice (M4), where a reader decodes everything (§5.4) and where a node is built whole (M15), and why. | stories for each note |
 | 5e | **The rungs again.** Design 46's rungs run on the new model, and design 47's counts and design 48's concepts are taken again. | the rungs' stories green; the counts recorded in design 46, 47 and 48 |
 

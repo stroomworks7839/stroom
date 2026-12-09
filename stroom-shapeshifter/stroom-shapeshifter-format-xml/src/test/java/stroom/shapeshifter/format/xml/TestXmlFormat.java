@@ -139,8 +139,10 @@ class TestXmlFormat {
                  "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                     "read": {"format": "xml"}, "mode": "events"}}]},
+                   "body": [{"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                      "name": "read"}},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                     "mode": "events"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
                    "match": {"record": {"fields": ["ev:Level"]}}, "body": []}]}
                 """;
@@ -148,7 +150,7 @@ class TestXmlFormat {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,
                 FormatRegistry.builder().register(new XmlFormat()).build()))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'source' reads xml on an apply-templates: An xml read names"
+                .hasMessageStartingWith("Template 'source' dispatches 'read', read as xml: An xml read names"
                                         + " elements and attributes by their local name");
     }
 

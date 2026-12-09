@@ -17,18 +17,32 @@
             "name": "records",
             "body": [
               {
+                "call": {
+                  "function": "json",
+                  "select": [
+                    {
+                      "parts": [
+                        {
+                          "capture": {
+                            "group": 0
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "name": "records_events"
+                }
+              },
+              {
                 "apply-templates": {
                   "select": {
                     "parts": [
                       {
                         "capture": {
-                          "group": 0
+                          "var_id": "records_events"
                         }
                       }
                     ]
-                  },
-                  "read": {
-                    "format": "json"
                   },
                   "mode": "records"
                 }
@@ -89,18 +103,32 @@
                 }
               },
               {
+                "call": {
+                  "function": "xml",
+                  "select": [
+                    {
+                      "parts": [
+                        {
+                          "capture": {
+                            "label": "payload"
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "name": "payload_events"
+                }
+              },
+              {
                 "apply-templates": {
                   "select": {
                     "parts": [
                       {
                         "capture": {
-                          "label": "payload"
+                          "var_id": "payload_events"
                         }
                       }
                     ]
-                  },
-                  "read": {
-                    "format": "xml"
                   },
                   "mode": "payload"
                 }

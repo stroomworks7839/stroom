@@ -58,8 +58,10 @@ class TestStroomFormats {
              "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "json", "route": "people[*]"}, "mode": "people"}}]},
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "route": "people[*]", "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
                "match": "record"}
              ]}
@@ -78,14 +80,13 @@ class TestStroomFormats {
     }
 
     @Test
-    void aStroomThatInstallsNoFormatHasNoneAndRefusesAReadOfOne() {
+    void aStroomThatInstallsNoFormatHasNoneAndRefusesACallOfOne() {
         final StroomFormats none = Guice.createInjector(DECLARED).getInstance(StroomFormats.class);
 
         assertThat(none.registry().names()).isEmpty();
         assertThatThrownBy(() -> compile(none))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'root' reads 'json' on an apply-templates, and no json reader is registered with"
-                            + " this compile");
+                .hasMessage("Unknown function or format: 'json' (no functions or formats are registered)");
     }
 
     @Test

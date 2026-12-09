@@ -130,7 +130,9 @@ class TestTemplateUses {
     void aBodyMayReadAFormatAndItsRecordsDispatchIntoRecords() {
         compileWithJson(projectOf(
                 template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
-                        dispatchTo("inner").replace("\"mode\"", "\"read\": {\"format\": \"json\"}, \"mode\"")),
+                        "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+                        + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
+                        + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
                 template("3", "people", "inner", "\"record\"", dispatchTo("items")),
                 template("4", "item", "items", "\"record\"", "")));
     }

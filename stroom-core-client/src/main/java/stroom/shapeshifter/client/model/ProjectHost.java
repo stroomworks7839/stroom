@@ -18,7 +18,8 @@ package stroom.shapeshifter.client.model;
 
 import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.client.component.CaptureHues;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
@@ -51,7 +52,7 @@ public interface ProjectHost {
     /// or the author forgets it.
     List<String> modes();
 
-    /// Hands on the record formats this Stroom has, which a read on a dispatch may name: asked
+    /// Hands on the record formats this Stroom has, which a call may name as a reader: asked
     /// of the server once a document, and handed to each asking after.
     ///
     /// @param then Given the formats, now or when they arrive.
@@ -65,13 +66,13 @@ public interface ProjectHost {
         return null;
     }
 
-    /// Opens the workbench on a read, to try it on a sample pasted for it (design 50 step 4d).
+    /// Opens the workbench on a reader, to try it on a sample pasted for it (design 50 step 4d).
     /// What opened it is left as it was behind the workbench.
     ///
-    /// @param read The read, as its card holds it.
-    /// @param mode The mode the card dispatches into, or null for the templates with no mode.
-    /// @param binary Whether the read's format is binary, so its sample is a file chosen.
-    void tryRead(ReadFormat read, String mode, boolean binary);
+    /// @param reader The reader's call, as its card holds it.
+    /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
+    /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
+    void tryRead(Call reader, ApplyDirective dispatch, boolean binary);
 
     void declareMode(String mode);
 

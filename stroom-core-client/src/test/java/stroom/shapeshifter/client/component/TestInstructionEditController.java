@@ -31,11 +31,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TestInstructionEditController {
 
     @Test
-    void aCallGivingARouteOptionsOrAnEncodingIsBeyondTheForm() {
+    void aCallGivingAnEncodingIsBeyondTheFormAndARouteOrOptionsAreNot() {
+        // Design 51 step 3e: a reader's route and options have the format's form on the call card
         assertThat(InstructionEditController.beyondTheCallForm(
-                new OutputNode.Call("json", List.of(), Route.parse("people[*]"), Map.of(), null, "event"))).isTrue();
+                new OutputNode.Call("json", List.of(), Route.parse("people[*]"), Map.of(), null, "event"))).isFalse();
         assertThat(InstructionEditController.beyondTheCallForm(
-                new OutputNode.Call("json", List.of(), null, Map.of("schema", "s"), null, "event"))).isTrue();
+                new OutputNode.Call("json", List.of(), null, Map.of("schema", "s"), null, "event"))).isFalse();
         assertThat(InstructionEditController.beyondTheCallForm(
                 new OutputNode.Call("json", List.of(), null, Map.of(), "utf-16", "event"))).isTrue();
     }

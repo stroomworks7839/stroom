@@ -27,7 +27,6 @@ import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.Choose;
 import stroom.shapeshifter.config.OutputNode.Element;
 import stroom.shapeshifter.config.OutputNode.If;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
 import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
@@ -50,12 +49,12 @@ class ModesTest {
 
     private static ApplyTemplates apply(final String mode) {
         return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
-                ApplyDirective.DEFAULT_MAX_DEPTH, false, null, null));
+                ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
     }
 
     private static ApplyTemplates apply(final String mode, final Dispatch dispatch) {
         return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
-                ApplyDirective.DEFAULT_MAX_DEPTH, false, dispatch, null));
+                ApplyDirective.DEFAULT_MAX_DEPTH, false, dispatch));
     }
 
     private static Template template(final String name, final String mode, final List<OutputNode> body) {
@@ -411,9 +410,15 @@ class ModesTest {
         return new Call(function, List.of(ProjectJson.readRefOrName("$0")), null, Map.of(), null, "x");
     }
 
+    // A JSON reader's call of the match, its events bound to `events`
+    private static Call events() {
+        return new Call("json", List.of(ProjectJson.readRefOrName("$0")), null, Map.of(), null, "events");
+    }
+
+    // A dispatch of the events bound to `events` into the mode named
     private static ApplyTemplates reading(final String mode) {
-        return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), mode, null,
-                ApplyDirective.DEFAULT_MAX_DEPTH, false, null, new ReadFormat("json", Route.ROOT, Map.of())));
+        return new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("events"), mode, null,
+                ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
     }
 
     private static Template matching(final String name, final String mode, final MatchExpression match) {
@@ -423,25 +428,40 @@ class ModesTest {
     private static final MatchExpression RECORD = new MatchExpression.Record(List.of());
 
     @Test
-    void aReadIntoAModeOfByteTemplatesIsSaidNamingTheTemplate() {
+    void aReadersEventsIntoAModeOfByteTemplatesIsSaidNamingTheTemplate() {
         final Project project = new Project("p", 5, null, List.of(
                 matching("rec", "rows", RECORD),
                 template("line", "rows", List.of())), null);
         assertThat(Modes.readNote(project, "rows", true))
-                .isEqualTo("Template 'line' in mode 'rows' matches bytes, and a read hands the mode records,"
-                           + " which only record templates match.");
+                .isEqualTo("Template 'line' in mode 'rows' matches bytes, and a reader's events hand the mode"
+                           + " records, which only record templates match.");
     }
 
     @Test
-    void noReadIntoAModeOfRecordTemplatesIsSaid() {
+    void noReadersEventsIntoAModeOfRecordTemplatesIsSaid() {
         final Project project = new Project("p", 5, null, List.of(matching("rec", "rows", RECORD)), null);
         assertThat(Modes.readNote(project, "rows", false))
-                .isEqualTo("Mode 'rows' holds record template 'rec': with no read, what is selected is handed"
-                           + " to it as records, so it should be a list or a map.");
+                .isEqualTo("Mode 'rows' holds record template 'rec': unless it is a reader's events, what is"
+                           + " selected is handed to it as records, so it should be a list or a map.");
     }
 
     @Test
-    void aReadAndItsModeThatAgreeSayNothing() {
+    void theDispatchOfANameIsTheFirstThatSelectsItAtAnyDepth() {
+        // Design 51 step 3e: a reader's trial lists the fields of the mode its events go into
+        final ApplyTemplates rows = reading("rows");
+        final Template template = template("root", null, List.of(
+                events(),
+                apply("lines"),
+                new If(new Condition.IsFirst(), List.of(rows, reading("later")))));
+
+        assertThat(Modes.dispatchOfName(template, "events")).isSameAs(rows.directive());
+        assertThat(Modes.dispatchOfName(template, "other")).isNull();
+        assertThat(Modes.dispatchOfName(template, null)).isNull();
+        assertThat(Modes.dispatchOfName(null, "events")).isNull();
+    }
+
+    @Test
+    void aReadersEventsAndTheirModeThatAgreeSayNothing() {
         final Project project = new Project("p", 5, null, List.of(
                 matching("rec", "rows", RECORD),
                 template("line", "lines", List.of())), null);
@@ -471,11 +491,11 @@ class ModesTest {
     }
 
     @Test
-    void aModeAReadReachesAtAnyDepthIsOne() {
+    void aModeAReadersEventsReachAtAnyDepthIsOne() {
         final Project project = new Project("p", 5, null, List.of(
                 template("root", null, List.of(
                         apply("lines"),
-                        new If(new Condition.IsFirst(), List.of(reading("rows")))))), null);
+                        new If(new Condition.IsFirst(), List.of(events(), reading("rows")))))), null);
         assertThat(Modes.readInto(project, "rows", JSON)).isTrue();
         assertThat(Modes.readInto(project, "lines", JSON)).isFalse();
         assertThat(Modes.readInto(project, null, JSON)).isFalse();
@@ -483,11 +503,11 @@ class ModesTest {
     }
 
     @Test
-    void aModeOfRecordsIsOneAReadReachesOrThatHoldsARecord() {
+    void aModeOfRecordsIsOneAReadersEventsReachOrThatHoldsARecord() {
         // The compile counts a mode of records by its record templates, which a list or a map
-        // selected with no read is handed; and a read makes one before it has a template
+        // selected is handed; and a reader's events make one before it has a template
         final Project project = new Project("p", 5, null, List.of(
-                template("root", null, List.of(reading("rows"), apply("items"), apply("lines"))),
+                template("root", null, List.of(events(), reading("rows"), apply("items"), apply("lines"))),
                 matching("item", "items", RECORD),
                 template("line", "lines", List.of())), null);
         assertThat(Modes.ofRecords(project, "rows", JSON)).isTrue();

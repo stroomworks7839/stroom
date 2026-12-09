@@ -76,9 +76,11 @@ class TestShapeshifterReader {
              "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"element": {"name": "cities", "body": [{"apply-templates": {
-                 "select": {"parts": [{"capture": {"group": 0}}]}, "read": {"format": "parquet"},
-                 "mode": "rows"}}]}}]},
+               "body": [{"element": {"name": "cities", "body": [
+                 {"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                           "name": "events"}},
+                 {"apply-templates": {
+                 "select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "rows"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "parquet_row", "mode": "rows",
                "match": {"record": {"fields": ["id", "city", "population"]}},
                "body": [{"element": {"name": "city", "body": [
@@ -122,14 +124,18 @@ class TestShapeshifterReader {
                  {"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}}]}]}
             """;
 
-    private static final String READ = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": "
-                                       + "{\"group\": 0}}]}, \"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}";
+    // A call of the input as JSON, its events bound to `name`, and their dispatch
+    private static String read(final String name) {
+        return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}],"
+               + " \"name\": \"" + name + "\"}}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
+               + " {\"var_id\": \"" + name + "\"}}]}, \"mode\": \"records\"}}";
+    }
 
     // Read twice, and so seeking in its input
-    private static final String RECORDS_TWICE = RECORDS.replace("READS", READ + ", " + READ);
+    private static final String RECORDS_TWICE = RECORDS.replace("READS", read("events") + ", " + read("again"));
 
     // Read once, in order
-    private static final String RECORDS_ONCE = RECORDS.replace("READS", READ);
+    private static final String RECORDS_ONCE = RECORDS.replace("READS", read("events"));
 
     private static final String LINES = """
             {"name": "lines", "version": 5,
@@ -143,8 +149,10 @@ class TestShapeshifterReader {
                "body": [{"element": {"name": "line", "body": [
                  {"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "never", "match": "all",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "parquet"}, "mode": "rows"}}]}]}
+               "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "rows"}}]}]}
             """;
 
     @Test
@@ -528,17 +536,16 @@ class TestShapeshifterReader {
     // A document that reads its input as JSON twice, and so seeks in it, in the encoding given,
     // writing each record with the instruction given
     private static String twice(final String encoding, final String record) {
-        final String read = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-                            + "\"read\": {\"format\": \"json\"}, \"mode\": \"records\"}}";
         return """
                 {"name": "twice", "version": 5,
                  "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "ENCODING"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [READ, READ]},
+                   "body": [TWICE]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                    "match": "record", "body": [RECORD]}]}
-                """.replace("READ", read).replace("ENCODING", encoding).replace("RECORD", record);
+                """.replace("TWICE", read("events") + ", " + read("again")).replace("ENCODING", encoding)
+                .replace("RECORD", record);
     }
 
     // A parse of the input under the project, given no place to copy to

@@ -96,7 +96,7 @@ class TestMatchKind {
 
     @Test
     void thePickerOffersEveryKind() {
-        // Design 50 step 2d: a format is read on a dispatch, so it is no kind of match
+        // Design 50 step 2d: a format is called as a reader, so it is no kind of match
         assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
         assertThat(MatchKind.OFFERED).last().isEqualTo(MatchKind.RECORD);
     }

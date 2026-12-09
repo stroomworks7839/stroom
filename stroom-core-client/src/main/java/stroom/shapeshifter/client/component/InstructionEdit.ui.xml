@@ -51,32 +51,27 @@
                             helpText="The mode this dispatches into; default is the templates with no mode, which the document itself dispatches to.">
                 <g:FlowPanel>
                     <l:SelectionBox ui:field="mode" addStyleNames="w-100"/>
-                    <!-- Where the read and the mode's templates disagree (design 50 Q-E4): said,
-                         and the card still saves -->
+                    <!-- Where what is dispatched and the mode's templates disagree (design 50 Q-E4):
+                         said, and the card still saves -->
                     <t:Label ui:field="modeNote" styleName="edit-form__hint" visible="false"/>
                 </g:FlowPanel>
             </form:FormGroup>
-            <!-- A read on the dispatch (design 50 step 4b): its format, picked from those the
-                 server says it has, the route to its records where the format takes one, and a
-                 field for each option the format lists, which the view adds as the format is
-                 picked. A format this Stroom does not have is kept as written, and said. -->
-            <form:FormGroup ui:field="readGroup" addStyleNames="instruction-edit__group" identity="ssInstrRead" label="Read"
-                            helpText="The format what is dispatched is read as: each record it holds is offered to the mode's record templates. None hands on what is selected as it is.">
-                <g:FlowPanel>
-                    <l:SelectionBox ui:field="readFormat" addStyleNames="w-100"/>
-                    <t:Label ui:field="readNote" styleName="edit-form__hint" visible="false"
-                             text="Not a format this Stroom has: the read is kept as it is written."/>
-                </g:FlowPanel>
-            </form:FormGroup>
+            <!-- A reader's call (design 51 step 3e, bringing 5c's form forward): where the call
+                 names a format the server says it has, the route to its records where the format
+                 takes one, and a field for each option the format lists, which the view adds as
+                 the format is named. A format this Stroom does not have is kept as written. -->
+            <!-- A reader's route and options kept as written where there is no form for them: a
+                 format this Stroom is not known to have (design 51 step 3e, from its review) -->
+            <t:Label ui:field="readerNote" styleName="edit-form__hint" visible="false"/>
             <form:FormGroup ui:field="routeGroup" addStyleNames="instruction-edit__group" identity="ssInstrRoute" label="Route"
                             helpText="Where the records are within what is read, e.g. Event[*] or people[*]; blank is the records the format starts with.">
                 <form:TextBox ui:field="route" addStyleNames="w-100" placeholder="the records it starts with"/>
             </form:FormGroup>
             <g:FlowPanel ui:field="readOptions" styleName="instruction-edit__options"/>
-            <!-- The read tried on a sample pasted for it, in the workbench (design 50 step 4d) -->
+            <!-- The reader tried on a sample pasted for it, in the workbench (design 50 step 4d) -->
             <btn:LinkButton ui:field="tryRead" addStyleNames="instruction-edit__try" visible="false"
-                            text="try this read on a sample"
-                            title="Open the workbench to paste what this read reads and see the records it finds"/>
+                            text="try this reader on a sample"
+                            title="Open the workbench to paste what this reader reads and see the records it finds"/>
             <form:FormGroup ui:field="severityGroup" addStyleNames="instruction-edit__group" identity="ssInstrSeverity" label="Severity">
                 <l:SelectionBox ui:field="severity" addStyleNames="w-100"/>
             </form:FormGroup>

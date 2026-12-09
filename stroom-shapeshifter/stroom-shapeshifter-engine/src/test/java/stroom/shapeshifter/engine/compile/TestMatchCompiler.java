@@ -61,19 +61,23 @@ class TestMatchCompiler {
             }))
             .build();
 
-    /// The document reading its input as JSON into one record template, the read, the template's
+    /// The document calling a reader on its input and dispatching its events into one record
+    /// template: the reader's format, route and options as a read's JSON named them, the template's
     /// match and the rest of its object as given.
-    private static String project(final String read, final String match, final String rest) {
+    private static String project(final String reader, final String match, final String rest) {
+        final String call = reader.replace("{\"format\": ",
+                "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"events\", \"function\": ");
         return """
                 {"name": "records", "version": 5,
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                 "read": %s, "mode": "records"}}]},
+                   "body": [{"call": %s},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                                 "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": %s%s}]}
-                """.formatted(read, match, rest);
+                """.formatted(call, match, rest);
     }
 
     /// [#project(String, String, String)] reading JSON with no route.
@@ -152,8 +156,10 @@ class TestMatchCompiler {
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                 "read": {"format": "json"}, "mode": "records"}}]},
+                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                      "name": "events"}},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                                 "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": "record", "body": [{"call-template": {"name": "emit"}}]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "emit", "match": "named",
@@ -175,8 +181,10 @@ class TestMatchCompiler {
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                 "read": {"format": "json"}, "mode": "records"}}]},
+                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                      "name": "events"}},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                                 "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": "record", "body": [%s]}]}
                 """.formatted(label("a")));
@@ -188,8 +196,7 @@ class TestMatchCompiler {
     void aFormatWithNoReaderIsRefusedByName() {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project("\"record\"", ""))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' reads 'json' on an apply-templates, and no json reader is registered"
-                            + " with this compile");
+                .hasMessage("Unknown function or format: 'json' (no functions or formats are registered)");
     }
 
     @Test
@@ -253,16 +260,14 @@ class TestMatchCompiler {
                 "{\"format\": \"json\", \"route\": \"users[*]\"}", "\"record\"", "")), FunctionRegistry.EMPTY,
                 routeless))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' reads json on an apply-templates: The json format takes no route, and"
-                            + " was given users[*]");
+                .hasMessage("Template 'source' calls json: The json format takes no route, and was given users[*]");
     }
 
     @Test
-    void aParquetReadWithOnlyJsonRegisteredIsRefusedByName() {
+    void aParquetCallWithOnlyJsonRegisteredIsRefusedByName() {
         assertThatThrownBy(() -> compile(project("{\"format\": \"parquet\"}", "\"record\"", "")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' reads 'parquet' on an apply-templates, and no parquet reader is"
-                            + " registered with this compile");
+                .hasMessage("Unknown function or format: 'parquet'");
     }
 
     @Test
@@ -273,8 +278,10 @@ class TestMatchCompiler {
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                 "read": {"format": "json"}, "mode": "records"}}]},
+                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                      "name": "events"}},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                                 "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": "record", "body": [%s]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "words", "mode": "words",

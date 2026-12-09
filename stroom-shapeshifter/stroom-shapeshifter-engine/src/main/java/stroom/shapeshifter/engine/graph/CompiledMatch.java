@@ -223,7 +223,7 @@ public sealed interface CompiledMatch {
     ///                   allocates none; entry 0 unused
     /// @param groupNames each group's field name, entry 0 the record itself
     /// @param image      whether the template reads group 0, the record's image where a reader read
-    ///                   it, so that a read on the dispatch makes one only where it is read
+    ///                   it, so that a reader makes one only where it is read
     record Record(TypedValue[] keys, String[] groupNames, boolean image) implements CompiledMatch {
 
     }

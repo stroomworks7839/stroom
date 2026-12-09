@@ -49,21 +49,24 @@ public final class ShapeshifterNativeStories {
     private static final String LINE_PATTERN = "Match pattern";
     // The line template's regex, as its chip shows it
     private static final String LINE_REGEX = "[^\\n]*\\n";
-    // The line template's dispatch, as its card's summary says it
-    private static final String READ_SUMMARY = "read as json people[*] in mode people";
-    // The apply-templates card's read: its format picker, the route, and what the picker says
-    // for no read
-    private static final String READ = "Read";
+    // The line template's reader's call, as its card's summary says what it reads
+    private static final String READ_SUMMARY = "(people[*]) → events";
+    // The call card's function, which a format may be named in, and a reader's route
+    private static final String FUNCTION = "Function";
     private static final String ROUTE = "Route";
-    private static final String NONE = "none";
-    // The line template's dispatch, read as delimited, as its card's summary begins
-    private static final String DELIMITED_SUMMARY = "read as delimited rows[*] header=false quote=' separator=";
-    // The card's mode picker, and what it says beneath it where the read and the mode disagree
+    // The line template's reader, delimited, as its card's summary says what it reads
+    private static final String DELIMITED_SUMMARY = "(rows[*] header=false quote=' separator=";
+    // The dispatch card's select and mode picker, and what it says beneath the mode where what is
+    // dispatched and the mode disagree
+    private static final String SELECT = "Select";
     private static final String MODE = "Mode";
-    private static final String BYTES_NOTE = "matches bytes, and a read hands the mode records";
-    private static final String RECORDS_NOTE = "with no read, what is selected is handed to it as records";
-    // The card's way to try its read, the sample's field, and what the trial's subject says
-    private static final String TRY = "try this read on a sample";
+    private static final String BYTES_NOTE = "matches bytes, and a reader's events hand the mode records";
+    private static final String RECORDS_NOTE = "unless it is a reader's events, what is selected is handed to it as"
+                                               + " records";
+    // What the call card says where a reader's route has no form to show it
+    private static final String KEPT_NOTE = "its route and options are kept as written: people[*]";
+    // The call card's way to try its reader, the sample's field, and what the trial's subject says
+    private static final String TRY = "try this reader on a sample";
     private static final String SAMPLE_REGION = "Sample, its matches marked: Enter to edit it";
     private static final String SAMPLE_FIELD = "Sample text to match against";
     // A binary read's sample, a file chosen, and the file
@@ -71,7 +74,7 @@ public final class ShapeshifterNativeStories {
     private static final String PARQUET_FILE = "orders.parquet";
     private static final String NO_UPLOAD = "No file uploaded.";
     private static final String FORGET_PATH = "/shapeshifter/v1/forgetSample";
-    // What is pasted for the line's read, and the two records the trial finds in it, where they lie
+    // What is pasted for the line's reader, and the two records the trial finds in it, where they lie
     private static final String PAYLOAD = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";
     private static final String TRIAL_TRACE = """
             {"compiled": true, "sampleRead": true, "input": INPUT, "output": "",
@@ -98,16 +101,20 @@ public final class ShapeshifterNativeStories {
             "{\"frameId\": 1, \"index\": 1, \"name\": \"name\", \"contentOffset\": -1, \"contentLength\": 0}";
     private static final String ANNS_NAME_AT =
             "{\"frameId\": 1, \"index\": 1, \"name\": \"name\", \"contentOffset\": 0, \"contentLength\": 3}";
-    // What the line's read dispatches as, in the project a trial sends
+    // The line's reader as the project a trial sends calls it, and dispatches its events
     private static final String TRIAL_SENT = """
-            {"templates": [{"match": "source", "body": [{"apply-templates": {"mode": "records", "dispatch": "strict",
-              "read": {"format": "json", "route": "people[*]"}}}]},
+            {"templates": [{"match": "source", "body": [
+               {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                         "route": "people[*]", "name": "trial"}},
+               {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
+                                    "mode": "records", "dispatch": "strict"}}]},
              {"mode": "records", "match": {"record": {"fields": ["name", "items"]}}}]}""";
 
     // What the fields list says when it lists none
     private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
 
-    // Lines of bytes, each read as JSON on its dispatch, whose people hand their items to records
+    // Lines of bytes, each called as JSON and its events dispatched, whose people hand their items to
+    // records
     private static final String PROJECT = """
             {
              "name": "native",
@@ -118,8 +125,10 @@ public final class ShapeshifterNativeStories {
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                "match": {"regex": {"pattern": "[^\\\\n]*\\\\n"}},
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "people",
-                                             "read": {"format": "json", "route": "people[*]"}}}]},
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "route": "people[*]", "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                             "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people",
                "match": {"record": {"fields": ["name", "items"]}},
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "items"}}]},
@@ -156,7 +165,7 @@ public final class ShapeshifterNativeStories {
                                       + "  \"data\": " + ShapeshifterEditorStories.asJsonString(PROJECT) + "\n"
                                       + "}";
 
-    // A sample of people, read by the line template's dispatch
+    // A sample of people, read by the line template's reader
     private static final String PEOPLE = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}\n";
 
     private ShapeshifterNativeStories() {
@@ -169,93 +178,89 @@ public final class ShapeshifterNativeStories {
     public static void addTo(final StoryRegistry registry) {
         registry.component(TITLE, ShapeshifterNativeStories.class)
                 .layout(StoryLayout.FULLSCREEN)
-                // A read on a dispatch, on its card: the summary says it, and the card's form holds
-                // its format and its route
-                .story("AReadIsShownOnItsDispatch", ShapeshifterNativeStories::render)
+                // A reader's call, on its card (design 51 step 3e): the summary says what it reads,
+                // and the card's form holds its format, as its function, and its route
+                .story("AReadersCallShowsItsForm", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
-                    play.expect(play.getByText(TextMatch.containing(READ_SUMMARY), ".body-card__literal"))
-                            .toBeVisible();
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    expectSummary(play, READ_SUMMARY);
+                    final Play card = openCall(play);
+                    play.expect(card.getByLabelText(FUNCTION)).toHaveValue("json");
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    play.expect(card.getByRole("button", TRY)).toBeVisible();
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // The card's kind changed and changed back: the read is as it was left, as OK keeps it
-                .story("AReadStaysWhenItsKindComesBack", ShapeshifterNativeStories::render)
+                // The card's kind changed and changed back, and the format named again: the
+                // reader's form is as it was left, as OK keeps it
+                .story("AReadersFormStaysWhenItsKindComesBack", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "text");
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).not().toBeVisible());
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"),
-                            "apply-templates");
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    play.waitFor(() -> play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible());
+                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "call");
+                    name(card, "json");
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A dispatch with no read picks none, and asks for no route
-                .story("ADispatchWithNoReadPicksNone", ShapeshifterNativeStories::render)
+                // A call naming a function has no reader's form: no route, and nothing to try
+                .story("AFunctionsCallHasNoReadersForm", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    select(play, "person");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue(NONE));
-                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    name(card, "upper");
+                    play.waitFor(() -> play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible());
                     play.expect(card.queryByRole("button", TRY)).toBeNull();
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A dispatch's card saved keeps its read (OK)
-                .story("ADispatchSavedKeepsItsRead", ShapeshifterNativeStories::render)
+                // A reader's call saved keeps its route (OK)
+                .story("AReadersCallSavedKeepsItsRoute", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    play.click(card.getByLabelText("Ignore errors"));
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, READ_SUMMARY);
                 })
-                // A format picked and a route typed are the read the card saves
-                .story("AReadIsChosen", ShapeshifterNativeStories::render)
+                // A format named and a route typed are the reader the card saves
+                .story("AFormatNamedIsTheReader", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
-                    select(play, "person");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue(NONE));
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    select(play, "line");
+                    final Play card = openCall(play);
                     play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    name(card, "xml");
+                    card.clear(card.getByLabelText(ROUTE));
                     card.type(card.getByLabelText(ROUTE), Walkthrough.typed("Event[*]"));
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, "read as xml Event[*] in mode items");
+                    expectSummary(play, "(Event[*]) → events");
                 })
-                // None picked takes the read off: what is selected is handed on as it is
-                .story("AReadIsTakenOff", ShapeshifterNativeStories::render)
+                // A function named in the format's place takes the reader's route off with it
+                .story("AFunctionNamedTakesTheRouteOff", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), NONE);
-                    play.waitFor(() -> play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible());
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    name(card, "upper");
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    play.waitFor(() -> play.expect(play.queryByText(TextMatch.containing("read as"),
+                    play.waitFor(() -> play.expect(play.queryByText(TextMatch.containing(READ_SUMMARY),
                             ".body-card__literal")).toBeNull());
-                    expectSummary(play, "in mode people");
                 })
                 // A format of options asks for each, as its kind is: text, a whole number, true or
                 // false; it takes no route, so none is asked for
-                .story("AReadsOptionsAreSet", ShapeshifterNativeStories::render)
+                .story("AReadersOptionsAreSet", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
-                    select(play, "person");
-                    final Play card = openCard(play);
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    name(card, "delimited");
                     play.waitFor(() -> play.expect(card.getByLabelText("separator")).toBeVisible());
                     play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
                     card.type(card.getByLabelText("separator"), ",");
@@ -263,16 +268,15 @@ public final class ShapeshifterNativeStories {
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("header"), "true");
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, "read as delimited header=true separator=, skip=2 in mode items");
+                    expectSummary(play, "(header=true separator=, skip=2) → events");
                 })
                 // A whole number's option holding anything else is refused, said, and the card
                 // stays open with what was typed
                 .story("AWholeNumberOptionIsRefused", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
-                    select(play, "person");
-                    final Play card = openCard(play);
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    name(card, "delimited");
                     play.waitFor(() -> play.expect(card.getByLabelText("skip")).toBeVisible());
                     card.type(card.getByLabelText("skip"), "two");
                     final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
@@ -282,159 +286,158 @@ public final class ShapeshifterNativeStories {
                             .toEqual(true));
                     play.expect(card.getByLabelText("skip")).toHaveValue("two");
                 })
-                // A read changed and the card dropped (Cancel) leaves the read as it was
-                .story("ACancelledReadIsAsItWas", ShapeshifterNativeStories::render)
+                // A reader changed and the card dropped (Cancel) leaves the reader as it was
+                .story("ACancelledReaderIsAsItWas", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    name(card, "xml");
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, READ_SUMMARY);
                 })
-                // A read written with options opens with them in their fields, and is saved with
+                // A reader written with options opens with them in their fields, and is saved with
                 // them as written: a separator of a space, a false, an option the format does not
                 // list and a route on a format that takes none
-                .story("AWrittenReadKeepsItsOptions", ShapeshifterNativeStories::renderDelimited)
+                .story("AWrittenReaderKeepsItsOptions", ShapeshifterNativeStories::renderDelimited)
                 .withPlay(play -> {
                     select(play, "line");
                     expectSummary(play, DELIMITED_SUMMARY);
-                    final Play card = openCard(play);
+                    final Play card = openCall(play);
                     play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
                     play.expect(card.getByLabelText("header")).toHaveValue("false");
                     play.expect(card.getByLabelText("skip")).toHaveValue("");
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, DELIMITED_SUMMARY);
-                    final Play again = openCard(play);
+                    final Play again = openCall(play);
                     play.waitFor(() -> play.expect(again.getByLabelText("separator")).toHaveValue(" "));
                     play.expect(again.getByLabelText("header")).toHaveValue("false");
                 })
-                // A format picked away from and back finds its fields as they were left
-                .story("AFormatPickedBackKeepsItsFields", ShapeshifterNativeStories::renderDelimited)
+                // A format named away from and back finds its fields as they were left
+                .story("AFormatNamedBackKeepsItsFields", ShapeshifterNativeStories::renderDelimited)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     select(play, "line");
-                    final Play card = openCard(play);
+                    final Play card = openCall(play);
                     play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
                     card.type(card.getByLabelText("skip"), "3");
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    name(card, "xml");
                     play.waitFor(() -> play.expect(card.queryByLabelText("skip")).toBeNull());
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    name(card, "delimited");
                     play.waitFor(() -> play.expect(card.getByLabelText("skip")).toHaveValue("3"));
                     play.expect(card.getByLabelText("separator")).toHaveValue(" ");
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // The formats not fetched: said, and a read kept as it is written, its format not
-                // said to be unknown
+                // The formats not fetched: said, and a reader's call kept as it is written
                 .story("AFailedFetchIsSaid", ShapeshifterNativeStories::renderFormatsFailing)
                 .withPlay(play -> {
                     final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
                     select(play, "line");
-                    final Play card = openCard(play);
+                    final Play card = openCall(play);
                     play.waitFor(() -> play.expect("told the formats could not be fetched",
                             () -> String.valueOf(alert.getCalls()).contains("could not be fetched"))
                             .toEqual(true));
-                    play.expect(card.queryByText(TextMatch.containing("Not a format this Stroom has")))
-                            .not().toBeVisible();
-                })
-                // A read of a format this Stroom does not have is said to be one, and kept as it
-                // is written when the card is saved
-                .story("AnUnknownFormatIsKept", ShapeshifterNativeStories::renderWithoutJson)
-                .withPlay(play -> {
-                    select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ))
-                            .toHaveValue("json (not in this Stroom)"));
-                    play.expect(card.getByText(TextMatch.containing("Not a format this Stroom has"))).toBeVisible();
                     play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
-                    play.expect(card.queryByRole("button", TRY)).toBeNull();
-                    play.click(card.getByLabelText("Ignore errors"));
+                    play.expect(card.getByText(TextMatch.containing(KEPT_NOTE))).toBeVisible();
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, READ_SUMMARY);
                 })
-                // A read into a mode of byte templates is said beneath the mode, and the card
-                // still saves (design 50 Q-E4)
-                .story("AReadIntoByteTemplatesIsSaid", ShapeshifterNativeStories::render)
+                // A call of a format this Stroom does not have has no form to say what it takes, and
+                // is kept as it is written when the card is saved
+                .story("AnUnknownFormatIsKept", ShapeshifterNativeStories::renderWithoutJson)
+                .withPlay(play -> {
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    play.expect(card.getByLabelText(FUNCTION)).toHaveValue("json");
+                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    play.expect(card.queryByRole("button", TRY)).toBeNull();
+                    // Its route has no form, so it is said to be kept, and is
+                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(KEPT_NOTE))).toBeVisible());
+                    play.click(card.getByRole("button", StroomDom.button("OK")));
+                    ShapeshifterEditorStories.expectNoCardOpen(play);
+                    expectSummary(play, READ_SUMMARY);
+                })
+                // A format this Stroom has shows its form, and says nothing is kept unseen
+                .story("AKnownFormatKeepsNothingUnseen", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    play.expect(card.queryByText(TextMatch.containing(KEPT_NOTE))).toBeNull();
+                    play.click(card.getByRole("button", StroomDom.button("Cancel")));
+                })
+                // A reader's events dispatched into a mode of byte templates is said beneath the
+                // mode, and the card still saves (design 50 Q-E4)
+                .story("AReadersEventsIntoByteTemplatesIsSaid", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    final Play card = openDispatch(play);
                     play.expect(card.queryByText(TextMatch.containing(BYTES_NOTE))).toBeNull();
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(MODE), "lines");
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
                             "Template 'line' in mode 'lines' " + BYTES_NOTE))).toBeVisible());
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, "read as json people[*] in mode lines");
+                    expectSummary(play, "in mode lines");
                 })
-                // No read into a mode of record templates is said beneath the mode, and the card
-                // still saves; picked again, the note goes
-                .story("NoReadIntoRecordTemplatesIsSaid", ShapeshifterNativeStories::render)
+                // Something other than a reader's events dispatched into a mode of record templates
+                // is said beneath the mode as it is typed; the events selected again, the note goes
+                .story("NoReadersEventsIntoRecordTemplatesIsSaid", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
                     select(play, "line");
-                    final Play card = openCard(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), NONE);
+                    final Play card = openDispatch(play);
+                    play.expect(card.getByLabelText(SELECT)).toHaveValue("events");
+                    card.clear(card.getByLabelText(SELECT));
+                    card.type(card.getByLabelText(SELECT), "$0");
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
                             "Mode 'people' holds record template 'person': " + RECORDS_NOTE))).toBeVisible());
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "xml");
+                    card.clear(card.getByLabelText(SELECT));
+                    card.type(card.getByLabelText(SELECT), "events");
                     play.waitFor(() -> play.expect(card.queryByText(TextMatch.containing(RECORDS_NOTE)))
                             .toBeNull());
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), NONE);
-                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(RECORDS_NOTE)))
-                            .toBeVisible());
-                    play.click(card.getByRole("button", StroomDom.button("OK")));
-                    ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, "in mode people");
+                    play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
                 // A card opened on a dispatch that disagrees with its mode says so at once
                 .story("ADisagreementIsSaidOnOpening", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "person");
-                    final Play card = openCard(play);
+                    final Play card = openDispatch(play);
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
                             "Mode 'items' holds record template 'item': " + RECORDS_NOTE))).toBeVisible());
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A new template in a mode a read reaches is a record, which is what the read hands
-                // it; with no pattern to type, Enter on its name goes on into its empty body
-                .story("ANewTemplateInAReadModeIsARecord", ShapeshifterNativeStories::render)
-                .withPlay(play -> {
-                    addToMode(play, "people", "row");
-                    expectNewRecord(play);
-                })
-                // And in a mode only a reader's call reaches, its events dispatched there, before any
-                // card has asked for the formats that say the call is a reader's (design 51 M20)
+                // A new template in a mode only a reader's events reach is a record, which is what
+                // the reader hands it, before any card has asked for the formats that say the call is
+                // a reader's (design 51 M20); with no pattern to type, Enter on its name goes on into
+                // its empty body
                 .story("ANewTemplateInAModeACallReachesIsARecord", ShapeshifterNativeStories::renderCalled)
                 .withPlay(play -> {
                     addToMode(play, "people", "row");
                     expectNewRecord(play);
                 })
-                // A new template in a mode that holds a record template, which no read reaches, is a
-                // record too: a template there that matched bytes would be refused
+                // A new template in a mode that holds a record template, which no reader's events
+                // reach, is a record too: a template there that matched bytes would be refused
                 .story("ANewTemplateBesideARecordIsARecord", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     addToMode(play, "items", "row");
                     expectNewRecord(play);
                 })
-                // And one in a mode no read reaches is a regex, as it always was
+                // And one in a mode no reader's events reach is a regex, as it always was
                 .story("ANewTemplateInAByteModeIsARegex", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     addToMode(play, "lines", "row");
                     play.waitFor(() -> play.expect(play.getByLabelText(LINE_PATTERN)).toHaveFocus());
                     play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("regex");
                 })
-                // The read tried on a sample pasted for it (design 50 step 4d): the workbench opens on
-                // the read, what it reads and the fields of its records on the left; the records it
-                // finds are marked where they lie and listed with their fields. Closed, the card is
-                // still open behind it, as it was left
-                .story("AReadIsTriedOnAPastedSample", context -> renderTrial(context, TRIAL_TRACE))
+                // The reader tried on a sample pasted for it (design 50 step 4d): the workbench opens
+                // on the reader, what it reads and the fields of the records it hands the mode its
+                // events are dispatched into on the left; the records it finds are marked where they
+                // lie and listed with their fields. Closed, the card is still open behind it, as it
+                // was left
+                .story("AReaderIsTriedOnAPastedSample", context -> renderTrial(context, TRIAL_TRACE))
                 .withPlay(play -> {
                     final Spy requests = play.spy(ScreenHarness.REQUEST_SPY);
                     tryLinesRead(play);
@@ -447,13 +450,28 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.getByText(TextMatch.regex("^2 records$"))).toBeVisible();
                     play.expect(play.querySelector(".sample__table")).toHaveTextContent(
                             TextMatch.containing("name—items—"));
-                    play.waitFor(() -> play.expect("the read sent as the trial's dispatch",
+                    play.waitFor(() -> play.expect("the reader sent as the trial's call",
                             () -> JsonValues.jsonContains(Walkthrough.readTried(requests), TRIAL_SENT))
                             .toEqual(true));
                     play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
                     final Play card = ShapeshifterEditorStories.cardEditor(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+                    play.waitFor(() -> play.expect(card.getByLabelText(FUNCTION)).toHaveValue("json"));
                     play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                })
+                // A reader whose events nothing dispatches, its name changed on the card, is tried
+                // as one dispatched nowhere yet: no mode is named, and no mode's fields listed
+                .story("AReaderNotDispatchedIsTriedAsSuch", context -> renderTrial(context, TRIAL_TRACE))
+                .withPlay(play -> {
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    card.clear(card.getByLabelText("Name"));
+                    card.type(card.getByLabelText("Name"), "rows");
+                    play.click(card.getByRole("button", TRY));
+                    play.waitFor(() -> play.expect(play.getByText("json, its events not dispatched yet"))
+                            .toBeVisible());
+                    play.expect(play.getByText(TextMatch.containing("Nothing dispatches 'rows' yet"))).toBeVisible();
+                    play.expect(play.queryByText("person: name, items")).toBeNull();
                 })
                 // A record's fields have no place in the sample, whatever offset within the record
                 // the trace gives one: listed, and nothing marked for them
@@ -468,7 +486,7 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.querySelector(".sample__table")).toHaveTextContent(
                             TextMatch.containing("name—items—"));
                 })
-                // A read the format refuses, its route here, is said where the records would be
+                // A reader the format refuses, its route here, is said where the records would be
                 .story("ATrialsRefusalIsSaid", context -> renderTrial(context, """
                         {"compiled": false, "sampleRead": true, "input": INPUT,
                          "frames": [], "groups": [], "attempts": [],
@@ -481,8 +499,8 @@ public final class ShapeshifterNativeStories {
                     play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(
                             "The read cannot be tried: json cannot follow the route"))).toBeVisible());
                 })
-                // A sample the read cannot read is said over it
-                .story("ASampleTheReadCannotReadIsSaid", context -> renderTrial(context, """
+                // A sample the reader cannot read is said over it
+                .story("ASampleTheReaderCannotReadIsSaid", context -> renderTrial(context, """
                         {"compiled": true, "sampleRead": true, "input": "not json", "output": "", "frames": [],
                          "groups": [], "attempts": [],
                          "messages": [{"severity": "ERROR", "text": "not JSON at offset 0", "frameId": -1}]}"""))
@@ -493,9 +511,9 @@ public final class ShapeshifterNativeStories {
                             .toBeVisible());
                     play.expect(play.getByText(TextMatch.regex("^No records$"))).toBeVisible();
                 })
-                // A binary format's sample is a file chosen beside the read (design 50 step 4d2):
+                // A binary format's sample is a file chosen beside the reader (design 50 step 4d2):
                 // asked for, uploaded as it is chosen, tried by its key, and shown, not edited
-                .story("ABinaryReadIsTriedOnAFileChosen", context -> renderFileTrial(context,
+                .story("ABinaryReaderIsTriedOnAFileChosen", context -> renderFileTrial(context,
                         UploadReply.success("res-1", PARQUET_FILE)))
                 .withPlay(play -> {
                     tryParquetRead(play);
@@ -543,7 +561,7 @@ public final class ShapeshifterNativeStories {
                             RequestMatcher.post(FORGET_PATH).withJsonBodyContaining("{\"key\": \"res-1\"}")
                                     .toSpyMatcher()));
                 })
-                // A file the server no longer holds is said as the sample's fault, not the read's
+                // A file the server no longer holds is said as the sample's fault, not the reader's
                 .story("AFileNoLongerHeldIsSaid", context -> renderFileTrial(context, """
                         {"compiled": false, "sampleRead": false, "input": "", "frames": [], "groups": [],
                          "attempts": [], "messages": [{"severity": "FATAL", "frameId": -1, "text":
@@ -565,14 +583,13 @@ public final class ShapeshifterNativeStories {
                     play.waitFor(() -> play.expect(play.getByText("The file chosen is empty.")).toBeVisible());
                     play.expect(play.queryByText(TextMatch.containing(NO_UPLOAD))).toBeNull();
                 })
-                // A read that cannot be written is not tried: refused as OK refuses it, and the
+                // A reader that cannot be written is not tried: refused as OK refuses it, and the
                 // workbench stays shut
-                .story("AReadThatCannotBeWrittenIsNotTried", ShapeshifterNativeStories::render)
+                .story("AReaderThatCannotBeWrittenIsNotTried", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    final Play screen = play.screen();
-                    select(play, "person");
-                    final Play card = openCard(play);
-                    ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "delimited");
+                    select(play, "line");
+                    final Play card = openCall(play);
+                    name(card, "delimited");
                     play.waitFor(() -> play.expect(card.getByLabelText("skip")).toBeVisible());
                     card.type(card.getByLabelText("skip"), "two");
                     final Spy alert = play.spy(ScreenHarness.ALERT_SPY);
@@ -582,9 +599,9 @@ public final class ShapeshifterNativeStories {
                             .toEqual(true));
                     play.expect(play.queryByRole("button", TextMatch.regex("close the workbench", "i"))).toBeNull();
                 })
-                // A record template the read hands its records to: its kind named, and its fields
+                // A record template a reader hands its records to: its kind named, and its fields
                 // in group order
-                .story("ARecordReadOnADispatchIsShown", ShapeshifterNativeStories::render)
+                .story("AReadersRecordTemplateIsShown", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "person");
                     expectChip(play, "fields name, items");
@@ -745,15 +762,14 @@ public final class ShapeshifterNativeStories {
                 .withPlay(play -> {
                     open(play, "person");
                     play.expect(play.getByText(TextMatch.regex(
-                            "A record match is handed the records a read on a dispatch read"))).toBeVisible();
+                            "A record match is handed the records of a reader's events dispatched"))).toBeVisible();
                 })
-                // Read-only, the kind cannot be changed nor a field listed, and the read is shown
+                // Read-only, the kind cannot be changed nor a field listed, and the reader is shown
                 // as it is when the document can be changed
                 .story("ReadOnly", context -> render(context, true))
                 .withPlay(play -> {
                     select(play, "line");
-                    play.expect(play.getByText(TextMatch.containing(READ_SUMMARY), ".body-card__literal"))
-                            .toBeVisible();
+                    expectSummary(play, READ_SUMMARY);
                     open(play, "person");
                     play.expect(play.getByLabelText(KIND)).toHaveValue("record");
                     play.expect(play.getByLabelText(KIND)).toBeDisabled();
@@ -769,28 +785,41 @@ public final class ShapeshifterNativeStories {
     }
 
     // The template's apply-templates card opened, its form scoped
-    private static Play openCard(final Play play) {
+    private static Play openDispatch(final Play play) {
         play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
         return ShapeshifterEditorStories.cardEditor(play);
     }
 
-    // The line template's card opened on its read, and the read tried: the workbench open on it
+    // The template's call card opened, its form scoped
+    private static Play openCall(final Play play) {
+        play.click(ShapeshifterEditorStories.cardLine(play, "call"));
+        return ShapeshifterEditorStories.cardEditor(play);
+    }
+
+    // The function or format the open call card names, typed in place of what it named
+    private static void name(final Play card, final String function) {
+        card.clear(card.getByLabelText(FUNCTION));
+        card.type(card.getByLabelText(FUNCTION), function);
+    }
+
+    // The line template's call card opened on its reader, and the reader tried: the workbench open
+    // on it, the mode its events are dispatched into named
     private static void tryLinesRead(final Play play) {
         select(play, "line");
-        final Play card = openCard(play);
-        play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
+        final Play card = openCall(play);
+        play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
         play.click(card.getByRole("button", TRY));
         play.waitFor(() -> play.expect(play.getByText("json into mode people")).toBeVisible());
     }
 
-    // The line template's read made a Parquet one on its card, and tried: the workbench open on
+    // The line template's reader made a Parquet one on its card, and tried: the workbench open on
     // it, asking for a file
     private static void tryParquetRead(final Play play) {
-        final Play screen = play.screen();
         select(play, "line");
-        final Play card = openCard(play);
-        play.waitFor(() -> play.expect(card.getByLabelText(READ)).toHaveValue("json"));
-        ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText(READ), "parquet");
+        final Play card = openCall(play);
+        play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+        name(card, "parquet");
+        play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
         play.click(card.getByRole("button", TRY));
         play.waitFor(() -> play.expect(play.getByText("parquet into mode people")).toBeVisible());
         play.expect(play.getByText("Sample file")).toBeVisible();
@@ -900,7 +929,7 @@ public final class ShapeshifterNativeStories {
                 .build());
     }
 
-    // The document, its line's read a call to JSON whose events its dispatch selects (design 51
+    // The document, its line's reader a call to JSON whose events its dispatch selects (design 51
     // step 3b), and no record template yet in the mode they reach
     private static Widget renderCalled(final StoryContext context) {
         final String doc = "{\n"
@@ -913,18 +942,17 @@ public final class ShapeshifterNativeStories {
                 .build());
     }
 
-    // The document, its line's read a delimited one written with options
+    // The document, its line's reader a delimited one written with options
     private static Widget renderDelimited(final StoryContext context) {
-        final String project = PROJECT.replace("""
-                "read": {"format": "json", "route": "people[*]"}""", """
-                "read": {"format": "delimited", "route": "rows[*]",
-                         "options": {"separator": " ", "header": "false", "quote": "'"}}""");
+        final String project = PROJECT.replace("\"function\": \"json\"", "\"function\": \"delimited\"")
+                .replace("\"route\": \"people[*]\"", "\"route\": \"rows[*]\", \"options\": {\"separator\": \" \","
+                                                       + " \"header\": \"false\", \"quote\": \"'\"}");
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(project)))
                 .build());
     }
 
-    // The document, a read's trial answered with the trace given
+    // The document, a reader's trial answered with the trace given
     private static Widget renderTrial(final StoryContext context, final String trace) {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
@@ -932,14 +960,14 @@ public final class ShapeshifterNativeStories {
                 .build());
     }
 
-    // The document, a file's upload answered with the reply given and a read's trial with the
+    // The document, a file's upload answered with the reply given and a reader's trial with the
     // trial's trace
     private static Widget renderFileTrial(final StoryContext context, final UploadReply upload,
                                           final UploadReply... more) {
         return renderFileTrial(context, TRIAL_TRACE, upload, more);
     }
 
-    // The document, a file's uploads answered with the replies given, a read's trial with the
+    // The document, a file's uploads answered with the replies given, a reader's trial with the
     // trace given, and an upload replaced let go of
     private static Widget renderFileTrial(final StoryContext context, final String trace, final UploadReply upload,
                                           final UploadReply... more) {
@@ -967,7 +995,7 @@ public final class ShapeshifterNativeStories {
                + "}";
     }
 
-    // The document, on a Stroom whose formats do not include json, which its read names
+    // The document, on a Stroom whose formats do not include json, which its reader names
     private static Widget renderWithoutJson(final StoryContext context) {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))

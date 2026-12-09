@@ -46,8 +46,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -71,8 +69,10 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "people", "body": [
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "json", "route": "people[*]"}, "mode": "people"}}]}}]},
+                 {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                           "route": "people[*]", "name": "events"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "people"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record",
                "body": [{"element": {"name": "person", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "name"}}, {"text": " is "},
@@ -108,8 +108,10 @@ class TestShapeshifterFormats {
              "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "json", "route": "people[*]"}, "mode": "people"}}]},
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "route": "people[*]", "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record"}
              ]}
             """;
@@ -147,8 +149,9 @@ class TestShapeshifterFormats {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
                 {"text": "<records>\\n"},
-                {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                  "read": {"format": "json"}, "mode": "records"}},
+                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                  "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                "match": {"record": {"fields": ["name", "age", "city", "role", "department"]}},
@@ -174,8 +177,10 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "cities", "body": [
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "parquet"}, "mode": "rows"}}]}}]},
+                 {"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                           "name": "events"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "mode": "rows"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
@@ -193,8 +198,10 @@ class TestShapeshifterFormats {
                "body": [{"element": {"name": "cities", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                 "read": {"format": "parquet"}, "mode": "rows"}}]},
+               "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
@@ -209,8 +216,10 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "events", "body": [
-                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                   "read": {"format": "xml", "route": "Event[*]"}, "mode": "events"}}]}}]},
+                 {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "route": "Event[*]",
+                           "name": "read"}},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                   "mode": "events"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events", "match": "record",
                "body": [{"element": {"name": "event", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "@id"}}, {"text": " "},
@@ -230,11 +239,6 @@ class TestShapeshifterFormats {
 
     /// parquet_cities' input, written by parquet-rs: three rows of id, city and population.
     private static final Path CITIES_INPUT = PROJECTS.resolve("parquet_cities").resolve("input.bin");
-
-    /// A dispatch of the input that reads a format: its select, the format, its route and its mode.
-    private static final Pattern READ = Pattern.compile("\\{\"apply-templates\": \\{\"select\": (\\{\"parts\":"
-            + " \\[\\{\"capture\": \\{\"group\": 0}}]}),\\s*\"read\": \\{\"format\": \"(\\w+)\"(?:, \"route\":"
-            + " \"([^\"]*)\")?}, \"mode\": \"(\\w+)\"}}");
 
     private final ShapeshifterResourceImpl resource = new ShapeshifterResourceImpl(
             null, null, () -> new StroomFunctionLibrary(Set.of()), () -> InstalledFormats.STROOM, () -> {
@@ -302,7 +306,7 @@ class TestShapeshifterFormats {
     /// the dispatch was (design 51 step 3b).
     @Test
     void aJsonReadersCallIsPlacedWhereItsRecordsLie() {
-        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(called(READ_ALONE, null),
+        final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(READ_ALONE,
                 INPUT));
 
         assertThat(trace.getMessages()).isEmpty();
@@ -547,7 +551,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the parser fails
     @Test
     void aBinaryReadersCallWithNoEncodingDeclaredIsNotSniffed() throws Exception {
-        assertBinaryReadNotSniffed(called(CITIES_BELOW, null));
+        assertBinaryReadNotSniffed(CITIES_BELOW);
     }
 
     /// A document that reads JSON from its input as a stream (design 50 step 2b) reads text: a
@@ -564,9 +568,12 @@ class TestShapeshifterFormats {
                  "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"element": {"name": "items", "body": [{"apply-templates": {
-                     "select": {"parts": [{"capture": {"group": 0}}]},
-                     "read": {"format": "json", "route": "items[*]"}, "mode": "items"}}]}}]},
+                   "body": [{"element": {"name": "items", "body": [
+                     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                               "route": "items[*]", "name": "events"}},
+                     {"apply-templates": {
+                     "select": {"parts": [{"capture": {"var_id": "events"}}]},
+                     "mode": "items"}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "mode": "items",
                    "match": {"record": {"fields": ["v"]}},
                    "body": [{"element": {"name": "v",
@@ -757,48 +764,13 @@ class TestShapeshifterFormats {
         });
     }
 
-    /// A json reader's call, its events dispatched, runs as the read on the dispatch did (design 51
-    /// step 3b).
-    ///
-    /// @throws Exception when the parser cannot be made or run
-    @Test
-    void aJsonReadersCallDispatchedRunsAsTheReadOnTheDispatch() throws Exception {
-        assertCalledRunsAsRead(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /// An xml reader's call, its events dispatched, runs as the read on the dispatch did.
-    ///
-    /// @throws Exception when the parser cannot be made or run
-    @Test
-    void anXmlReadersCallDispatchedRunsAsTheReadOnTheDispatch() throws Exception {
-        assertCalledRunsAsRead(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8));
-    }
-
-    /// A Parquet reader's call, its events dispatched, runs as the read on the dispatch did, the
-    /// input copied to seek in as it was.
-    ///
-    /// @throws Exception when the parser cannot be made or run
-    @Test
-    void aParquetReadersCallDispatchedRunsAsTheReadOnTheDispatch() throws Exception {
-        assertCalledRunsAsRead(CITIES, Files.readAllBytes(CITIES_INPUT));
-    }
-
-    /// A Parquet reader's call below the root, from the input its template is handed whole, runs as
-    /// the read on the dispatch did.
-    ///
-    /// @throws Exception when the parser cannot be made or run
-    @Test
-    void aParquetReadersCallBelowTheRootRunsAsTheReadOnTheDispatch() throws Exception {
-        assertCalledRunsAsRead(CITIES_BELOW, Files.readAllBytes(CITIES_INPUT));
-    }
-
     /// The encoding on a reader's call is what it reads by, ahead of what the bytes carry (design 51
     /// M24): UTF-16 the configuration declares as UTF-8 is read as UTF-16.
     ///
     /// @throws Exception when the parser cannot be made or run
     @Test
     void aJsonReadersCallReadsByItsEncodingAheadOfTheBytesOwn() throws Exception {
-        assertThat(run(called(PEOPLE, "utf-16le"), INPUT.getBytes(StandardCharsets.UTF_16LE)))
+        assertThat(run(encoded(PEOPLE, "utf-16le"), INPUT.getBytes(StandardCharsets.UTF_16LE)))
                 .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -808,7 +780,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the parser cannot be made or run
     @Test
     void aJsonReadersCallReadsByTheBytesOwnEncoding() throws Exception {
-        assertThat(run(declaring(called(PEOPLE, null), "utf-16le"), INPUT.getBytes(StandardCharsets.UTF_16LE)))
+        assertThat(run(declaring(PEOPLE, "utf-16le"), INPUT.getBytes(StandardCharsets.UTF_16LE)))
                 .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -818,7 +790,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the parser cannot be made or run
     @Test
     void aJsonReadersCallReadsARawInputByItsByteOrderMark() throws Exception {
-        assertThat(run(declaring(called(PEOPLE, null), "auto"), marked(INPUT)))
+        assertThat(run(declaring(PEOPLE, "auto"), marked(INPUT)))
                 .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -827,7 +799,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the parser cannot be made or run
     @Test
     void anXmlReadersCallReadsByItsEncodingAheadOfTheBytesOwn() throws Exception {
-        assertThat(run(called(EVENTS, "utf-16le"), EVENTS_INPUT.getBytes(StandardCharsets.UTF_16LE)))
+        assertThat(run(encoded(EVENTS, "utf-16le"), EVENTS_INPUT.getBytes(StandardCharsets.UTF_16LE)))
                 .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -836,7 +808,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the parser cannot be made or run
     @Test
     void anXmlReadersCallReadsByTheBytesOwnEncoding() throws Exception {
-        assertThat(run(declaring(called(EVENTS, null), "utf-16le"), EVENTS_INPUT.getBytes(StandardCharsets.UTF_16LE)))
+        assertThat(run(declaring(EVENTS, "utf-16le"), EVENTS_INPUT.getBytes(StandardCharsets.UTF_16LE)))
                 .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -846,7 +818,7 @@ class TestShapeshifterFormats {
     /// @throws Exception when the parser cannot be made or run
     @Test
     void anXmlReadersCallReadsARawInputByItsByteOrderMark() throws Exception {
-        assertThat(run(declaring(called(EVENTS, null), "auto"), marked(EVENTS_INPUT)))
+        assertThat(run(declaring(EVENTS, "auto"), marked(EVENTS_INPUT)))
                 .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
@@ -857,7 +829,7 @@ class TestShapeshifterFormats {
     @Test
     void aParquetReadersCallIsNotAskedItsEncoding() throws Exception {
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
-        final XMLReader parser = parser(called(CITIES, null));
+        final XMLReader parser = parser(CITIES);
         parser.setContentHandler(new EventRecorder());
         parser.setErrorHandler(Ds3Oracle.errorHandler("ShapeshifterParser", receiver));
         final InputSource input = new InputSource(new ByteArrayInputStream(Files.readAllBytes(CITIES_INPUT)));
@@ -876,17 +848,10 @@ class TestShapeshifterFormats {
                 + "in order: Stroom copied " + Files.size(CITIES_INPUT) + " bytes of it to a temporary file");
     }
 
-    // A configuration whose reads on a dispatch are each a reader's call, its events bound to
-    // `events`, and a dispatch of them (design 51 step 3b): what step 3e rewrites the corpus to
-    private static String called(final String project, final String encoding) {
-        final String called = READ.matcher(project).replaceAll(read -> Matcher.quoteReplacement(
-                "{\"call\": {\"function\": \"" + read.group(2) + "\", \"select\": [" + read.group(1) + "]"
-                + (read.group(3) == null ? "" : ", \"route\": \"" + read.group(3) + "\"")
-                + (encoding == null ? "" : ", \"encoding\": \"" + encoding + "\"")
-                + ", \"name\": \"events\"}}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
-                + " {\"var_id\": \"events\"}}]}, \"mode\": \"" + read.group(4) + "\"}}"));
-        assertThat(called).doesNotContain("\"read\"");
-        return called;
+    // A configuration whose one reader's call names an encoding
+    private static String encoded(final String project, final String encoding) {
+        assertThat(project).containsOnlyOnce("{\"call\": {");
+        return project.replace("{\"call\": {", "{\"call\": {\"encoding\": \"" + encoding + "\", ");
     }
 
     // A configuration declaring its input in another encoding
@@ -927,12 +892,6 @@ class TestShapeshifterFormats {
 
         assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
         assertThat(chosen.project().transcodeFrom()).isNull();
-    }
-
-    // The reader's call dispatched gives the events the read on the dispatch gave, and says what
-    // it said
-    private static void assertCalledRunsAsRead(final String project, final byte[] input) throws Exception {
-        assertThat(run(called(project, null), input)).isEqualTo(run(project, input));
     }
 
     // What a pipeline's parser over a configuration writes from an input, and what it says

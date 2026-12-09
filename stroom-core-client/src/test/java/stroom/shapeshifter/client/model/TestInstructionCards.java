@@ -20,7 +20,7 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
-import stroom.shapeshifter.config.OutputNode.ReadFormat;
+import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.Text;
 import stroom.shapeshifter.config.OutputNode.ValueOf;
 import stroom.shapeshifter.config.RefExpression;
@@ -206,25 +206,31 @@ class TestInstructionCards {
     }
 
     @Test
-    void aReadIsShownAsItsFormatRouteAndOptionsAndNoneIsNothing() {
-        // Design 50 Q-P4: the card shows a read, read-only, so a configuration opens as it was
-        assertThat(Instructions.readLine(null)).isNull();
-        assertThat(Instructions.readLine(new ReadFormat("json", Route.ROOT, Map.of()))).isEqualTo("json");
-        assertThat(Instructions.readLine(new ReadFormat("xml", Route.parse("Event[*]"),
-                Map.of("z", "2", "a", "1")))).as("options in name order, whatever order they were given")
-                .isEqualTo("xml Event[*] a=1 z=2");
+    void aReadersRouteAndOptionsAreShownAndACallWithNeitherShowsNothing() {
+        // Design 50 Q-P4: the card shows what a reader's call reads, so a configuration opens as it was
+        assertThat(Instructions.readLine(new Call("upper", List.of(), "u"))).isNull();
+        assertThat(Instructions.readLine(new Call("json", List.of(), Route.ROOT, Map.of(), null, "e"))).isNull();
+        assertThat(Instructions.readLine(new Call("xml", List.of(), Route.parse("Event[*]"),
+                Map.of("z", "2", "a", "1"), null, "e"))).as("options in name order, whatever order they were given")
+                .isEqualTo("Event[*] a=1 z=2");
     }
 
     @Test
-    void anApplyTemplatesSummarySaysWhatItReads() {
-        final ApplyDirective plain = new ApplyDirective(null, "rows", List.of(), ApplyDirective.DEFAULT_MAX_DEPTH,
-                false, null, null);
-        final ApplyDirective reads = new ApplyDirective(null, "rows", List.of(), ApplyDirective.DEFAULT_MAX_DEPTH,
-                false, null, new ReadFormat("json", Route.parse("people[*]"), Map.of()));
+    void aReadersCallSummarySaysWhatItReads() {
+        final Call plain = new Call("json", List.of(RefExpression.group(0)), "events");
+        final Call reads = new Call("json", List.of(RefExpression.group(0)), Route.parse("people[*]"), Map.of(), null,
+                "events");
 
-        assertThat(Instructions.describe(new ApplyTemplates(reads)))
-                .isEqualTo(Instructions.describe(new ApplyTemplates(plain)).replace(" in mode ",
-                        " read as json people[*] in mode "));
-        assertThat(Instructions.describe(new ApplyTemplates(plain))).doesNotContain("read as");
+        assertThat(Instructions.describe(reads))
+                .isEqualTo(Instructions.describe(plain).replace(" → ", " (people[*]) → "));
+        assertThat(Instructions.describe(plain)).doesNotContain("(");
+    }
+
+    @Test
+    void anApplyTemplatesSummaryIsWhatItSelectsAndItsMode() {
+        final ApplyDirective plain = new ApplyDirective(null, "rows", List.of(), ApplyDirective.DEFAULT_MAX_DEPTH,
+                false, null);
+
+        assertThat(Instructions.describe(new ApplyTemplates(plain))).endsWith(" in mode rows");
     }
 }

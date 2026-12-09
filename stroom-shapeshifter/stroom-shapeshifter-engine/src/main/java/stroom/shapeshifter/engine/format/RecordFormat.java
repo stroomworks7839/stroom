@@ -109,9 +109,10 @@ public interface RecordFormat {
         return null;
     }
 
-    /// A reader for one read on a dispatch, made once when the apply-templates that holds it
-    /// compiles and given only what [#check] and [#checkFields] took. It is shared by every record
-    /// template in the mode the read dispatches into, so it holds nothing of any one of them.
+    /// A reader for one dispatch of a reader's events, made once when the apply-templates compiles,
+    /// or as it runs for events handed on, and given only what [#check] and [#checkFields] took. It
+    /// is shared by every record template in the mode the events are dispatched into, so it holds
+    /// nothing of any one of them.
     ///
     /// @param route   where the records are within each value read
     /// @param options the options the read gives, by name

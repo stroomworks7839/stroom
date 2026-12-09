@@ -13,18 +13,32 @@
       "match": "source",
       "body": [
         {
+          "call": {
+            "function": "parquet",
+            "select": [
+              {
+                "parts": [
+                  {
+                    "capture": {
+                      "group": 0
+                    }
+                  }
+                ]
+              }
+            ],
+            "name": "events"
+          }
+        },
+        {
           "apply-templates": {
             "select": {
               "parts": [
                 {
                   "capture": {
-                    "group": 0
+                    "var_id": "events"
                   }
                 }
               ]
-            },
-            "read": {
-              "format": "parquet"
             },
             "mode": "rows"
           }

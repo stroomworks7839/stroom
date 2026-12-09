@@ -1485,10 +1485,10 @@ final class Body {
                 : Instrument.UNLOCATABLE;
     }
 
-    /// Hand a mode of records its records (design 50 §15): with a read on the dispatch, one reading
-    /// of what is selected, a stream as it is and anything else over its bytes; without one, the
-    /// values handed, a list's elements or the one value. Either way the records are offered to the
-    /// mode's templates by its strategy ([Level#offer]).
+    /// Hand a mode of records its records (design 50 §15): for a reader's events, one reading of the
+    /// bytes its call read, a stream as it is; otherwise the values handed, a list's elements or
+    /// the one value. Either way the records are offered to the mode's templates by its strategy
+    /// ([Level#offer]).
     private void applyRecords(final CompiledOp.Apply op,
                               final MatchResult match,
                               final int matchCount,
@@ -1513,13 +1513,6 @@ final class Body {
         final RecordReader reader;
         final String format;
         if (records.reader() != null) {
-            if (!records.called() && handed instanceof final TypedValue.Events events) {
-                // A read on the dispatch would read another format's events as its own
-                throw new EventsRefused(modeName(mode) + " is dispatched with a read of " + records.format()
-                                        + ", and was handed a reader's events, read as "
-                                        + events.reading().formatName() + ": events are dispatched without a"
-                                        + " read");
-            }
             reader = records.reader();
             format = records.format();
         } else if (handed instanceof final TypedValue.Events events
@@ -1669,12 +1662,12 @@ final class Body {
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
     }
 
-    /// A stream that reached a mode of records at run time with no read on the dispatch, as a
+    /// A stream that reached a mode of records at run time other than as a reader's events, as a
     /// function's value bound to a scalar can, where the compile refuses a declared one: nothing
     /// there reads a stream.
     private static StreamRefused readerHandedA(final ApplyDirective directive, final TypedValue.Stream stream) {
         return new StreamRefused(modeName(directive.mode()) + " reads records, and was handed "
-                                 + stream + ", with no read on the dispatch to read it");
+                                 + stream + ", which only a reader's call reads");
     }
 
     /// An apply that would go deeper than its directive's `max_depth`: the chain stops here, and
