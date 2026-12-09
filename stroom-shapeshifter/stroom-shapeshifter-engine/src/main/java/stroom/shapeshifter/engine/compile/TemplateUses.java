@@ -209,7 +209,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         for (final TemplateUses use : uses) {
             for (final OutputNode.ApplyDirective directive : use.applies()) {
                 final String mode = directive.mode();
-                final Reads.Read read = reads.of(use.template().name(), directive);
+                final Reads.Read read = reads.of(use.template(), directive);
                 if (read != null) {
                     refuseNonRecords(project, use.template(), directive, read.format());
                 }

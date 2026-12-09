@@ -64,7 +64,7 @@ class TestReads {
     void aReadOnADispatchIsWhatItReads() {
         final List<Template> templates = templates("[" + READ + "]");
 
-        final Reads.Read read = Reads.of(templates, FORMATS).of("source", directive(templates, 0));
+        final Reads.Read read = Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 0));
 
         assertThat(read).isEqualTo(new Reads.Read("json", Route.parse("items[*]"), Map.of(), null,
                 RefExpression.group(0), null));
@@ -74,7 +74,7 @@ class TestReads {
     void aDispatchOfAReadersEventsReadsWhatItsCallSays() {
         final List<Template> templates = templates("[" + CALL + ", " + DISPATCH + "]");
 
-        final Reads.Read read = Reads.of(templates, FORMATS).of("source", directive(templates, 1));
+        final Reads.Read read = Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1));
 
         assertThat(read).isEqualTo(new Reads.Read("json", Route.parse("people[*]"), Map.of(), "utf-16",
                 RefExpression.group(0), "events"));
@@ -85,7 +85,8 @@ class TestReads {
         final List<Template> templates = templates("[" + CALL.replace(" \"route\": \"people[*]\",", "") + ", "
                                                    + DISPATCH + "]");
 
-        assertThat(Reads.of(templates, FORMATS).of("source", directive(templates, 1)).route()).isEqualTo(Route.ROOT);
+        assertThat(Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1)).route())
+                .isEqualTo(Route.ROOT);
     }
 
     @Test
@@ -93,8 +94,8 @@ class TestReads {
         final List<Template> bytes = templates("[" + BYTES + "]");
         final List<Template> function = templates("[" + FUNCTION_CALL + ", " + DISPATCH + "]");
 
-        assertThat(Reads.of(bytes, FORMATS).of("source", directive(bytes, 0))).isNull();
-        assertThat(Reads.of(function, FORMATS).of("source", directive(function, 1))).isNull();
+        assertThat(Reads.of(bytes, FORMATS).of(bytes.get(1), directive(bytes, 0))).isNull();
+        assertThat(Reads.of(function, FORMATS).of(function.get(1), directive(function, 1))).isNull();
     }
 
     @Test
@@ -102,9 +103,9 @@ class TestReads {
         final List<Template> templates = templates("[" + CALL + ", " + DISPATCH + "]");
         final Reads reads = Reads.of(templates, FORMATS);
 
-        assertThat(reads.reader("source", "events")).isNotNull();
-        assertThat(reads.reader("row", "events")).isNull();
-        assertThat(reads.of("row", directive(templates, 1))).isNull();
+        assertThat(reads.reader(templates.get(1), "events")).isNotNull();
+        assertThat(reads.reader(templates.get(0), "events")).isNull();
+        assertThat(reads.of(templates.get(0), directive(templates, 1))).isNull();
         assertThat(reads.boundBy("events")).isEqualTo("source");
         assertThat(reads.boundBy("other")).isNull();
     }
@@ -114,7 +115,7 @@ class TestReads {
         final List<Template> templates = templates("[{\"element\": {\"name\": \"rows\", \"body\": [" + CALL + ", "
                                                    + DISPATCH + "]}}]");
 
-        assertThat(Reads.of(templates, FORMATS).reader("source", "events")).isNotNull();
+        assertThat(Reads.of(templates, FORMATS).reader(templates.get(1), "events")).isNotNull();
     }
 
     @Test
@@ -148,12 +149,15 @@ class TestReads {
     }
 
     @Test
-    void templatesSharingANameShareItsReaders() {
-        // The record template named as the document, which binds the reader: a lookup by the name
-        // finds it whichever template comes first
+    void aTemplateSharingAnothersNameHasNoneOfItsReaders() {
+        // The record template named as the document, which binds the reader: each is its own
         final List<Template> templates = templates("[" + CALL + ", " + DISPATCH + "]", "source");
+        final Reads reads = Reads.of(templates, FORMATS);
 
-        assertThat(Reads.of(templates, FORMATS).reader("source", "events")).isNotNull();
+        assertThat(reads.reader(templates.get(1), "events")).isNotNull();
+        assertThat(reads.reader(templates.get(0), "events")).isNull();
+        assertThat(reads.calls(templates.get(0))).isEmpty();
+        assertThat(reads.calls(templates.get(1))).hasSize(1);
     }
 
     @Test
@@ -162,7 +166,7 @@ class TestReads {
                                                    + DISPATCH.replace("\"mode\"", "\"read\": {\"format\": \"json\"},"
                                                                                   + " \"mode\"") + "]");
 
-        assertThatThrownBy(() -> Reads.of(templates, FORMATS).of("source", directive(templates, 1)))
+        assertThatThrownBy(() -> Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' dispatches 'events', a reader's events, with a read: its call reads"
                             + " them, so their dispatch takes no read");

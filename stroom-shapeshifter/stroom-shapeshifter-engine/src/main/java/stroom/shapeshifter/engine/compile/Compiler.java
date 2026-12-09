@@ -20,6 +20,7 @@ import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.Message;
@@ -224,7 +225,7 @@ public final class Compiler {
                         () -> matches.compile(template, other, names));
             }
             names.template(template.name());
-            final CompiledOp[] body = bodies.compile(template.name(), template.body());
+            final CompiledOp[] body = bodies.compile(template);
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
             // The guard's patterns were interned by the match compile above. A record template's
             // guard is decided for each record (design 50 Q-P6), so what it reads of group 0 it
@@ -242,13 +243,13 @@ public final class Compiler {
             // A record match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),
-                    body, reading, captures, guard, names));
+                    body, reading, captures, guard, names, dispatchReads));
             if (others.length > 0) {
                 // The same body, captures and guard, which read values by the encodings they carry
                 variants[position] = new CompiledTemplate[others.length];
                 for (int i = 0; i < others.length; i++) {
                     variants[position][i] = template(template, matches.finish(template, others[i], names),
-                            body, readings[i + 1], captures, guard, names);
+                            body, readings[i + 1], captures, guard, names, dispatchReads);
                 }
             }
             position++;
@@ -422,7 +423,8 @@ public final class Compiler {
                                              final Encoding encoding,
                                              final CompiledCapture[] captures,
                                              final CompiledCondition guard,
-                                             final Interner names) {
+                                             final Interner names,
+                                             final Reads reads) {
         // What the template declares is what its entry pushes and its exit restores (design 35
         // §4): the slots, settled here so the run never asks the model.
         final List<VarName> declared = new ArrayList<>();
@@ -442,6 +444,19 @@ public final class Compiler {
                 start = table;
             }
             initial.add(start);
+        }
+        // A reader's events are the template's own, declared in place by its call (design 51
+        // M16): unset on every entry, as a declaration is, so that a dispatch never reads events
+        // another entry bound
+        final List<VarName> readers = new ArrayList<>();
+        for (final OutputNode.Call call : reads.calls(template)) {
+            if (call.name() != null) {
+                readers.add(names.intern(call.name()));
+            }
+        }
+        declared.addAll(readers);
+        for (int i = 0; i < readers.size(); i++) {
+            initial.add(null);
         }
         // The lists a capture fills restart at the template's first match of a sequence —
         // DS3's own rule (E19), kept as the capture's: a list declared for the run would
@@ -465,7 +480,8 @@ public final class Compiler {
                 guard,
                 clear.toArray(VarName[]::new),
                 declared.toArray(VarName[]::new),
-                initial.toArray(TypedValue[]::new));
+                initial.toArray(TypedValue[]::new),
+                readers.toArray(VarName[]::new));
     }
 
     // A stream root reads the input's bytes as stored (design 50 Q-P9), and a source decoded to

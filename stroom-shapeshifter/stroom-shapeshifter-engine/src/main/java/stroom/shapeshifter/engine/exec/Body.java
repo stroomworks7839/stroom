@@ -1261,6 +1261,10 @@ final class Body {
                 vars.set(declared.name(), declared.defaultValue());
             }
         }
+        // The names the called template's readers bind are its own, unset on every call
+        for (final VarName reader : target.readers()) {
+            vars.declare(reader);
+        }
         body(target.body(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
         vars.pop();
     }

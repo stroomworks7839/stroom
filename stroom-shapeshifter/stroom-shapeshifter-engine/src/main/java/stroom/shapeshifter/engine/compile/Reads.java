@@ -25,7 +25,7 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -35,13 +35,15 @@ import java.util.Map;
 /// options, and everything the compiler decides about a read asks here, so that it decides it for
 /// both. Settled once, from the configuration and the formats, for every pass of the compile.
 ///
-/// A reader's name is the template's own, declared in place by the call, as a loop's name is; until
-/// step 3c follows it further, it is read only by the dispatch that selects it.
+/// A reader's name is the template's own, declared in place by the call, as a loop's name is: read
+/// whole by the dispatch that selects it, or handed on (step 3c). Each template has its own readers,
+/// which another template sharing its name does not see.
 final class Reads {
 
     private final FormatRegistry formats;
-    /// Each template's reader calls, by the name their events are bound to, by template.
-    private final Map<String, Map<String, OutputNode.Call>> readers = new LinkedHashMap<>();
+    /// Each template's reader calls, by the name their events are bound to, by the template itself,
+    /// since templates may share a name.
+    private final Map<Template, Map<String, OutputNode.Call>> readers = new IdentityHashMap<>();
 
     private Reads(final FormatRegistry formats) {
         this.formats = formats;
@@ -56,24 +58,24 @@ final class Reads {
     static Reads of(final List<Template> templates, final FormatRegistry formats) {
         final Reads reads = new Reads(formats);
         for (final Template template : templates) {
-            // Templates sharing a name share its readers, as a lookup by the name finds either
-            reads.collect(template, template.body(),
-                    reads.readers.computeIfAbsent(template.name(), name -> new HashMap<>()));
+            final Map<String, OutputNode.Call> named = new HashMap<>();
+            reads.collect(template, template.body(), named);
+            reads.readers.put(template, named);
         }
         return reads;
     }
 
     /// What a dispatch reads.
     ///
-    /// @param template  the name of the template the dispatch is in
+    /// @param template  the template the dispatch is in
     /// @param directive the dispatch
     /// @return the read, or null where it reads nothing: a byte mode's dispatch, or a mode of values'
-    Read of(final String template, final OutputNode.ApplyDirective directive) {
+    Read of(final Template template, final OutputNode.ApplyDirective directive) {
         final OutputNode.ReadFormat read = directive.read();
         final String name = directive.select() == null ? null : directive.select().bareName();
         final OutputNode.Call call = name == null ? null : reader(template, name);
         if (read != null && call != null) {
-            throw new ConfigException("Template '" + template + "' dispatches '" + name + "', a reader's events,"
+            throw new ConfigException("Template '" + template.name() + "' dispatches '" + name + "', a reader's events,"
                                       + " with a read: its call reads them, so their dispatch takes no read");
         }
         if (read != null) {
@@ -96,10 +98,10 @@ final class Reads {
 
     /// The reader call that binds a name in a template.
     ///
-    /// @param template the template's name
+    /// @param template the template
     /// @param name     the name
     /// @return the call, or null where no reader's events are bound to the name there
-    OutputNode.Call reader(final String template, final String name) {
+    OutputNode.Call reader(final Template template, final String name) {
         return readers.getOrDefault(template, Map.of()).get(name);
     }
 
@@ -204,9 +206,9 @@ final class Reads {
     /// @return the first template, in the order given, that binds a reader's events to the name, or
     ///         null where none does
     String boundBy(final String name) {
-        for (final Map.Entry<String, Map<String, OutputNode.Call>> template : readers.entrySet()) {
+        for (final Map.Entry<Template, Map<String, OutputNode.Call>> template : readers.entrySet()) {
             if (template.getValue().containsKey(name)) {
-                return template.getKey();
+                return template.getKey().name();
             }
         }
         return null;
@@ -220,7 +222,7 @@ final class Reads {
     boolean any(final Template template, final List<OutputNode> body) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply
-                && of(template.name(), apply.directive()) != null) {
+                && of(template, apply.directive()) != null) {
                 return true;
             }
             if (node instanceof final OutputNode.Holder holder) {
@@ -242,7 +244,7 @@ final class Reads {
     boolean only(final Template template, final List<OutputNode> body) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply
-                && of(template.name(), apply.directive()) == null) {
+                && of(template, apply.directive()) == null) {
                 return false;
             }
             if (node instanceof final OutputNode.Holder holder) {

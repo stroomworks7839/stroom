@@ -172,7 +172,7 @@ final class EncodingInheritance {
         for (int hander = 0; hander < uses.size(); hander++) {
             final TemplateUses use = uses.get(hander);
             for (final OutputNode.ApplyDirective apply : use.applies()) {
-                if (reads.of(use.template().name(), apply) == null) {
+                if (reads.of(use.template(), apply) == null) {
                     for (final int handed : byMode.getOrDefault(apply.mode(), List.of())) {
                         handedBy.get(handed).add(hander);
                     }

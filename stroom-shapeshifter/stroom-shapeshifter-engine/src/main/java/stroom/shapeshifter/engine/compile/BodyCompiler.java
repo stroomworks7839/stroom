@@ -120,6 +120,8 @@ final class BodyCompiler {
 
     // The template whose body is compiling
     private String template;
+    /// The template whose body is compiling, whose readers its dispatches read with.
+    private Template owner;
 
     /// Give every collected op the template or templates it names, now that all of them exist.
     ///
@@ -361,12 +363,12 @@ final class BodyCompiler {
 
     /// Compile a template's body.
     ///
-    /// @param template the template's name, which each apply in the body carries
-    /// @param body     the body
+    /// @param template the template, whose name each apply in the body carries
     /// @return the body compiled
-    CompiledOp[] compile(final String template, final List<OutputNode> body) {
-        this.template = template;
-        return compile(body);
+    CompiledOp[] compile(final Template template) {
+        this.owner = template;
+        this.template = template.name();
+        return compile(template.body());
     }
 
     /// Compile a body: one arm per instruction, so the method is as long as the vocabulary.
@@ -395,7 +397,7 @@ final class BodyCompiler {
                     // being a local group is the whole of being locatable. A dispatch of a
                     // reader's events is placed by the bytes its call read (design 51 M16).
                     final RefExpression select = apply.directive().select();
-                    final Reads.Read read = reads.of(template, apply.directive());
+                    final Reads.Read read = reads.of(owner, apply.directive());
                     final CompiledOp.Apply applyOp = new CompiledOp.Apply(
                             apply.directive(),
                             RefCompiler.compile(select, names),

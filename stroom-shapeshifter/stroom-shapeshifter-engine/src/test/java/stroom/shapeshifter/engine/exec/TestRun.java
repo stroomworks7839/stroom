@@ -27,6 +27,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.graph.RootPlan;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.format.json.JsonFormat;
@@ -103,6 +104,29 @@ class TestRun {
                "captures": [{"name": "field", "select": {"group": 2}}],
                "body": [{"append": {"name": "items", "select": {"parts": [{"last": {"of": "field"}}]}}}]}]}
             """;
+
+    /// The document calling JSON on its input and dispatching the reader's events twice (design 51
+    /// M4).
+    private static final String EVENTS_TWICE = READ.replace("""
+            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                 "read": {"format": "json"}, "mode": "records"}}]},""", """
+            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "name": "events"}}, DISPATCH, DISPATCH]},""".replace("DISPATCH", """
+            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 "mode": "records"}}"""));
+
+    /// The same events handed to a template called twice, which dispatches them each time (step 3c).
+    private static final String EVENTS_HANDED_TWICE = READ.replace("""
+            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                 "read": {"format": "json"}, "mode": "records"}}]},""", """
+            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "name": "events"}}, CALL, CALL]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "dispatch", "match": "named",
+               "param": [{"name": "rows"}],
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+                 "mode": "records"}}]},""".replace("CALL", """
+            {"call-template": {"name": "dispatch", "with-param": [["rows", {"parts": [{"capture":
+                 {"var_id": "events"}}]}]]}}"""));
 
     /// Five records, thirty-five bytes.
     private static final String RECORDS = "{\"n\":1}{\"n\":2}{\"n\":3}{\"n\":4}{\"n\":5}";
@@ -249,6 +273,38 @@ class TestRun {
         assertThat(twiceSource.opened).isGreaterThan(1);
         assertThat(twiceSource.closed).isEqualTo(twiceSource.opened);
         assertThat(capturedSource.closed).isEqualTo(capturedSource.opened);
+    }
+
+    /// A reader's events dispatched twice are read twice from their source (design 51 M4, step 3d):
+    /// each dispatch opens it, reads it to the end and closes it, and nothing read by the first is
+    /// held for the second, whether the events are dispatched where they were bound or handed on.
+    @Test
+    void aReadersEventsDispatchedTwiceAreReadTwiceFromTheirSource() {
+        for (final String project : List.of(EVENTS_TWICE, EVENTS_HANDED_TWICE)) {
+            final Recording source = new Recording(RECORDS);
+
+            final Ran ran = stream(project, source);
+
+            assertThat(ran.messages()).extracting(Message::severity).doesNotContain(Severity.ERROR, Severity.FATAL);
+            assertThat(ran.output()).isEqualTo("1234512345");
+            assertThat(source.opened).isEqualTo(2);
+            assertThat(source.closed).isEqualTo(2);
+            assertThat(compile(project).seeks()).contains(new RootPlan.Seek("source", null));
+        }
+    }
+
+    /// Handed its input read once in order, a project that reads a reader's events twice is
+    /// refused before a byte is read, as one that reads its input twice is (design 51 M1).
+    @Test
+    void aReadersEventsDispatchedTwiceAreRefusedAnInputReadInOrder() {
+        for (final String project : List.of(EVENTS_TWICE, EVENTS_HANDED_TWICE)) {
+            final Ran refused = stream(project, RECORDS);
+
+            assertThat(refused.output()).isEmpty();
+            assertThat(refused.messages()).extracting(Message::severity).last().isEqualTo(Severity.FATAL);
+            assertThat(refused.messages().getLast().text())
+                    .contains("does more with its input than read it once");
+        }
     }
 
     /// A root that dispatches through the window reads a source from its start, once, and closes

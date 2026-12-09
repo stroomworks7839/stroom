@@ -904,6 +904,27 @@ name, which a template of another mode may share, and passes over a call with no
 its template refuses. Events handed to templates that match bytes when empty were not refused: a
 call of empty bytes binds nothing, and a name read empty is absent, so no dispatch is handed them.
 
+**Built, 3d, 2026-12-09.** Nothing in the engine changed: 3b and 3c had built it. Events hold the
+bytes a call read, not what was read of them, and each dispatch opens its reader over them, so a
+second dispatch reads them again from their source. A document that dispatches a reader's events
+twice, or hands them on, seeks, under the cause 1a ruled it joins, *does more with its input than
+read it once*. The gate is `TestRun`'s: a reader's events dispatched twice, where they were bound
+and handed to a template called twice, over a source that seeks, write every record twice and open
+the source twice, closing each reader, so nothing the first read is held for the second; over an
+input read once in order, each is refused before a byte is read. The editor's note waits for 5d.
+
+From the review, which read 3a to 3c with 3d: a reader's name was a slot of the run's, never unset,
+so a dispatch could read events an earlier record's call bound, or a caller's; the names a
+template's readers bind are now declared on its every entry and every call, as its declarations
+are, and unset there. A capture, a variable or a function's result may no longer bind a reader's
+name again. `Reads` keys a template's readers by the template, not its name, which another may
+share: 3b's merge is gone, and two templates of one name each bind their own. Only a call of the
+input makes a document a stream root, not a call of a lookup's bytes, which 3c had let change how
+the document's loop ran. Events read as a number or a truth are refused as text is, and a function
+reading them as anything ends the run rather than saying an error and going on. The editor asks for
+the formats before it adds a template, so that a mode only a reader's call reaches makes a record
+template whether or not a card has asked for them yet.
+
 ### 11.4 Phase 4, templates (M2, M3, M7 to M11, M13, M14, M17 to M19, M21)
 
 The guard is removed in 4e, after every configuration that writes one has a `where` to move to,

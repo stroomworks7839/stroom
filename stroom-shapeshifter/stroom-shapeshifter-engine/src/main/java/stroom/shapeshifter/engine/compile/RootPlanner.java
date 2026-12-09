@@ -156,7 +156,7 @@ final class RootPlanner {
                                       final Reads reads) {
         for (final OutputNode node : body) {
             final Reads.Read read = node instanceof final OutputNode.ApplyTemplates apply
-                    ? reads.of(template.name(), apply.directive())
+                    ? reads.of(template, apply.directive())
                     : null;
             if (read != null) {
                 final RecordFormat format = formats.format(read.format());
@@ -211,7 +211,7 @@ final class RootPlanner {
         int count = 0;
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply) {
-                final Reads.Read read = reads.of(template.name(), apply.directive());
+                final Reads.Read read = reads.of(template, apply.directive());
                 count += repeated || !wholeGroup(read == null ? apply.directive().select() : read.bytes()) ? 2 : 1;
             }
             if (node instanceof final OutputNode.Holder holder) {
@@ -237,8 +237,8 @@ final class RootPlanner {
     }
 
     /// Whether a document template is a stream root (design 50 §15, Q-P8): it captures its group 0,
-    /// the input, or one of its apply-templates reads a format, or it calls one (design 51 step 3c),
-    /// whose events may be dispatched elsewhere. Its body then runs once, whole,
+    /// the input, or one of its apply-templates reads a format, or it calls one on the input (design
+    /// 51 step 3c), whose events may be dispatched elsewhere. Its body then runs once, whole,
     /// over the input held as a stream, and its apply-templates are dispatches like any other's;
     /// any other document template's apply-templates is the loop over the input's bytes.
     ///
@@ -251,7 +251,17 @@ final class RootPlanner {
                 return true;
             }
         }
-        return reads.any(document, document.body()) || !reads.calls(document).isEmpty();
+        if (reads.any(document, document.body())) {
+            return true;
+        }
+        // A call of the input, whose events may be dispatched elsewhere (design 51 step 3c); a call
+        // of anything else, a variable's bytes for a lookup say, leaves the input to the loop
+        for (final OutputNode.Call call : reads.calls(document)) {
+            if (!call.select().isEmpty() && inputBytes(document, call.select().getFirst())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Whether any template of a project reads its input's bytes as a binary format, however deep,
@@ -301,7 +311,7 @@ final class RootPlanner {
                                      final Reads reads) {
         for (final OutputNode node : body) {
             final Reads.Read read = node instanceof final OutputNode.ApplyTemplates apply
-                    ? reads.of(template.name(), apply.directive())
+                    ? reads.of(template, apply.directive())
                     : null;
             if (read != null) {
                 final RecordFormat format = formats.format(read.format());

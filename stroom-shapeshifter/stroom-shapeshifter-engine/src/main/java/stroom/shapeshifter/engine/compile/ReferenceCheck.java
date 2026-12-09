@@ -184,6 +184,10 @@ final class ReferenceCheck {
     /// scalar. Every such site comes through here, so the rule that a bound name is a declared
     /// name is judged once, in [#report()], against every declaration in the configuration.
     private void bind(final String name) {
+        if (dispatchReads.reader(template, name) != null) {
+            throw new ConfigException("Template '" + templateName + "' binds '" + name + "' again, the name it"
+                    + " binds a reader's events to: a reader's events have a name of their own (design 51 M16).");
+        }
         writable.add(name);
         binds.add(new NamedUse(templateName, name));
     }
@@ -197,7 +201,7 @@ final class ReferenceCheck {
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof final RefExpression.RefPart.Capture capture && capture.varId() != null) {
                 final String name = capture.varId();
-                if (dispatchReads.reader(templateName, name) != null
+                if (dispatchReads.reader(template, name) != null
                     && !(whole && (handing || name.equals(dispatching)))) {
                     throw new ConfigException("Template '" + templateName + "' reads '" + name + "', a"
                             + " reader's events, other than whole: they are dispatched by an apply-templates"
@@ -212,7 +216,7 @@ final class ReferenceCheck {
     // A name another template binds a reader's events to, read here: judged in [#report()], once
     // every template's own in-place names are known, since one this template binds is its own
     private void elsewhere(final String name) {
-        if (dispatchReads.reader(templateName, name) == null && dispatchReads.boundBy(name) != null) {
+        if (dispatchReads.reader(template, name) == null && dispatchReads.boundBy(name) != null) {
             readersElsewhere.add(new NamedUse(templateName, name));
         }
     }
@@ -220,7 +224,7 @@ final class ReferenceCheck {
     /// A block's own declaration — a parameter, an argument, a loop's `as` — which is a
     /// declaration in place, scoped to the block (design 35 §4), so it owes no other.
     private void bindImplicit(final String name) {
-        if (dispatchReads.reader(templateName, name) != null) {
+        if (dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' binds '" + name + "' in place, the name it"
                     + " binds a reader's events to: a reader's events have a name of their own (design 51 M16).");
         }
@@ -343,7 +347,7 @@ final class ReferenceCheck {
                 // and a read on the dispatch reads them (§15); a mode of records handed them
                 // without a read is refused them
                 final String mode = value.directive().mode();
-                final Reads.Read dispatchRead = dispatchReads.of(templateName, value.directive());
+                final Reads.Read dispatchRead = dispatchReads.of(template, value.directive());
                 bytesOk = !recordModes.contains(mode) || dispatchRead != null;
                 handedTo = bytesOk ? null : (mode == null ? "the default mode" : "mode '" + mode + "'");
                 dispatching = dispatchRead == null ? null : dispatchRead.events();
@@ -355,7 +359,7 @@ final class ReferenceCheck {
                 for (final OutputNode.Param param : value.directive().withParam()) {
                     writable.add(param.name());
                     final String name = param.value() == null ? null : param.value().bareName();
-                    if (name != null && dispatchReads.reader(templateName, name) != null) {
+                    if (name != null && dispatchReads.reader(template, name) != null) {
                         throw new ConfigException("Template '" + templateName + "' hands '" + name + "', a reader's"
                                 + " events, to an apply-templates as its parameter '" + param.name() + "', which"
                                 + " binds nothing as the run goes: hand them to a call-template (design 51"
@@ -491,8 +495,10 @@ final class ReferenceCheck {
 
     /// A call's arguments are values, judged by the signature where the function is known (an unknown
     /// one is refused where the call compiles): bytes go only to a `BYTES` position (design 51 M5),
-    /// and a `BYTES` result only to a name declared bytes, never written as text. A function returning
-    /// a reader's events cannot be called until readers are functions (phase 3).
+    /// and a `BYTES` result only to a name declared bytes, never written as text. A call to a format
+    /// is a reader's (design 51 M16), whose events are judged as [#readerCall] says; a registered
+    /// function that says it returns events is refused, since only a format's call returns them
+    /// (M20).
     private void call(final OutputNode.Call value) {
         if (dispatchReads.isReader(value)) {
             readerCall(value);
@@ -588,7 +594,7 @@ final class ReferenceCheck {
         if (name != null) {
             elsewhere(name);
         }
-        if (name != null && dispatchReads.reader(templateName, name) != null) {
+        if (name != null && dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' " + verb + " '" + name + "', a reader's"
                     + " events, which are dispatched with apply-templates: iterating them waits for records"
                     + " built in the configuration (design 51 §6.7, phase 4)");

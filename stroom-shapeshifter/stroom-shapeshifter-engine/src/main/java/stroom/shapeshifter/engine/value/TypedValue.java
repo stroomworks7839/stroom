@@ -971,7 +971,7 @@ public sealed interface TypedValue {
     /// in the encoding the call says they are in, and what reads them. Nothing is read until a
     /// dispatch reads them: with the reader made for its mode when the project compiled, where the
     /// compile followed them there, or one made as it runs, told the same fields, where they were
-    /// handed on (step 3c). Like a stream it is never text or bytes by itself.
+    /// handed on (step 3c). Unlike a stream it is never text, bytes, a number or a truth.
     ///
     /// @param bytes   the bytes the reader reads: held, a stream, or what has none to read
     /// @param reading what reads them, the format's call
@@ -1002,17 +1002,17 @@ public sealed interface TypedValue {
 
         @Override
         public java.lang.Double asNumber() {
-            return null;
+            throw refused();
         }
 
         @Override
         public Long asInteger() {
-            return null;
+            throw refused();
         }
 
         @Override
         public Boolean asBoolean() {
-            return null;
+            throw refused();
         }
 
         @Override
@@ -1020,10 +1020,10 @@ public sealed interface TypedValue {
             return reading.formatName() + " events read from " + bytes;
         }
 
-        // Read as text or bytes, which they have no form as
+        // Read as text, bytes, a number or a truth, which they have no form as
         private EventsRefused refused() {
-            return new EventsRefused("a reader's events, read as " + reading.formatName() + ", were read as text"
-                                     + " or bytes, which they have no form as: they are dispatched with"
+            return new EventsRefused("a reader's events, read as " + reading.formatName() + ", were read as a"
+                                     + " value, which they have no form as: they are dispatched with"
                                      + " apply-templates");
         }
 

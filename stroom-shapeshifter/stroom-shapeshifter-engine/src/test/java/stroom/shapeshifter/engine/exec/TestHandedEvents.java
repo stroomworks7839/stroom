@@ -17,15 +17,21 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Purity;
+import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
@@ -91,6 +97,62 @@ class TestHandedEvents {
               "key": "k"}}]}]]}}""";
 
     private static final String A = "[{\"value-of\": {\"parts\": [{\"capture\": {\"label\": \"a\"}}]}}]";
+
+    // Each line's JSON read where its flag is `y`, and the events dispatched whatever the flag
+    private static final String FLAGGED = """
+            {"name": "flagged", "version": 5,
+             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+               "match": {"regex": {"pattern": "(\\\\w)([^\\\\n]*)\\\\n"}},
+               "body": [{"if": {"test": {"eq": {"left": {"ref": {"parts": [{"capture": {"group": 1}}]}},
+                   "right": {"value": "y"}}},
+                 "then": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 2}}]}],
+                   "name": "rows"}}]}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "record",
+               "body": [{"value-of": {"parts": [{"capture": {"label": "a"}}]}}]}
+             ]}
+            """;
+
+    // The document binds its events to `rows` and calls a template that binds its own reader's to
+    // the same name, but dispatches them before its call binds them
+    private static final String CALLER_AND_CALLED = """
+            {"name": "caller", "version": 5,
+             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "name": "rows"}},
+                {"call-template": {"name": "early", "with-param": []}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "early", "match": "named",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}},
+                {"call": {"function": "told", "select": [{"parts": [{"text": "{\\"a\\": 9}"}]}],
+                 "name": "rows"}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "record",
+               "body": [{"value-of": {"parts": [{"capture": {"label": "a"}}]}}]}
+             ]}
+            """;
+
+    // The document's events handed to a template called, which hands them to a function
+    private static final String TO_A_FUNCTION = """
+            {"name": "function", "version": 5,
+             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "name": "rows"}},
+                {"call-template": {"name": "said", "with-param": [["given", {"parts": [{"capture":
+                  {"var_id": "rows"}}]}]]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "said", "match": "named",
+               "param": [{"name": "given"}], "declarations": [{"name": "said", "type": "scalar"}],
+               "body": [{"call": {"function": "anything", "select": [{"parts": [{"capture": {"var_id": "given"}}]}],
+                 "name": "said"}}]}
+             ]}
+            """;
 
     private static final String INPUT = "{\"a\": 1, \"b\": 2, \"c\": 3}";
 
@@ -172,6 +234,36 @@ class TestHandedEvents {
     }
 
     @Test
+    void aDispatchNeverReadsEventsAnEarlierRecordBound() {
+        final Ran ran = runProject(FLAGGED, "y{\"a\": 1}\nn{\"a\": 2}\ny{\"a\": 3}\nn{\"a\": 4}\n",
+                FunctionRegistry.EMPTY);
+
+        assertThat(ran.messages()).extracting(Message::severity).doesNotContain(Severity.ERROR, Severity.FATAL);
+        assertThat(ran.output()).isEqualTo("13");
+    }
+
+    @Test
+    void aTemplateCalledNeverReadsItsCallersEvents() {
+        // Its dispatch before its own call finds nothing; the caller's events are as they were
+        final Ran ran = runProject(CALLER_AND_CALLED, INPUT, FunctionRegistry.EMPTY);
+
+        assertThat(ran.messages()).extracting(Message::severity).doesNotContain(Severity.ERROR, Severity.FATAL);
+        assertThat(ran.output()).isEqualTo("1");
+    }
+
+    @Test
+    void eventsHandedToAFunctionEndTheRun() {
+        // A function reading its argument as anything is handed them as they are, and reads them as
+        // a value: the run's end, as anywhere else, not an error the run goes on past
+        final FunctionRegistry functions = FunctionRegistry.of(FunctionDefinition.of("anything",
+                Signature.of(Kind.STRING, Kind.ANY), Purity.PURE, context -> args -> TypedValue.of(args.string(0))));
+        final Ran ran = runProject(TO_A_FUNCTION, INPUT, functions);
+
+        assertThat(ran.messages()).extracting(Message::severity).last().isEqualTo(Severity.FATAL);
+        assertThat(ran.messages().getLast().text()).startsWith("Reading a reader's events: ");
+    }
+
+    @Test
     void eventsWrittenAsTextEndTheRun() {
         final String held = """
                 {"put": {"name": "held", "key": "k", "select": {"parts": [{"capture": {"var_id": "rows"}}]}}},
@@ -180,7 +272,7 @@ class TestHandedEvents {
         final Ran ran = run(held, "rows", "[]", new ArrayList<>());
 
         assertThat(ran.messages()).extracting(Message::text).last().isEqualTo("Reading a reader's events: a"
-                + " reader's events, read as told, were read as text or bytes, which they have no form as:"
+                + " reader's events, read as told, were read as a value, which they have no form as:"
                 + " they are dispatched with apply-templates");
     }
 
@@ -201,6 +293,16 @@ class TestHandedEvents {
         final List<Message> messages = Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read(PROJECT
                         .replace("HAND_ON", handOn).replace("MODE", mode).replace("BODY", body)),
                 FunctionRegistry.EMPTY, formats), INPUT.getBytes(StandardCharsets.UTF_8), new XmlByteSink(output));
+        return new Ran(output.toString(StandardCharsets.UTF_8), messages);
+    }
+
+    // What a run of a project over an input writes and says, its format `told` and JSON
+    private static Ran runProject(final String project, final String input, final FunctionRegistry functions) {
+        final FormatRegistry formats = FormatRegistry.builder().register(new Telling(new ArrayList<>()))
+                .register(new JsonFormat()).build();
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read(project),
+                functions, formats), input.getBytes(StandardCharsets.UTF_8), new XmlByteSink(output));
         return new Ran(output.toString(StandardCharsets.UTF_8), messages);
     }
 

@@ -53,6 +53,12 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                     handed out rather than copied because the run iterates it per record
 /// @param captureNames every binding's name, which a recursive apply shadows. The compiler's
 ///                     array, on the same terms
+/// @param declared     the names the template's entry declares, restored on its exit: its
+///                     declarations, then the names its readers' events are bound to
+/// @param initial      what each declared name starts as, null for unset
+/// @param readers      the names its readers' events are bound to (design 51 M16), declared too
+///                     where it is called, so that a dispatch finds only the events its own call
+///                     bound on this entry, never an earlier record's or a caller's
 public record CompiledTemplate(Template template,
                                CompiledMatch match,
                                CompiledOp[] body,
@@ -65,7 +71,8 @@ public record CompiledTemplate(Template template,
                                CompiledCondition guard,
                                VarName[] clearNames,
                                VarName[] declared,
-                               TypedValue[] initial) {
+                               TypedValue[] initial,
+                               VarName[] readers) {
 
     public CompiledTemplate {
         // The body is not copied, and the omission is deliberate. The line this replaced read

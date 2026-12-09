@@ -135,6 +135,31 @@ class TestReaderCalls {
     }
 
     @Test
+    void aReadersNameIsNotBoundAgainInItsTemplate() {
+        // As a variable's, a capture's or a function's result, which would overwrite the events
+        final String variable = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"variable\": {\"name\": \"read\", \"body\": [{\"text\": \"x\"}]}}");
+        final String function = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"call\": {\"function\": \"upper\", \"select\": [{\"parts\": [{\"text\": \"x\"}]}], \"name\":"
+                + " \"read\"}}");
+
+        for (final String body : List.of(variable, function)) {
+            assertThatThrownBy(() -> compile(body))
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage("Template 'source' binds 'read' again, the name it binds a reader's events to: a"
+                                + " reader's events have a name of their own (design 51 M16).");
+        }
+    }
+
+    @Test
+    void templatesSharingANameBindTheirOwnReaders() {
+        // Each binds a reader's events to the one name, once: neither is the other's
+        final String line = then(call("lines", DOCUMENT, null, null), DISPATCH);
+
+        compileWith(line, Map.of("LINE_NAME", "source", "LINE_BODY", line));
+    }
+
+    @Test
     void aReadersEventsAreNotAnApplyTemplatesParameter() {
         // Which binds nothing as the run goes, so they would go nowhere
         final String body = then(call("lines", DOCUMENT, null, null), DISPATCH.replace("\"mode\"",

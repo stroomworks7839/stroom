@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// The casting table of design/17 §3.1, one assertion per cell — the single source for every
 /// conversion in the engine, pinned so a cell cannot drift without a test saying which one.
@@ -276,5 +277,18 @@ class TypedValueTest {
         assertThat(new TypedValue.Integer(42).bytes(Encoding.UTF_16LE))
                 .isEqualTo("42".getBytes(java.nio.charset.StandardCharsets.UTF_16LE));
         assertThat(new TypedValue.Integer(42).bytes(Encoding.ASCII)).isEqualTo("42".getBytes());
+    }
+
+    @Test
+    void aReadersEventsAreNoValueOfAnyKind() {
+        final TypedValue.Events events = new TypedValue.Events(TypedValue.utf8("{}".getBytes()), () -> "json");
+
+        assertThat(events.isEmpty()).isFalse();
+        for (final Runnable read : List.<Runnable>of(events::asString, events::asBytes, events::asNumber,
+                events::asInteger, events::asBoolean)) {
+            assertThatThrownBy(read::run).isInstanceOf(EventsRefused.class)
+                    .hasMessage("a reader's events, read as json, were read as a value, which they have no form"
+                                + " as: they are dispatched with apply-templates");
+        }
     }
 }

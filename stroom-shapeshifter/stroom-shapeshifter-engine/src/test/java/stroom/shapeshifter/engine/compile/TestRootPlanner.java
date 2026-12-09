@@ -221,6 +221,20 @@ class TestRootPlanner {
     }
 
     @Test
+    void onlyACallOfTheInputMakesTheDocumentAStreamRoot() {
+        // A call of anything else, a lookup's bytes say, leaves the input to the document's loop
+        final String lookup = "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"text\":"
+                              + " \"{}\"}]}], \"name\": \"events\"}}";
+        final Project other = ProjectReader.read(project("", "[" + lookup + "]", ""));
+        final Project input = ProjectReader.read(project("", "[" + CALL + "]", ""));
+
+        assertThat(RootPlanner.streamRoot(other.templates().getFirst(), Reads.of(other.templates(), FORMATS)))
+                .isFalse();
+        assertThat(RootPlanner.streamRoot(input.templates().getFirst(), Reads.of(input.templates(), FORMATS)))
+                .isTrue();
+    }
+
+    @Test
     void aTemplateSharingTheDocumentsNameLendsItNoCalls() {
         final FormatRegistry formats = FormatRegistry.builder().register(new Binary()).build();
         final String other = """

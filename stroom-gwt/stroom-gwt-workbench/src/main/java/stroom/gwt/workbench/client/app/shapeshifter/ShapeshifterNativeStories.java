@@ -129,6 +129,27 @@ public final class ShapeshifterNativeStories {
              ]
             }""";
 
+    // Lines of bytes, each called as JSON and its events dispatched into a mode no template is in
+    // yet (design 51 step 3b), the record templates in another
+    private static final String CALLED = """
+            {
+             "name": "native",
+             "version": 5,
+             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+               "match": {"regex": {"pattern": "[^\\\\n]*\\\\n"}},
+               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                                  "route": "people[*]", "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                                             "mode": "people"}}]},
+              {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items", "match": "record",
+               "body": [{"value-of": {"parts": [{"capture": {"label": "sku"}}]}}]}
+             ]
+            }""";
+
     private static final String DOC = "{\n"
                                       + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
                                       + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
@@ -384,6 +405,13 @@ public final class ShapeshifterNativeStories {
                 // A new template in a mode a read reaches is a record, which is what the read hands
                 // it; with no pattern to type, Enter on its name goes on into its empty body
                 .story("ANewTemplateInAReadModeIsARecord", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    addToMode(play, "people", "row");
+                    expectNewRecord(play);
+                })
+                // And in a mode only a reader's call reaches, its events dispatched there, before any
+                // card has asked for the formats that say the call is a reader's (design 51 M20)
+                .story("ANewTemplateInAModeACallReachesIsARecord", ShapeshifterNativeStories::renderCalled)
                 .withPlay(play -> {
                     addToMode(play, "people", "row");
                     expectNewRecord(play);
@@ -869,6 +897,19 @@ public final class ShapeshifterNativeStories {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
                 .post(Walkthrough.PREVIEW_PATH, RestReply.json(Walkthrough.emptyTrace(PEOPLE)))
+                .build());
+    }
+
+    // The document, its line's read a call to JSON whose events its dispatch selects (design 51
+    // step 3b), and no record template yet in the mode they reach
+    private static Widget renderCalled(final StoryContext context) {
+        final String doc = "{\n"
+                           + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
+                           + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(CALLED) + "\n"
+                           + "}";
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
                 .build());
     }
 
