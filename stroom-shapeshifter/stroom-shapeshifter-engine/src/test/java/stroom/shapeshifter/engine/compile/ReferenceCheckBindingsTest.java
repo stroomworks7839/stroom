@@ -134,14 +134,14 @@ class ReferenceCheckBindingsTest {
                 List.of(new RefExpression.RefPart.Capture(name, group, null))));
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, null, List.of(), declared("seed", name),
-                new MatchExpression.Regex("([^\n]*)\n", null, 0),
+                new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
                 List.of(read),
                 null, false);
         final Template source = new Template(
                 UUID.randomUUID().toString(), "source", null, false, null, List.of(), List.of(),
-                new MatchExpression.Source(),
+                new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
@@ -158,7 +158,7 @@ class ReferenceCheckBindingsTest {
                 // tokenize fills a list with the pieces; every other binder binds one value
                 declared(binder instanceof OutputNode.Tokenize ? Declaration.Type.LIST : Declaration.Type.SCALAR,
                         "seed", bound),
-                new MatchExpression.Regex("([^\n]*)\n", null, 0),
+                new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
                 List.of(binder, new OutputNode.ValueOf(binder instanceof OutputNode.Tokenize
@@ -168,7 +168,7 @@ class ReferenceCheckBindingsTest {
                 null, false);
         final Template source = new Template(
                 UUID.randomUUID().toString(), "source", null, false, null, List.of(), List.of(),
-                new MatchExpression.Source(),
+                new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),

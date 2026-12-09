@@ -33,6 +33,7 @@ import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
@@ -617,6 +618,47 @@ final class BodyCompiler {
     /// @return the nodes, template by template in authored order
     List<WholeNode> wholeNodes() {
         return wholeNodes;
+    }
+
+    /// A `where`'s `let`, compiled for the template whose body was compiled last (design 51 §6.4):
+    /// functions that bind a name and do nothing else. An instruction that writes or changes
+    /// anything is refused, as are a transform that writes for want of a name, a call to a format,
+    /// whose events only an apply-templates dispatches, and a call to an `IMPURE` function (M9,
+    /// M21).
+    ///
+    /// @param let the `let`'s instructions
+    /// @return them compiled
+    CompiledOp[] let(final List<OutputNode> let) {
+        for (final OutputNode node : let) {
+            final String refused = refusedInLet(node);
+            if (refused != null) {
+                throw new ConfigException("Template '" + template + "' lets " + spelling(node) + " in its where, "
+                                          + refused + ": a where can neither write nor change anything, and its"
+                                          + " let binds names with pure functions (design 51 §6.4)");
+            }
+        }
+        return compile(let);
+    }
+
+    // Why an instruction may not be in a where's let, or null where it may
+    private String refusedInLet(final OutputNode node) {
+        if (!(node instanceof final OutputNode.Transform transform)) {
+            return "which is no function";
+        }
+        if (transform.name() == null) {
+            return "which binds no name, and so writes";
+        }
+        if (transform instanceof final OutputNode.Call call) {
+            if (!functions.registered(call.function())) {
+                return formats.format(call.function()) != null
+                        ? "a reader, whose events only an apply-templates dispatches"
+                        : null;
+            }
+            if (functions.resolve(call.function()).purity() == Purity.IMPURE) {
+                return "calling '" + call.function() + "', which is impure";
+            }
+        }
+        return null;
     }
 
     // An instruction as the configuration spells it: its kind's name in lower case, a hyphen

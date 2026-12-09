@@ -66,6 +66,9 @@ final class Interner {
     /// stream root that reads it once is handed its input read once in order (design 50 Q-S1).
     private int wholeReads;
 
+    /// How many references to a group or a field of a match have been compiled, in any template.
+    private int groupReads;
+
     /// What the current template reads of its groups, path by path (design 51 M15).
     private FieldReads fieldReads = new FieldReads();
 
@@ -118,6 +121,7 @@ final class Interner {
     /// @param group the group's number
     /// @return the same number
     int localGroup(final int group) {
+        groupReads++;
         if (group == 0) {
             wholeReads++;
             fieldReads.image();
@@ -145,6 +149,7 @@ final class Interner {
     /// @param group the group's number, from 1
     /// @param keys  the keys, outermost `get`'s last
     void readPath(final int group, final List<String> keys) {
+        groupReads++;
         final int position = position(keys);
         if (position < 0) {
             fieldReads.whole(group, keys, WholeNode.Reason.VALUE, instruction);
@@ -160,6 +165,7 @@ final class Interner {
     /// @param keys  the keys of the `get`s that reach it, none for the group itself
     /// @param mode  the mode
     void dispatchedPath(final int group, final List<String> keys, final String mode) {
+        groupReads++;
         final int position = position(keys);
         if (position < 0) {
             fieldReads.dispatched(group, keys, mode);
@@ -226,6 +232,14 @@ final class Interner {
         wholeReads = read;
     }
 
+    /// How many references to a group or a field of a match have been compiled, for a `where` to
+    /// say whether it reads any (design 51 §6.3).
+    ///
+    /// @return the count, which only grows
+    int groupReads() {
+        return groupReads;
+    }
+
     /// The labels the current template named.
     ///
     /// @return the labels in group order from 1
@@ -243,6 +257,7 @@ final class Interner {
     /// The group a label names in the current template, or a refusal, at the start of a path read
     /// or dispatched, which says what of it is read.
     int groupOnPath(final String label) {
+        groupReads++;
         if (open) {
             return labels.computeIfAbsent(label, named -> labels.size() + 1);
         }

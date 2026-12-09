@@ -59,7 +59,7 @@ class ModesTest {
 
     private static Template template(final String name, final String mode, final List<OutputNode> body) {
         return new Template(ProjectText.newId(), name, mode, false, null, null, null,
-                new MatchExpression.Regex("a", null, 0), null, null, body, null, false);
+                new MatchExpression.Regex("a", null, 0), null, null, null, body, null, false);
     }
 
     private static final Project PROJECT = new Project("p", 5, null, List.of(
@@ -183,7 +183,7 @@ class ModesTest {
 
     private static Template document(final List<OutputNode> body) {
         return new Template(ProjectText.newId(), "source", null, false, null, null, null,
-                new MatchExpression.Source(), null, null, body, null, false);
+                new MatchExpression.Source(), null, null, null, body, null, false);
     }
 
     @Test

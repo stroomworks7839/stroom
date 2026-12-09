@@ -28,6 +28,7 @@ import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.graph.CompiledCapture;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.CompiledWhere;
 import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.match.MatchResult;
@@ -61,6 +62,14 @@ final class Level {
 
     /// A level of values' region, for the end-of-level report, which has no bytes to look at.
     private static final byte[] NO_BYTES = new byte[0];
+
+    /// The type of every template's `where`, loaded with the level: the loops read the accessor on
+    /// every attempt, and the JIT inlines an accessor only where its type is loaded, which in a
+    /// project with no `where` nothing else would load (design 51 step 4a, its `PrintInlining`).
+    private static final Class<CompiledWhere> WHERE_LOADED = CompiledWhere.class;
+
+    /// What a `where` that reads no group is decided against, before anything is matched: no groups.
+    private static final MatchResult NOTHING_MATCHED = new MatchResult(new TypedValue[1], 0, 0);
 
     /// The depth a stream root's document body runs at: above the root level, so that the levels
     /// it dispatches start at depth 0, as a byte root's do.
@@ -142,6 +151,8 @@ final class Level {
         final int[] counts = new int[templates.length];
 
         final boolean[] allowed = guards(templates, depth);
+        // The parent's count, which a where reads as a guard does, whatever a winner has counted since
+        final long parentMatch = vars.frames().savedMatch();
 
         int cursor = from;
 
@@ -157,8 +168,19 @@ final class Level {
                 if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch) {
                     continue;
                 }
+                final CompiledWhere where = candidate.where();
+                if (where != null && where.early() && !holds(where, NOTHING_MATCHED, counts[i] + 1, parentMatch,
+                        out, depth)) {
+                    continue;
+                }
                 final long timing = instrument.startTiming();
-                final MatchResult attempt = match(candidate, data, cursor, to, atCursor, source);
+                MatchResult attempt = match(candidate, data, cursor, to, atCursor, source);
+                if (attempt != null && where != null && !where.early()
+                    && !holds(where, attempt, counts[i] + 1, parentMatch, out, depth)) {
+                    // A match its where refuses is no match (design 51 §6.3), and under lax dispatch the
+                    // template has failed this attempt, as if its pattern had found nothing (M18)
+                    attempt = null;
+                }
                 attempted(depth, candidate.template().id(), timing, attempt != null,
                         locate(inputBase, cursor - from), cursor);
                 if (attempt == null) {
@@ -322,6 +344,7 @@ final class Level {
 
         final int[] counts = new int[templates.length];
         final boolean[] allowed = guards(templates, depth);
+        final long parentMatch = vars.frames().savedMatch();
         enterLevel(depth, placed ? window.consumed() : Instrument.UNLOCATABLE);
 
         while (!window.isEmpty()) {
@@ -329,6 +352,7 @@ final class Level {
             final int filled = window.filled();
             int winner = -1;
             MatchResult match = null;
+            boolean refused = false;
             for (int i = 0; i < templates.length; i++) {
                 if (allowed != null && !allowed[i]) {
                     continue;
@@ -338,9 +362,20 @@ final class Level {
                 if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch) {
                     continue;
                 }
+                final CompiledWhere where = candidate.where();
+                if (where != null && where.early() && !holds(where, NOTHING_MATCHED, counts[i] + 1, parentMatch,
+                        out, depth)) {
+                    continue;
+                }
                 final long timing = instrument.startTiming();
-                final MatchResult attempt = match(candidate, window.bytes(), start, filled, atCursor,
+                MatchResult attempt = match(candidate, window.bytes(), start, filled, atCursor,
                         window.source());
+                if (attempt != null && where != null && !where.early()
+                    && !holds(where, attempt, counts[i] + 1, parentMatch, out, depth)) {
+                    // A match cut short at the window's edge may be one the where takes whole
+                    refused |= window.edgeCanRecede(start + attempt.advance());
+                    attempt = null;
+                }
                 attempted(depth, candidate.template().id(), timing, attempt != null,
                         placed ? window.offsetOf(start) : Instrument.UNLOCATABLE, start);
                 if (attempt == null) {
@@ -356,6 +391,13 @@ final class Level {
                     winner = i;
                     match = attempt;
                 }
+            }
+
+            if (refused) {
+                // A where refused a match that ran into the window's edge: refill and judge it
+                // again against more, as a winner there is, so the output is not the window's size
+                window.refill();
+                continue;
             }
 
             if (match == null) {
@@ -452,6 +494,7 @@ final class Level {
 
         final int[] counts = new int[templates.length];
         final boolean[] allowed = guards(templates, depth);
+        final long parentMatch = vars.frames().savedMatch();
 
         boolean matched = true;
         while (length > 0 && matched) {
@@ -465,8 +508,17 @@ final class Level {
                 if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch) {
                     continue;
                 }
+                final CompiledWhere where = candidate.where();
+                if (where != null && where.early() && !holds(where, NOTHING_MATCHED, counts[i] + 1, parentMatch,
+                        out, depth)) {
+                    continue;
+                }
                 final long timing = instrument.startTiming();
-                final MatchResult match = match(candidate, work, 0, length, false, source);
+                MatchResult match = match(candidate, work, 0, length, false, source);
+                if (match != null && where != null && !where.early()
+                    && !holds(where, match, counts[i] + 1, parentMatch, out, depth)) {
+                    match = null;
+                }
                 // The working buffer compacts as templates eat: its indexes mean nothing in the
                 // parent's content, so an any-level attempt has only its input offset.
                 attempted(depth, candidate.template().id(), timing, match != null, locate(base, 0),
@@ -522,14 +574,23 @@ final class Level {
         // Guards once on the way in, as every mode (design 27 ruling 11): a guard read after an
         // earlier sibling's match would see that sibling's counters and captures.
         final boolean[] allowed = guards(templates, depth);
+        final long parentMatch = vars.frames().savedMatch();
         for (int i = 0; i < templates.length; i++) {
             if (allowed != null && !allowed[i]) {
                 continue;
             }
             final CompiledTemplate candidate = templates[i];
             final Template template = candidate.template();
+            final CompiledWhere where = candidate.where();
+            if (where != null && where.early() && !holds(where, NOTHING_MATCHED, 1, parentMatch, out, depth)) {
+                continue;
+            }
             final long timing = instrument.startTiming();
-            final MatchResult match = match(candidate, data, from, to, false, source);
+            MatchResult match = match(candidate, data, from, to, false, source);
+            if (match != null && where != null && !where.early()
+                && !holds(where, match, 1, parentMatch, out, depth)) {
+                match = null;
+            }
             attempted(depth, template.id(), timing, match != null, locate(inputBase, 0), from);
             if (match == null) {
                 continue;
@@ -652,7 +713,9 @@ final class Level {
                 final long timing = instrument.startTiming();
                 fill(union, indexes[i], groups[i]);
                 final MatchResult match = matches[i];
-                final boolean takes = guarded(candidate, match, counts[i] + 1, parentMatch, depth);
+                final boolean takes = guarded(candidate, match, counts[i] + 1, parentMatch, depth)
+                                      && (candidate.where() == null
+                                          || holds(candidate.where(), match, counts[i] + 1, parentMatch, out, depth));
                 attempted(depth, candidate.template().id(), timing, takes, inputOffset, index);
                 if (!takes) {
                     continue;
@@ -713,6 +776,37 @@ final class Level {
         final boolean takes = Conditions.evaluate(candidate.guard(), match, matchCount, vars);
         instrument.onGuard(parentFrame(depth), candidate.template().id(), takes);
         return takes;
+    }
+
+    /// Whether a template's `where` holds for what it matched (design 51 §6.3): its `let` run, its
+    /// names its own and unset again once it is decided, and its test read with the parent's count in
+    /// scope, as a guard reads it. The match frame is put back as it was, so a body after it reads
+    /// the count the last winner left.
+    ///
+    /// @param match       what the template matched, or [#NOTHING_MATCHED] for a where decided first
+    /// @param matchCount  the count the match would have, were it taken
+    /// @param parentMatch the parent's match frame, as [Frames#savedMatch] gave it at the level's start
+    private boolean holds(final CompiledWhere where,
+                          final MatchResult match,
+                          final int matchCount,
+                          final long parentMatch,
+                          final Output out,
+                          final int depth) {
+        // The frame as the last winner left it is put back: deciding a where changes nothing
+        final long current = vars.frames().savedMatch();
+        vars.frames().restoreMatch(parentMatch);
+        final boolean holds;
+        if (where.names().length == 0) {
+            holds = Conditions.evaluate(where.test(), match, matchCount, vars);
+        } else {
+            vars.push(where.names());
+            // The let binds and writes nothing, which the compiler checked
+            body.body(where.let(), match, matchCount, null, out, Instrument.UNLOCATABLE, false, depth);
+            holds = Conditions.evaluate(where.test(), match, matchCount, vars);
+            vars.pop();
+        }
+        vars.frames().restoreMatch(current);
+        return holds;
     }
 
     /// A record that could not be read, in a level of one reading: said as [#unreadable] says it,

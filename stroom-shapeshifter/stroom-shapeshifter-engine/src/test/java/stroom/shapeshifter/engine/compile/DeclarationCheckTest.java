@@ -57,14 +57,14 @@ class DeclarationCheckTest {
                                    final List<OutputNode> body) {
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, null, List.of(), onLine,
-                new MatchExpression.Regex("([^\n]*)\n", null, 0),
+                new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
                 body,
                 null, false);
         final Template source = new Template(
                 UUID.randomUUID().toString(), "source", null, false, null, List.of(), onSource,
-                new MatchExpression.Source(),
+                new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
@@ -134,7 +134,7 @@ class DeclarationCheckTest {
         final Template.ParamDecl depth = new Template.ParamDecl("depth", "0");
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, null, List.of(depth), List.of(scalar("seed")),
-                new MatchExpression.Regex("([^\n]*)\n", null, 0),
+                new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
                 List.of(new OutputNode.ValueOf(ref("depth"))),
@@ -168,7 +168,7 @@ class DeclarationCheckTest {
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, null, List.of(),
                 List.of(new Declaration("pairs", Declaration.Type.MAP)),
-                new MatchExpression.Regex("([^\n]*)\n", null, 0),
+                new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(pairs),
                 List.of(new OutputNode.ValueOf(ref("pairs"))),
@@ -183,7 +183,7 @@ class DeclarationCheckTest {
         final Project byKey = new Project("t", 5, Project.SourceConfig.defaults(),
                 List.of(base.templates().getFirst(), new Template(
                         line.id(), line.name(), line.mode(), false, null, List.of(), line.declarations(),
-                        line.match(), line.matchLimits(), line.captures(),
+                        line.match(), line.where(), line.matchLimits(), line.captures(),
                         List.of(new OutputNode.ValueOf(new RefExpression(
                                 List.of(new RefExpression.RefPart.Accessor(
                                         RefExpression.RefPart.Accessor.Kind.GET,

@@ -19,6 +19,9 @@ package stroom.shapeshifter.config.json;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.Where;
+
+import java.util.Map;
 
 /// The match family of the wire format: match expressions and regex flags, read and written
 /// together, because the round trip is the property that matters and it is kept most easily
@@ -84,6 +87,60 @@ final class MatchJson {
             }
             default -> throw new ConfigException("Unknown match expression: " + tagged.name());
         };
+    }
+
+    /// A match as written, its `where` taken out: the match is a name or a single-key object, and a
+    /// `where` is the one key written beside it (design 51 §6.3).
+    ///
+    /// @param node the match as written
+    /// @return the match alone
+    static JsonValue withoutWhere(final JsonValue node) {
+        if (node == null || !node.isObject() || node.get("where") == null) {
+            return node;
+        }
+        final JsonObject match = new JsonObject();
+        for (final Map.Entry<String, JsonValue> entry : ((JsonObject) node).entries()) {
+            if (!entry.getKey().equals("where")) {
+                match.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return match;
+    }
+
+    /// The `where` written beside a match, or null where there is none.
+    ///
+    /// @param node the match as written
+    /// @return the where, or null
+    static Where readWhere(final JsonValue node) {
+        final JsonValue where = node == null || !node.isObject() ? null : node.get("where");
+        if (where == null || where.isNull()) {
+            return null;
+        }
+        JsonFields.checkFields(where, "where", "let", "test");
+        return new Where(JsonFields.list(where.get("let"), "let", OutputJson::readOutput),
+                ConditionJson.readCondition(JsonFields.required(where, "test", "where")));
+    }
+
+    /// A match written, with its `where` beside it where it has one: a match written as a name is
+    /// written as a key of its own then, with an empty body.
+    ///
+    /// @param match the match
+    /// @param where its where, or null
+    /// @return the match as written
+    static JsonValue writeMatch(final MatchExpression match, final Where where) {
+        final JsonValue written = writeMatch(match);
+        if (where == null) {
+            return written;
+        }
+        final JsonObject node = written.isObject()
+                ? (JsonObject) written
+                : JsonFields.wrap(written.asString(), new JsonObject());
+        final JsonObject body = new JsonObject();
+        if (!where.let().isEmpty()) {
+            body.put("let", JsonFields.array(where.let(), OutputJson::writeOutput));
+        }
+        body.put("test", ConditionJson.writeCondition(where.test()));
+        return node.put("where", body);
     }
 
     static JsonValue writeMatch(final MatchExpression match) {

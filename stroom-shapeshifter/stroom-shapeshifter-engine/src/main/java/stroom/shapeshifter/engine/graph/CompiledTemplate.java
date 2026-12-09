@@ -48,6 +48,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                     which is group 1, and the whole match for every other
 /// @param onlyMatch    the match indices whose bodies run, or null for all of them
 /// @param guard        the compiled guard to evaluate on the way into a level, or null
+/// @param where        the compiled `where` a match must hold to be one (design 51 §6.3), or null
 /// @param clearNames   the captures' lists a first match restarts: every list-declared binding but a
 ///                     key-value one, which names its own. The compiler's array, never written;
 ///                     handed out rather than copied because the run iterates it per record
@@ -69,6 +70,7 @@ public record CompiledTemplate(Template template,
                                int contentGroup,
                                int[] onlyMatch,
                                CompiledCondition guard,
+                               CompiledWhere where,
                                VarName[] clearNames,
                                VarName[] declared,
                                TypedValue[] initial,

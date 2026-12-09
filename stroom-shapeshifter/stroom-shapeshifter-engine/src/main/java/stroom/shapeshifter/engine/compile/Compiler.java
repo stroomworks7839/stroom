@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.config.Where;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
@@ -32,6 +33,7 @@ import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.CompiledWhere;
 import stroom.shapeshifter.engine.graph.VarName;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
@@ -241,19 +243,21 @@ public final class Compiler {
             if (!perRecord) {
                 names.restoreWholeRead(read);
             }
+            // The where is decided after the match, and reads what it matched (design 51 §6.3)
+            final CompiledWhere where = where(template, bodies, matches, names);
             if (template.match() instanceof MatchExpression.Source) {
                 documentReads = names.wholeReads();
             }
             // A record match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),
-                    body, reading, captures, guard, names, dispatchReads));
+                    body, reading, captures, guard, where, names, dispatchReads));
             if (others.length > 0) {
                 // The same body, captures and guard, which read values by the encodings they carry
                 variants[position] = new CompiledTemplate[others.length];
                 for (int i = 0; i < others.length; i++) {
                     variants[position][i] = template(template, matches.finish(template, others[i], names),
-                            body, readings[i + 1], captures, guard, names, dispatchReads);
+                            body, readings[i + 1], captures, guard, where, names, dispatchReads);
                 }
             }
             position++;
@@ -279,6 +283,37 @@ public final class Compiler {
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
                 RootPlanner.plan(project, compiled, formats, documentReads, dispatchReads), bodies.wholeNodes());
+    }
+
+    /// A template's `where`, compiled (design 51 §6.3), or null where it has none: its `let`, which
+    /// may neither write nor change anything, its names, which are its own, and its test. One that
+    /// reads no group and no field of the item is decided before the match is tried. The document's
+    /// template and a named template have no match for one to test, and are refused it.
+    private static CompiledWhere where(final Template template,
+                                       final BodyCompiler bodies,
+                                       final MatchCompiler matches,
+                                       final Interner names) {
+        final Where where = template.where();
+        if (where == null) {
+            return null;
+        }
+        if (template.match() instanceof MatchExpression.Source
+            || template.match() instanceof MatchExpression.Named) {
+            throw new ConfigException("Template '" + template.name() + "' has a where, but "
+                                      + (template.match() instanceof MatchExpression.Source
+                    ? "it is the document's template, matched once"
+                    : "it is called by name") + ", and has no match for a where to test (design 51 §6.3)");
+        }
+        final int groups = names.groupReads();
+        names.instruction("where");
+        final CompiledOp[] let = bodies.let(where.let());
+        final VarName[] bound = new VarName[where.let().size()];
+        for (int i = 0; i < bound.length; i++) {
+            bound[i] = names.intern(((OutputNode.Binding) where.let().get(i)).name());
+        }
+        final CompiledCondition test = ConditionCompiler.compile(where.test(), matches.patterns(), names);
+        names.instruction(null);
+        return new CompiledWhere(let, bound, test, names.groupReads() == groups);
     }
 
     /// A template's match compiled for an encoding, and where the encoding is one it inherits
@@ -427,6 +462,7 @@ public final class Compiler {
                                              final Encoding encoding,
                                              final CompiledCapture[] captures,
                                              final CompiledCondition guard,
+                                             final CompiledWhere where,
                                              final Interner names,
                                              final Reads reads) {
         // What the template declares is what its entry pushes and its exit restores (design 35
@@ -482,6 +518,7 @@ public final class Compiler {
                 template.match() instanceof MatchExpression.Delimiter ? 1 : 0,
                 onlyMatch(template),
                 guard,
+                where,
                 clear.toArray(VarName[]::new),
                 declared.toArray(VarName[]::new),
                 initial.toArray(TypedValue[]::new),

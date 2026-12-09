@@ -197,7 +197,7 @@ class EveryVariantTest {
                         new MatchExpression.MatchPart.Seek(new MatchExpression.Length.Literal(8), true),
                         new MatchExpression.MatchPart.Read(BinaryCast.ZIGZAG, "count"),
                         new MatchExpression.MatchPart.Read(BinaryCast.UINT8, null))))) {
-            templates.add(new Template(ID, "carrier", null, false, null, List.of(), List.of(), match,
+            templates.add(new Template(ID, "carrier", null, false, null, List.of(), List.of(), match, null,
                     MatchLimits.unlimited(), List.of(), List.of(), null, false));
         }
         return new Project(
@@ -227,7 +227,7 @@ class EveryVariantTest {
                         new Declaration("payload", Declaration.Type.BYTES),
                         new Declaration("lookup", Declaration.Type.MAP,
                                 List.of(new Declaration.Entry("1", "one"), new Declaration.Entry("2", "two")))),
-                new MatchExpression.Pattern(nodes),
+                new MatchExpression.Pattern(nodes), null,
                 new MatchLimits(1, 9, Set.of(1, 2, 5)),
                 List.of(
                         new CaptureBinding("byGroup", new CaptureSource.Group(2), Cast.INTEGER),
@@ -381,7 +381,7 @@ class EveryVariantTest {
                 null,
                 List.of(),
                 List.of(),
-                new MatchExpression.All(),
+                new MatchExpression.All(), null,
                 MatchLimits.unlimited(),
                 List.of(),
                 body,

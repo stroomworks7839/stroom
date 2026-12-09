@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.client.model;
 
+import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Declaration.Type;
@@ -30,6 +31,7 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
+import stroom.shapeshifter.config.Where;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,9 +44,44 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TestTemplates {
 
+    @Test
+    void everyEditOfATemplateKeepsItsWhere() {
+        // The where has no card until design 51 step 5b, so nothing the editor does may drop it
+        final Where where = new Where(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
+                new Condition.Operand(RefExpression.group(1), null, null),
+                new Condition.Operand(null, new Condition.Literal.Text("keep"), null)));
+        final Template t = new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
+                new MatchExpression.Regex("(a)", null, 0), where, null, null, List.of(), null, false);
+
+        assertThat(List.of(
+                Templates.withMatch(t, new MatchExpression.Regex("(b)", null, 0)),
+                Templates.withDeclarations(t, List.of()),
+                Templates.withCaptures(t, List.of()),
+                Templates.withGuard(t, null),
+                Templates.withLimits(t, MatchLimits.unlimited()),
+                Templates.withIdentity(t, "u", "m", false, List.of(), null, false),
+                Templates.withRole(t, true),
+                Templates.withBody(t, List.of())))
+                .extracting(Template::where)
+                .containsOnly(where);
+    }
+
+    @Test
+    void aMatchMadeTheDocumentsOrACallsDropsItsWhere() {
+        // The compiler refuses a where on either, and the editor has no card to clear it until 5b
+        final Where where = new Where(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
+                new Condition.Operand(RefExpression.group(1), null, null),
+                new Condition.Operand(null, new Condition.Literal.Text("keep"), null)));
+        final Template t = new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
+                new MatchExpression.Regex("(a)", null, 0), where, null, null, List.of(), null, false);
+
+        assertThat(Templates.withMatch(t, new MatchExpression.Source()).where()).isNull();
+        assertThat(Templates.withMatch(t, new MatchExpression.Named()).where()).isNull();
+    }
+
     private static Template template(final String name, final List<Declaration> declarations) {
         return new Template(ProjectText.newId(), name, null, false, null, null, declarations,
-                new MatchExpression.Regex("a", null, 0), null, null, List.of(), null, false);
+                new MatchExpression.Regex("a", null, 0), null, null, null, List.of(), null, false);
     }
 
     @Test
@@ -307,7 +344,7 @@ class TestTemplates {
 
     private static Template limited(final MatchLimits limits) {
         return new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
-                new MatchExpression.Regex("a", null, 0), limits, null, List.of(), null, false);
+                new MatchExpression.Regex("a", null, 0), null, limits, null, List.of(), null, false);
     }
 
     @Test

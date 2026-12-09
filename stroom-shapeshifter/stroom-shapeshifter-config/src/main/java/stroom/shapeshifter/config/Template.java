@@ -25,7 +25,8 @@ import java.util.Set;
 /// template is a candidate at all for a given `apply-templates`. The **guard** is a
 /// condition over things already known — scope variables, parameters, depth — evaluated before
 /// any matching is attempted; it cannot see captures, because they do not exist yet. Only then is
-/// the **match** tried against the content, and a match always consumes bytes.
+/// the **match** tried against the content, and a match always consumes bytes. A **where** beside
+/// the match decides whether what it matched is taken (design 51 §6.3).
 ///
 /// Conditional logic over what was captured belongs in the body, as `If` or
 /// `Choose`, not in the guard.
@@ -39,6 +40,8 @@ import java.util.Set;
 /// @param guard        a pre-filter over scope, or null
 /// @param param        parameters this template expects from its callers
 /// @param match        how this template matches content
+/// @param where        a condition over what the match found, which it must hold for the match to
+///                     be one (design 51 §6.3), or null
 /// @param matchLimits  how many times it may match, and which matches produce output
 /// @param captures     bindings from match groups to named scope variables
 /// @param body         the output instructions, executed once per match
@@ -55,6 +58,7 @@ public record Template(String id,
                        List<ParamDecl> param,
                        List<Declaration> declarations,
                        MatchExpression match,
+                       Where where,
                        MatchLimits matchLimits,
                        List<CaptureBinding> captures,
                        List<OutputNode> body,

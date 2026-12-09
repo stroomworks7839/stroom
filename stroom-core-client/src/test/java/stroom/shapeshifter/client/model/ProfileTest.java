@@ -71,7 +71,7 @@ class ProfileTest {
 
     private static Template template(final String name, final String mode, final boolean consume,
                                      final MatchExpression match) {
-        return new Template(ProjectText.newId(), name, mode, consume, null, null, null, match, null, null,
+        return new Template(ProjectText.newId(), name, mode, consume, null, null, null, match, null, null, null,
                 List.of(), null, false);
     }
 

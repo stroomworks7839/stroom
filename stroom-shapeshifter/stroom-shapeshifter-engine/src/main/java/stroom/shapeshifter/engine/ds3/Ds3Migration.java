@@ -144,7 +144,7 @@ public final class Ds3Migration {
                         ? template
                         : new Template(template.id(), template.name(), ROOT_MODE, template.consume(),
                         template.guard(), template.param(), template.declarations(), template.match(),
-                        template.matchLimits(),
+                        template.where(), template.matchLimits(),
                         template.captures(), template.body(), template.encoding(), template.ignoreErrors()))
                 .toList();
 
@@ -210,7 +210,7 @@ public final class Ds3Migration {
                 null,
                 List.of(),
                 declarations,
-                new MatchExpression.Source(),
+                new MatchExpression.Source(), null,
                 MatchLimits.unlimited(),
                 List.of(),
                 List.of(
@@ -280,7 +280,7 @@ public final class Ds3Migration {
                 onlyMatchGuard(node),
                 List.of(),
                 List.of(),
-                matchExpression(node),
+                matchExpression(node), null,
                 matchLimits(node),
                 captures,
                 body,

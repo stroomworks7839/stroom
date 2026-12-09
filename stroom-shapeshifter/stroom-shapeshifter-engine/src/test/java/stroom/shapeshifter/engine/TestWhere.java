@@ -1,0 +1,418 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package stroom.shapeshifter.engine;
+
+import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Severity;
+import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.function.FunctionDefinition;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Purity;
+import stroom.shapeshifter.engine.function.RunMode;
+import stroom.shapeshifter.engine.function.Services;
+import stroom.shapeshifter.engine.function.Signature;
+import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.format.json.JsonFormat;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/// A template's `where` (design 51 §6.3): a condition inside the match, which a match must hold to
+/// be one, under every dispatch strategy and over bytes and records alike.
+class TestWhere {
+
+    /// The template id of `kv`, whose attempts the licence test counts.
+    private static final String KV = "00000000-0000-0000-0000-000000000010";
+
+    /// A where taking only keys of `keep`.
+    private static final String KEEP = "{\"test\": {\"eq\": {\"left\": {\"ref\": " + group(1) + "},"
+                                       + " \"right\": {\"value\": \"keep\"}}}}";
+
+    /// A function that writes somewhere else, refused in a let.
+    private static final FunctionRegistry IMPURE = FunctionRegistry.of(
+            FunctionDefinition.of("fetch", Signature.of(Kind.STRING, Kind.STRING), Purity.IMPURE,
+                    context -> args -> TypedValue.of("fetched")),
+            FunctionDefinition.of("clock", Signature.of(Kind.STRING), Purity.CONTEXT,
+                    context -> args -> TypedValue.of("tick")));
+
+    // Each line dispatched into mode `m` by the strategy given: `kv` takes a `key=value;` its where
+    // holds for, writing its value and count, and `other` takes any token
+    private static String tokens(final String dispatch, final String where) {
+        return project("""
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                 "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
+                 "body": [{"apply-templates": {"select": GROUP1, "mode": "m", "dispatch": "DISPATCH"}},
+                          {"text": "\\n"}]},
+                {"id": "KV", "name": "kv", "mode": "m",
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "where": WHERE},
+                 "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": "#"},
+                          {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
+                {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
+                 "match": {"regex": {"pattern": "([^;]*);"}},
+                 "body": [{"text": "O"}, {"value-of": GROUP1}, {"text": ";"}]}
+                """.replace("DISPATCH", dispatch).replace("WHERE", where));
+    }
+
+    // The document dispatching its lines into mode `lines`, with the templates given
+    private static String project(final String templates) {
+        return """
+                {"name": "where", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                 "mode": "lines"}}]},
+                  TEMPLATES
+                 ]}
+                """.replace("TEMPLATES", templates.replace("KV", KV).replace("GROUP1", group(1))
+                .replace("GROUP2", group(2)));
+    }
+
+    private static String group(final int group) {
+        return "{\"parts\": [{\"capture\": {\"group\": " + group + "}}]}";
+    }
+
+    private static String label(final String label) {
+        return "{\"parts\": [{\"capture\": {\"label\": \"" + label + "\"}}]}";
+    }
+
+    private static String variable(final String name) {
+        return "{\"parts\": [{\"capture\": {\"var_id\": \"" + name + "\"}}]}";
+    }
+
+    private static CompiledProject compile(final String config) {
+        return Shapeshifter.compile(ProjectReader.read(config), FunctionRegistry.EMPTY,
+                FormatRegistry.builder().register(new JsonFormat()).build());
+    }
+
+    private static String run(final String config, final String input) {
+        return run(compile(config), input.getBytes(StandardCharsets.UTF_8), Instrument.NONE);
+    }
+
+    // What a run writes, none of its messages fatal
+    private static String run(final CompiledProject compiled, final byte[] input, final Instrument instrument) {
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Shapeshifter.run(compiled, new ByteArrayInputStream(input),
+                new XmlByteSink(output), instrument, RunMode.NORMAL, Services.NONE);
+        assertThat(messages).noneMatch(message -> message.severity() == Severity.FATAL);
+        return output.toString(StandardCharsets.UTF_8);
+    }
+
+    // The compiled template of a name
+    private static CompiledTemplate template(final CompiledProject compiled, final String name) {
+        for (final CompiledTemplate template : compiled.templates()) {
+            if (template.template().name().equals(name)) {
+                return template;
+            }
+        }
+        throw new AssertionError(name);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"strict", "lexer"})
+    void aMatchItsWhereRefusesIsNoMatchAndMovesNoCount(final String dispatch) {
+        // The second token matches kv's pattern and fails its where: other takes it, and kv's next
+        // match is its second
+        assertThat(run(tokens(dispatch, KEEP), "keep=1;drop=2;keep=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
+    }
+
+    @Test
+    void underLaxDispatchAWhereFailingAtThePatternsFirstOccurrenceFailsTheAttempt() {
+        // kv finds drop=2 first and gives up, though keep=3 lies further on, and other takes the
+        // token before it
+        assertThat(run(tokens("lax", KEEP), "drop=2;keep=3;\n")).isEqualTo("Odrop=2;K3#1;\n");
+        // other cannot take what kv gave up, and kv does not search past it (M18)
+        assertThat(run(tokens("lax", KEEP).replace("([^;]*);", "(z[^;]*);"), "drop=2;keep=3;\n"))
+                .isEqualTo("\n");
+    }
+
+    @Test
+    void underAnyDispatchAMatchItsWhereRefusesLeavesTheContentForTheOthers() {
+        assertThat(run(tokens("any", KEEP), "drop=2;keep=3;\n")).isEqualTo("Odrop=2;K3#1;\n");
+    }
+
+    @Test
+    void underClassifyAWhereThatFailsRunsNoBody() {
+        assertThat(run(tokens("classify", KEEP), "keep=1;\n")).isEqualTo("K1#1;Okeep=1;\n");
+        assertThat(run(tokens("classify", KEEP), "drop=1;\n")).isEqualTo("Odrop=1;\n");
+    }
+
+    @Test
+    void aWhereAtTheRootDecidesEachRecordOfTheStream() {
+        final String config = project("""
+                {"id": "KV", "name": "kv", "mode": "lines",
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+)\\\\n"}, "where": WHERE},
+                 "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": ";"}]},
+                {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "lines",
+                 "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
+                 "body": [{"text": "O"}, {"value-of": GROUP1}, {"text": ";"}]}
+                """.replace("WHERE", KEEP));
+        assertThat(run(config, "keep=1\ndrop=2\nkeep=3\n")).isEqualTo("K1;Odrop=2;K3;");
+    }
+
+    @Test
+    void aLetBindsNamesItsTestReadsWhichAreItsOwn() {
+        final String where = """
+                {"let": [{"substring": {"select": [GROUP1], "start": 1, "length": 2, "name": "prefix"}}],
+                 "test": {"eq": {"left": {"ref": PREFIX}, "right": {"value": "ke"}}}}
+                """.replace("GROUP1", group(1)).replace("PREFIX", variable("prefix"));
+        // The body reads the name the let bound, and finds it unset: it is the where's alone
+        final String config = tokens("strict", where).replace("{\"text\": \"K\"}",
+                "{\"text\": \"K\"}, {\"value-of\": " + variable("prefix") + "}");
+        assertThat(run(config, "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
+    }
+
+    @Test
+    void aWhereAndAGuardBothDecide() {
+        final String config = tokens("strict", KEEP).replace("\"name\": \"kv\", \"mode\": \"m\",",
+                "\"name\": \"kv\", \"mode\": \"m\", \"guard\": {\"eq\": {\"left\": {\"ref\": {\"parts\":"
+                + " [{\"function\": {\"name\": \"matchCount\"}}]}}, \"right\": {\"value\": 1}}},");
+        // The guard reads the line's count: the first line's tokens may be kv's, the second's not
+        assertThat(run(config, "keep=1;drop=2;\nkeep=3;\n")).isEqualTo("K1#1;Odrop=2;\nOkeep=3;\n");
+    }
+
+    @Test
+    void aWhereReadsTheParentsCountAsAGuardDoes() {
+        // Not the count of the template's own matches before it, which reaches 2 on the first line
+        final String parentIsFirst = "{\"test\": {\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"function\":"
+                                     + " {\"name\": \"matchCount\"}}]}}, \"right\": {\"value\": 1}}}}";
+        assertThat(run(tokens("strict", parentIsFirst), "keep=1;keep=2;keep=3;\nkeep=5;\n"))
+                .isEqualTo("K1#1;K2#2;K3#3;\nOkeep=5;\n");
+    }
+
+    @Test
+    void aWhereThatReadsNoGroupIsDecidedBeforeThePatternIsTried() {
+        // Each line's flag, captured before its tokens are dispatched, is all kv's where reads
+        final String config = project("""
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                 "declarations": [{"name": "flag", "type": "scalar"}],
+                 "match": {"regex": {"pattern": "(\\\\w+) ([^\\\\n]*)\\\\n"}},
+                 "captures": [{"name": "flag", "select": {"group": 1}}],
+                 "body": [{"apply-templates": {"select": GROUP2, "mode": "m"}}, {"text": "\\n"}]},
+                {"id": "KV", "name": "kv", "mode": "m",
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"},
+                           "where": {"test": {"eq": {"left": {"ref": FLAG}, "right": {"value": "on"}}}}},
+                 "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": ";"}]},
+                {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
+                 "match": {"regex": {"pattern": "([^;]*);"}},
+                 "body": [{"text": "O"}, {"value-of": GROUP1}, {"text": ";"}]}
+                """.replace("FLAG", variable("flag")));
+        final CompiledProject compiled = compile(config);
+        final List<String> attempts = new ArrayList<>();
+        final Instrument counting = new Instrument() {
+            @Override
+            public void stopTiming(final long parentFrameId,
+                                   final String templateId,
+                                   final long token,
+                                   final boolean matched,
+                                   final long inputOffset,
+                                   final int contentOffset) {
+                attempts.add(templateId);
+            }
+        };
+
+        final String output = run(compiled, "off a=1;b=2;\non c=3;\n".getBytes(StandardCharsets.UTF_8), counting);
+
+        assertThat(template(compiled, "kv").where().early()).isTrue();
+        assertThat(output).isEqualTo("Oa=1;Ob=2;\nK3;\n");
+        // kv's pattern is tried once, on the line whose flag is on: never on the other's two tokens
+        assertThat(attempts).filteredOn(KV::equals).hasSize(1);
+    }
+
+    @Test
+    void aWhereThatReadsAGroupIsDecidedAfterThePattern() {
+        assertThat(template(compile(tokens("strict", KEEP)), "kv").where().early()).isFalse();
+    }
+
+    @Test
+    void aWhereOverARecordReadsItsFieldsAndIsToldToItsReader() {
+        final String config = project("""
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                 "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
+                 "body": [{"call": {"function": "json", "select": [GROUP1], "name": "events"}},
+                          {"apply-templates": {"select": EVENTS, "dispatch": "DISPATCH", "mode": "events"}},
+                          {"text": "\\n"}]},
+                {"id": "00000000-0000-0000-0000-000000000012", "name": "a", "mode": "events",
+                 "match": {"record": {"fields": ["kind", "v"]},
+                           "where": {"test": {"eq": {"left": {"ref": KIND}, "right": {"value": "a"}}}}},
+                 "body": [{"text": "A"}, {"value-of": V}, {"text": "#"},
+                          {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
+                {"id": "00000000-0000-0000-0000-000000000013", "name": "b", "mode": "events",
+                 "match": {"record": {"fields": ["v"]}},
+                 "body": [{"text": "B"}, {"value-of": V}, {"text": ";"}]}
+                """.replace("EVENTS", variable("events")).replace("KIND", label("kind")).replace("V", label("v")));
+        final String input = "{\"kind\": \"a\", \"v\": 1} {\"kind\": \"b\", \"v\": 2} {\"kind\": \"a\", \"v\": 3}\n";
+
+        assertThat(run(config.replace("DISPATCH", "strict"), input)).isEqualTo("A1#1;B2;A3#2;\n");
+        assertThat(run(config.replace("DISPATCH", "lax"), input)).isEqualTo("A1#1;B2;A3#2;\n");
+        assertThat(run(config.replace("DISPATCH", "classify"), input)).isEqualTo("A1#1;B1;B2;A3#2;B3;\n");
+    }
+
+    @Test
+    void aWhereComparesCharactersWhateverEncodingsItsSidesAreIn() {
+        // The line is ISO-8859-1, so its name is é as one byte; the JSON field read from it is text
+        // the reader decoded
+        final String config = project("""
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                 "declarations": [{"name": "name", "type": "scalar"}],
+                 "match": {"regex": {"pattern": "(\\\\S+) ([^\\\\n]*)\\\\n"}},
+                 "captures": [{"name": "name", "select": {"group": 1}}],
+                 "body": [{"call": {"function": "json", "select": [GROUP2], "encoding": "utf-8", "name": "events"}},
+                          {"apply-templates": {"select": EVENTS, "mode": "events"}}, {"text": "\\n"}]},
+                {"id": "00000000-0000-0000-0000-000000000012", "name": "same", "mode": "events",
+                 "match": {"record": {"fields": ["n"]},
+                           "where": {"test": {"and": [
+                               {"eq": {"left": {"ref": N}, "right": {"ref": NAME}}},
+                               {"eq": {"left": {"ref": N}, "right": {"value": "café"}}}]}}},
+                 "body": [{"text": "same"}]},
+                {"id": "00000000-0000-0000-0000-000000000013", "name": "differs", "mode": "events",
+                 "match": {"record": {"fields": ["n"]}}, "body": [{"text": "differs"}]}
+                """.replace("EVENTS", variable("events")).replace("NAME", variable("name")).replace("N", label("n")))
+                .replace("\"utf-8\"}", "\"iso-8859-1\"}");
+        final byte[] same = concat("café ".getBytes(StandardCharsets.ISO_8859_1),
+                "{\"n\": \"café\"}\n".getBytes(StandardCharsets.UTF_8));
+        final byte[] differs = concat("cafe ".getBytes(StandardCharsets.ISO_8859_1),
+                "{\"n\": \"café\"}\n".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(run(compile(config), same, Instrument.NONE)).isEqualTo("same\n");
+        assertThat(run(compile(config), differs, Instrument.NONE)).isEqualTo("differs\n");
+    }
+
+    @Test
+    void aWhereRefusingAMatchCutShortAtTheWindowsEdgeJudgesItAgainstMore() {
+        // A window of 16: once the digits are taken, `word` reaches the edge with "abcde" and its
+        // where refuses it. Judged against more it matches the whole word, which the where takes;
+        // decided there, `letter` would win with "a" and the output would be the window's size
+        final String config = project("""
+                {"id": "00000000-0000-0000-0000-000000000012", "name": "digits", "mode": "lines",
+                 "match": {"regex": {"pattern": "(\\\\d+);"}}, "body": [{"text": "D;"}]},
+                {"id": "00000000-0000-0000-0000-000000000013", "name": "word", "mode": "lines",
+                 "match": {"regex": {"pattern": "([a-z]+)"},
+                           "where": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"value": "abcdefgh"}}}}},
+                 "body": [{"text": "W"}, {"value-of": GROUP1}, {"text": ";"}]},
+                {"id": "00000000-0000-0000-0000-000000000014", "name": "letter", "mode": "lines",
+                 "match": {"regex": {"pattern": "([a-z])"}},
+                 "body": [{"text": "L"}, {"value-of": GROUP1}, {"text": ";"}]},
+                {"id": "00000000-0000-0000-0000-000000000015", "name": "semicolon", "mode": "lines",
+                 "match": {"regex": {"pattern": ";"}}, "body": []}
+                """).replace("\"buffer_size\": 4096", "\"buffer_size\": 16");
+        assertThat(run(config, "0123456789;abcdefgh;")).isEqualTo("D;Wabcdefgh;");
+    }
+
+    @Test
+    void anEaterAfterARefusedWhereReadsTheCountTheLastWinnerLeft() {
+        // On the second line kv takes keep=1, counting 1, and refuses drop=2: deciding that changes
+        // nothing, so the eater reads kv's 1, not the line's 2
+        final String config = tokens("strict", KEEP).replace("""
+                 "body": [{"text": "O"}, {"value-of": GROUP1}, {"text": ";"}]}""".replace("GROUP1", group(1)), """
+                 "consume": true,
+                 "body": [{"text": "E#"}, {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}},
+                          {"text": ";"}]}""");
+        assertThat(run(config, "x;\nkeep=1;drop=2;\n")).isEqualTo("E#1;\nK1#1;E#1;\n");
+    }
+
+    @Test
+    void aWhereReadingItsOwnCaptureOrDeclarationIsRefused() {
+        // Both are bound once the where has taken the match: read there, they are the last match's
+        final String reads = "{\"test\": {\"eq\": {\"left\": {\"ref\": " + variable("NAME") + "},"
+                             + " \"right\": {\"value\": \"keep\"}}}}";
+        final String captured = tokens("strict", reads.replace("NAME", "key")).replace(
+                "\"name\": \"kv\", \"mode\": \"m\",",
+                "\"name\": \"kv\", \"mode\": \"m\", \"declarations\": [{\"name\": \"key\", \"type\": \"scalar\"}],"
+                + " \"captures\": [{\"name\": \"key\", \"select\": {\"group\": 1}}],");
+        assertThatThrownBy(() -> compile(captured))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'kv' reads 'key' in its where, but its captures and declarations are bound"
+                            + " only once the where has taken the match, so it would read the last match's: read"
+                            + " the group or the field itself (design 51 §6.3)");
+        final String declared = tokens("strict", reads.replace("NAME", "seen")).replace(
+                "\"name\": \"kv\", \"mode\": \"m\",",
+                "\"name\": \"kv\", \"mode\": \"m\", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],");
+        assertThatThrownBy(() -> compile(declared))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'kv' reads 'seen' in its where,");
+    }
+
+    @Test
+    void aLetThatWritesIsRefused() {
+        assertThatThrownBy(() -> compile(tokens("strict", "{\"let\": [{\"text\": \"x\"}], \"test\": "
+                                                          + KEEP.substring(9))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'kv' lets text in its where, which is no function: a where can neither"
+                            + " write nor change anything, and its let binds names with pure functions"
+                            + " (design 51 §6.4)");
+        assertThatThrownBy(() -> compile(tokens("strict", "{\"let\": [{\"upper-case\": {\"select\": ["
+                                                          + group(1) + "]}}], \"test\": " + KEEP.substring(9))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'kv' lets upper-case in its where, which binds no name, and so"
+                                        + " writes:");
+    }
+
+    @Test
+    void aLetCallingAnImpureFunctionOrAReaderIsRefused() {
+        final String let = "{\"let\": [{\"call\": {\"function\": \"FN\", \"select\": [" + group(1) + "],"
+                           + " \"name\": \"x\"}}], \"test\": " + KEEP.substring(9);
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(tokens("strict", let.replace("FN",
+                "fetch"))), IMPURE))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'kv' lets call in its where, calling 'fetch', which is impure:");
+        assertThatThrownBy(() -> compile(tokens("strict", let.replace("FN", "json"))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'kv' lets call in its where, a reader, whose events only an"
+                                        + " apply-templates dispatches:");
+        // A function that reads the run's context and changes nothing is allowed
+        assertThat(Shapeshifter.compile(ProjectReader.read(tokens("strict",
+                "{\"let\": [{\"call\": {\"function\": \"clock\", \"select\": [], \"name\": \"x\"}}], \"test\": "
+                + KEEP.substring(9))), IMPURE).templates()).isNotEmpty();
+    }
+
+    @Test
+    void theDocumentsTemplateAndANamedTemplateAreRefusedAWhere() {
+        final String document = tokens("strict", KEEP).replace("\"match\": \"source\"",
+                "\"match\": {\"source\": {}, \"where\": " + KEEP + "}");
+        assertThatThrownBy(() -> compile(document))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' has a where, but it is the document's template, matched once, and has"
+                            + " no match for a where to test (design 51 §6.3)");
+        final String named = tokens("strict", KEEP).replace("\"match\": {\"regex\": {\"pattern\": \"([^;]*);\"}}",
+                "\"match\": {\"named\": {}, \"where\": " + KEEP + "}");
+        assertThatThrownBy(() -> compile(named))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("Template 'other' has a where, but it is called by name");
+    }
+
+    private static byte[] concat(final byte[] a, final byte[] b) {
+        final byte[] both = new byte[a.length + b.length];
+        System.arraycopy(a, 0, both, 0, a.length);
+        System.arraycopy(b, 0, both, a.length, b.length);
+        return both;
+    }
+}

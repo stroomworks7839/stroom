@@ -107,6 +107,9 @@ final class ReferenceCheck {
     private boolean streamRoot;
     private boolean inApplySelect;
     private final Set<String> ownCaptures = new HashSet<>();
+    /// While a template's `where` is walked, its own captures and declarations, which are bound
+    /// only once the where has taken the match; null elsewhere.
+    private Set<String> unboundInWhere;
     /// This template's captures that declare a kind (design 25 §9), by name.
     private final Map<String, Cast> ownCasts = new HashMap<>();
     private final List<String> documentTemplates = new ArrayList<>();
@@ -237,7 +240,7 @@ final class ReferenceCheck {
         return implicit.contains(new NamedUse(template, name));
     }
 
-    /// Walk one template, once, in authored order, before [#report()]: guard, then
+    /// Walk one template, once, in authored order, before [#report()]: guard, then where,
     /// captures, then body, which is the order that decides which of two unknown names a
     /// template reports.
     void template(final Template template) {
@@ -275,6 +278,21 @@ final class ReferenceCheck {
         }
         if (template.guard() != null) {
             condition(template.guard());
+        }
+        if (template.where() != null) {
+            // A where's names are its own, declared in place as a loop's are (design 51 §6.3)
+            for (final OutputNode node : template.where().let()) {
+                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+                    bindImplicit(binding.name());
+                }
+            }
+            unboundInWhere = new HashSet<>(ownCaptures);
+            for (final Declaration declaration : template.declarations()) {
+                unboundInWhere.add(declaration.name());
+            }
+            body(template.where().let());
+            condition(template.where().test());
+            unboundInWhere = null;
         }
         for (final CaptureBinding capture : template.captures()) {
             bind(capture.name());
@@ -592,6 +610,7 @@ final class ReferenceCheck {
         }
         final String name = ref.bareName();
         if (name != null) {
+            boundBeforeWhere(name);
             elsewhere(name);
         }
         if (name != null && dispatchReads.reader(template, name) != null) {
@@ -605,6 +624,17 @@ final class ReferenceCheck {
             return;
         }
         value(ref);
+    }
+
+    // A where is decided before its template's captures and declarations are bound, so a read of
+    // one there would be the previous match's value (design 51 §6.3)
+    private void boundBeforeWhere(final String name) {
+        if (unboundInWhere != null && name != null && unboundInWhere.contains(name)) {
+            throw new ConfigException("Template '" + templateName + "' reads '" + name + "' in its where,"
+                    + " but its captures and declarations are bound only once the where has taken the"
+                    + " match, so it would read the last match's: read the group or the field itself"
+                    + " (design 51 §6.3)");
+        }
     }
 
     /// Whether a reference is a group of the current match, or reached from one through accessors.
@@ -807,6 +837,11 @@ final class ReferenceCheck {
             return;
         }
         readerEvents(ref);
+        for (final RefExpression.RefPart part : ref.parts()) {
+            if (part instanceof final RefExpression.RefPart.Capture capture) {
+                boundBeforeWhere(capture.varId());
+            }
+        }
         reads.add(new Read(template, ref, asText, bytesOk, bytesTarget, handedTo));
         // An accessor's collection and arguments are references of their own: the collection
         // read as one, the arguments as values.

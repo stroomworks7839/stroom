@@ -73,6 +73,10 @@ final class MatchCompiler {
             collect(template.guard(), template);
         }
         collect(template.body(), template);
+        if (template.where() != null) {
+            collect(template.where().let(), template);
+            collect(template.where().test(), template);
+        }
         return compileMatch(template, matchEncoding, names);
     }
 

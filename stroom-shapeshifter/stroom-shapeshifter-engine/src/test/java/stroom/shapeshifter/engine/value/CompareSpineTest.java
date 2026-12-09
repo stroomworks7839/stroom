@@ -152,7 +152,7 @@ class CompareSpineTest {
                         java.util.List.of(),
                         java.util.List.of(new stroom.shapeshifter.config.Declaration("missing",
                                 stroom.shapeshifter.config.Declaration.Type.SCALAR)),
-                        new stroom.shapeshifter.config.MatchExpression.Regex(".*", null, 0),
+                        new stroom.shapeshifter.config.MatchExpression.Regex(".*", null, 0), null,
                         new stroom.shapeshifter.config.Template.MatchLimits(0, -1, null),
                         java.util.List.of(new stroom.shapeshifter.config.CaptureBinding(
                                 "missing",

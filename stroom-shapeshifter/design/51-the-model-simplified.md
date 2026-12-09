@@ -1027,6 +1027,54 @@ so that no step leaves the corpus without a spelling for what it does. Iterating
 | 4e | **Guards go.** `Template.guard`, its JSON, `Level.guarded`, `Instrument.onGuard` and its trace, and their uses in the compiler, `RootPlanner` and `ReferenceCheck` go; the corpus's guards are rewritten as a `where`. | every golden unchanged; the full suite at the base and the head in an evening, filed in `design/benchmarks` |
 | 4f | **Events iterated** (M16, moved from 3b). `for-each` over a reader's events yields the format's natural items, built whole, which each format names; 3b refuses it, naming this step. It needs records built in the configuration (§6.7), so it follows 4b. | a fixture per format iterated; the refusal's test turned to a run |
 
+**Built, 4a, 2026-12-09.** A `where` is a template's, beside its match: `Template.where`, a `Where`
+of `let` and `test`, written inside the match's object as `"where"`, a match that is a bare name
+written as a key with an empty body beside it. The editor's edits of a template carry it through
+untouched until 5b gives it a card. It is compiled once, after the guard, into a `CompiledWhere`
+on the compiled template, and decided in `Level`: in each byte loop, strict, lax, lexer, `any`,
+`classify` and the stream root's, a match it refuses is no match, so it moves no count, no match
+number and no limit, and under lax dispatch the template has failed the attempt (M18); and for
+each record offered, beside the guard. A `where` that reads no group and no field is decided
+before the pattern is tried, from a count of group reads the interner keeps.
+
+Decided here, where the design is silent:
+
+- **A `let`'s names are the `where`'s own.** They are declared in place for it, as a loop's `as` is,
+  and unset again once it is decided, so a body reads none of them. A name bound for the body
+  would be the `where` changing something, which §6.4's line forbids.
+- **A `let` takes functions that bind a name, and nothing else.** A transform with no name writes,
+  and is refused; so are every other instruction, a call to a format, whose events only an
+  apply-templates dispatches, and a call to an `IMPURE` function.
+- **A `where` reads the parent's count**, as a guard does on the way into a level, not the count
+  of the template's own matches before it, whatever a winner has counted since the level began.
+- **The document's template and a named template are refused a `where`**: one is matched once and
+  the other is called, and neither has a match for it to test. The editor's change of a match to
+  either drops the template's `where`, which it has no card to clear until 5b.
+- **A `where` cannot read its template's own captures or declarations.** They are bound only once
+  it has taken the match, so it would read the last match's; it reads the group or the field.
+- **Deciding a `where` changes nothing**, the match frame included: it is put back as the last
+  winner left it, so an eater after a refused match reads that count, not the parent's.
+- **At a stream root, a match a `where` refuses at the window's edge is judged again** against a
+  refilled window, as a winner there is, so the output does not depend on the buffer's size.
+
+Tested: each strategy's semantics, the root and nested levels, records under strict, lax and
+classify; the `let`'s scope; a guard beside a `where`; the refusals; the licence, by counting a
+template's attempts, none on a line whose flag is off; and a JSON field decoded from UTF-8 against
+an ISO-8859-1 capture and a literal, compared as characters. Thirteen mutants, one per loop and per
+rule, each caught, and one more for each of the four rulings the review added. Every golden is
+unchanged.
+
+Measured: a project with no `where` pays one null test per candidate. `PrintInlining` first showed
+the accessor `CompiledTemplate::where` failing to inline ("unloaded signature classes") because
+nothing had loaded `CompiledWhere`; the JIT inlines an accessor only once its return type is
+loaded. `Level` now names the class in a static field, and the accessor inlines in every
+compilation. Against 96ca66270b, every `EngineBenchmark` workload, run and compile, five forks,
+three interleaved rounds: every row is within ±2% and of mixed sign but two. `json_native` run
+reads 2.0% slower in all three rounds (−1.0, −2.2, −2.9), inside the spread of its forks
+(1420 to 1648 ops/s); its inlining is otherwise identical, `offer` grown from 701 to 744 bytes,
+`guarded` inlined as before. `win_sec_strict` run reads 3.0% faster in all three, with no
+mechanism, which puts the code-layout noise of a one-line change at about that size.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,
