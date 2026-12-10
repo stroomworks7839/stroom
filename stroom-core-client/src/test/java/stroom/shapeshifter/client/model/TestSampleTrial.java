@@ -108,10 +108,13 @@ class TestSampleTrial {
     }
 
     @Test
-    void aRecordMatchIsHandedValuesAndTheOthersHaveNoPattern() {
-        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.RECORD)))
-                .isEqualTo("A record match is handed the records of a reader's events dispatched, or values, never"
+    void aPathOrValueMatchIsHandedValuesAndTheOthersHaveNoPattern() {
+        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.PATH)))
+                .isEqualTo("A path match is handed the records of a reader's events dispatched, or values, never"
                            + " text: there is nothing in a sample to try it on.");
+        assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.VALUE)))
+                .isEqualTo("A value match is handed a plain value dispatched, never the sample: there is nothing in"
+                           + " it to try the match on.");
         assertThat(SampleTrial.nothingToTry(Templates.blank(MatchKind.SOURCE)))
                 .isEqualTo("A source match has no pattern to try against a sample.");
     }
@@ -122,7 +125,7 @@ class TestSampleTrial {
                 MatchKind.DELIMITER}) {
             assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isTrue();
         }
-        for (final MatchKind kind : new MatchKind[]{MatchKind.RECORD, MatchKind.SOURCE,
+        for (final MatchKind kind : new MatchKind[]{MatchKind.PATH, MatchKind.VALUE, MatchKind.SOURCE,
                 MatchKind.ALL, MatchKind.NAMED}) {
             assertThat(SampleTrial.tries(Templates.blank(kind))).as(kind.name()).isFalse();
         }

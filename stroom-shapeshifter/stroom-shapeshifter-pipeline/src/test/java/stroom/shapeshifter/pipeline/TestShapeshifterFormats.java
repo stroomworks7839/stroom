@@ -70,10 +70,11 @@ class TestShapeshifterFormats {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "people", "body": [
                  {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                           "route": "people[*]", "name": "events"}},
+                           "name": "events"}},
                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "people"}}]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
+               "match": {"path": "people[*]"},
                "body": [{"element": {"name": "person", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "name"}}, {"text": " is "},
                                          {"capture": {"label": "age"}}]}}]}}]}
@@ -96,7 +97,7 @@ class TestShapeshifterFormats {
                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 2}}]}],
                  "encoding": "utf-8", "name": "events"}},
                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "people"}}]},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "name"}}]}}]}
              ]}
             """;
@@ -109,10 +110,11 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                  "route": "people[*]", "name": "events"}},
+                                  "name": "events"}},
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                  "mode": "people"}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record"}
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
+               "match": {"path": "people[*]"}}
              ]}
             """;
 
@@ -124,11 +126,12 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                 "route": "people[*]", "name": "events"}},
+                 "name": "events"}},
                 {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
                   {"var_id": "events"}}]}]]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people", "match": "record"},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "handed", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
+               "match": {"path": "people[*]"}},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "handed",
                "param": [{"name": "rows"}],
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
                  "mode": "people"}}]}
@@ -154,7 +157,7 @@ class TestShapeshifterFormats {
                   "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": {"record": {"fields": ["name", "age", "city", "role", "department"]}},
+               "match": "path",
                "body": [
                 {"text": "<record><name>"},
                 {"value-of": {"parts": [{"capture": {"label": "name"}}]}},
@@ -181,7 +184,7 @@ class TestShapeshifterFormats {
                            "name": "events"}},
                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "rows"}}]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "path",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
                                          {"capture": {"label": "population"}}]}}]}}]}
@@ -202,7 +205,7 @@ class TestShapeshifterFormats {
                                   "name": "events"}},
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                  "mode": "rows"}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "path",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}, {"text": " "},
                                          {"capture": {"label": "population"}}]}}]}}]}
@@ -216,11 +219,12 @@ class TestShapeshifterFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "events", "body": [
-                 {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "route": "Event[*]",
+                 {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}],
                            "name": "read"}},
                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
                    "mode": "events"}}]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
+               "match": {"path": "Event[*]"},
                "body": [{"element": {"name": "event", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "@id"}}, {"text": " "},
                                          {"capture": {"label": "EventID"}}, {"text": " by "},
@@ -570,12 +574,12 @@ class TestShapeshifterFormats {
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "items", "body": [
                      {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                               "route": "items[*]", "name": "events"}},
+                               "name": "events"}},
                      {"apply-templates": {
                      "select": {"parts": [{"capture": {"var_id": "events"}}]},
                      "mode": "items"}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "mode": "items",
-                   "match": {"record": {"fields": ["v"]}},
+                   "match": {"path": "items[*]"},
                    "body": [{"element": {"name": "v",
                      "body": [{"value-of": {"parts": [{"capture": {"label": "v"}}]}}]}}]}
                  ]}

@@ -56,11 +56,7 @@
       "id": "a6000000-0000-0000-0000-000000000002",
       "name": "record",
       "mode": "records",
-      "match": {
-        "record": {
-          "fields": ["id", "host", "payload"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "element": {
@@ -142,11 +138,7 @@
       "id": "a6000000-0000-0000-0000-000000000003",
       "name": "event",
       "mode": "payload",
-      "match": {
-        "record": {
-          "fields": ["type", "user", "file"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "if": {

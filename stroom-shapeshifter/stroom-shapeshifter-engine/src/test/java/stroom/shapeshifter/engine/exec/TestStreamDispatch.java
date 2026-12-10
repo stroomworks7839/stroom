@@ -248,7 +248,7 @@ class TestStreamDispatch {
         final String body = APPLY.replace("SELECT", PAYLOAD).replace("MODE", "rows");
         final String rows = """
                 {"id": "00000000-0000-0000-0000-000000000006", "name": "row", "mode": "rows",
-                 "match": {"record": {"fields": []}}, "body": []}""";
+                 "match": "path", "body": []}""";
 
         assertThatThrownBy(() -> compile(project(4096, body, rows))).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' reads 'payload', which is declared as bytes, to hand to mode 'rows', "
@@ -284,7 +284,7 @@ class TestStreamDispatch {
     // A mode of records and a mode a format reads, neither of which is handed a stream without a read
     private static final String READERS = """
             {"id": "00000000-0000-0000-0000-000000000008", "name": "row", "mode": "rows",
-             "match": {"record": {"fields": []}}, "body": []}""";
+             "match": "path", "body": []}""";
 
     private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}";
 

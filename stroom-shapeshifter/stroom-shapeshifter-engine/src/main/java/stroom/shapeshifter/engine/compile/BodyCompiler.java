@@ -289,8 +289,13 @@ final class BodyCompiler {
         boolean image = false;
         String readsAlone = null;
         int readers = 0;
+        // The route the mode's paths pick, which is one (TemplateUses.refuseRoutes)
+        Route route = Route.ROOT;
+        String picks = null;
         for (final CompiledTemplate candidate : candidates) {
-            if (candidate.match() instanceof final CompiledMatch.Record record) {
+            if (candidate.match() instanceof final CompiledMatch.Path record) {
+                route = record.route();
+                picks = candidate.template().name();
                 final String[] groupNames = record.groupNames();
                 for (int group = 1; group < groupNames.length; group++) {
                     union.putIfAbsent(groupNames[group], union.size() + 1);
@@ -309,7 +314,7 @@ final class BodyCompiler {
         }
         final int[][] indexes = new int[candidates.length][];
         for (int i = 0; i < candidates.length; i++) {
-            if (candidates[i].match() instanceof final CompiledMatch.Record record) {
+            if (candidates[i].match() instanceof final CompiledMatch.Path record) {
                 indexes[i] = indexes(record.groupNames(), union);
             }
         }
@@ -324,8 +329,14 @@ final class BodyCompiler {
             throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
                                       + "', read as " + read.format() + ": " + refused);
         }
-        return new RecordLevel(keys, indexes, projection,
-                format == null ? null : format.reader(read.route(), read.options(), projection, image),
+        final String routeRefused = format == null ? null : format.check(route, read.options());
+        if (routeRefused != null) {
+            throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
+                                      + "', read as " + read.format() + ", to template '" + picks + "': "
+                                      + routeRefused);
+        }
+        return new RecordLevel(keys, indexes, projection, route,
+                format == null ? null : format.reader(route, read.options(), projection, image),
                 format == null ? null : format.name(),
                 readers == 1 ? readsAlone : null,
                 format != null && format.access() == StreamSource.Access.SEEKABLE,
@@ -353,7 +364,7 @@ final class BodyCompiler {
     static Set<String> recordModes(final Project project) {
         final Set<String> modes = new HashSet<>();
         for (final Template template : project.templates()) {
-            if (template.match() instanceof MatchExpression.Record) {
+            if (template.match() instanceof MatchExpression.Path) {
                 modes.add(template.mode());
             }
         }
@@ -701,9 +712,6 @@ final class BodyCompiler {
         }
         final FunctionDefinition definition = functions.resolve(value.function());
         final List<String> given = new ArrayList<>();
-        if (value.route() != null) {
-            given.add("a route");
-        }
         if (!value.options().isEmpty()) {
             given.add("options");
         }
@@ -745,10 +753,10 @@ final class BodyCompiler {
                 select, sequences, names.intern(value.name()), signature.result() == Kind.BYTES);
     }
 
-    /// A call to a format, a reader (design 51 M16, M20): its one argument, its route and options
-    /// checked by the format, and its encoding against what the format reads. Its events are bound
-    /// to a name, which the apply-templates that dispatches them selects; the reader is made there,
-    /// for the dispatch's mode.
+    /// A call to a format, a reader (design 51 M16, M20): its one argument, its options checked by the
+    /// format, and its encoding against what the format reads. Its events are bound to a name, which
+    /// the apply-templates that dispatches them selects; the reader is made there, for the
+    /// dispatch's mode, at the route its templates pick, which the format checks then.
     private CompiledOp.CallReader readerCall(final OutputNode.Call value, final RecordFormat format) {
         arity("Format", value, RecordFormat.SIGNATURE);
         if (value.name() == null) {
@@ -756,14 +764,13 @@ final class BodyCompiler {
                                       + " returns: a reader's events are bound to a name, which an"
                                       + " apply-templates dispatches");
         }
-        final Route route = value.route() == null ? Route.ROOT : value.route();
-        final String refused = format.check(route, value.options());
+        final String refused = format.check(Route.ROOT, value.options());
         if (refused != null) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + ": " + refused);
         }
         final Encoding encoding = value.encoding() == null ? null : readerEncoding(value, format);
         return new CompiledOp.CallReader(RefCompiler.compile(value.select().getFirst(), names), encoding,
-                names.intern(value.name()), format, route, value.options());
+                names.intern(value.name()), format, value.options());
     }
 
     // The encoding a reader's call names: a text format's, which this build can decode; a binary

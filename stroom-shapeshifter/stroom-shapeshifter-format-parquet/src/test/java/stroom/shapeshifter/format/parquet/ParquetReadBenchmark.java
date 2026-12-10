@@ -86,7 +86,7 @@ public class ParquetReadBenchmark {
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                  "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows",
-               "match": {"record": {"fields": ["id", "name", "population"]}},
+               "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "id"}}, {"text": ","},
                  {"capture": {"label": "name"}}, {"text": ","}, {"capture": {"label": "population"}},
                  {"text": "\\n"}]}}]}

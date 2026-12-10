@@ -308,7 +308,6 @@
                 ]
               }
             ],
-            "route": "Event[*]",
             "name": "events"
           }
         },
@@ -341,11 +340,7 @@
     {
       "id": "a7000000-0000-0000-0000-000000000002",
       "name": "event_record",
-      "match": {
-        "record": {
-          "fields": ["System", "EventData"]
-        }
-      },
+      "match": {"path": "Event[*]"},
       "captures": [
         {
           "name": "ProviderName",
@@ -5395,7 +5390,7 @@
       "id": "a7000000-0000-0000-0000-000000000003",
       "name": "event_data",
       "mode": "event_data",
-      "match": "record",
+      "match": "path",
       "captures": [
         {
           "name": "data",

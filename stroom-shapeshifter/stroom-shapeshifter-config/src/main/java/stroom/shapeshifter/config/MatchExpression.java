@@ -175,46 +175,28 @@ public sealed interface MatchExpression {
 
     }
 
-    /// Invocable only by name. Never a candidate for `apply-templates`.
-    record Named() implements MatchExpression {
+    /// A path through a structured item (design 51 §6.1, M7): a reader's events, a record, or a map
+    /// or list the configuration built, dispatched to the template as a value rather than read
+    /// from bytes. The route is design 42's, from what was dispatched: a reader's each top-level
+    /// value, or the value handed. The root route is that value itself, a list handed being its
+    /// elements, as a mode of records has always read one. The fields a template reads are the
+    /// labels it names, each a member of what the route reached.
+    ///
+    /// @param route the route from what was dispatched to the records; [Route#ROOT] where null
+    record Path(Route route) implements MatchExpression {
 
+        /// A path, checked: no route is the root.
+        ///
+        /// @param route the route, or null for the root
+        public Path {
+            route = route == null ? Route.ROOT : route;
+        }
     }
 
-    /// A record: a map a reader filled or a configuration built, dispatched to the template as a
-    /// value rather than read from bytes (design 42 §2, design 50 §15). The same template whatever
-    /// the map's origin, so no format is named: the format is read on the apply-templates that
-    /// dispatches to it. Its fields are its labels, the map's members of those names.
+    /// A plain value (design 51 M19): a string, a number, a boolean or a date, dispatched to the
+    /// template as it is, of any of those kinds or of one. It takes the whole value as group 0.
     ///
-    /// The fields a template reads are its labels. A template that lists none takes them from the
-    /// labels its body and captures name; a list is an assertion of which fields there are and
-    /// their group order, and naming a label outside it is refused.
-    ///
-    /// @param fields the fields declared, or empty to take them from the labels read
-    /// @throws ConfigException where a field is empty or named twice
-    record Record(List<String> fields) implements MatchExpression {
-
-        public Record {
-            fields = checked(fields);
-        }
-
-        // The fields as given, checked before the copy, which would refuse a null with no word of
-        // which match: none empty, none twice
-        private static List<String> checked(final List<String> fields) {
-            if (fields == null) {
-                return List.of();
-            }
-            for (final String field : fields) {
-                if (field == null || field.isEmpty()) {
-                    throw new ConfigException("A record match's field names cannot be empty");
-                }
-            }
-            final List<String> checked = List.copyOf(fields);
-            for (int i = 0; i < checked.size(); i++) {
-                if (checked.indexOf(checked.get(i)) != i) {
-                    throw new ConfigException("A record match names field '" + checked.get(i) + "' twice");
-                }
-            }
-            return checked;
-        }
+    /// @param type the one kind it takes, or null for any plain value
+    record Value(Cast type) implements MatchExpression {
     }
 }

@@ -319,7 +319,7 @@ public class InstructionEditController extends Controller {
     }
 
     /// Whether a node is a call giving a format an encoding (design 51 M24), which the call's form
-    /// has no field for, and would drop. A reader's route and options have the format's form.
+    /// has no field for, and would drop. A reader's options have the format's form.
     ///
     /// @param node any node, null included
     /// @return true for such a call
@@ -613,7 +613,7 @@ public class InstructionEditController extends Controller {
                     final Call written = originalCall();
                     v.setReader(written == null
                             ? null
-                            : written.function(), ReadForms.routeText(written), written == null
+                            : written.function(), written == null
                             ? Map.of()
                             : written.options());
                     readerFilled = true;
@@ -784,17 +784,16 @@ public class InstructionEditController extends Controller {
         return names.isEmpty()
                 ? "the function to call, or a format to read with"
                 : "the function to call, or a format to read with: " + String.join(", ", names)
-                  + ", whose route and options follow";
+                  + ", whose options follow";
     }
 
-    // The call the form holds, its route and options from the reader's form where it names a
-    // format. A format this Stroom does not have has no form to say what it takes, so a call of
-    // one keeps the route and options written.
+    // The call the form holds, its options from the reader's form where it names a format. A
+    // format this Stroom does not have has no form to say what it takes, so a call of one keeps
+    // the options written.
     private Call call() {
         final Call formed = new Call(required(view.getField(0), "A call needs a function"),
                 selects(view.getMulti()), blankToNull(view.getField(1)));
-        return ReadForms.call(formed, formats.format(formed.function()), view.getRoute(), view.getReaderOptions(),
-                originalCall());
+        return ReadForms.call(formed, formats.format(formed.function()), view.getReaderOptions(), originalCall());
     }
 
     // The call of the card as it was opened, which the form starts from. Null for a card that was

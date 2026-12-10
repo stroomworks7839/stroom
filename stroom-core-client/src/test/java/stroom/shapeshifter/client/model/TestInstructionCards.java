@@ -25,7 +25,6 @@ import stroom.shapeshifter.config.OutputNode.Text;
 import stroom.shapeshifter.config.OutputNode.ValueOf;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
-import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
@@ -206,23 +205,23 @@ class TestInstructionCards {
     }
 
     @Test
-    void aReadersRouteAndOptionsAreShownAndACallWithNeitherShowsNothing() {
+    void aReadersOptionsAreShownAndACallWithNoneShowsNothing() {
         // Design 50 Q-P4: the card shows what a reader's call reads, so a configuration opens as it was
         assertThat(Instructions.readLine(new Call("upper", List.of(), "u"))).isNull();
-        assertThat(Instructions.readLine(new Call("json", List.of(), Route.ROOT, Map.of(), null, "e"))).isNull();
-        assertThat(Instructions.readLine(new Call("xml", List.of(), Route.parse("Event[*]"),
-                Map.of("z", "2", "a", "1"), null, "e"))).as("options in name order, whatever order they were given")
-                .isEqualTo("Event[*] a=1 z=2");
+        assertThat(Instructions.readLine(new Call("json", List.of(), Map.of(), null, "e"))).isNull();
+        assertThat(Instructions.readLine(new Call("xml", List.of(), Map.of("z", "2", "a", "1"), null, "e")))
+                .as("options in name order, whatever order they were given")
+                .isEqualTo("a=1 z=2");
     }
 
     @Test
     void aReadersCallSummarySaysWhatItReads() {
         final Call plain = new Call("json", List.of(RefExpression.group(0)), "events");
-        final Call reads = new Call("json", List.of(RefExpression.group(0)), Route.parse("people[*]"), Map.of(), null,
+        final Call reads = new Call("json", List.of(RefExpression.group(0)), Map.of("strict", "true"), null,
                 "events");
 
         assertThat(Instructions.describe(reads))
-                .isEqualTo(Instructions.describe(plain).replace(" → ", " (people[*]) → "));
+                .isEqualTo(Instructions.describe(plain).replace(" → ", " (strict=true) → "));
         assertThat(Instructions.describe(plain)).doesNotContain("(");
     }
 

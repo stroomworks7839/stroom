@@ -23,6 +23,7 @@ import stroom.dispatch.client.RestFactory;
 import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.ProjectText;
+import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
@@ -45,9 +46,9 @@ import java.util.function.IntConsumer;
 
 /// The match editor (design 44 §1): the match's **kind** as one choice, and beneath it the
 /// form that kind has — regex, pattern tree, parts, delimiter — or, for source, all and named,
-/// a sentence saying what the kind means, since they have nothing to set. A record match (design
-/// 42 §9c, step 2f) is a kind like the others, chosen here, arriving blank and edited in the record
-/// form. The body always shows
+/// a sentence saying what the kind means, since they have nothing to set. A path (design 51 step
+/// 4b1) is a kind like the others, chosen here, arriving at the root and edited in the path form;
+/// named is no match at all. The body always shows
 /// the template's match as the model holds it; choosing another kind converts the match to that
 /// kind where the engine can say what it means — a regex explodes into the tree (`explode`),
 /// the tree prints back to a regex (`print`), either wraps into a one-part sequence, and
@@ -67,7 +68,7 @@ public class MatchEditorController extends Controller {
     private final PatternTreeController treeForm;
     private final PartsController partsForm;
     private final DelimiterController delimiterForm;
-    private final RecordMatchController recordForm;
+    private final PathMatchController pathForm;
 
     private ProjectHost host;
     /// What each kind last held for this subject (design 44 §1): the picker is a choice among
@@ -88,7 +89,7 @@ public class MatchEditorController extends Controller {
                                 final PatternTreeController treeForm,
                                 final PartsController partsForm,
                                 final DelimiterController delimiterForm,
-                                final RecordMatchController recordForm) {
+                                final PathMatchController pathForm) {
         super(eventBus);
         this.view = view;
         initWidget(view);
@@ -102,7 +103,7 @@ public class MatchEditorController extends Controller {
         this.treeForm = own(treeForm);
         this.partsForm = own(partsForm);
         this.delimiterForm = own(delimiterForm);
-        this.recordForm = own(recordForm);
+        this.pathForm = own(pathForm);
         regexForm.setOnExplode(() -> convert(MatchKind.TREE));
     }
 
@@ -181,7 +182,7 @@ public class MatchEditorController extends Controller {
         treeForm.setHost(host);
         partsForm.setHost(host);
         delimiterForm.setHost(host);
-        recordForm.setHost(host);
+        pathForm.setHost(host);
     }
 
     /// A part of the library as the subject (design 44 §3): a tree, so the tree form and no kind to choose.
@@ -237,8 +238,8 @@ public class MatchEditorController extends Controller {
                 return partsForm;
             case DELIMITER:
                 return delimiterForm;
-            case RECORD:
-                return recordForm;
+            case PATH:
+                return pathForm;
             default:
                 return null;
         }
@@ -253,7 +254,10 @@ public class MatchEditorController extends Controller {
             case ALL:
                 return "Everything handed to this template is the match, as group 0. Not valid at the root.";
             case NAMED:
-                return "Invoked by name only, with a call; never a candidate for apply-templates.";
+                return "No match: invoked by name only, with a call; never a candidate for apply-templates.";
+            case VALUE:
+                return "A plain value dispatched, a string, number, boolean or date, is the match, as group 0;"
+                       + " a list or a map is not.";
             default:
                 return "";
         }
@@ -283,8 +287,8 @@ public class MatchEditorController extends Controller {
     /// choosing a kind is saying what the match is, and what the old kind held is gone whichever
     /// way round the choice goes. The one refusal left is a match that does hold a pattern the
     /// new kind cannot carry: a sequence of several parts, whose framing verbs no single pattern
-    /// expresses. A json, parquet or record match holds no pattern, so it is left and arrived at as
-    /// the plain kinds are.
+    /// expresses. A path or value match holds no pattern, so it is left and arrived at as the plain
+    /// kinds are.
     private void convert(final MatchKind kind) {
         final Template template = host.template(templateId);
         if (template == null || readOnly) {
@@ -299,7 +303,11 @@ public class MatchEditorController extends Controller {
         if (node == null || !kind.holdsPattern()) {
             // Nothing to carry into the kind: what it last held this session, else blank.
             kept.put(MatchKind.of(match), match);
-            replace(template, kept.getOrDefault(kind, Templates.blank(kind)));
+            // A path starts at its mode's route, as a new template's does
+            final MatchExpression blank = kind == MatchKind.PATH
+                    ? ReadForms.newPath(host.getProject(), template.mode())
+                    : Templates.blank(kind);
+            replace(template, kept.getOrDefault(kind, blank));
             return;
         }
         switch (kind) {

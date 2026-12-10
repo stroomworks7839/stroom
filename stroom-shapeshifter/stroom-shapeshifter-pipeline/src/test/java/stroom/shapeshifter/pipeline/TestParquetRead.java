@@ -60,7 +60,7 @@ class TestParquetRead {
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                                              "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "parquet_row", "mode": "rows",
-               "match": {"record": {"fields": ["id", "city", "population"]}},
+               "match": "path",
                "body": [{"value-of": {"parts": [{"text": "<city id=\\""}, {"capture": {"label": "id"}},
                  {"text": "\\" name=\\""}, {"capture": {"label": "city"}}, {"text": "\\" pop=\\""},
                  {"capture": {"label": "population"}}, {"text": "\\"/>\\n"}]}}]}

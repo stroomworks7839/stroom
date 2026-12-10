@@ -41,9 +41,9 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A record match compiled (design 42 §2, design 50 §15): the fields the template reads, which are
-/// its labels, listed or named, and the reader a read on the dispatch into its mode is made with by
-/// the registered format, told those fields.
+/// A path compiled (design 42 §2, design 51 §6.1): the fields the template reads, which are the
+/// labels it names, and the reader a dispatch into its mode is made with by the registered format,
+/// told those fields and the route the path picks.
 class TestMatchCompiler {
 
     /// What each reader was made with, in the order the templates compiled.
@@ -62,9 +62,9 @@ class TestMatchCompiler {
             }))
             .build();
 
-    /// The document calling a reader on its input and dispatching its events into one record
-    /// template: the reader's format, route and options as a read's JSON named them, the template's
-    /// match and the rest of its object as given.
+    /// The document calling a reader on its input and dispatching its events into one path template:
+    /// the reader's format and options as a read's JSON named them, the template's match and the rest
+    /// of its object as given.
     private static String project(final String reader, final String match, final String rest) {
         final String call = reader.replace("{\"format\": ",
                 "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"events\", \"function\": ");
@@ -81,7 +81,7 @@ class TestMatchCompiler {
                 """.formatted(call, match, rest);
     }
 
-    /// [#project(String, String, String)] reading JSON with no route.
+    /// [#project(String, String, String)] reading JSON.
     private static String project(final String match, final String rest) {
         return project(JSON, match, rest);
     }
@@ -98,36 +98,20 @@ class TestMatchCompiler {
     void theFieldsReadAreTheLabelsNamedInTheOrderTheyAreFirstNamed() {
         // The body compiles before the captures, so its labels come first; a label named again is
         // the group it already is.
-        final String read = "{\"format\": \"json\", \"route\": \"users[*]\"}";
-        final CompiledProject compiled = compile(project(read, "\"record\"",
+        final CompiledProject compiled = compile(project(JSON, "{\"path\": \"users[*]\"}",
                 ", \"body\": [" + label("b") + ", " + label("a") + ", " + label("b") + "],"
                 + " \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
                 + " \"captures\": [{\"name\": \"c\", \"select\": {\"label\": \"c\"}}]"));
 
         assertThat(fields).containsExactly(List.of("b", "a", "c"));
         assertThat(matches).containsExactly(Route.parse("users[*]"));
-        assertThat(compiled.templates()[1].match()).isInstanceOfSatisfying(CompiledMatch.Record.class,
+        assertThat(compiled.templates()[1].match()).isInstanceOfSatisfying(CompiledMatch.Path.class,
                 match -> assertThat(match.groupNames()).containsExactly(null, "b", "a", "c"));
     }
 
     @Test
-    void listedFieldsAreTheFieldsAndTheirOrderWhateverIsRead() {
-        compile(project("{\"record\": {\"fields\": [\"x\", \"y\", \"z\"]}}", ", \"body\": [" + label("z") + "]"));
-
-        assertThat(fields).containsExactly(List.of("x", "y", "z"));
-    }
-
-    @Test
-    void aLabelOutsideTheListIsRefused() {
-        assertThatThrownBy(() -> compile(project("{\"record\": {\"fields\": [\"x\", \"y\"]}}",
-                ", \"body\": [" + label("w") + "]")))
-                .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("No label 'w' in this template's match; it has [x, y]");
-    }
-
-    @Test
     void aTemplateReadingNoFieldsGetsAReaderForNone() {
-        compile(project("\"record\"", ", \"body\": [{\"text\": \"x\"}]"));
+        compile(project("\"path\"", ", \"body\": [{\"text\": \"x\"}]"));
 
         assertThat(fields).containsExactly(List.of());
     }
@@ -136,12 +120,12 @@ class TestMatchCompiler {
     void theReaderIsToldWhetherTheTemplateReadsGroupZero() {
         // Design 42 §3: an image that has to be made is made only where something reads it, by a
         // reference, a capture or a hand-on of the record whole.
-        compile(project("\"record\"", ", \"body\": [" + label("a") + "]"));
-        compile(project("\"record\"", ", \"body\": [{\"value-of\": {\"parts\": [{\"capture\": {\"group\": 0}}]}}]"));
-        compile(project("\"record\"", ", \"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
+        compile(project("\"path\"", ", \"body\": [" + label("a") + "]"));
+        compile(project("\"path\"", ", \"body\": [{\"value-of\": {\"parts\": [{\"capture\": {\"group\": 0}}]}}]"));
+        compile(project("\"path\"", ", \"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
                                      + "[{\"capture\": {\"group\": 0}}]}, \"mode\": \"words\"}}],"
                                      + " \"declarations\": []"));
-        compile(project("\"record\"", ", \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
+        compile(project("\"path\"", ", \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
                                      + " \"captures\": [{\"name\": \"c\", \"select\": {\"group\": 0}}]"));
 
         assertThat(images).containsExactly(false, true, true, true);
@@ -162,11 +146,11 @@ class TestMatchCompiler {
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
-                   "match": "record", "body": [{"call-template": {"name": "emit"}}]},
-                  {"id": "00000000-0000-0000-0000-000000000003", "name": "emit", "match": "named",
+                   "match": "path", "body": [{"call-template": {"name": "emit"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "emit",
                    "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
                 """);
-        compile(project("\"record\"", ", \"body\": [" + label("a") + "], \"guard\": {\"eq\": {"
+        compile(project("\"path\"", ", \"body\": [" + label("a") + "], \"guard\": {\"eq\": {"
                                      + "\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
                                      + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}"));
 
@@ -187,7 +171,7 @@ class TestMatchCompiler {
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
-                   "match": "record", "body": [%s]}]}
+                   "match": "path", "body": [%s]}]}
                 """.formatted(label("a")));
 
         assertThat(images).containsExactly(false);
@@ -195,7 +179,7 @@ class TestMatchCompiler {
 
     @Test
     void aFormatWithNoReaderIsRefusedByName() {
-        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project("\"record\"", ""))))
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project("\"path\"", ""))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Unknown function or format: 'json' (no functions or formats are registered)");
     }
@@ -218,8 +202,8 @@ class TestMatchCompiler {
                 }))
                 .build();
 
-        Shapeshifter.compile(ProjectReader.read(project("{\"format\": \"parquet\", \"route\": \"orders[*]\"}",
-                "\"record\"",
+        Shapeshifter.compile(ProjectReader.read(project("{\"format\": \"parquet\"}",
+                "{\"path\": \"orders[*]\"}",
                 ", \"body\": [" + label("sku") + ", " + label("qty") + "]")), FunctionRegistry.EMPTY, both);
 
         assertThat(parquet).containsExactly(Route.parse("orders[*]"));
@@ -258,15 +242,15 @@ class TestMatchCompiler {
                 .build();
 
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project(
-                "{\"format\": \"json\", \"route\": \"users[*]\"}", "\"record\"", "")), FunctionRegistry.EMPTY,
-                routeless))
+                JSON, "{\"path\": \"users[*]\"}", "")), FunctionRegistry.EMPTY, routeless))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls json: The json format takes no route, and was given users[*]");
+                .hasMessage("Template 'source' dispatches 'events', read as json, to template 'people': The json"
+                            + " format takes no route, and was given users[*]");
     }
 
     @Test
     void aParquetCallWithOnlyJsonRegisteredIsRefusedByName() {
-        assertThatThrownBy(() -> compile(project("{\"format\": \"parquet\"}", "\"record\"", "")))
+        assertThatThrownBy(() -> compile(project("{\"format\": \"parquet\"}", "\"path\"", "")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Unknown function or format: 'parquet'");
     }
@@ -284,7 +268,7 @@ class TestMatchCompiler {
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
-                   "match": "record", "body": [%s]},
+                   "match": "path", "body": [%s]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "words", "mode": "words",
                    "match": {"regex": {"pattern": "[a-z]+"}}, "body": [%s]}]}
                 """.formatted(label("a"), label("b"))))

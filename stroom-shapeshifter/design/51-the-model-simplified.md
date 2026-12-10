@@ -1075,6 +1075,74 @@ reads 2.0% slower in all three rounds (−1.0, −2.2, −2.9), inside the sprea
 `guarded` inlined as before. `win_sec_strict` run reads 3.0% faster in all three, with no
 mechanism, which puts the code-layout noise of a one-line change at about that size.
 
+**Built, 4b1, 2026-12-10.** 4b was split in two. 4b1 is the model, the compiler and the editor;
+4b2 teaches the JSON, XML and Parquet readers to walk several routes at once, and until it is built
+a mode's paths are at one route. `MatchExpression.Path` takes a route, the bare name `"path"` the
+root; `Record` and `Named` are gone, and a template with no match is called by name (M11), a
+`where` without one refused by the model. `MatchExpression.Value` takes any plain value or one
+`Cast` (M19). The route moves from the reader's call to its templates: `OutputNode.Call` has no
+route, and `RecordLevel` reads the route its mode's paths pick. The corpus's ten native fixtures
+and three xmlbench projects are rewritten; every golden is unchanged.
+
+Decided here, where the design is silent:
+
+- **A path lists no fields.** Its fields are the labels its body reads, as §5.4 has a reader
+  decode only what is read; a template that calls another makes each field it names whole, and
+  the record's image.
+- **A path at the root handed a list takes its elements**, each a record, as a reader's events
+  at the root are; any other value is one record.
+- **A value template in the mode the document dispatches its input into is refused**: the input
+  is bytes, and a value template is handed a value. Beside a path in a mode, it is refused as a
+  byte template is: a mode reads one kind.
+- **A mode's route is checked where its reader is made**, in `TemplateUses.refuseRoutes`: a path
+  inside another of its mode is refused for good, naming both (M14), an element by its position
+  counted as inside every element and every element inside one, either way round; paths at routes
+  that do not nest are refused naming 4b2.
+- **A value template takes the value whole, or not at all.** Beside byte templates in a mode, it is
+  offered the value only while nothing of it is eaten or cut out: once a byte template has taken a
+  prefix, what is left is no longer the value. A dispatched group of the input is a value as any
+  other, a string.
+- **A stream root's dispatch of a value into value templates is allowed**: its apply-templates are
+  dispatches like any other's, and the refusal of a value template in the root's mode is for a
+  document that loops over its input.
+- **The reader's trial runs the mode itself.** `Templates.readExperiment` dispatches the reader's
+  events strict into the mode its dispatch names, with every template of the project but the
+  document's, so what is listed is what the mode's own paths take. Where nothing dispatches the
+  events yet, or the mode has no path template yet, the reader is tried apart, in a mode of its
+  own where one path at the root takes every record: a mode an author is rewriting may still hold
+  byte templates, beside which a path would be refused.
+- **The editor's path form is its route**, typed in the workbench and refused where it is no
+  route; the call card loses its route box, and a template made a path, new in a mode of records,
+  on the match line or in the workbench, is a path at the route the mode's paths already pick.
+
+Tested: the model's and the JSON's paths, values and the matchless template; the compile's
+refusals, nested and apart, either listed first, and a value beside a path; a value matched by
+kind and by any kind, run over the JSON reader, what each kind takes, and a value not taken again
+once a byte template has eaten some of it, strict and under `any`; a stream root dispatching a
+value; the projections a path reads; the editor's path form, kinds and trial, and its stories. Ten
+mutants, one per rule, each caught by a failed assertion, the route a new path takes by its story;
+and each of the review's fixes undone, its test failing.
+
+Not reached yet: a map or a list dispatched anywhere but into paths ends the run with
+`IllegalStateException` ("A map has no byte form"), as `Body.apply` makes non-byte content UTF-8,
+so a value template's refusal of a collection is tested on `CompiledMatch.Value` alone. It was so
+before this step, for byte modes.
+
+Measured: the reader rows, `json_native`, `xml_native` and `json_in_log_line`, run and compile,
+against f0d8280b9f, five forks, three interleaved rounds. Every run row is within ±3.5% and of
+mixed sign (`json_native` +1.8, −0.5, −3.1; `xml_native` +2.5, −1.6, −2.0; `json_in_log_line`
++3.5, −0.8, +0.1). `json_native`'s compile reads slower in all three rounds (−2.8, −1.0, −1.7), about
+0.1 µs of 3.5 µs, paid once a project. The compile now checks the routes in a pass of its own and
+gathers a path's fields from the labels its body reads; which of them costs it is not probed. The
+other compile rows are of mixed sign.
+
+After the review put a value test in the strict and `any` loops, every workload's run against
+f0d8280b9f, the same way: the mean of the fifteen rows is −1.0%. `win_sec_strict` reads slower in
+every fork of every round (−2.5, −3.1, −2.0; forks within 3.5%), which is the strict loop's shape;
+whether the per-record test or the value carried through `dispatch` costs it is not probed.
+`regex_lines` (−3.6) and `avro_users` (−6.0) owe their means to single slow forks (767 against
+about 915; 318 against about 385), the bimodal kind; the rest are within ±3.6 and of mixed sign.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,

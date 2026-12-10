@@ -21,7 +21,6 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
@@ -370,19 +369,18 @@ public sealed interface CompiledOp {
     /// A call to a format, a reader (design 51 M16): its events, unread, bound to a name. The
     /// apply-templates that dispatches them reads them with the reader made for its mode, when the
     /// project compiled where the compile followed them there, or as it runs from this call's
-    /// format, route and options where they were handed on (step 3c).
+    /// format and options where they were handed on (step 3c), at the route the mode's templates
+    /// pick (design 51 step 4b).
     ///
     /// @param bytes    what the reader reads
     /// @param encoding the encoding the call says the bytes are in, or null for their own (M24)
     /// @param name     the name the events are bound to
     /// @param format   the format called
-    /// @param route    where its records are, from where the format starts
     /// @param options  the format's options, by name
     record CallReader(CompiledRef bytes,
                       Encoding encoding,
                       VarName name,
                       RecordFormat format,
-                      Route route,
                       Map<String, String> options) implements CompiledOp, TypedValue.Events.Reading {
 
         @Override

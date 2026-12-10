@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.Message;
@@ -31,9 +32,11 @@ import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -171,7 +174,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         final Set<String> recordModes = BodyCompiler.recordModes(project);
         for (final Template template : project.templates()) {
             if (recordModes.contains(template.mode()) && matchesBytes(template.match())) {
-                throw new ConfigException("Template '" + template.name() + "' matches bytes in "
+                throw new ConfigException("Template '" + template.name() + "' " + matches(template.match()) + " in "
                                           + modeName(template.mode()) + ", whose other templates read records:"
                                           + " a mode reads one kind");
             }
@@ -180,19 +183,91 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                 .filter(template -> template.match() instanceof MatchExpression.Source)
                 .findFirst()
                 .orElse(null);
-        if (document != null && RootPlanner.streamRoot(document, reads)) {
-            // A stream root's apply-templates are dispatches like any other's (design 50 Q-P8)
-            return;
-        }
         final OutputNode.ApplyDirective root = document == null ? null : RootPlanner.applyDirective(document.body());
         // With no document template, or none that applies templates, the input goes to the
         // default mode, as the root plan sends it.
         final String rootMode = root == null ? null : root.mode();
+        if (document != null && RootPlanner.streamRoot(document, reads)) {
+            // A stream root's apply-templates are dispatches like any other's (design 50 Q-P8)
+            return;
+        }
+        for (final Template template : project.templates()) {
+            if (template.match() instanceof MatchExpression.Value && Objects.equals(template.mode(), rootMode)) {
+                throw new ConfigException("Template '" + template.name() + "' matches plain values in "
+                                          + modeName(rootMode) + ", which the document dispatches its input into:"
+                                          + " the input is bytes, and a value template is handed a value"
+                                          + " (design 51 M19)");
+            }
+        }
         if (recordModes.contains(rootMode)) {
             throw new ConfigException("The document dispatches its input into " + modeName(rootMode)
                                       + ", whose templates are records: the input is bytes, and a record is"
                                       + " handed a value");
         }
+    }
+
+    /// The paths of a mode are at one route (design 51 M14): the record is what the outermost pick
+    /// picks, and what lies inside it is reached by dispatching it to a mode of its own, so a path
+    /// inside another's is refused for good. Two paths of one mode at routes that do not nest are
+    /// refused until the readers walk several routes at once (design 51 step 4b2).
+    ///
+    /// @param project the configuration
+    /// @throws ConfigException naming both templates
+    static void refuseRoutes(final Project project) {
+        final Map<String, Template> first = new HashMap<>();
+        for (final Template template : project.templates()) {
+            if (!(template.match() instanceof final MatchExpression.Path path)) {
+                continue;
+            }
+            final Template other = first.putIfAbsent(template.mode(), template);
+            if (other == null) {
+                continue;
+            }
+            final Route route = path.route();
+            final Route before = ((MatchExpression.Path) other.match()).route();
+            if (route.equals(before)) {
+                continue;
+            }
+            if (inside(route, before) || inside(before, route)) {
+                final boolean deeper = inside(route, before);
+                throw new ConfigException("Template '" + (deeper ? template : other).name() + "' picks "
+                                          + shown(deeper ? route : before) + " in " + modeName(template.mode())
+                                          + ", inside " + shown(deeper ? before : route) + ", which template '"
+                                          + (deeper ? other : template).name() + "' picks: a mode's record is its"
+                                          + " outermost pick, and what lies inside it is reached by dispatching"
+                                          + " the record to a mode of its own (design 51 M14)");
+            }
+            throw new ConfigException("Templates '" + other.name() + "' and '" + template.name() + "' pick "
+                                      + shown(before) + " and " + shown(route) + " in " + modeName(template.mode())
+                                      + ": a mode's paths are at one route until a reader walks several at once"
+                                      + " (design 51 step 4b2)");
+        }
+    }
+
+    // Whether a record `inner` reaches may lie inside one `outer` reaches: `outer`'s steps lead the
+    // way to it, each the same step, or an element's position against every element either way
+    private static boolean inside(final Route inner, final Route outer) {
+        if (outer.steps().size() >= inner.steps().size()) {
+            return false;
+        }
+        for (int i = 0; i < outer.steps().size(); i++) {
+            final Route.Step step = outer.steps().get(i);
+            final Route.Step along = inner.steps().get(i);
+            if (!step.equals(along) && !overlap(step, along)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Whether two steps reach an element in common: every element and one by its position
+    private static boolean overlap(final Route.Step step, final Route.Step along) {
+        return step instanceof Route.Step.Each && along instanceof Route.Step.Index
+               || step instanceof Route.Step.Index && along instanceof Route.Step.Each;
+    }
+
+    private static String shown(final Route route) {
+        return route.isRoot() ? "the value dispatched" : "'" + route.text() + "'";
     }
 
     /// A read hands a mode records (design 50 §15): a mode a read reaches holds `record`
@@ -279,7 +354,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                                          final String format) {
         for (final Template template : project.templates()) {
             if (Objects.equals(template.mode(), directive.mode()) && matchesBytes(template.match())) {
-                throw new ConfigException("Template '" + template.name() + "' matches bytes in "
+                throw new ConfigException("Template '" + template.name() + "' " + matches(template.match()) + " in "
                                           + modeName(directive.mode()) + ", which template '" + reading.name()
                                           + "' dispatches the events of its " + format + " reader into: a reader"
                                           + " hands a mode records, and only record templates match them");
@@ -287,12 +362,17 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    // Whether a template matches bytes: neither a record, nor the document's, nor a named one,
-    // which read nothing and may share any mode
+    // Whether a template matches bytes, or a plain value handed as one: neither a path, nor the
+    // document's, nor a named one, with no match, which read nothing and may share any mode
     private static boolean matchesBytes(final MatchExpression match) {
-        return !(match instanceof MatchExpression.Record)
-               && !(match instanceof MatchExpression.Source)
-               && !(match instanceof MatchExpression.Named);
+        return match != null
+               && !(match instanceof MatchExpression.Path)
+               && !(match instanceof MatchExpression.Source);
+    }
+
+    // What a template that is no path matches, in words
+    private static String matches(final MatchExpression match) {
+        return match instanceof MatchExpression.Value ? "matches plain values" : "matches bytes";
     }
 
     private static String modeName(final String mode) {

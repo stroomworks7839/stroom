@@ -49,11 +49,7 @@
       "id": "b1a7c2d2-0002-4a10-9f02-cccccccccccc",
       "name": "reading",
       "mode": "rows",
-      "match": {
-        "record": {
-          "fields": ["day", "at", "local_at", "precise_at", "time", "price", "total", "id", "count", "level", "ratio", "half", "reading", "ok", "legacy", "tag"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "value-of": {

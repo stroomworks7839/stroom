@@ -56,11 +56,7 @@
       "id": "b1a7c2d1-0002-4a10-9f02-cccccccccccc",
       "name": "order",
       "mode": "rows",
-      "match": {
-        "record": {
-          "fields": ["id", "customer", "items"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "element": {
@@ -121,7 +117,7 @@
       "id": "b1a7c2d1-0003-4a10-9f02-cccccccccccc",
       "name": "customer",
       "mode": "customer",
-      "match": "record",
+      "match": "path",
       "body": [
         {
           "element": {
@@ -172,7 +168,7 @@
       "id": "b1a7c2d1-0004-4a10-9f02-cccccccccccc",
       "name": "item",
       "mode": "items",
-      "match": "record",
+      "match": "path",
       "body": [
         {
           "element": {

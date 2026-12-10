@@ -1,0 +1,22 @@
+<!DOCTYPE ui:UiBinder SYSTEM "http://dl.google.com/gwt/DTD/xhtml.ent">
+<ui:UiBinder xmlns:ui="urn:ui:com.google.gwt.uibinder"
+             xmlns:form="urn:import:stroom.widget.form.client"
+             xmlns:t="urn:import:stroom.widget.text.client"
+             xmlns:g="urn:import:com.google.gwt.user.client.ui">
+    <!-- A path match (design 51 step 4b1): the route to the nodes it takes. Its fields are the
+         labels its body reads. -->
+    <g:FlowPanel styleName="workbench-form__right">
+        <g:FlowPanel styleName="workbench-form__section">
+            <t:Html styleName="workbench-form__heading">Path <span class="workbench-form__heading-note">(where the nodes it takes are, e.g. Event[*] or people[*]; blank is what is dispatched itself, a list's elements each)</span></t:Html>
+            <g:FlowPanel styleName="edit-form__step-row">
+                <t:Label styleName="edit-form__limit-label" text="Route"/>
+                <form:TextBox ui:field="route" styleName="edit-form__input clause-row__value" ariaLabel="Route"
+                              placeholder="what is dispatched"/>
+            </g:FlowPanel>
+            <t:Label ui:field="error" styleName="workbench-form__error"/>
+        </g:FlowPanel>
+        <g:FlowPanel styleName="workbench-form__section">
+            <t:Label ui:field="description" styleName="edit-form__description"/>
+        </g:FlowPanel>
+    </g:FlowPanel>
+</ui:UiBinder>

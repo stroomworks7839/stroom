@@ -19,9 +19,11 @@ package stroom.shapeshifter.client.model;
 import stroom.shapeshifter.client.component.Delimiter;
 import stroom.shapeshifter.client.component.Parts;
 import stroom.shapeshifter.client.component.Regex;
+import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.PatternNode;
+import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
@@ -42,15 +44,17 @@ class TestMatchKind {
         assertThat(Templates.blank(MatchKind.DELIMITER))
                 .as("a delimiter needs one, and a line is the usual")
                 .isEqualTo(new MatchExpression.Delimiter("\n", null, null, null));
-        assertThat(Templates.blank(MatchKind.RECORD)).isEqualTo(new MatchExpression.Record(List.of()));
+        assertThat(Templates.blank(MatchKind.PATH)).isEqualTo(new MatchExpression.Path(Route.ROOT));
+        assertThat(Templates.blank(MatchKind.VALUE)).isEqualTo(new MatchExpression.Value(null));
+        assertThat(Templates.blank(MatchKind.NAMED)).as("a named template has no match").isNull();
     }
 
     @Test
     void theKindsWithoutAPatternAreLeftBehindWhenOneIsChosen() {
-        // Source, all, named and a record hold no pattern to carry, so switching to a pattern kind starts
-        // blank rather than being refused - which is what switching away from one already did.
+        // Source, all, named, a path and a value hold no pattern to carry, so switching to a pattern kind
+        // starts blank rather than being refused - which is what switching away from one already did.
         for (final MatchKind kind : new MatchKind[]{MatchKind.SOURCE, MatchKind.ALL, MatchKind.NAMED,
-                MatchKind.DELIMITER, MatchKind.RECORD}) {
+                MatchKind.DELIMITER, MatchKind.PATH, MatchKind.VALUE}) {
             final MatchExpression match = Templates.blank(kind);
             assertThat(Templates.singlePattern(match)).as(kind.label()).isNull();
             assertThat(Templates.holdsPattern(match)).as(kind.label()).isFalse();
@@ -85,19 +89,38 @@ class TestMatchKind {
     }
 
     @Test
-    void aRecordIsNamedForWhatItIsAndDescribedByItsFields() {
-        assertThat(MatchKind.of(new MatchExpression.Record(List.of()))).isEqualTo(MatchKind.RECORD);
-        assertThat(Templates.kind(new MatchExpression.Record(List.of("sku")))).isEqualTo("record");
-        assertThat(Templates.describe(new MatchExpression.Record(List.of("sku")))).isEqualTo("fields sku");
-        assertThat(Templates.describe(new MatchExpression.Record(List.of()))).isEqualTo("fields as read");
-        assertThat(Templates.holdsPattern(new MatchExpression.Record(List.of()))).isFalse();
-        assertThat(MatchLine.spells(new MatchExpression.Record(List.of()))).isTrue();
+    void aPathIsNamedForWhatItIsAndDescribedByItsRoute() {
+        final MatchExpression.Path items = new MatchExpression.Path(Route.parse("items[*]"));
+        assertThat(MatchKind.of(items)).isEqualTo(MatchKind.PATH);
+        assertThat(Templates.kind(items)).isEqualTo("path");
+        assertThat(Templates.describe(items)).isEqualTo("at items[*]");
+        assertThat(Templates.describe(new MatchExpression.Path(Route.ROOT))).isEqualTo("what is dispatched");
+        assertThat(Templates.holdsPattern(items)).isFalse();
+        assertThat(MatchLine.spells(items)).isTrue();
+    }
+
+    @Test
+    void aValueIsNamedForWhatItIsAndDescribedByItsType() {
+        final MatchExpression.Value integer = new MatchExpression.Value(Cast.INTEGER);
+        assertThat(MatchKind.of(integer)).isEqualTo(MatchKind.VALUE);
+        assertThat(Templates.kind(integer)).isEqualTo("value");
+        assertThat(Templates.describe(integer)).isEqualTo("a value of type integer");
+        assertThat(Templates.describe(new MatchExpression.Value(null))).isEqualTo("any plain value");
+        assertThat(MatchLine.spells(integer)).isFalse();
+    }
+
+    @Test
+    void noMatchIsANamedTemplate() {
+        // Design 51 M11: a template with no match is called by name
+        assertThat(MatchKind.of(null)).isEqualTo(MatchKind.NAMED);
+        assertThat(Templates.kind(null)).isEqualTo("named");
+        assertThat(Templates.describe((MatchExpression) null)).isEqualTo("named");
     }
 
     @Test
     void thePickerOffersEveryKind() {
         // Design 50 step 2d: a format is called as a reader, so it is no kind of match
         assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
-        assertThat(MatchKind.OFFERED).last().isEqualTo(MatchKind.RECORD);
+        assertThat(MatchKind.OFFERED).last().isEqualTo(MatchKind.VALUE);
     }
 }

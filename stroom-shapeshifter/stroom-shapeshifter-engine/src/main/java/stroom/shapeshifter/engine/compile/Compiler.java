@@ -158,6 +158,8 @@ public final class Compiler {
         final Functions functions = new Functions(registry, formats);
         // What each dispatch reads, by the reader's events it selects (design 51 M16)
         final Reads dispatchReads = Reads.of(project.templates(), formats);
+        // A mode's records are at one route, which its reader is made for (design 51 M14, step 4b)
+        TemplateUses.refuseRoutes(project);
         // A transcode-family source (design 19 phase 6) is decoded whole to UTF-8 before the
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
@@ -236,7 +238,7 @@ public final class Compiler {
             // guard is decided for each record (design 50 Q-P6), so what it reads of group 0 it
             // reads of the record, and is a reason for a reading to make an image; any other
             // template's guard is decided before its match is, and is not.
-            final boolean perRecord = template.match() instanceof MatchExpression.Record;
+            final boolean perRecord = template.match() instanceof MatchExpression.Path;
             final int read = names.setAsideWholeRead();
             final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
             names.instruction(null);
@@ -297,12 +299,11 @@ public final class Compiler {
         if (where == null) {
             return null;
         }
-        if (template.match() instanceof MatchExpression.Source
-            || template.match() instanceof MatchExpression.Named) {
-            throw new ConfigException("Template '" + template.name() + "' has a where, but "
-                                      + (template.match() instanceof MatchExpression.Source
-                    ? "it is the document's template, matched once"
-                    : "it is called by name") + ", and has no match for a where to test (design 51 §6.3)");
+        // A template with no match is refused one by the model
+        if (template.match() instanceof MatchExpression.Source) {
+            throw new ConfigException("Template '" + template.name() + "' has a where, but it is the document's"
+                                      + " template, matched once, and has no match for a where to test (design 51"
+                                      + " §6.3)");
         }
         final int groups = names.groupReads();
         names.instruction("where");

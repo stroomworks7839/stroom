@@ -42,10 +42,10 @@ class TestBytesValues {
                "declarations": [{"name": "file", "type": "bytes"}],
                "captures": [{"name": "file", "select": {"group": 0}}],
                "body": BODY},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "show", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "show",
                "param": [{"name": "p"}],
                "body": SHOW},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "pass", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "pass",
                "param": [{"name": "q"}],
                "body": [{"call-template": {"name": "show", "with-param": [["p", @q]]}}]}
              ]}
@@ -63,7 +63,7 @@ class TestBytesValues {
                "match": {"regex": {"pattern": "<p>(.*)</p>\\\\n"}},
                "captures": [{"name": "payload", "select": {"group": 1}}],
                "body": BODY},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "show", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "show",
                "param": [{"name": "p"}],
                "body": SHOW}
              ]}

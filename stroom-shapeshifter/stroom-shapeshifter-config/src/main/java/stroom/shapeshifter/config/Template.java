@@ -39,7 +39,8 @@ import java.util.Set;
 ///                     declaring any is a compile-time error — and restart no list
 /// @param guard        a pre-filter over scope, or null
 /// @param param        parameters this template expects from its callers
-/// @param match        how this template matches content
+/// @param match        how this template matches content; null for a template called by name
+///                     alone, which no apply-templates offers anything (design 51 M11)
 /// @param where        a condition over what the match found, which it must hold for the match to
 ///                     be one (design 51 §6.3), or null
 /// @param matchLimits  how many times it may match, and which matches produce output
@@ -78,6 +79,18 @@ public record Template(String id,
         captures = captures == null ? List.of() : List.copyOf(captures);
         body = body == null ? List.of() : List.copyOf(body);
         matchLimits = matchLimits == null ? MatchLimits.unlimited() : matchLimits;
+        if (match == null && where != null) {
+            throw new ConfigException("Template '" + name + "' has a where, but no match for it to test: it is"
+                                      + " called by name (design 51 §6.3)");
+        }
+    }
+
+    /// Whether the template is called by name alone: it has no match, and no apply-templates offers
+    /// it anything (design 51 M11).
+    ///
+    /// @return whether it has no match
+    public boolean named() {
+        return match == null;
     }
 
     /// A parameter a template expects.

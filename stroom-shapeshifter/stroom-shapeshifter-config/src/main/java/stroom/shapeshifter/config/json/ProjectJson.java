@@ -202,7 +202,7 @@ public final class ProjectJson {
                 node.has("guard") ? ConditionJson.readCondition(node.get("guard")) : null,
                 JsonFields.list(node.get("param"), "param", ProjectJson::readParamDecl),
                 JsonFields.list(node.get("declarations"), "declarations", ProjectJson::readDeclaration),
-                MatchJson.readMatch(MatchJson.withoutWhere(JsonFields.required(node, "match", "template"))),
+                MatchJson.readOptionalMatch(node.get("match")),
                 MatchJson.readWhere(node.get("match")),
                 node.has("match_limits") ? readMatchLimits(node.get("match_limits")) : MatchLimits.unlimited(),
                 JsonFields.list(node.get("captures"), "captures", ReferenceJson::readCapture),
@@ -228,7 +228,9 @@ public final class ProjectJson {
         if (!template.declarations().isEmpty()) {
             node.put("declarations", JsonFields.array(template.declarations(), ProjectJson::writeDeclaration));
         }
-        node.put("match", MatchJson.writeMatch(template.match(), template.where()));
+        if (template.match() != null) {
+            node.put("match", MatchJson.writeMatch(template.match(), template.where()));
+        }
         node.put("match_limits", writeMatchLimits(template.matchLimits()));
         if (!template.captures().isEmpty()) {
             node.put("captures", JsonFields.array(template.captures(), ReferenceJson::writeCapture));

@@ -57,11 +57,11 @@ class TestReaderCalls {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": DECLARATIONS, "body": BODY},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "path",
                "body": []},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "LINE_NAME", "mode": "lines",
                "match": {"regex": {"pattern": "x"}}, "body": LINE_BODY},
-              {"id": "00000000-0000-0000-0000-000000000004", "name": "named", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000004", "name": "named",
                "param": NAMED_PARAMS, "body": NAMED_BODY}
              ]}
             """;
@@ -304,23 +304,6 @@ class TestReaderCalls {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' calls lines and writes what it returns: a reader's events are bound"
                             + " to a name, which an apply-templates dispatches");
-    }
-
-    @Test
-    void aRouteOnAFunctionIsRefused() {
-        assertThatThrownBy(() -> compile(call("upper", DOCUMENT, null, null).replace("\"select\"",
-                "\"route\": \"a[*]\", \"select\"")))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' gives function 'upper' a route, which only a format's call takes"
-                            + " (design 51 M16, M24)");
-    }
-
-    @Test
-    void aRouteAFormatTakesNoneOfIsRefused() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, null).replace("\"select\"",
-                "\"route\": \"a[*]\", \"select\"")))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls lines: The lines format takes no route, and was given a[*]");
     }
 
     @Test

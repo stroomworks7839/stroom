@@ -456,7 +456,7 @@ class FilterRunTest {
                                       "name": "events"}},
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                      "mode": "rows"}}]},
-                  {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "record",
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "path",
                    "body": []}
                  ]}
                 """;

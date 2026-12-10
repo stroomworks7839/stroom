@@ -18,20 +18,31 @@ package stroom.shapeshifter.config;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.Arrays;
+import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// What a match's declared fields may be (design 42 §2), checked when the match is made.
+/// What a match and a template with none may be (design 51 §6.1, M11), checked when they are made.
 class TestMatchExpression {
 
     @Test
-    void aMissingFieldNameIsRefusedAsAnEmptyOneIs() {
-        assertThatThrownBy(() -> new MatchExpression.Record(Arrays.asList("a", null)))
+    void aPathWithNoRouteIsTheValueDispatched() {
+        assertThat(new MatchExpression.Path(null).route()).isEqualTo(Route.ROOT);
+    }
+
+    @Test
+    void aTemplateWithNoMatchIsNamedAndHasNoWhere() {
+        final Where where = new Where(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
+                new Condition.Operand(RefExpression.group(1), null, null),
+                new Condition.Operand(null, new Condition.Literal.Text("a"), null)));
+
+        assertThat(new Template("00000000-0000-0000-0000-000000000001", "called", null, false, null, null, null,
+                null, null, null, null, null, null, false).named()).isTrue();
+        assertThatThrownBy(() -> new Template("00000000-0000-0000-0000-000000000001", "called", null, false, null,
+                null, null, null, where, null, null, null, null, false))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("A record match's field names cannot be empty");
-        assertThatThrownBy(() -> new MatchExpression.Record(Arrays.asList("a", "")))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("A record match's field names cannot be empty");
+                .hasMessage("Template 'called' has a where, but no match for it to test: it is called by name"
+                            + " (design 51 §6.3)");
     }
 }

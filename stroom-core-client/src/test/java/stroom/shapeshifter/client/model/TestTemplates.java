@@ -76,7 +76,7 @@ class TestTemplates {
                 new MatchExpression.Regex("(a)", null, 0), where, null, null, List.of(), null, false);
 
         assertThat(Templates.withMatch(t, new MatchExpression.Source()).where()).isNull();
-        assertThat(Templates.withMatch(t, new MatchExpression.Named()).where()).isNull();
+        assertThat(Templates.withMatch(t, null).where()).as("no match is a named template's").isNull();
     }
 
     private static Template template(final String name, final List<Declaration> declarations) {
@@ -380,7 +380,7 @@ class TestTemplates {
 
     // A reader's call as its card holds it: its arguments and name are the card's, not the trial's
     private static final OutputNode.Call READ = new OutputNode.Call("json", List.of(RefExpression.group(2)),
-            Route.parse("people[*]"), Map.of("strict", "true"), "utf-16", "people_events");
+            Map.of("strict", "true"), "utf-16", "people_events");
 
     // A dispatch of a reader's events into the mode named
     private static OutputNode.ApplyDirective into(final String mode) {
@@ -388,37 +388,36 @@ class TestTemplates {
                 OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null);
     }
 
-    private static Template record(final String name, final String mode, final String... fields) {
-        return Templates.withMatch(Templates.create(name, mode, false), new MatchExpression.Record(List.of(fields)));
+    private static Template path(final String name, final String mode, final String route) {
+        return Templates.withMatch(Templates.create(name, mode, false), new MatchExpression.Path(Route.parse(route)));
     }
 
     @Test
-    void aReaderIsTriedAsAStreamRootCallingItOnTheSampleAndDispatchingIntoOneRecordTemplate() {
+    void aReaderIsTriedAsAStreamRootCallingItOnTheSampleAndDispatchingIntoItsModesOwnTemplates() {
+        // Design 51 step 4b1: the mode's templates take the records, at the route their paths pick,
+        // each record's groups named by the labels they read, as the compile names them
         final Template line = Templates.withBody(Templates.create("line", "lines", false), List.of());
-        final Project project = new Project("p", 5, null, List.of(Templates.document(), line,
-                record("person", "people", "name", "items"),
-                record("staff", "people", "items", "role")), null);
+        final Template person = path("person", "people", "people[*]");
+        final Template staff = path("staff", "people", "people[*]");
+        final Project project = new Project("p", 5, null, List.of(Templates.document(), line, person, staff),
+                null);
 
         final Project trial = Templates.readExperiment(project, READ, into("people"));
 
         assertThat(trial.source()).isEqualTo(project.source());
-        assertThat(trial.templates()).hasSize(2);
         final Template document = trial.templates().get(0);
         assertThat(document.match()).isInstanceOf(MatchExpression.Source.class);
+        assertThat(document.id()).isEqualTo(Templates.TRIAL_DOCUMENT_ID);
         assertThat(document.body()).hasSize(2);
         assertThat(document.body().get(0)).as("the reader on the whole sample, its events bound to the trial's name")
-                .isEqualTo(new OutputNode.Call("json", List.of(RefExpression.group(0)), Route.parse("people[*]"),
-                        Map.of("strict", "true"), "utf-16", Templates.TRIAL_EVENTS));
+                .isEqualTo(new OutputNode.Call("json", List.of(RefExpression.group(0)), Map.of("strict", "true"),
+                        "utf-16", Templates.TRIAL_EVENTS));
         final OutputNode.ApplyDirective dispatch = ((OutputNode.ApplyTemplates) document.body().get(1)).directive();
         assertThat(dispatch.select()).isEqualTo(Instructions.read(Templates.TRIAL_EVENTS));
-        assertThat(dispatch.mode()).isEqualTo(Templates.TRIAL_MODE);
+        assertThat(dispatch.mode()).isEqualTo("people");
         assertThat(dispatch.dispatch()).as("a record no template took would be said").isEqualTo(Dispatch.STRICT);
-        final Template taker = trial.templates().get(1);
-        assertThat(taker.mode()).isEqualTo(Templates.TRIAL_MODE);
-        assertThat(taker.guard()).isNull();
-        assertThat(taker.body()).isEmpty();
-        assertThat(taker.match()).as("each field the mode's record templates list, once, in order")
-                .isEqualTo(new MatchExpression.Record(List.of("name", "items", "role")));
+        assertThat(trial.templates()).as("every template but the project's document, for the mode's to dispatch on to")
+                .containsExactly(document, line, person, staff);
         // It travels as text, and the same reader is the same text, so a trial asked again is known
         assertThat(ProjectText.print(Templates.readExperiment(project, READ, into("people"))))
                 .isEqualTo(ProjectText.print(trial));
@@ -426,24 +425,41 @@ class TestTemplates {
     }
 
     @Test
-    void aReaderIntoAModeWithNoListedFieldsTriesARecordOfNone() {
-        final Project project = new Project("p", 5, null, List.of(record("item", "items"),
-                Templates.withBody(Templates.create("line", "lines", false), List.of())), null);
-        assertThat(Templates.readExperiment(project, READ, into("items")).templates().get(1).match())
-                .isEqualTo(new MatchExpression.Record(List.of()));
-        assertThat(Templates.readExperiment(project, READ, into("lines")).templates().get(1).match())
-                .isEqualTo(new MatchExpression.Record(List.of()));
+    void aReaderIntoAModeWithNoPathTemplateYetIsTriedApart() {
+        // The mode still holds the byte template the author is rewriting, which a path beside it
+        // would have the compile refuse: the reader is tried in a mode of its own, its records still
+        // listed where they lie, and nothing of the project's but its settings is run
+        final Template line = Templates.withBody(Templates.create("line", "events", false), List.of());
+        final Project project = new Project("p", 5, null, List.of(Templates.document(), line), null);
+
+        final Project trial = Templates.readExperiment(project, READ, into("events"));
+
+        final List<Template> templates = trial.templates();
+        assertThat(templates).hasSize(2);
+        final OutputNode.ApplyDirective sent = ((OutputNode.ApplyTemplates) templates.get(0).body().get(1)).directive();
+        assertThat(sent.mode()).isEqualTo(Templates.TRIAL_MODE);
+        final Template taker = templates.get(1);
+        assertThat(taker.mode()).isEqualTo(Templates.TRIAL_MODE);
+        assertThat(taker.match()).isEqualTo(new MatchExpression.Path(Route.ROOT));
+        assertThat(taker.body()).isEmpty();
     }
 
     @Test
-    void aReaderWhoseEventsNothingDispatchesTriesARecordOfNone() {
+    void aReaderWhoseEventsNothingDispatchesTriesAPathAtTheRootAlone() {
         // The review of 3e: no dispatch is no mode, not the templates with no mode
-        final Project project = new Project("p", 5, null, List.of(record("person", null, "name")), null);
+        final Project project = new Project("p", 5, null, List.of(path("person", null, "people[*]")), null);
 
-        assertThat(Templates.readExperiment(project, READ, null).templates().get(1).match())
-                .isEqualTo(new MatchExpression.Record(List.of()));
-        assertThat(Templates.readExperiment(project, READ, into(null)).templates().get(1).match())
-                .isEqualTo(new MatchExpression.Record(List.of("name")));
+        final Project undispatched = Templates.readExperiment(project, READ, null);
+        assertThat(undispatched.templates()).hasSize(2);
+        final Template taker = undispatched.templates().get(1);
+        assertThat(taker.mode()).isEqualTo(Templates.TRIAL_MODE);
+        assertThat(taker.match()).isEqualTo(new MatchExpression.Path(Route.ROOT));
+        assertThat(taker.body()).isEmpty();
+        assertThat(((OutputNode.ApplyTemplates) undispatched.templates().get(0).body().get(1)).directive().mode())
+                .isEqualTo(Templates.TRIAL_MODE);
+        // Into the templates with no mode, they are the mode's
+        assertThat(Templates.readExperiment(project, READ, into(null)).templates()).extracting(Template::name)
+                .containsExactly("document", "person");
     }
 
     @Test

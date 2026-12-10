@@ -19,7 +19,6 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.RefExpression;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.format.FormatRegistry;
@@ -41,9 +40,9 @@ class TestReads {
     // The input, as a reference
     private static final String INPUT = "{\"parts\": [{\"capture\": {\"group\": 0}}]}";
 
-    // A reader's call of the input as JSON at `people[*]`, in UTF-16, its events bound to `events`
+    // A reader's call of the input as JSON, in UTF-16, its events bound to `events`
     private static final String CALL = "{\"call\": {\"function\": \"json\", \"select\": [" + INPUT + "],"
-                                       + " \"route\": \"people[*]\", \"encoding\": \"utf-16\", \"name\": \"events\"}}";
+                                       + " \"encoding\": \"utf-16\", \"name\": \"events\"}}";
 
     // A call of a function, which is no reader, binding its result to `events`
     private static final String FUNCTION_CALL = "{\"call\": {\"function\": \"upper\", \"select\": [" + INPUT + "],"
@@ -62,17 +61,7 @@ class TestReads {
 
         final Reads.Read read = Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1));
 
-        assertThat(read).isEqualTo(new Reads.Read("json", Route.parse("people[*]"), Map.of(), "utf-16",
-                RefExpression.group(0), "events"));
-    }
-
-    @Test
-    void aReadersCallWithNoRouteReadsFromTheRoot() {
-        final List<Template> templates = templates("[" + CALL.replace(" \"route\": \"people[*]\",", "") + ", "
-                                                   + DISPATCH + "]");
-
-        assertThat(Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1)).route())
-                .isEqualTo(Route.ROOT);
+        assertThat(read).isEqualTo(new Reads.Read("json", Map.of(), "utf-16", RefExpression.group(0), "events"));
     }
 
     @Test
@@ -157,7 +146,7 @@ class TestReads {
                  "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "RECORD", "mode": "rows",
-                   "match": "record", "body": []},
+                   "match": "path", "body": []},
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": BODY}
                  ]}

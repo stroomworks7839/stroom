@@ -61,7 +61,7 @@ class TestRun {
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                  "mode": "records"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": "record",
+               "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
             """;
 
@@ -128,7 +128,7 @@ class TestRun {
                  "mode": "records"}}]},""", """
             "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "events"}}, CALL, CALL]},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "dispatch", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "dispatch",
                "param": [{"name": "rows"}],
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
                  "mode": "records"}}]},""".replace("CALL", """

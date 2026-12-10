@@ -164,10 +164,12 @@ class EveryVariantTest {
                 new MatchExpression.Regex("^(\\w+)$", new RegexFlags(true, true), 1),
                 new MatchExpression.Delimiter(",", "\\", "\"", "\""),
                 new MatchExpression.Source(),
-                new MatchExpression.Named(),
-                // A record, with its fields and with none, which is written as the bare name
-                new MatchExpression.Record(List.of("sku", "qty")),
-                new MatchExpression.Record(List.of()),
+                // A path, with a route and with none, which is written as the bare name (design 51 §6.1)
+                new MatchExpression.Path(Route.parse("orders[*].items[*]")),
+                new MatchExpression.Path(Route.ROOT),
+                // A value, of any kind and of one (design 51 M19)
+                new MatchExpression.Value(null),
+                new MatchExpression.Value(Cast.INTEGER),
                 // The pattern tree, every node once (design 38)
                 new MatchExpression.Pattern(new PatternNode.Sequence(List.of(
                         new PatternNode.Labelled(new PatternNode.Tag("x"), "t", null),
@@ -200,6 +202,9 @@ class EveryVariantTest {
             templates.add(new Template(ID, "carrier", null, false, null, List.of(), List.of(), match, null,
                     MatchLimits.unlimited(), List.of(), List.of(), null, false));
         }
+        // A template with no match, called by name (design 51 M11)
+        templates.add(new Template(ID, "called", null, false, null, List.of(), List.of(), null, null,
+                MatchLimits.unlimited(), List.of(), List.of(), null, false));
         return new Project(
                 "every variant",
                 3,
@@ -248,8 +253,7 @@ class EveryVariantTest {
                 new OutputNode.ValueOf(ref()),
                 new OutputNode.Call("hex-to-dec", List.of(ref()), "called"),
                 // A reader's call, its options in the order written and its encoding (design 51 M24)
-                new OutputNode.Call("json", List.of(ref()), Route.parse("people[*]"), readerOptions(), "utf-16",
-                        "event"),
+                new OutputNode.Call("json", List.of(ref()), readerOptions(), "utf-16", "event"),
                 new OutputNode.If(eq(ref(), "x"), List.of(new OutputNode.Text("then"))),
                 new OutputNode.Choose(
                         List.of(new WhenBranch(new Condition.Compare(Condition.Compare.Op.NE,

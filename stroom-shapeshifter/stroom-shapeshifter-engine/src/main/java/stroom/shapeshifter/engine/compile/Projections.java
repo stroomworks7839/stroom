@@ -65,7 +65,7 @@ final class Projections {
             final String mode = template.template().mode();
             byMode.computeIfAbsent(mode, ignored -> new ArrayList<>()).add(template);
             final FieldReads read = reads.get(template.template());
-            if (template.match() instanceof final CompiledMatch.Record record && read != null) {
+            if (template.match() instanceof final CompiledMatch.Path record && read != null) {
                 final Set<String> into = dispatches.computeIfAbsent(mode, ignored -> new LinkedHashSet<>());
                 for (int group = 1; group < record.groupNames().length; group++) {
                     dispatchedFrom(read.group(group), into);
@@ -80,7 +80,7 @@ final class Projections {
     /// @param template the template, whose match is a record
     /// @return its fields' projection
     Projection fields(final CompiledTemplate template) {
-        final CompiledMatch.Record record = (CompiledMatch.Record) template.match();
+        final CompiledMatch.Path record = (CompiledMatch.Path) template.match();
         final FieldReads read = reads.get(template.template());
         final String[] groupNames = record.groupNames();
         final List<String> fields = new ArrayList<>(groupNames.length - 1);
@@ -107,7 +107,7 @@ final class Projections {
         final List<WholeNode> nodes = new ArrayList<>();
         for (final CompiledTemplate template : templates) {
             final FieldReads read = reads.get(template.template());
-            if (!(template.match() instanceof final CompiledMatch.Record record) || read == null) {
+            if (!(template.match() instanceof final CompiledMatch.Path record) || read == null) {
                 continue;
             }
             final String name = template.template().name();
@@ -165,7 +165,7 @@ final class Projections {
             if (template.match() instanceof CompiledMatch.Source || template.match() instanceof CompiledMatch.Named) {
                 continue;
             }
-            if (!(template.match() instanceof final CompiledMatch.Record record) || record.image()) {
+            if (!(template.match() instanceof final CompiledMatch.Path record) || record.image()) {
                 projection = Projection.WHOLE;
                 break;
             }

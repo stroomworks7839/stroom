@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -39,7 +40,7 @@ class TestValueRecords {
         final TypedValue.List list = new TypedValue.List();
         list.append(item("a1"));
         list.append(item("b2"));
-        final Records records = new ValueRecords(list, KEYS);
+        final Records records = new ValueRecords(list, Route.ROOT, KEYS);
         final TypedValue[] groups = new TypedValue[3];
 
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
@@ -52,7 +53,7 @@ class TestValueRecords {
 
     @Test
     void anyOtherValueIsOneRecord() {
-        final Records records = new ValueRecords(item("c3"), KEYS);
+        final Records records = new ValueRecords(item("c3"), Route.ROOT, KEYS);
         final TypedValue[] groups = new TypedValue[3];
 
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
@@ -67,7 +68,7 @@ class TestValueRecords {
         list.append(null);
         list.append(new TypedValue.List());
         list.append(item("d4"));
-        final Records records = new ValueRecords(list, KEYS);
+        final Records records = new ValueRecords(list, Route.ROOT, KEYS);
         final TypedValue[] groups = new TypedValue[3];
 
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
@@ -83,7 +84,8 @@ class TestValueRecords {
 
     @Test
     void anEmptyListHasNoRecords() {
-        assertThat(new ValueRecords(new TypedValue.List(), KEYS).next(new TypedValue[3])).isEqualTo(Records.END);
+        assertThat(new ValueRecords(new TypedValue.List(), Route.ROOT, KEYS).next(new TypedValue[3]))
+                .isEqualTo(Records.END);
     }
 
     @Test
@@ -93,7 +95,7 @@ class TestValueRecords {
         final TypedValue.List list = new TypedValue.List();
         list.append(item("a1"));
         list.append(item("b2"));
-        final Records records = new ValueRecords(list, KEYS);
+        final Records records = new ValueRecords(list, Route.ROOT, KEYS);
         final TypedValue[] groups = new TypedValue[3];
 
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
@@ -102,5 +104,39 @@ class TestValueRecords {
         assertThat(records.next(groups)).isEqualTo(Records.RECORD);
         assertThat(groups[1]).isEqualTo(TypedValue.of("b2"));
         assertThat(records.next(groups)).isEqualTo(Records.END);
+    }
+
+    @Test
+    void aRouteWalksFromTheValueHandedToTheRecordsItReaches() {
+        // Design 51 §6.1: a member by name, an element by position or every one; what is not on the
+        // route, a member missing or a step into a scalar, reaches nothing
+        final TypedValue.List items = new TypedValue.List();
+        items.append(item("a1"));
+        items.append(item("b2"));
+        final TypedValue.Map order = new TypedValue.Map();
+        order.put(TypedValue.of("items"), items);
+        order.put(TypedValue.of("note"), TypedValue.of("n"));
+        final TypedValue.List orders = new TypedValue.List();
+        orders.append(order);
+        orders.append(new TypedValue.Map());
+        final TypedValue.Map handed = new TypedValue.Map();
+        handed.put(TypedValue.of("orders"), orders);
+        final TypedValue[] groups = new TypedValue[3];
+
+        final Records every = new ValueRecords(handed, Route.parse("orders[*].items[*]"), KEYS);
+        assertThat(every.next(groups)).isEqualTo(Records.RECORD);
+        assertThat(groups[1]).isEqualTo(TypedValue.of("a1"));
+        assertThat(every.next(groups)).isEqualTo(Records.RECORD);
+        assertThat(groups[1]).isEqualTo(TypedValue.of("b2"));
+        assertThat(every.next(groups)).isEqualTo(Records.END);
+
+        final Records second = new ValueRecords(handed, Route.parse("orders[0].items[1]"), KEYS);
+        assertThat(second.next(groups)).isEqualTo(Records.RECORD);
+        assertThat(groups[1]).isEqualTo(TypedValue.of("b2"));
+        assertThat(second.next(groups)).isEqualTo(Records.END);
+
+        assertThat(new ValueRecords(handed, Route.parse("orders[*].note.x"), KEYS).next(groups))
+                .isEqualTo(Records.END);
+        assertThat(new ValueRecords(handed, Route.parse("orders[5]"), KEYS).next(groups)).isEqualTo(Records.END);
     }
 }

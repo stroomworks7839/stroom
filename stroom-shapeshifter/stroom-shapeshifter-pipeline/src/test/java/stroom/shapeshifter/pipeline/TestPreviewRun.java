@@ -52,7 +52,7 @@ class TestPreviewRun {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [CALL, DISPATCH, CALL_AGAIN, DISPATCH_AGAIN]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
+               "match": "path", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
             """.replace("CALL_AGAIN", call("again")).replace("DISPATCH_AGAIN", dispatch("again"))
             .replace("CALL", call("events")).replace("DISPATCH", dispatch("events"));
 

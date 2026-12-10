@@ -358,7 +358,7 @@ public final class Run {
                 level.dispatch(roots, chunk, from, chunk.length, out, read,
                         rootIgnoreErrors, 0, rootDispatch, encoding, watched
                                 ? new ByteSource.Slicing(chunk)
-                                : new ByteSource.Copying(chunk));
+                                : new ByteSource.Copying(chunk), null);
                 read += chunk.length - from;
             }
         } else {

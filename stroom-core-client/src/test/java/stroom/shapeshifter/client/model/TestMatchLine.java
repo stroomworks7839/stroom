@@ -17,6 +17,7 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template.RegexFlags;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 // The Match line's reading of a match and its writing of one (design 47 G, design 42 §9c F5)
 class TestMatchLine {
+
+    // The path a match that is no path becomes, where its mode's paths name no route
+    private static final MatchExpression.Path ROOT_PATH = new MatchExpression.Path(Route.ROOT);
 
     private static final MatchExpression.Delimiter NEWLINE = new MatchExpression.Delimiter("\n", null, null, null);
 
@@ -66,9 +70,10 @@ class TestMatchLine {
         final MatchExpression.Regex was = new MatchExpression.Regex("a", new RegexFlags(true, false), 2);
         final MatchLine line = MatchLine.of(was).withPattern("b");
 
-        assertThat(line.toMatch(was)).isEqualTo(new MatchExpression.Regex("b", new RegexFlags(true, false), 2));
+        assertThat(line.toMatch(was, ROOT_PATH))
+                .isEqualTo(new MatchExpression.Regex("b", new RegexFlags(true, false), 2));
         // Made from a delimiter, it has none
-        assertThat(line.toMatch(NEWLINE)).isEqualTo(new MatchExpression.Regex("b", null, 0));
+        assertThat(line.toMatch(NEWLINE, ROOT_PATH)).isEqualTo(new MatchExpression.Regex("b", null, 0));
     }
 
     @Test
@@ -76,18 +81,19 @@ class TestMatchLine {
         final MatchExpression.Delimiter was = new MatchExpression.Delimiter("|", "\\", null, null);
         final MatchLine line = new MatchLine(MatchKind.DELIMITER, "", "\\t", "\"", "\"");
 
-        assertThat(line.toMatch(was)).isEqualTo(new MatchExpression.Delimiter("\t", "\\", "\"", "\""));
+        assertThat(line.toMatch(was, ROOT_PATH))
+                .isEqualTo(new MatchExpression.Delimiter("\t", "\\", "\"", "\""));
         // A container left empty is none
-        assertThat(new MatchLine(MatchKind.DELIMITER, "", ",", "", "").toMatch(was))
+        assertThat(new MatchLine(MatchKind.DELIMITER, "", ",", "", "").toMatch(was, ROOT_PATH))
                 .isEqualTo(new MatchExpression.Delimiter(",", "\\", null, null));
         // Made from a regex, there is no escape to keep
-        assertThat(line.toMatch(new MatchExpression.Regex("a", null, 0)))
+        assertThat(line.toMatch(new MatchExpression.Regex("a", null, 0), ROOT_PATH))
                 .isEqualTo(new MatchExpression.Delimiter("\t", null, "\"", "\""));
     }
 
     @Test
     void aDelimiterWithNothingToSplitOnIsNotAMatch() {
-        assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "").toMatch(NEWLINE)).isNull();
+        assertThat(new MatchLine(MatchKind.DELIMITER, "", "", "", "").toMatch(NEWLINE, ROOT_PATH)).isNull();
     }
 
     @Test
@@ -107,13 +113,13 @@ class TestMatchLine {
     }
 
     @Test
-    void theLineSpellsARegexADelimiterAndARecordMatch() {
+    void theLineSpellsARegexADelimiterAndAPath() {
         assertThat(MatchLine.spells(NEWLINE)).isTrue();
         assertThat(MatchLine.spells(PAIR)).isTrue();
-        assertThat(MatchLine.spells(Templates.blank(MatchKind.RECORD))).isTrue();
+        assertThat(MatchLine.spells(Templates.blank(MatchKind.PATH))).isTrue();
         assertThat(MatchLine.spells(new MatchExpression.Source())).isFalse();
         assertThat(MatchLine.spells(Templates.blank(MatchKind.PARTS))).isFalse();
-        assertThat(MatchLine.KINDS).containsExactly(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.RECORD);
+        assertThat(MatchLine.KINDS).containsExactly(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.PATH);
     }
 
     @Test
@@ -123,14 +129,15 @@ class TestMatchLine {
     }
 
     @Test
-    void aRecordMatchIsItsKindAloneAndKeepsItsFields() {
-        final MatchExpression.Record listed = new MatchExpression.Record(List.of("sku"));
-        final MatchLine line = MatchLine.of(listed);
+    void aPathIsItsKindAloneAndKeepsItsRoute() {
+        final MatchExpression.Path routed = new MatchExpression.Path(Route.parse("items[*]"));
+        final MatchLine line = MatchLine.of(routed);
 
-        assertThat(line.kind()).isEqualTo(MatchKind.RECORD);
-        assertThat(line.toMatch(listed)).isEqualTo(listed);
-        assertThat(line.toMatch(PAIR)).isEqualTo(Templates.blank(MatchKind.RECORD));
-        // A regex with a pattern is work a record would throw away, and an empty one is not
+        assertThat(line.kind()).isEqualTo(MatchKind.PATH);
+        assertThat(line.toMatch(routed, ROOT_PATH)).isEqualTo(routed);
+        // A match that becomes a path is the path it is given, at its mode's route
+        assertThat(line.toMatch(PAIR, routed)).isEqualTo(routed);
+        // A regex with a pattern is work a path would throw away, and an empty one is not
         assertThat(line.replacesWork(PAIR)).isTrue();
         assertThat(line.replacesWork(Templates.blank(MatchKind.REGEX))).isFalse();
     }

@@ -43,7 +43,6 @@
                       ]
                     }
                   ],
-                  "route": "record[*]",
                   "name": "events"
                 }
               },
@@ -70,13 +69,7 @@
       "id": "a8000000-0000-0000-0000-000000000002",
       "name": "record",
       "mode": "record",
-      "match": {
-        "record": {
-          "fields": [
-            "data"
-          ]
-        }
-      },
+      "match": {"path": "record[*]"},
       "body": [
         {
           "element": {

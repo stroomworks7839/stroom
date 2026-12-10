@@ -1078,20 +1078,16 @@ public final class Instructions {
         return !text.isEmpty();
     }
 
-    /// A reader's call's route and options as its card shows them (design 50 §15, Q-P4; design 51
-    /// step 3e): its route where it has one, and its options in name order.
+    /// A reader's call's options as its card shows them (design 50 §15, Q-P4; design 51 step 3e), in
+    /// name order. The route its records are at is its templates' paths' (design 51 step 4b1).
     ///
     /// @param call The call.
-    /// @return The route and options in a line, or null for a call with neither.
+    /// @return The options in a line, or null for a call with none.
     public static String readLine(final Call call) {
-        final boolean routed = call.route() != null && !call.route().isRoot();
-        if (!routed && call.options().isEmpty()) {
+        if (call.options().isEmpty()) {
             return null;
         }
         final List<String> parts = new ArrayList<>();
-        if (routed) {
-            parts.add(call.route().text());
-        }
         for (final Map.Entry<String, String> option : new TreeMap<>(call.options()).entrySet()) {
             parts.add(option.getKey() + "=" + option.getValue());
         }

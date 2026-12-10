@@ -16,10 +16,12 @@
 
 package stroom.shapeshifter.config.json;
 
+import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Where;
 
 import org.junit.jupiter.api.Test;
@@ -29,8 +31,8 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// The `record` match's spelling (design 42 §2): a list of fields, optional, and the bare name when
-/// nothing is said; and the `where` written beside a match (design 51 §6.3).
+/// The `path` and `value` matches' spellings (design 51 §6.1, M19), each a bare name where it says
+/// nothing more; and the `where` written beside a match (design 51 §6.3).
 class TestMatchJson {
 
     /// A where whose let takes the first two characters of group 1, and whose test asks they are `ke`.
@@ -48,18 +50,33 @@ class TestMatchJson {
     }
 
     @Test
-    void aRecordIsItsFieldsOrTheBareName() {
-        assertThat(read("\"record\"")).isEqualTo(new MatchExpression.Record(List.of()));
-        assertThat(write(new MatchExpression.Record(List.of()))).isEqualTo("\"record\"");
-        final MatchExpression match = read("{\"record\": {\"fields\": [\"sku\", \"qty\"]}}");
-        assertThat(match).isEqualTo(new MatchExpression.Record(List.of("sku", "qty")));
+    void aPathIsItsRouteOrTheBareNameForTheValueDispatched() {
+        assertThat(read("\"path\"")).isEqualTo(new MatchExpression.Path(Route.ROOT));
+        assertThat(read("{\"path\": {}}")).isEqualTo(new MatchExpression.Path(Route.ROOT));
+        assertThat(write(new MatchExpression.Path(null))).isEqualTo("\"path\"");
+        final MatchExpression match = read("{\"path\": \"orders[*].items[*]\"}");
+        assertThat(match).isEqualTo(new MatchExpression.Path(Route.parse("orders[*].items[*]")));
+        assertThat(write(match)).isEqualTo("{\"path\":\"orders[*].items[*]\"}");
         assertThat(read(write(match))).isEqualTo(match);
-        assertThatThrownBy(() -> read("{\"record\": {\"select\": \"$\"}}"))
+        assertThatThrownBy(() -> read("{\"path\": {\"fields\": [\"a\"]}}"))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown field 'select' in record");
-        assertThatThrownBy(() -> read("{\"record\": {\"fields\": [\"a\", \"a\"]}}"))
+                .hasMessage("Unknown field 'fields' in path");
+        assertThatThrownBy(() -> read("{\"path\": \"$.a\"}"))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("A record match names field 'a' twice");
+                .hasMessageContaining("a route has no '$'");
+    }
+
+    @Test
+    void aValueIsAnyPlainValueOrOneType() {
+        assertThat(read("\"value\"")).isEqualTo(new MatchExpression.Value(null));
+        assertThat(write(new MatchExpression.Value(null))).isEqualTo("\"value\"");
+        final MatchExpression match = read("{\"value\": {\"type\": \"integer\"}}");
+        assertThat(match).isEqualTo(new MatchExpression.Value(Cast.INTEGER));
+        assertThat(write(match)).isEqualTo("{\"value\":{\"type\":\"integer\"}}");
+        assertThat(read(write(match))).isEqualTo(match);
+        assertThatThrownBy(() -> read("{\"value\": {\"type\": \"list\"}}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("list");
     }
 
     @Test
@@ -108,8 +125,9 @@ class TestMatchJson {
 
     @Test
     void aFormatIsNoLongerAMatch() {
-        // Design 50 §15, step 2d: a format is read on the apply-templates, its templates record matches
-        for (final String format : List.of("json", "xml", "parquet")) {
+        // Design 50 §15, step 2d: a format is read by a call, its templates paths; and design 51 step 4b:
+        // a record is a path, and a named template has no match
+        for (final String format : List.of("json", "xml", "parquet", "record", "named")) {
             assertThatThrownBy(() -> read("\"" + format + "\""))
                     .isInstanceOf(ConfigException.class)
                     .hasMessage("Unknown match expression: " + format);
@@ -117,5 +135,17 @@ class TestMatchJson {
                     .isInstanceOf(ConfigException.class)
                     .hasMessage("Unknown match expression: " + format);
         }
+    }
+
+    @Test
+    void aTemplateWithNoMatchOrAWhereAloneHasNoMatchToRead() {
+        // No match is a template called by name (design 51 M11); a where alone is no match, and is
+        // left for the template to refuse, as there is nothing for it to test
+        assertThat(MatchJson.readOptionalMatch(null)).isNull();
+        assertThat(MatchJson.readOptionalMatch(JsonText.parse("{\"where\": " + WHERE + "}"))).isNull();
+        assertThat(MatchJson.readOptionalMatch(JsonText.parse("\"value\"")))
+                .isEqualTo(new MatchExpression.Value(null));
+        assertThat(MatchJson.readOptionalMatch(JsonText.parse("{\"path\": \"a[*]\", \"where\": " + WHERE + "}")))
+                .isEqualTo(new MatchExpression.Path(Route.parse("a[*]")));
     }
 }

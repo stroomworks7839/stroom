@@ -316,10 +316,10 @@ public class PatternWorkbenchController extends Controller {
         templateId = null;
         view.setSubject("reader", ReadForms.subject(reader, dispatch), false);
         view.showGuardAndLimits(false);
-        readSubject.setRead(ReadForms.readLine(reader), ReadForms.optionsLine(reader));
-        readSubject.setFields(dispatch == null
+        readSubject.setRead(ReadForms.readLine(reader, host.getProject(), dispatch), ReadForms.optionsLine(reader));
+        readSubject.setTemplates(dispatch == null
                 ? List.of(ReadForms.undispatched(reader))
-                : ReadForms.fieldLines(host.getProject(), dispatch.mode()));
+                : ReadForms.templateLines(host.getProject(), dispatch.mode()));
         readSubject.setDescription(binary
                 ? ReadForms.FILE_TRIAL
                 : ReadForms.TRIAL);

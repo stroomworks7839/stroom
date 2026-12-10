@@ -1324,7 +1324,8 @@ final class Body {
         // encoding review, step C), is handed out of line: a project that does neither pays this
         // test, and this method stays small enough to inline.
         if (op.hands()) {
-            applyHanded(op, match, content, out, parentBase, inheritedIgnoreErrors, depth);
+            applyHanded(op, match, content, selected == content ? null : selected, out, parentBase,
+                    inheritedIgnoreErrors, depth);
             return;
         }
 
@@ -1347,7 +1348,7 @@ final class Body {
         final int from = content.readOffset();
         level.dispatch(candidates, content.readArray(), from, from + content.readLength(), out, childBase,
                 inheritedIgnoreErrors || directive.ignoreErrors(), depth + 1, op.dispatch(), encoding,
-                content.source());
+                content.source(), selected);
     }
 
     /// Hand content to a byte mode whose candidates are chosen by the encoding it is in, or which
@@ -1358,6 +1359,7 @@ final class Body {
     private void applyHanded(final CompiledOp.Apply op,
                              final MatchResult match,
                              final TypedValue.Bytes content,
+                             final TypedValue value,
                              final Output out,
                              final long parentBase,
                              final boolean inheritedIgnoreErrors,
@@ -1379,7 +1381,7 @@ final class Body {
         final int from = handed.readOffset();
         level.dispatch(candidates, handed.readArray(), from, from + handed.readLength(), out, childBase,
                 inheritedIgnoreErrors || op.directive().ignoreErrors(), depth + 1, op.dispatch(), encoding,
-                handed.source());
+                handed.source(), value != null ? value : handed);
     }
 
     /// The reading a value in an encoding is handed as, by its ordinal: raw is no reading, and a
@@ -1428,7 +1430,7 @@ final class Body {
             final int from = memory.from() + (int) stream.start();
             level.dispatch(candidates(op, stream), memory.array(), from, from + (int) stream.length(), out,
                     placed(op.locatable(), stream), ignoreErrors, depth, op.dispatch(), encoding,
-                    new ByteSource.Slicing(memory.array()));
+                    new ByteSource.Slicing(memory.array()), null);
             return;
         }
         if (op.dispatch() == Dispatch.CLASSIFY || op.dispatch() == Dispatch.ANY) {
@@ -1531,7 +1533,7 @@ final class Body {
             if (selected instanceof final TypedValue.Stream stream) {
                 throw readerHandedA(directive, stream);
             }
-            try (Records values = new ValueRecords(selected, records.keys())) {
+            try (Records values = new ValueRecords(selected, records.route(), records.keys())) {
                 level.offer(op.candidates(), records, values, null, 0, out, Instrument.UNLOCATABLE, gated,
                         depth + 1, op.dispatch(), encoding, mode);
             }
@@ -1626,9 +1628,14 @@ final class Body {
             throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
                                     + ", which refuses the fields it reads: " + refused);
         }
+        final String routeRefused = call.format().check(records.route(), call.options());
+        if (routeRefused != null) {
+            throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                    + ", which refuses the route its templates pick: " + routeRefused);
+        }
         final RecordReader reader;
         try {
-            reader = call.format().reader(call.route(), call.options(), fields, records.image());
+            reader = call.format().reader(records.route(), call.options(), fields, records.image());
         } catch (final RuntimeException e) {
             // A format's own failure, said as its refusal is: a run never throws through its caller
             throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()

@@ -17,7 +17,6 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,26 +25,24 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// Which calls the call's form can show: one giving a format a route, options or an encoding is
-/// edited as its wire form, which keeps them (design 51 M16, M24).
+/// Which calls the call's form can show: one giving a format an encoding is edited as its wire
+/// form, which keeps it (design 51 M16, M24).
 class TestInstructionEditController {
 
     @Test
-    void aCallGivingAnEncodingIsBeyondTheFormAndARouteOrOptionsAreNot() {
-        // Design 51 step 3e: a reader's route and options have the format's form on the call card
+    void aCallGivingAnEncodingIsBeyondTheFormAndOptionsAreNot() {
+        // Design 51 step 3e: a reader's options have the format's form on the call card
         assertThat(InstructionEditController.beyondTheCallForm(
-                new OutputNode.Call("json", List.of(), Route.parse("people[*]"), Map.of(), null, "event"))).isFalse();
+                new OutputNode.Call("json", List.of(), Map.of("schema", "s"), null, "event"))).isFalse();
         assertThat(InstructionEditController.beyondTheCallForm(
-                new OutputNode.Call("json", List.of(), null, Map.of("schema", "s"), null, "event"))).isFalse();
-        assertThat(InstructionEditController.beyondTheCallForm(
-                new OutputNode.Call("json", List.of(), null, Map.of(), "utf-16", "event"))).isTrue();
+                new OutputNode.Call("json", List.of(), Map.of(), "utf-16", "event"))).isTrue();
     }
 
     @Test
     void theFormSaysItCannotShowSuchACall() {
         // The review of 3a: the census and any other caller ask spellable, so it must say so too
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Call("json", List.of(), null, Map.of(), "utf-16", "event"))).isFalse();
+                new OutputNode.Call("json", List.of(), Map.of(), "utf-16", "event"))).isFalse();
         assertThat(InstructionEditController.spellable(
                 new OutputNode.Call("current-user", List.of(), "user"))).isTrue();
     }

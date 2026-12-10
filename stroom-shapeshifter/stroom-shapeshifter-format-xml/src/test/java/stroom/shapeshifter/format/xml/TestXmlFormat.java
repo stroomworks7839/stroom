@@ -145,7 +145,7 @@ class TestXmlFormat {
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
                      "mode": "events"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
-                   "match": {"record": {"fields": ["ev:Level"]}}, "body": []}]}
+                   "match": "path", "body": [{"value-of": {"parts": [{"capture": {"label": "ev:Level"}}]}}]}]}
                 """;
 
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,

@@ -24,7 +24,6 @@ import stroom.shapeshifter.config.OutputNode.Param;
 import stroom.shapeshifter.config.OutputNode.SwitchCase;
 import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.RefExpression;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 
 import java.util.LinkedHashMap;
@@ -45,11 +44,9 @@ final class OutputJson {
             case "text" -> new OutputNode.Text(JsonFields.text(body, "text"));
             case "value-of" -> new OutputNode.ValueOf(ReferenceJson.readRef(body));
             case "call" -> {
-                JsonFields.checkFields(body, "call", "function", "select", "route", "options", "encoding", "name");
-                final String route = JsonFields.optionalText(body, "route");
+                JsonFields.checkFields(body, "call", "function", "select", "options", "encoding", "name");
                 yield new OutputNode.Call(JsonFields.text(body, "function", "call"),
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
-                        route == null ? null : Route.parse(route),
                         readOptions(JsonFields.optional(body, "options")),
                         JsonFields.optionalText(body, "encoding"),
                         JsonFields.optionalText(body, "name"));
@@ -304,10 +301,6 @@ final class OutputJson {
             final JsonObject body = new JsonObject();
             body.put("function", value.function());
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
-            // The root is written as no route: an empty route reads back as none
-            if (value.route() != null && !value.route().isRoot()) {
-                body.put("route", value.route().text());
-            }
             if (!value.options().isEmpty()) {
                 body.put("options", writeOptions(value.options()));
             }

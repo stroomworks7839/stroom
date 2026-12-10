@@ -61,17 +61,17 @@ class TestHandedEvents {
                "declarations": [{"name": "held", "type": "map"}],
                "body": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}}, HAND_ON]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "handed", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "handed",
                "param": [{"name": "given"}],
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "given"}}]},
                  "mode": "MODE"}}]},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "path",
                "body": BODY},
-              {"id": "00000000-0000-0000-0000-000000000004", "name": "other", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000004", "name": "other", "mode": "rows", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "b"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000005", "name": "bytes", "mode": "bytes",
                "match": {"regex": {"pattern": "."}}, "body": []},
-              {"id": "00000000-0000-0000-0000-000000000006", "name": "relay", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000006", "name": "relay",
                "param": [{"name": "via"}],
                "body": [{"call-template": {"name": "handed", "with-param": [["given", {"parts": [{"capture":
                  {"var_id": "via"}}]}]]}}]}
@@ -109,7 +109,7 @@ class TestHandedEvents {
                  "then": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 2}}]}],
                    "name": "rows"}}]}},
                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "a"}}]}}]}
              ]}
             """;
@@ -125,11 +125,11 @@ class TestHandedEvents {
                  "name": "rows"}},
                 {"call-template": {"name": "early", "with-param": []}},
                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "early", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "early",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}},
                 {"call": {"function": "told", "select": [{"parts": [{"text": "{\\"a\\": 9}"}]}],
                  "name": "rows"}}]},
-              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "a"}}]}}]}
              ]}
             """;
@@ -144,7 +144,7 @@ class TestHandedEvents {
                  "name": "rows"}},
                 {"call-template": {"name": "said", "with-param": [["given", {"parts": [{"capture":
                   {"var_id": "rows"}}]}]]}}]},
-              {"id": "00000000-0000-0000-0000-000000000002", "name": "said", "match": "named",
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "said",
                "param": [{"name": "given"}], "declarations": [{"name": "said", "type": "scalar"}],
                "body": [{"call": {"function": "anything", "select": [{"parts": [{"capture": {"var_id": "given"}}]}],
                  "name": "said"}}]}

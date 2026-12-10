@@ -74,7 +74,7 @@ class TestStreamRoot {
     // A record template writing each item's `v`
     private static final String ITEM = """
             {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "mode": "items",
-             "match": {"record": {"fields": ["v"]}},
+             "match": {"path": "items[*]"},
              "body": [{"value-of": {"parts": [{"capture": {"label": "v"}}, {"text": ";"}]}}]}""";
 
     @Test
@@ -82,7 +82,7 @@ class TestStreamRoot {
         final String document = """
                 "body": [{"text": "["}, {"call": {"function": "json",
                                                   "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                                  "route": "items[*]", "name": "events"}},
+                                                  "name": "events"}},
                                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                   "mode": "items"}}, {"text": "]"}]""";
 
@@ -98,7 +98,7 @@ class TestStreamRoot {
         final String document = """
                 "body": [{"element": {"name": "items", "body": [
                   {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                            "route": "items[*]", "name": "events"}},
+                            "name": "events"}},
                   {"apply-templates": {
                   "select": {"parts": [{"capture": {"var_id": "events"}}]},
                   "mode": "items"}}]}}]""";
@@ -112,7 +112,7 @@ class TestStreamRoot {
     // A document reading its input's records, ITEM writing each
     private static final String READ_ITEMS = """
             "body": [{"call": {"function": "FORMAT", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                               "route": "items[*]", "name": "events"}},
+                               "name": "events"}},
                      {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
               "mode": "items"}}]""";
 
@@ -165,7 +165,7 @@ class TestStreamRoot {
         final String nested = """
                 "body": [{"element": {"name": "rows", "body": [
                   {"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                            "route": "items[*]", "name": "events"}},
+                            "name": "events"}},
                   {"apply-templates": {
                   "select": {"parts": [{"capture": {"var_id": "events"}}]},
                   "mode": "items"}}]}}]""";
@@ -183,7 +183,7 @@ class TestStreamRoot {
         final String file = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
                  "body": [{"call": {"function": "FORMAT", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                    "route": "items[*]", "name": "events"}},
+                                    "name": "events"}},
                           {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "items"}}]}""";
 
@@ -211,7 +211,7 @@ class TestStreamRoot {
         final String unreached = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "nowhere", "match": "all",
                  "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                    "route": "items[*]", "name": "events"}},
+                                    "name": "events"}},
                           {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "items"}}]}""";
         final String noDocument = """
@@ -220,7 +220,7 @@ class TestStreamRoot {
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "match": "all",
                    "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                      "route": "items[*]", "name": "events"}},
+                                      "name": "events"}},
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                      "mode": "items"}}]},
                   ITEM]}
@@ -246,18 +246,18 @@ class TestStreamRoot {
                     "codec": "base64", "name": "decoded"}},
                   {"call": {"function": "binary_json",
                             "select": [{"parts": [{"capture": {"var_id": "decoded", "group": 0}}]}],
-                            "route": "items[*]", "name": "events"}},
+                            "name": "events"}},
                   {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "items"}}]}""";
         final String field = """
                 {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items",
-                 "match": {"record": {"fields": ["v"]}},
+                 "match": {"path": "items[*]"},
                  "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"label": "v"}}]}],
-                                    "route": "items[*]", "name": "events"}},
+                                    "name": "events"}},
                           {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "inner"}}]},
                 {"id": "00000000-0000-0000-0000-000000000005", "name": "inner", "mode": "inner",
-                 "match": {"record": {"fields": ["w"]}}, "body": []}""";
+                 "match": {"path": "items[*]"}, "body": []}""";
 
         assertThat(compile(project("utf-8", decoded, line + ",\n" + ITEM.replace("\"items\"", "\"unused\"")
                 .replace("\"item\"", "\"unused_item\"") + ",\n" + field)).readsBytes()).isFalse();
@@ -270,7 +270,7 @@ class TestStreamRoot {
         final String file = """
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
                  "body": [{"call": {"function": "binary_json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                    "route": "items[*]", "name": "events"}},
+                                    "name": "events"}},
                           {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "items"}}]}""";
 
@@ -365,7 +365,7 @@ class TestStreamRoot {
                 "captures": [{"name": "file", "select": {"group": 0}}],
                 "body": [{"call-template": {"name": "header"}}]""";
         final String header = """
-                {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "match": "named",
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "header",
                  "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}""";
 
         assertThatThrownBy(() -> compile(project("utf-8", document, header)))
@@ -381,7 +381,7 @@ class TestStreamRoot {
                 "captures": [{"name": "file", "select": {"group": 0}}],
                 "body": []""";
         final String other = """
-                {"id": "00000000-0000-0000-0000-000000000003", "name": "other", "match": "named",
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "other",
                  "declarations": [{"name": "file", "type": "scalar"}], "body": []}""";
 
         assertThatThrownBy(() -> compile(project("utf-8", document, other)))

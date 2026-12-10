@@ -60,11 +60,11 @@ class TestStroomFormats {
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                  "route": "people[*]", "name": "events"}},
+                                  "name": "events"}},
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                  "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
-               "match": "record"}
+               "match": {"path": "people[*]"}}
              ]}
             """;
 

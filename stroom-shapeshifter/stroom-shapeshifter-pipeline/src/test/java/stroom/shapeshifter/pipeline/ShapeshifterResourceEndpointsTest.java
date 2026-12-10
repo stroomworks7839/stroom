@@ -47,6 +47,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -228,13 +229,19 @@ class ShapeshifterResourceEndpointsTest {
         assertThat(trace.getRunNanos()).isPositive();
     }
 
-    // A reader's trial as the editor sends it (Templates.readExperiment, design 50 step 4d): a
-    // stream root calling the reader on the whole sample and dispatching its events into one record
-    // template that takes every record, strict. The reader's format, route and options are given as
-    // a read's JSON named them.
-    private static String readTrial(final String reader) {
+    // A reader's trial as the editor sends it (Templates.readExperiment, design 50 step 4d, design
+    // 51 step 4b1): a stream root calling the reader on the whole sample and dispatching its events,
+    // strict, into the mode whose own template takes them, a path at the route given that reads
+    // the labels given, which name each record's groups: it asks whether each is there, and writes
+    // nothing. The reader's format and options are given as a read's JSON named them.
+    private static String readTrial(final String reader, final String route, final String... labels) {
         final String call = reader.replace("{\"format\": ",
                 "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"trial\", \"function\": ");
+        final String match = route == null ? "\"path\"" : "{\"path\": \"" + route + "\"}";
+        final List<String> reads = new ArrayList<>();
+        for (final String label : labels) {
+            reads.add("{\"exists\": {\"select\": {\"parts\": [{\"capture\": {\"label\": \"" + label + "\"}}]}}}");
+        }
         return """
                 {"name": "trial", "version": 5,
                  "templates": [
@@ -243,8 +250,8 @@ class ShapeshifterResourceEndpointsTest {
                             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
                                                  "mode": "records", "dispatch": "strict"}}]},
                   {"id": "00000000-0000-0000-0000-00000000ec0d", "name": "record", "mode": "records",
-                   "match": {"record": {"fields": ["name", "items"]}}}]}
-                """.formatted(call);
+                   "match": %s, "body": [{"if": {"test": {"and": [%s]}, "then": []}}]}]}
+                """.formatted(call, match, String.join(", ", reads));
     }
 
     private static final String PEOPLE = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";
@@ -252,7 +259,7 @@ class ShapeshifterResourceEndpointsTest {
     @Test
     void aReadsTrialListsEachRecordWhereItLiesWithItsFields() {
         final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(
-                readTrial("{\"format\": \"json\", \"route\": \"people[*]\"}"), PEOPLE));
+                readTrial("{\"format\": \"json\"}", "people[*]", "name", "items"), PEOPLE));
         assertThat(trace.isCompiled()).as(trace.getMessages().toString()).isTrue();
         assertThat(trace.getMessages()).as("nothing went wrong").isEmpty();
         // Each record a top-level frame, placed by where it lies in the sample, as the sample page
@@ -263,7 +270,7 @@ class ShapeshifterResourceEndpointsTest {
         final ShapeshifterTrace.Frame ann = trace.getFrames().get(0);
         assertThat(PEOPLE.substring((int) ann.getInputOffset(), (int) ann.getInputOffset() + ann.getInputLength()))
                 .isEqualTo("{\"name\": \"Ann\", \"items\": []}");
-        // Its fields named as the record template lists them
+        // Its fields named by the labels the mode's template reads
         assertThat(trace.getGroups()).filteredOn(group -> group.getFrameId() == ann.getId() && group.getIndex() > 0)
                 .extracting(ShapeshifterTrace.Group::getName).containsExactly("name", "items");
     }
@@ -271,7 +278,7 @@ class ShapeshifterResourceEndpointsTest {
     @Test
     void aReadsTrialOverWhatItCannotReadSaysWhy() {
         final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(
-                readTrial("{\"format\": \"json\", \"route\": \"people[*]\"}"), "not json"));
+                readTrial("{\"format\": \"json\"}", "people[*]", "name", "items"), "not json"));
         assertThat(trace.isCompiled()).isTrue();
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getSeverity)
                 .containsAnyOf("ERROR", "FATAL");
@@ -280,7 +287,7 @@ class ShapeshifterResourceEndpointsTest {
     @Test
     void aReadsTrialWithARouteItsFormatRefusesDoesNotCompile() {
         final ShapeshifterTrace trace = resource.preview(new ShapeshifterPreviewRequest(
-                readTrial("{\"format\": \"xml\", \"route\": \"a:Event[*]\"}"), "<Events/>"));
+                readTrial("{\"format\": \"xml\"}", "a:Event[*]", "name"), "<Events/>"));
         assertThat(trace.isCompiled()).isFalse();
         assertThat(trace.getMessages()).isNotEmpty();
     }
@@ -294,8 +301,7 @@ class ShapeshifterResourceEndpointsTest {
         when(uploads.getTempFile(key)).thenReturn(Path.of(System.getProperty("stroom.shapeshifter.fixtures"),
                 "projects", "parquet_nested", "input.bin"));
         final ShapeshifterResourceImpl withUploads = withUploads(uploads);
-        final String project = readTrial("{\"format\": \"parquet\"}").replace("\"name\", \"items\"",
-                "\"id\", \"customer\", \"items\"");
+        final String project = readTrial("{\"format\": \"parquet\"}", null, "id", "customer", "items");
 
         final ShapeshifterTrace trace = withUploads.preview(new ShapeshifterPreviewRequest(project, key));
 
@@ -313,7 +319,7 @@ class ShapeshifterResourceEndpointsTest {
         final ShapeshifterResourceImpl withUploads = withUploads(mock(ResourceStore.class));
 
         final ShapeshifterTrace trace = withUploads.preview(new ShapeshifterPreviewRequest(
-                readTrial("{\"format\": \"parquet\"}"), new ResourceKey("k-gone", "orders.parquet")));
+                readTrial("{\"format\": \"parquet\"}", null, "id"), new ResourceKey("k-gone", "orders.parquet")));
 
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).containsExactly(
                 "The sample could not be read: the file chosen is no longer held: choose it again");
@@ -328,7 +334,7 @@ class ShapeshifterResourceEndpointsTest {
         when(uploads.getTempFile(key)).thenReturn(Files.write(dir.resolve("big"), new byte[size]));
 
         final ShapeshifterTrace trace = withUploads(uploads).preview(new ShapeshifterPreviewRequest(
-                readTrial("{\"format\": \"parquet\"}"), key));
+                readTrial("{\"format\": \"parquet\"}", null, "id"), key));
 
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).contains(
                 "The input shown is the first " + (size - 10) + " bytes of the " + size + " the file was run over");
@@ -354,7 +360,7 @@ class ShapeshifterResourceEndpointsTest {
         final ResourceKey key = new ResourceKey("k-1", "orders.parquet");
 
         final ShapeshifterTrace trace = headless.preview(new ShapeshifterPreviewRequest(
-                readTrial("{\"format\": \"parquet\"}"), key));
+                readTrial("{\"format\": \"parquet\"}", null, "id"), key));
         headless.forgetSample(key);
 
         assertThat(trace.getMessages()).extracting(ShapeshifterMessage::getText).containsExactly(

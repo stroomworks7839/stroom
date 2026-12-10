@@ -57,16 +57,12 @@
                 </g:FlowPanel>
             </form:FormGroup>
             <!-- A reader's call (design 51 step 3e, bringing 5c's form forward): where the call
-                 names a format the server says it has, the route to its records where the format
-                 takes one, and a field for each option the format lists, which the view adds as
-                 the format is named. A format this Stroom does not have is kept as written. -->
-            <!-- A reader's route and options kept as written where there is no form for them: a
-                 format this Stroom is not known to have (design 51 step 3e, from its review) -->
+                 names a format the server says it has, a field for each option the format lists,
+                 which the view adds as the format is named. A format this Stroom does not have is
+                 kept as written. The route to its records is its templates' paths' (step 4b1). -->
+            <!-- A reader's options kept as written where there is no form for them: a format this
+                 Stroom is not known to have (design 51 step 3e, from its review) -->
             <t:Label ui:field="readerNote" styleName="edit-form__hint" visible="false"/>
-            <form:FormGroup ui:field="routeGroup" addStyleNames="instruction-edit__group" identity="ssInstrRoute" label="Route"
-                            helpText="Where the records are within what is read, e.g. Event[*] or people[*]; blank is the records the format starts with.">
-                <form:TextBox ui:field="route" addStyleNames="w-100" placeholder="the records it starts with"/>
-            </form:FormGroup>
             <g:FlowPanel ui:field="readOptions" styleName="instruction-edit__options"/>
             <!-- The reader tried on a sample pasted for it, in the workbench (design 50 step 4d) -->
             <btn:LinkButton ui:field="tryRead" addStyleNames="instruction-edit__try" visible="false"

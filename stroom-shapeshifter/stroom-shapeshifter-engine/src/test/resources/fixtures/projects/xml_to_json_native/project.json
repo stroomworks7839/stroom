@@ -55,11 +55,7 @@
           "type": "scalar"
         }
       ],
-      "match": {
-        "record": {
-          "fields": ["name", "age", "address", "city", "role", "department", "location", "org"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "text": "{"
@@ -985,7 +981,7 @@
       "id": "a5000000-0000-0000-0000-000000000003",
       "name": "object",
       "mode": "object",
-      "match": "record",
+      "match": "path",
       "body": [
         {
           "for-each": {

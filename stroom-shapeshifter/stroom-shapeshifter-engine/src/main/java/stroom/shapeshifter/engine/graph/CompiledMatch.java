@@ -17,6 +17,8 @@
 package stroom.shapeshifter.engine.graph;
 
 import stroom.shapeshifter.config.BinaryCast;
+import stroom.shapeshifter.config.Cast;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.regex.Anchoring;
 import stroom.shapeshifter.regex.ByteMatcher;
@@ -215,17 +217,49 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /// A record (design 42 §2): a map dispatched as a value, its fields the members named. A level
-    /// of these is offered the records a reading on the dispatch read, or the values it was handed,
-    /// a list's elements or the one map (design 50 §15).
+    /// A path (design 51 §6.1): the records a route reaches in what was dispatched, a map each, its
+    /// fields the members named. A level of these is offered the records a reading on the dispatch
+    /// read, or those the route reaches in the values it was handed (design 50 §15).
     ///
+    /// @param route      the route from what was dispatched to the records
     /// @param keys       each field's key, by group from 1, made once here so that a record's fill
     ///                   allocates none; entry 0 unused
     /// @param groupNames each group's field name, entry 0 the record itself
     /// @param image      whether the template reads group 0, the record's image where a reader read
     ///                   it, so that a reader makes one only where it is read
-    record Record(TypedValue[] keys, String[] groupNames, boolean image) implements CompiledMatch {
+    record Path(Route route, TypedValue[] keys, String[] groupNames, boolean image) implements CompiledMatch {
 
+    }
+
+    /// A plain value (design 51 M19), taken whole as group 0 where it is of the kind the template
+    /// takes: a string, a number, a boolean or a date, or one of them.
+    ///
+    /// @param type the one kind taken, or null for any plain value
+    record Value(Cast type) implements CompiledMatch {
+
+        @Override
+        public String[] groupNames() {
+            return new String[1];
+        }
+
+        /// Whether the template takes a value handed it.
+        ///
+        /// @param value what was handed, or null where the content is bytes the input holds
+        /// @return whether it is a plain value of the kind taken
+        public boolean takes(final TypedValue value) {
+            if (type == null) {
+                return value != null && !(value instanceof TypedValue.Collection)
+                       && !(value instanceof TypedValue.Stream) && !(value instanceof TypedValue.Events);
+            }
+            return switch (type) {
+                case STRING -> value instanceof TypedValue.Bytes;
+                case INTEGER -> value instanceof TypedValue.Integer;
+                case DOUBLE -> value instanceof TypedValue.Double;
+                case NUMBER -> value instanceof TypedValue.Integer || value instanceof TypedValue.Double;
+                case BOOLEAN -> value instanceof TypedValue.Bool;
+                case DATE -> value instanceof TypedValue.Instant;
+            };
+        }
     }
 
     /// Consume everything given.
@@ -246,7 +280,7 @@ public sealed interface CompiledMatch {
         }
     }
 
-    /// Invocable only by name. Never matches.
+    /// A template with no match, called by name alone (design 51 M11). Never matches.
     record Named() implements CompiledMatch {
 
         @Override

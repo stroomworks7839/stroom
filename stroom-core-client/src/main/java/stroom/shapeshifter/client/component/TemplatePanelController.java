@@ -232,8 +232,8 @@ public class TemplatePanelController extends Controller {
     /// Adds a template to a mode, there and then (design 47 B; the owner, 2026-11-18): an
     /// ordinary template, whose matches count, bind and write, with a regex for its match and
     /// nothing in it yet, called `new template` until it is named; in a mode of records, one a
-    /// read reaches or that holds a record template, a record match, since only a record template
-    /// matches there (design 50 step 4c). It is selected, and
+    /// read reaches or that holds a path template, a path at the route the mode's paths pick, since
+    /// only a path template matches there (design 50 step 4c, design 51 step 4b1). It is selected, and
     /// whoever is told through [#setOnCreated] opens its name to be changed. Nothing is
     /// named in this list, and there is no dialog.
     ///
@@ -257,10 +257,11 @@ public class TemplatePanelController extends Controller {
             names.add(template.name());
         }
         final Template created = Templates.create(unused(NEW_TEMPLATE, names), mode, false);
-        // A mode of records, which a reader's events reach or a record template is already
-        // in, is matched only by record templates. A reader's call is known by its format
+        // A mode of records, which a reader's events reach or a path template is already in, is
+        // matched only by path templates, at the route the mode's paths pick. A reader's call is
+        // known by its format
         final Template template = Modes.ofRecords(host.getProject(), mode, ReadForms.names(formats))
-                ? Templates.withMatch(created, new MatchExpression.Record(List.of()))
+                ? Templates.withMatch(created, ReadForms.newPath(host.getProject(), mode))
                 : created;
         host.replace(host.withTemplate(template));
         select(template.id(), true);

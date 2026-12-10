@@ -50,7 +50,7 @@ class TestProjections {
 
     @Test
     void aGetOfAConstantKeyReadsItsPathAlone() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, valueOf(get(get(label("b"), "c"), "d"))));
+        final Compiled compiled = compile(record("t", null, valueOf(get(get(label("b"), "c"), "d"))));
 
         assertThat(compiled.told()).containsExactly(List.of("b/c/d"));
         assertThat(compiled.project().wholeNodes()).containsExactly(new WholeNode("t", "b/c/d",
@@ -60,7 +60,7 @@ class TestProjections {
 
     @Test
     void aFieldReadAsAValueIsBuiltWholeAndSaysWhichInstructionReadsIt() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, valueOf(label("b"))));
+        final Compiled compiled = compile(record("t", null, valueOf(label("b"))));
 
         assertThat(compiled.fields().getFirst().member("b")).isEqualTo(Projection.WHOLE);
         assertThat(compiled.project().wholeNodes()).extracting(WholeNode::message)
@@ -69,7 +69,7 @@ class TestProjections {
 
     @Test
     void aFieldReadWholeAndByAPathIsBuiltWhole() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null,
+        final Compiled compiled = compile(record("t", null,
                 valueOf(get(label("b"), "c")) + ", " + valueOf(label("b"))));
 
         assertThat(compiled.fields().getFirst().member("b")).isEqualTo(Projection.WHOLE);
@@ -77,8 +77,8 @@ class TestProjections {
 
     @Test
     void theModesTemplatesPathsAreTheirUnion() {
-        final Compiled compiled = compile(record("t1", "[\"b\", \"kind\"]", kindIs("x"), valueOf(get(label("b"), "c")))
-                                          + ",\n" + record("t2", "[\"b\", \"kind\"]", null,
+        final Compiled compiled = compile(record("t1", kindIs("x"), valueOf(get(label("b"), "c")))
+                                          + ",\n" + record("t2", null,
                 valueOf(get(label("b"), "d"))));
 
         assertThat(compiled.told()).containsExactly(List.of("b/c", "b/d", "kind"));
@@ -87,17 +87,8 @@ class TestProjections {
     }
 
     @Test
-    void aFieldNoTemplateReadsIsNamedButNotBuilt() {
-        final Compiled compiled = compile(record("t", "[\"a\", \"b\"]", null, valueOf(label("a"))));
-
-        assertThat(compiled.fields().getFirst().names()).containsExactly("a", "b");
-        assertThat(compiled.fields().getFirst().member("b")).isNull();
-        assertThat(compiled.told()).containsExactly(List.of("a"));
-    }
-
-    @Test
     void aKeyThatIsAPositionEndsThePathItsNodeBuiltWhole() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, valueOf(get(get(label("b"), "c"), "1"))));
+        final Compiled compiled = compile(record("t", null, valueOf(get(get(label("b"), "c"), "1"))));
 
         assertThat(compiled.told()).containsExactly(List.of("b/c"));
         assertThat(compiled.fields().getFirst().member("b").member("c")).isEqualTo(Projection.WHOLE);
@@ -109,9 +100,9 @@ class TestProjections {
 
     @Test
     void aGuardsPathsAreRead() {
-        final Compiled compiled = compile(record("t", "[\"b\"]",
+        final Compiled compiled = compile(record("t",
                 "{\"eq\": {\"left\": {\"ref\": " + get(label("b"), "k") + "}, \"right\": {\"value\": \"y\"}}}",
-                valueOf(get(label("b"), "v"))) + ",\n" + record("rest", "[]", null, ""));
+                valueOf(get(label("b"), "v"))) + ",\n" + record("rest", null, ""));
 
         assertThat(compiled.told()).containsExactly(List.of("b/v", "b/k"));
         assertThat(run(compiled, "{\"b\": {\"k\": \"n\", \"v\": \"1\"}}\n{\"b\": {\"k\": \"y\", \"v\": \"2\"}}\n"))
@@ -119,20 +110,23 @@ class TestProjections {
     }
 
     @Test
-    void aTemplateCalledReadsEveryFieldWhole() {
-        final Compiled compiled = compile(record("t", "[\"a\", \"b\"]", null,
+    void aTemplateThatCallsReadsEachFieldItNamesWholeAndItsImage() {
+        // The callee runs against the caller's match, and may read any of it: each field the caller
+        // names is built whole, and the record's image is made for the rest
+        final Compiled compiled = compile(record("t", null,
                 valueOf(get(label("a"), "c")) + ", {\"call-template\": {\"name\": \"helper\", \"with-param\": []}}")
                                           + ",\n" + NAMED_HELPER);
 
+        assertThat(compiled.fields().getFirst().names()).containsExactly("a");
         assertThat(compiled.fields().getFirst().member("a")).isEqualTo(Projection.WHOLE);
-        assertThat(compiled.fields().getFirst().member("b")).isEqualTo(Projection.WHOLE);
+        assertThat(compiled.images()).containsExactly(true);
         assertThat(compiled.project().wholeNodes()).contains(new WholeNode("t", "", WholeNode.Reason.CALL,
                 "it calls a template, which reads each of its fields as it will"));
     }
 
     @Test
     void aTemplateReadingItsImageIsSaidToBuildItsRecordWhole() {
-        final Compiled compiled = compile(record("t", "[\"a\"]", null,
+        final Compiled compiled = compile(record("t", null,
                 valueOf("{\"parts\": [{\"capture\": {\"group\": 0}}]}")));
 
         assertThat(compiled.images()).containsExactly(true);
@@ -142,8 +136,8 @@ class TestProjections {
 
     @Test
     void aDispatchIntoAModeOfRecordsIsFollowedItsTemplatesPathsAddedToTheNode() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, dispatch(label("b"), "inner"))
-                                          + ",\n" + record("u", "inner", "[\"x\"]", null, valueOf(label("x"))));
+        final Compiled compiled = compile(record("t", null, dispatch(label("b"), "inner"))
+                                          + ",\n" + record("u", "inner", null, valueOf(label("x"))));
 
         assertThat(compiled.told()).containsExactly(List.of("b/x"));
         assertThat(compiled.project().wholeNodes()).containsExactly(new WholeNode("u", "x",
@@ -153,8 +147,8 @@ class TestProjections {
 
     @Test
     void aMemberDispatchedIsFollowedOnItsPath() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, dispatch(get(label("b"), "c"), "inner"))
-                                          + ",\n" + record("u", "inner", "[\"x\"]", null, valueOf(label("x"))));
+        final Compiled compiled = compile(record("t", null, dispatch(get(label("b"), "c"), "inner"))
+                                          + ",\n" + record("u", "inner", null, valueOf(label("x"))));
 
         assertThat(compiled.told()).containsExactly(List.of("b/c/x"));
         assertThat(run(compiled, "{\"b\": {\"c\": {\"x\": \"1\", \"y\": \"2\"}, \"d\": 1}}\n")).isEqualTo("1;\n");
@@ -162,8 +156,8 @@ class TestProjections {
 
     @Test
     void aDispatchIntoAModeThatDispatchesBackIsNotFollowedAndSaysSo() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, dispatch(label("b"), "tree"))
-                                          + ",\n" + record("u", "tree", "[\"name\", \"kids\"]", null,
+        final Compiled compiled = compile(record("t", null, dispatch(label("b"), "tree"))
+                                          + ",\n" + record("u", "tree", null,
                 valueOf(label("name")) + ", " + valueOf(get(label("kids"), "x")) + ", "
                 + dispatch(label("kids"), "tree")));
 
@@ -179,8 +173,8 @@ class TestProjections {
 
     @Test
     void aDispatchIntoAModeReadingItsRecordsWholeIsNotFollowed() {
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, dispatch(label("b"), "inner"))
-                                          + ",\n" + record("u", "inner", "[\"x\"]", null,
+        final Compiled compiled = compile(record("t", null, dispatch(label("b"), "inner"))
+                                          + ",\n" + record("u", "inner", null,
                 valueOf("{\"parts\": [{\"capture\": {\"group\": 0}}]}")));
 
         assertThat(compiled.fields().getFirst().member("b")).isEqualTo(Projection.WHOLE);
@@ -193,9 +187,9 @@ class TestProjections {
     void aDispatchIntoTheDefaultModeIsFollowedPastTheDocumentsAndNamedTemplates() {
         // The document's template and a named one share the default mode with u, and are never
         // handed a record
-        final Compiled compiled = compile(record("t", "[\"b\"]", null, dispatch(label("b"), "inner")
+        final Compiled compiled = compile(record("t", null, dispatch(label("b"), "inner")
                 .replace(", \"mode\": \"inner\"", ""))
-                                          + ",\n" + record("u", "inner", "[\"x\"]", null, valueOf(label("x")))
+                                          + ",\n" + record("u", "inner", null, valueOf(label("x")))
                 .replace(", \"mode\": \"inner\"", "")
                                           + ",\n" + NAMED_HELPER);
 
@@ -205,7 +199,7 @@ class TestProjections {
 
     // A named template a record template calls
     private static final String NAMED_HELPER = "{\"id\": \"00000000-0000-0000-0000-0000000000ff\","
-                                               + " \"name\": \"helper\", \"match\": \"named\", \"body\": []}";
+                                               + " \"name\": \"helper\", \"body\": []}";
 
     // The document dispatching each line, each line's text read as JSON into mode `events`
     private static final String PROJECT = """
@@ -225,21 +219,20 @@ class TestProjections {
              ]}
             """;
 
-    // A record template in mode `events`
-    private static String record(final String name, final String fields, final String guard, final String body) {
-        return record(name, "events", fields, guard, body);
+    // A path template in mode `events`
+    private static String record(final String name, final String guard, final String body) {
+        return record(name, "events", guard, body);
     }
 
-    // A record template in a mode, with the fields, guard and body given
+    // A path template in a mode, with the guard and body given
     private static String record(final String name,
                                  final String mode,
-                                 final String fields,
                                  final String guard,
                                  final String body) {
         return "{\"id\": \"00000000-0000-0000-0000-" + String.format("%012x", Math.abs(name.hashCode()))
                + "\", \"name\": \"" + name + "\", \"mode\": \"" + mode + "\","
                + (guard == null ? "" : " \"guard\": " + guard + ",")
-               + " \"match\": {\"record\": {\"fields\": " + fields + "}}, \"body\": [" + body + "]}";
+               + " \"match\": \"path\", \"body\": [" + body + "]}";
     }
 
     // A value-of of a reference, and a semicolon

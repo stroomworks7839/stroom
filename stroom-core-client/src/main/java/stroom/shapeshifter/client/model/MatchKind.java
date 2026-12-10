@@ -36,13 +36,14 @@ public enum MatchKind {
     DELIMITER("delimiter", "delimiter", "a separator, with an escape and a container: the CSV case"),
     SOURCE("source", "source", "the document itself, matched once"),
     ALL("all", "all", "everything handed to this template"),
-    NAMED("named", "named", "invoked by name only"),
-    RECORD("record", "record", "a record of a reader's events dispatched, or a map handed to it as a value,"
-                               + " its members the labels");
+    NAMED("named", "named", "no match: invoked by name only"),
+    PATH("path", "path", "the nodes at a route in a reader's events or a value dispatched, the root where it"
+                         + " names none, its members the labels"),
+    VALUE("value", "value", "a plain value dispatched, of any type or of one");
 
     /// The kinds the match editor's picker offers, in its order: every one.
     public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,
-            RECORD);
+            PATH, VALUE);
 
     private final String spelling;
     private final String label;
@@ -85,9 +86,12 @@ public enum MatchKind {
             return SOURCE;
         } else if (match instanceof MatchExpression.All) {
             return ALL;
-        } else if (match instanceof MatchExpression.Record) {
-            return RECORD;
+        } else if (match instanceof MatchExpression.Path) {
+            return PATH;
+        } else if (match instanceof MatchExpression.Value) {
+            return VALUE;
         }
+        // A template with no match is called by name (design 51 M11)
         return NAMED;
     }
 }

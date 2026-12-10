@@ -149,10 +149,6 @@ public class InstructionEdit extends Component {
     @UiField
     Label readerNote;
     @UiField
-    FormGroup routeGroup;
-    @UiField
-    TextBox route;
-    @UiField
     FlowPanel readOptions;
     @UiField
     LinkButton tryRead;
@@ -191,7 +187,6 @@ public class InstructionEdit extends Component {
         dispatch.setDisplayValueFunction(d -> d.name().toLowerCase(Locale.ROOT));
         dispatch.addItems(Dispatch.values());
         mode.addValueChangeHandler(event -> onMode.run());
-        onEnter(route);
         condition.setEmptyText("(no clauses yet)");
         sort.setEmptyText("(walked in the order the entries are in)");
         declare.setOnClick(() -> onDeclare.run());
@@ -432,7 +427,7 @@ public class InstructionEdit extends Component {
         modeNote.setVisible(note != null);
     }
 
-    /// Shows or hides a reader's form: the route and options of the format the call names.
+    /// Shows or hides a reader's form: the options of the format the call names.
     ///
     /// @param visible Whether the card is a call, which may name a format.
     public void setReaderVisible(final boolean visible) {
@@ -454,19 +449,16 @@ public class InstructionEdit extends Component {
         showFormat();
     }
 
-    /// Shows a reader's call in the form: its route in the box and each option's value in its
-    /// field, for the format it names.
+    /// Shows a reader's call in the form: each option's value in its field, for the format it names.
     ///
-    /// @param format    The function the call names, or null for none.
-    /// @param routeText The route as the box shows it, empty for the records the format starts with.
-    /// @param values    The options' values by name.
-    public void setReader(final String format, final String routeText, final Map<String, String> values) {
+    /// @param format The function the call names, or null for none.
+    /// @param values The options' values by name.
+    public void setReader(final String format, final Map<String, String> values) {
         valuesByFormat.clear();
         if (format != null) {
             valuesByFormat.put(format, new LinkedHashMap<>(values));
         }
         readerFormat = format;
-        route.setText(routeText);
         showFormat();
     }
 
@@ -492,13 +484,6 @@ public class InstructionEdit extends Component {
         remember();
         readerFormat = function;
         showFormat();
-    }
-
-    /// The route the reader's box holds, whether or not the format named takes one.
-    ///
-    /// @return The route as typed.
-    public String getRoute() {
-        return route.getText();
     }
 
     /// What the reader's option fields hold: for the format named, each option by name, its
@@ -532,11 +517,9 @@ public class InstructionEdit extends Component {
         showReaderFields();
     }
 
-    // The route where the format named takes one, and its options: each only while the reader's
-    // form is shown
+    // The options of the format named, only while the reader's form is shown
     private void showReaderFields() {
         final ShapeshifterFormats.Format format = pickedFormat();
-        routeGroup.setVisible(readerShown && format != null && format.isTakesRoute());
         readOptions.setVisible(readerShown);
         // A reader of a format this Stroom has can be tried; a function, or a format it does not
         // have, cannot

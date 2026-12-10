@@ -82,7 +82,7 @@ class TestShapeshifterReader {
                  {"apply-templates": {
                  "select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "rows"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "parquet_row", "mode": "rows",
-               "match": {"record": {"fields": ["id", "city", "population"]}},
+               "match": "path",
                "body": [{"element": {"name": "city", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "city"}}]}}]}}]}]}
             """;
@@ -120,7 +120,7 @@ class TestShapeshifterReader {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "records", "body": [READS]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": "record", "body": [{"element": {"name": "r", "body": [
+               "match": "path", "body": [{"element": {"name": "r", "body": [
                  {"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}}]}]}
             """;
 
@@ -543,7 +543,7 @@ class TestShapeshifterReader {
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [TWICE]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-                   "match": "record", "body": [RECORD]}]}
+                   "match": "path", "body": [RECORD]}]}
                 """.replace("TWICE", read("events") + ", " + read("again")).replace("ENCODING", encoding)
                 .replace("RECORD", record);
     }

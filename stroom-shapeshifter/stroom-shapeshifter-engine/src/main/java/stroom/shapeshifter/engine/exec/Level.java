@@ -124,6 +124,10 @@ final class Level {
     /// @param encoding     the run's encoding in force, which the level decodes previews with and
     ///                     resolves each template's effective encoding against — the tag on every
     ///                     group it matches; the same value on every nested dispatch of a run
+    /// @param value        the value the content is, which a value template takes whole where it is a
+    ///                     plain value of its kind (design 51 M19), the bytes selected among them, a
+    ///                     group of the input included; null at the root, whose content is the
+    ///                     input itself, which no value template takes
     void dispatch(final CompiledTemplate[] templates,
                   final byte[] data,
                   final int from,
@@ -134,15 +138,16 @@ final class Level {
                   final int depth,
                   final Dispatch dispatch,
                   final Encoding encoding,
-                  final ByteSource source) {
+                  final ByteSource source,
+                  final TypedValue value) {
         this.encoding = encoding;
         enterLevel(depth, inputBase);
         if (dispatch == Dispatch.CLASSIFY) {
-            classify(templates, data, from, to, out, inputBase, ignoreErrors, depth, source);
+            classify(templates, data, from, to, out, inputBase, ignoreErrors, depth, source, value);
             return;
         }
         if (dispatch == Dispatch.ANY) {
-            anyLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth);
+            anyLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth, value);
             return;
         }
         // Strict and lexer levels ask the anchored question of every template: the mode
@@ -159,6 +164,8 @@ final class Level {
         while (cursor < to) {
             int winner = -1;
             MatchResult match = null;
+            // A value template takes the value whole, so only while nothing of it is eaten
+            final TypedValue whole = cursor == from ? value : null;
             for (int i = 0; i < templates.length; i++) {
                 if (allowed != null && !allowed[i]) {
                     continue;
@@ -174,7 +181,7 @@ final class Level {
                     continue;
                 }
                 final long timing = instrument.startTiming();
-                MatchResult attempt = match(candidate, data, cursor, to, atCursor, source);
+                MatchResult attempt = match(candidate, data, cursor, to, atCursor, source, whole);
                 if (attempt != null && where != null && !where.early()
                     && !holds(where, attempt, counts[i] + 1, parentMatch, out, depth)) {
                     // A match its where refuses is no match (design 51 §6.3), and under lax dispatch the
@@ -369,7 +376,7 @@ final class Level {
                 }
                 final long timing = instrument.startTiming();
                 MatchResult attempt = match(candidate, window.bytes(), start, filled, atCursor,
-                        window.source());
+                        window.source(), null);
                 if (attempt != null && where != null && !where.early()
                     && !holds(where, attempt, counts[i] + 1, parentMatch, out, depth)) {
                     // A match cut short at the window's edge may be one the where takes whole
@@ -481,7 +488,8 @@ final class Level {
                          final Output out,
                          final long inputBase,
                          final boolean ignoreErrors,
-                         final int depth) {
+                         final int depth,
+                         final TypedValue value) {
         final byte[] work = Arrays.copyOfRange(data, from, to);
         // The working buffer is compacted in place as templates eat from it, so a group over
         // it would be overwritten under a slice: this level's groups are copies whatever the
@@ -499,6 +507,8 @@ final class Level {
         boolean matched = true;
         while (length > 0 && matched) {
             matched = false;
+            // A value template takes the value whole, so only while nothing of it is excised
+            final TypedValue whole = length == work.length ? value : null;
             for (int i = 0; i < templates.length; i++) {
                 if (allowed != null && !allowed[i]) {
                     continue;
@@ -514,7 +524,7 @@ final class Level {
                     continue;
                 }
                 final long timing = instrument.startTiming();
-                MatchResult match = match(candidate, work, 0, length, false, source);
+                MatchResult match = match(candidate, work, 0, length, false, source, whole);
                 if (match != null && where != null && !where.early()
                     && !holds(where, match, counts[i] + 1, parentMatch, out, depth)) {
                     match = null;
@@ -570,7 +580,8 @@ final class Level {
                          final long inputBase,
                          final boolean ignoreErrors,
                          final int depth,
-                         final ByteSource source) {
+                         final ByteSource source,
+                         final TypedValue value) {
         // Guards once on the way in, as every mode (design 27 ruling 11): a guard read after an
         // earlier sibling's match would see that sibling's counters and captures.
         final boolean[] allowed = guards(templates, depth);
@@ -586,7 +597,7 @@ final class Level {
                 continue;
             }
             final long timing = instrument.startTiming();
-            MatchResult match = match(candidate, data, from, to, false, source);
+            MatchResult match = match(candidate, data, from, to, false, source, value);
             if (match != null && where != null && !where.early()
                 && !holds(where, match, 1, parentMatch, out, depth)) {
                 match = null;
@@ -1269,12 +1280,14 @@ final class Level {
 
     /// @param source how a group of the data becomes a value: a copy over the window, a slice
     ///               over a value (design 37 §5)
+    /// @param value  the value the content is, or null where it is the input's
     private MatchResult match(final CompiledTemplate compiledTemplate,
                               final byte[] data,
                               final int from,
                               final int to,
                               final boolean atCursor,
-                              final ByteSource source) {
+                              final ByteSource source,
+                              final TypedValue value) {
         if (from >= to) {
             return null;
         }
@@ -1291,9 +1304,13 @@ final class Level {
                 partsMatch(parts, data, from, to, effective(compiledTemplate), source);
             case final CompiledMatch.All ignored -> new MatchResult(
                     new TypedValue[]{source.slice(from, to, effective(compiledTemplate))}, to - from, 0);
+            // The value whole, as it was handed: a number stays a number for its where and body
+            case final CompiledMatch.Value taken -> taken.takes(value)
+                    ? new MatchResult(new TypedValue[]{value}, to - from, 0)
+                    : null;
             case final CompiledMatch.Source ignored -> null;
             case final CompiledMatch.Named ignored -> null;
-            case final CompiledMatch.Record ignored -> null;
+            case final CompiledMatch.Path ignored -> null;
         };
     }
 

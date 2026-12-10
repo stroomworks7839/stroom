@@ -49,11 +49,7 @@
       "id": "b1a7c2d0-0002-4a10-9f02-bbbbbbbbbbbb",
       "name": "parquet_row",
       "mode": "rows",
-      "match": {
-        "record": {
-          "fields": ["id", "city", "population"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "value-of": {

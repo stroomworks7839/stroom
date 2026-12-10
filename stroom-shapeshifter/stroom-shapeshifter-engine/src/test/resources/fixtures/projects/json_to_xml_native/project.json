@@ -67,11 +67,7 @@
       "id": "a1000000-0000-0000-0000-000000000002",
       "name": "record",
       "mode": "records",
-      "match": {
-        "record": {
-          "fields": ["name", "age", "city", "role", "department"]
-        }
-      },
+      "match": "path",
       "body": [
         {
           "value-of": {

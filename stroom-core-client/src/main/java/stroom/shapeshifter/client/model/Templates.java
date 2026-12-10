@@ -33,6 +33,7 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
@@ -40,6 +41,7 @@ import stroom.shapeshifter.config.Template.ParamDecl;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -175,7 +177,7 @@ public final class Templates {
     /// @param match its new match
     /// @return the template matching `match`
     public static Template withMatch(final Template t, final MatchExpression match) {
-        final boolean matchless = match instanceof MatchExpression.Source || match instanceof MatchExpression.Named;
+        final boolean matchless = match == null || match instanceof MatchExpression.Source;
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
                 match, matchless ? null : t.where(), t.matchLimits(), t.captures(), t.body(), t.encoding(),
                 t.ignoreErrors());
@@ -410,48 +412,69 @@ public final class Templates {
                 template.ignoreErrors());
     }
 
-    /// The mode the records of a reader's trial are dispatched into ([#readExperiment]).
+    /// The mode the records of a reader's trial are dispatched into where nothing dispatches the
+    /// reader's events yet ([#readExperiment]).
     public static final String TRIAL_MODE = "records";
 
     /// The id of a reader trial's stream root ([#readExperiment]), by which a trial is told from a
-    /// run of the document. The trial's two templates have ids of their own: the same project
-    /// text for the same reader, so that a trial asked again is known to be the one already run.
+    /// run of the document. The trial's own templates have ids of their own: the same project text
+    /// for the same reader, so that a trial asked again is known to be the one already run.
     public static final String TRIAL_DOCUMENT_ID = "00000000-0000-0000-0000-00000000d0c0";
     private static final String TRIAL_RECORD_ID = "00000000-0000-0000-0000-00000000ec0d";
 
     /// The name a reader trial's call binds its events to ([#readExperiment]).
     public static final String TRIAL_EVENTS = "trial";
 
-    /// The project the trial of a reader is run with (design 50 step 4d, design 51 step 3e): a
-    /// stream root that calls the reader on the whole sample, as its card says, and dispatches its
-    /// events into [#TRIAL_MODE], where one record template with no guard takes every record, its
-    /// fields those the mode's record templates list ([Modes#recordFields]). The project's source
-    /// settings and library are kept. The dispatch is strict, so that a record the template could
-    /// not take would be said, and the reader's refusals, of its route, its options or the sample,
-    /// are the run's.
+    /// The project the trial of a reader is run with (design 50 step 4d, design 51 steps 3e and
+    /// 4b1): a stream root that calls the reader on the whole sample, as its card says, and
+    /// dispatches its events into the mode the call's dispatch names, where the project's own
+    /// templates take them, at the route their paths pick, each record's groups named by the labels
+    /// they read. The compile is the one source of those names, so the trial runs the templates
+    /// rather than the editor listing what they read. Every template but the document's is kept,
+    /// for those the mode's dispatch on to, and the project's source settings and library are kept.
+    /// The dispatch is strict, so that a record no template takes is said, and the reader's
+    /// refusals, of the route, its options or the sample, are the run's.
     ///
-    /// @param project The project, which is required: its settings and library are the trial's.
-    /// @param reader The reader's call, as its card holds it: its format, route, options and
-    ///               encoding are the trial's, and its arguments and name are not.
-    /// @param dispatch The dispatch of its events, whose mode's record templates list the trial's
-    ///                 fields; or null where nothing dispatches them yet, so none are listed.
+    /// Where nothing dispatches the events yet, or the mode they are dispatched into has no path
+    /// template yet, they go to [#TRIAL_MODE] alone, where one path template at the root takes every
+    /// record, and lists no fields: such a mode may still hold the byte templates an author is
+    /// rewriting, which a path beside them would have refused.
+    ///
+    /// @param project The project, which is required: its settings, library and templates are the
+    ///                trial's.
+    /// @param reader The reader's call, as its card holds it: its format, options and encoding are
+    ///               the trial's, and its arguments and name are not.
+    /// @param dispatch The dispatch of its events, whose mode's templates take the trial's records;
+    ///                 or null where nothing dispatches them yet.
     /// @return The project to try.
     /// @throws NullPointerException Where there is no project.
     public static Project readExperiment(final Project project, final OutputNode.Call reader,
                                          final OutputNode.ApplyDirective dispatch) {
         Objects.requireNonNull(project, "A reader is tried in a project");
         final OutputNode call = new OutputNode.Call(reader.function(), List.of(RefExpression.group(0)),
-                reader.route(), reader.options(), reader.encoding(), TRIAL_EVENTS);
+                reader.options(), reader.encoding(), TRIAL_EVENTS);
+        final boolean ownMode = dispatch != null && !Modes.pathTemplates(project, dispatch.mode()).isEmpty();
+        final String mode = ownMode
+                ? dispatch.mode()
+                : TRIAL_MODE;
         final OutputNode trialDispatch = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                Instructions.read(TRIAL_EVENTS), TRIAL_MODE, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH,
+                Instructions.read(TRIAL_EVENTS), mode, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH,
                 false, Dispatch.STRICT));
         final Template document = new Template(TRIAL_DOCUMENT_ID, "document", null, false, null, null, null,
                 new MatchExpression.Source(), null, null, null, List.of(call, trialDispatch), null, false);
-        final Template record = new Template(TRIAL_RECORD_ID, "record", TRIAL_MODE, false, null, null, null,
-                new MatchExpression.Record(dispatch == null
-                        ? List.of()
-                        : Modes.recordFields(project, dispatch.mode())), null, null, null, null, null, false);
-        return project.withTemplates(List.of(document, record));
+        final List<Template> templates = new ArrayList<>();
+        templates.add(document);
+        if (ownMode) {
+            for (final Template template : project.templates()) {
+                if (!(template.match() instanceof MatchExpression.Source)) {
+                    templates.add(template);
+                }
+            }
+        } else {
+            templates.add(new Template(TRIAL_RECORD_ID, "record", mode, false, null, null, null,
+                    new MatchExpression.Path(Route.ROOT), null, null, null, null, null, false));
+        }
+        return project.withTemplates(templates);
     }
 
     /// The project a workbench trial of a pattern tree is run with (design 44 §4a): as
@@ -513,8 +536,8 @@ public final class Templates {
 
     /// The match a kind starts as when there is nothing to carry into it (design 44 §1): the
     /// picker says what kind this match *is*, so choosing one always arrives at that kind —
-    /// an empty pattern, a newline delimiter, a record with its fields as read, or the kinds that
-    /// hold nothing at all.
+    /// an empty pattern, a newline delimiter, a path at the root, any plain value, the kinds that
+    /// hold nothing, or for named, no match at all (design 51 M11).
     public static MatchExpression blank(final MatchKind kind) {
         switch (kind) {
             case REGEX:
@@ -530,10 +553,13 @@ public final class Templates {
                 return new MatchExpression.Source();
             case ALL:
                 return new MatchExpression.All();
-            case RECORD:
-                return new MatchExpression.Record(List.of());
+            case PATH:
+                return new MatchExpression.Path(Route.ROOT);
+            case VALUE:
+                return new MatchExpression.Value(null);
             default:
-                return new MatchExpression.Named();
+                // Named: no match at all (design 51 M11)
+                return null;
         }
     }
 
@@ -586,18 +612,16 @@ public final class Templates {
             // collapses to a space — which reads as "split on a space", the wrong answer to the
             // question the chip is there to answer.
             return "split on " + quote(ControlEscapes.escape(delimiter.delimiter()));
-        } else if (match instanceof MatchExpression.Record record) {
-            return describeFields(record.fields());
+        } else if (match instanceof MatchExpression.Path path) {
+            return path.route().isRoot()
+                    ? "what is dispatched"
+                    : "at " + path.route().text();
+        } else if (match instanceof MatchExpression.Value value) {
+            return value.type() == null
+                    ? "any plain value"
+                    : "a value of type " + value.type().name().toLowerCase(Locale.ROOT);
         }
         return kind(match);
-    }
-
-    /// A record match's declared fields, for a chip.
-    ///
-    /// @param fields the fields declared, empty when they are taken from the labels read
-    /// @return the fields comma-separated, or a phrase saying they are the labels read
-    private static String describeFields(final List<String> fields) {
-        return fields.isEmpty() ? "fields as read" : "fields " + String.join(", ", fields);
     }
 
     public static String describe(final MatchPart part) {

@@ -19,7 +19,6 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.RefExpression;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 
@@ -31,7 +30,8 @@ import java.util.Map;
 
 /// What each dispatch reads, and as what (design 51 M16): an apply-templates reads a format where
 /// it selects the name a call to a format, a reader, bound its events to, and then reads the
-/// format's records from the bytes the call was given, with the call's route and options.
+/// format's records from the bytes the call was given, with the call's options, at the route the
+/// templates of the mode it dispatches to pick (design 51 step 4b).
 /// Everything the compiler decides about a dispatch's reading asks here. Settled once, from the
 /// configuration and the formats, for every pass of the compile.
 ///
@@ -75,8 +75,7 @@ final class Reads {
         final OutputNode.Call call = name == null ? null : reader(template, name);
         return call == null
                 ? null
-                : new Read(call.function(), call.route() == null ? Route.ROOT : call.route(), call.options(),
-                        call.encoding(),
+                : new Read(call.function(), call.options(), call.encoding(),
                         call.select().isEmpty() ? null : call.select().getFirst(), name);
     }
 
@@ -273,13 +272,11 @@ final class Reads {
     /// was given.
     ///
     /// @param format   the format's name
-    /// @param route    where the records are, from where the format starts
     /// @param options  the format's options by name
     /// @param encoding the encoding the call says the bytes are in, or null for their own
     /// @param bytes    what is read: the reader call's argument, or null where it has none
     /// @param events   the name the reader's events are bound to
     record Read(String format,
-                Route route,
                 Map<String, String> options,
                 String encoding,
                 RefExpression bytes,

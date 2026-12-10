@@ -32,7 +32,7 @@ public final class SampleTrial {
     }
 
     /// Whether a match can be tried on a sample, which is text: a pattern's kinds and a delimiter.
-    /// Not a record, which is handed a reader's records, nor a kind with no pattern.
+    /// Not a path or a value, which are handed what is dispatched, nor a kind with no pattern.
     ///
     /// @param match The match.
     /// @return Whether the sample page runs it.
@@ -41,15 +41,19 @@ public final class SampleTrial {
                || match instanceof MatchExpression.Parts || match instanceof MatchExpression.Delimiter;
     }
 
-    /// Why a match cannot be tried on a sample: a record is handed records or values, and the kinds
-    /// with no pattern have nothing to try.
+    /// Why a match cannot be tried on a sample: a path or a value is handed records or values, and
+    /// the kinds with no pattern have nothing to try.
     ///
     /// @param match The match.
     /// @return What the sample page says.
     public static String nothingToTry(final MatchExpression match) {
-        if (match instanceof MatchExpression.Record) {
-            return "A record match is handed the records of a reader's events dispatched, or values, never text:"
-                   + " there is nothing in a sample to try it on.";
+        if (match instanceof MatchExpression.Path) {
+            return "A path match is handed the records of a reader's events dispatched, or values, never"
+                   + " text: there is nothing in a sample to try it on.";
+        }
+        if (match instanceof MatchExpression.Value) {
+            return "A value match is handed a plain value dispatched, never the sample: there is nothing in"
+                   + " it to try the match on.";
         }
         return "A " + Templates.kind(match) + " match has no pattern to try against a sample.";
     }

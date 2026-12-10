@@ -80,7 +80,7 @@ final class EncodingInheritance {
             final MatchExpression match = templates.get(i).match();
             inherits[i] = declared[i] == null
                           && !(match instanceof MatchExpression.Source)
-                          && !(match instanceof MatchExpression.Record);
+                          && !(match instanceof MatchExpression.Path);
             reaching.add(inherits[i] ? EnumSet.noneOf(Encoding.class) : EnumSet.of(handsOn(match, declared[i], run)));
         }
         // The encodings that reach each template through the templates that inherit: they only
@@ -133,7 +133,7 @@ final class EncodingInheritance {
         if (match instanceof MatchExpression.Source) {
             return run.reading();
         }
-        if (match instanceof MatchExpression.Record) {
+        if (match instanceof MatchExpression.Path) {
             return Encoding.UTF_8;
         }
         return passedOn(Objects.requireNonNullElse(declared, run), run);

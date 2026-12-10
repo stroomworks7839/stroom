@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.graph;
 
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -33,6 +34,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                document's
 /// @param fields  the union's fields, by group from 1, and what the templates read of each (design
 ///                51 M15), as a reader is told them
+/// @param route   the route the mode's paths pick, from what is dispatched (design 51 step 4b)
 /// @param reader  the reader the dispatch reads with, told the union, by the reader's events it
 ///                selects; null for a dispatch that reads nothing, whose records are the values it is
 ///                handed, or reader's events handed on
@@ -46,6 +48,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 public record RecordLevel(TypedValue[] keys,
                           int[][] indexes,
                           Projection fields,
+                          Route route,
                           RecordReader reader,
                           String format,
                           String reads,

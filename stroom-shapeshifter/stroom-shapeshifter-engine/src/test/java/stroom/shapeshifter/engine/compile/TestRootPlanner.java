@@ -91,7 +91,7 @@ class TestRootPlanner {
     // The template the events are handed to, which dispatches them into mode `records`
     private static final String HANDED = """
             ,
-            {"id": "00000000-0000-0000-0000-000000000003", "name": "handed", "match": "named",
+            {"id": "00000000-0000-0000-0000-000000000003", "name": "handed",
              "param": [{"name": "rows"}],
              "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
                "mode": "records"}}]}""";
@@ -187,7 +187,7 @@ class TestRootPlanner {
         final String call = "{\"call-template\": {\"name\": \"header\", \"with-param\": []}}";
         final String header = """
                 ,
-                {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "match": "named", "body": []}""";
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "body": []}""";
 
         assertThat(plan("", "[" + READ + ", " + call + "]", header).readsOnce()).isFalse();
     }
@@ -332,7 +332,7 @@ class TestRootPlanner {
                             + "{\"group\": 0}}]}}}]}}";
         final String header = """
                 ,
-                {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "match": "named", "body": []}""";
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "body": []}""";
         final String call = "{\"call-template\": {\"name\": \"header\", \"with-param\": []}}";
         final String guard = "\"guard\": {\"exists\": {\"select\": {\"parts\": [{\"text\": \"x\"}]}}},";
         return Stream.of(
@@ -388,7 +388,7 @@ class TestRootPlanner {
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source", DOCUMENT
                    "body": BODY},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-                   "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}MORE]}
+                   "match": "path", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}MORE]}
                 """.replace("DOCUMENT", document).replace("BODY", body).replace("MORE", more);
     }
 

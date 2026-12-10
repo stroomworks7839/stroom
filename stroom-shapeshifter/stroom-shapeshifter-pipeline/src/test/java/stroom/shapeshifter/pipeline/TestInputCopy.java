@@ -65,7 +65,7 @@ class TestInputCopy {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": BODY},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": "record", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
+               "match": "path", "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}
             """;
 
     // The document reading its input as JSON twice, and so seeking in it

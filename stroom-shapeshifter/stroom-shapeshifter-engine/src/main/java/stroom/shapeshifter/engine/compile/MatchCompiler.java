@@ -140,6 +140,9 @@ final class MatchCompiler {
     private CompiledMatch compileMatch(final Template template,
                                        final Encoding matchEncoding,
                                        final Interner names) {
+        if (template.named()) {
+            return new CompiledMatch.Named();
+        }
         return switch (template.match()) {
             case final MatchExpression.Pattern pattern -> {
                 final PatternCompiler.Compiled compiled = PatternCompiler.compile(pattern.node(), matchEncoding,
@@ -172,55 +175,36 @@ final class MatchCompiler {
                     encode(delimiter.containerEnd(), matchEncoding));
             case final MatchExpression.All ignored -> new CompiledMatch.All();
             case final MatchExpression.Source ignored -> new CompiledMatch.Source();
-            case final MatchExpression.Named ignored -> new CompiledMatch.Named();
+            case final MatchExpression.Value value -> new CompiledMatch.Value(value.type());
             // Its fields are its labels, and which those are is known only once the body and
-            // captures have compiled, unless they are listed: finish() completes the match then.
-            case final MatchExpression.Record match -> {
-                fieldLabels(match.fields(), names);
+            // captures have compiled: finish() completes the match then.
+            case final MatchExpression.Path ignored -> {
+                names.openLabels();
                 yield null;
             }
         };
     }
 
-    /// A record template's labels: the fields it lists, or a table left open for the
-    /// labels its body and captures name.
-    private static void fieldLabels(final List<String> fields, final Interner names) {
-        if (fields.isEmpty()) {
-            names.openLabels();
-            return;
-        }
-        final Map<String, Integer> labels = new LinkedHashMap<>();
-        for (final String field : fields) {
-            labels.put(field, labels.size() + 1);
-        }
-        names.labels(labels);
-    }
-
-    /// Finish a template's match once its body and captures have compiled. Every match but a
-    /// record one was finished by [#compile]; that is finished now, with the fields the template
-    /// reads (design 42 §2): the ones it lists, or else the labels its body and captures named, in
-    /// the order they first named them, and their keys.
+    /// Finish a template's match once its body and captures have compiled. Every match but a path
+    /// was finished by [#compile]; that is finished now, with the fields the template reads (design
+    /// 42 §2): the labels its body and captures named, in the order they first named them, and
+    /// their keys.
     ///
     /// @param template the template whose match it is
-    /// @param compiled what [#compile] returned for the template, null for a record match
+    /// @param compiled what [#compile] returned for the template, null for a path
     /// @param names    the interner, holding the labels the template's body and captures named
     /// @return the template's match, finished
     CompiledMatch finish(final Template template, final CompiledMatch compiled, final Interner names) {
-        if (template.match() instanceof final MatchExpression.Record match) {
-            final List<String> fields = fields(match.fields(), names);
+        if (template.match() instanceof final MatchExpression.Path path) {
+            final List<String> fields = names.labelsNamed();
             // The keys a record's members are looked up by, made here once rather than per record.
             final TypedValue[] keys = new TypedValue[fields.size() + 1];
             for (int i = 0; i < fields.size(); i++) {
                 keys[i + 1] = TypedValue.of(fields.get(i));
             }
-            return new CompiledMatch.Record(keys, groupNames(fields), names.wholeRead());
+            return new CompiledMatch.Path(path.route(), keys, groupNames(fields), names.wholeRead());
         }
         return compiled;
-    }
-
-    /// The fields a template reads: the ones it lists, or else the labels it named.
-    private static List<String> fields(final List<String> listed, final Interner names) {
-        return listed.isEmpty() ? names.labelsNamed() : listed;
     }
 
     /// Each group's name, entry 0 unnamed: the match itself.

@@ -438,7 +438,7 @@ class EngineBehaviourTest {
                      "body": [{"call-template": {"name": "wrap", "with-param": [
                        ["label", {"parts": [{"text": "row"}]}],
                        ["value", {"parts": [{"capture": {"group": 1}}]}]]}}]},
-                    {"id": "00000000-0000-0000-0000-000000000003", "name": "wrap", "match": "named",
+                    {"id": "00000000-0000-0000-0000-000000000003", "name": "wrap",
                      "param": [{"name": "label"}, {"name": "sep", "default": "="}, {"name": "value"}],
                      "body": [{"value-of": {"parts": [
                        {"capture": {"var_id": "label", "group": 0}},
@@ -473,7 +473,7 @@ class EngineBehaviourTest {
                        {"value-of": {"parts": [{"text": "<"},
                                                {"capture": {"var_id": "p", "group": 0}},
                                                {"text": ">"}]}}]},
-                    {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "match": "named",
+                    {"id": "00000000-0000-0000-0000-000000000003", "name": "inner",
                      "param": [{"name": "p"}],
                      "body": [{"value-of": {"parts": [{"capture": {"var_id": "p", "group": 0}}]}}]}
                   ]
@@ -507,7 +507,7 @@ class EngineBehaviourTest {
                        {"value-of": {"parts": [{"text": "<"},
                                                {"capture": {"var_id": "c", "group": 0}},
                                                {"text": ">"}]}}]},
-                    {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "match": "named",
+                    {"id": "00000000-0000-0000-0000-000000000003", "name": "inner",
                      "param": [{"name": "c"}],
                      "body": [{"value-of": {"parts": [{"capture": {"var_id": "c", "group": 0}}]}}]}
                   ]
@@ -850,7 +850,7 @@ class EngineBehaviourTest {
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"call-template": {"name": "wrpa", "with-param": []}}]},
-                    {"id": "00000000-0000-0000-0000-000000000002", "name": "wrap", "match": "named",
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "wrap",
                      "body": [{"text": "x"}]}
                   ]
                 }

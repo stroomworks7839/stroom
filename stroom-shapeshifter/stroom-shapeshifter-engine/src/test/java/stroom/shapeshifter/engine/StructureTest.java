@@ -95,9 +95,9 @@ class StructureTest {
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                    "match": {"regex": {"pattern": "([a-z]+)=([^\\n]*)\\n"}},
                    "body": [{"call-template": {"name": "outer", "with-param": []}}]},
-                  {"id": "00000000-0000-0000-0000-000000000003", "name": "outer", "match": "named",
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "outer",
                    "body": [{"call-template": {"name": "inner", "with-param": []}}]},
-                  {"id": "00000000-0000-0000-0000-000000000004", "name": "inner", "match": "named",
+                  {"id": "00000000-0000-0000-0000-000000000004", "name": "inner",
                    "body": [{"value-of": {"parts": [{"capture": {"group": 2}}]}}]}
                  ]}
                 """;

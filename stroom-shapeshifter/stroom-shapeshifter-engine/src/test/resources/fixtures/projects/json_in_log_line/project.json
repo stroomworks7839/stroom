@@ -144,7 +144,7 @@
       "name": "detail",
       "mode": "detail",
       "ignore_errors": true,
-      "match": "record",
+      "match": "path",
       "body": [
         {
           "element": {

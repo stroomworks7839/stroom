@@ -288,7 +288,7 @@ final class RootPlanner {
     /// @param reads    what each dispatch reads
     /// @return the format's name, or null where the template reads none of the input as binary
     static String binaryRead(final Template template, final FormatRegistry formats, final Reads reads) {
-        if (template.match() instanceof MatchExpression.Record) {
+        if (template.match() instanceof MatchExpression.Path) {
             return null;
         }
         // A call to a format reads its argument wherever its events are dispatched (design 51 step 3c)

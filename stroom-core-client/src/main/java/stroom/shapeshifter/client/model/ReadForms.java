@@ -34,14 +34,14 @@ import java.util.Map;
 import java.util.Set;
 
 /// A reader's call as the `call` card's form holds it (design 51 step 3e, which brought 5c's form
-/// forward): the format the call names, the route typed and a value per option, made into the
-/// call the card saves.
+/// forward): the format the call names and a value per option, made into the call the card saves.
+/// The route to its records is not the call's: it is the path of the templates its events are
+/// dispatched to (design 51 step 4b1).
 ///
 /// The form asks for the options the format lists; an option the call was written with that the
-/// format does not list is kept after them, as written, and so is a route written on a call whose
-/// format takes none, for the validate to say why, since input that cannot be kept is refused and
-/// never changed. A call of a format this Stroom does not have, or does not yet know it has, has no
-/// form, and keeps its route and options as they were.
+/// format does not list is kept after them, as written, for the validate to say why, since input
+/// that cannot be kept is refused and never changed. A call of a format this Stroom does not have,
+/// or does not yet know it has, has no form, and keeps its options as they were.
 public final class ReadForms {
 
     /// What a true-or-false option may be picked as; left out, it is the format's default.
@@ -51,32 +51,28 @@ public final class ReadForms {
         // Static utility
     }
 
-    /// The call the form holds, with the route and options its format's form holds.
+    /// The call the form holds, with the options its format's form holds.
     ///
     /// @param formed  the call as the rest of the form makes it: its function, arguments, encoding
-    ///                and name, with no route or options
+    ///                and name, with no options
     /// @param format  the format the call names, or null where it names none this Stroom is known
     ///                to have
-    /// @param route   the route typed: blank, or anything where the format takes no route, for
-    ///                the records the format starts with
     /// @param values  the form's value for each option it asks for, by name: empty is the option
     ///                left out, as is a whole number that is only spaces; text is kept as typed,
     ///                spaces and all
     /// @param written the call the card was opened with, or null: where it names the same
-    ///                function, its options the format does not list are kept, and its route where
-    ///                the format takes none, and with no format known, its route and options both
+    ///                function, its options the format does not list are kept, and with no format
+    ///                known, all its options
     /// @return the call
-    /// @throws ConfigException where the route cannot be read, or a whole-number option holds
-    ///                         anything else
+    /// @throws ConfigException where a whole-number option holds anything else
     public static Call call(final Call formed,
                             final ShapeshifterFormats.Format format,
-                            final String route,
                             final Map<String, String> values,
                             final Call written) {
         final boolean same = written != null && written.function().equals(formed.function());
         if (format == null) {
             return same
-                    ? withReader(formed, written.route(), written.options())
+                    ? withOptions(formed, written.options())
                     : formed;
         }
         final Map<String, String> options = new LinkedHashMap<>();
@@ -93,22 +89,7 @@ public final class ReadForms {
                 }
             }
         }
-        final Route routed = route(format, route, same
-                ? written
-                : null);
-        return withReader(formed, routed == null || routed.isRoot()
-                ? null
-                : routed, options);
-    }
-
-    /// The route as the form's box shows it.
-    ///
-    /// @param call the call, or null for none
-    /// @return the route's text, or empty for the records the format starts with
-    public static String routeText(final Call call) {
-        return call == null || call.route() == null || call.route().isRoot()
-                ? ""
-                : call.route().text();
+        return withOptions(formed, options);
     }
 
     /// The names of the formats the server says it has, which a call may name as a reader (design 51
@@ -139,14 +120,45 @@ public final class ReadForms {
             + " it is read. The reader is written on its call's card; the card is still open behind the"
             + " workbench.";
 
-    /// A reader's call as a line: its format, and where its records are.
+    /// A reader's call as a line: its format, and where its records are, which is the route the
+    /// paths of the mode its events are dispatched into pick (design 51 step 4b1).
     ///
     /// @param call The call.
+    /// @param project The project, or null for none.
+    /// @param dispatch The dispatch of its events, or null for none.
     /// @return The line, e.g. `json, its records at people[*]`.
-    public static String readLine(final Call call) {
-        return call.function() + (call.route() == null || call.route().isRoot()
+    public static String readLine(final Call call, final Project project, final ApplyDirective dispatch) {
+        final Route route = dispatch == null ? null : route(project, dispatch.mode());
+        return call.function() + (route == null || route.isRoot()
                 ? ", its records where it starts"
-                : ", its records at " + call.route().text());
+                : ", its records at " + route.text());
+    }
+
+    /// The route the paths of a mode pick: one, as the compile allows a mode, so the first that
+    /// names one is the mode's.
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return The route, or null where no path in the mode names one.
+    public static Route route(final Project project, final String mode) {
+        for (final Template template : Modes.pathTemplates(project, mode)) {
+            final Route route = ((MatchExpression.Path) template.match()).route();
+            if (!route.isRoot()) {
+                return route;
+            }
+        }
+        return null;
+    }
+
+    /// The path a template of a mode becomes: at the route the mode's paths pick, as the compile
+    /// allows a mode one, or at the root where none names one.
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return The path.
+    public static MatchExpression.Path newPath(final Project project, final String mode) {
+        final Route route = route(project, mode);
+        return new MatchExpression.Path(route == null ? Route.ROOT : route);
     }
 
     /// A reader's call's options as a line.
@@ -164,9 +176,9 @@ public final class ReadForms {
         return "options " + String.join(", ", set);
     }
 
-    /// What the call card says of a call's route and options where it has no form to show them: a
-    /// function the card names that is no format this Stroom is known to have, which the call was
-    /// written naming with a route or options. They are kept as written ([#call]), so they are said.
+    /// What the call card says of a call's options where it has no form to show them: a function
+    /// the card names that is no format this Stroom is known to have, which the call was written
+    /// naming with options. They are kept as written ([#call]), so they are said.
     ///
     /// @param written The call as the card was opened on it, or null for a card that was another
     ///                kind.
@@ -180,8 +192,8 @@ public final class ReadForms {
         final String kept = Instructions.readLine(written);
         return kept == null
                 ? null
-                : "No form for '" + function + "' here, as this Stroom is not known to have that format: its route"
-                  + " and options are kept as written: " + kept;
+                : "No form for '" + function + "' here, as this Stroom is not known to have that format: its"
+                  + " options are kept as written: " + kept;
     }
 
     /// What the workbench says a reader's trial is of: its format and the mode its events are
@@ -198,7 +210,7 @@ public final class ReadForms {
     }
 
     /// What the trial lists of the fields of a reader's records where nothing dispatches its
-    /// events, so no mode's record templates say what they are.
+    /// events, so no mode's templates say what they are.
     ///
     /// @param reader The reader's call.
     /// @return The line.
@@ -208,40 +220,23 @@ public final class ReadForms {
                 : "Nothing dispatches '" + reader.name() + "' yet: each record is listed with no fields.";
     }
 
-    /// The fields of the records a mode is handed, as the trial lists them: a line for each record
-    /// template in the mode, naming the fields it lists, or saying it lists none.
+    /// The templates that take the records a mode is handed, as the trial runs them: a line for
+    /// each path template in the mode, naming where it is, its fields the labels it reads, which
+    /// the trial lists as the compile names them.
     ///
     /// @param project The project.
     /// @param mode The mode, or null for the templates with no mode.
-    /// @return The lines; one, where the mode has no record template, saying so.
-    public static List<String> fieldLines(final Project project, final String mode) {
+    /// @return The lines; one, where the mode has no path template, saying so.
+    public static List<String> templateLines(final Project project, final String mode) {
         final List<String> lines = new ArrayList<>();
-        for (final Template template : Modes.recordTemplates(project, mode)) {
-            final List<String> fields = ((MatchExpression.Record) template.match()).fields();
-            lines.add(template.name() + ": " + (fields.isEmpty()
-                    ? "the labels its body reads, which the trial does not list"
-                    : String.join(", ", fields)));
+        for (final Template template : Modes.pathTemplates(project, mode)) {
+            lines.add(template.name() + ", " + Templates.describe(template.match()) + ": its fields the labels it"
+                      + " reads");
         }
         if (lines.isEmpty()) {
-            lines.add("Mode '" + Modes.label(mode) + "' has no record template yet: each record is listed with no"
-                      + " fields.");
+            lines.add("Mode '" + Modes.label(mode) + "' has no path template yet: no template takes a record.");
         }
         return lines;
-    }
-
-    // The route typed, where the format takes one; where it takes none, the one the call was
-    // written with, which the form does not show
-    private static Route route(final ShapeshifterFormats.Format format, final String text,
-                               final Call written) {
-        if (!format.isTakesRoute()) {
-            return written == null
-                    ? Route.ROOT
-                    : written.route();
-        }
-        if (text == null || text.trim().isEmpty()) {
-            return Route.ROOT;
-        }
-        return Route.parse(text.trim());
     }
 
     // An option's value as it is written, or null to leave it out: a whole number trimmed and
@@ -287,9 +282,9 @@ public final class ReadForms {
         }
     }
 
-    // The call formed, with a reader's route and options
-    private static Call withReader(final Call formed, final Route route, final Map<String, String> options) {
-        return new Call(formed.function(), formed.select(), route, options, formed.encoding(), formed.name());
+    // The call formed, with a reader's options
+    private static Call withOptions(final Call formed, final Map<String, String> options) {
+        return new Call(formed.function(), formed.select(), options, formed.encoding(), formed.name());
     }
 
     private static boolean listed(final ShapeshifterFormats.Format format, final String name) {

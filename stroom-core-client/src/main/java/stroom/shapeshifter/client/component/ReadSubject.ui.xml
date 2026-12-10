@@ -5,8 +5,8 @@
              xmlns:compon="urn:import:stroom.widget.form.client.component"
              xmlns:g="urn:import:com.google.gwt.user.client.ui">
     <!-- A read on a dispatch as the workbench's subject (design 50 step 4d): what it reads, and
-         the fields of the records it hands the mode, which the trial lists of each record. It is
-         written on its card, so nothing here is edited. -->
+         the templates that take the records it hands the mode, whose fields the trial lists of
+         each record. It is written on its card, so nothing here is edited. -->
     <g:FlowPanel styleName="workbench-form__right">
         <g:FlowPanel styleName="workbench-form__section">
             <t:Label styleName="workbench-form__heading" text="Read"/>
@@ -14,8 +14,8 @@
             <t:Label ui:field="options" styleName="edit-form__description"/>
         </g:FlowPanel>
         <g:FlowPanel styleName="workbench-form__section">
-            <t:Label styleName="workbench-form__heading" text="Fields"/>
-            <g:FlowPanel ui:field="fields"/>
+            <t:Label styleName="workbench-form__heading" text="Templates"/>
+            <g:FlowPanel ui:field="templates"/>
         </g:FlowPanel>
         <!-- A binary format's sample is a file chosen, not text pasted (design 50 step 4d2) -->
         <g:FlowPanel ui:field="file" styleName="workbench-form__section" visible="false">

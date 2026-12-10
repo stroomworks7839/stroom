@@ -284,7 +284,7 @@ public class TemplateStrip extends Component {
         }
         showLineKind(kind);
         setMatchError(null);
-        if (kind == MatchKind.RECORD) {
+        if (kind == MatchKind.PATH) {
             takeMatch(true);
             return;
         }
@@ -308,7 +308,7 @@ public class TemplateStrip extends Component {
         if (kind == MatchKind.DELIMITER) {
             delimiterField.setFocus(true);
             delimiterField.selectAll();
-        } else if (kind == MatchKind.RECORD) {
+        } else if (kind == MatchKind.PATH) {
             // No field: the keyboard stays on the kind
             matchKindBox.focus();
         } else {

@@ -33,13 +33,12 @@ import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import com.google.gwt.user.client.ui.Widget;
 
-/// A format read on a dispatch, in the editor (design 50 step 4b; design 42 §9c's F1 and F2): the
-/// `apply-templates` card's form picks the format from those the server has, types the route
-/// where the format takes one and sets each option it lists, and a read of a format this Stroom
-/// does not have is said and kept as it is written. The
-/// templates the read hands its records to are `record` matches, shown for what they are and chosen
-/// in the workbench or on the match line as any other kind is, their fields a list added to,
-/// renamed and removed from.
+/// A reader's call, in the editor (design 50 step 4b; design 42 §9c's F1 and F2; design 51 steps 3e
+/// and 4b1): the `call` card's form picks the format from those the server has and sets each
+/// option it lists, and a call of a format this Stroom does not have is said and kept as it is
+/// written. The templates the call's events are dispatched to are `path` matches, shown for what
+/// they are and chosen in the workbench or on the match line as any other kind is, the route to
+/// the records they take typed in the workbench.
 public final class ShapeshifterNativeStories {
 
     private static final String TITLE = "App/Shapeshifter/ShapeshifterNative";
@@ -50,21 +49,21 @@ public final class ShapeshifterNativeStories {
     // The line template's regex, as its chip shows it
     private static final String LINE_REGEX = "[^\\n]*\\n";
     // The line template's reader's call, as its card's summary says what it reads
-    private static final String READ_SUMMARY = "(people[*]) → events";
-    // The call card's function, which a format may be named in, and a reader's route
+    private static final String READ_SUMMARY = "$0 → events";
+    // The call card's function, which a format may be named in, and a path's route in the workbench
     private static final String FUNCTION = "Function";
     private static final String ROUTE = "Route";
     // The line template's reader, delimited, as its card's summary says what it reads
-    private static final String DELIMITED_SUMMARY = "(rows[*] header=false quote=' separator=";
+    private static final String DELIMITED_SUMMARY = "(header=false quote=' separator=";
     // The dispatch card's select and mode picker, and what it says beneath the mode where what is
     // dispatched and the mode disagree
     private static final String SELECT = "Select";
     private static final String MODE = "Mode";
     private static final String BYTES_NOTE = "matches bytes, and a reader's events hand the mode records";
     private static final String RECORDS_NOTE = "unless it is a reader's events, what is selected is handed to it as"
-                                               + " records";
-    // What the call card says where a reader's route has no form to show it
-    private static final String KEPT_NOTE = "its route and options are kept as written: people[*]";
+                                               + " a value";
+    // What the call card says where a reader's options have no form to show them
+    private static final String KEPT_NOTE = "its options are kept as written: header=false quote='";
     // The call card's way to try its reader, the sample's field, and what the trial's subject says
     private static final String TRY = "try this reader on a sample";
     private static final String SAMPLE_REGION = "Sample, its matches marked: Enter to edit it";
@@ -79,10 +78,10 @@ public final class ShapeshifterNativeStories {
     private static final String TRIAL_TRACE = """
             {"compiled": true, "sampleRead": true, "input": INPUT, "output": "",
              "frames": [
-              {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-00000000ec0d", "templateName": "record",
+              {"id": 1, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000003", "templateName": "person",
                "matchIndex": 1, "depth": 0, "inputOffset": 12, "inputLength": 28, "contentOffset": -1,
                "contentLength": 0, "content": ""},
-              {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-00000000ec0d", "templateName": "record",
+              {"id": 2, "parentId": 0, "templateId": "00000000-0000-0000-0000-000000000003", "templateName": "person",
                "matchIndex": 2, "depth": 0, "inputOffset": 42, "inputLength": 15, "contentOffset": -1,
                "contentLength": 0, "content": ""}],
              "captures": [],
@@ -101,17 +100,22 @@ public final class ShapeshifterNativeStories {
             "{\"frameId\": 1, \"index\": 1, \"name\": \"name\", \"contentOffset\": -1, \"contentLength\": 0}";
     private static final String ANNS_NAME_AT =
             "{\"frameId\": 1, \"index\": 1, \"name\": \"name\", \"contentOffset\": 0, \"contentLength\": 3}";
-    // The line's reader as the project a trial sends calls it, and dispatches its events
+    // The line's reader as the project a trial sends calls it, and dispatches its events into the
+    // mode the line dispatches them into, whose own templates take them (design 51 step 4b1)
     private static final String TRIAL_SENT = """
             {"templates": [{"match": "source", "body": [
                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                         "route": "people[*]", "name": "trial"}},
+                         "name": "trial"}},
                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
-                                    "mode": "records", "dispatch": "strict"}}]},
-             {"mode": "records", "match": {"record": {"fields": ["name", "items"]}}}]}""";
+                                    "mode": "people", "dispatch": "strict"}}]},
+             {"name": "line"},
+             {"name": "person", "mode": "people", "match": {"path": "people[*]"}},
+             {"name": "item"}]}""";
 
-    // What the fields list says when it lists none
-    private static final String NONE_LISTED = "None listed: the fields are the labels the body reads";
+    // The person template's line in the trial, saying where it takes records
+    private static final String PERSON_LINE = "person, at people[*]: its fields the labels it reads";
+    // What a path's form says its fields are
+    private static final String LABELS_READ = "Its fields are the labels its body reads";
 
     // Lines of bytes, each called as JSON and its events dispatched, whose people hand their items to
     // records
@@ -126,20 +130,20 @@ public final class ShapeshifterNativeStories {
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                "match": {"regex": {"pattern": "[^\\\\n]*\\\\n"}},
                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                  "route": "people[*]", "name": "events"}},
+                                  "name": "events"}},
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                                              "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people",
-               "match": {"record": {"fields": ["name", "items"]}},
+               "match": {"path": "people[*]"},
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "items"}}]},
                                              "mode": "items"}}]},
-              {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "sku"}}]}}]}
              ]
             }""";
 
     // Lines of bytes, each called as JSON and its events dispatched into a mode no template is in
-    // yet (design 51 step 3b), the record templates in another
+    // yet (design 51 step 3b), the path templates in another
     private static final String CALLED = """
             {
              "name": "native",
@@ -151,13 +155,26 @@ public final class ShapeshifterNativeStories {
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                "match": {"regex": {"pattern": "[^\\\\n]*\\\\n"}},
                "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
-                                  "route": "people[*]", "name": "events"}},
+                                  "name": "events"}},
                         {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                                              "mode": "people"}}]},
-              {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items", "match": "record",
+              {"id": "00000000-0000-0000-0000-000000000004", "name": "item", "mode": "items", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "sku"}}]}}]}
              ]
             }""";
+
+    // The same, with a byte template in the mode of people the author has yet to make a path
+    private static final String LOOSE = PROJECT.replace(
+            "{\"id\": \"00000000-0000-0000-0000-000000000004\"",
+            "{\"id\": \"00000000-0000-0000-0000-000000000005\", \"name\": \"loose\", \"mode\": \"people\","
+            + " \"match\": {\"regex\": {\"pattern\": \"x+\"}}, \"body\": []},\n"
+            + "{\"id\": \"00000000-0000-0000-0000-000000000004\"");
+
+    // The same, its line's reader a delimited one written with options: a separator of a space, a
+    // false, and an option the format does not list
+    private static final String DELIMITED = PROJECT.replace("\"function\": \"json\"",
+            "\"function\": \"delimited\", \"options\": {\"separator\": \" \", \"header\": \"false\","
+            + " \"quote\": \"'\"}");
 
     private static final String DOC = "{\n"
                                       + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
@@ -179,82 +196,86 @@ public final class ShapeshifterNativeStories {
         registry.component(TITLE, ShapeshifterNativeStories.class)
                 .layout(StoryLayout.FULLSCREEN)
                 // A reader's call, on its card (design 51 step 3e): the summary says what it reads,
-                // and the card's form holds its format, as its function, and its route
+                // and the card's form holds its format, as its function, and no route, which is its
+                // templates' paths' (step 4b1)
                 .story("AReadersCallShowsItsForm", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
                     expectSummary(play, READ_SUMMARY);
                     final Play card = openCall(play);
                     play.expect(card.getByLabelText(FUNCTION)).toHaveValue("json");
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
-                    play.expect(card.getByRole("button", TRY)).toBeVisible();
+                    play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
+                    play.expect(card.queryByLabelText(ROUTE)).toBeNull();
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // The card's kind changed and changed back, and the format named again: the
                 // reader's form is as it was left, as OK keeps it
-                .story("AReadersFormStaysWhenItsKindComesBack", ShapeshifterNativeStories::render)
+                .story("AReadersFormStaysWhenItsKindComesBack", ShapeshifterNativeStories::renderDelimited)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "text");
-                    play.waitFor(() -> play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible());
+                    play.waitFor(() -> play.expect(card.queryByLabelText("separator")).not().toBeVisible());
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "call");
-                    name(card, "json");
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    name(card, "delimited");
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A call naming a function has no reader's form: no route, and nothing to try
+                // A call naming a function has no reader's form: nothing to try
                 .story("AFunctionsCallHasNoReadersForm", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
                     name(card, "upper");
-                    play.waitFor(() -> play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible());
-                    play.expect(card.queryByRole("button", TRY)).toBeNull();
+                    play.waitFor(() -> play.expect(card.queryByRole("button", TRY)).toBeNull());
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A reader's call saved keeps its route (OK)
-                .story("AReadersCallSavedKeepsItsRoute", ShapeshifterNativeStories::render)
+                // A reader's call saved is as it was (OK)
+                .story("AReadersCallSavedIsAsItWas", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, READ_SUMMARY);
                 })
-                // A format named and a route typed are the reader the card saves
+                // A format named is the reader the card saves
                 .story("AFormatNamedIsTheReader", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
                     name(card, "xml");
-                    card.clear(card.getByLabelText(ROUTE));
-                    card.type(card.getByLabelText(ROUTE), Walkthrough.typed("Event[*]"));
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, "(Event[*]) → events");
+                    expectSummary(play, READ_SUMMARY);
+                    play.click(ShapeshifterEditorStories.cardLine(play, "call"));
+                    final Play again = ShapeshifterEditorStories.cardEditor(play);
+                    play.waitFor(() -> play.expect(again.getByLabelText(FUNCTION)).toHaveValue("xml"));
+                    play.click(again.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A function named in the format's place takes the reader's route off with it
-                .story("AFunctionNamedTakesTheRouteOff", ShapeshifterNativeStories::render)
+                // A function named in the format's place takes the reader's options off with it
+                .story("AFunctionNamedTakesTheOptionsOff", ShapeshifterNativeStories::renderDelimited)
                 .withPlay(play -> {
                     select(play, "line");
+                    expectSummary(play, DELIMITED_SUMMARY);
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toBeVisible());
                     name(card, "upper");
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    play.waitFor(() -> play.expect(play.queryByText(TextMatch.containing(READ_SUMMARY),
+                    play.waitFor(() -> play.expect(play.queryByText(TextMatch.containing(DELIMITED_SUMMARY),
                             ".body-card__literal")).toBeNull());
+                    expectSummary(play, READ_SUMMARY);
                 })
                 // A format of options asks for each, as its kind is: text, a whole number, true or
-                // false; it takes no route, so none is asked for
+                // false
                 .story("AReadersOptionsAreSet", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
@@ -262,7 +283,6 @@ public final class ShapeshifterNativeStories {
                     final Play card = openCall(play);
                     name(card, "delimited");
                     play.waitFor(() -> play.expect(card.getByLabelText("separator")).toBeVisible());
-                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
                     card.type(card.getByLabelText("separator"), ",");
                     card.type(card.getByLabelText("skip"), "2");
                     ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("header"), "true");
@@ -291,15 +311,15 @@ public final class ShapeshifterNativeStories {
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+                    play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
                     name(card, "xml");
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, READ_SUMMARY);
                 })
                 // A reader written with options opens with them in their fields, and is saved with
-                // them as written: a separator of a space, a false, an option the format does not
-                // list and a route on a format that takes none
+                // them as written: a separator of a space, a false, and an option the format does not
+                // list
                 .story("AWrittenReaderKeepsItsOptions", ShapeshifterNativeStories::renderDelimited)
                 .withPlay(play -> {
                     select(play, "line");
@@ -338,33 +358,33 @@ public final class ShapeshifterNativeStories {
                     play.waitFor(() -> play.expect("told the formats could not be fetched",
                             () -> String.valueOf(alert.getCalls()).contains("could not be fetched"))
                             .toEqual(true));
-                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    play.expect(card.queryByLabelText("separator")).toBeNull();
                     play.expect(card.getByText(TextMatch.containing(KEPT_NOTE))).toBeVisible();
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, READ_SUMMARY);
+                    expectSummary(play, DELIMITED_SUMMARY);
                 })
                 // A call of a format this Stroom does not have has no form to say what it takes, and
                 // is kept as it is written when the card is saved
-                .story("AnUnknownFormatIsKept", ShapeshifterNativeStories::renderWithoutJson)
+                .story("AnUnknownFormatIsKept", ShapeshifterNativeStories::renderWithoutDelimited)
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.expect(card.getByLabelText(FUNCTION)).toHaveValue("json");
-                    play.expect(card.queryByLabelText(ROUTE)).not().toBeVisible();
+                    play.expect(card.getByLabelText(FUNCTION)).toHaveValue("delimited");
+                    play.expect(card.queryByLabelText("separator")).toBeNull();
                     play.expect(card.queryByRole("button", TRY)).toBeNull();
-                    // Its route has no form, so it is said to be kept, and is
+                    // Its options have no form, so they are said to be kept, and are
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(KEPT_NOTE))).toBeVisible());
                     play.click(card.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    expectSummary(play, READ_SUMMARY);
+                    expectSummary(play, DELIMITED_SUMMARY);
                 })
                 // A format this Stroom has shows its form, and says nothing is kept unseen
-                .story("AKnownFormatKeepsNothingUnseen", ShapeshifterNativeStories::render)
+                .story("AKnownFormatKeepsNothingUnseen", ShapeshifterNativeStories::renderDelimited)
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    play.waitFor(() -> play.expect(card.getByLabelText("separator")).toHaveValue(" "));
                     play.expect(card.queryByText(TextMatch.containing(KEPT_NOTE))).toBeNull();
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
@@ -383,9 +403,9 @@ public final class ShapeshifterNativeStories {
                     ShapeshifterEditorStories.expectNoCardOpen(play);
                     expectSummary(play, "in mode lines");
                 })
-                // Something other than a reader's events dispatched into a mode of record templates
-                // is said beneath the mode as it is typed; the events selected again, the note goes
-                .story("NoReadersEventsIntoRecordTemplatesIsSaid", ShapeshifterNativeStories::render)
+                // Something other than a reader's events dispatched into a mode of path templates is
+                // said beneath the mode as it is typed; the events selected again, the note goes
+                .story("NoReadersEventsIntoPathTemplatesIsSaid", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openDispatch(play);
@@ -393,7 +413,7 @@ public final class ShapeshifterNativeStories {
                     card.clear(card.getByLabelText(SELECT));
                     card.type(card.getByLabelText(SELECT), "$0");
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
-                            "Mode 'people' holds record template 'person': " + RECORDS_NOTE))).toBeVisible());
+                            "Mode 'people' holds path template 'person': " + RECORDS_NOTE))).toBeVisible());
                     card.clear(card.getByLabelText(SELECT));
                     card.type(card.getByLabelText(SELECT), "events");
                     play.waitFor(() -> play.expect(card.queryByText(TextMatch.containing(RECORDS_NOTE)))
@@ -406,24 +426,32 @@ public final class ShapeshifterNativeStories {
                     select(play, "person");
                     final Play card = openDispatch(play);
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
-                            "Mode 'items' holds record template 'item': " + RECORDS_NOTE))).toBeVisible());
+                            "Mode 'items' holds path template 'item': " + RECORDS_NOTE))).toBeVisible());
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                 })
-                // A new template in a mode only a reader's events reach is a record, which is what
-                // the reader hands it, before any card has asked for the formats that say the call is
-                // a reader's (design 51 M20); with no pattern to type, Enter on its name goes on into
-                // its empty body
-                .story("ANewTemplateInAModeACallReachesIsARecord", ShapeshifterNativeStories::renderCalled)
+                // A new template in a mode only a reader's events reach is a path, which is what
+                // takes the records the reader hands it, before any card has asked for the formats
+                // that say the call is a reader's (design 51 M20); with no pattern to type, Enter on
+                // its name goes on into its empty body. No path in the mode names a route, so it is
+                // at the root
+                .story("ANewTemplateInAModeACallReachesIsAPath", ShapeshifterNativeStories::renderCalled)
                 .withPlay(play -> {
                     addToMode(play, "people", "row");
-                    expectNewRecord(play);
+                    expectNewPath(play, "what is dispatched");
                 })
-                // A new template in a mode that holds a record template, which no reader's events
-                // reach, is a record too: a template there that matched bytes would be refused
-                .story("ANewTemplateBesideARecordIsARecord", ShapeshifterNativeStories::render)
+                // A new template in a mode that holds a path template, which no reader's events
+                // reach, is a path too: a template there that matched bytes would be refused
+                .story("ANewTemplateBesideAPathIsAPath", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     addToMode(play, "items", "row");
-                    expectNewRecord(play);
+                    expectNewPath(play, "what is dispatched");
+                })
+                // A new path is at the route the mode's paths pick, as the compile allows a mode
+                // one route
+                .story("ANewPathIsAtItsModesRoute", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    addToMode(play, "people", "row");
+                    expectNewPath(play, "at people[*]");
                 })
                 // And one in a mode no reader's events reach is a regex, as it always was
                 .story("ANewTemplateInAByteModeIsARegex", ShapeshifterNativeStories::render)
@@ -432,17 +460,17 @@ public final class ShapeshifterNativeStories {
                     play.waitFor(() -> play.expect(play.getByLabelText(LINE_PATTERN)).toHaveFocus());
                     play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("regex");
                 })
-                // The reader tried on a sample pasted for it (design 50 step 4d): the workbench opens
-                // on the reader, what it reads and the fields of the records it hands the mode its
-                // events are dispatched into on the left; the records it finds are marked where they
-                // lie and listed with their fields. Closed, the card is still open behind it, as it
-                // was left
+                // The reader tried on a sample pasted for it (design 50 step 4d, design 51 step 4b1):
+                // the workbench opens on the reader, where its records are and the templates of the
+                // mode its events are dispatched into on the left, which the trial runs; the records
+                // they take are marked where they lie and listed with the fields the templates read.
+                // Closed, the card is still open behind it, as it was left
                 .story("AReaderIsTriedOnAPastedSample", context -> renderTrial(context, TRIAL_TRACE))
                 .withPlay(play -> {
                     final Spy requests = play.spy(ScreenHarness.REQUEST_SPY);
                     tryLinesRead(play);
                     play.expect(play.getByText(TextMatch.containing("json, its records at people[*]"))).toBeVisible();
-                    play.expect(play.getByText("person: name, items")).toBeVisible();
+                    play.expect(play.getByText(PERSON_LINE)).toBeVisible();
                     paste(play, PAYLOAD);
                     play.waitFor(() -> play.expect(play.querySelectorAll(".sample__read .mark").count())
                             .toEqual(2));
@@ -456,22 +484,22 @@ public final class ShapeshifterNativeStories {
                     play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
                     final Play card = ShapeshifterEditorStories.cardEditor(play);
                     play.waitFor(() -> play.expect(card.getByLabelText(FUNCTION)).toHaveValue("json"));
-                    play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    play.expect(card.getByRole("button", TRY)).toBeVisible();
                 })
                 // A reader whose events nothing dispatches, its name changed on the card, is tried
-                // as one dispatched nowhere yet: no mode is named, and no mode's fields listed
+                // as one dispatched nowhere yet: no mode is named, and no mode's templates listed
                 .story("AReaderNotDispatchedIsTriedAsSuch", context -> renderTrial(context, TRIAL_TRACE))
                 .withPlay(play -> {
                     select(play, "line");
                     final Play card = openCall(play);
-                    play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+                    play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
                     card.clear(card.getByLabelText("Name"));
                     card.type(card.getByLabelText("Name"), "rows");
                     play.click(card.getByRole("button", TRY));
                     play.waitFor(() -> play.expect(play.getByText("json, its events not dispatched yet"))
                             .toBeVisible());
                     play.expect(play.getByText(TextMatch.containing("Nothing dispatches 'rows' yet"))).toBeVisible();
-                    play.expect(play.queryByText("person: name, items")).toBeNull();
+                    play.expect(play.queryByText(PERSON_LINE)).toBeNull();
                 })
                 // A record's fields have no place in the sample, whatever offset within the record
                 // the trace gives one: listed, and nothing marked for them
@@ -486,7 +514,8 @@ public final class ShapeshifterNativeStories {
                     play.expect(play.querySelector(".sample__table")).toHaveTextContent(
                             TextMatch.containing("name—items—"));
                 })
-                // A reader the format refuses, its route here, is said where the records would be
+                // A reader the format refuses, the route of its mode's paths here, is said where the
+                // records would be
                 .story("ATrialsRefusalIsSaid", context -> renderTrial(context, """
                         {"compiled": false, "sampleRead": true, "input": INPUT,
                          "frames": [], "groups": [], "attempts": [],
@@ -599,28 +628,27 @@ public final class ShapeshifterNativeStories {
                             .toEqual(true));
                     play.expect(play.queryByRole("button", TextMatch.regex("close the workbench", "i"))).toBeNull();
                 })
-                // A record template a reader hands its records to: its kind named, and its fields
-                // in group order
-                .story("AReadersRecordTemplateIsShown", ShapeshifterNativeStories::render)
+                // A path template a reader hands its records to: its kind named, and its route
+                .story("AReadersPathTemplateIsShown", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     select(play, "person");
-                    expectChip(play, "fields name, items");
+                    expectChip(play, "at people[*]");
                     openWorkbench(play);
-                    play.expect(play.getByLabelText(KIND)).toHaveValue("record");
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("path");
                     play.expect(play.getByLabelText(KIND)).toBeEnabled();
-                    play.expect(play.getByRole("button", "name")).toBeVisible();
-                    play.expect(play.getByText("$2")).toBeVisible();
-                    play.expect(play.getByText(TextMatch.regex("the body may read no others"))).toBeVisible();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    play.expect(play.getByText(TextMatch.containing(LABELS_READ))).toBeVisible();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // A record handed values the same: named and said
-                .story("ARecordMatchIsShown", ShapeshifterNativeStories::render)
+                // A path handed values, at what is handed it: named and said
+                .story("APathAtTheRootIsShown", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     open(play, "item");
-                    play.expect(play.getByLabelText(KIND)).toHaveValue("record");
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("path");
                     play.expect(play.getByLabelText(KIND)).toBeEnabled();
-                    play.expect(play.getByText(TextMatch.regex("the maps handed to it as values"))).toBeVisible();
-                    play.expect(play.getByText(TextMatch.regex(NONE_LISTED))).toBeVisible();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("");
+                    play.expect(play.getByText(TextMatch.containing("a list's elements each at the root")))
+                            .toBeVisible();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // A format is no kind of match: the workbench's picker offers none (design 50 2d)
@@ -629,43 +657,52 @@ public final class ShapeshifterNativeStories {
                     final Play screen = play.screen();
                     open(play, "line");
                     play.click(play.getByLabelText(KIND));
-                    play.waitFor(() -> play.expect(screen.getByRole("option", "record")).toBeInTheDocument());
+                    play.waitFor(() -> play.expect(screen.getByRole("option", "path")).toBeInTheDocument());
                     play.expect(screen.queryByRole("option", "json")).toBeNull();
                     play.keyboard("{Escape}");
                 })
-                // Moving through another kind loses nothing for the session: a regex through record
+                // Moving through another kind loses nothing for the session: a regex through path
                 .story("AMoveThroughAnotherKindLosesNothing", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     open(play, "line");
-                    choose(play, "record");
+                    choose(play, "path");
                     choose(play, "regex");
                     closeWorkbench(play);
                     play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
                             .toHaveTextContent(TextMatch.containing(LINE_REGEX));
                 })
-                // A record is its kind alone on the line, so choosing it takes it; the regex would
-                // go, so it is asked about first
-                .story("ARecordIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
+                // A value is chosen in the workbench, and says what it takes (design 51 M19)
+                .story("AValueIsChosenInTheWorkbench", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    open(play, "item");
+                    choose(play, "value");
+                    play.expect(play.getByText(TextMatch.containing("A plain value dispatched"))).toBeVisible();
+                    closeWorkbench(play);
+                    expectChip(play, "any plain value");
+                })
+                // A path is its kind alone on the line, so choosing it takes it; the regex would go,
+                // so it is asked about first
+                .story("APathIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     openLine(play, "line");
-                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "record");
-                    play.click(confirmation(play, screen, "Make the match a record").getByRole("button",
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "path");
+                    play.click(confirmation(play, screen, "Make the match a path").getByRole("button",
                             StroomDom.button("OK")));
                     play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
-                            .toHaveTextContent("record"));
-                    expectChip(play, "fields as read");
+                            .toHaveTextContent("path"));
+                    expectChip(play, "what is dispatched");
                 })
-                // Record chosen from the keyboard: the question takes the keyboard from the list,
-                // on Cancel as a dialog puts it, so Enter answers it rather than reopening the list
+                // Path chosen from the keyboard: the question takes the keyboard from the list, on
+                // Cancel as a dialog puts it, so Enter answers it rather than reopening the list
                 // behind it. Refused, the line closes on the match as it was, with the keyboard on
                 // it.
-                .story("ARecordChosenByKeyboardIsAnsweredByKeyboard", ShapeshifterNativeStories::render)
+                .story("APathChosenByKeyboardIsAnsweredByKeyboard", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     openLine(play, "line");
-                    recordByKeyboard(play, screen);
-                    final Play question = confirmation(play, screen, "Make the match a record");
+                    pathByKeyboard(play, screen);
+                    final Play question = confirmation(play, screen, "Make the match a path");
                     play.waitFor(() -> play.expect(question.getByRole("button", StroomDom.button("Cancel")))
                             .toHaveFocus());
                     play.keyboard("{Enter}");
@@ -674,9 +711,9 @@ public final class ShapeshifterNativeStories {
                     expectChip(play, LINE_REGEX);
                     play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).toHaveBeenCalledTimes(1);
                 })
-                // Record chosen from the keyboard where nothing is asked: taken as Enter takes the
+                // Path chosen from the keyboard where nothing is asked: taken as Enter takes the
                 // other kinds, so in a template whose body is empty the keyboard goes on into it
-                .story("ARecordChosenByKeyboardGoesOnIntoAnEmptyBody", ShapeshifterNativeStories::render)
+                .story("APathChosenByKeyboardGoesOnIntoAnEmptyBody", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     select(play, "item");
@@ -684,103 +721,99 @@ public final class ShapeshifterNativeStories {
                     play.click(Walkthrough.modeAddLink(play));
                     Walkthrough.named(play, "part");
                     play.waitFor(() -> play.expect(play.getByLabelText(LINE_PATTERN)).toHaveFocus());
-                    recordByKeyboard(play, screen);
+                    pathByKeyboard(play, screen);
                     play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
                     play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
                     play.keyboard("{Escape}");
                     play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
-                            .toHaveTextContent("record"));
+                            .toHaveTextContent("path"));
                 })
-                // Record refused at the question: with no field to put right, the line closes on
-                // the match as it was, and is not asked about again
-                .story("ARecordRefusedAtTheQuestionLeavesTheMatch", ShapeshifterNativeStories::render)
+                // Path refused at the question: with no field to put right, the line closes on the
+                // match as it was, and is not asked about again
+                .story("APathRefusedAtTheQuestionLeavesTheMatch", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     final Play screen = play.screen();
                     openLine(play, "line");
-                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "record");
-                    play.click(confirmation(play, screen, "Make the match a record").getByRole("button",
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "path");
+                    play.click(confirmation(play, screen, "Make the match a path").getByRole("button",
                             StroomDom.button("Cancel")));
                     play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_OPEN))
                             .toHaveFocus());
                     expectChip(play, LINE_REGEX);
                     play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).toHaveBeenCalledTimes(1);
                 })
-                // A field added through the name prompt goes to the end, the next group
-                .story("AFieldIsAdded", ShapeshifterNativeStories::render)
-                .withPlay(play -> {
-                    open(play, "person");
-                    play.click(play.getByRole("button", "+ field"));
-                    nameIt(play, "New Field", "id");
-                    play.waitFor(() -> play.expect(play.getByText("$3")).toBeVisible());
-                    closeWorkbench(play);
-                    expectChip(play, "fields name, items, id");
-                })
-                // A name the match already lists is refused, and the prompt stays open
-                .story("AListedNameIsRefused", ShapeshifterNativeStories::render)
+                // A template made a path on the line joins its mode's route, as a new one does: a
+                // path at the root beside the others would hold theirs, which the compile refuses
+                .story("APathMadeOnTheLineJoinsItsModesRoute", ShapeshifterNativeStories::renderLoose)
                 .withPlay(play -> {
                     final Play screen = play.screen();
-                    open(play, "person");
-                    play.click(play.getByRole("button", "+ field"));
-                    nameIt(play, "New Field", "items");
-                    play.waitFor(() -> play.expect(screen.getByText(
-                            TextMatch.regex("There is already a field named 'items'"))).toBeVisible());
+                    openLine(play, "loose");
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(LINE_KIND), "path");
+                    play.click(confirmation(play, screen, "Make the match a path").getByRole("button",
+                            StroomDom.button("OK")));
+                    play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
+                            .toHaveTextContent("path"));
+                    expectChip(play, "at people[*]");
                 })
-                // A field is renamed by pressing it, and keeps its place
-                .story("AFieldIsRenamed", ShapeshifterNativeStories::render)
+                // And made a path in the workbench, the same
+                .story("APathMadeInTheWorkbenchJoinsItsModesRoute", ShapeshifterNativeStories::renderLoose)
+                .withPlay(play -> {
+                    open(play, "loose");
+                    choose(play, "path");
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    closeWorkbench(play);
+                    expectChip(play, "at people[*]");
+                })
+                // A route typed in the workbench is the path's as it is left
+                .story("ARouteIsTyped", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     open(play, "person");
-                    play.click(play.getByRole("button", "name"));
-                    nameIt(play, "Rename Field", "fullName");
-                    play.waitFor(() -> play.expect(play.getByRole("button", "fullName")).toBeVisible());
+                    typeRoute(play, "staff[*]");
                     closeWorkbench(play);
-                    expectChip(play, "fields fullName, items");
+                    expectChip(play, "at staff[*]");
                 })
-                // A field removed; the last removed leaves the fields as read
-                .story("AFieldIsRemoved", ShapeshifterNativeStories::render)
+                // A route cleared is what is dispatched itself
+                .story("ARouteClearedIsTheRoot", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     open(play, "person");
-                    play.click(play.getByRole("button", "✕ remove field name"));
-                    play.waitFor(() -> play.expect(play.queryByRole("button", "name")).toBeNull());
-                    play.click(play.getByRole("button", "✕ remove field items"));
-                    play.waitFor(() -> play.expect(play.getByText(
-                            TextMatch.regex(NONE_LISTED))).toBeVisible());
+                    typeRoute(play, "");
                     closeWorkbench(play);
-                    expectChip(play, "fields as read");
+                    expectChip(play, "what is dispatched");
                 })
-                // A record handed values lists its fields the same way
-                .story("ARecordsFieldIsAdded", ShapeshifterNativeStories::render)
+                // Text that is no route is refused where it is typed, saying why, and the path is
+                // as it was
+                .story("ARouteThatIsNoRouteIsRefused", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
-                    open(play, "item");
-                    play.click(play.getByRole("button", "+ field"));
-                    nameIt(play, "New Field", "sku");
-                    play.waitFor(() -> play.expect(play.getByText("$1")).toBeVisible());
+                    open(play, "person");
+                    typeRoute(play, "$.people");
+                    play.waitFor(() -> play.expect(play.getByText(TextMatch.containing("a route has no '$'")))
+                            .toBeVisible());
                     closeWorkbench(play);
-                    expectChip(play, "fields sku");
+                    expectChip(play, "at people[*]");
                 })
-                // A record match has nothing in a sample to try: it is handed records or values
-                .story("ARecordMatchHasNothingToTry", ShapeshifterNativeStories::renderWithSample)
+                // A path match has nothing in a sample to try: it is handed records or values
+                .story("APathMatchHasNothingToTry", ShapeshifterNativeStories::renderWithSample)
                 .withPlay(play -> {
                     open(play, "person");
                     play.expect(play.getByText(TextMatch.regex(
-                            "A record match is handed the records of a reader's events dispatched"))).toBeVisible();
+                            "A path match is handed the records of a reader's events dispatched"))).toBeVisible();
                 })
-                // Read-only, the kind cannot be changed nor a field listed, and the reader is shown
+                // Read-only, neither the kind nor the route can be changed, and the reader is shown
                 // as it is when the document can be changed
                 .story("ReadOnly", context -> render(context, true))
                 .withPlay(play -> {
                     select(play, "line");
                     expectSummary(play, READ_SUMMARY);
                     open(play, "person");
-                    play.expect(play.getByLabelText(KIND)).toHaveValue("record");
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("path");
                     play.expect(play.getByLabelText(KIND)).toBeDisabled();
-                    play.expect(play.queryByRole("button", "+ field")).toBeNull();
+                    play.expect(play.getByLabelText(ROUTE)).toHaveValue("people[*]");
+                    play.expect(play.getByLabelText(ROUTE)).toBeDisabled();
                     closeWorkbench(play);
                     open(play, "item");
-                    play.expect(play.getByLabelText(KIND)).toHaveValue("record");
+                    play.expect(play.getByLabelText(KIND)).toHaveValue("path");
                     play.expect(play.getByLabelText(KIND)).toBeDisabled();
-                    // Nothing can be listed here, so the note does not ask for it
-                    play.expect(play.getByText(TextMatch.regex(NONE_LISTED))).toBeVisible();
-                    play.expect(play.queryByText(TextMatch.regex("List them"))).toBeNull();
+                    play.expect(play.getByLabelText(ROUTE)).toBeDisabled();
                 });
     }
 
@@ -807,7 +840,7 @@ public final class ShapeshifterNativeStories {
     private static void tryLinesRead(final Play play) {
         select(play, "line");
         final Play card = openCall(play);
-        play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toHaveValue("people[*]"));
+        play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
         play.click(card.getByRole("button", TRY));
         play.waitFor(() -> play.expect(play.getByText("json into mode people")).toBeVisible());
     }
@@ -817,7 +850,7 @@ public final class ShapeshifterNativeStories {
     private static void tryParquetRead(final Play play) {
         select(play, "line");
         final Play card = openCall(play);
-        play.waitFor(() -> play.expect(card.getByLabelText(ROUTE)).toBeVisible());
+        play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
         name(card, "parquet");
         play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
         play.click(card.getByRole("button", TRY));
@@ -843,29 +876,29 @@ public final class ShapeshifterNativeStories {
         Walkthrough.named(play, name);
     }
 
-    // A template just named that is a record: the keyboard gone on into its empty body, and the
-    // card dropped, its kind is a record and its fields as read
-    private static void expectNewRecord(final Play play) {
+    // A template just named that is a path: the keyboard gone on into its empty body, and the card
+    // dropped, its kind is a path and its chip says where it is
+    private static void expectNewPath(final Play play, final String where) {
         play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
         play.keyboard("{Escape}");
         play.waitFor(() -> play.expect(play.querySelector(".template-strip__match-kind"))
-                .toHaveTextContent("record"));
-        expectChip(play, "fields as read");
+                .toHaveTextContent("path"));
+        expectChip(play, where);
+    }
+
+    // A route typed over the path's in the workbench, as a person replaces it, its text selected
+    // and typed over so that no empty route is left between, and the box left
+    private static void typeRoute(final Play play, final String route) {
+        play.click(play.getByLabelText(ROUTE));
+        play.waitFor(() -> play.expect(play.getByLabelText(ROUTE)).toHaveFocus());
+        play.keyboard("{Control>}a{/Control}" + (route.isEmpty() ? "{Delete}" : Walkthrough.typed(route)));
+        play.keyboard("{Tab}");
     }
 
     // The body's card summary reads the text
     private static void expectSummary(final Play play, final String text) {
         play.waitFor(() -> play.expect(play.getByText(TextMatch.containing(text), ".body-card__literal"))
                 .toBeVisible());
-    }
-
-    // The name prompt answered with a name, and OK pressed
-    private static void nameIt(final Play play, final String caption, final String name) {
-        final Play screen = play.screen();
-        final Play dialog = ShapeshifterEditorStories.dialogMatching(play, screen, caption);
-        dialog.clear(dialog.getByRole("textbox"));
-        dialog.type(dialog.getByRole("textbox"), name);
-        play.click(screen.getByRole("button", StroomDom.button("OK")));
     }
 
     // A kind chosen in the workbench's picker, and the picker showing it
@@ -887,14 +920,13 @@ public final class ShapeshifterNativeStories {
         play.waitFor(() -> play.expect(play.getByLabelText(LINE_PATTERN)).toHaveFocus());
     }
 
-    // Record chosen on the open line from the keyboard alone: back from the field to the kind
-    // box, its list opened at its last option, which is record, and Enter once the list has the
-    // keyboard
-    private static void recordByKeyboard(final Play play, final Play screen) {
+    // Path chosen on the open line from the keyboard alone: back from the field to the kind box,
+    // its list opened at its last option, which is path, and Enter once the list has the keyboard
+    private static void pathByKeyboard(final Play play, final Play screen) {
         play.keyboard("{Shift>}{Tab}{/Shift}");
         play.waitFor(() -> play.expect(play.getByLabelText(LINE_KIND)).toHaveFocus());
         play.keyboard("{End}");
-        play.waitFor(() -> play.expect(screen.getByRole("option", "record")).toBeInTheDocument());
+        play.waitFor(() -> play.expect(screen.getByRole("option", "path")).toBeInTheDocument());
         play.waitFor(() -> play.expect(play.getByLabelText(LINE_KIND)).not().toHaveFocus());
         play.keyboard("{Enter}");
     }
@@ -930,7 +962,7 @@ public final class ShapeshifterNativeStories {
     }
 
     // The document, its line's reader a call to JSON whose events its dispatch selects (design 51
-    // step 3b), and no record template yet in the mode they reach
+    // step 3b), and no path template yet in the mode they reach
     private static Widget renderCalled(final StoryContext context) {
         final String doc = "{\n"
                            + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
@@ -942,13 +974,17 @@ public final class ShapeshifterNativeStories {
                 .build());
     }
 
+    // The document, a byte template among the paths of its mode of people
+    private static Widget renderLoose(final StoryContext context) {
+        return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(LOOSE)))
+                .build());
+    }
+
     // The document, its line's reader a delimited one written with options
     private static Widget renderDelimited(final StoryContext context) {
-        final String project = PROJECT.replace("\"function\": \"json\"", "\"function\": \"delimited\"")
-                .replace("\"route\": \"people[*]\"", "\"route\": \"rows[*]\", \"options\": {\"separator\": \" \","
-                                                       + " \"header\": \"false\", \"quote\": \"'\"}");
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
-                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(project)))
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(DELIMITED)))
                 .build());
     }
 
@@ -979,10 +1015,11 @@ public final class ShapeshifterNativeStories {
                 .build());
     }
 
-    // The document, on a Stroom whose formats cannot be fetched
+    // The document, its line's reader a delimited one written with options, on a Stroom whose
+    // formats cannot be fetched
     private static Widget renderFormatsFailing(final StoryContext context) {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
-                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(DELIMITED)))
                 .get("/shapeshifter/v1/formats", RestReply.error(500, "the formats are elsewhere"))
                 .build());
     }
@@ -995,10 +1032,11 @@ public final class ShapeshifterNativeStories {
                + "}";
     }
 
-    // The document, on a Stroom whose formats do not include json, which its reader names
-    private static Widget renderWithoutJson(final StoryContext context) {
+    // The document, its line's reader a delimited one written with options, on a Stroom whose
+    // formats do not include delimited
+    private static Widget renderWithoutDelimited(final StoryContext context) {
         return ShapeshifterEditorStories.renderOverriding(context, false, RestFixtures.builder()
-                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc(DELIMITED)))
                 .get("/shapeshifter/v1/formats", RestReply.json("""
                         {"formats": [{"name": "xml", "takesRoute": true, "binary": false, "options": []}]}"""))
                 .build());

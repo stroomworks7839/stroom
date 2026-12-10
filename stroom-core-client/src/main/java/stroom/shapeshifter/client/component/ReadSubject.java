@@ -29,10 +29,10 @@ import com.google.gwt.user.client.ui.Widget;
 
 import java.util.List;
 
-/// A read on a dispatch as the workbench's subject (design 50 step 4d): what it reads, its route
-/// and options, and the fields of the records it hands the mode, a line for each record template
-/// there. The read is written on its card, so nothing here is edited; the sample beside it is what
-/// it is tried on, or for a binary format a file chosen here (design 50 step 4d2).
+/// A reader's call as the workbench's subject (design 50 step 4d): what it reads, where its records
+/// are and its options, and the templates that take the records it hands the mode, a line for each
+/// path template there. The call is written on its card, so nothing here is edited; the sample
+/// beside it is what it is tried on, or for a binary format a file chosen here (design 50 step 4d2).
 public class ReadSubject extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
@@ -42,7 +42,7 @@ public class ReadSubject extends Component {
     @UiField
     Label options;
     @UiField
-    FlowPanel fields;
+    FlowPanel templates;
     @UiField
     FlowPanel file;
     @UiField
@@ -64,15 +64,15 @@ public class ReadSubject extends Component {
         options.setText(optionsText);
     }
 
-    /// Shows the fields of the records, a line for each record template in the mode.
+    /// Shows the templates that take the records, a line for each path template in the mode.
     ///
-    /// @param lines The lines, or one saying there is no record template.
-    public void setFields(final List<String> lines) {
-        fields.clear();
+    /// @param lines The lines, or one saying there is no path template.
+    public void setTemplates(final List<String> lines) {
+        templates.clear();
         for (final String line : lines) {
             final Label label = new Label(line);
             label.setStyleName("edit-form__description");
-            fields.add(label);
+            templates.add(label);
         }
     }
 

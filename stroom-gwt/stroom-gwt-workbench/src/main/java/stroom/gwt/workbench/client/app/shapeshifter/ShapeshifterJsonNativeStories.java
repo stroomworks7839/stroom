@@ -28,23 +28,22 @@ import java.util.List;
 
 /// Design 46's seventh rung, `json_to_xml_native` (design 42 §9c, F4; design 50 step 2d): the native
 /// JSON reader's fixture built in the editor, a story and a screenshot per step, on the mechanism in
-/// [Walkthrough]. It is the evidence that a read is authorable on its dispatch and a record
-/// template from what the read hands it: the template born a record, its fields listed, its body
-/// written over them.
+/// [Walkthrough]. It is the evidence that a reader is authorable as a call and a path template
+/// from what the reader hands it: the template born a path, its body written over the labels that
+/// are its fields (design 51 step 4b1).
 ///
-/// **It authors the read** (design 50 step 4e). Since design 50 a format is read on a dispatch: the
-/// walk starts from a blank document, as every rung does, adds the `records` mode and dispatches
-/// into it from the document, then chooses JSON on the dispatch's card and tries it on the
-/// workbench over the records pasted for it, before the record template that is handed them is
-/// made.
+/// **It authors the reader** (design 50 step 4e, design 51 step 3e). A format is called as a
+/// function is: the walk starts from a blank document, as every rung does, adds the `records` mode
+/// and dispatches into it from the document, then calls JSON on the input and tries it on the
+/// workbench over the records pasted for it, before the path template that is handed them is made.
 ///
-/// **The keystone is the project as the editor writes it.** The fixture's record template writes
+/// **The keystone is the project as the editor writes it.** The fixture's path template writes
 /// its line as one `value-of` of seventeen parts; the editor writes a typed line as the cards it
 /// describes (design 47 A), eleven of them, and its `<records>` as `text` cards. The output is the
 /// same, byte for byte, and `TestShapeshifterFormats` pins that against the server, so the
 /// keystone compares with [#PROJECT], which is the fixture in the editor's own shape.
 ///
-/// A record has nothing in a sample to try (it is handed what the reader reads), so the one trial
+/// A path has nothing in a sample to try (it is handed what the reader reads), so the one trial
 /// served is the reader's, [#READ_TRIAL]: the document's runs get the empty trace until the end.
 public final class ShapeshifterJsonNativeStories {
 
@@ -70,7 +69,7 @@ public final class ShapeshifterJsonNativeStories {
     private static final String SAMPLE_REGION = "Sample, its matches marked: Enter to edit it";
     private static final String SAMPLE_FIELD = "Sample text to match against";
 
-    // The fields the fixture lists, in its order, which is their groups' order
+    // The fields the record reads, in the fixture's order, which is their groups' order
     private static final List<String> FIELDS = List.of("name", "age", "city", "role", "department");
 
     // fixtures/projects/json_to_xml_native, as the editor writes it: `text` cards for the
@@ -91,7 +90,7 @@ public final class ShapeshifterJsonNativeStories {
                   "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": {"record": {"fields": ["name", "age", "city", "role", "department"]}},
+               "match": "path",
                "body": [
                 {"text": "<record><name>"},
                 {"value-of": {"parts": [{"capture": {"label": "name"}}]}},
@@ -107,20 +106,20 @@ public final class ShapeshifterJsonNativeStories {
              ]
             }""";
 
-    // The reader as the trial sends it (Templates.readExperiment): JSON with no route, its events
-    // dispatched strictly into the trial's one record template, which lists no fields while the
-    // mode has none, and is written as the bare word
+    // The reader as the trial sends it (Templates.readExperiment): JSON, its events dispatched
+    // strictly into the mode, where the trial's path at the root takes them while the mode has no
+    // template of its own, written as the bare word
     private static final String TRIAL_SENT = """
             {"templates": [{"match": "source", "body": [
                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                          "name": "trial"}},
                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
                                     "mode": "records", "dispatch": "strict"}}]},
-             {"mode": "records", "match": "record"}]}""";
+             {"mode": "records", "match": "path"}]}""";
 
     // ShapeshifterResource.preview() of the read's trial (Templates.readExperiment) over
     // SAMPLE_TEXT pasted for it, as the server answers it: three records, each placed where it
-    // lies, and no fields, since the mode has no record template yet
+    // lies, and no fields, since the mode has no path template yet
     private static final String READ_TRIAL = """
             {"compiled": true, "sampleRead": true, "input": INPUT, "output": "",
              "frames": [
@@ -255,9 +254,9 @@ public final class ShapeshifterJsonNativeStories {
             new Walkthrough.Stage("Jn06Reader", ShapeshifterJsonNativeStories::reader),
             new Walkthrough.Stage("Jn07ReaderTried", ShapeshifterJsonNativeStories::readerTried),
             new Walkthrough.Stage("Jn08ReaderKept", ShapeshifterJsonNativeStories::readerKept),
-            new Walkthrough.Stage("Jn09RecordTemplate", ShapeshifterJsonNativeStories::recordTemplate),
-            new Walkthrough.Stage("Jn10RecordKind", ShapeshifterJsonNativeStories::recordKind),
-            new Walkthrough.Stage("Jn11Fields", ShapeshifterJsonNativeStories::fields),
+            new Walkthrough.Stage("Jn09PathTemplate", ShapeshifterJsonNativeStories::pathTemplate),
+            new Walkthrough.Stage("Jn10PathKind", ShapeshifterJsonNativeStories::pathKind),
+            new Walkthrough.Stage("Jn11PathShown", ShapeshifterJsonNativeStories::pathShown),
             new Walkthrough.Stage("Jn12RecordBody", ShapeshifterJsonNativeStories::recordBody),
             new Walkthrough.Stage("Jn13OpenTag", ShapeshifterJsonNativeStories::openTag),
             new Walkthrough.Stage("Jn14Dispatch", ShapeshifterJsonNativeStories::dispatch),
@@ -335,8 +334,8 @@ public final class ShapeshifterJsonNativeStories {
     }
 
     /// Step 6. The reader, a call to JSON on the whole input, its events bound to `events`
-    /// (design 51 step 3e): the format is named as a function is, and its form follows, JSON with
-    /// no route reading each top-level value (ruling P2).
+    /// (design 51 step 3e): the format is named as a function is, and its form follows. Its route
+    /// is its templates' paths', which at the root read each top-level value (ruling P2).
     private static void reader(final Play play, final Play screen) {
         play.click(ShapeshifterEditorStories.addLink(play));
         final Play card = ShapeshifterEditorStories.cardEditor(play);
@@ -346,19 +345,19 @@ public final class ShapeshifterJsonNativeStories {
         card.type(card.getByLabelText("Arguments, one per line"), "$0");
         card.type(card.getByLabelText("Name"), "events");
         play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
-        play.expect(card.getByLabelText("Route")).toHaveValue("");
+        play.expect(card.queryByLabelText("Route")).toBeNull();
     }
 
     /// Step 7. The reader tried before it is kept (design 50 step 4d): the workbench, the card open
     /// behind it, over what the reader reads pasted for it, lists the three records where they lie,
-    /// with no fields yet, as the mode its events are dispatched into has no record template to
-    /// list them.
+    /// with no fields yet, as the mode its events are dispatched into has no path template to read
+    /// them.
     private static void readerTried(final Play play, final Play screen) {
         final Spy requests = play.spy(ScreenHarness.REQUEST_SPY);
         final Play card = ShapeshifterEditorStories.cardEditor(play);
         play.click(card.getByRole("button", TRY));
         play.waitFor(() -> play.expect(play.getByText("json into mode records")).toBeVisible());
-        play.expect(play.getByText(TextMatch.containing("Mode 'records' has no record template yet")))
+        play.expect(play.getByText(TextMatch.containing("Mode 'records' has no path template yet")))
                 .toBeVisible();
         play.click(play.getByLabelText(SAMPLE_REGION));
         play.waitFor(() -> play.expect(play.getByLabelText(SAMPLE_FIELD)).toHaveFocus());
@@ -388,45 +387,40 @@ public final class ShapeshifterJsonNativeStories {
 
     /// Step 9. `record`, in the `records` mode the reader's events are dispatched into, which is
     /// listed for its dispatch before it has a template. A mode a reader's events reach is handed
-    /// records, so the template arrives a record match (design 50 step 4c). With no pattern to type, Enter on its name
-    /// goes on into its empty body with a card open (design 47 B); the fields come first, so it
+    /// records, so the template arrives a path, at the root while no path in the mode names a
+    /// route (design 50 step 4c, design 51 step 4b1). With no pattern to type, Enter on its name
+    /// goes on into its empty body with a card open (design 47 B); the path is shown first, so it
     /// is closed.
-    private static void recordTemplate(final Play play, final Play screen) {
+    private static void pathTemplate(final Play play, final Play screen) {
         play.click(play.getByTitle("Click to add a template to mode records"));
         Walkthrough.named(play, "record");
         play.waitFor(() -> play.expect(play.getByLabelText(Walkthrough.ENTRY)).toHaveFocus());
         play.keyboard("{Escape}");
         play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
-                .toHaveTextContent("fields as read"));
+                .toHaveTextContent("what is dispatched"));
     }
 
-    /// Step 10. The kind, a record already: nothing is chosen on the match line, and nothing is
+    /// Step 10. The kind, a path already: nothing is chosen on the match line, and nothing is
     /// asked. Until design 50 step 4c this was the record chosen over the regex a template
     /// arrived with.
-    private static void recordKind(final Play play, final Play screen) {
-        play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("record");
+    private static void pathKind(final Play play, final Play screen) {
+        play.expect(play.querySelector(".template-strip__match-kind")).toHaveTextContent("path");
         play.expect(play.spy(ScreenHarness.CONFIRM_SPY)).not().toHaveBeenCalled();
     }
 
-    /// Step 11. The five fields, in the fixture's order, each through the name prompt in the
-    /// workbench, where a record's fields are listed (F2).
-    private static void fields(final Play play, final Play screen) {
+    /// Step 11. The path in the workbench: at the root, each top-level value a record, and its
+    /// fields the labels its body reads, so there is nothing to list (design 51 step 4b1, which
+    /// took the five fields this step named through the prompt).
+    private static void pathShown(final Play play, final Play screen) {
         play.click(ShapeshifterEditorStories.workbenchButton(play));
-        play.waitFor(() -> play.expect(play.getByLabelText("Match kind")).toHaveValue("record"));
-        play.expect(play.getByText(TextMatch.regex("None listed: the fields are the labels the body reads")))
+        play.waitFor(() -> play.expect(play.getByLabelText("Match kind")).toHaveValue("path"));
+        play.expect(play.getByLabelText("Route")).toHaveValue("");
+        play.expect(play.getByText(TextMatch.containing("Its fields are the labels its body reads")))
                 .toBeVisible();
-        for (final String field : FIELDS) {
-            play.click(play.getByRole("button", "+ field"));
-            final Play dialog = ShapeshifterEditorStories.dialogMatching(play, screen, "New Field");
-            dialog.type(dialog.getByRole("textbox"), field);
-            play.click(screen.getByRole("button", StroomDom.button("OK")));
-            play.waitFor(() -> play.expect(play.getByRole("button", field)).toBeVisible());
-        }
-        play.expect(play.getByText("$5")).toBeVisible();
     }
 
     /// Step 12. The record's line, typed as one and split into its cards (design 47 A): the five
-    /// fields read back by label.
+    /// fields read by label, which makes them the path's.
     private static void recordBody(final Play play, final Play screen) {
         play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
         play.waitFor(() -> play.expect(ShapeshifterEditorStories.addLink(play)).toBeInTheDocument());

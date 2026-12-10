@@ -261,12 +261,12 @@ class TestWhere {
                           {"apply-templates": {"select": EVENTS, "dispatch": "DISPATCH", "mode": "events"}},
                           {"text": "\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "a", "mode": "events",
-                 "match": {"record": {"fields": ["kind", "v"]},
+                 "match": {"path": {},
                            "where": {"test": {"eq": {"left": {"ref": KIND}, "right": {"value": "a"}}}}},
                  "body": [{"text": "A"}, {"value-of": V}, {"text": "#"},
                           {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "b", "mode": "events",
-                 "match": {"record": {"fields": ["v"]}},
+                 "match": "path",
                  "body": [{"text": "B"}, {"value-of": V}, {"text": ";"}]}
                 """.replace("EVENTS", variable("events")).replace("KIND", label("kind")).replace("V", label("v")));
         final String input = "{\"kind\": \"a\", \"v\": 1} {\"kind\": \"b\", \"v\": 2} {\"kind\": \"a\", \"v\": 3}\n";
@@ -288,13 +288,13 @@ class TestWhere {
                  "body": [{"call": {"function": "json", "select": [GROUP2], "encoding": "utf-8", "name": "events"}},
                           {"apply-templates": {"select": EVENTS, "mode": "events"}}, {"text": "\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "same", "mode": "events",
-                 "match": {"record": {"fields": ["n"]},
+                 "match": {"path": {},
                            "where": {"test": {"and": [
                                {"eq": {"left": {"ref": N}, "right": {"ref": NAME}}},
                                {"eq": {"left": {"ref": N}, "right": {"value": "café"}}}]}}},
                  "body": [{"text": "same"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "differs", "mode": "events",
-                 "match": {"record": {"fields": ["n"]}}, "body": [{"text": "differs"}]}
+                 "match": "path", "body": [{"text": "differs"}]}
                 """.replace("EVENTS", variable("events")).replace("NAME", variable("name")).replace("N", label("n")))
                 .replace("\"utf-8\"}", "\"iso-8859-1\"}");
         final byte[] same = concat("café ".getBytes(StandardCharsets.ISO_8859_1),
@@ -403,10 +403,11 @@ class TestWhere {
                 .hasMessage("Template 'source' has a where, but it is the document's template, matched once, and has"
                             + " no match for a where to test (design 51 §6.3)");
         final String named = tokens("strict", KEEP).replace("\"match\": {\"regex\": {\"pattern\": \"([^;]*);\"}}",
-                "\"match\": {\"named\": {}, \"where\": " + KEEP + "}");
+                "\"match\": {\"where\": " + KEEP + "}");
         assertThatThrownBy(() -> compile(named))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("Template 'other' has a where, but it is called by name");
+                .hasMessage("Template 'other' has a where, but no match for it to test: it is called by name"
+                            + " (design 51 §6.3)");
     }
 
     private static byte[] concat(final byte[] a, final byte[] b) {

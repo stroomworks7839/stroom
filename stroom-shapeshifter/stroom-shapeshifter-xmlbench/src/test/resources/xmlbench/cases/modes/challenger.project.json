@@ -495,7 +495,6 @@
   {
    "id": "00000000-0000-0000-0000-000000000020",
    "name": "record_head",
-   "match": "named",
    "body": [
     {
      "value-of": {

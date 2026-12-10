@@ -116,7 +116,7 @@ class TestEncodingInheritance {
                           {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "items"}}]}""";
         final String item = """
-                {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
+                {"id": "ID", "name": "item", "mode": "items", "match": "path",
                  "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "v"}}]},
                    "mode": "inner"}}]}""";
         assertThat(reads(LATIN, reading, item, plain("inner", "inner")))
@@ -133,7 +133,7 @@ class TestEncodingInheritance {
                           {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
                    "mode": "items"}}]}""";
         final String item = """
-                {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
+                {"id": "ID", "name": "item", "mode": "items", "match": "path",
                  "body": []}""";
         assertThat(reads(LATIN, reading, item)).containsEntry("item", List.of(Encoding.LATIN_1));
         assertThat(handers(LATIN, reading, item)).containsEntry("item", List.of());
@@ -148,7 +148,7 @@ class TestEncodingInheritance {
                    "name": "events"}},
                   {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "items"}}]}""";
         final String item = """
-                {"id": "ID", "name": "item", "mode": "items", "match": {"record": {"fields": ["v"]}},
+                {"id": "ID", "name": "item", "mode": "items", "match": "path",
                  "body": []}""";
         assertThat(reads(LATIN, reading, item)).containsEntry("item", List.of(Encoding.LATIN_1));
         assertThat(handers(LATIN, reading, item)).containsEntry("item", List.of());

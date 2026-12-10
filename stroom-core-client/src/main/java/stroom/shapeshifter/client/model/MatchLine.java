@@ -23,8 +23,8 @@ import java.util.List;
 /// A template's match as the strip's Match line holds it, open (design 47 G): its kind, and that
 /// kind's fields as they are spelt there. A regex is its pattern. A delimiter is its character
 /// and the container that makes it literal, spelt as [ControlEscapes] spells them, so the
-/// newline a delimiter starts as is a text box's `\n`. A record match is its kind alone (design 42
-/// §9c, F5, step 2f): the fields it lists are the workbench's. Every other kind of match has no
+/// newline a delimiter starts as is a text box's `\n`. A path is its kind alone (design 42 §9c, F5,
+/// step 2f, design 51 step 4b1): the route it is at is the workbench's. Every other kind of match has no
 /// one-line spelling, and is the workbench's.
 ///
 /// The line holds every kind's fields at once, so a kind chosen and then given up comes back as
@@ -42,7 +42,7 @@ public record MatchLine(MatchKind kind,
                         String containerEnd) {
 
     /// The kinds the line offers, in the order its kind box lists them.
-    public static final List<MatchKind> KINDS = List.of(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.RECORD);
+    public static final List<MatchKind> KINDS = List.of(MatchKind.REGEX, MatchKind.DELIMITER, MatchKind.PATH);
 
     /// Why a delimiter with no separator is refused, wherever it is typed.
     public static final String NO_DELIMITER = "A delimiter match needs its delimiter";
@@ -64,7 +64,7 @@ public record MatchLine(MatchKind kind,
                     ControlEscapes.escape(delimiter.containerStart()),
                     ControlEscapes.escape(delimiter.containerEnd()));
         }
-        if (match instanceof MatchExpression.Record) {
+        if (match instanceof MatchExpression.Path) {
             return blankLine;
         }
         return null;
@@ -101,22 +101,24 @@ public record MatchLine(MatchKind kind,
     }
 
     /// The match the line makes of what was there. A regex keeps the flags and advance it had, a
-    /// delimiter the escape it had, and a record match the fields it listed: those are the
-    /// workbench's to change.
+    /// delimiter the escape it had, and a path the route it had: those are the
+    /// workbench's to change. A match that becomes a path is the one given.
     ///
     /// @param was The template's match before.
+    /// @param newPath The path a match that is no path becomes: at its mode's route
+    ///                ([ReadForms#newPath]), as the compile allows a mode one.
     /// @return The match, or null where the line holds no match: a delimiter with nothing to split
     ///         on, which [#refusal()] says.
-    public MatchExpression toMatch(final MatchExpression was) {
+    public MatchExpression toMatch(final MatchExpression was, final MatchExpression.Path newPath) {
         if (kind == MatchKind.REGEX) {
             return was instanceof MatchExpression.Regex regex
                     ? new MatchExpression.Regex(pattern, regex.flags(), regex.advance())
                     : new MatchExpression.Regex(pattern, null, 0);
         }
-        if (kind == MatchKind.RECORD) {
-            return was instanceof MatchExpression.Record
+        if (kind == MatchKind.PATH) {
+            return was instanceof MatchExpression.Path
                     ? was
-                    : Templates.blank(MatchKind.RECORD);
+                    : newPath;
         }
         return delimiter(delimiter,
                 was instanceof MatchExpression.Delimiter old

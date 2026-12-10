@@ -16,8 +16,10 @@
 
 package stroom.shapeshifter.config.json;
 
+import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template.RegexFlags;
 import stroom.shapeshifter.config.Where;
 
@@ -76,17 +78,39 @@ final class MatchJson {
                 JsonFields.checkFields(body, "all");
                 yield new MatchExpression.All();
             }
-            case "named" -> {
-                JsonFields.checkFields(body, "named");
-                yield new MatchExpression.Named();
+            case "path" -> {
+                // A bare name, or an empty body beside a where, is the root: the value dispatched
+                if (body.isString()) {
+                    yield new MatchExpression.Path(Route.parse(body.asString()));
+                }
+                JsonFields.checkFields(body, "path");
+                yield new MatchExpression.Path(Route.ROOT);
             }
-            case "record" -> {
-                JsonFields.checkFields(body, "record", "fields");
-                yield new MatchExpression.Record(JsonFields.list(body.get("fields"), "fields",
-                        field -> JsonFields.text(field, "a record field")));
+            case "value" -> {
+                JsonFields.checkFields(body, "value", "type");
+                final JsonValue type = body.get("type");
+                yield new MatchExpression.Value(type == null || type.isNull()
+                        ? null
+                        : JsonFields.lowercase(Cast.class, type.asString(), "value type"));
             }
             default -> throw new ConfigException("Unknown match expression: " + tagged.name());
         };
+    }
+
+    /// A template's match as written, or null where it has none: a template with no match key is
+    /// called by name, and so is one whose match is a `where` alone, which the template refuses for
+    /// having nothing to test (design 51 M11, §6.3).
+    ///
+    /// @param node the match as written, or null
+    /// @return the match, or null
+    static MatchExpression readOptionalMatch(final JsonValue node) {
+        if (node == null) {
+            return null;
+        }
+        if (node.isObject() && node.get("where") != null && node.size() == 1) {
+            return null;
+        }
+        return readMatch(withoutWhere(node));
     }
 
     /// A match as written, its `where` taken out: the match is a name or a single-key object, and a
@@ -165,13 +189,14 @@ final class MatchJson {
             return new JsonString("source");
         } else if (match instanceof MatchExpression.All) {
             return new JsonString("all");
-        } else if (match instanceof MatchExpression.Named) {
-            return new JsonString("named");
-        } else if (match instanceof MatchExpression.Record record) {
-            return record.fields().isEmpty()
-                    ? new JsonString("record")
-                    : JsonFields.wrap("record",
-                            new JsonObject().put("fields", JsonFields.array(record.fields(), JsonString::new)));
+        } else if (match instanceof final MatchExpression.Path path) {
+            return path.route().isRoot()
+                    ? new JsonString("path")
+                    : JsonFields.wrap("path", new JsonString(path.route().text()));
+        } else if (match instanceof final MatchExpression.Value value) {
+            return value.type() == null
+                    ? new JsonString("value")
+                    : JsonFields.wrap("value", new JsonObject().put("type", JsonFields.label(value.type())));
         } else {
             throw new IllegalStateException("Unknown variant: " + match);
         }

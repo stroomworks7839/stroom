@@ -16,16 +16,22 @@
 
 package stroom.shapeshifter.engine.exec;
 
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
 
-/// The records a mode of records is handed (design 42 §3): a list's elements, or the one value,
-/// each a map whose members of the fields' names are the groups, and group 0 the map. A value
-/// that is not a map is a record that cannot be read. Nothing here is in the input, so no record
-/// lies anywhere.
+import java.util.ArrayList;
+import java.util.List;
+
+/// The records a mode of records is handed (design 42 §3): those the mode's route reaches in the
+/// value handed (design 51 §6.1), each a map whose members of the fields' names are the groups,
+/// and group 0 the map. The root route reaches a list's elements, or the one value; a route's
+/// steps walk from the value, a member of a map by name and an element of a list by position or
+/// every one. A record that is not a map cannot be read. Nothing here is in the input, so no
+/// record lies anywhere.
 final class ValueRecords implements Records {
 
-    /// What is read: a list's elements as they were when the reading opened, or the one value.
+    /// What is read: the values the route reached, as they were when the reading opened.
     private final TypedValue[] values;
     private final TypedValue[] keys;
     private int next;
@@ -35,18 +41,57 @@ final class ValueRecords implements Records {
     /// now, so a body that changes the list while its records are read changes the list, not the
     /// reading.
     ///
-    /// @param handed what was handed: a list, whose elements are the records, or one value
+    /// @param handed what was handed
+    /// @param route  the route the mode's paths pick from it
     /// @param keys   each field's key, by group from 1; entry 0 unused
-    ValueRecords(final TypedValue handed, final TypedValue[] keys) {
-        if (handed instanceof final TypedValue.List list) {
-            this.values = new TypedValue[list.size()];
-            for (int i = 0; i < values.length; i++) {
-                values[i] = list.get(i);
+    ValueRecords(final TypedValue handed, final Route route, final TypedValue[] keys) {
+        final List<TypedValue> reached = new ArrayList<>();
+        if (route.isRoot()) {
+            if (handed instanceof final TypedValue.List list) {
+                for (int i = 0; i < list.size(); i++) {
+                    reached.add(list.get(i));
+                }
+            } else {
+                reached.add(handed);
             }
         } else {
-            this.values = new TypedValue[]{handed};
+            walk(handed, route.steps(), 0, reached);
         }
+        this.values = reached.toArray(new TypedValue[0]);
         this.keys = keys;
+    }
+
+    // The values `steps` reach from `value`, from step `at`: what is not on the route reaches nothing
+    private static void walk(final TypedValue value,
+                             final List<Route.Step> steps,
+                             final int at,
+                             final List<TypedValue> reached) {
+        if (at == steps.size()) {
+            reached.add(value);
+            return;
+        }
+        switch (steps.get(at)) {
+            case final Route.Step.Member member -> {
+                if (value instanceof final TypedValue.Map map) {
+                    final TypedValue found = map.get(TypedValue.of(member.name()));
+                    if (found != null) {
+                        walk(found, steps, at + 1, reached);
+                    }
+                }
+            }
+            case final Route.Step.Index index -> {
+                if (value instanceof final TypedValue.List list && index.index() < list.size()) {
+                    walk(list.get(index.index()), steps, at + 1, reached);
+                }
+            }
+            case final Route.Step.Each ignored -> {
+                if (value instanceof final TypedValue.List list) {
+                    for (int i = 0; i < list.size(); i++) {
+                        walk(list.get(i), steps, at + 1, reached);
+                    }
+                }
+            }
+        }
     }
 
     @Override

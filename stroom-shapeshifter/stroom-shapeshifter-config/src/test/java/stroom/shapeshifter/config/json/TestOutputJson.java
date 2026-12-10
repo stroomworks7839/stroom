@@ -17,37 +17,24 @@
 package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.Route;
 
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-import java.util.Map;
-
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A call's route as it is written (design 51 step 3b): the root is written as no route, since an
-/// empty route reads back as none. A dispatch takes no read (step 3e): a reader is called.
+/// A call takes no route, which its templates' paths say (design 51 step 4b), and a dispatch takes no
+/// read (step 3e): a reader is called.
 class TestOutputJson {
 
     @Test
-    void aCallsRouteIsWrittenAndReadBack() {
-        final OutputNode.Call call = new OutputNode.Call("json", List.of(), Route.parse("people[*]"), Map.of(), null,
-                "events");
+    void aCallTakesNoRoute() {
+        // The route is the templates' now, a path on each (design 51 step 4b)
+        final String call = "{\"call\": {\"function\": \"json\", \"select\": [], \"route\": \"people[*]\","
+                            + " \"name\": \"events\"}}";
 
-        assertThat(JsonText.print(OutputJson.writeOutput(call))).contains("\"route\":\"people[*]\"");
-        assertThat(OutputJson.readOutput(OutputJson.writeOutput(call))).isEqualTo(call);
-    }
-
-    @Test
-    void aCallFromTheRootIsWrittenWithNoRoute() {
-        final OutputNode.Call call = new OutputNode.Call("json", List.of(), Route.ROOT, Map.of(), null, "events");
-
-        assertThat(JsonText.print(OutputJson.writeOutput(call))).doesNotContain("route");
-        assertThat(OutputJson.readOutput(OutputJson.writeOutput(call)))
-                .isEqualTo(new OutputNode.Call("json", List.of(), null, Map.of(), null, "events"));
+        assertThatThrownBy(() -> OutputJson.readOutput(JsonText.parse(call)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'route' in call");
     }
 
     @Test

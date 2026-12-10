@@ -68,9 +68,9 @@ class TestBody {
     private static final String READERS = """
             ,
             {"id": "00000000-0000-0000-0000-000000000004", "name": "row", "mode": "rows",
-             "match": {"record": {"fields": []}}, "body": []},
+             "match": "path", "body": []},
             {"id": "00000000-0000-0000-0000-000000000005", "name": "doc", "mode": "docs",
-             "match": "record", "body": []},
+             "match": "path", "body": []},
             {"id": "00000000-0000-0000-0000-000000000006", "name": "reader", "mode": "readers",
              "match": {"regex": {"pattern": "(?s).+"}},
              "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows",

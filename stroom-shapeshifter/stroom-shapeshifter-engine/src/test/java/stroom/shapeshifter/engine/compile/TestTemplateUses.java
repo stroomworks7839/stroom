@@ -113,7 +113,7 @@ class TestTemplateUses {
     @Test
     void aModeMixingRecordsWithBytesIsRefusedWhicheverIsListedFirst() {
         for (final boolean bytesFirst : new boolean[]{false, true}) {
-            final String item = template("3", "item", "items", "\"record\"", "");
+            final String item = template("3", "item", "items", "\"path\"", "");
             final String other = template("4", "other", "items", "{\"regex\": {\"pattern\": \"[a-z]+\"}}", "");
             assertThatThrownBy(() -> compileWithJson(projectOf(
                     template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
@@ -127,20 +127,58 @@ class TestTemplateUses {
     }
 
     @Test
+    void aValueTemplateBesideAPathIsRefusedAsBytesAre() {
+        // A mode reads one kind: values handed it, or the records of a reader's events
+        assertThatThrownBy(() -> compileWithJson(projectOf(
+                template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
+                        dispatchTo("items")),
+                template("3", "item", "items", "\"path\"", ""),
+                template("4", "plain", "items", "\"value\"", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'plain' matches plain values in mode 'items', whose other templates read"
+                            + " records: a mode reads one kind");
+    }
+
+    @Test
+    void aValueTemplateInTheModeTheDocumentDispatchesItsInputIntoIsRefused() {
+        assertThatThrownBy(() -> compileWithJson(projectOf(template("2", "line", "records", "\"value\"", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' matches plain values in mode 'records', which the document dispatches"
+                            + " its input into: the input is bytes, and a value template is handed a value"
+                            + " (design 51 M19)");
+    }
+
+    @Test
+    void aStreamRootMayDispatchAValueIntoValueTemplates() {
+        // The document captures its input, so it is a stream root, and its dispatch is a dispatch
+        // like any other's: what it selects is a value, not the input looped as bytes
+        compileWithJson("""
+                {"name": "modes", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
+                   "declarations": [{"name": "file", "type": "bytes"}],
+                   "captures": [{"name": "file", "select": {"group": 0}}],
+                   "body": [{"apply-templates": {"select": {"parts": [{"text": "x"}]}, "mode": "records"}}]},
+                  %s]}
+                """.formatted(template("2", "plain", "records", "\"value\"", "")));
+    }
+
+    @Test
     void aBodyMayReadAFormatAndItsRecordsDispatchIntoRecords() {
         compileWithJson(projectOf(
                 template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
                         "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
                         + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
                         + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
-                template("3", "people", "inner", "\"record\"", dispatchTo("items")),
-                template("4", "item", "items", "\"record\"", "")));
+                template("3", "people", "inner", "\"path\"", dispatchTo("items")),
+                template("4", "item", "items", "\"path\"", "")));
     }
 
     @Test
     void theDocumentsInputIsNotHandedToRecords() {
         assertThatThrownBy(() -> compileWithJson(projectOf(
-                template("2", "item", "records", "\"record\"", ""))))
+                template("2", "item", "records", "\"path\"", ""))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("The document dispatches its input into mode 'records', whose templates are records:"
                             + " the input is bytes, and a record is handed a value");
@@ -152,10 +190,77 @@ class TestTemplateUses {
                 {"name": "modes", "version": 5,
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
-                  {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "match": "record", "body": []}]}
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "match": "path", "body": []}]}
                 """))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("The document dispatches its input into the default mode, whose templates are records:"
                             + " the input is bytes, and a record is handed a value");
+    }
+
+    // ---- a mode's routes (design 51 M14, step 4b1) ----
+
+    // The line's events dispatched into mode `inner`, whose path templates pick the routes given
+    private static String routed(final String first, final String second) {
+        return projectOf(
+                template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
+                        "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+                        + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
+                        + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
+                template("3", "outer", "inner", "{\"path\": \"" + first + "\"}", ""),
+                template("4", "deeper", "inner", "{\"path\": \"" + second + "\"}", ""));
+    }
+
+    @Test
+    void pathsOfOneModeAtOneRouteAreAccepted() {
+        compileWithJson(routed("items[*]", "items[*]"));
+    }
+
+    @Test
+    void aPathInsideAnotherOfItsModeIsRefusedWhicheverIsListedFirst() {
+        final String message = "Template 'deeper' picks 'items[*].parts[*]' in mode 'inner', inside 'items[*]',"
+                               + " which template 'outer' picks: a mode's record is its outermost pick, and what"
+                               + " lies inside it is reached by dispatching the record to a mode of its own"
+                               + " (design 51 M14)";
+        assertThatThrownBy(() -> compileWithJson(routed("items[*]", "items[*].parts[*]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(message);
+        assertThatThrownBy(() -> compileWithJson(routed("items[*].parts[*]", "items[*]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(message.replace("'deeper'", "'X'").replace("'outer'", "'deeper'")
+                        .replace("'X'", "'outer'"));
+    }
+
+    @Test
+    void anElementPickedIsInsideEveryElementAndEveryElementInsideOne() {
+        // Either way the records of one may lie in the other's, so it is refused for good
+        assertThatThrownBy(() -> compileWithJson(routed("items[*]", "items[0].sku")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("(design 51 M14)");
+        assertThatThrownBy(() -> compileWithJson(routed("items[0]", "items[*].sku")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'deeper' picks 'items[*].sku' in mode 'inner', inside 'items[0]', which"
+                            + " template 'outer' picks: a mode's record is its outermost pick, and what lies inside"
+                            + " it is reached by dispatching the record to a mode of its own (design 51 M14)");
+    }
+
+    @Test
+    void pathsOfOneModeAtRoutesThatDoNotNestAreRefusedUntilReadersWalkSeveral() {
+        assertThatThrownBy(() -> compileWithJson(routed("items[*]", "orders[*]")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Templates 'outer' and 'deeper' pick 'items[*]' and 'orders[*]' in mode 'inner': a"
+                            + " mode's paths are at one route until a reader walks several at once"
+                            + " (design 51 step 4b2)");
+    }
+
+    @Test
+    void pathsInDifferentModesMayPickRoutesThatNest() {
+        // The outer path's records dispatched on, whole, into a mode of their own
+        compileWithJson(projectOf(
+                template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
+                        "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+                        + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
+                        + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
+                template("3", "outer", "inner", "{\"path\": \"items[*]\"}", dispatchTo("parts")),
+                template("4", "deeper", "parts", "{\"path\": \"items[*].parts[*]\"}", "")));
     }
 }

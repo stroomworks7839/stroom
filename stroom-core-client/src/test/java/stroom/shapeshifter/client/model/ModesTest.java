@@ -17,6 +17,7 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.client.component.Regex;
+import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.MatchExpression;
@@ -407,12 +408,12 @@ class ModesTest {
 
     // A call to the function or format named, of the match, its result bound to `x`
     private static Call reader(final String function) {
-        return new Call(function, List.of(ProjectJson.readRefOrName("$0")), null, Map.of(), null, "x");
+        return new Call(function, List.of(ProjectJson.readRefOrName("$0")), Map.of(), null, "x");
     }
 
     // A JSON reader's call of the match, its events bound to `events`
     private static Call events() {
-        return new Call("json", List.of(ProjectJson.readRefOrName("$0")), null, Map.of(), null, "events");
+        return new Call("json", List.of(ProjectJson.readRefOrName("$0")), Map.of(), null, "events");
     }
 
     // A dispatch of the events bound to `events` into the mode named
@@ -425,24 +426,34 @@ class ModesTest {
         return Templates.withMatch(template(name, mode, List.of()), match);
     }
 
-    private static final MatchExpression RECORD = new MatchExpression.Record(List.of());
+    private static final MatchExpression PATH = new MatchExpression.Path(Route.ROOT);
 
     @Test
     void aReadersEventsIntoAModeOfByteTemplatesIsSaidNamingTheTemplate() {
         final Project project = new Project("p", 5, null, List.of(
-                matching("rec", "rows", RECORD),
+                matching("rec", "rows", PATH),
                 template("line", "rows", List.of())), null);
         assertThat(Modes.readNote(project, "rows", true))
                 .isEqualTo("Template 'line' in mode 'rows' matches bytes, and a reader's events hand the mode"
-                           + " records, which only record templates match.");
+                           + " records, which only path templates match.");
     }
 
     @Test
-    void noReadersEventsIntoAModeOfRecordTemplatesIsSaid() {
-        final Project project = new Project("p", 5, null, List.of(matching("rec", "rows", RECORD)), null);
+    void aReadersEventsIntoAModeOfValueTemplatesIsSaidNamingTheTemplate() {
+        final Project project = new Project("p", 5, null, List.of(
+                matching("rec", "rows", PATH),
+                matching("number", "rows", new MatchExpression.Value(Cast.INTEGER))), null);
+        assertThat(Modes.readNote(project, "rows", true))
+                .isEqualTo("Template 'number' in mode 'rows' matches plain values, and a reader's events hand the"
+                           + " mode records, which only path templates match.");
+    }
+
+    @Test
+    void noReadersEventsIntoAModeOfPathTemplatesIsSaid() {
+        final Project project = new Project("p", 5, null, List.of(matching("rec", "rows", PATH)), null);
         assertThat(Modes.readNote(project, "rows", false))
-                .isEqualTo("Mode 'rows' holds record template 'rec': unless it is a reader's events, what is"
-                           + " selected is handed to it as records, so it should be a list or a map.");
+                .isEqualTo("Mode 'rows' holds path template 'rec': unless it is a reader's events, what is"
+                           + " selected is handed to it as a value, so it should be a list or a map.");
     }
 
     @Test
@@ -463,7 +474,7 @@ class ModesTest {
     @Test
     void aReadersEventsAndTheirModeThatAgreeSayNothing() {
         final Project project = new Project("p", 5, null, List.of(
-                matching("rec", "rows", RECORD),
+                matching("rec", "rows", PATH),
                 template("line", "lines", List.of())), null);
         assertThat(Modes.readNote(project, "rows", true)).isNull();
         assertThat(Modes.readNote(project, "lines", false)).isNull();
@@ -475,7 +486,7 @@ class ModesTest {
         // engine says; a mode with nothing in it yet is still being written
         final Project project = new Project("p", 5, null, List.of(
                 matching("document", null, new MatchExpression.Source()),
-                matching("helper", "parts", new MatchExpression.Named())), null);
+                matching("helper", "parts", null)), null);
         for (final boolean reads : List.of(true, false)) {
             assertThat(Modes.readNote(project, null, reads)).isNull();
             assertThat(Modes.readNote(project, "parts", reads)).isNull();
@@ -508,7 +519,7 @@ class ModesTest {
         // selected is handed; and a reader's events make one before it has a template
         final Project project = new Project("p", 5, null, List.of(
                 template("root", null, List.of(events(), reading("rows"), apply("items"), apply("lines"))),
-                matching("item", "items", RECORD),
+                matching("item", "items", PATH),
                 template("line", "lines", List.of())), null);
         assertThat(Modes.ofRecords(project, "rows", JSON)).isTrue();
         assertThat(Modes.ofRecords(project, "items", JSON)).isTrue();
@@ -553,19 +564,15 @@ class ModesTest {
     }
 
     @Test
-    void aModesRecordTemplatesAndTheirFieldsAreItsOwnInOrderEachFieldOnce() {
+    void aModesPathTemplatesAreItsOwnInOrder() {
         final Project project = new Project("p", 5, null, List.of(
-                matching("person", "people", new MatchExpression.Record(List.of("name", "items"))),
+                matching("person", "people", new MatchExpression.Path(Route.parse("people[*]"))),
                 template("line", "people", List.of()),
-                matching("staff", "people", new MatchExpression.Record(List.of("items", "role"))),
-                matching("item", "items", RECORD)), null);
-        assertThat(Modes.recordTemplates(project, "people")).extracting(Template::name)
+                matching("staff", "people", PATH),
+                matching("item", "items", PATH)), null);
+        assertThat(Modes.pathTemplates(project, "people")).extracting(Template::name)
                 .containsExactly("person", "staff");
-        assertThat(Modes.recordFields(project, "people")).containsExactly("name", "items", "role");
-        assertThat(Modes.recordFields(project, "items")).as("a record that lists none adds none").isEmpty();
-        assertThat(Modes.recordTemplates(project, "lines")).isEmpty();
-        assertThat(Modes.recordFields(project, null)).isEmpty();
-        assertThat(Modes.recordTemplates(null, "people")).isEmpty();
-        assertThat(Modes.recordFields(null, "people")).isEmpty();
+        assertThat(Modes.pathTemplates(project, "lines")).isEmpty();
+        assertThat(Modes.pathTemplates(null, "people")).isEmpty();
     }
 }

@@ -27,6 +27,7 @@ import stroom.shapeshifter.client.model.MatchRole;
 import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.Profile;
 import stroom.shapeshifter.client.model.ProjectHost;
+import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.Dispatch;
@@ -390,7 +391,7 @@ public class TemplateStripController extends Controller {
     private boolean isMatchTyped() {
         final Template template = host.template(templateId);
         return view.isMatchOpen() && template != null
-               && !template.match().equals(view.getMatchLine().toMatch(template.match()));
+               && !Objects.equals(template.match(), view.getMatchLine().toMatch(template.match(), newPath(template)));
     }
 
     public void setHot(final Hot hot) {
@@ -518,8 +519,8 @@ public class TemplateStripController extends Controller {
             host.replace(host.withTemplate(written));
         }
         host.setColour(written.id(), colour);
-        if (chain && written.match() instanceof MatchExpression.Record) {
-            // A record is its kind alone, with nothing on its line to type: it is taken as it is,
+        if (chain && written.match() instanceof MatchExpression.Path) {
+            // A path is its kind alone, with nothing on its line to type: it is taken as it is,
             // and the keyboard goes where taking a match sends it, on into an empty body
             afterMatch(written.id(), true);
         } else if (chain) {
@@ -630,13 +631,13 @@ public class TemplateStripController extends Controller {
         if (readOnly || was == null || !MatchLine.spells(was.match()) || line.replacesWork(was.match())) {
             return;
         }
-        final MatchExpression match = line.toMatch(was.match());
+        final MatchExpression match = line.toMatch(was.match(), newPath(was));
         if (match == null || match.equals(was.match())) {
             return;
         }
         Scheduler.get().scheduleDeferred(() -> {
             final Template now = host.template(id);
-            if (now != null && !readOnly && now.match().equals(was.match())) {
+            if (now != null && !readOnly && Objects.equals(now.match(), was.match())) {
                 host.replace(host.withTemplate(Templates.withMatch(now, match)));
             }
         });
@@ -719,7 +720,7 @@ public class TemplateStripController extends Controller {
             view.closeMatch();
             return;
         }
-        final MatchExpression match = line.toMatch(template.match());
+        final MatchExpression match = line.toMatch(template.match(), newPath(template));
         if (match == null) {
             // Refused where it is, with what was typed still there to be put right
             view.setMatchError(line.refusal());
@@ -742,11 +743,11 @@ public class TemplateStripController extends Controller {
             // The line is still this template's only if nothing has moved the strip meanwhile
             final boolean shown = id.equals(templateId) && view.isMatchOpen();
             final Template now = host.template(id);
-            if (!ok || now == null || readOnly || !now.match().equals(template.match())) {
-                // Left as it was: open, with the keyboard back in it. A record has no field to
+            if (!ok || now == null || readOnly || !Objects.equals(now.match(), template.match())) {
+                // Left as it was: open, with the keyboard back in it. A path has no field to
                 // put right, and open on one it would be asked about again as the keyboard left
                 // it, so the line closes on the match as it was.
-                if (shown && line.kind() == MatchKind.RECORD) {
+                if (shown && line.kind() == MatchKind.PATH) {
                     view.closeMatch();
                     view.focusMatch();
                 } else if (shown) {
@@ -881,6 +882,11 @@ public class TemplateStripController extends Controller {
                             : " frames");
         }
         return text.toString();
+    }
+
+    // The path a template's match becomes on the line: at its mode's route, as a new template's is
+    private MatchExpression.Path newPath(final Template template) {
+        return ReadForms.newPath(host.getProject(), template.mode());
     }
 
     /// What the strip asks of the root: the dialogs and the workbench are the root's to open.
