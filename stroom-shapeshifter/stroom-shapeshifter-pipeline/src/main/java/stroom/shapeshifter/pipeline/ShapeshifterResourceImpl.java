@@ -36,10 +36,13 @@ import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.format.FormatOption;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.function.FunctionDefinition;
+import stroom.shapeshifter.engine.function.Purity;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.shared.ShapeshifterDoc;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.shapeshifter.shared.ShapeshifterLibrary;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPatternInfo;
@@ -56,6 +59,7 @@ import jakarta.inject.Inject;
 import jakarta.inject.Provider;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -253,6 +257,21 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             formats.add(new ShapeshifterFormats.Format(name, format.takesRoute(), format.binary(), options));
         }
         return new ShapeshifterFormats(formats);
+    }
+
+    @AutoLogged(OperationType.UNLOGGED)
+    @Override
+    public ShapeshifterFunctions functions() {
+        // The registry Stroom compiles against, so a let offers what validate will take
+        final List<FunctionDefinition> definitions = new ArrayList<>(
+                functionLibraryProvider.get().registry().definitions());
+        definitions.sort(Comparator.comparing(FunctionDefinition::name));
+        final List<ShapeshifterFunctions.Function> functions = new ArrayList<>();
+        for (final FunctionDefinition definition : definitions) {
+            functions.add(new ShapeshifterFunctions.Function(definition.name(),
+                    definition.purity() == Purity.IMPURE));
+        }
+        return new ShapeshifterFunctions(functions);
     }
 
     // The client's kind of an option, named for each of the engine's so that a kind added there

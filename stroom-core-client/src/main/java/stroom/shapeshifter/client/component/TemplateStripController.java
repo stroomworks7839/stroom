@@ -19,7 +19,6 @@ package stroom.shapeshifter.client.component;
 import stroom.alert.client.event.AlertEvent;
 import stroom.alert.client.event.ConfirmEvent;
 import stroom.dispatch.client.RestFactory;
-import stroom.shapeshifter.client.model.GuardClause;
 import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.MatchLine;
@@ -54,7 +53,7 @@ import java.util.function.Consumer;
 /// The template strip (design 18 §5.6): "what it is", beneath the panes that say what
 /// happened. Its title line is the template's identity — swatch, name, mode, where it is
 /// dispatched from, computed from the mode graph — and its body opens with the match as a
-/// read-only chip that opens the pattern workbench, then guard and limits as a summary, then the
+/// read-only chip that opens the pattern workbench, then where and limits as a summary, then the
 /// body as cards, with what it declares and captures listed above them.
 /// For the project row the strip shows the document: its name and source settings.
 public class TemplateStripController extends Controller {
@@ -95,7 +94,7 @@ public class TemplateStripController extends Controller {
     private ProjectHost host;
     private Consumer<String> onOpenWorkbench = templateId -> {
     };
-    private Consumer<String> onOpenGuard = templateId -> {
+    private Consumer<String> onOpenWhere = templateId -> {
     };
     private Consumer<String> onSelectTemplate = id -> {
     };
@@ -160,9 +159,9 @@ public class TemplateStripController extends Controller {
         view.setOnModeDispatch(this::onModeDispatch);
         view.setOnRole(this::onRole);
         view.setOnOpenWorkbench(this::onOpenWorkbench);
-        view.setOnOpenGuard(() -> {
+        view.setOnOpenWhere(() -> {
             if (templateId != null) {
-                onOpenGuard.accept(templateId);
+                onOpenWhere.accept(templateId);
             }
         });
         view.setOnMatch(this::onMatch);
@@ -287,12 +286,12 @@ public class TemplateStripController extends Controller {
         }
     }
 
-    /// Told when a template's guard and limits are asked for, from the strip's `+ guard or limit`
-    /// or its guard line: the match workbench is to be opened on them.
+    /// Told when a template's where and limits are asked for, from the strip's `+ where or limit`
+    /// or its where line: the match workbench is to be opened on them.
     ///
-    /// @param onOpenGuard Told with the template's id.
-    public void setOnOpenGuard(final Consumer<String> onOpenGuard) {
-        this.onOpenGuard = onOpenGuard;
+    /// @param onOpenWhere Told with the template's id.
+    public void setOnOpenWhere(final Consumer<String> onOpenWhere) {
+        this.onOpenWhere = onOpenWhere;
     }
 
     /// Told when the match workbench is to be opened, with the template's id.
@@ -338,8 +337,7 @@ public class TemplateStripController extends Controller {
                 dispatchedNote(project, template) + runNote(project, template),
                 dispatchedNote(project, template) + runTitle(template));
         view.setMatch(Templates.kind(template.match()), Templates.describe(template.match()),
-                GuardClause.describe(template.guard()) + guardVerdict(template) + " · "
-                + Templates.describeLimits(template.matchLimits()), !Templates.unguardedAndUnlimited(template),
+                Templates.describeWhereAndLimits(template), !Templates.unconditional(template),
                 readOnly
                         ? null
                         : MatchLine.of(template.match()));
@@ -856,32 +854,6 @@ public class TemplateStripController extends Controller {
         return sites.isEmpty()
                 ? "nothing applies into mode " + Modes.label(template.mode())
                 : String.join(", ", sites);
-    }
-
-    /// The guard's verdicts from the run (design 18 §5.6): at the cursor, when the cursor's body
-    /// dispatched to this template's mode; and over the run, how often it held and was refused.
-    private String guardVerdict(final Template template) {
-        final TraceModel trace = host.trace();
-        if (template.guard() == null || trace == null) {
-            return "";
-        }
-        final StringBuilder text = new StringBuilder();
-        final Boolean atCursor = trace.guard(trace.cursorOf(), template.id());
-        if (atCursor != null) {
-            text.append(" — ").append(atCursor
-                    ? "held"
-                    : "refused").append(" at ").append(trace.label(trace.cursorOf()));
-        }
-        final int[] counts = trace.guardCounts(template.id());
-        if (counts[0] + counts[1] > 0) {
-            text.append(atCursor == null
-                    ? " — "
-                    : "; ").append("held in ").append(counts[0]).append(", refused in ").append(counts[1])
-                    .append(counts[0] + counts[1] == 1
-                            ? " frame"
-                            : " frames");
-        }
-        return text.toString();
     }
 
     // The path a template's match becomes on the line: at its mode's route, as a new template's is

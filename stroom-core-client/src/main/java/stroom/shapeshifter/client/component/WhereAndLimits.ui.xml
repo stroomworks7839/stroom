@@ -4,14 +4,21 @@
              xmlns:t="urn:import:stroom.widget.text.client"
              xmlns:g="urn:import:com.google.gwt.user.client.ui"
              xmlns:split="urn:import:stroom.widget.layout.client"
+             xmlns:tickbox="urn:import:stroom.widget.tickbox.client"
              xmlns:ss="urn:import:stroom.shapeshifter.client.component">
     <split:ScrollPane addStyleNames="max scroll-region"
-                      focusable="true" role="region" ariaLabel="Guard and limits">
+                      focusable="true" role="region" ariaLabel="Where and limits">
         <g:FlowPanel styleName="workbench-form__right">
             <g:FlowPanel styleName="workbench-form__section">
-                <t:Html styleName="workbench-form__heading">Guard <span class="workbench-form__heading-note">(evaluated before matching, against the names in scope)</span></t:Html>
+                <t:Html styleName="workbench-form__heading">Where <span class="workbench-form__heading-note">(decided after the match, against its groups or fields and the names in scope: a match whose where fails is no match)</span></t:Html>
                 <ss:ClauseListPanel ui:field="clauses"/>
                 <t:Label ui:field="error" styleName="workbench-form__error"/>
+            </g:FlowPanel>
+            <!-- The names the test reads, bound with pure functions: a let is a where's, so it is
+                 shown only once there is a test for it to serve (design 51 §6.4). -->
+            <g:FlowPanel ui:field="letSection" styleName="workbench-form__section">
+                <t:Html styleName="workbench-form__heading">Let <span class="workbench-form__heading-note">(the names the test reads, each bound by a pure function, and unset again once the where is decided)</span></t:Html>
+                <g:SimplePanel ui:field="let"/>
             </g:FlowPanel>
             <g:FlowPanel styleName="workbench-form__section">
                 <t:Label styleName="workbench-form__heading" text="Limits"/>
@@ -29,6 +36,11 @@
                     <t:Label styleName="edit-form__limit-label" text="Only"/>
                     <form:TextBox ui:field="only" styleName="edit-form__input edit-form__limit-input" ariaLabel="Match only"/>
                     <t:Label styleName="edit-form__description" text="process only these matches, 1-based, comma-separated"/>
+                </g:FlowPanel>
+                <g:FlowPanel styleName="edit-form__step-row">
+                    <t:Label styleName="edit-form__limit-label" text="Of"/>
+                    <tickbox:TickBox ui:field="ofParent" label="the parent's matches" ariaLabel="Only counts the parent's matches"/>
+                    <t:Label styleName="edit-form__description" text="count the place of the parent's match among its level's, as DS3's onlyMatch does, rather than this template's own"/>
                 </g:FlowPanel>
             </g:FlowPanel>
         </g:FlowPanel>

@@ -35,6 +35,7 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterDoc.SampleKind;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterResource;
@@ -100,6 +101,8 @@ public class ShapeshifterDesignController
     // waiting on the answer
     private ShapeshifterFormats formats;
     private final List<Consumer<ShapeshifterFormats>> awaitingFormats = new ArrayList<>();
+    private ShapeshifterFunctions functions;
+    private final List<Consumer<ShapeshifterFunctions>> awaitingFunctions = new ArrayList<>();
     private final TemplatePanelController templatePanel;
     private final TemplateStripController strip;
     private final PatternWorkbenchController workbench;
@@ -206,11 +209,11 @@ public class ShapeshifterDesignController
         strip.setOnAddTemplate(mode -> templatePanel.addTemplate(mode));
         strip.setOnRenameMode(this::renameMode);
         strip.setOnOpenWorkbench(this::openWorkbench);
-        // The guard and limits are in the workbench: asked for, it opens on them (design 48 C1)
-        strip.setOnOpenGuard(id -> {
+        // The where and limits are in the workbench: asked for, it opens on them (design 48 C1)
+        strip.setOnOpenWhere(id -> {
             openWorkbench(id);
             if (workbenchOpen) {
-                workbench.openGuardAndLimits();
+                workbench.openWhereAndLimits();
             }
         });
         workbench.setHost(this);
@@ -752,6 +755,7 @@ public class ShapeshifterDesignController
             return;
         }
         strip.leave();
+        workbench.leave();
         workbench.flush();
         step(edits::undo, true, focused);
     }
@@ -777,6 +781,7 @@ public class ShapeshifterDesignController
         final boolean focused = view.hasFocus();
         if (!typed) {
             strip.leave();
+            workbench.leave();
         }
         step(edits::redo, !typed, focused);
     }
@@ -923,6 +928,37 @@ public class ShapeshifterDesignController
                 .onFailure(error -> {
                     awaitingFormats.clear();
                     AlertEvent.fireError(this, "The record formats a call may name could not be fetched: "
+                                               + error.getMessage(), null);
+                })
+                .owner(this)
+                .exec();
+    }
+
+    @Override
+    public void functions(final Consumer<ShapeshifterFunctions> then) {
+        if (functions != null) {
+            then.accept(functions);
+            return;
+        }
+        final boolean asked = !awaitingFunctions.isEmpty();
+        awaitingFunctions.add(then);
+        if (asked) {
+            return;
+        }
+        restFactory
+                .create(RESOURCE)
+                .method(ShapeshifterResource::functions)
+                .onSuccess(told -> {
+                    functions = told;
+                    final List<Consumer<ShapeshifterFunctions>> waiting = new ArrayList<>(awaitingFunctions);
+                    awaitingFunctions.clear();
+                    waiting.forEach(waiter -> waiter.accept(told));
+                })
+                // Said, and asked again by the next let card: until then a let's call is checked
+                // by validate alone
+                .onFailure(error -> {
+                    awaitingFunctions.clear();
+                    AlertEvent.fireError(this, "The functions a call may name could not be fetched: "
                                                + error.getMessage(), null);
                 })
                 .owner(this)

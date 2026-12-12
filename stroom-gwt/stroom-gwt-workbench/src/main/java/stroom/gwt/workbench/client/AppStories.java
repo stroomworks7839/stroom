@@ -158,6 +158,7 @@ import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterSplitStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterTemplateStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterTreeStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterUndoStories;
+import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterWhereStories;
 import stroom.gwt.workbench.client.app.vis.ChartVisStories;
 import stroom.gwt.workbench.client.app.vis.MapVisStories;
 import stroom.gwt.workbench.client.app.vis.NetworkVisStories;
@@ -437,6 +438,8 @@ public final class AppStories {
         ShapeshifterConceptStories.addTo(registry);
         ShapeshifterUndoStories.addTo(registry);
         ShapeshifterLongSampleStories.addTo(registry);
+        // App/Shapeshifter/WhereAndLimits
+        ShapeshifterWhereStories.addTo(registry);
         // App/Security/DocumentPermissionsTab
         DocumentPermissionsTabStories.addTo(registry);
         // App/Index/ElasticIndexEditor

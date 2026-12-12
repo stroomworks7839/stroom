@@ -822,16 +822,16 @@ public final class ShapeshifterTemplateStories {
                 // section the selected template is in keeps it selected, and the strip beside
                 // the panel with it; the heading is marked as holding it, until it is unfolded
                 // The workbench reads as the Design tab does (ruled 2026-11-20): what is written on
-                // the left, the match and under it the guard and limits, folded away while the
+                // the left, the match and under it the where and limits, folded away while the
                 // template has none; the data on the right, the sample, its matches and each
                 // match's groups, each folding as the Design tab's panes do. Opened again, the
-                // workbench opens the guard and limits of a template that has some.
-                .story("TheWorkbenchFoldsAnEmptyGuard", context -> ShapeshifterEditorStories.render(context, false))
+                // workbench opens the where and limits of a template that has some.
+                .story("TheWorkbenchFoldsAnEmptyWhere", context -> ShapeshifterEditorStories.render(context, false))
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
                     play.click(ShapeshifterEditorStories.workbenchButton(play));
-                    play.waitFor(() -> play.expect(ShapeshifterSplitStories.guardAndLimits(play,
-                            "no guard · no limits")).toHaveAttribute(EXPANDED, "false"));
+                    play.waitFor(() -> play.expect(ShapeshifterSplitStories.whereAndLimits(play,
+                            "no where · no limits")).toHaveAttribute(EXPANDED, "false"));
                     play.expect(play.getByLabelText("Match at most")).not().toBeVisible();
                     for (final String data : List.of("Sample", "Match detail")) {
                         play.expect(pane(play, data)).toHaveAttribute(EXPANDED, "true");
@@ -857,19 +857,19 @@ public final class ShapeshifterTemplateStories {
                     play.expect(play.getByRole("button", TextMatch.regex("close the workbench", "i")))
                             .toBeVisible();
                     // A limit set, the title bar says so
-                    play.click(ShapeshifterSplitStories.guardAndLimits(play, "no guard · no limits"));
+                    play.click(ShapeshifterSplitStories.whereAndLimits(play, "no where · no limits"));
                     play.waitFor(() -> play.expect(play.getByLabelText("Match at most")).toBeVisible());
                     play.type(play.getByLabelText("Match at most"), "1");
                     play.keyboard("{Tab}");
-                    play.waitFor(() -> play.expect(ShapeshifterSplitStories.guardAndLimits(play,
-                            "no guard · max 1")).toBeVisible());
-                    // Closed and opened again, the guard and limits are open, as they hold one
+                    play.waitFor(() -> play.expect(ShapeshifterSplitStories.whereAndLimits(play,
+                            "no where · max 1")).toBeVisible());
+                    // Closed and opened again, the where and limits are open, as they hold one
                     play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
                     play.waitFor(() -> play.expect(play.queryByRole("button",
                             TextMatch.regex("close the workbench", "i"))).toBeNull());
                     play.click(ShapeshifterEditorStories.workbenchButton(play));
-                    play.waitFor(() -> play.expect(ShapeshifterSplitStories.guardAndLimits(play,
-                            "no guard · max 1")).toHaveAttribute(EXPANDED, "true"));
+                    play.waitFor(() -> play.expect(ShapeshifterSplitStories.whereAndLimits(play,
+                            "no where · max 1")).toHaveAttribute(EXPANDED, "true"));
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // Every group has its colour, $0 the whole match the template's own: the pattern,

@@ -67,12 +67,12 @@ public class TemplateStrip extends Component {
     };
     private Runnable onOpenWorkbench = () -> {
     };
-    private Runnable onOpenGuard = () -> {
+    private Runnable onOpenWhere = () -> {
     };
-    // What decides which of the guard, the declarations and the captures are shown
+    // What decides which of the where, the declarations and the captures are shown
     private boolean matchShown = true;
     private boolean detailsShown = true;
-    private boolean guardSet;
+    private boolean whereSet;
     private BiConsumer<MatchLine, Boolean> onMatch = (line, entered) -> {
     };
     private Consumer<String> onMatchTyped = pattern -> {
@@ -108,7 +108,7 @@ public class TemplateStrip extends Component {
     @UiField
     Label mode;
     @UiField
-    FlowPanel guardLine;
+    FlowPanel whereLine;
     @UiField
     FlowPanel roleLine;
     @UiField
@@ -144,11 +144,11 @@ public class TemplateStrip extends Component {
     @UiField
     Label matchSummary;
     @UiField
-    Label guardLimits;
+    Label whereLimits;
     @UiField
     FlowPanel addLine;
     @UiField
-    LinkButton addGuard;
+    LinkButton addWhere;
     @UiField
     LinkButton addDeclaration;
     @UiField
@@ -211,8 +211,8 @@ public class TemplateStrip extends Component {
         // card that is open in it. Moving between its own fields, or into the kind box's list,
         // is not leaving it.
         listenForLeaving(matchEditor.getElement());
-        guardLimits.addClickHandler(event -> onGuardLimits(event));
-        addGuard.setOnClick(() -> onOpenGuard.run());
+        whereLimits.addClickHandler(event -> onWhereLimits(event));
+        addWhere.setOnClick(() -> onOpenWhere.run());
         addDeclaration.setOnClick(() -> declarations.add());
         addCapture.setOnClick(() -> captures.add());
         declarations.setOnShown(this::layoutSections);
@@ -409,27 +409,27 @@ public class TemplateStrip extends Component {
         onMatch.accept(getMatchLine(), entered);
     }
 
-    private void onGuardLimits(final ClickEvent e) {
-        onOpenGuard.run();
+    private void onWhereLimits(final ClickEvent e) {
+        onOpenWhere.run();
     }
 
-    // Which of the guard, the declarations and the captures are shown, and which are a link on
+    // Which of the where, the declarations and the captures are shown, and which are a link on
     // the add line instead: a section is shown once it holds something (design 48 C1). Read
     // only, an empty one is not shown at all, as there is no way to add to it.
     private void layoutSections() {
         final boolean declarationsWere = declarations.isVisible();
         final boolean capturesWere = captures.isVisible();
         final boolean editable = declarations.isEnabled();
-        final boolean guardShown = matchShown && guardSet;
+        final boolean whereShown = matchShown && whereSet;
         final boolean declarationsShown = detailsShown && !declarations.isEmpty();
         final boolean capturesShown = detailsShown && !captures.isEmpty();
-        guardLine.setVisible(guardShown);
+        whereLine.setVisible(whereShown);
         declarations.setVisible(declarationsShown);
         captures.setVisible(capturesShown);
-        addGuard.setVisible(editable && matchShown && !guardSet);
+        addWhere.setVisible(editable && matchShown && !whereSet);
         addDeclaration.setVisible(editable && detailsShown && !declarationsShown);
         addCapture.setVisible(editable && detailsShown && !capturesShown);
-        addLine.setVisible(addGuard.isVisible() || addDeclaration.isVisible() || addCapture.isVisible());
+        addLine.setVisible(addWhere.isVisible() || addDeclaration.isVisible() || addCapture.isVisible());
         keepFocus(declarations, addDeclaration, declarationsWere, declarationsShown);
         keepFocus(captures, addCapture, capturesWere, capturesShown);
     }
@@ -536,13 +536,13 @@ public class TemplateStrip extends Component {
     ///
     /// @param kind The kind of match.
     /// @param summary The match, described.
-    /// @param guardAndLimits The guard and limits, described.
-    /// @param guarded Whether there is a guard or a limit: the guard's line is shown only then.
+    /// @param whereAndLimits The where and limits, described.
+    /// @param conditioned Whether there is a where or a limit: the where's line is shown only then.
     /// @param line What the line opens on, when the match is a kind the line spells and can be
     ///             changed here, in place; null when it is not, and the workbench is the way in.
-    public void setMatch(final String kind, final String summary, final String guardAndLimits,
-                         final boolean guarded, final MatchLine line) {
-        guardSet = guarded;
+    public void setMatch(final String kind, final String summary, final String whereAndLimits,
+                         final boolean conditioned, final MatchLine line) {
+        whereSet = conditioned;
         this.line = line;
         matchKind.setText(kind);
         showSummary(Instructions.oneLine(summary));
@@ -550,7 +550,7 @@ public class TemplateStrip extends Component {
         matchChip.setTitle(line == null
                 ? "Open the pattern workbench — editing, validation, groups, the plan"
                 : "Click to change the match");
-        guardLimits.setText(guardAndLimits);
+        whereLimits.setText(whereAndLimits);
         if (line == null && matchOpen) {
             // Read only now, or no longer a kind the line spells: there is nothing here to take
             closeMatch();
@@ -688,10 +688,10 @@ public class TemplateStrip extends Component {
         layoutSections();
     }
 
-    /// @param onOpenGuard Told when the guard and limits are asked for: the workbench, open on
+    /// @param onOpenWhere Told when the where and limits are asked for: the workbench, open on
     ///                    them.
-    public void setOnOpenGuard(final Runnable onOpenGuard) {
-        this.onOpenGuard = onOpenGuard;
+    public void setOnOpenWhere(final Runnable onOpenWhere) {
+        this.onOpenWhere = onOpenWhere;
     }
 
 

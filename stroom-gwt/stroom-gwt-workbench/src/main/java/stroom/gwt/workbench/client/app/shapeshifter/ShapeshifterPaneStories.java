@@ -31,6 +31,7 @@ import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
@@ -451,6 +452,12 @@ public final class ShapeshifterPaneStories {
         public void formats(final Consumer<ShapeshifterFormats> then) {
             // The pane opens no card, so never asks
             then.accept(new ShapeshifterFormats(null));
+        }
+
+        @Override
+        public void functions(final Consumer<ShapeshifterFunctions> then) {
+            // The pane opens no card, so never asks
+            then.accept(new ShapeshifterFunctions(null));
         }
 
         @Override

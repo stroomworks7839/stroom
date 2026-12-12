@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -57,6 +58,12 @@ public interface ProjectHost {
     ///
     /// @param then Given the formats, now or when they arrive.
     void formats(Consumer<ShapeshifterFormats> then);
+
+    /// Hands on the functions this Stroom has, which a call may name, each said impure or not: asked
+    /// of the server once a document, and handed to each asking after (design 51 step 5b).
+    ///
+    /// @param then Given the functions, now or when they arrive.
+    void functions(Consumer<ShapeshifterFunctions> then);
 
     /// The record formats this Stroom has, where they have already been asked for and told, without
     /// asking: what a call may name as a reader, as far as it is known (design 51 M20).

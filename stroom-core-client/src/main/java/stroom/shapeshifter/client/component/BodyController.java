@@ -81,6 +81,9 @@ public class BodyController extends Controller {
     private ProjectHost host;
     private String templateId;
     private List<OutputNode> body = List.of();
+    // Whether the list is a where's let rather than the body (design 51 §6.4): its cards are
+    // transforms binding names, and the run says nothing of them
+    private boolean let;
 
     // The open card, if there is one: in place of the card at editingPath, or, when that is
     // null, a new card for editingIndex of the list at editingList.
@@ -123,24 +126,31 @@ public class BodyController extends Controller {
         this.host = host;
     }
 
+    /// Makes the list a `where`'s `let` rather than the template's body (design 51 §6.4), before a
+    /// template is shown: its cards are the transforms that bind the names the where's test reads,
+    /// a call naming only a function that is not impure, and the run says nothing of them.
+    ///
+    /// @param let Whether the list is the let.
+    public void setLet(final boolean let) {
+        this.let = let;
+    }
+
     public void setTemplate(final String id) {
         if (!Objects.equals(id, templateId)) {
             leave();
         }
         this.templateId = id;
         final Template template = host.template(id);
-        if (template == null) {
-            body = List.of();
-        } else {
-            body = template.body();
-        }
+        body = cards(template);
         // The same template again is a run's trace landing, or an edit made somewhere else. The
         // draft stays only while what it was opened on is still there.
         if (editing != null && !draftFits()) {
             dropDraft();
         }
         applyReadOnly();
-        view.setBody(body, notes(template));
+        view.setBody(body, let
+                ? List.of()
+                : notes(template));
     }
 
     /// The run's annotations, one per top-level card, about one frame of this template: the
@@ -243,7 +253,27 @@ public class BodyController extends Controller {
         if (template == null || readOnly) {
             return;
         }
-        host.replace(host.withTemplate(Templates.withBody(template, next)));
+        host.replace(host.withTemplate(withCards(template, next)));
+    }
+
+    // The cards the list shows of a template: its where's let, or its body
+    private List<OutputNode> cards(final Template template) {
+        if (template == null) {
+            return List.of();
+        }
+        if (let) {
+            return template.where() == null
+                    ? List.of()
+                    : template.where().let();
+        }
+        return template.body();
+    }
+
+    // The template with the list's cards changed
+    private Template withCards(final Template template, final List<OutputNode> next) {
+        return let
+                ? Templates.withLet(template, next)
+                : Templates.withBody(template, next);
     }
 
     // A name a variable card binds, declared on this template as a scalar where the card asks
@@ -317,7 +347,8 @@ public class BodyController extends Controller {
     private long annotatedFrame() {
         final TraceModel trace = host.trace();
         final Template template = host.template(templateId);
-        return trace == null || template == null
+        // A let writes nothing, so the run has nothing to say of its cards
+        return let || trace == null || template == null
                 ? -1
                 : annotationFrame(trace, template);
     }
@@ -366,8 +397,10 @@ public class BodyController extends Controller {
         editing.setTemplate(() -> host.template(templateId));
         editing.setOnTry(host::tryRead);
         editing.setIterated(Bodies.iterated(body, Bodies.parent(Bodies.path(at))));
+        editing.setLet(let);
         editing.read(node, null, names(), host.modes(), null);
         tellFormats(editing);
+        tellFunctions(editing);
         editing.setOnCommit(this::commit);
         editing.setOnCancel(this::cancel);
         editingPath = at;
@@ -381,6 +414,19 @@ public class BodyController extends Controller {
         host.formats(told -> {
             if (editing == card) {
                 card.setFormats(told);
+            }
+        });
+    }
+
+    // The functions a call may name, told to a let's card while it is still the one open: its call
+    // offers those that are not impure. The body's calls offer every function, so it never asks
+    private void tellFunctions(final InstructionEditController card) {
+        if (!let) {
+            return;
+        }
+        host.functions(told -> {
+            if (editing == card) {
+                card.setFunctions(told);
             }
         });
     }
@@ -429,13 +475,18 @@ public class BodyController extends Controller {
         editing.setTemplate(() -> host.template(templateId));
         editing.setOnTry(host::tryRead);
         editing.setIterated(Bodies.iterated(body, Bodies.path(listPath)));
+        editing.setLet(let);
         final Template template = host.template(templateId);
         final List<String> modes = host.modes();
-        editing.read(null, InstructionEditController.AUTO, names(), modes,
+        // A let's new card is a call, of a pure function: a line typed could be any card
+        editing.read(null, let
+                ? "call"
+                : InstructionEditController.AUTO, names(), modes,
                 Modes.onlyUndispatched(host.getProject(), modes, template == null
                         ? null
                         : template.mode()));
         tellFormats(editing);
+        tellFunctions(editing);
         editing.setOnCommit(this::commit);
         editing.setOnCancel(this::cancel);
         editingPath = null;
@@ -627,8 +678,8 @@ public class BodyController extends Controller {
         if (next != null) {
             Scheduler.get().scheduleDeferred(() -> {
                 final Template now = host.template(id);
-                if (now != null && !readOnly && now.body().equals(was)) {
-                    host.replace(host.withTemplate(Templates.withBody(now, next)));
+                if (now != null && !readOnly && cards(now).equals(was)) {
+                    host.replace(host.withTemplate(withCards(now, next)));
                 }
             });
         }

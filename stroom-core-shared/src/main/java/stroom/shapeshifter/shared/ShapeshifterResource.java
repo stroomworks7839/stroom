@@ -128,6 +128,17 @@ public interface ShapeshifterResource extends RestResource, DirectRestService, F
             operationId = "shapeshifterFormats")
     ShapeshifterFormats formats();
 
+    /// The functions this Stroom has registered, which a call may name (design 51 step 5b): each
+    /// with whether it is impure, which a `where`'s `let` may not call.
+    ///
+    /// @return the functions, in the order of their names
+    @GET
+    @Path("/functions")
+    @Operation(
+            summary = "The functions a call may name, with whether each is impure",
+            operationId = "shapeshifterFunctions")
+    ShapeshifterFunctions functions();
+
     @POST
     @Path("/print")
     @Operation(

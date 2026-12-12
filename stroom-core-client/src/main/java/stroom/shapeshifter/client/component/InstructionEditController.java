@@ -76,6 +76,7 @@ import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.widget.component.client.Controller;
 
 import com.google.inject.Inject;
@@ -131,6 +132,12 @@ public class InstructionEditController extends Controller {
     // Whether the reader's form holds the card's call yet: it is filled once, when the card is
     // first a call
     private boolean readerFilled;
+    // Whether the card is in a where's let, which binds names with pure functions only (design 51
+    // §6.4): it offers the transforms alone, and the functions not impure
+    private boolean let;
+    // The functions a call may name, each said impure or not: none until the server says, so that
+    // a let's call is refused for its purity only once the functions are known
+    private ShapeshifterFunctions functions = new ShapeshifterFunctions(null);
     private Predicate<String> onDeclare = name -> false;
     // The project as it is now, for what the card says of the mode it dispatches into
     private Supplier<Project> project = () -> null;
@@ -209,10 +216,13 @@ public class InstructionEditController extends Controller {
         // A card that exists has a kind, and can be changed to another; only one that does
         // not exist yet can be left to what is typed.
         final List<String> offered = new ArrayList<>();
-        if (node == null) {
+        // A line typed is the cards it describes, any of which a let may not hold
+        if (node == null && !let) {
             offered.add(AUTO);
         }
-        offered.addAll(kinds());
+        offered.addAll(let
+                ? letKinds()
+                : kinds());
         view.setKinds(offered);
         final String kind = node == null
                 ? newKind
@@ -602,7 +612,9 @@ public class InstructionEditController extends Controller {
                 field(1, "Name", NAME_HELP);
                 break;
             case "call":
-                field(0, "Function", functionHelp());
+                field(0, "Function", let
+                        ? letFunctionHelp()
+                        : functionHelp());
                 field(1, "Name", NAME_HELP);
                 v.setMultiVisible(true);
                 v.setMultiLabel("Arguments, one per line");
@@ -618,8 +630,11 @@ public class InstructionEditController extends Controller {
                             : written.options());
                     readerFilled = true;
                 }
-                v.setReaderVisible(true);
-                v.setReaderFormat(blankToNull(v.getField(0).trim()));
+                // A let calls no format: its events only an apply-templates dispatches
+                v.setReaderVisible(!let);
+                v.setReaderFormat(let
+                        ? null
+                        : blankToNull(v.getField(0).trim()));
                 break;
             case "element":
                 field(0, "Name", null);
@@ -753,7 +768,7 @@ public class InstructionEditController extends Controller {
     public void setFormats(final ShapeshifterFormats told) {
         formats = told;
         view.setFormats(told.getFormats());
-        if ("call".equals(view.getKind())) {
+        if ("call".equals(view.getKind()) && !let) {
             // Known now, the formats are named in the function's help, and a format's form shown
             view.setFieldLabel(0, "Function", functionHelp());
             noteReader();
@@ -762,6 +777,34 @@ public class InstructionEditController extends Controller {
         if ("apply-templates".equals(view.getKind())) {
             noteMode();
         }
+    }
+
+    /// Puts the card in a where's let (design 51 §6.4), before it is read: it offers the transforms
+    /// alone, each binding a name, and a call the functions that are not impure; what it writes
+    /// is refused where a let may not hold it.
+    ///
+    /// @param let Whether the card is in a let.
+    public void setLet(final boolean let) {
+        this.let = let;
+    }
+
+    /// The functions a call may name, as the server says it has them: a let's call offers those
+    /// that are not impure, and refuses one that is.
+    ///
+    /// @param told The functions.
+    public void setFunctions(final ShapeshifterFunctions told) {
+        functions = told;
+        if (let && "call".equals(view.getKind())) {
+            view.setFieldLabel(0, "Function", letFunctionHelp());
+        }
+    }
+
+    // The functions a let's call may name, as its help says them
+    private String letFunctionHelp() {
+        final List<String> names = functions.pureNames();
+        return names.isEmpty()
+                ? "a pure function to call"
+                : "a pure function to call: " + String.join(", ", names);
     }
 
     // Says what of the call's reader is kept with no form to show it: a format not known here
@@ -1209,8 +1252,21 @@ public class InstructionEditController extends Controller {
         }
     }
 
-    // What the fields say, as an instruction; a ConfigException says why they do not make one.
+    // What the fields say, as an instruction; a ConfigException says why they do not make one, or
+    // why a let may not hold it
     private OutputNode build() {
+        final OutputNode node = buildNode();
+        if (let) {
+            final String refused = Instructions.refusedInLet(node, functions, formats);
+            if (refused != null) {
+                throw new ConfigException(refused);
+            }
+        }
+        return node;
+    }
+
+    // What the fields say, as an instruction; a ConfigException says why they do not make one.
+    private OutputNode buildNode() {
         final InstructionEdit v = view;
         final String kind = v.getKind();
         if (v.isWireVisible() || WIRE.equals(kind)) {
@@ -1670,6 +1726,16 @@ public class InstructionEditController extends Controller {
     public static List<String> kinds() {
         final List<String> kinds = new ArrayList<>(Instructions.FORM_KINDS);
         kinds.addAll(Instructions.TRANSFORM_KINDS);
+        kinds.add(WIRE);
+        return kinds;
+    }
+
+    /// The kinds a card in a where's let can be (design 51 §6.4): the transforms, which bind a
+    /// name, and the wire form, whose instruction is refused where a let may not hold it.
+    ///
+    /// @return the kinds, in the order they are offered
+    public static List<String> letKinds() {
+        final List<String> kinds = new ArrayList<>(Instructions.LET_KINDS);
         kinds.add(WIRE);
         return kinds;
     }

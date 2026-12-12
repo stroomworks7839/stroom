@@ -57,7 +57,7 @@ class TestTemplates {
                 Templates.withMatch(t, new MatchExpression.Regex("(b)", null, 0)),
                 Templates.withDeclarations(t, List.of()),
                 Templates.withCaptures(t, List.of()),
-                Templates.withGuard(t, null),
+                Templates.withLet(t, List.of()),
                 Templates.withLimits(t, MatchLimits.unlimited()),
                 Templates.withIdentity(t, "u", "m", false, List.of(), null, false),
                 Templates.withRole(t, true),
@@ -294,27 +294,59 @@ class TestTemplates {
         assertThat(Templates.limitNote(eater)).isNull();
     }
 
+    /// The workbench's title bar for the where and limits says what they hold when folded away,
+    /// and a template with neither takes every match and counts it.
     @Test
-    void theGuardAndLimitsAreSaidInALine() {
-        // The workbench's title bar for them, which says what they hold when folded away
+    void theWhereAndLimitsAreSaidInALine() {
         final Template plain = limited(MatchLimits.unlimited());
-        assertThat(Templates.describeGuardAndLimits(plain)).isEqualTo("no guard · no limits");
-        assertThat(Templates.unguardedAndUnlimited(plain)).isTrue();
-        assertThat(Templates.unguardedAndUnlimited(limited(null))).isTrue();
+        assertThat(Templates.describeWhereAndLimits(plain)).isEqualTo("no where · no limits");
+        assertThat(Templates.unconditional(plain)).isTrue();
+        assertThat(Templates.unconditional(limited(null))).isTrue();
 
         final Template limitedOnly = limited(new MatchLimits(2, 5, Set.of(3)));
-        assertThat(Templates.describeGuardAndLimits(limitedOnly)).isEqualTo("no guard · min 2 · max 5 · only [3]");
-        assertThat(Templates.unguardedAndUnlimited(limitedOnly)).isFalse();
+        assertThat(Templates.describeWhereAndLimits(limitedOnly)).isEqualTo("no where · min 2 · max 5 · only [3]");
+        assertThat(Templates.unconditional(limitedOnly)).isFalse();
         // Any one limit is a limit
-        assertThat(Templates.unguardedAndUnlimited(limited(new MatchLimits(1, MatchLimits.UNLIMITED, null))))
-                .isFalse();
-        assertThat(Templates.unguardedAndUnlimited(limited(new MatchLimits(0, MatchLimits.UNLIMITED, Set.of(1)))))
+        assertThat(Templates.unconditional(limited(new MatchLimits(1, MatchLimits.UNLIMITED, null)))).isFalse();
+        assertThat(Templates.unconditional(limited(new MatchLimits(0, MatchLimits.UNLIMITED, Set.of(1)))))
                 .isFalse();
 
-        final Template guarded = Templates.withGuard(plain, GuardClause.write(
-                List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL));
-        assertThat(Templates.describeGuardAndLimits(guarded)).startsWith("status ").endsWith(" · no limits");
-        assertThat(Templates.unguardedAndUnlimited(guarded)).isFalse();
+        final Condition status = GuardClause.write(
+                List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL);
+        final Template tested = Templates.withWhere(plain, new Where(List.of(), status));
+        assertThat(Templates.describeWhereAndLimits(tested)).isEqualTo("status eq 400 · no limits");
+        assertThat(Templates.unconditional(tested)).isFalse();
+    }
+
+    /// A where's line names what its let binds after its test, and says a test the rows cannot
+    /// spell is the workbench's to show.
+    @Test
+    void aWheresLineNamesWhatItsLetBinds() {
+        final Condition prefix = GuardClause.write(
+                List.of(new GuardClause("prefix", GuardClause.Op.EQ, "\"ab\"", null)), GuardClause.Join.ALL);
+        final OutputNode substring = new OutputNode.Substring(List.of(RefExpression.group(1)), 1, 2, "prefix");
+        assertThat(Templates.describeWhere(null)).isEqualTo("no where");
+        assertThat(Templates.describeWhere(new Where(List.of(substring), prefix)))
+                .isEqualTo("prefix eq \"ab\" (let prefix)");
+        final Condition groups = new Condition.Compare(Condition.Compare.Op.EQ,
+                new Condition.Operand(RefExpression.group(1), null, null),
+                new Condition.Operand(RefExpression.group(2), null, null));
+        assertThat(Templates.describeWhere(new Where(List.of(), groups))).isEqualTo("a where (see workbench)");
+    }
+
+    /// A let changed keeps its where's test; a template with no where has no let to change.
+    @Test
+    void aLetChangedKeepsItsWheresTest() {
+        final Condition status = GuardClause.write(
+                List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL);
+        final OutputNode trim = new OutputNode.Trim(List.of(RefExpression.group(1)), "t");
+        final Template plain = limited(MatchLimits.unlimited());
+        assertThat(Templates.withLet(plain, List.of(trim))).isSameAs(plain);
+
+        final Template tested = Templates.withLet(Templates.withWhere(plain, new Where(List.of(), status)),
+                List.of(trim));
+        assertThat(tested.where()).isEqualTo(new Where(List.of(trim), status));
+        assertThat(Templates.withWhere(tested, null).where()).isNull();
     }
 
     @Test

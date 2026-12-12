@@ -22,10 +22,16 @@ import stroom.shapeshifter.engine.format.FormatOption;
 import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.function.FunctionDefinition;
+import stroom.shapeshifter.engine.function.Kind;
+import stroom.shapeshifter.engine.function.Purity;
+import stroom.shapeshifter.engine.function.Signature;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
+import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFormats.OptionType;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.shapeshifter.shared.ShapeshifterLibrary;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
 import stroom.shapeshifter.shared.ShapeshifterPatternInfo;
@@ -187,6 +193,28 @@ class ShapeshifterResourceEndpointsTest {
                         tuple("separator", OptionType.TEXT, "What divides one field from the next."),
                         tuple("skip", OptionType.INTEGER, "How many lines to pass over first."),
                         tuple("header", OptionType.BOOLEAN, "Whether the first line names them."));
+    }
+
+    /// Stroom's registry by name, each said impure or not, which a where's let offers only where it
+    /// is not (design 51 step 5b).
+    @Test
+    void functionsAreStroomsRegistryByNameEachSaidImpureOrNot() {
+        final ShapeshifterResourceImpl registered = new ShapeshifterResourceImpl(null, null,
+                () -> new StroomFunctionLibrary(Set.of(
+                        FunctionDefinition.of("source", Signature.of(Kind.STRING), Purity.CONTEXT,
+                                context -> args -> TypedValue.of("s")),
+                        FunctionDefinition.of("add-meta", Signature.of(Kind.STRING), Purity.IMPURE,
+                                context -> args -> TypedValue.of("m")),
+                        FunctionDefinition.of("hash", Signature.of(Kind.STRING), Purity.PURE,
+                                context -> args -> TypedValue.of("h")))),
+                () -> InstalledFormats.STROOM, () -> {
+                    throw new IllegalStateException("no stream store here");
+                }, () -> new UploadedSamples(Optional.empty(), SourceConfig::new), null);
+        final ShapeshifterFunctions functions = registered.functions();
+        assertThat(functions.getFunctions()).extracting(ShapeshifterFunctions.Function::getName,
+                        ShapeshifterFunctions.Function::isImpure)
+                .containsExactly(tuple("add-meta", true), tuple("hash", false), tuple("source", false));
+        assertThat(functions.pureNames()).containsExactly("hash", "source");
     }
 
     @Test

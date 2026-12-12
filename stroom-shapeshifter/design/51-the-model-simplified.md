@@ -1318,6 +1318,58 @@ reads it and as the chip says it; stories for a type chosen and put back to any,
 and named set apart and chosen; every Shapeshifter story green with the leak check. Five mutants,
 one per rule, each caught, the form's wiring and its write by their stories.
 
+**Built, 5b, 2026-12-12, before 4e.** Built ahead of 4e, by ruling (2026-12-12): the
+configuration model is the editor's too, and 4e's removal of `Template.guard` would have taken the
+guard card with it, leaving the editor with neither card. So 5b turned the guard card into the
+`where` card first, and 4e removes the guard with nothing left showing it.
+
+The workbench's *Guard and limits* is *Where and limits* (`WhereAndLimitsController`), and the
+strip's Guard line is its Where line, `+ where or limit` the way in.
+
+- **The test is the body's `if` rows** (`ClauseListPanel`, `GuardClause`): variable, operator,
+  value, joined by all or any, a test they cannot say edited as its wire form. The names offered
+  are the declarations, the parameters, what the let binds, and the functions. No rows is no
+  where; a test is not taken away from a let, which would have nothing to serve, and the card
+  says so rather than drop the let.
+- **The let is the body's card list** (`BodyController`, put in a let's mode): shown once there
+  is a test; offering the transforms alone (`Instructions.LET_KINDS`, from `translate` to `call`,
+  which is every `Transform` and nothing else); a new card a call, not `auto`, since a line typed
+  could be any card. A card the let may not hold is refused as the compiler refuses it
+  (`Instructions.refusedInLet`): no transform, no name, an impure function, a format. The run
+  says nothing of a let's cards.
+- **The functions come from the server** (`GET /shapeshifter/v1/functions`), each said impure or
+  not, as the formats do; only a let's card asks. A let's call names the pure ones in its help,
+  and one the editor has not been told of is the compiler's to judge.
+- **The limits gain *of the parent's matches***, a tick box: ticked with no only matches, it is
+  refused, not dropped, and the tick stays.
+
+The guard is no longer shown anywhere, though the model holds it until 4e: no configuration in
+the corpus writes one. The trace's guard verdicts, which only the strip read, go with the guard's
+trace in 4e, and so does the word in `GuardClause`, which the body's `if` rows also use.
+
+Tested: the let's kinds are the transforms, compared with `Transform`'s permitted kinds; what a
+let may not hold, each refused saying why; the where's line, its let's names and a test the rows
+cannot say; a let changed keeping its test; the server's functions by name, each said impure or
+not. Stories: the where shown on the strip and in the workbench, read-only, a writing kind not
+offered, an impure function not offered and refused, a let's card taken with OK and dropped with
+Cancel; every Shapeshifter story green with the leak check. Ten mutants (the let's kinds begun at
+the wrong one, a nameless transform, an impure function and a format let in, the let's names left
+off the line, a where ignored as unconditional, a let made where there is no where, a test the
+rows cannot say described as if they could, the server's impurity and the pure names widened),
+each caught.
+
+Review, applied: a let's card open with something typed is open work to undo and redo, as the
+body's is (the redo warns, the undo takes it first); the test's last row is not removed while a
+let's card is open, nor are the rows left showing none when it is refused; a name the server lists
+as a function is the function's, though a format has it too, as the compiler reads it; the test's
+and the limits' refusals are kept apart, so a refused tick and its reason stay through other edits
+until put right. Left to 4e, by ruling: a template still carrying a guard shows as unconditional
+until 4e takes the guard away. Found on the way: `ProjectJson` wrote the only matches with
+`forEach(only::add)`, an `Integer` handed to `add(long)` through a method reference, which GWT
+compiles to a cast to `Long`; so committing any only match in the editor threw
+`ClassCastException`, from before 5b, as no story had set one. A loop now; the tick's story sets
+one.
+
 ### 11.6 After
 
 The whole suite once more in an evening, filed in `design/benchmarks`, against the base this

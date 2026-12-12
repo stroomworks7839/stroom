@@ -21,11 +21,14 @@ import stroom.shapeshifter.client.model.GuardClause.Join;
 import stroom.widget.component.client.Component;
 import stroom.widget.form.client.TextBox;
 import stroom.widget.text.client.Label;
+import stroom.widget.tickbox.client.TickBox;
 
 import com.google.gwt.core.client.GWT;
-import com.google.gwt.event.dom.client.BlurEvent;
 import com.google.gwt.uibinder.client.UiBinder;
 import com.google.gwt.uibinder.client.UiField;
+import com.google.gwt.user.client.ui.FlowPanel;
+import com.google.gwt.user.client.ui.IsWidget;
+import com.google.gwt.user.client.ui.SimplePanel;
 import com.google.gwt.user.client.ui.Widget;
 
 import java.util.List;
@@ -33,7 +36,10 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
-public class GuardAndLimits
+/// A template's `where` and limits (design 51 §6.3, §6.5): the where's test as condition rows, its
+/// let as a card list beneath them, shown once there is a test, and the limits, which may count
+/// the parent's matches.
+public class WhereAndLimits
         extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
@@ -44,51 +50,45 @@ public class GuardAndLimits
     };
     private Runnable onClauseAdd = () -> {
     };
-    private Consumer<String> onGuardJson = json -> {
+    private Consumer<String> onWhereJson = json -> {
     };
-    private LimitsChangeHandler limitsChangeHandler = (min, max, only) -> {
+    private LimitsChangeHandler limitsChangeHandler = (min, max, only, ofParent) -> {
     };
-
 
     @UiField
     ClauseListPanel clauses;
     @UiField
     Label error;
     @UiField
+    FlowPanel letSection;
+    @UiField
+    SimplePanel let;
+    @UiField
     TextBox min;
     @UiField
     TextBox max;
     @UiField
     TextBox only;
+    @UiField
+    TickBox ofParent;
 
-    public GuardAndLimits() {
+    public WhereAndLimits() {
         initWidget(BINDER.createAndBindUi(this));
-        min.addBlurHandler(event -> onMin(event));
-        max.addBlurHandler(event -> onMax(event));
-        only.addBlurHandler(event -> onOnly(event));
+        min.addBlurHandler(event -> limitsChanged());
+        max.addBlurHandler(event -> limitsChanged());
+        only.addBlurHandler(event -> limitsChanged());
+        ofParent.setOnChange(value -> limitsChanged());
         clauses.setOnChange((index, clause) -> onClauseChange.accept(index, clause));
         clauses.setOnRemove(index -> onClauseRemove.accept(index));
         clauses.setOnAdd(() -> onClauseAdd.run());
-        clauses.setOnJson(json -> onGuardJson.accept(json));
-        clauses.setEmptyText("(no guard — the template is tried whenever its mode applies)");
+        clauses.setOnJson(json -> onWhereJson.accept(json));
+        clauses.setEmptyText("(no where — every match the pattern makes is taken)");
         setError(null);
     }
 
-
-    private void onMin(final BlurEvent e) {
-        limitsChanged();
-    }
-
-    private void onMax(final BlurEvent e) {
-        limitsChanged();
-    }
-
-    private void onOnly(final BlurEvent e) {
-        limitsChanged();
-    }
-
     private void limitsChanged() {
-        limitsChangeHandler.onLimitsChange(min.getText(), max.getText(), only.getText());
+        limitsChangeHandler.onLimitsChange(min.getText(), max.getText(), only.getText(),
+                Boolean.TRUE.equals(ofParent.getValue()));
     }
 
     @Override
@@ -97,12 +97,16 @@ public class GuardAndLimits
         min.setEnabled(!readOnly);
         max.setEnabled(!readOnly);
         only.setEnabled(!readOnly);
+        ofParent.setEnabled(!readOnly);
     }
 
+    /// @param names The names a clause may read.
     public void setNames(final List<String> names) {
         clauses.setNames(names);
     }
 
+    /// @param list The test's rows.
+    /// @param join How they are joined.
     public void setClauses(final List<GuardClause> list, final Join join) {
         clauses.setClauses(list, join);
     }
@@ -124,16 +128,33 @@ public class GuardAndLimits
         return clauses.isWireForm();
     }
 
-    public void setGuardJson(final String json) {
+    /// @param json The test as its wire form, for a test the rows cannot say.
+    public void setWhereJson(final String json) {
         clauses.setJson(json);
     }
 
-    public void setLimits(final String minText, final String maxText, final String onlyText) {
+    /// @param view The let's card list.
+    public void setLet(final IsWidget view) {
+        let.setWidget(view.asWidget());
+    }
+
+    /// @param shown Whether the let is shown: only where there is a test for it to serve.
+    public void setLetShown(final boolean shown) {
+        letSection.setVisible(shown);
+    }
+
+    /// @param minText  The fewest, or blank.
+    /// @param maxText  The most, or blank.
+    /// @param onlyText The only matches, comma-separated, or blank.
+    /// @param parent   Whether the only matches count the parent's.
+    public void setLimits(final String minText, final String maxText, final String onlyText, final boolean parent) {
         min.setText(minText);
         max.setText(maxText);
         only.setText(onlyText);
+        ofParent.setValue(parent);
     }
 
+    /// @param text What is wrong, or null for nothing.
     public void setError(final String text) {
         error.setText(text == null
                 ? ""
@@ -141,44 +162,42 @@ public class GuardAndLimits
         error.setVisible(text != null);
     }
 
-
-    /// @param onClauseChange Told when clausechange.
+    /// @param onClauseChange Told when a row of the test changes.
     public void setOnClauseChange(final BiConsumer<Integer, GuardClause> onClauseChange) {
         this.onClauseChange = onClauseChange;
     }
 
-    /// @param onClauseRemove Told when clauseremove.
+    /// @param onClauseRemove Told when a row of the test is removed.
     public void setOnClauseRemove(final IntConsumer onClauseRemove) {
         this.onClauseRemove = onClauseRemove;
     }
 
-    /// @param onClauseAdd Told when clauseadd.
+    /// @param onClauseAdd Told when a row is asked for.
     public void setOnClauseAdd(final Runnable onClauseAdd) {
         this.onClauseAdd = onClauseAdd;
     }
 
-    /// @param onGuardJson Told when guardjson.
-    public void setOnGuardJson(final Consumer<String> onGuardJson) {
-        this.onGuardJson = onGuardJson;
+    /// @param onWhereJson Told when the test's wire form is edited.
+    public void setOnWhereJson(final Consumer<String> onWhereJson) {
+        this.onWhereJson = onWhereJson;
     }
 
-    /// @param limitsChangeHandler Told when limitschange.
+    /// @param limitsChangeHandler Told when a limit changes.
     public void setOnLimitsChange(final LimitsChangeHandler limitsChangeHandler) {
         this.limitsChangeHandler = limitsChangeHandler;
     }
 
-    interface Binder extends UiBinder<Widget, GuardAndLimits> {
+    interface Binder extends UiBinder<Widget, WhereAndLimits> {
 
     }
 
     /// What [#setOnLimitsChange] is given.
     public interface LimitsChangeHandler {
 
-        /// @param min The min.
-        /// @param max The max.
-        /// @param only The only.
-
-        void onLimitsChange(final String min, final String max, final String only);
+        /// @param min      The fewest, as typed.
+        /// @param max      The most, as typed.
+        /// @param only     The only matches, as typed.
+        /// @param ofParent Whether the only matches count the parent's.
+        void onLimitsChange(String min, String max, String only, boolean ofParent);
     }
-
 }

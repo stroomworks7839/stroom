@@ -43,6 +43,8 @@ import stroom.shapeshifter.config.json.JsonObject;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.JsonValue;
 import stroom.shapeshifter.config.json.ProjectJson;
+import stroom.shapeshifter.shared.ShapeshifterFormats;
+import stroom.shapeshifter.shared.ShapeshifterFunctions;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -110,7 +112,42 @@ public final class Instructions {
     /// concatenated, so a kind in both is offered twice. `BodiesTest` holds them disjoint.
     public static final List<String> TRANSFORM_KINDS = List.of();
 
+    /// The kinds a `where`'s `let` may hold (design 51 §6.4): the transforms, each binding a name
+    /// for the test to read, from `translate` to `call` in [#FORM_KINDS]. Nothing else binds
+    /// without writing, so nothing else is offered there.
+    public static final List<String> LET_KINDS = FORM_KINDS.subList(FORM_KINDS.indexOf("translate"),
+            FORM_KINDS.size());
+
     private Instructions() {
+    }
+
+    /// Why a `where`'s `let` may not hold an instruction, as the compiler says it (design 51 §6.4,
+    /// M21), or null where it may: a let binds names with pure functions, so it holds a transform
+    /// that binds a name, and no call to an impure function or to a format, whose events only an
+    /// apply-templates dispatches. A name that is a function is the function's, as the compiler
+    /// reads it, whether or not a format has it too.
+    ///
+    /// @param node      the instruction
+    /// @param functions the functions a call may name, each said impure or not
+    /// @param formats   the formats a call may name as a reader
+    /// @return why it may not be there, or null
+    public static String refusedInLet(final OutputNode node, final ShapeshifterFunctions functions,
+                                      final ShapeshifterFormats formats) {
+        final String why;
+        if (!(node instanceof final Transform transform)) {
+            why = "which is no function";
+        } else if (transform.name() == null) {
+            why = "which binds no name, and so writes";
+        } else if (transform instanceof final Call call && functions.impure(call.function())) {
+            why = "calling '" + call.function() + "', which is impure";
+        } else if (transform instanceof final Call call && !functions.registered(call.function())
+                   && formats.format(call.function()) != null) {
+            why = "a reader, whose events only an apply-templates dispatches";
+        } else {
+            return null;
+        }
+        return "A where's let may not hold " + kind(node) + ", " + why + ": a where can neither write nor"
+               + " change anything, and its let binds names with pure functions (design 51 §6.4)";
     }
 
     /// The kind, from the wire form's own tag: the one reading of the vocabulary.

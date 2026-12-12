@@ -311,7 +311,11 @@ public final class ProjectJson {
         node.put("max_match", limits.maxMatch());
         if (limits.onlyMatch() != null) {
             final JsonArray only = node.putArray("only_match");
-            limits.onlyMatch().forEach(only::add);
+            // A loop rather than only::add: GWT casts an Integer handed to add(long) through a
+            // method reference as a Long, and throws ClassCastException in the editor
+            for (final Integer index : limits.onlyMatch()) {
+                only.add(index.longValue());
+            }
         }
         if (limits.ofParent()) {
             node.put("of", "parent");
