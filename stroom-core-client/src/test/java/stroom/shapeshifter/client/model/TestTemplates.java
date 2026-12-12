@@ -79,6 +79,21 @@ class TestTemplates {
         assertThat(Templates.withMatch(t, null).where()).as("no match is a named template's").isNull();
     }
 
+    /// Design 51 M10: neither the document's template nor a called one has a parent's match to
+    /// count, and the model or the compiler refuses one; what is left is the template's own count.
+    @Test
+    void aMatchMadeTheDocumentsOrACallsDropsACountOfItsParentsMatchesAndKeepsItsOwnLimits() {
+        final MatchLimits parent = new MatchLimits(1, 3, Set.of(2), true);
+        final Template t = new Template(ProjectText.newId(), "t", "m", false, null, null, List.of(),
+                new MatchExpression.Regex("(a)", null, 0), null, parent, null, List.of(), null, false);
+
+        assertThat(Templates.withMatch(t, new MatchExpression.Source()).matchLimits())
+                .isEqualTo(new MatchLimits(1, 3, null));
+        assertThat(Templates.withMatch(t, null).matchLimits()).isEqualTo(new MatchLimits(1, 3, null));
+        assertThat(Templates.withMatch(t, new MatchExpression.Regex("(b)", null, 0)).matchLimits())
+                .isEqualTo(parent);
+    }
+
     private static Template template(final String name, final List<Declaration> declarations) {
         return new Template(ProjectText.newId(), name, null, false, null, null, declarations,
                 new MatchExpression.Regex("a", null, 0), null, null, null, List.of(), null, false);
@@ -308,6 +323,8 @@ class TestTemplates {
         assertThat(Templates.describeLimits(MatchLimits.unlimited())).isEqualTo("no limits");
         assertThat(Templates.describeLimits(new MatchLimits(0, 1, null))).isEqualTo("max 1");
         assertThat(Templates.describeLimits(new MatchLimits(2, MatchLimits.UNLIMITED, Set.of()))).isEqualTo("min 2");
+        assertThat(Templates.describeLimits(new MatchLimits(0, 1, Set.of(2), true)))
+                .isEqualTo("max 1 · only [2] of the parent's");
     }
 
     @Test

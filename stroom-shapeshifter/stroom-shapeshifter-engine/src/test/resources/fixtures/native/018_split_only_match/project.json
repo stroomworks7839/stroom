@@ -261,54 +261,19 @@
       "id": "00000000-0000-0000-0000-000000000004",
       "name": "space_delimited_fields",
       "mode": "line_body",
-      "guard": {
-        "or": [
-          {
-            "eq": {
-              "left": {
-                "ref": {
-                  "parts": [
-                    {
-                      "function": {
-                        "name": "matchIndex"
-                      }
-                    }
-                  ]
-                },
-                "as": "string"
-              },
-              "right": {
-                "value": "1",
-                "as": "string"
-              }
-            }
-          },
-          {
-            "eq": {
-              "left": {
-                "ref": {
-                  "parts": [
-                    {
-                      "function": {
-                        "name": "matchIndex"
-                      }
-                    }
-                  ]
-                },
-                "as": "string"
-              },
-              "right": {
-                "value": "3",
-                "as": "string"
-              }
-            }
-          }
-        ]
-      },
       "match": {
         "delimiter": {
           "delimiter": " "
         }
+      },
+      "match_limits": {
+        "min_match": 0,
+        "max_match": -1,
+        "only_match": [
+          2,
+          4
+        ],
+        "of": "parent"
       },
       "body": [
         {

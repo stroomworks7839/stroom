@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine;
 
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
@@ -26,20 +27,20 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// `only_match`: which of a template's matches produce output.
 ///
-/// **This is not DS3's `onlyMatch`, and the names colliding is a trap.** A match
-/// limit counts *this* template's matches, which is what this file pins. DS3's attribute
-/// counts the *parent's* — "only when my parent is on its second match" — so
-/// `Ds3Migration.onlyMatchGuard` turns it into a condition on `__match_idx` and leaves
-/// this field null. They are different predicates that share a word, not one feature expressed
-/// two ways.
+/// **By default this is not DS3's `onlyMatch`, and the names colliding is a trap.** A match
+/// limit counts *this* template's matches: the others are taken and say nothing. DS3's attribute
+/// counts the *parent's* — "only when my parent is on its second match" — which a limit says with
+/// `"of": "parent"` (design 51 M10), and then the template is no candidate at the parent's other
+/// matches, so the next is tried. Both are pinned here.
 ///
 /// **Written because nothing tested it.** `ProjectReaderTest` pins the parsing, the
-/// two fixtures named `*_only_match` carry the DS3 attribute and therefore compile to
-/// guards, and no native fixture sets `match_limits.only_match` at all. Disabling the filter
-/// in `Level` passed the entire suite, which is how the gap was found: the conversion of the
+/// two fixtures named `*_only_match` carried the DS3 attribute and so compiled to guards
+/// until design 51 step 4c, and no native fixture set `match_limits.only_match` at all.
+/// Disabling the filter in `Level` passed the entire suite, which is how the gap was found: the conversion of the
 /// compiled form to an `int[]` would have been unverifiable without this (design 33 §11).
 class OnlyMatchTest {
 
@@ -89,6 +90,72 @@ class OnlyMatchTest {
         final String out = run("[2]", "aa bb cc");
         assertThat(out).contains("[bb]");
         assertThat(out).doesNotContain("[aa]", "[cc]");
+    }
+
+    // Lines, each a match of the line template, whose words are dispatched into a mode where the
+    // first template counts its parent's matches, the line's, and the second takes any word
+    private static String runOfParent(final String limits, final String input) {
+        final String json = """
+                {
+                  "name": "parent", "version": 5,
+                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "templates": [
+                    {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
+                     "match": "source",
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                   "mode": "line"}}]},
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+                     "match": {"regex": {"pattern": "[^\\n]*\\n"}},
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                   "mode": "word"}}]},
+                    {"id": "00000000-0000-0000-0000-000000000003", "name": "chosen", "mode": "word",
+                     "match": {"regex": {"pattern": "[a-z]+"}}, "match_limits": LIMITS,
+                     "body": [{"value-of": {"parts": [{"text": "["}, {"capture": {"group": 0}}, {"text": "]"}]}}]},
+                    {"id": "00000000-0000-0000-0000-000000000004", "name": "other", "mode": "word",
+                     "match": {"regex": {"pattern": "[a-z]+"}},
+                     "body": [{"value-of": {"parts": [{"text": "("}, {"capture": {"group": 0}}, {"text": ")"}]}}]}
+                  ]
+                }
+                """.replace("LIMITS", limits);
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Shapeshifter.run(Shapeshifter.compile(ProjectReader.read(json)),
+                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
+                new XmlByteSink(output));
+        return output.toString(StandardCharsets.UTF_8);
+    }
+
+    /// Of the parent's count, a template is no candidate at the parent's other matches: the next
+    /// template takes what it would have, where of its own it would have taken them in silence.
+    @Test
+    void ofTheParentsCountATemplateIsACandidateOnlyAtThoseOfItsParentsMatches() {
+        assertThat(runOfParent("{\"only_match\": [2], \"of\": \"parent\"}", "aa\nbb\ncc\n"))
+                .contains("(aa)", "[bb]", "(cc)")
+                .doesNotContain("[aa]", "(bb)", "[cc]");
+        // Its own count, the second match of each line, which has one: taken in silence
+        assertThat(runOfParent("{\"only_match\": [2]}", "aa\nbb\ncc\n"))
+                .doesNotContain("aa", "bb", "cc");
+    }
+
+    /// Its maximum still counts its own matches, here those of the parent's second, the line.
+    @Test
+    void ofTheParentsCountItsMaximumCountsItsOwn() {
+        assertThat(runOfParent("{\"max_match\": 1, \"only_match\": [2], \"of\": \"parent\"}",
+                "aa\nbb cc\ndd\n"))
+                .contains("(aa)", "[bb]", "(cc)", "(dd)")
+                .doesNotContain("[cc]");
+    }
+
+    /// The document's template is matched once, at no parent's match, and is refused a count of one.
+    @Test
+    void theDocumentsTemplateIsRefusedACountOfItsParents() {
+        final String json = """
+                {"name": "doc", "version": 5, "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "match_limits": {"only_match": [1], "of": "parent"}}]}
+                """;
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(json)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("the document's template");
     }
 
     /// The indices are one-based, so zero selects nothing at all.

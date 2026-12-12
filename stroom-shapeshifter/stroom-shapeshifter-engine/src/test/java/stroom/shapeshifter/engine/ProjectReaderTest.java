@@ -142,6 +142,55 @@ class ProjectReaderTest {
                 new RefExpression(List.of(new RefPart.Capture("prev", 2, null)))));
     }
 
+    /// Design 51 M10: whose count `only` reads, the parent's where `of` says so, read and written
+    /// back the same.
+    @Test
+    void matchLimitsOfTheParentsCountAreReadAndWrittenAsOfParent() {
+        final Project project = ProjectReader.read("""
+                {"name": "x", "version": 5, "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
+                   "match": {"regex": {"pattern": "a"}},
+                   "match_limits": {"max_match": 2, "only_match": [2, 4], "of": "parent"}}]}
+                """);
+
+        final Template.MatchLimits limits = project.templates().get(0).matchLimits();
+        assertThat(limits.ofParent()).isTrue();
+        assertThat(limits.onlyMatch()).containsExactlyInAnyOrder(2, 4);
+        assertThat(limits.maxMatch()).isEqualTo(2);
+        assertThat(ProjectReader.write(project)).contains("\"of\":\"parent\"");
+        assertThat(ProjectReader.read(ProjectReader.write(project))).isEqualTo(project);
+        // Its own count, the default, is written as nothing
+        assertThat(ProjectReader.write(ProjectReader.read(ProjectReader.write(project).replace(
+                ",\"of\":\"parent\"", "")))).doesNotContain("\"of\"");
+    }
+
+    /// An `of` names the parent or nothing, and counts the parent's matches only for an `only`.
+    @Test
+    void matchLimitsOfAnythingButTheParentOrOfNoOnlyAreRefused() {
+        assertThatThrownBy(() -> ProjectReader.read("""
+                {"name": "x", "version": 5, "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
+                   "match": {"regex": {"pattern": "a"}}, "match_limits": {"only_match": [1], "of": "self"}}]}
+                """))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("of is \"parent\"");
+        assertThatThrownBy(() -> ProjectReader.read("""
+                {"name": "x", "version": 5, "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
+                   "match": {"regex": {"pattern": "a"}}, "match_limits": {"max_match": 1, "of": "parent"}}]}
+                """))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("need an only");
+        // A named template is offered no match, so it has no parent's match to be at
+        assertThatThrownBy(() -> ProjectReader.read("""
+                {"name": "x", "version": 5, "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "t",
+                   "match_limits": {"only_match": [1], "of": "parent"}}]}
+                """))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("called by name");
+    }
+
     @Test
     void rejectsWhatItDoesNotUnderstand() {
         assertThatThrownBy(() -> ProjectReader.read("{"))

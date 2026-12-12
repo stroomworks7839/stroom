@@ -247,13 +247,15 @@ public class GuardAndLimitsController extends Controller {
                     onlySet.add(Integer.parseInt(part.trim()));
                 }
             }
+            // A count of the parent's matches is kept while it has an only to count, which 5b's
+            // card will say; cleared, the only counts nothing, and the count goes with it
             limits = new MatchLimits(min.trim().isEmpty()
                     ? 0
                     : Integer.parseInt(min.trim()), max.trim().isEmpty()
                     ? MatchLimits.UNLIMITED
                     : Integer.parseInt(max.trim()), onlySet.isEmpty()
                     ? null
-                    : onlySet);
+                    : onlySet, !onlySet.isEmpty() && template.matchLimits().ofParent());
         } catch (final NumberFormatException e) {
             view.setError("Limits are whole numbers: min, max, and the only indexes separated by commas");
             return;

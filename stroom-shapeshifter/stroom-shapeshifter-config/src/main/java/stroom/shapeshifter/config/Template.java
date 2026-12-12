@@ -83,6 +83,10 @@ public record Template(String id,
             throw new ConfigException("Template '" + name + "' has a where, but no match for it to test: it is"
                                       + " called by name (design 51 §6.3)");
         }
+        if (match == null && matchLimits.ofParent()) {
+            throw new ConfigException("Template '" + name + "' counts its parent's matches, but no apply-templates"
+                                      + " offers it any: it is called by name (design 51 M10)");
+        }
     }
 
     /// Whether the template is called by name alone: it has no match, and no apply-templates offers
@@ -103,10 +107,19 @@ public record Template(String id,
 
     /// How many times a template may match, and which of those matches produce output.
     ///
+    /// `of` says whose count `only` reads (design 51 M10): the template's own, where it is absent, so
+    /// that its other matches are taken and say nothing; or its **parent's**, the place of the match
+    /// the level it is offered in was entered for among every match the parent's level made, the
+    /// top level's being the first, as DS3's `onlyMatch` counts, so that where the parent's place is
+    /// not among them the template is not a candidate at all, and the next is tried. `min` and `max`
+    /// count the template's own matches either way.
+    ///
     /// @param minMatch  the fewest matches that count as success; 0 means no minimum
     /// @param maxMatch  the most matches to attempt; -1 means unlimited
-    /// @param onlyMatch if set, only these 1-based match indices produce output
-    public record MatchLimits(int minMatch, int maxMatch, Set<Integer> onlyMatch) {
+    /// @param onlyMatch if set, only these 1-based match indices produce output, or with `ofParent`,
+    ///                  only these 1-based indices of the parent's match take any
+    /// @param ofParent  whether `onlyMatch` counts the parent's matches rather than the template's own
+    public record MatchLimits(int minMatch, int maxMatch, Set<Integer> onlyMatch, boolean ofParent) {
 
         /// The value of [#maxMatch()] that means "keep going".
         public static final int UNLIMITED = -1;
@@ -126,6 +139,19 @@ public record Template(String id,
                     }
                 }
             }
+            if (ofParent && (onlyMatch == null || onlyMatch.isEmpty())) {
+                throw new ConfigException("Match limits of the parent's count say which of its matches the"
+                                          + " template takes, and need an only (design 51 M10)");
+            }
+        }
+
+        /// Limits that count the template's own matches.
+        ///
+        /// @param minMatch  the fewest matches that count as success; 0 means no minimum
+        /// @param maxMatch  the most matches to attempt; -1 means unlimited
+        /// @param onlyMatch if set, only these 1-based match indices produce output
+        public MatchLimits(final int minMatch, final int maxMatch, final Set<Integer> onlyMatch) {
+            this(minMatch, maxMatch, onlyMatch, false);
         }
 
         /// No minimum, no maximum, every match producing output.

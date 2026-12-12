@@ -169,17 +169,21 @@ public final class Templates {
         return withDeclarations(t, declarations);
     }
 
-    /// The template with another match. Its `where` goes where the match becomes the document's or a
-    /// call's, which have no match for a where to test and which the compiler refuses one (design 51
-    /// §6.3); the editor has no card to clear it until 5b.
+    /// The template with another match. Its `where`, and a count of its parent's matches, go where the
+    /// match becomes the document's or a call's, which have no match for a where to test and no
+    /// parent's match to count, and which the compiler refuses either (design 51 §6.3, M10); the
+    /// editor has no card to clear them until 5b.
     ///
     /// @param t     the template
     /// @param match its new match
     /// @return the template matching `match`
     public static Template withMatch(final Template t, final MatchExpression match) {
         final boolean matchless = match == null || match instanceof MatchExpression.Source;
+        final MatchLimits limits = t.matchLimits();
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
-                match, matchless ? null : t.where(), t.matchLimits(), t.captures(), t.body(), t.encoding(),
+                match, matchless ? null : t.where(), matchless && limits.ofParent()
+                        ? new MatchLimits(limits.minMatch(), limits.maxMatch(), null)
+                        : limits, t.captures(), t.body(), t.encoding(),
                 t.ignoreErrors());
     }
 
@@ -288,7 +292,9 @@ public final class Templates {
                 parts.add("max " + limits.maxMatch());
             }
             if (limits.onlyMatch() != null && !limits.onlyMatch().isEmpty()) {
-                parts.add("only " + limits.onlyMatch());
+                parts.add("only " + limits.onlyMatch() + (limits.ofParent()
+                        ? " of the parent's"
+                        : ""));
             }
         }
         return parts.isEmpty()

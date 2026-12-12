@@ -629,6 +629,45 @@ class InstrumentTest {
         assertThat(recorder.matches).extracting(Match::name).containsExactly("any", "any");
     }
 
+    /// A guard is reported for what it said, and only where it was asked: a template not at its
+    /// parent's place (design 51 M10) is no candidate, and its guard says nothing either way.
+    @Test
+    void aGuardIsReportedOnlyWhereItsTemplateIsAtItsParentsPlace() {
+        assertThat(guardVerdicts("[1]")).containsExactly(
+                new Verdict(Instrument.ROOT_FRAME, "00000000-0000-0000-0000-000000000002", true));
+        assertThat(guardVerdicts("[2]")).isEmpty();
+    }
+
+    // The guard holds, the source having set the flag; the top level is at the parent's first place
+    private static List<Verdict> guardVerdicts(final String only) {
+        final Recorder recorder = new Recorder();
+        Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read("""
+                        {
+                          "name": "guarded", "version": 5,
+                          "source": {"dispatch": "lax",
+                                     "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                          "templates": [
+                            {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
+                             "match": "source",
+                             "declarations": [{"name": "flag", "type": "scalar"}],
+                             "body": [{"variable": {"name": "flag", "body": [{"text": "yes"}]}},
+                                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                           "mode": "row"}}]},
+                            {"id": "00000000-0000-0000-0000-000000000002", "name": "yes", "mode": "row",
+                             "guard": {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "flag", "group": 0}}]},
+                                              "as": "string"},
+                                              "right": {"value": "yes", "as": "string"}}},
+                             "match": {"regex": {"pattern": "[^\\n]*\\n"}},
+                             "match_limits": {"only_match": ONLY, "of": "parent"},
+                             "body": [{"text": "Y"}]}
+                          ]
+                        }
+                        """.replace("ONLY", only))),
+                "a\n".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), recorder);
+        return recorder.verdicts;
+    }
+
     @Test
     void watchedFrameReportsWhatEachTopLevelInstructionWrote() {
         final Recorder recorder = new Recorder();

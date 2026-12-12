@@ -30,6 +30,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -63,6 +64,34 @@ class Ds3ImportTest {
                 .findFirst()
                 .orElseThrow();
         assertThat(regex.advance()).isEqualTo(1);
+    }
+
+    /// Design 51 M10: DS3's `onlyMatch` counts the parent's matches; its `minMatch` and `maxMatch`
+    /// count its own, and no guard is written.
+    @Test
+    void onlyMatchIsWrittenAsAnOnlyOfTheParentsCountBesideItsOwnLimits() {
+        final Project project = Ds3Migration.importXml("""
+                <?xml version="1.0" encoding="UTF-8"?>
+                <dataSplitter xmlns="data-splitter:3" version="3.0">
+                  <split delimiter="\n">
+                    <regex pattern="(\\w+)" minMatch="1" maxMatch="3" onlyMatch="2,4">
+                      <data name="word" value="$1"/>
+                    </regex>
+                  </split>
+                </dataSplitter>
+                """);
+        final Template word = project.templates().stream()
+                .filter(template -> template.match() instanceof MatchExpression.Regex)
+                .findFirst()
+                .orElseThrow();
+        assertThat(word.guard()).isNull();
+        assertThat(word.matchLimits()).isEqualTo(new Template.MatchLimits(1, 3, Set.of(2, 4), true));
+        // A node with no onlyMatch counts its own, as it always did
+        final Template split = project.templates().stream()
+                .filter(template -> template.match() instanceof MatchExpression.Delimiter)
+                .findFirst()
+                .orElseThrow();
+        assertThat(split.matchLimits().ofParent()).isFalse();
     }
 
     @Test

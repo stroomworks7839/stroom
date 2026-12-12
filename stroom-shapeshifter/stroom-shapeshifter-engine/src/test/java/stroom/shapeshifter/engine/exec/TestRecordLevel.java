@@ -452,6 +452,37 @@ class TestRecordLevel {
         assertThat(outcome.output()).isEqualTo("A1;A2;A3;\n");
     }
 
+    /// Design 51 M10: the line is the parent's first match, so `ta`, at its second only, is no
+    /// candidate for any record, and `tb` takes them all; at its first, `ta` takes every record,
+    /// past its own first.
+    @Test
+    void aTemplateCountingItsParentsMatchesIsOfferedTheRecordsOnlyAtThose() {
+        final String atSecond = record("ta", null, "A", "v")
+                .replace("\"match\"", "\"match_limits\": {\"only_match\": [2], \"of\": \"parent\"}, \"match\"")
+                                + ",\n" + record("tb", null, "B", "v");
+        final String atFirst = atSecond.replace("[2]", "[1]");
+
+        assertThat(run(project(read(JSON, "strict"), atSecond), ITEMS).output()).isEqualTo("B1;B2;B3;\n");
+        assertThat(run(project(read(JSON, "strict"), atFirst), ITEMS).output()).isEqualTo("A1;A2;A3;\n");
+    }
+
+    /// One not at its parent's place can take no record, so it holds no reading open: the others at
+    /// their `max_match`, the reading stops as quietly as it would without it.
+    @Test
+    void aTemplateNotAtItsParentsPlaceHoldsNoReadingOpen() {
+        final String templates = record("ta", null, "A", "v")
+                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1, \"only_match\": [2], \"of\": \"parent\"}, "
+                                    + "\"match\"")
+                                 + ",\n" + record("tb", null, "B", "v")
+                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1}, \"match\"");
+
+        final Outcome outcome = run(project(read(JSON, "strict"), templates),
+                "{\"items\": [{\"kind\": \"a\", \"v\": \"1\"}, {\"kind\": \"b\", \"v\": \"2\"}, {\"kind\":}]}\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("B1;\n");
+    }
+
     @Test
     void theReadingStopsQuietlyOnceEveryTemplateIsAtItsMaxMatch() {
         // The records past the limit are not read, so a strict mode says nothing of them, and the

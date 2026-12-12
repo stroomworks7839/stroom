@@ -287,8 +287,13 @@ public final class ProjectJson {
     }
 
     private static MatchLimits readMatchLimits(final JsonValue node) {
-        JsonFields.checkFields(node, "match_limits", "min_match", "max_match", "only_match");
+        JsonFields.checkFields(node, "match_limits", "min_match", "max_match", "only_match", "of");
         final JsonValue onlyMatch = JsonFields.optional(node, "only_match");
+        final String of = JsonFields.optionalText(node, "of");
+        final boolean ofParent = of != null;
+        if (ofParent && !"parent".equals(of)) {
+            throw new ConfigException("A match_limits' of is \"parent\", or absent for the template's own count");
+        }
         final Set<Integer> only = onlyMatch == null
                 ? null
                 : new LinkedHashSet<>(JsonFields.list(onlyMatch, "only_match",
@@ -296,7 +301,8 @@ public final class ProjectJson {
         return new MatchLimits(
                 JsonFields.integer(node, "min_match", "match_limits", 0),
                 JsonFields.integer(node, "max_match", "match_limits", MatchLimits.UNLIMITED),
-                only);
+                only,
+                ofParent);
     }
 
     private static JsonObject writeMatchLimits(final MatchLimits limits) {
@@ -306,6 +312,9 @@ public final class ProjectJson {
         if (limits.onlyMatch() != null) {
             final JsonArray only = node.putArray("only_match");
             limits.onlyMatch().forEach(only::add);
+        }
+        if (limits.ofParent()) {
+            node.put("of", "parent");
         }
         return node;
     }

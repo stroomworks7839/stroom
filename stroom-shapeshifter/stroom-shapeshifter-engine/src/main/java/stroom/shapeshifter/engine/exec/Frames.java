@@ -56,6 +56,14 @@ public final class Frames {
     private TypedValue matchCountValue;
     private TypedValue matchIndexValue;
 
+    // Where the level running stands among the levels above it (design 51 M10): the 1-based place,
+    // among every match its parent's level counted, whichever template made it, of the match whose
+    // body dispatched it, and how many matches it has counted itself. A stack, unlike the match
+    // frame, kept by each level putting both back on its way out; the document's body is the first
+    // place of a level of its own, as DS3's root is, so the top level stands at 1.
+    private long parentPlace;
+    private long place = 1;
+
     private Iteration[] iterations = new Iteration[8];
     private int iterationDepth;
 
@@ -94,6 +102,39 @@ public final class Frames {
         } else if (!matched || matchCount != saved) {
             match(saved);
         }
+    }
+
+    /// Enter a level: the place the body that dispatched it stands at becomes the parent's, and the
+    /// level has counted nothing yet.
+    ///
+    /// @return what [#leaveLevel] puts back on the way out
+    public long enterLevel() {
+        final long outer = parentPlace;
+        parentPlace = place;
+        place = 0;
+        return outer;
+    }
+
+    /// Leave a level, putting back where its parent's level stood.
+    ///
+    /// @param outer what [#enterLevel] returned
+    public void leaveLevel(final long outer) {
+        place = parentPlace;
+        parentPlace = outer;
+    }
+
+    /// Count a match the level running made, whichever of its templates made it.
+    public void place() {
+        place++;
+    }
+
+    /// The 1-based place of the match whose body dispatched the level running, among every match
+    /// its own level counted (design 51 M10): what a template counting its parent's matches is
+    /// offered at; 1 at the top level.
+    ///
+    /// @return the parent's place
+    public long parentPlace() {
+        return parentPlace;
     }
 
     /// Open an iteration frame, inheriting the enclosing one's position and last.

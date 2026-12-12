@@ -23,6 +23,7 @@ import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
+import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Where;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.format.FormatRegistry;
@@ -447,10 +448,25 @@ public final class Compiler {
     /// deterministic; a set's iteration order is not.
     private static int[] onlyMatch(final Template template) {
         final Set<Integer> only = template.matchLimits().onlyMatch();
-        if (only == null) {
+        if (only == null || template.matchLimits().ofParent()) {
             return null;
         }
         return only.stream().mapToInt(Integer::intValue).sorted().toArray();
+    }
+
+    /// The parent's match indices a template is a candidate at, sorted, or null where it counts its
+    /// own (design 51 M10): decided on the way into a level, as a guard is, so it costs nothing per
+    /// attempt. The document's template is matched once, at no parent's match, and is refused one.
+    private static int[] parentOnly(final Template template) {
+        final MatchLimits limits = template.matchLimits();
+        if (!limits.ofParent()) {
+            return null;
+        }
+        if (template.match() instanceof MatchExpression.Source) {
+            throw new ConfigException("Template '" + template.name() + "' counts its parent's matches, but it is"
+                                      + " the document's template, matched once, with no parent (design 51 M10)");
+        }
+        return limits.onlyMatch().stream().mapToInt(Integer::intValue).sorted().toArray();
     }
 
     /// Compile a template, deciding here everything the match loop would otherwise ask the
@@ -518,6 +534,7 @@ public final class Compiler {
                 // is the whole match. The group that carries the delimiter too is not it.
                 template.match() instanceof MatchExpression.Delimiter ? 1 : 0,
                 onlyMatch(template),
+                parentOnly(template),
                 guard,
                 where,
                 clear.toArray(VarName[]::new),

@@ -1195,6 +1195,53 @@ Not reached yet: the collection dispatched anywhere but into paths still ends th
 left it. No editor control picks a second route: the reader's line names each, and a second is
 written in the match's text.
 
+**Built, 4c, 2026-12-12.** `match_limits` gains `"of": "parent"` (`MatchLimits.ofParent`), and the
+DS3 migration writes `onlyMatch` as an `only` of the parent's count, in place of the guard over
+`matchIndex()` it wrote before. The two native twins of `015_regex_only_match` and
+`018_split_only_match` are migrated anew the same way, their goldens unchanged. Built after 5a, by
+an oversight: 5a touched nothing here.
+
+Decided here, where the design is silent:
+
+- **Of the parent's count, `only` decides whether the template is a candidate**, not whether a
+  match it takes says anything. Where the parent's count is not among them the template is not
+  tried and the next is, as the guard the migration wrote did and as DS3 does; of its own count,
+  its other matches are still taken in silence, as before.
+- **`of` governs `only` alone.** `min` and `max` count the template's own matches either way, so
+  a DS3 node with `minMatch` or `maxMatch` beside `onlyMatch` migrates to one template.
+- **The parent's count is its place, as DS3 counts it** (`DS3Parser.process`): the 1-based
+  place of the match whose body dispatched the level among *every* match its own level made,
+  whichever sibling made it, not the parent template's own count. Every group or apply of one
+  match is at the same place, and the top level at the first, DS3's root, where every attempt
+  is at 1. `Frames` keeps it as a stack, each level putting it back on its way out, apart from
+  the match frame `matchCount()` reads, which stays as it is. An eater's match is not counted,
+  as it moves no counter (D36); a chunked root's place restarts with each chunk, as its own
+  counts do.
+- **It is decided on the way into a level**, with the guards (`Level.guards`), and holds for
+  every record of a record level: nothing per attempt. A template not at its parent's place
+  holds no reading open, and the trace says nothing of its guard, which was not asked.
+- **What has no parent's match is refused one**: `of` without an `only`, and a named template, by
+  the model; the document's template, by the compiler. The editor's change of a match to either
+  drops the count and keeps the template's own limits, which 5b's card will show.
+- **An `onlyMatch` place below the first is dropped** by the migration, as DS3 reads any number
+  and no match is ever there, and a node with none left is left out, as DS3 never tries it.
+
+Found by the review, and there before 4c: the guard over `matchIndex()` the migration wrote read
+the winner's own count, overwritten by a first group's level and absent at the top, so a header
+before rows, a second group and a top-level `onlyMatch` all ran where DS3 does not, or did not
+where it does. `TestDs3OnlyMatch` runs each against the output read off `DS3Parser`.
+
+Tested: twenty mutants, one per rule above (the decision at entry, the decision per record, the
+byte that says a level has guards, the own count's `only` set aside, the three refusals, the JSON
+read and write, `of` read as anything, the migration, the editor's drop; the place counted, put
+back on the way out, at 1 at the top; the reading held open, the guard traced, the places below
+the first dropped and the node left out), each caught.
+
+Measured against `3a853db4a8`, every workload's run, three rounds each way, before the review's
+fixes: all fifteen within ±2% of the base (throughput; largest `json_native` +1.9%,
+`ausearch_dispatch` −1.5%), inside the rounds' own spread. The fixes add a count per match and a
+save and restore per level entry; their measurement was still running when this was committed.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,

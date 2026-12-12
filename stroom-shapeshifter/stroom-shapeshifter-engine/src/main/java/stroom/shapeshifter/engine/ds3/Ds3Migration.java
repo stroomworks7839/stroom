@@ -18,8 +18,6 @@ package stroom.shapeshifter.engine.ds3;
 
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
-import stroom.shapeshifter.config.Cast;
-import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
@@ -40,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -243,6 +242,10 @@ public final class Ds3Migration {
                             final String mode,
                             final boolean recordWrap,
                             final String path) {
+        if (neverMatches(node)) {
+            // Nothing of it ever runs in DS3, and its siblings are offered what it would have taken
+            return;
+        }
         final List<CaptureBinding> captures = new ArrayList<>();
         final List<OutputNode> body = new ArrayList<>();
 
@@ -277,7 +280,7 @@ public final class Ds3Migration {
                 name(node),
                 mode,
                 false,
-                onlyMatchGuard(node),
+                null,
                 List.of(),
                 List.of(),
                 matchExpression(node), null,
@@ -595,42 +598,48 @@ public final class Ds3Migration {
         };
     }
 
+    /// A node's limits. DS3's `onlyMatch` counts the *parent's* matches, not the node's own: "only
+    /// the second" is "only while my parent is on its second match", so it is written as an `only`
+    /// of the parent's count (design 51 M10), where the template is no candidate at the parent's
+    /// other matches. Its `minMatch` and `maxMatch` count its own.
     private static MatchLimits matchLimits(final Ds3Config node) {
         return switch (node) {
-            // onlyMatch is deliberately not a limit here — see onlyMatchGuard.
-            case Ds3Config.Split split -> new MatchLimits(split.minMatch(), split.maxMatch(), null);
-            case Ds3Config.Regex regex -> new MatchLimits(regex.minMatch(), regex.maxMatch(), null);
+            case Ds3Config.Split split -> limits(split.minMatch(), split.maxMatch(), split.onlyMatch());
+            case Ds3Config.Regex regex -> limits(regex.minMatch(), regex.maxMatch(), regex.onlyMatch());
             default -> MatchLimits.unlimited();
         };
     }
 
-    /// Turn `onlyMatch` into a guard rather than a match limit.
-    ///
-    /// They sound like the same thing and are not. A match limit counts *this* template's
-    /// matches; DS3's `onlyMatch` counts the *parent's*. So "only the second one" means
-    /// "only when my parent is on its second match", which is a condition on the enclosing
-    /// counter — a guard.
-    private static Condition onlyMatchGuard(final Ds3Config node) {
+    private static MatchLimits limits(final int minMatch, final int maxMatch, final Set<Integer> onlyMatch) {
+        final Set<Integer> places = places(onlyMatch);
+        final boolean parent = places != null && !places.isEmpty();
+        return new MatchLimits(minMatch, maxMatch, parent ? places : null, parent);
+    }
+
+    /// The parent's matches an `onlyMatch` can hold at: DS3 reads any number, and a place below
+    /// the first is one no match is ever at.
+    private static Set<Integer> places(final Set<Integer> onlyMatch) {
+        if (onlyMatch == null) {
+            return null;
+        }
+        final Set<Integer> places = new LinkedHashSet<>();
+        for (final Integer only : onlyMatch) {
+            if (only >= 1) {
+                places.add(only);
+            }
+        }
+        return places;
+    }
+
+    /// Whether a node's `onlyMatch` names only places below the first, so that DS3 never tries it:
+    /// it is left out of the migration, which DS3 runs as if it were not there.
+    private static boolean neverMatches(final Ds3Config node) {
         final Set<Integer> onlyMatch = switch (node) {
             case Ds3Config.Split split -> split.onlyMatch();
             case Ds3Config.Regex regex -> regex.onlyMatch();
             default -> null;
         };
-        if (onlyMatch == null || onlyMatch.isEmpty()) {
-            return null;
-        }
-        // The guard reads matchIndex(), which the engine binds as Int — the exact case that
-        // makes legacy equality mean "compare string forms": both sides read as strings
-        // (design/17 §8).
-        final List<Condition> conditions = onlyMatch.stream()
-                .map(index -> (Condition) new Condition.Compare(Condition.Compare.Op.EQ,
-                        new Condition.Operand(
-                                new RefExpression(List.of(new RefPart.Counter(EngineVars.MATCH_INDEX, null))),
-                                null, Cast.STRING),
-                        new Condition.Operand(null,
-                                new Condition.Literal.Text(Integer.toString(index - 1)), Cast.STRING)))
-                .toList();
-        return conditions.size() == 1 ? conditions.getFirst() : new Condition.Or(conditions);
+        return onlyMatch != null && !onlyMatch.isEmpty() && places(onlyMatch).isEmpty();
     }
 
     private static String name(final Ds3Config node) {

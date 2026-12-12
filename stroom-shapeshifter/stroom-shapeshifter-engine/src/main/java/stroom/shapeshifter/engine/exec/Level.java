@@ -140,6 +140,28 @@ final class Level {
                   final Encoding encoding,
                   final ByteSource source,
                   final TypedValue value) {
+        final long outer = vars.frames().enterLevel();
+        try {
+            dispatchLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth, dispatch, encoding, source,
+                    value);
+        } finally {
+            vars.frames().leaveLevel(outer);
+        }
+    }
+
+    /// [#dispatch] within the place its level keeps (design 51 M10).
+    private void dispatchLevel(final CompiledTemplate[] templates,
+                               final byte[] data,
+                               final int from,
+                               final int to,
+                               final Output out,
+                               final long inputBase,
+                               final boolean ignoreErrors,
+                               final int depth,
+                               final Dispatch dispatch,
+                               final Encoding encoding,
+                               final ByteSource source,
+                               final TypedValue value) {
         this.encoding = encoding;
         enterLevel(depth, inputBase);
         if (dispatch == Dispatch.CLASSIFY) {
@@ -271,6 +293,7 @@ final class Level {
                     + preview(data, cursor, cursor + match.matchStart()) + "]"));
         }
         vars.frames().match(matchCount);
+        vars.frames().place();
         // A linear scan over an int[], not a Set.contains: this runs on every match, and the
         // set is a handful of indices at most — usually one (design 33 §11).
         final int[] onlyMatch = candidate.onlyMatch();
@@ -346,6 +369,23 @@ final class Level {
                 final Encoding encoding,
                 final int depth,
                 final boolean placed) {
+        final long outer = vars.frames().enterLevel();
+        try {
+            streamLevel(templates, window, out, ignoreErrors, dispatch, encoding, depth, placed);
+        } finally {
+            vars.frames().leaveLevel(outer);
+        }
+    }
+
+    /// [#stream] within the place its level keeps (design 51 M10).
+    private void streamLevel(final CompiledTemplate[] templates,
+                             final InputWindow window,
+                             final Output out,
+                             final boolean ignoreErrors,
+                             final Dispatch dispatch,
+                             final Encoding encoding,
+                             final int depth,
+                             final boolean placed) {
         this.encoding = encoding;
         final boolean atCursor = dispatch == Dispatch.STRICT || dispatch == Dispatch.LEXER;
 
@@ -612,6 +652,7 @@ final class Level {
                 functions.countRecord();
             }
             vars.frames().match(1);
+            vars.frames().place();
             runBody(candidate, match, 1, out, inputBase, ignoreErrors, depth);
         }
     }
@@ -654,6 +695,28 @@ final class Level {
                final Dispatch dispatch,
                final Encoding encoding,
                final String mode) {
+        final long outer = vars.frames().enterLevel();
+        try {
+            offerLevel(templates, level, records, data, from, out, inputBase, ignoreErrors, depth, dispatch, encoding,
+                    mode);
+        } finally {
+            vars.frames().leaveLevel(outer);
+        }
+    }
+
+    /// [#offer] within the place its level keeps (design 51 M10).
+    private void offerLevel(final CompiledTemplate[] templates,
+                            final RecordLevel level,
+                            final Records records,
+                            final byte[] data,
+                            final int from,
+                            final Output out,
+                            final long inputBase,
+                            final boolean ignoreErrors,
+                            final int depth,
+                            final Dispatch dispatch,
+                            final Encoding encoding,
+                            final String mode) {
         this.encoding = encoding;
         enterLevel(depth, inputBase);
         final int[] counts = new int[templates.length];
@@ -678,8 +741,10 @@ final class Level {
         // template's reading stopped at its max_match before the read moved to the dispatch
         boolean limited = false;
         int open = 0;
+        // One that counts its parent's matches and is not at this one is no candidate for any record
+        final long parentPlace = vars.frames().parentPlace();
         for (int i = 0; i < templates.length; i++) {
-            if (indexes[i] != null) {
+            if (indexes[i] != null && atParentMatch(templates[i], parentPlace)) {
                 limited = true;
                 if (templates[i].consume() || templates[i].maxMatch() != 0) {
                     open++;
@@ -775,7 +840,8 @@ final class Level {
     }
 
     /// Whether a template's guard takes a record, evaluated against its fields with the parent's
-    /// captures and variables in scope (design 50 Q-P6); unguarded, it takes every record.
+    /// captures and variables in scope (design 50 Q-P6); unguarded, it takes every record. One that
+    /// counts its parent's matches takes none where the parent's place is not among them (M10).
     ///
     /// @param matchCount  the count the record would have, were it taken
     /// @param parentMatch the parent's match frame, as [Frames#savedMatch] gave it at the level's start
@@ -784,6 +850,9 @@ final class Level {
                             final int matchCount,
                             final long parentMatch,
                             final int depth) {
+        if (!atParentMatch(candidate, vars.frames().parentPlace())) {
+            return false;
+        }
         if (candidate.guard() == null) {
             return true;
         }
@@ -935,6 +1004,7 @@ final class Level {
             }
         }
         vars.frames().match(matchCount);
+        vars.frames().place();
         final int[] onlyMatch = candidate.onlyMatch();
         boolean wanted = onlyMatch == null;
         if (!wanted) {
@@ -1006,13 +1076,12 @@ final class Level {
         return match.group(0) instanceof final TypedValue.Bytes image ? image : NO_IMAGE;
     }
 
-    /// Guards, evaluated once on the way in — not per pass. The distinction is load-bearing: a
-    /// guard reads scope, and scope includes the parent's match counter, which DS3-style
-    /// onlyMatch guards compare against. Once matching starts, each winner overwrites that
-    /// counter with its own count, so a guard re-read mid-level would compare a template
-    /// against itself. DS3 gets this for free by passing the parent's count down as a
-    /// parameter; evaluating here, while the scope still describes the parent, is the same
-    /// thing said with variables.
+    /// Guards, and the parent's place a template's limits name (design 51 M10, which [Frames] keeps
+    /// level by level), decided once on the way in — not per pass. The distinction is load-bearing:
+    /// a guard reads scope, and scope includes the parent's match counter. Once matching starts,
+    /// each winner overwrites that counter with its own count, so a guard re-read mid-level would
+    /// compare a template against itself. Evaluating here, while the scope still describes the
+    /// parent, is what passing the parent's count down as a parameter would say.
     ///
     /// Returns **null when every template may be tried**, which is the shape a level takes
     /// when nothing in it is guarded — most levels in most configurations — and which then costs
@@ -1020,7 +1089,7 @@ final class Level {
     private boolean[] guards(final CompiledTemplate[] templates, final int depth) {
         boolean any = false;
         for (final CompiledTemplate candidate : templates) {
-            if (candidate.guard() != null) {
+            if (candidate.guard() != null || candidate.parentOnly() != null) {
                 any = true;
                 break;
             }
@@ -1028,21 +1097,41 @@ final class Level {
         if (!any) {
             return null;
         }
+        final long parentPlace = vars.frames().parentPlace();
         final boolean[] allowed = new boolean[templates.length];
         for (int i = 0; i < templates.length; i++) {
             final CompiledTemplate candidate = templates[i];
-            allowed[i] = candidate.guard() == null
-                         || Conditions.evaluate(candidate.guard(),
-                    MatchResult.empty(), 1, vars);
+            allowed[i] = atParentMatch(candidate, parentPlace)
+                         && (candidate.guard() == null
+                             || Conditions.evaluate(candidate.guard(), MatchResult.empty(), 1, vars));
         }
         if (instrument != Instrument.NONE) {
             for (int i = 0; i < templates.length; i++) {
-                if (templates[i].guard() != null) {
+                // What the guard said, where it was asked: not at its parent's match, it was not
+                if (templates[i].guard() != null && atParentMatch(templates[i], parentPlace)) {
                     instrument.onGuard(parentFrame(depth), templates[i].template().id(), allowed[i]);
                 }
             }
         }
         return allowed;
+    }
+
+    /// Whether a template that counts its parent's matches is a candidate at the one the level was
+    /// entered for (design 51 M10), which is counted among every match of the parent's level, as
+    /// DS3 counts it. A template that counts its own is a candidate at every one.
+    ///
+    /// @param parentPlace the parent's place, as [Frames#parentPlace] gives it while the level runs
+    private static boolean atParentMatch(final CompiledTemplate candidate, final long parentPlace) {
+        final int[] parentOnly = candidate.parentOnly();
+        if (parentOnly == null) {
+            return true;
+        }
+        for (final int only : parentOnly) {
+            if (only == parentPlace) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /// A zero-advance match in a consuming mode is a grammar bug, not a result: with classify,
