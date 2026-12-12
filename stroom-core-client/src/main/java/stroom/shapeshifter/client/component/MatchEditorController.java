@@ -45,10 +45,11 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /// The match editor (design 44 §1): the match's **kind** as one choice, and beneath it the
-/// form that kind has — regex, pattern tree, parts, delimiter — or, for source, all and named,
-/// a sentence saying what the kind means, since they have nothing to set. A path (design 51 step
-/// 4b1) is a kind like the others, chosen here, arriving at the root and edited in the path form;
-/// named is no match at all. The body always shows
+/// form that kind has — regex, pattern tree, parts, delimiter, path, value — or, for source, all
+/// and named, a sentence saying what the kind means, since they have nothing to set. A path (design
+/// 51 step 4b1) is a kind like the others, chosen here, arriving at the root and edited in the path
+/// form; a value arrives as any plain value, and its form takes one type (M19); named is no match
+/// at all, and is set apart at the foot of the picker (M11). The body always shows
 /// the template's match as the model holds it; choosing another kind converts the match to that
 /// kind where the engine can say what it means — a regex explodes into the tree (`explode`),
 /// the tree prints back to a regex (`print`), either wraps into a one-part sequence, and
@@ -69,6 +70,7 @@ public class MatchEditorController extends Controller {
     private final PartsController partsForm;
     private final DelimiterController delimiterForm;
     private final PathMatchController pathForm;
+    private final ValueMatchController valueForm;
 
     private ProjectHost host;
     /// What each kind last held for this subject (design 44 §1): the picker is a choice among
@@ -89,7 +91,8 @@ public class MatchEditorController extends Controller {
                                 final PatternTreeController treeForm,
                                 final PartsController partsForm,
                                 final DelimiterController delimiterForm,
-                                final PathMatchController pathForm) {
+                                final PathMatchController pathForm,
+                                final ValueMatchController valueForm) {
         super(eventBus);
         this.view = view;
         initWidget(view);
@@ -104,6 +107,7 @@ public class MatchEditorController extends Controller {
         this.partsForm = own(partsForm);
         this.delimiterForm = own(delimiterForm);
         this.pathForm = own(pathForm);
+        this.valueForm = own(valueForm);
         regexForm.setOnExplode(() -> convert(MatchKind.TREE));
     }
 
@@ -183,6 +187,7 @@ public class MatchEditorController extends Controller {
         partsForm.setHost(host);
         delimiterForm.setHost(host);
         pathForm.setHost(host);
+        valueForm.setHost(host);
     }
 
     /// A part of the library as the subject (design 44 §3): a tree, so the tree form and no kind to choose.
@@ -240,6 +245,8 @@ public class MatchEditorController extends Controller {
                 return delimiterForm;
             case PATH:
                 return pathForm;
+            case VALUE:
+                return valueForm;
             default:
                 return null;
         }
@@ -255,9 +262,6 @@ public class MatchEditorController extends Controller {
                 return "Everything handed to this template is the match, as group 0. Not valid at the root.";
             case NAMED:
                 return "No match: invoked by name only, with a call; never a candidate for apply-templates.";
-            case VALUE:
-                return "A plain value dispatched, a string, number, boolean or date, is the match, as group 0;"
-                       + " a list or a map is not.";
             default:
                 return "";
         }

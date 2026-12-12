@@ -1208,6 +1208,26 @@ default, read-only, and a dialog's OK and Cancel, run with the leak check at a l
 | 5d | **One bytes type and the notes.** The type picker offers `bytes`; the editor says where an input is read twice (M4), where a reader decodes everything (§5.4) and where a node is built whole (M15), and why. | stories for each note |
 | 5e | **The rungs again.** Design 46's rungs run on the new model, and design 47's counts and design 48's concepts are taken again. | the rungs' stories green; the counts recorded in design 46, 47 and 48 |
 
+**Built, 5a, 2026-12-12.** Most of the picker came with 4a and 4b1: every kind offered, a path
+edited by its route, a value chosen, a named template a template with no match. What was left is
+two things.
+
+- **A value of one type is chosen in its form** (M19). The value kind has a form now, as a path
+  has, its Type any plain value or one of the six, as the configuration spells them; the chip
+  says which. Of one type, a value is taken where it is of that kind, not where it would read as
+  it (`CompiledMatch.Value.takes`), and the form says so.
+- **Named is set apart** (M11). The picker offers the byte patterns, then path and value, then
+  source and all, and named last, under a rule, called *no match, called by name*; the chip still
+  spells it `named`. The rule is the kind list's own rendering of its last item
+  (`match-editor.css`), not a divider the shared list has: a selection list has none, and one
+  item set apart did not ask for it. The stories' item selector takes a rendered item's content
+  beside a plain one's text.
+
+Tested: the picker's order and the one kind set apart; each type as the configuration writes and
+reads it and as the chip says it; stories for a type chosen and put back to any, a type read-only,
+and named set apart and chosen; every Shapeshifter story green with the leak check. Five mutants,
+one per rule, each caught, the form's wiring and its write by their stories.
+
 ### 11.6 After
 
 The whole suite once more in an evening, filed in `design/benchmarks`, against the base this

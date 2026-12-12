@@ -121,6 +121,22 @@ class TestMatchKind {
     void thePickerOffersEveryKind() {
         // Design 50 step 2d: a format is called as a reader, so it is no kind of match
         assertThat(MatchKind.OFFERED).containsExactlyInAnyOrder(MatchKind.values());
-        assertThat(MatchKind.OFFERED).last().isEqualTo(MatchKind.VALUE);
+    }
+
+    @Test
+    void namedIsSetApartAfterEveryKindOfMatch() {
+        // Design 51 M11: a named template has no match, so the picker sets it apart, last
+        assertThat(MatchKind.OFFERED).last().isEqualTo(MatchKind.NAMED);
+        assertThat(MatchKind.OFFERED).filteredOn(MatchKind::apart).containsExactly(MatchKind.NAMED);
+        assertThat(MatchKind.NAMED.label()).isEqualTo("no match, called by name");
+        assertThat(MatchKind.NAMED.spelling()).isEqualTo("named");
+    }
+
+    @Test
+    void thePickerOffersTheBytePatternsFirstThenPathAndValueThenSourceAndAll() {
+        // Design 51 §11.5, 5a
+        assertThat(MatchKind.OFFERED).containsExactly(MatchKind.REGEX, MatchKind.TREE, MatchKind.PARTS,
+                MatchKind.DELIMITER, MatchKind.PATH, MatchKind.VALUE, MatchKind.SOURCE, MatchKind.ALL,
+                MatchKind.NAMED);
     }
 }

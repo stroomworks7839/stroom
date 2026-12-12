@@ -12,3 +12,9 @@
 .match-editor__select {
     min-width: 160px;
 }
+
+/* Named, in the kind's list: no match at all, so set apart from the kinds of match by a rule */
+.selection-item-cell__content .match-editor__apart {
+    border-top: 1px solid var(--border-color);
+    padding-top: 4px;
+}

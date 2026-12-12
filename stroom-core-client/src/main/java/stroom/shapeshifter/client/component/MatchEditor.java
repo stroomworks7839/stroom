@@ -20,9 +20,13 @@ import stroom.shapeshifter.client.model.MatchKind;
 import stroom.widget.component.client.Component;
 import stroom.widget.selection.client.SelectionBox;
 import stroom.widget.text.client.Label;
+import stroom.widget.util.client.HtmlBuilder;
+import stroom.widget.util.client.HtmlBuilder.Attribute;
 
 import com.google.gwt.core.client.GWT;
 import com.google.gwt.event.logical.shared.ValueChangeEvent;
+import com.google.gwt.safehtml.shared.SafeHtml;
+import com.google.gwt.safehtml.shared.SafeHtmlUtils;
 import com.google.gwt.uibinder.client.UiBinder;
 import com.google.gwt.uibinder.client.UiField;
 import com.google.gwt.user.client.ui.FlowPanel;
@@ -53,7 +57,15 @@ public class MatchEditor extends Component {
         initWidget(BINDER.createAndBindUi(this));
         kind.addValueChangeHandler(event -> onKind(event));
         kind.setDisplayValueFunction(MatchKind::label);
+        kind.setRenderFunction(MatchEditor::render);
         kind.addItems(MatchKind.OFFERED);
+    }
+
+    // A kind as the list shows it: named, which is no match, under a rule of its own (design 51 M11)
+    private static SafeHtml render(final MatchKind kind) {
+        return kind.apart()
+                ? HtmlBuilder.builder().div(kind.label(), Attribute.className("match-editor__apart")).toSafeHtml()
+                : SafeHtmlUtils.fromString(kind.label());
     }
 
 

@@ -1,0 +1,20 @@
+<!DOCTYPE ui:UiBinder SYSTEM "http://dl.google.com/gwt/DTD/xhtml.ent">
+<ui:UiBinder xmlns:ui="urn:ui:com.google.gwt.uibinder"
+             xmlns:l="urn:import:stroom.widget.selection.client"
+             xmlns:t="urn:import:stroom.widget.text.client"
+             xmlns:g="urn:import:com.google.gwt.user.client.ui">
+    <!-- A value match (design 51 M19): the type of plain value it takes, or any. -->
+    <g:FlowPanel styleName="workbench-form__right">
+        <g:FlowPanel styleName="workbench-form__section">
+            <t:Html styleName="workbench-form__heading">Value <span class="workbench-form__heading-note">(the plain value it takes: any, or only one of a kind)</span></t:Html>
+            <g:FlowPanel styleName="edit-form__step-row">
+                <t:Label styleName="edit-form__limit-label" text="Type"/>
+                <l:SelectionBox ui:field="type" ariaLabel="Type" nonSelectString="any plain value"
+                                addStyleNames="match-editor__select"/>
+            </g:FlowPanel>
+        </g:FlowPanel>
+        <g:FlowPanel styleName="workbench-form__section">
+            <t:Label ui:field="description" styleName="edit-form__description"/>
+        </g:FlowPanel>
+    </g:FlowPanel>
+</ui:UiBinder>

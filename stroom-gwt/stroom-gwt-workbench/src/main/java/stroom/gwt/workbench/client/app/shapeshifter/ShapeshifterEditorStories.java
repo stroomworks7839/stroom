@@ -1656,9 +1656,14 @@ public final class ShapeshifterEditorStories {
     // The strip labels each row with its key ("match", "match is", "guard", "body")
     private static final String STRIP_KEY = ".key-label";
 
-    // An item in the list a SelectionBox opens (selection-item-cell.css). The list is a GWT
-    // PopupPanel on the document body, so it is only reachable through play.screen().
-    static final String SELECTION_ITEM = ".selection-item-cell__text";
+    // An item in the list a SelectionBox opens (selection-item-cell.css): its text, or its content
+    // where the box renders its items, as the match kinds' does to set named apart under a rule of
+    // its own (match-editor.css). A text lookup matches an element's own text, and an item has a
+    // text or a content, never both (SelectionItemCell), so no item is found twice: a named kind's
+    // content holds no text of its own, only its apart div does. The list is a GWT PopupPanel on
+    // the document body, so it is only reachable through play.screen().
+    static final String SELECTION_ITEM = ".selection-item-cell__text, .selection-item-cell__content, "
+                                         + ".match-editor__apart";
 
     // The selected template's name, in the strip's head. The panel's own row for the document
     // template reads "document" whatever the template is called, so this is where a rename shows.

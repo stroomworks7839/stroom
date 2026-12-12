@@ -33,6 +33,9 @@ import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import com.google.gwt.user.client.ui.Widget;
 
+import java.util.Arrays;
+import java.util.List;
+
 /// A reader's call, in the editor (design 50 step 4b; design 42 §9c's F1 and F2; design 51 steps 3e
 /// and 4b1): the `call` card's form picks the format from those the server has and sets each
 /// option it lists, and a call of a format this Stroom does not have is said and kept as it is
@@ -53,6 +56,9 @@ public final class ShapeshifterNativeStories {
     // The call card's function, which a format may be named in, and a path's route in the workbench
     private static final String FUNCTION = "Function";
     private static final String ROUTE = "Route";
+    private static final String TYPE = "Type";
+    private static final String ANY_VALUE = "any plain value";
+    private static final String NAMED = "no match, called by name";
     // The line template's reader, delimited, as its card's summary says what it reads
     private static final String DELIMITED_SUMMARY = "(header=false quote=' separator=";
     // The dispatch card's select and mode picker, and what it says beneath the mode where what is
@@ -679,6 +685,55 @@ public final class ShapeshifterNativeStories {
                     closeWorkbench(play);
                     expectChip(play, "any plain value");
                 })
+                // A value of one type is chosen in its form, and put back to any (design 51 M19)
+                .story("AValueOfOneTypeIsChosenAndPutBackToAny", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    open(play, "item");
+                    choose(play, "value");
+                    play.waitFor(() -> play.expect(play.getByLabelText(TYPE)).toHaveValue(ANY_VALUE));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(TYPE), "integer");
+                    play.waitFor(() -> play.expect(play.getByLabelText(TYPE)).toHaveValue("integer"));
+                    play.expect(play.getByRole("button", "Save")).not().toHaveAttribute("aria-disabled");
+                    closeWorkbench(play);
+                    expectChip(play, "a value of type integer");
+                    openWorkbench(play);
+                    play.waitFor(() -> play.expect(play.getByLabelText(TYPE)).toHaveValue("integer"));
+                    ShapeshifterEditorStories.pickFromBox(play, screen, play.getByLabelText(TYPE), ANY_VALUE);
+                    play.waitFor(() -> play.expect(play.getByLabelText(TYPE)).toHaveValue(ANY_VALUE));
+                    closeWorkbench(play);
+                    expectChip(play, "any plain value");
+                })
+                // A value of one type is shown as it is, and cannot be changed, read-only
+                .story("AValueOfOneTypeReadOnly", context -> renderTyped(context, true))
+                .withPlay(play -> {
+                    open(play, "item");
+                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue("value"));
+                    play.expect(play.getByLabelText(TYPE)).toHaveValue("date");
+                    play.expect(play.getByLabelText(TYPE)).toBeDisabled();
+                    play.expect(play.getByLabelText(KIND)).toBeDisabled();
+                })
+                // Named is no match at all: the picker offers it last, set apart under a rule, and
+                // chosen it says what it is (design 51 M11)
+                .story("NamedIsSetApartAtTheFootOfTheKinds", ShapeshifterNativeStories::render)
+                .withPlay(play -> {
+                    final Play screen = play.screen();
+                    open(play, "item");
+                    play.click(play.getByLabelText(KIND));
+                    play.waitFor(() -> play.expect(screen.querySelector(".match-editor__apart")).toBeVisible());
+                    // Each kind is rendered, so each is one item's content
+                    play.expect(screen.querySelectorAll(".selection-item-cell__content").textContents())
+                            .toEqual(Arrays.asList("regex", "pattern tree", "framed sequence", "delimiter", "path",
+                                    "value", "source", "all", NAMED));
+                    play.expect(screen.querySelectorAll(".match-editor__apart").textContents())
+                            .toEqual(List.of(NAMED));
+                    play.click(screen.findByText(NAMED, ShapeshifterEditorStories.SELECTION_ITEM));
+                    play.waitFor(() -> play.expect(play.getByLabelText(KIND)).toHaveValue(NAMED));
+                    play.expect(play.getByText(TextMatch.containing("No match: invoked by name only")))
+                            .toBeVisible();
+                    closeWorkbench(play);
+                    expectChip(play, "named");
+                })
                 // A path is its kind alone on the line, so choosing it takes it; the regex would go,
                 // so it is asked about first
                 .story("APathIsChosenOnTheMatchLine", ShapeshifterNativeStories::render)
@@ -1044,6 +1099,20 @@ public final class ShapeshifterNativeStories {
     private static Widget render(final StoryContext context, final boolean readOnly) {
         return ShapeshifterEditorStories.renderOverriding(context, readOnly, RestFixtures.builder()
                 .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(DOC))
+                .build());
+    }
+
+    // The document, its item a value of one type
+    private static Widget renderTyped(final StoryContext context, final boolean readOnly) {
+        final String typed = PROJECT.replace("\"name\": \"item\", \"mode\": \"items\", \"match\": \"path\"",
+                "\"name\": \"item\", \"mode\": \"items\", \"match\": {\"value\": {\"type\": \"date\"}}");
+        final String doc = "{\n"
+                           + "  \"type\": \"" + ShapeshifterDoc.TYPE + "\","
+                           + " \"uuid\": \"ss-strict-kv\", \"name\": \"Native\",\n"
+                           + "  \"data\": " + ShapeshifterEditorStories.asJsonString(typed) + "\n"
+                           + "}";
+        return ShapeshifterEditorStories.renderOverriding(context, readOnly, RestFixtures.builder()
+                .get("/shapeshifter/v1/ss-strict-kv", RestReply.json(doc))
                 .build());
     }
 

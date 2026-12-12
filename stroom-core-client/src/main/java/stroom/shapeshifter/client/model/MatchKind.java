@@ -36,14 +36,16 @@ public enum MatchKind {
     DELIMITER("delimiter", "delimiter", "a separator, with an escape and a container: the CSV case"),
     SOURCE("source", "source", "the document itself, matched once"),
     ALL("all", "all", "everything handed to this template"),
-    NAMED("named", "named", "no match: invoked by name only"),
+    NAMED("named", "no match, called by name", "no match: invoked by name only"),
     PATH("path", "path", "the nodes at a route in a reader's events or a value dispatched, the root where it"
                          + " names none, its members the labels"),
     VALUE("value", "value", "a plain value dispatched, of any type or of one");
 
-    /// The kinds the match editor's picker offers, in its order: every one.
-    public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, SOURCE, ALL, NAMED,
-            PATH, VALUE);
+    /// The kinds the match editor's picker offers, in its order: every one, the matches first, the
+    /// byte patterns, then what a reader's events or a value hold, then the document and the whole;
+    /// and named last, set apart, since it is no match at all (design 51 M11).
+    public static final List<MatchKind> OFFERED = List.of(REGEX, TREE, PARTS, DELIMITER, PATH, VALUE, SOURCE, ALL,
+            NAMED);
 
     private final String spelling;
     private final String label;
@@ -66,6 +68,14 @@ public enum MatchKind {
 
     public String label() {
         return label;
+    }
+
+    /// Whether this kind is set apart in the picker: named, which is no kind of match but a template
+    /// with none, called by name (design 51 M11).
+    ///
+    /// @return true for named alone
+    public boolean apart() {
+        return this == NAMED;
     }
 
     /// Whether this kind holds a pattern: the three that convert between one another.
