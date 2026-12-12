@@ -117,6 +117,32 @@ class TestXmlFormat {
     }
 
     @Test
+    void routesApartAsWrittenButNotAsXmlReadsThemAreRefused() {
+        // design 51 step 4b2: a name without an index is each element of it
+        final XmlFormat xml = new XmlFormat();
+
+        assertThat(xml.checkRoutes(List.of(Route.parse("e.v"), Route.parse("e[*].v")))).isEqualTo(
+                "the xml routes 'e.v' and 'e[*].v' reach an element together, or one inside the other's, as xml"
+                + " reads them: a name without an index is each element of that name, and one element a list of one");
+        assertThat(xml.checkRoutes(List.of(Route.parse("e"), Route.parse("e[0].v")))).startsWith(
+                "the xml routes 'e' and 'e[0].v' reach an element together");
+        assertThat(xml.checkRoutes(List.of(Route.parse("e[0]"), Route.parse("e[1]"), Route.parse("f.@a"))))
+                .isNull();
+    }
+
+    @Test
+    void aRouteToAnElementsTextBesideOneIntoItsChildrenIsRefused() {
+        final XmlFormat xml = new XmlFormat();
+
+        assertThat(xml.checkRoutes(List.of(Route.parse("p.#text"), Route.parse("p[*].v")))).isEqualTo(
+                "an xml route to an element's #text cannot go beside one into its children, as 'p.#text' and"
+                + " 'p[*].v' do: its text is known only at its end, after them");
+        // Its attributes are known at its start, and another element's children are no matter
+        assertThat(xml.checkRoutes(List.of(Route.parse("p.#text"), Route.parse("p.@id")))).isNull();
+        assertThat(xml.checkRoutes(List.of(Route.parse("p[0].#text"), Route.parse("p[1].v")))).isNull();
+    }
+
+    @Test
     void aNameWithAPrefixIsRefusedForALaterRuling() {
         // X7: a name is its local name; a prefix is kept free to mean something later
         final XmlFormat xml = new XmlFormat();

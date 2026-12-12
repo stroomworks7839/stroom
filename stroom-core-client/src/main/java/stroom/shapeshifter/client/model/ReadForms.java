@@ -120,38 +120,56 @@ public final class ReadForms {
             + " it is read. The reader is written on its call's card; the card is still open behind the"
             + " workbench.";
 
-    /// A reader's call as a line: its format, and where its records are, which is the route the
-    /// paths of the mode its events are dispatched into pick (design 51 step 4b1).
+    /// A reader's call as a line: its format, and where its records are, which is the routes the
+    /// paths of the mode its events are dispatched into pick (design 51 steps 4b1 and 4b2).
     ///
     /// @param call The call.
     /// @param project The project, or null for none.
     /// @param dispatch The dispatch of its events, or null for none.
-    /// @return The line, e.g. `json, its records at people[*]`.
+    /// @return The line, e.g. `json, its records at people[*]` or `json, its records at head and
+    ///         items[*]`.
     public static String readLine(final Call call, final Project project, final ApplyDirective dispatch) {
-        final Route route = dispatch == null ? null : route(project, dispatch.mode());
-        return call.function() + (route == null || route.isRoot()
-                ? ", its records where it starts"
-                : ", its records at " + route.text());
+        final List<Route> routes = dispatch == null ? List.of() : routes(project, dispatch.mode());
+        if (routes.isEmpty()) {
+            return call.function() + ", its records where it starts";
+        }
+        final List<String> texts = new ArrayList<>();
+        for (final Route route : routes) {
+            texts.add(route.text());
+        }
+        return call.function() + ", its records at " + String.join(" and ", texts);
     }
 
-    /// The route the paths of a mode pick: one, as the compile allows a mode, so the first that
-    /// names one is the mode's.
+    /// The routes the paths of a mode pick, each once, in the order they are first picked, the root
+    /// left out: a mode's paths may be at several, which a reader walks at once (design 51 step
+    /// 4b2).
+    ///
+    /// @param project The project, or null for none.
+    /// @param mode The mode, or null for the templates with no mode.
+    /// @return The routes, none where no path in the mode names one.
+    public static List<Route> routes(final Project project, final String mode) {
+        final List<Route> routes = new ArrayList<>();
+        for (final Template template : Modes.pathTemplates(project, mode)) {
+            final Route route = ((MatchExpression.Path) template.match()).route();
+            if (!route.isRoot() && !routes.contains(route)) {
+                routes.add(route);
+            }
+        }
+        return routes;
+    }
+
+    /// The route a new path of a mode is at: the first its paths pick, so that it joins them.
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.
     /// @return The route, or null where no path in the mode names one.
     public static Route route(final Project project, final String mode) {
-        for (final Template template : Modes.pathTemplates(project, mode)) {
-            final Route route = ((MatchExpression.Path) template.match()).route();
-            if (!route.isRoot()) {
-                return route;
-            }
-        }
-        return null;
+        final List<Route> routes = routes(project, mode);
+        return routes.isEmpty() ? null : routes.get(0);
     }
 
-    /// The path a template of a mode becomes: at the route the mode's paths pick, as the compile
-    /// allows a mode one, or at the root where none names one.
+    /// The path a template of a mode becomes: at the first route the mode's paths pick, or at the
+    /// root where none names one.
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.

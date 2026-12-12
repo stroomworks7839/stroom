@@ -17,29 +17,45 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import java.util.ArrayList;
+import java.util.List;
 
-/// A parquet template's reader: its route and the fields it reads, fixed when the template
-/// compiles; each region it is opened on a [ParquetRecords] of its own. Nothing is shared between
+/// A parquet dispatch's reader: its routes and the fields read at each, fixed when the templates
+/// compile; each region it is opened on a [ParquetRecords] of its own. Nothing is shared between
 /// readings but these, which are immutable.
 final class ParquetReader implements RecordReader, WholeStream.Opener {
 
-    private final Route.Step[] route;
-    private final Projection fields;
+    private final Routes routes;
+    private final Projection[] fields;
 
-    /// A reader for one template.
+    /// A reader of one route.
     ///
     /// @param route  where the records are within each row
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
     ParquetReader(final Route route, final Projection fields) {
-        this.route = route.steps().toArray(new Route.Step[0]);
-        this.fields = fields;
+        this(List.of(new Pick(route, fields, false)));
+    }
+
+    /// A reader of routes walked at once (design 51 step 4b2).
+    ///
+    /// @param picks each route, within each row, and what is read of the records at it
+    ParquetReader(final List<Pick> picks) {
+        final List<Route> routes = new ArrayList<>();
+        this.fields = new Projection[picks.size()];
+        for (int pick = 0; pick < picks.size(); pick++) {
+            routes.add(picks.get(pick).route());
+            fields[pick] = picks.get(pick).fields();
+        }
+        this.routes = Routes.of(routes);
     }
 
     /// The records of a stream: one held in memory read in place, one that seeks read by seeking
@@ -52,11 +68,11 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
             || stream.length() == StreamSource.UNKNOWN) {
             return WholeStream.open(stream, this);
         }
-        return new ParquetRecords(new ParquetStream(stream), route, fields);
+        return new ParquetRecords(new ParquetStream(stream), routes, fields);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
-        return new ParquetRecords(new ParquetBuffer(data, from, to), route, fields);
+        return new ParquetRecords(new ParquetBuffer(data, from, to), routes, fields);
     }
 }

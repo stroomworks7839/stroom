@@ -25,7 +25,7 @@ import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.function.Arguments;
@@ -1533,7 +1533,7 @@ final class Body {
             if (selected instanceof final TypedValue.Stream stream) {
                 throw readerHandedA(directive, stream);
             }
-            try (Records values = new ValueRecords(selected, records.route(), records.keys())) {
+            try (Records values = new ValueRecords(selected, records.routes(), records.keys())) {
                 level.offer(op.candidates(), records, values, null, 0, out, Instrument.UNLOCATABLE, gated,
                         depth + 1, op.dispatch(), encoding, mode);
             }
@@ -1622,20 +1622,27 @@ final class Body {
         if (known != null) {
             return known;
         }
-        final Projection fields = records.fields();
-        final String refused = call.format().checkFields(fields.names());
-        if (refused != null) {
-            throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
-                                    + ", which refuses the fields it reads: " + refused);
+        for (final Pick pick : records.picks()) {
+            final String refused = call.format().checkFields(pick.fields().names());
+            if (refused != null) {
+                throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                        + ", which refuses the fields it reads: " + refused);
+            }
+            final String routeRefused = call.format().check(pick.route(), call.options());
+            if (routeRefused != null) {
+                throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                        + ", which refuses the route its templates pick: " + routeRefused);
+            }
         }
-        final String routeRefused = call.format().check(records.route(), call.options());
-        if (routeRefused != null) {
+        final String routesRefused = records.picks().size() == 1 ? null : call.format().checkRoutes(
+                records.routes().routes());
+        if (routesRefused != null) {
             throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
-                                    + ", which refuses the route its templates pick: " + routeRefused);
+                                    + ", which refuses the routes its templates pick: " + routesRefused);
         }
         final RecordReader reader;
         try {
-            reader = call.format().reader(records.route(), call.options(), fields, records.image());
+            reader = call.format().reader(records.picks(), call.options());
         } catch (final RuntimeException e) {
             // A format's own failure, said as its refusal is: a run never throws through its caller
             throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()

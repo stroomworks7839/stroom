@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.fixture;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
@@ -56,11 +57,12 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
     }
 
     @Override
-    public RecordReader reader(final Route route,
-                               final Map<String, String> options,
-                               final Projection fields,
-                               final boolean image) {
-        return readers.reader(route, fields, image);
+    public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
+        if (picks.size() != 1) {
+            throw new UnsupportedOperationException("A fake format reads at one route");
+        }
+        final Pick pick = picks.getFirst();
+        return readers.reader(pick.route(), pick.fields(), pick.image());
     }
 
     /// Makes a template's reader.

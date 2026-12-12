@@ -27,13 +27,14 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -206,64 +207,46 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    /// The paths of a mode are at one route (design 51 M14): the record is what the outermost pick
-    /// picks, and what lies inside it is reached by dispatching it to a mode of its own, so a path
-    /// inside another's is refused for good. Two paths of one mode at routes that do not nest are
-    /// refused until the readers walk several routes at once (design 51 step 4b2).
+    /// The paths of a mode pick records no two of their routes reach together (design 51 M14): the
+    /// record is what the outermost pick picks, and what lies inside it is reached by dispatching it
+    /// to a mode of its own, so a path inside another's is refused, and so is one that would reach a
+    /// record another reaches, an element by its position beside every element. Paths at routes
+    /// apart are walked at once (design 51 step 4b2). What clashes is what [Routes#clash] says, the
+    /// walk's own account.
     ///
     /// @param project the configuration
     /// @throws ConfigException naming both templates
     static void refuseRoutes(final Project project) {
-        final Map<String, Template> first = new HashMap<>();
+        // By mode, each route its paths pick and the template that first picks it
+        final Map<String, Map<Route, Template>> picks = new LinkedHashMap<>();
         for (final Template template : project.templates()) {
-            if (!(template.match() instanceof final MatchExpression.Path path)) {
-                continue;
-            }
-            final Template other = first.putIfAbsent(template.mode(), template);
-            if (other == null) {
-                continue;
-            }
-            final Route route = path.route();
-            final Route before = ((MatchExpression.Path) other.match()).route();
-            if (route.equals(before)) {
-                continue;
-            }
-            if (inside(route, before) || inside(before, route)) {
-                final boolean deeper = inside(route, before);
-                throw new ConfigException("Template '" + (deeper ? template : other).name() + "' picks "
-                                          + shown(deeper ? route : before) + " in " + modeName(template.mode())
-                                          + ", inside " + shown(deeper ? before : route) + ", which template '"
-                                          + (deeper ? other : template).name() + "' picks: a mode's record is its"
-                                          + " outermost pick, and what lies inside it is reached by dispatching"
-                                          + " the record to a mode of its own (design 51 M14)");
-            }
-            throw new ConfigException("Templates '" + other.name() + "' and '" + template.name() + "' pick "
-                                      + shown(before) + " and " + shown(route) + " in " + modeName(template.mode())
-                                      + ": a mode's paths are at one route until a reader walks several at once"
-                                      + " (design 51 step 4b2)");
-        }
-    }
-
-    // Whether a record `inner` reaches may lie inside one `outer` reaches: `outer`'s steps lead the
-    // way to it, each the same step, or an element's position against every element either way
-    private static boolean inside(final Route inner, final Route outer) {
-        if (outer.steps().size() >= inner.steps().size()) {
-            return false;
-        }
-        for (int i = 0; i < outer.steps().size(); i++) {
-            final Route.Step step = outer.steps().get(i);
-            final Route.Step along = inner.steps().get(i);
-            if (!step.equals(along) && !overlap(step, along)) {
-                return false;
+            if (template.match() instanceof final MatchExpression.Path path) {
+                picks.computeIfAbsent(template.mode(), mode -> new LinkedHashMap<>())
+                        .putIfAbsent(path.route(), template);
             }
         }
-        return true;
-    }
-
-    // Whether two steps reach an element in common: every element and one by its position
-    private static boolean overlap(final Route.Step step, final Route.Step along) {
-        return step instanceof Route.Step.Each && along instanceof Route.Step.Index
-               || step instanceof Route.Step.Index && along instanceof Route.Step.Each;
+        for (final Map<Route, Template> mode : picks.values()) {
+            final List<Route> routes = new ArrayList<>(mode.keySet());
+            final int[] clash = Routes.clash(routes);
+            if (clash == null) {
+                continue;
+            }
+            final Route outer = routes.get(clash[0]);
+            final Route inner = routes.get(clash[1]);
+            final Template picksOuter = mode.get(outer);
+            final Template picksInner = mode.get(inner);
+            if (outer.steps().size() < inner.steps().size()) {
+                throw new ConfigException("Template '" + picksInner.name() + "' picks " + shown(inner) + " in "
+                                          + modeName(picksInner.mode()) + ", inside " + shown(outer)
+                                          + ", which template '" + picksOuter.name() + "' picks: a mode's record"
+                                          + " is its outermost pick, and what lies inside it is reached by"
+                                          + " dispatching the record to a mode of its own (design 51 M14)");
+            }
+            throw new ConfigException("Templates '" + picksOuter.name() + "' and '" + picksInner.name() + "' pick "
+                                      + shown(outer) + " and " + shown(inner) + " in "
+                                      + modeName(picksInner.mode()) + ", which reach a record together: a record"
+                                      + " is at one route of its mode, offered to the paths at it (design 51 M14)");
+        }
     }
 
     private static String shown(final Route route) {

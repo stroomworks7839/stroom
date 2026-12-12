@@ -17,11 +17,12 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.value.StreamSource;
 
+import java.util.List;
 import java.util.Map;
 
 /// Parquet as a format (design 42 §9d step 2c, design 50 §5): one of the two classes of the package
@@ -71,11 +72,8 @@ public final class ParquetFormat implements RecordFormat {
     }
 
     @Override
-    public RecordReader reader(final Route route,
-                               final Map<String, String> options,
-                               final Projection fields,
-                               final boolean image) {
-        // Group 0 is never made, so whether the template reads it does not matter (ruling 2)
-        return new ParquetReader(route, fields);
+    public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
+        // Group 0 is never made, so whether a template reads it does not matter (ruling 2)
+        return new ParquetReader(picks);
     }
 }

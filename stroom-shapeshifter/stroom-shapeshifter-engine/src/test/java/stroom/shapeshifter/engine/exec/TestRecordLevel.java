@@ -225,6 +225,95 @@ class TestRecordLevel {
     }
 
     @Test
+    void aModesPathsAtSeveralRoutesAreEachOfferedTheRecordsAtTheirOwn() {
+        // One reading walks both routes, the records in the document's order (design 51 step 4b2)
+        final String templates = record("head", null, "H", "id").replace(ITEMS_PATH, "{\"path\": \"head\"}")
+                                 + ",\n" + record("ta", kindIs("a"), "A", "v")
+                                 + ",\n" + record("any", null, "*", "v");
+
+        final Outcome outcome = run(project(read(JSON, "strict"), templates),
+                "{\"items\": [{\"kind\": \"a\", \"v\": \"1\"}, {\"kind\": \"b\", \"v\": \"2\"}],"
+                + " \"head\": {\"id\": \"h\", \"v\": \"not an item\"}}\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("A1;*2;Hh;\n");
+    }
+
+    @Test
+    void aRecordAtOneRouteNoPathAtItTakesIsSaidByItsPlaceAmongThemAll() {
+        final String templates = record("head", null, "H", "id").replace(ITEMS_PATH, "{\"path\": \"head\"}")
+                                 + ",\n" + record("ta", kindIs("a"), "A", "v");
+
+        final Outcome outcome = run(project(read(JSON, "strict"), templates),
+                "{\"head\": {\"id\": \"h\"}, \"items\": [{\"kind\": \"a\", \"v\": \"1\"},"
+                + " {\"kind\": \"b\", \"v\": \"2\"}]}\n");
+
+        assertThat(outcome.output()).isEqualTo("Hh;A1;\n");
+        assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
+                "Error\tNo template in mode 'events' took record 3");
+    }
+
+    @Test
+    void anXmlElementsAttributeAndChildrenAreReadAtOnce() {
+        final String apply = read("{\"format\": \"xml\"}", "strict");
+        final String templates = record("kind", null, "[{\"text\": \"k=\"}, {\"value-of\": {\"parts\":"
+                + " [{\"capture\": {\"group\": 0}}]}}, {\"text\": \";\"}]")
+                .replace(ITEMS_PATH, "{\"path\": \"@k\"}")
+                + ",\n" + record("t", null, "V", "v").replace(ITEMS_PATH, "{\"path\": \"e\"}");
+
+        final Outcome outcome = run(project(apply, templates), "<r k=\"x\"><e><v>1</v></e><e><v>2</v></e></r>\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("k=x;V1;V2;\n");
+    }
+
+    @Test
+    void routesXmlReadsAsReachingOneElementAreRefusedThoughTheyAreApartAsWritten() {
+        final String apply = read("{\"format\": \"xml\"}", "strict");
+        final String templates = record("one", null, "A", "v").replace(ITEMS_PATH, "{\"path\": \"e.v\"}")
+                                 + ",\n" + record("two", null, "B", "v").replace(ITEMS_PATH, "{\"path\": \"e[*].v\"}");
+
+        assertThatThrownBy(() -> compile(project(apply, templates), formats()))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'line' dispatches 'events', read as xml, to templates 'one', 'two': the xml"
+                            + " routes 'e.v' and 'e[*].v' reach an element together, or one inside the other's, as"
+                            + " xml reads them: a name without an index is each element of that name, and one"
+                            + " element a list of one");
+    }
+
+    @Test
+    void aValueHandedIsWalkedByEveryRouteItsModesPathsPickInTheOrderItHoldsThem() {
+        // A record's map dispatched on, read without a reader (design 51 step 4b2)
+        final String doc = atRoot(record("doc", null, "[{\"apply-templates\": {\"select\": " + ref("body")
+                                                     + ", \"mode\": \"parts\"}}]"));
+        final String a = record("a", null, "A", "x").replace(ITEMS_PATH, "{\"path\": \"a\"}")
+                .replace("\"mode\": \"events\"", "\"mode\": \"parts\"");
+        final String b = record("b", null, "B", "x").replace(ITEMS_PATH, "{\"path\": \"b[*]\"}")
+                .replace("\"mode\": \"events\"", "\"mode\": \"parts\"");
+
+        final Outcome outcome = run(project(read(JSON, "strict"), doc + ",\n" + a + ",\n" + b),
+                "{\"body\": {\"b\": [{\"x\": \"1\"}, {\"x\": \"2\"}], \"a\": {\"x\": \"0\"}}}\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("B1;B2;A0;\n");
+    }
+
+    @Test
+    void aValueHandedToPathsAtOneRouteIsBuiltAlongIt() {
+        // What the paths read of the value is what lies on their route, not the value's own members
+        final String doc = atRoot(record("doc", null, "[{\"apply-templates\": {\"select\": " + ref("body")
+                                                     + ", \"mode\": \"parts\"}}]"));
+        final String b = record("b", null, "B", "x").replace(ITEMS_PATH, "{\"path\": \"b[*].c\"}")
+                .replace("\"mode\": \"events\"", "\"mode\": \"parts\"");
+
+        final Outcome outcome = run(project(read(JSON, "strict"), doc + ",\n" + b),
+                "{\"body\": {\"x\": \"no\", \"b\": [{\"c\": {\"x\": \"1\"}}, {\"c\": {\"x\": \"2\"}}]}}\n");
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("B1;B2;\n");
+    }
+
+    @Test
     void theDefaultModeIsNamedAsSuchWhenItReadsRecords() {
         // Its records' messages name the mode only when one is said (design 50 step 2e), and the
         // default mode has no name of its own to say

@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
@@ -152,10 +153,10 @@ final class Projections {
         return reaches(mode, from) ? Projection.WHOLE : mode(mode);
     }
 
-    // What a mode's templates read of a record handed it: whole where one reads its image or matches
-    // bytes, and otherwise every field any of them reads, each as the union of theirs. The document's
-    // template and named templates are in the default mode but are never handed a record, so they
-    // read nothing of one
+    // What a mode's templates read of a value handed it: whole where one reads its image or matches
+    // bytes, and otherwise every field any of them reads, each as the union of theirs, along the route
+    // its path walks to its records (design 51 step 4b2). The document's template and named
+    // templates are in the default mode but are never handed a record, so they read nothing of one
     private Projection mode(final String mode) {
         if (modes.containsKey(mode)) {
             return modes.get(mode);
@@ -177,9 +178,21 @@ final class Projections {
                     read.put(field, member);
                 }
             }
-            projection = projection.union(Projection.members(read));
+            projection = projection.union(along(record.route(), Projection.members(read)));
         }
         modes.put(mode, projection);
+        return projection;
+    }
+
+    // What is read of a value that a route walks to records of which `read` is read: each member the
+    // route names, and each element it goes into, as a projection met at a list builds each element
+    private static Projection along(final Route route, final Projection read) {
+        Projection projection = read;
+        for (int step = route.steps().size() - 1; step >= 0; step--) {
+            if (route.steps().get(step) instanceof final Route.Step.Member member) {
+                projection = Projection.members(Map.of(member.name(), projection));
+            }
+        }
         return projection;
     }
 

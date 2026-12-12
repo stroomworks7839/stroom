@@ -105,8 +105,8 @@ public record MatchLine(MatchKind kind,
     /// workbench's to change. A match that becomes a path is the one given.
     ///
     /// @param was The template's match before.
-    /// @param newPath The path a match that is no path becomes: at its mode's route
-    ///                ([ReadForms#newPath]), as the compile allows a mode one.
+    /// @param newPath The path a match that is no path becomes: at its mode's first route
+    ///                ([ReadForms#newPath]).
     /// @return The match, or null where the line holds no match: a delimiter with nothing to split
     ///         on, which [#refusal()] says.
     public MatchExpression toMatch(final MatchExpression was, final MatchExpression.Path newPath) {

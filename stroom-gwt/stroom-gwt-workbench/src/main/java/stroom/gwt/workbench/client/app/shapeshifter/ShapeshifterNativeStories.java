@@ -446,8 +446,7 @@ public final class ShapeshifterNativeStories {
                     addToMode(play, "items", "row");
                     expectNewPath(play, "what is dispatched");
                 })
-                // A new path is at the route the mode's paths pick, as the compile allows a mode
-                // one route
+                // A new path is at the route the mode's paths pick, the first where they pick several
                 .story("ANewPathIsAtItsModesRoute", ShapeshifterNativeStories::render)
                 .withPlay(play -> {
                     addToMode(play, "people", "row");

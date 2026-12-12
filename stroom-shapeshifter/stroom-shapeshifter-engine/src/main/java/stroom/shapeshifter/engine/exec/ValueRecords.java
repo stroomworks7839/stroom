@@ -16,24 +16,26 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/// The records a mode of records is handed (design 42 §3): those the mode's route reaches in the
-/// value handed (design 51 §6.1), each a map whose members of the fields' names are the groups,
-/// and group 0 the map. The root route reaches a list's elements, or the one value; a route's
-/// steps walk from the value, a member of a map by name and an element of a list by position or
-/// every one. A record that is not a map cannot be read. Nothing here is in the input, so no
-/// record lies anywhere.
-final class ValueRecords implements Records {
+/// The records a mode of records is handed (design 42 §3): those the mode's routes reach in the
+/// value handed (design 51 §6.1), walked at once ([Routes#walk]), each a map whose members of its
+/// pick's fields' names are the groups, and group 0 the map. The root route reaches a list's
+/// elements, or the one value; a route's steps walk from the value, a member of a map by name and
+/// an element of a list by position or every one. A record that is not a map cannot be read.
+/// Nothing here is in the input, so no record lies anywhere.
+final class ValueRecords implements Records, Routes.Reached {
 
-    /// What is read: the values the route reached, as they were when the reading opened.
-    private final TypedValue[] values;
-    private final TypedValue[] keys;
+    /// What is read: the values the routes reached, as they were when the reading opened, and the
+    /// pick of each.
+    private final List<TypedValue> values = new ArrayList<>();
+    private final List<Integer> picks = new ArrayList<>();
+    private final TypedValue[][] keys;
     private int next;
     private String problem;
 
@@ -42,74 +44,49 @@ final class ValueRecords implements Records {
     /// reading.
     ///
     /// @param handed what was handed
-    /// @param route  the route the mode's paths pick from it
-    /// @param keys   each field's key, by group from 1; entry 0 unused
-    ValueRecords(final TypedValue handed, final Route route, final TypedValue[] keys) {
-        final List<TypedValue> reached = new ArrayList<>();
-        if (route.isRoot()) {
-            if (handed instanceof final TypedValue.List list) {
-                for (int i = 0; i < list.size(); i++) {
-                    reached.add(list.get(i));
-                }
-            } else {
-                reached.add(handed);
+    /// @param routes the routes the mode's paths pick from it
+    /// @param keys   by pick, each field's key, by group from 1; entry 0 unused
+    ValueRecords(final TypedValue handed, final Routes routes, final TypedValue[][] keys) {
+        if (routes.ends(Routes.START) != Routes.NONE && handed instanceof final TypedValue.List list) {
+            // The root, the one route there can then be, takes a list's elements
+            for (int i = 0; i < list.size(); i++) {
+                reached(routes.ends(Routes.START), list.get(i));
             }
         } else {
-            walk(handed, route.steps(), 0, reached);
+            routes.walk(handed, this);
         }
-        this.values = reached.toArray(new TypedValue[0]);
         this.keys = keys;
     }
 
-    // The values `steps` reach from `value`, from step `at`: what is not on the route reaches nothing
-    private static void walk(final TypedValue value,
-                             final List<Route.Step> steps,
-                             final int at,
-                             final List<TypedValue> reached) {
-        if (at == steps.size()) {
-            reached.add(value);
-            return;
-        }
-        switch (steps.get(at)) {
-            case final Route.Step.Member member -> {
-                if (value instanceof final TypedValue.Map map) {
-                    final TypedValue found = map.get(TypedValue.of(member.name()));
-                    if (found != null) {
-                        walk(found, steps, at + 1, reached);
-                    }
-                }
-            }
-            case final Route.Step.Index index -> {
-                if (value instanceof final TypedValue.List list && index.index() < list.size()) {
-                    walk(list.get(index.index()), steps, at + 1, reached);
-                }
-            }
-            case final Route.Step.Each ignored -> {
-                if (value instanceof final TypedValue.List list) {
-                    for (int i = 0; i < list.size(); i++) {
-                        walk(list.get(i), steps, at + 1, reached);
-                    }
-                }
-            }
-        }
+    /// A value a route reached, a record to be read.
+    ///
+    /// @param route the pick the route is
+    /// @param value what it reached
+    @Override
+    public void reached(final int route, final TypedValue value) {
+        values.add(value);
+        picks.add(route);
     }
 
     @Override
     public int next(final TypedValue[] groups) {
-        if (next >= values.length) {
+        if (next >= values.size()) {
             return END;
         }
-        final TypedValue value = values[next++];
+        final TypedValue value = values.get(next);
+        final int pick = picks.get(next);
+        next++;
         if (!(value instanceof final TypedValue.Map map)) {
             problem = "value " + next + " is " + described(value) + ", not a map";
             return UNREADABLE;
         }
         problem = null;
+        final TypedValue[] fields = keys[pick];
         groups[0] = map;
         for (int i = 1; i < groups.length; i++) {
-            groups[i] = map.get(keys[i]);
+            groups[i] = i < fields.length ? map.get(fields[i]) : null;
         }
-        return RECORD;
+        return pick;
     }
 
     private static String described(final TypedValue value) {

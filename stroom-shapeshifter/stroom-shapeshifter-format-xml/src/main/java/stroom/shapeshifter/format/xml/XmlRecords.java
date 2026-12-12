@@ -17,9 +17,10 @@
 
 package stroom.shapeshifter.format.xml;
 
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.RecordFields;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -32,7 +33,6 @@ import org.codehaus.stax2.XMLStreamReader2;
 
 import java.io.IOException;
 import java.util.Arrays;
-import java.util.Map;
 import java.util.function.LongFunction;
 import java.util.regex.Pattern;
 import javax.xml.stream.Location;
@@ -41,7 +41,9 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 
 /// One region read as XML (design 42 §9e step 3b, rulings X2–X7): each document's root element in
-/// turn, the route walked within it, and each element the route reaches a record.
+/// turn, the routes walked within it at once as XML reads them ([XmlRoutes], design 51 step 4b2),
+/// and each element, attribute or text a route reaches a record at that route's pick, in the
+/// order the document holds them: an element's attributes, then its text or what lies inside it.
 ///
 /// **The value** of an element (X2) is a map: each attribute a member `@` and its local name, its
 /// text; each child element a member by its local name, a list where the name repeats among its
@@ -57,14 +59,15 @@ import javax.xml.stream.XMLStreamException;
 /// any other index nothing. *A step that names a repeated element without an index goes into each
 /// of them*, where JSON's walk over the same value would reach the list, which has no members:
 /// the reading is a stream, and which of an element's children repeat is known only at its end.
-/// `@name` and `#text` reach the attribute or the text, as a record of text alone. Whatever is
-/// not on the route is skipped by Woodstox unbuilt.
+/// `@name` and `#text` reach the attribute or the text, as a record of text alone, placed at its
+/// element: ending where the element ends, or where its start tag does where a route goes on into
+/// it. Whatever is on no route is skipped by Woodstox unbuilt.
 ///
-/// **A record** fills the groups its template reads, by member name, and skips every child it
+/// **A record** fills the groups its pick reads, by member name, and skips every child it
 /// does not read unbuilt; a field it has not got is absent, and an element that is its text has
 /// no fields. **Group 0** is the record's own bytes (X5): over a region held, a slice of it, never
 /// copied, so what a body hands on from it is placed in the input; over a stream read forward
-/// (design 50 step 3c), a copy of them made as they are read, only where the template reads it
+/// (design 50 step 3c), a copy of them made as they are read, only where its pick reads it
 /// (Q-S2), and a record whose bytes are more than the limit is unreadable. An attribute's or
 /// text's record is that text, placed at its element.
 ///
@@ -80,7 +83,7 @@ import javax.xml.stream.XMLStreamException;
 final class XmlRecords implements Records {
 
     // The member an element's text is, beside its children or attributes (X2)
-    private static final String TEXT = "#text";
+    private static final String TEXT = XmlRoutes.TEXT;
     private static final TypedValue TEXT_KEY = TypedValue.of(TEXT);
 
     // Woodstox's account of where a fault is, which the problem gives in bytes, not characters
@@ -92,20 +95,32 @@ final class XmlRecords implements Records {
     private final byte[] data;
     private final int from;
     private final LongFunction<String> shortfall;
-    private final boolean image;
+    private final boolean[] images;
     private final int limit;
-    private final Route.Step[] route;
-    private final Map<String, Integer> fields;
-    private final Projection[] built;
+    private final Routes routes;
+    private final int[] picks;
+    private final RecordFields[] fields;
 
     /// Made at the first [#next], where what Woodstox throws making it is an answer, not a throw.
     private XMLStreamReader2 reader;
 
-    /// The elements entered along the route, outermost first: the step each one's children are
-    /// matched by, and how many children of that name have gone by.
-    private final int[] steps;
-    private final int[] seen;
+    /// The elements entered on the routes, outermost first: the state each one's children are
+    /// matched in, and how many children of each name it goes on by have gone by, by its slot.
+    private final int[] states;
+    private final int[][] seen;
     private int entered;
+
+    /// The records an element's start gave beyond the first, its attributes' and its text, still
+    /// to be answered: their picks, values, and where they lie.
+    private final int[] pendingPicks;
+    private final TypedValue[] pendingValues;
+    private int pending;
+    private int answered;
+    private long pendingStart;
+    private long pendingEnd;
+
+    /// The pick of the record last read.
+    private int pick;
 
     /// Whether the document being read has reached its root element: an input that ends before
     /// one is the end of the documents, not a document cut short.
@@ -128,41 +143,47 @@ final class XmlRecords implements Records {
     ///                  asked with the most a place can be: its source short of its length, or
     ///                  bytes not text in its encoding; or null where it ended whole. Asked at its
     ///                  end, where Woodstox ran out, and for a fault in what the end cut short
-    /// @param image     whether a record read forward is given its own bytes as group 0, which
-    ///                  the text then keeps as they are read
+    /// @param images    by pick, whether a record read forward is given its own bytes as group 0,
+    ///                  which the text then keeps as they are read where any is
     /// @param limit     the most bytes a record's image read forward may be
-    /// @param route     the steps from each document's root element to its records
-    /// @param fields    the group of each field the templates name, by name
-    /// @param built     what is built of each field, by group from 1: its projection, or null where
-    ///                  no template reads it (design 51 M15)
+    /// @param routes    the routes from each document's root element to its records, as XML reads
+    ///                  them
+    /// @param picks     the pick each route is
+    /// @param fields    by pick, the group of each field its templates name, and what is built of
+    ///                  each (design 51 M15)
     XmlRecords(final XMLInputFactory factory,
                final Utf8Reader characters,
                final byte[] data,
                final int from,
                final LongFunction<String> shortfall,
-               final boolean image,
+               final boolean[] images,
                final int limit,
-               final Route.Step[] route,
-               final Map<String, Integer> fields,
-               final Projection[] built) {
+               final Routes routes,
+               final int[] picks,
+               final RecordFields[] fields) {
         this.factory = factory;
         this.characters = characters;
         this.data = data;
         this.from = from;
         this.shortfall = shortfall;
-        this.image = image;
+        this.images = images;
         this.limit = limit;
-        this.route = route;
+        this.routes = routes;
+        this.picks = picks;
         this.fields = fields;
-        this.built = built;
-        this.steps = new int[route.length];
-        this.seen = new int[route.length];
+        this.states = new int[routes.depth() + 1];
+        this.seen = new int[routes.depth() + 1][routes.widest()];
+        this.pendingPicks = new int[routes.widest()];
+        this.pendingValues = new TypedValue[routes.widest()];
     }
 
     @Override
     public int next(final TypedValue[] groups) {
         if (done) {
             return END;
+        }
+        if (answered < pending) {
+            return pended(groups);
         }
         try {
             if (reader == null) {
@@ -183,7 +204,7 @@ final class XmlRecords implements Records {
                 finish();
                 return UNREADABLE;
             }
-            return RECORD;
+            return pick;
         } catch (final WstxEOFException e) {
             return ranOut(e);
         } catch (final XMLStreamException e) {
@@ -327,47 +348,96 @@ final class XmlRecords implements Records {
         return false;
     }
 
-    // The parser is at an element's start: a record, a container the route goes into, or nothing
-    // on the route, passed over. True where it was a record, read into the groups.
+    // The parser is at an element's start: a record, an element a route goes into or reaches the
+    // text of, or on no route, passed over. True where a record was read into the groups.
     private boolean element(final TypedValue[] groups) throws XMLStreamException {
         rooted = true;
-        int step = 0;
-        if (entered > 0) {
-            final int parent = steps[entered - 1];
-            if (!((Route.Step.Member) route[parent]).name().equals(reader.getLocalName())) {
+        final int state;
+        if (entered == 0) {
+            // The root element, a list of one, which the routes start at
+            state = Routes.START;
+        } else {
+            final int level = entered - 1;
+            final int slot = routes.slot(states[level], reader.getLocalName());
+            if (slot == Routes.NONE) {
                 pass();
                 return false;
             }
-            final int place = seen[entered - 1]++;
-            step = parent + 1;
-            if (step < route.length && route[step] instanceof final Route.Step.Index index) {
-                if (index.index() != place) {
-                    pass();
-                    return false;
-                }
-                step++;
-            }
-        }
-        // One element is a list of one to whatever steps over a list follow it
-        while (step < route.length && !(route[step] instanceof Route.Step.Member)) {
-            if (route[step] instanceof final Route.Step.Index index && index.index() != 0) {
+            state = routes.element(routes.memberAt(states[level], slot), seen[level][slot]++);
+            if (state == Routes.NONE) {
                 pass();
                 return false;
             }
-            step++;
         }
-        if (step == route.length) {
+        final int ends = routes.ends(state);
+        if (ends != Routes.NONE) {
+            pick = picks[ends];
             record(groups);
             return true;
         }
-        final String name = ((Route.Step.Member) route[step]).name();
-        if (name.startsWith("@") || TEXT.equals(name)) {
-            return text(groups, name, step + 1);
+        return within(groups, state);
+    }
+
+    // The element the parser starts, which routes go on into: each attribute a route reaches a
+    // record, then its text, where a route reaches that, or what lies inside it, entered where a
+    // route goes into its children. True where a record was read into the groups, the first of them.
+    private boolean within(final TypedValue[] groups, final int state) throws XMLStreamException {
+        pending = 0;
+        answered = 0;
+        int text = Routes.NONE;
+        boolean attributes = false;
+        boolean children = false;
+        for (int slot = 0; slot < routes.members(state); slot++) {
+            final String name = routes.name(state, slot);
+            if (TEXT.equals(name)) {
+                text = routes.ends(routes.memberAt(state, slot));
+            } else if (name.startsWith("@")) {
+                attributes = true;
+            } else {
+                children = true;
+            }
         }
-        steps[entered] = step;
-        seen[entered] = 0;
-        entered++;
-        return false;
+        if (attributes) {
+            attributes(state);
+        }
+        pendingStart = startOf();
+        if (children) {
+            // Its attributes lie in its start tag, and its children are read as the walk goes on
+            pendingEnd = endOf();
+            states[entered] = state;
+            Arrays.fill(seen[entered], 0);
+            entered++;
+        } else {
+            if (text != Routes.NONE) {
+                pend(text, ownText());
+            } else {
+                reader.skipElement();
+            }
+            pendingEnd = endOf();
+        }
+        return answered < pending && pended(groups) >= 0;
+    }
+
+    // A record an element's start gave, to be answered in turn; none where it was not there
+    private void pend(final int route, final TypedValue value) {
+        if (route != Routes.NONE && value != null) {
+            pendingPicks[pending] = picks[route];
+            pendingValues[pending] = value;
+            pending++;
+        }
+    }
+
+    // The next record an element's start gave, read into the groups: text, as its image alone
+    private int pended(final TypedValue[] groups) {
+        Arrays.fill(groups, null);
+        groups[0] = pendingValues[answered];
+        pendingValues[answered] = null;
+        pick = pendingPicks[answered];
+        answered++;
+        start = pendingStart;
+        end = pendingEnd;
+        problem = null;
+        return pick;
     }
 
     // The element the parser starts is a record: its fields read, the rest skipped, and its bytes
@@ -375,24 +445,25 @@ final class XmlRecords implements Records {
     private void record(final TypedValue[] groups) throws XMLStreamException {
         Arrays.fill(groups, null);
         start = startOf();
-        if (!fields.isEmpty()) {
+        final RecordFields read = fields[pick];
+        if (!read.isEmpty()) {
             final boolean attributes = reader.getAttributeCount() > 0;
             for (int i = 0; i < reader.getAttributeCount(); i++) {
-                final Integer group = fields.get("@" + reader.getAttributeLocalName(i));
-                if (group != null && group < groups.length && built[group] != null) {
+                final int group = read.group("@" + reader.getAttributeLocalName(i));
+                if (group != 0 && group < groups.length && read.built(group) != null) {
                     groups[group] = TypedValue.of(reader.getAttributeValue(i));
                 }
             }
-            final Integer textGroup = fields.get(TEXT);
-            final StringBuilder text = textGroup == null || built[textGroup] == null ? null : new StringBuilder();
+            final int textGroup = read.group(TEXT);
+            final StringBuilder text = textGroup == 0 || read.built(textGroup) == null ? null : new StringBuilder();
             boolean children = false;
             while (reader.next() != XMLStreamConstants.END_ELEMENT) {
                 switch (reader.getEventType()) {
                     case XMLStreamConstants.START_ELEMENT -> {
                         children = true;
-                        final Integer group = fields.get(reader.getLocalName());
-                        if (group != null && group < groups.length && built[group] != null) {
-                            groups[group] = repeated(groups[group], value(built[group]));
+                        final int group = read.group(reader.getLocalName());
+                        if (group != 0 && group < groups.length && read.built(group) != null) {
+                            groups[group] = repeated(groups[group], value(read.built(group)));
                         } else {
                             reader.skipElement();
                         }
@@ -426,7 +497,7 @@ final class XmlRecords implements Records {
         if (data != null) {
             return TypedValue.slice(data, from + (int) start, from + (int) end, Encoding.UTF_8);
         }
-        if (!image) {
+        if (!images[pick]) {
             return null;
         }
         final byte[] bytes = characters.take(start, end);
@@ -438,7 +509,7 @@ final class XmlRecords implements Records {
         return TypedValue.utf8(bytes);
     }
 
-    // Pass over the element the parser starts, which is not on the route, letting go of what lies
+    // Pass over the element the parser starts, which is on no route, letting go of what lies
     // before each element within it, so that passing over one is held nowhere
     private void pass() throws XMLStreamException {
         int depth = 1;
@@ -452,35 +523,6 @@ final class XmlRecords implements Records {
                 characters.release(startOf());
             }
         }
-    }
-
-    // The element the parser starts reaches its attribute or its text, which is the record where
-    // nothing but steps over a list of one follow; true where it was.
-    private boolean text(final TypedValue[] groups, final String name, final int after) throws XMLStreamException {
-        for (int step = after; step < route.length; step++) {
-            if (route[step] instanceof Route.Step.Member
-                || route[step] instanceof final Route.Step.Index index && index.index() != 0) {
-                pass();
-                return false;
-            }
-        }
-        final long at = startOf();
-        final TypedValue value;
-        if (TEXT.equals(name)) {
-            value = ownText();
-        } else {
-            value = attribute(name.substring(1));
-            reader.skipElement();
-        }
-        if (value == null) {
-            return false;
-        }
-        Arrays.fill(groups, null);
-        groups[0] = value;
-        start = at;
-        end = endOf();
-        problem = null;
-        return true;
     }
 
     // The #text of the element the parser starts (X2), its children skipped unbuilt; null where it
@@ -504,16 +546,28 @@ final class XmlRecords implements Records {
         return holdsText(text, attributes, children) ? TypedValue.of(text.toString()) : null;
     }
 
-    // The attribute of a local name, the last where two in different namespaces share it, as a
-    // field and a member of the element's value read it; null where there is none
-    private TypedValue attribute(final String local) {
-        TypedValue value = null;
-        for (int i = 0; i < reader.getAttributeCount(); i++) {
-            if (local.equals(reader.getAttributeLocalName(i))) {
-                value = TypedValue.of(reader.getAttributeValue(i));
+    // The records of the attributes a route ends at, queued in the order the start tag holds them,
+    // so that they come as the input holds them whatever order the routes name them in
+    private void attributes(final int state) {
+        final int count = reader.getAttributeCount();
+        for (int i = 0; i < count; i++) {
+            final String local = reader.getAttributeLocalName(i);
+            final int slot = routes.slot(state, "@" + local);
+            if (slot != Routes.NONE && !namedAgain(local, i, count)) {
+                pend(routes.ends(routes.memberAt(state, slot)), TypedValue.of(reader.getAttributeValue(i)));
             }
         }
-        return value;
+    }
+
+    // Whether a later attribute of the start tag has the same local name, in another namespace: the
+    // last of a name is the one read, as an element's fields read it
+    private boolean namedAgain(final String local, final int at, final int count) {
+        for (int i = at + 1; i < count; i++) {
+            if (local.equals(reader.getAttributeLocalName(i))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // The value of the element the parser starts (X2), built as its projection says, the parser left

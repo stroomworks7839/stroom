@@ -21,14 +21,14 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// One stream's records, as a [RecordReader] opened it, read one at a time (design 42 §3, design 50
 /// §5).
 ///
-/// Each record fills the groups it is handed: the fields the template uses at the group numbers
-/// the template was compiled with, as plain values (a scalar as the reader read it, a structured
-/// member as an engine map or list, filled all the way down), and group 0 the record's image or
-/// absent: absent where the format has none, or where the image would have to be made and the
-/// template does not read it ([RecordFormat#reader] says which). An image that is the
-/// record's own bytes is always given, since it is what places the record. A field the record has
-/// not got is an absent group. The array is the level's and is reused from one record to the next,
-/// so the reader clears what it does not fill.
+/// Each record is at one of the reader's picks, which [#next] answers with, and fills the groups it
+/// is handed: the fields of that pick at its group numbers, as plain values (a scalar as the reader
+/// read it, a structured member as an engine map or list, filled all the way down), and group 0 the
+/// record's image or absent: absent where the format has none, or where the image would have to be
+/// made and the pick does not read it ([Pick#image]). An image that is the record's own bytes is
+/// always given, since it is what places the record. A field the record has not got is an absent group. The
+/// array is the level's, as long as the widest pick's groups, and is reused from one record to the
+/// next, so the reader clears what it does not fill.
 ///
 /// A reader never throws through the level. A record it cannot read is [#UNREADABLE], and
 /// [#problem] says why.
@@ -38,7 +38,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// reader lets go of what it held for the region.
 public interface Records extends AutoCloseable {
 
-    /// [#next]'s answer when a record was read.
+    /// [#next]'s answer when a record was read at the first pick, the only one where there is one:
+    /// a record at another pick is answered by that pick's index.
     int RECORD = 0;
 
     /// [#next]'s answer when there are no more records.
@@ -57,10 +58,11 @@ public interface Records extends AutoCloseable {
     /// columnar file's. Such a record is located by its count alone.
     long NOWHERE = -1;
 
-    /// Read the next record into `groups`.
+    /// Read the next record into `groups`, whichever pick's route reaches it.
     ///
-    /// @param groups the level's array, as long as the template has groups plus one
-    /// @return [#RECORD], [#END] or [#UNREADABLE]
+    /// @param groups the level's array, as long as the widest pick has groups plus one
+    /// @return the index of the pick the record is at, from [#RECORD]; or [#END] or [#UNREADABLE],
+    ///         which are below 0
     int next(TypedValue[] groups);
 
     /// Where the record last read begins, an unreadable one included.

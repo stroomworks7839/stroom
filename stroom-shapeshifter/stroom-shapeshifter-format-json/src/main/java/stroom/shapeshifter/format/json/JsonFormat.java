@@ -16,12 +16,13 @@
 
 package stroom.shapeshifter.format.json;
 
-import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 
+import java.util.List;
 import java.util.Map;
 
 /// JSON as a format (design 42 §9b step 1c, design 50 §5): one of the two classes of the package
@@ -51,10 +52,7 @@ public final class JsonFormat implements RecordFormat {
     }
 
     @Override
-    public RecordReader reader(final Route route,
-                               final Map<String, String> options,
-                               final Projection fields,
-                               final boolean image) {
-        return new JsonReader(route, fields, image);
+    public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
+        return new JsonReader(picks, WholeStream.LIMIT);
     }
 }

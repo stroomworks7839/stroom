@@ -59,10 +59,7 @@ class TestRecordFormat {
             }
 
             @Override
-            public RecordReader reader(final Route route,
-                                       final Map<String, String> options,
-                                       final Projection fields,
-                                       final boolean image) {
+            public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
                 throw new AssertionError("not made");
             }
         };
@@ -103,10 +100,7 @@ class TestRecordFormat {
             }
 
             @Override
-            public RecordReader reader(final Route route,
-                                       final Map<String, String> options,
-                                       final Projection fields,
-                                       final boolean image) {
+            public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
                 throw new AssertionError("not made");
             }
         };

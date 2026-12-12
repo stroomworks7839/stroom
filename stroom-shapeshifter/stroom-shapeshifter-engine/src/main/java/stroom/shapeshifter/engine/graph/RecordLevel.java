@@ -16,26 +16,32 @@
 
 package stroom.shapeshifter.engine.graph;
 
-import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.value.TypedValue;
 
+import java.util.List;
+
 /// A mode of records as an apply enters it (design 50 §15): one reading for the dispatch, its
-/// records offered to the mode's templates. What is read is the union of the fields the mode's
-/// templates read, in the order they are first read, template by template; each template's groups
-/// are indexes into it, so a template's groups are what they would be were it alone.
+/// records offered to the mode's templates. The mode's paths are at one route or several (design 51
+/// step 4b2), each a pick of the reading; a record is at one pick, and offered to the paths at its
+/// route alone. What is read at a pick is the union of the fields its paths read, in the order they
+/// are first read, template by template; each template's groups are indexes into its pick's union,
+/// so a template's groups are what they would be were it alone.
 ///
-/// @param keys    each field of the union's key, by group from 1, which a value's member is looked
-///                up by; entry 0 unused
+/// @param keys    by pick, each field of its union's key, by group from 1, which a value's member is
+///                looked up by; entry 0 unused
 /// @param indexes for each of the mode's templates, in the apply's candidate order, the union group
 ///                each of its groups is, entry 0 the record's image; [#SAME] where its groups are the
 ///                union's own, and null for a template that reads no records, a named or the
 ///                document's
-/// @param fields  the union's fields, by group from 1, and what the templates read of each (design
-///                51 M15), as a reader is told them
-/// @param route   the route the mode's paths pick, from what is dispatched (design 51 step 4b)
-/// @param reader  the reader the dispatch reads with, told the union, by the reader's events it
+/// @param at      for each of the mode's templates, the pick its path is at, and [Routes#NONE] for
+///                one that reads no records
+/// @param picks   each route the mode's paths pick, from what is dispatched, and the fields read at
+///                it (design 51 M15), as a reader is told them
+/// @param routes  the picks' routes walked at once, as values handed are walked
+/// @param reader  the reader the dispatch reads with, told the picks, by the reader's events it
 ///                selects; null for a dispatch that reads nothing, whose records are the values it is
 ///                handed, or reader's events handed on
 /// @param format  the name of the format the reader reads, or null with no reader
@@ -43,25 +49,27 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                as it did when every template read for itself; null where there are more or none
 /// @param seeks   whether the read's format must seek, as Parquet must: a run whose input is read
 ///                once in order is refused before it starts (design 51 M1)
-/// @param image   whether a template of the mode reads a record's image, its group 0, which a reader
-///                made as the dispatch runs is told, as the one made when it compiled was
-public record RecordLevel(TypedValue[] keys,
+public record RecordLevel(TypedValue[][] keys,
                           int[][] indexes,
-                          Projection fields,
-                          Route route,
+                          int[] at,
+                          List<Pick> picks,
+                          Routes routes,
                           RecordReader reader,
                           String format,
                           String reads,
-                          boolean seeks,
-                          boolean image) {
+                          boolean seeks) {
 
     /// The indexes of a template whose groups are the union's own, needing no copy.
     public static final int[] SAME = new int[0];
 
-    /// How many groups a record of the union has, the image included.
+    /// How many groups a record of the widest pick has, the image included: the reading's array.
     ///
-    /// @return the union's width
+    /// @return the widest union's width
     public int width() {
-        return keys.length;
+        int widest = 1;
+        for (final TypedValue[] pick : keys) {
+            widest = Math.max(widest, pick.length);
+        }
+        return widest;
     }
 }

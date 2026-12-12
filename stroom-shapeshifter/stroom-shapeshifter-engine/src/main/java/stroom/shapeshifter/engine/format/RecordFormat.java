@@ -99,9 +99,19 @@ public interface RecordFormat {
         return null;
     }
 
+    /// Why routes are no good walked at once by the format, said at compile time once [#check] has
+    /// taken each: a mode's paths at several routes are read by one reader (design 51 step 4b2). By
+    /// default any will do that do not [Routes#clash], which the compile has refused already.
+    ///
+    /// @param routes the routes, each distinct
+    /// @return why they are refused, in words for the person who wrote them; null where they will do
+    default String checkRoutes(final List<Route> routes) {
+        return null;
+    }
+
     /// Why the fields a read fills are no good for the format, said at compile time: the fields are
-    /// the labels of the record templates the read is offered to, known once they have compiled,
-    /// after [#check] has taken the route and options. By default any name will do.
+    /// the labels of the path templates at one route the read is offered to, known once they have
+    /// compiled, after [#check] has taken the route and options. By default any name will do.
     ///
     /// @param fields the fields the read fills, in group order from 1
     /// @return why they are refused, in words for the person who wrote them; null where they will do
@@ -110,19 +120,31 @@ public interface RecordFormat {
     }
 
     /// A reader for one dispatch of a reader's events, made once when the apply-templates compiles,
-    /// or as it runs for events handed on, and given only what [#check] and [#checkFields] took. It
-    /// is shared by every record template in the mode the events are dispatched into, so it holds
-    /// nothing of any one of them.
+    /// or as it runs for events handed on, and given only what [#check], [#checkRoutes] and
+    /// [#checkFields] took. It is shared by every path template in the mode the events are
+    /// dispatched into, so it holds nothing of any one of them.
+    ///
+    /// Its records are at each pick's route, walked at once, and each is told by the pick's index
+    /// ([Records#next]): its fields are that pick's, by that pick's groups.
+    ///
+    /// @param picks   each route the mode's paths are at, distinct and none clashing with another
+    ///                ([Routes#clash]), and what they read of the records it reaches
+    /// @param options the options the read gives, by name
+    /// @return the reader
+    RecordReader reader(List<Pick> picks, Map<String, String> options);
+
+    /// A reader of the records at one route, as [#reader(List, Map)] makes it.
     ///
     /// @param route   where the records are within each value read
     /// @param options the options the read gives, by name
-    /// @param fields  the fields the mode's record templates name, together, in group order from 1,
-    ///                and what they read of each (design 51 M15): only that is to be built, and
-    ///                every other member skipped as the reader streams past it
-    /// @param image   whether any of them reads group 0. An image that has to be made, a
-    ///                serialisation of what was read, is made only where it is; one that costs
-    ///                nothing, the record's own bytes in the stream, is given either way, since it
-    ///                is what places the record and what its body hands on (design 42 §3)
+    /// @param fields  the fields the mode's path templates name, together, in group order from 1,
+    ///                and what they read of each (design 51 M15)
+    /// @param image   whether any of them reads group 0
     /// @return the reader
-    RecordReader reader(Route route, Map<String, String> options, Projection fields, boolean image);
+    default RecordReader reader(final Route route,
+                                final Map<String, String> options,
+                                final Projection fields,
+                                final boolean image) {
+        return reader(List.of(new Pick(route, fields, image)), options);
+    }
 }

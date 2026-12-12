@@ -617,8 +617,9 @@ final class Level {
     }
 
     /// A level of records (design 50 §15): one reading for the dispatch, a format's over what was
-    /// selected or the values it was handed, and each record offered to the mode's templates by the
-    /// mode's strategy (S5). Strict and lax give a record to the first template in order whose
+    /// selected or the values it was handed, and each record offered to the mode's paths at the route
+    /// that reached it (design 51 step 4b2) by the mode's strategy (S5). Strict and lax give a record
+    /// to the first of those templates in order whose
     /// guard, evaluated for that record (Q-P6), takes it, and which is short of its `max_match`; a
     /// strict level then says how many records none took, as it says unmatched bytes. `classify`
     /// gives it to every such template (Q-P7). A template's groups are its own indexes into the
@@ -627,7 +628,8 @@ final class Level {
     /// `max_match`.
     ///
     /// @param templates    the mode's templates, in the apply's candidate order
-    /// @param level        the mode as the apply enters it: the union and each template's indexes
+    /// @param level        the mode as the apply enters it: its picks, each template's, and its
+    ///                     indexes into its pick's union
     /// @param records      the reading, which the caller closes
     /// @param data         the bytes the reading is over, where a record's image may be a slice of
     ///                     them; null for a stream or values
@@ -656,6 +658,7 @@ final class Level {
         enterLevel(depth, inputBase);
         final int[] counts = new int[templates.length];
         final int[][] indexes = level.indexes();
+        final int[] at = level.at();
         // One array for the reading and one for each template that copies out of it, every record
         // refilling them: the reader clears what it does not fill, and captures take the values
         // out, never the arrays.
@@ -688,32 +691,33 @@ final class Level {
         int firstUntaken = 0;
         long stuckAt = Records.NOWHERE;
         while (!limited || open > 0) {
-            final int read = records.next(union);
-            if (read == Records.END) {
+            // The pick the record is at, whose paths alone it is offered to
+            final int pick = records.next(union);
+            if (pick == Records.END) {
                 break;
             }
             ordinal++;
             // The reader counts from the stream's start, which is the region's
-            final long at = records.start();
-            final int index = indexOf(at, data, from);
-            final long inputOffset = at == Records.NOWHERE
+            final long start = records.start();
+            final int index = indexOf(start, data, from);
+            final long inputOffset = start == Records.NOWHERE
                     ? Instrument.UNLOCATABLE
-                    : locate(inputBase, at);
-            if (read != Records.RECORD) {
-                if (at != Records.NOWHERE && at == stuckAt) {
+                    : locate(inputBase, start);
+            if (pick < 0) {
+                if (start != Records.NOWHERE && start == stuckAt) {
                     messages.add(new Message(Severity.ERROR, Body.modeName(mode, true)
                                                              + " could not read past content offset "
-                                                             + at + "; the level cannot make progress."));
+                                                             + start + "; the level cannot make progress."));
                     break;
                 }
                 unreadable(templates, level, records, inputBase, ignoreErrors, mode);
-                stuckAt = at;
+                stuckAt = start;
                 continue;
             }
             stuckAt = Records.NOWHERE;
             boolean taken = false;
             for (int i = 0; i < templates.length; i++) {
-                if (matches[i] == null) {
+                if (at[i] != pick) {
                     continue;
                 }
                 final CompiledTemplate candidate = templates[i];

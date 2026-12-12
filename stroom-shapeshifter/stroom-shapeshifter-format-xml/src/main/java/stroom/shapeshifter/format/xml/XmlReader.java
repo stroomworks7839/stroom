@@ -18,9 +18,12 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.RecordFields;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
@@ -30,22 +33,21 @@ import com.ctc.wstx.api.WstxInputProperties;
 import com.ctc.wstx.stax.WstxInputFactory;
 
 import java.io.ByteArrayInputStream;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import javax.xml.stream.XMLInputFactory;
 
-/// An xml template's reader: its route and the fields it reads, fixed when the template compiles;
-/// each region it is opened on an [XmlRecords] of its own.
+/// An xml dispatch's reader: its routes and the fields read at each, fixed when the templates
+/// compile; each region it is opened on an [XmlRecords] of its own.
 ///
 /// The Woodstox factory is the one thing shared, configured once and never again, which is what
 /// makes it safe to share: what a reading is in the middle of, its parser and its place on the
-/// route, is the reading's.
+/// routes, is the reading's.
 ///
 /// **Held or forward** (design 50 step 3c). A stream over memory whose text is UTF-8 is read where
 /// it lies, its records' images slices of it that cost nothing to give, whether the template
 /// reads them or not. Any other stream is read forward, held nowhere, each record's image a copy
-/// of its bytes made only where the template reads group 0 (Q-S2); text in another encoding is
+/// of its bytes made only where a template at its route reads group 0 (Q-S2); text in another encoding is
 /// decoded as it is read ([TextInput], 3d), over memory too. A value's text and a record's image
 /// are bounded, as JSON's are.
 final class XmlReader implements RecordReader, WholeStream.Opener {
@@ -63,12 +65,13 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
 
     private final XMLInputFactory factory;
     private final int limit;
-    private final Route.Step[] route;
-    private final Map<String, Integer> groups;
-    private final Projection[] built;
+    private final Routes routes;
+    private final int[] picks;
+    private final RecordFields[] fields;
+    private final boolean[] images;
     private final boolean image;
 
-    /// A reader for one template.
+    /// A reader of one route.
     ///
     /// @param route  where the records are within each document's root element
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
@@ -78,8 +81,8 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         this(route, fields, image, WholeStream.LIMIT);
     }
 
-    /// A reader for one template, its text and images bounded by a limit of the caller's, so that a
-    /// test can pass one less than the heap.
+    /// A reader of one route, its text and images bounded by a limit of the caller's, so that a test
+    /// can pass one less than the heap.
     ///
     /// @param route  where the records are within each document's root element
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
@@ -88,17 +91,41 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     /// @param limit  the most a text and a record's image read forward may be, past which the
     ///               record is unreadable
     XmlReader(final Route route, final Projection fields, final boolean image, final int limit) {
+        this(List.of(new Pick(route, fields, image)), limit);
+    }
+
+    /// A reader of routes walked at once (design 51 step 4b2), as XML reads them ([XmlRoutes]), its
+    /// text and images bounded by a limit.
+    ///
+    /// @param picks each route, within each document's root element, and what is read of the
+    ///              records at it, which [XmlFormat#checkRoutes] took
+    /// @param limit the most a text and a record's image read forward may be, past which the
+    ///              record is unreadable
+    XmlReader(final List<Pick> picks, final int limit) {
         this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
         this.limit = limit;
-        this.image = image;
-        this.route = route.steps().toArray(new Route.Step[0]);
-        final List<String> names = fields.names();
-        this.groups = new HashMap<>();
-        this.built = new Projection[names.size() + 1];
-        for (int i = 0; i < names.size(); i++) {
-            this.groups.putIfAbsent(names.get(i), i + 1);
-            this.built[i + 1] = fields.member(names.get(i));
+        // A route that reaches nothing as XML reads it is walked by none
+        final List<Route> read = new ArrayList<>();
+        final List<Integer> walked = new ArrayList<>();
+        this.fields = new RecordFields[picks.size()];
+        this.images = new boolean[picks.size()];
+        boolean any = false;
+        for (int pick = 0; pick < picks.size(); pick++) {
+            final Route asRead = XmlRoutes.asRead(picks.get(pick).route());
+            if (asRead != null) {
+                read.add(asRead);
+                walked.add(pick);
+            }
+            fields[pick] = RecordFields.of(picks.get(pick).fields());
+            images[pick] = picks.get(pick).image();
+            any |= images[pick];
         }
+        this.routes = Routes.of(read);
+        this.picks = new int[walked.size()];
+        for (int route = 0; route < walked.size(); route++) {
+            this.picks[route] = walked.get(route);
+        }
+        this.image = any;
     }
 
     @Override
@@ -116,14 +143,14 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         } catch (final IllegalStateException e) {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
-        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, image, limit,
-                route, groups, built);
+        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, images, limit,
+                routes, picks, fields);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new XmlRecords(factory, new Utf8Reader(new ByteArrayInputStream(data, from, to - from), false, limit),
-                data, from, at -> null, false, limit, route, groups, built);
+                data, from, at -> null, new boolean[images.length], limit, routes, picks, fields);
     }
 
     // Woodstox's factory, the most text it reads at once this limit. Woodstox counts a text it passes

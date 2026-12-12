@@ -20,7 +20,7 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -197,11 +197,10 @@ class TestStroomFormats {
         }
 
         @Override
-        public RecordReader reader(final Route route,
-                                   final Map<String, String> options,
-                                   final Projection fields,
-                                   final boolean image) {
-            routes.add(route);
+        public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
+            for (final Pick pick : picks) {
+                routes.add(pick.route());
+            }
             return stream -> Records.unreadable("a test's format reads nothing");
         }
     }

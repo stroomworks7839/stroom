@@ -17,9 +17,10 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.StreamSource;
 
 import java.util.List;
@@ -71,7 +72,7 @@ public final class XmlFormat implements RecordFormat {
                 if (prefixed(member.name())) {
                     return unprefixed(member.name(), "its route " + route.text());
                 }
-                text = member.name().startsWith("@") || "#text".equals(member.name());
+                text = XmlRoutes.text(member.name());
             }
         }
         return null;
@@ -88,14 +89,23 @@ public final class XmlFormat implements RecordFormat {
         return null;
     }
 
+    /// Routes that could be walked at once as written may not be as XML reads them ([XmlRoutes]): a
+    /// name without an index is each element of it, so `a.b` and `a[*].b` reach the same elements;
+    /// and an element's `#text` is known only at its end, so a route to it cannot go beside one into
+    /// its children.
+    ///
+    /// @param routes the routes a mode's paths pick
+    /// @return why they cannot be read at once, naming the two that clash, or null where they can
     @Override
-    public RecordReader reader(final Route route,
-                               final Map<String, String> options,
-                               final Projection fields,
-                               final boolean image) {
+    public String checkRoutes(final List<Route> routes) {
+        return XmlRoutes.clash(routes);
+    }
+
+    @Override
+    public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
         // Group 0 is the record's own bytes (X5): free over a region held, and copied as read, where
-        // the template reads it, over a stream read forward (Q-S2)
-        return new XmlReader(route, fields, image);
+        // a template reads it, over a stream read forward (Q-S2)
+        return new XmlReader(picks, WholeStream.LIMIT);
     }
 
     // Whether a name has a prefix, which a local name has not (X7)

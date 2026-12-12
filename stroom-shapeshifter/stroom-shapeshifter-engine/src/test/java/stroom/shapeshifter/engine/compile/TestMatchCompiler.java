@@ -22,7 +22,7 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
 import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -232,10 +232,7 @@ class TestMatchCompiler {
                     }
 
                     @Override
-                    public RecordReader reader(final Route route,
-                                               final Map<String, String> options,
-                                               final Projection fields,
-                                               final boolean image) {
+                    public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
                         throw new AssertionError("a refused template was given a reader");
                     }
                 })

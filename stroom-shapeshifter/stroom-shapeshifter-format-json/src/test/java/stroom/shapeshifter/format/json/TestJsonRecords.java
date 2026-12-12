@@ -17,8 +17,10 @@
 package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -109,6 +111,37 @@ class TestJsonRecords {
     void aQuotedNameOnTheRouteIsTheMemberSpeltSo() {
         assertThat(names("{\"a.b\": {\"$oid\": [{\"name\": \"q\"}]}}", "[\"a.b\"][\"$oid\"][*]"))
                 .containsExactly("q");
+    }
+
+    @Test
+    void routesWalkedAtOnceAnswerEachRecordByItsPickInTheDocumentsOrder() {
+        // design 51 step 4b2: one pass, each route's records at its own pick, its fields its own
+        final JsonReader reader = new JsonReader(List.of(
+                new Pick(Route.parse("items[*]"), Projection.whole(List.of("x", "sku")), false),
+                new Pick(Route.parse("head"), Projection.whole(List.of("id")), true)), WholeStream.LIMIT);
+
+        final List<Read> reads = readBoth(reader, "{\"head\": {\"id\": \"h\", \"sku\": \"no\"}, \"skip\": [1],"
+                                                  + " \"items\": [{\"sku\": \"a\"}, {\"sku\": \"b\", \"id\": 9}]}", 3);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(1, 0, 0);
+        assertThat(reads.get(0).groups()).containsExactly(TypedValue.of("{\"id\":\"h\",\"sku\":\"no\"}"),
+                TypedValue.of("h"), null);
+        // An image only where its pick reads one, and the fields at the pick's own groups
+        assertThat(reads.get(1).groups()).containsExactly(null, null, TypedValue.of("a"));
+        assertThat(reads.get(2).groups()).containsExactly(null, null, TypedValue.of("b"));
+    }
+
+    @Test
+    void anElementAPlaceNamesIsGoneOnFromByEveryRouteThroughIt() {
+        final JsonReader reader = new JsonReader(List.of(
+                new Pick(Route.parse("a[0].x"), Projection.whole(List.of("n")), false),
+                new Pick(Route.parse("a[*].y"), Projection.whole(List.of("n")), false)), WholeStream.LIMIT);
+
+        final List<Read> reads = readBoth(reader, "{\"a\": [{\"y\": {\"n\": 1}, \"x\": {\"n\": 2}},"
+                                                  + " {\"x\": {\"n\": 3}, \"y\": {\"n\": 4}}]}", 2);
+
+        assertThat(reads).extracting(Read::answer, read -> read.groups()[1])
+                .containsExactly(tuple(1, integer(1)), tuple(0, integer(2)), tuple(1, integer(4)));
     }
 
     @Test

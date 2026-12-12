@@ -29,8 +29,10 @@ import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
 import stroom.shapeshifter.engine.function.Purity;
@@ -274,80 +276,120 @@ final class BodyCompiler {
         return reads == Encoding.RAW ? null : reads;
     }
 
-    /// A mode of records as an apply enters it: the union of the fields its templates read, in the
-    /// order they are first read, template by template, and the paths read of each (design 51
-    /// M15); each template's groups as indexes into it; and, where the apply dispatches a reader's
-    /// events, the reader, told the union and asked for an image where any template reads group 0
-    /// (design 50 §4.3).
+    /// A mode of records as an apply enters it: its paths' routes, each a pick (design 51 step 4b2),
+    /// and at each the union of the fields its paths read, in the order they are first read,
+    /// template by template, and the paths read of each (design 51 M15); each template's groups as
+    /// indexes into its pick's union; and, where the apply dispatches a reader's events, the reader,
+    /// told the picks, each asked for an image where a path at it reads group 0 (design 50 §4.3).
     private RecordLevel recordLevel(final CompiledOp.Apply apply,
                                     final Reads.Read read,
                                     final Projections projections) {
         final RecordFormat format = read == null ? null : formats.format(read.format());
         final CompiledTemplate[] candidates = apply.candidates();
-        final Map<String, Integer> union = new LinkedHashMap<>();
-        final Map<String, Projection> built = new LinkedHashMap<>();
-        boolean image = false;
+        // Each route the mode's paths pick, in the order they are first picked, and the template
+        // that first picks it, which a format's refusal names
+        final Map<Route, Integer> routes = new LinkedHashMap<>();
+        final List<String> picks = new ArrayList<>();
+        final List<Map<String, Integer>> unions = new ArrayList<>();
+        final List<Map<String, Projection>> built = new ArrayList<>();
+        final List<Boolean> images = new ArrayList<>();
+        final int[] at = new int[candidates.length];
         String readsAlone = null;
         int readers = 0;
-        // The route the mode's paths pick, which is one (TemplateUses.refuseRoutes)
-        Route route = Route.ROOT;
-        String picks = null;
-        for (final CompiledTemplate candidate : candidates) {
-            if (candidate.match() instanceof final CompiledMatch.Path record) {
-                route = record.route();
-                picks = candidate.template().name();
-                final String[] groupNames = record.groupNames();
-                for (int group = 1; group < groupNames.length; group++) {
-                    union.putIfAbsent(groupNames[group], union.size() + 1);
-                }
-                final Projection fields = projections.fields(candidate);
-                for (final String field : fields.names()) {
-                    final Projection member = fields.member(field);
-                    if (member != null) {
-                        built.merge(field, member, Projection::union);
-                    }
-                }
-                image |= record.image();
-                readsAlone = candidate.template().name();
-                readers++;
+        for (int i = 0; i < candidates.length; i++) {
+            at[i] = Routes.NONE;
+            if (!(candidates[i].match() instanceof final CompiledMatch.Path record)) {
+                continue;
             }
+            final Integer known = routes.putIfAbsent(record.route(), routes.size());
+            final int pick = known == null ? routes.size() - 1 : known;
+            if (known == null) {
+                picks.add(candidates[i].template().name());
+                unions.add(new LinkedHashMap<>());
+                built.add(new LinkedHashMap<>());
+                images.add(false);
+            }
+            at[i] = pick;
+            final String[] groupNames = record.groupNames();
+            final Map<String, Integer> union = unions.get(pick);
+            for (int group = 1; group < groupNames.length; group++) {
+                union.putIfAbsent(groupNames[group], union.size() + 1);
+            }
+            final Projection fields = projections.fields(candidates[i]);
+            for (final String field : fields.names()) {
+                final Projection member = fields.member(field);
+                if (member != null) {
+                    built.get(pick).merge(field, member, Projection::union);
+                }
+            }
+            images.set(pick, images.get(pick) || record.image());
+            readsAlone = candidates[i].template().name();
+            readers++;
+        }
+        final List<Route> picked = new ArrayList<>(routes.keySet());
+        if (picked.isEmpty()) {
+            // A mode of named templates alone reads at the value it is handed, and offers its
+            // records to none
+            picked.add(Route.ROOT);
+            picks.add(null);
+            unions.add(new LinkedHashMap<>());
+            built.add(new LinkedHashMap<>());
+            images.add(false);
+        }
+        int widest = 1;
+        for (final Map<String, Integer> union : unions) {
+            widest = Math.max(widest, union.size() + 1);
         }
         final int[][] indexes = new int[candidates.length][];
         for (int i = 0; i < candidates.length; i++) {
             if (candidates[i].match() instanceof final CompiledMatch.Path record) {
-                indexes[i] = indexes(record.groupNames(), union);
+                indexes[i] = indexes(record.groupNames(), unions.get(at[i]), widest);
             }
         }
-        final List<String> fields = new ArrayList<>(union.keySet());
-        final Projection projection = Projection.record(fields, built);
-        final TypedValue[] keys = new TypedValue[fields.size() + 1];
-        for (int i = 0; i < fields.size(); i++) {
-            keys[i + 1] = TypedValue.of(fields.get(i));
+        final List<Pick> made = new ArrayList<>();
+        final TypedValue[][] keys = new TypedValue[picked.size()][];
+        for (int pick = 0; pick < picked.size(); pick++) {
+            final List<String> fields = new ArrayList<>(unions.get(pick).keySet());
+            keys[pick] = new TypedValue[fields.size() + 1];
+            for (int i = 0; i < fields.size(); i++) {
+                keys[pick][i + 1] = TypedValue.of(fields.get(i));
+            }
+            if (format != null) {
+                final String refused = format.checkFields(fields);
+                if (refused != null) {
+                    throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
+                                              + "', read as " + read.format() + ": " + refused);
+                }
+                final String routeRefused = format.check(picked.get(pick), read.options());
+                if (routeRefused != null) {
+                    throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
+                                              + "', read as " + read.format() + ", to template '" + picks.get(pick)
+                                              + "': " + routeRefused);
+                }
+            }
+            made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), images.get(pick)));
         }
-        final String refused = format == null ? null : format.checkFields(fields);
-        if (refused != null) {
-            throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
-                                      + "', read as " + read.format() + ": " + refused);
+        if (format != null && picked.size() > 1) {
+            final String refused = format.checkRoutes(picked);
+            if (refused != null) {
+                throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
+                                          + "', read as " + read.format() + ", to templates '"
+                                          + String.join("', '", picks) + "': " + refused);
+            }
         }
-        final String routeRefused = format == null ? null : format.check(route, read.options());
-        if (routeRefused != null) {
-            throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
-                                      + "', read as " + read.format() + ", to template '" + picks + "': "
-                                      + routeRefused);
-        }
-        return new RecordLevel(keys, indexes, projection, route,
-                format == null ? null : format.reader(route, read.options(), projection, image),
+        return new RecordLevel(keys, indexes, at, List.copyOf(made), Routes.of(picked),
+                format == null ? null : format.reader(made, read.options()),
                 format == null ? null : format.name(),
                 readers == 1 ? readsAlone : null,
-                format != null && format.access() == StreamSource.Access.SEEKABLE,
-                image);
+                format != null && format.access() == StreamSource.Access.SEEKABLE);
     }
 
     /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in
-    /// order, as a mode of one template's are, so that it copies nothing.
-    private static int[] indexes(final String[] groupNames, final Map<String, Integer> union) {
+    /// order and as many as the reading's array holds, as a mode of one template's are, so that it
+    /// copies nothing.
+    private static int[] indexes(final String[] groupNames, final Map<String, Integer> union, final int widest) {
         final int[] indexes = new int[groupNames.length];
-        boolean same = groupNames.length == union.size() + 1;
+        boolean same = groupNames.length == widest;
         for (int group = 1; group < groupNames.length; group++) {
             indexes[group] = union.get(groupNames[group]);
             same &= indexes[group] == group;

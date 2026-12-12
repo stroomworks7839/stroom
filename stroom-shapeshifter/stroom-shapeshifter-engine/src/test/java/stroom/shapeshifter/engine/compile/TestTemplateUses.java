@@ -19,9 +19,9 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
-import stroom.shapeshifter.engine.fixture.FakeFormat;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
+import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 
@@ -74,11 +74,8 @@ class TestTemplateUses {
 
     // ---- native modes (design 42 §3) ----
 
-    private static final FormatRegistry JSON = FormatRegistry.builder()
-            .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {
-                throw new AssertionError("not run");
-            }))
-            .build();
+    // JSON's own format, which walks a mode's paths at several routes (design 51 step 4b2)
+    private static final FormatRegistry JSON = FormatRegistry.builder().register(new JsonFormat()).build();
 
     /// The document dispatches to mode `records`, whose templates are those given; `words` is a
     /// byte mode that a `records` template may dispatch into, or be dispatched from.
@@ -244,12 +241,19 @@ class TestTemplateUses {
     }
 
     @Test
-    void pathsOfOneModeAtRoutesThatDoNotNestAreRefusedUntilReadersWalkSeveral() {
-        assertThatThrownBy(() -> compileWithJson(routed("items[*]", "orders[*]")))
+    void pathsOfOneModeAtRoutesApartAreWalkedAtOnce() {
+        compileWithJson(routed("items[*]", "orders[*]"));
+        compileWithJson(routed("items[0].a", "items[*].b"));
+        compileWithJson(routed("items[0]", "items[1]"));
+    }
+
+    @Test
+    void pathsOfOneModeThatWouldReachARecordTogetherAreRefused() {
+        assertThatThrownBy(() -> compileWithJson(routed("items[*]", "items[0]")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Templates 'outer' and 'deeper' pick 'items[*]' and 'orders[*]' in mode 'inner': a"
-                            + " mode's paths are at one route until a reader walks several at once"
-                            + " (design 51 step 4b2)");
+                .hasMessage("Templates 'outer' and 'deeper' pick 'items[*]' and 'items[0]' in mode 'inner', which"
+                            + " reach a record together: a record is at one route of its mode, offered to the paths"
+                            + " at it (design 51 M14)");
     }
 
     @Test

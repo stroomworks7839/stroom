@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.engine.format;
 
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
 import stroom.shapeshifter.engine.value.StreamSource;
 
@@ -77,10 +76,7 @@ class TestFormatRegistry {
             }
 
             @Override
-            public RecordReader reader(final Route route,
-                                       final Map<String, String> options,
-                                       final Projection fields,
-                                       final boolean image) {
+            public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
                 throw new AssertionError("not made");
             }
         };

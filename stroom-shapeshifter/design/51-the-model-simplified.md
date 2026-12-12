@@ -1143,6 +1143,58 @@ whether the per-record test or the value carried through `dispatch` costs it is 
 `regex_lines` (−3.6) and `avro_users` (−6.0) owe their means to single slow forks (767 against
 about 915; 318 against about 385), the bimodal kind; the rest are within ±3.6 and of mixed sign.
 
+**Built, 4b2, 2026-12-10.** A mode's paths may pick several routes, and one reading walks them all
+at once. A format is handed a `Pick` for each route, its fields and whether a path at it reads group
+0, and `Records.next` answers each record with the index of the pick it is at; `Level.offer`
+offers it to the paths at that route alone. Each route's fields are its own, numbered from 1, so a
+header's fields never widen an item's. `Routes`, in the format seam, is the one automaton over the
+routes, and the JSON, XML and Parquet readers and the engine's own values all walk it: a member
+leads by its name and an element by its place, a place one route names and every other route's
+every element both.
+
+Decided here, where the design is silent:
+
+- **What clashes is what the walk says.** `Routes.clash` is the walk's own account of two routes
+  that reach one value together, or one inside what the other reaches; the compile refuses a mode
+  whose routes clash, as M14 refused one inside another, and so does a reader made of them. Two
+  routes at one place, `items[0]` and `items[*]`, are refused as reaching a record together.
+- **Records come in the order the input holds them**, whichever route reaches each. A map's members
+  are walked in the map's order, a Parquet row's columns in the file's, an XML element's attributes,
+  in the order its start tag holds them, before what lies inside it.
+- **A record no path at its route takes is counted among them all**: a strict level says it by its
+  place in the reading, as before.
+- **XML reads routes as it reads one** ([`XmlRoutes`]): a name without an index is each element of
+  that name, an element a list of one, the root element too. Routes apart as written but not as
+  XML reads them, `e.v` and `e[*].v`, are refused, naming both; so is a route to an element's
+  `#text` beside one into its children, whose text is known only at its end. An attribute beside a
+  route into its element lies in the start tag. A route that reaches nothing as XML reads it is
+  walked by none, beside the others.
+- **A value handed to a mode of paths is built along their routes.** Since 4b1 moved the route
+  onto the paths, the projection of a value dispatched into them read their fields as the value's
+  own members, so a path at any route but the root was handed nothing; it now reads them along
+  the route, as a reader does.
+- **The editor names every route** on the reader's line, and a new path joins the mode's first.
+
+Tested: the automaton, state by state, its clashes and its walk; each reader over several routes,
+held and read forward, each record's pick, fields and image; XML's attributes, text and children
+read at once, and its refusals; a strict level's count across routes; values handed, at one route
+and at two. Twenty-three mutants, one per rule, each caught by a failed assertion.
+
+Measured: against 4b1, three rounds of five forks, the reader rows' runs are level
+(`json_native` -0.2%, `xml_native` +2.5%, `json_in_log_line` -0.1%, pooled medians; each round
+within ±1.3% but `xml_native`'s third, +4.5%), and so are two of their compiles; `json_native`'s
+compile is 8.5% slower, about 0.3 µs a project. The first measure had it 11% slower and allocating
+4.6 KB more: the automaton was built three times a compile through the general subset build. A
+mode of one route can clash with nothing, and is now built as the chain it is, which halved the
+allocation; what is left is spread over the per-route structures, no frame above 2.5% of the
+compile, the automaton built once by the level and once by the reader. Handing the reader the
+level's automaton across the format seam would take the larger part, at the cost of the seam
+carrying it.
+
+Not reached yet: the collection dispatched anywhere but into paths still ends the run, as 4b1
+left it. No editor control picks a second route: the reader's line names each, and a second is
+written in the match's text.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,

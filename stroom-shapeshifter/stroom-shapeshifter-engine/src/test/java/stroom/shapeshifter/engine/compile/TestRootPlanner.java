@@ -17,7 +17,6 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.Project;
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
@@ -25,7 +24,7 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.exec.Run;
 import stroom.shapeshifter.engine.format.FormatRegistry;
-import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
@@ -416,11 +415,8 @@ class TestRootPlanner {
         }
 
         @Override
-        public RecordReader reader(final Route route,
-                                   final Map<String, String> options,
-                                   final Projection fields,
-                                   final boolean image) {
-            return new JsonFormat().reader(route, options, fields, image);
+        public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
+            return new JsonFormat().reader(picks, options);
         }
     }
 
@@ -444,12 +440,9 @@ class TestRootPlanner {
         }
 
         @Override
-        public RecordReader reader(final Route route,
-                                   final Map<String, String> options,
-                                   final Projection fields,
-                                   final boolean image) {
+        public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
             // JSON's reader: what makes it seek is what it says, not how it reads
-            return new JsonFormat().reader(route, options, fields, image);
+            return new JsonFormat().reader(picks, options);
         }
     }
 }

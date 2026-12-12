@@ -218,9 +218,26 @@ class TestReadForms {
     }
 
     @Test
+    void aModeWhosePathsPickSeveralRoutesIsSaidToReadAtEach() {
+        // A reader walks every route its mode's paths pick at once (design 51 step 4b2)
+        final Project project = new Project("p", 5, null, List.of(
+                Templates.withMatch(Templates.create("head", "doc", false),
+                        new MatchExpression.Path(Route.parse("head"))),
+                Templates.withMatch(Templates.create("item", "doc", false),
+                        new MatchExpression.Path(Route.parse("items[*]"))),
+                Templates.withMatch(Templates.create("other", "doc", false),
+                        new MatchExpression.Path(Route.parse("head")))), null);
+
+        assertThat(ReadForms.routes(project, "doc")).containsExactly(Route.parse("head"), Route.parse("items[*]"));
+        assertThat(ReadForms.readLine(call("json", Map.of()), project, into("doc")))
+                .isEqualTo("json, its records at head and items[*]");
+        assertThat(ReadForms.newPath(project, "doc")).isEqualTo(new MatchExpression.Path(Route.parse("head")));
+    }
+
+    @Test
     void aNewPathIsAtItsModesRouteOrTheRoot() {
-        // A template made a path, by the line, the workbench or the panel, joins its mode's route,
-        // which the compile allows a mode one of; a root path there would hold the others
+        // A template made a path, by the line, the workbench or the panel, joins its mode's first
+        // route; a root path there would hold the others
         final Project project = new Project("p", 5, null, List.of(
                 Templates.withMatch(Templates.create("person", "people", false),
                         new MatchExpression.Path(Route.parse("people[*]")))), null);

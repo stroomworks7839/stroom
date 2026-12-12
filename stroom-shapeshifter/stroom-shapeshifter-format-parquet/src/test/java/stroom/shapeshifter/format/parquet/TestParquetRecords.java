@@ -17,8 +17,10 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.value.TypedValue;
 import stroom.shapeshifter.format.parquet.ParquetFiles.Read;
 
@@ -129,6 +131,36 @@ class TestParquetRecords {
                 .open(file, 0, file.length), 2);
 
         assertThat(reads.getFirst().groups()).containsExactly(null, map("street", TypedValue.of("High Street")), null);
+    }
+
+    @Test
+    void routesWalkedAtOnceAnswerEachRecordByItsPickInTheColumnsOrder() {
+        // design 51 step 4b2: each row's records at every route, each pick's fields its own
+        final byte[] file = people();
+        final ParquetReader reader = new ParquetReader(List.of(
+                new Pick(Route.parse("orders[*]"), Projection.whole(List.of("qty", "sku")), false),
+                new Pick(Route.parse("address"), Projection.whole(List.of("city")), false)));
+
+        final List<Read> reads = ParquetFiles.read(reader.open(file, 0, file.length), 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(1, 0, 0, 0, Records.END);
+        assertThat(reads.get(0).groups()).containsExactly(null, TypedValue.of("Leeds"), null);
+        assertThat(reads.get(1).groups()).containsExactly(null, integer(2), TypedValue.of("a1"));
+        assertThat(reads.get(3).groups()).containsExactly(null, integer(1), TypedValue.of("c3"));
+    }
+
+    @Test
+    void routesThroughOneStructAskForEachMemberTheyGoOnBy() {
+        final byte[] file = profiles();
+        final ParquetReader reader = new ParquetReader(List.of(
+                new Pick(Route.parse("profile.home"), Projection.whole(List.of("number")), false),
+                new Pick(Route.parse("profile.city"), Projection.whole(List.of()), false)));
+
+        final List<Read> reads = ParquetFiles.read(reader.open(file, 0, file.length), 1);
+
+        // The struct's members in the file's order: city, then home
+        assertThat(reads).extracting(Read::answer).containsExactly(1, 0, Records.END);
+        assertThat(reads.get(1).groups()).containsExactly(null, integer(5));
     }
 
     @Test
@@ -282,7 +314,8 @@ class TestParquetRecords {
                 throw new NoClassDefFoundError("Could not initialize class org.xerial.snappy.Snappy");
             }
         };
-        final Records records = new ParquetRecords(failing, new Route.Step[0], Projection.whole(List.of("id")));
+        final Records records = new ParquetRecords(failing, Routes.of(List.of(Route.ROOT)),
+                new Projection[]{Projection.whole(List.of("id"))});
         final TypedValue[] groups = new TypedValue[2];
 
         assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);

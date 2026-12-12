@@ -18,8 +18,10 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -131,6 +133,99 @@ class TestXmlRecords {
         assertThat(groupZeros("<w>\n  <c>inner</c>\n</w>", "#text")).isEmpty();
         assertThat(groupZeros(input, "p[*].@Name.x")).isEmpty();
         assertThat(groupZeros(input, "p[*].@Name[1]")).isEmpty();
+    }
+
+    @Test
+    void routesWalkedAtOnceAnswerEachRecordByItsPickInTheDocumentsOrder() {
+        // design 51 step 4b2: a name with no index is each element of it, as one route reads it alone
+        final String input = "<doc><item><sku>a</sku></item><head><id>h</id></head><item><sku>b</sku></item></doc>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("item"), Projection.whole(List.of("x", "sku")), true),
+                new Pick(Route.parse("head"), Projection.whole(List.of("id")), true)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 3);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(0, 1, 0);
+        assertThat(reads).extracting(read -> read.groups()[1], read -> read.groups()[2]).containsExactly(
+                tuple(null, TypedValue.of("a")), tuple(TypedValue.of("h"), null), tuple(null, TypedValue.of("b")));
+        assertThat(reads.get(1).groups()[0].asString()).isEqualTo("<head><id>h</id></head>");
+    }
+
+    @Test
+    void anElementsAttributesAreRecordsBeforeWhatLiesInsideIt() {
+        final String input = "<r><p id=\"1\" k=\"x\"><v>a</v><v>b</v></p><p k=\"y\"/></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("p.@id"), Projection.whole(List.of()), false),
+                new Pick(Route.parse("p.v"), Projection.whole(List.of()), true),
+                new Pick(Route.parse("p.@k"), Projection.whole(List.of()), false)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 1);
+
+        assertThat(reads).extracting(Read::answer, read -> read.groups()[0].asString()).containsExactly(
+                tuple(0, "1"), tuple(2, "x"), tuple(1, "<v>a</v>"), tuple(1, "<v>b</v>"), tuple(2, "y"));
+        // An attribute lies in its start tag where the walk goes on into its element
+        assertThat(reads.get(0).start()).isEqualTo(3);
+        assertThat(reads.get(0).end()).isEqualTo(3 + "<p id=\"1\" k=\"x\">".length());
+    }
+
+    @Test
+    void anElementsAttributesComeInTheOrderItsStartTagHoldsThemNotTheRoutes() {
+        final String input = "<r><e a=\"1\" b=\"2\"/><e b=\"3\" a=\"4\"/></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("e.@b"), Projection.whole(List.of()), false),
+                new Pick(Route.parse("e.@a"), Projection.whole(List.of()), false)), WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
+                .extracting(Read::answer, read -> read.groups()[0].asString())
+                .containsExactly(tuple(1, "1"), tuple(0, "2"), tuple(0, "3"), tuple(1, "4"));
+    }
+
+    @Test
+    void anAttributeWhoseLocalNameTwoNamespacesShareIsOneRecordTheLast() {
+        final String input = "<r xmlns:x=\"urn:x\"><e x:a=\"1\" a=\"2\" b=\"3\"/></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("e.@a"), Projection.whole(List.of()), false),
+                new Pick(Route.parse("e.@b"), Projection.whole(List.of()), false)), WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
+                .extracting(Read::answer, read -> read.groups()[0].asString())
+                .containsExactly(tuple(0, "2"), tuple(1, "3"));
+    }
+
+    @Test
+    void anElementsAttributeAndItsTextAreReadAtOnce() {
+        final String input = "<r><p id=\"1\">t</p></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("p.#text"), Projection.whole(List.of()), false),
+                new Pick(Route.parse("p.@id"), Projection.whole(List.of()), false)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 1);
+
+        assertThat(reads).extracting(Read::answer, read -> read.groups()[0].asString())
+                .containsExactly(tuple(1, "1"), tuple(0, "t"));
+    }
+
+    @Test
+    void anIndexCountsTheElementsOfItsNameAloneBesideOtherNames() {
+        final String input = "<r><a>a0</a><b>b0</b><a>a1</a><b>b1</b><b>b2</b></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("a[1]"), Projection.whole(List.of()), true),
+                new Pick(Route.parse("b[1]"), Projection.whole(List.of()), true)), WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
+                .extracting(Read::answer, read -> read.groups()[0].asString())
+                .containsExactly(tuple(0, "<a>a1</a>"), tuple(1, "<b>b1</b>"));
+    }
+
+    @Test
+    void aRouteThatReachesNothingAsXmlReadsItIsWalkedByNoneBesideTheOthers() {
+        final String input = "<r><only>x</only><e>y</e></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("only[*][1]"), Projection.whole(List.of()), true),
+                new Pick(Route.parse("e"), Projection.whole(List.of()), true)), WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
+                .extracting(Read::answer, read -> read.groups()[0].asString()).containsExactly(tuple(1, "<e>y</e>"));
     }
 
     @Test

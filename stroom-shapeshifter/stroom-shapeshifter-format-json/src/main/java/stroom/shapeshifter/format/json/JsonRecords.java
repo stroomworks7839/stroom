@@ -16,9 +16,10 @@
 
 package stroom.shapeshifter.format.json;
 
-import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.RecordFields;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.format.TextInput;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -37,21 +38,21 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Locale;
-import java.util.Map;
 import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.regex.Pattern;
 
 /// One region read as JSON (design 42 §9b step 1c, rulings P2–P4): each top-level value in turn,
-/// the route walked within it, and each node the route reaches a record.
+/// the routes walked within it at once ([Routes], design 51 step 4b2), and each node a route
+/// reaches a record at that route's pick, in the order the document holds them.
 ///
-/// **The walk.** The route's steps are the containers to go into, a member by name in an object
-/// and an element, or every element, of an array; whatever is not on the route is skipped by
-/// Jackson unbuilt, and a value that is not the container its step needs is passed over, so a
-/// route finds what is there and nothing else. A member named twice on the route is gone into at
-/// each, being what the document holds, where a field named twice keeps the last.
+/// **The walk.** The routes' steps are the containers to go into, a member by name in an object
+/// and an element, or every element, of an array; whatever is on no route is skipped by Jackson
+/// unbuilt, and a value that is not a container a step goes into is passed over, so a route finds
+/// what is there and nothing else. A member named twice on a route is gone into at each, being what
+/// the document holds, where a field named twice keeps the last.
 ///
-/// **A record** fills the groups its template reads, by member name, and skips every other member
+/// **A record** fills the groups its pick reads, by member name, and skips every other member
 /// unbuilt. A string is UTF-8 bytes; an integer an integer, or its text where a `long` cannot hold
 /// it (P4); a fraction or exponent a double, or its text where a `double` cannot; `true` and
 /// `false` booleans; an object a map and an array a list, filled all the way down; and `null`
@@ -83,20 +84,19 @@ final class JsonRecords implements Records {
     private final JsonFactory factory;
     private final Function<JsonFactory, JsonParser> source;
     private final LongFunction<String> shortfall;
-    private final Route.Step[] route;
-    private final Map<String, Integer> fields;
-    private final Projection[] built;
-    private final boolean image;
+    private final Routes routes;
+    private final RecordFields[] fields;
+    private final boolean[] images;
     private final Image compact;
 
     /// Made at the first [#next], where what Jackson throws making it is an answer, not a throw.
     private JsonParser parser;
 
-    /// The route's containers entered: the one at step `i` is entered when `entered > i`.
-    private int entered;
-
-    /// Within each entered array, how many elements have gone by.
+    /// The containers entered on the routes, outermost first: the state of each, and within each
+    /// array, how many elements have gone by.
+    private final int[] states;
     private final int[] elements;
+    private int entered;
 
     private boolean done;
     private long start = NOWHERE;
@@ -116,29 +116,31 @@ final class JsonRecords implements Records {
     ///                  length, or bytes not text in its encoding; or null where it ended whole, or
     ///                  past the place. Asked at its end, and where Jackson cannot read it, which a
     ///                  region cut short in a value is
-    /// @param route     the steps from each top-level value to its records
-    /// @param fields    the group of each field the templates name, by name
-    /// @param built     what is built of each field, by group from 1: its projection, or null where
-    ///                  no template reads it (design 51 M15)
-    /// @param image     whether each record's compact form is made, as group 0
+    /// @param routes    the routes from each top-level value to its records, by pick
+    /// @param fields    by pick, the group of each field its templates name, and what is built of
+    ///                  each (design 51 M15)
+    /// @param images    by pick, whether each record's compact form is made, as group 0
     /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
                 final Function<JsonFactory, JsonParser> source,
                 final LongFunction<String> shortfall,
-                final Route.Step[] route,
-                final Map<String, Integer> fields,
-                final Projection[] built,
-                final boolean image,
+                final Routes routes,
+                final RecordFields[] fields,
+                final boolean[] images,
                 final int limit) {
         this.factory = factory;
         this.source = source;
         this.shortfall = shortfall;
-        this.route = route;
+        this.routes = routes;
         this.fields = fields;
-        this.built = built;
-        this.image = image;
+        this.images = images;
+        boolean image = false;
+        for (final boolean made : images) {
+            image |= made;
+        }
         this.compact = image ? new Image(limit) : null;
-        this.elements = new int[route.length];
+        this.states = new int[routes.depth()];
+        this.elements = new int[routes.depth()];
     }
 
     @Override
@@ -150,12 +152,13 @@ final class JsonRecords implements Records {
             if (parser == null && !opened()) {
                 return UNREADABLE;
             }
-            if (!seek()) {
+            final int pick = seek();
+            if (pick == Routes.NONE) {
                 return ended();
             }
-            read(groups);
+            read(groups, pick);
             problem = null;
-            return RECORD;
+            return pick;
         } catch (final JacksonException e) {
             // Where Jackson had read to: the text's end, where the fault is what ended it; before
             // it, Jackson's own
@@ -204,66 +207,71 @@ final class JsonRecords implements Records {
         return true;
     }
 
-    // Move to the first token of the next node the route reaches; false at the end of the region.
-    private boolean seek() {
+    // Move to the first token of the next node a route reaches: the route's pick, or NONE at the
+    // end of the region.
+    private int seek() {
         while (true) {
             if (entered == 0) {
                 if (parser.nextToken() == null) {
-                    return false;
+                    return Routes.NONE;
                 }
-                if (reached(0)) {
-                    return true;
+                final int pick = reached(Routes.START);
+                if (pick != Routes.NONE) {
+                    return pick;
                 }
                 continue;
             }
-            final int step = entered - 1;
+            final int level = entered - 1;
             final JsonToken token = parser.nextToken();
             if (token == JsonToken.END_OBJECT || token == JsonToken.END_ARRAY) {
-                entered = step;
+                entered = level;
                 continue;
             }
-            final boolean onRoute;
-            if (route[step] instanceof final Route.Step.Member member) {
-                onRoute = member.name().equals(parser.currentName());
+            final int state;
+            if (token == JsonToken.PROPERTY_NAME) {
+                state = routes.member(states[level], parser.currentName());
                 parser.nextToken();
-            } else if (route[step] instanceof final Route.Step.Index index) {
-                onRoute = elements[step]++ == index.index();
             } else {
-                onRoute = true;
+                state = routes.element(states[level], elements[level]++);
             }
-            if (!onRoute) {
+            if (state == Routes.NONE) {
                 parser.skipChildren();
-            } else if (reached(step + 1)) {
-                return true;
+                continue;
+            }
+            final int pick = reached(state);
+            if (pick != Routes.NONE) {
+                return pick;
             }
         }
     }
 
-    // The parser is at a value `steps` steps along the route: a record at the route's end, else
-    // entered when it is the container the next step goes into, and passed over when not.
-    private boolean reached(final int steps) {
-        if (steps == route.length) {
-            return true;
+    // The parser is at a value the walk is in `state` at: a record where a route ends, else entered
+    // when it is a container a route goes into, and passed over when not. The route's pick, or NONE.
+    private int reached(final int state) {
+        final int pick = routes.ends(state);
+        if (pick != Routes.NONE) {
+            return pick;
         }
-        final JsonToken needs = route[steps] instanceof Route.Step.Member
-                ? JsonToken.START_OBJECT
-                : JsonToken.START_ARRAY;
-        if (parser.currentToken() == needs) {
-            entered = steps + 1;
-            elements[steps] = 0;
+        final JsonToken token = parser.currentToken();
+        if (token == JsonToken.START_OBJECT && routes.goesIntoMembers(state)
+            || token == JsonToken.START_ARRAY && routes.goesIntoElements(state)) {
+            states[entered] = state;
+            elements[entered] = 0;
+            entered++;
         } else {
             parser.skipChildren();
         }
-        return false;
+        return Routes.NONE;
     }
 
-    // Read the record the parser is at into the groups, and note where it lies.
-    private void read(final TypedValue[] groups) {
+    // Read the record the parser is at into the groups, as its pick reads it, and note where it lies.
+    private void read(final TypedValue[] groups, final int pick) {
         Arrays.fill(groups, null);
         final JsonToken first = parser.currentToken();
         start = parser.currentTokenLocation().getByteOffset();
-        final JsonGenerator out = image ? imageWriter() : null;
-        if (first == JsonToken.START_OBJECT && !fields.isEmpty()) {
+        final JsonGenerator out = images[pick] ? imageWriter() : null;
+        final RecordFields read = fields[pick];
+        if (first == JsonToken.START_OBJECT && !read.isEmpty()) {
             if (out != null) {
                 out.writeStartObject();
             }
@@ -273,9 +281,9 @@ final class JsonRecords implements Records {
                     out.writeName(name);
                 }
                 parser.nextToken();
-                final Integer group = fields.get(name);
-                if (group != null && group < groups.length) {
-                    groups[group] = value(out, built[group]);
+                final int group = read.group(name);
+                if (group != 0 && group < groups.length) {
+                    groups[group] = value(out, read.built(group));
                 } else {
                     value(out, null);
                 }
