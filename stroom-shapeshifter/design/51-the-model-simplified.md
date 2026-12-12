@@ -1242,6 +1242,49 @@ fixes: all fifteen within ±2% of the base (throughput; largest `json_native` +1
 `ausearch_dispatch` −1.5%), inside the rounds' own spread. The fixes add a count per match and a
 save and restore per level entry; their measurement was still running when this was committed.
 
+**Built, 4d, 2026-12-12.** Under `any`, the compiler warns where a template's `where` reads a
+variable a sibling writes, naming the where's template, the variables and the sibling
+(`TemplateUses.lintAnyWheres`, from what `ReferenceCheck` saw each where read and each template
+write).
+
+Decided here, where the design is silent:
+
+- **A mode is under `any`** where any apply-templates dispatches into it with `any`, said or
+  inherited from the source, or it is the default mode the input goes to at the source's
+  dispatch, with no document template that applies templates where the root plan looks for one.
+  A stream root sends nothing there: its dispatches are its body's, counted as any template's.
+- **The document template is no one's sibling**: it runs once, before any level, so a variable
+  set there before dispatching is set before every match. Nor is it a template dispatched into.
+- **What a sibling writes** is every name it binds (a capture, a variable, a transform's target,
+  a put) or changes (an append, an insert, a put at a key, a remove, a clear), the change
+  counted against the declared name it starts from, through any accessors; and what the
+  templates it calls or dispatches into write, transitively: they run within its body.
+- **The reader's own matches nested in a sibling's body are the sibling's writes**: where the
+  sibling dispatches back into its mode, the reader's writes there happen in the sibling's turn
+  in list order, as any sibling's do, so they are warned of, naming the sibling.
+- **A template writing what its own where reads is not warned of**: its own earlier matches are
+  before this one in the data under `any` as elsewhere. Nor are names a template declares in
+  place, a parameter, a loop's `as` or a where's `let`, being its own.
+- **One warning for each where and sibling**, its variables listed, as the design says "naming
+  both".
+- **`classify` is not warned**, though its templates also run in list order: each runs on the
+  one content, so reading what an earlier one set for it is what `classify` is for. M13 names
+  `any` alone.
+
+The review found four: the document template counted as a sibling, and as a template dispatched
+into; a change through an accessor not counted as a write; the default mode put under `any` for
+a stream root; and a sibling's writes worked out again for every where. All four fixed, the last
+by working out each sibling's once.
+
+Tested: sixteen mutants (the mode under `any`, the template itself left out, calls followed, the
+where's reads, the binds and the changes written, the names in place left out, the sibling's
+mode; after the review, the document left out as sibling and as dispatched into, the stream
+root, the accessor's root and its write, the template itself and the sibling's mode again, the
+default mode's condition), each caught.
+
+Not measured: the warning is the compiler's, once per configuration, and returns at once where no
+where reads a variable; nothing a run does changes.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,

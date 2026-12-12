@@ -394,6 +394,146 @@ class TestWhere {
                 + KEEP.substring(9))), IMPURE).templates()).isNotEmpty();
     }
 
+    // Each line's tokens dispatched into mode `m` by the strategy given: `kv`'s where compares its
+    // key with `last`, which the line declares and `kv` itself writes, and `other` writes it too,
+    // itself or through the named template it calls, or dispatches its token back into `m`, where
+    // `kv` writes it; or `kv`'s where compares its key with the last of `seen`, and `other` appends
+    // to it; or `kv`'s where reads how many keys `by_key` holds, and `other` appends to a list in it
+    private static List<Message> written(final String dispatch, final String how) {
+        final String write = "{\"variable\": {\"name\": \"last\", \"body\": [{\"value-of\": GROUP1}]}}";
+        final String writes = switch (how) {
+            case "itself" -> write;
+            case "called" -> "{\"call-template\": {\"name\": \"remember\", \"with-param\": []}}";
+            case "nested" -> "{\"apply-templates\": {\"select\": GROUP1, \"mode\": \"m\", \"dispatch\": \"DISPATCH\"}}";
+            case "through" -> "{\"append\": {\"target\": {\"parts\": [{\"get\": {\"of\": \"by_key\","
+                              + " \"key\": GROUP1}}]}, \"select\": GROUP1}}";
+            default -> "{\"append\": {\"name\": \"seen\", \"select\": GROUP1}}";
+        };
+        final String read = switch (how) {
+            case "appended" -> "SEEN";
+            case "through" -> "{\"parts\": [{\"size\": {\"of\": \"by_key\"}}]}";
+            default -> "LAST";
+        };
+        final String where = "{\"test\": {\"eq\": {\"left\": {\"ref\": GROUP1}, \"right\": {\"ref\": READ}}}}"
+                .replace("READ", read);
+        return compile(project("""
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                 "declarations": [{"name": "last", "type": "scalar"}, {"name": "seen", "type": "list"},
+                                  {"name": "by_key", "type": "map"}],
+                 "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
+                 "body": [{"apply-templates": {"select": GROUP1, "mode": "m", "dispatch": "DISPATCH"}}]},
+                {"id": "KV", "name": "kv", "mode": "m",
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "where": WHERE},
+                 "body": [WRITE, {"value-of": GROUP2}]},
+                {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
+                 "match": {"regex": {"pattern": "([^;]*);"}},
+                 "body": [WRITES]},
+                {"id": "00000000-0000-0000-0000-000000000012", "name": "remember", "body": [WRITE]}
+                """.replace("WHERE", where)
+                .replace("WRITES", writes)
+                .replace("WRITE", write)
+                .replace("DISPATCH", dispatch)
+                .replace("LAST", variable("last"))
+                .replace("SEEN", "{\"parts\": [{\"last\": {\"of\": \"seen\"}}]}"))).warnings();
+    }
+
+    /// Design 51 M13: under `any`, a where reading a variable a sibling writes is warned of, naming
+    /// both, whether the sibling writes it itself, through a template it calls, by changing it or
+    /// something reached through it, or through the reader's own matches nested in its body, which
+    /// write in the sibling's turn; what the template writes itself at its own level is not.
+    @ParameterizedTest
+    @CsvSource({"itself, last", "called, last", "appended, seen", "through, by_key", "nested, last"})
+    void underAnyAWhereReadingWhatASiblingWritesIsWarnedOfNamingBoth(final String how, final String name) {
+        assertThat(written("any", how)).singleElement().satisfies(message -> {
+            assertThat(message.severity()).isEqualTo(Severity.WARNING);
+            assertThat(message.text()).startsWith("The where of template 'kv' reads '" + name + "', which template"
+                                                  + " 'other' writes, in mode 'm', dispatched with any:");
+        });
+    }
+
+    /// A where's let binds names of its own, so two siblings under `any` that each bind one of the
+    /// same name, and read it, share nothing to be warned of.
+    @Test
+    void underAnyTheNamesAWhereBindsItselfAreNoSiblingsToWarnOf() {
+        final String where = """
+                {"let": [{"substring": {"select": [GROUP1], "start": 1, "length": 2, "name": "prefix"}}],
+                 "test": {"eq": {"left": {"ref": PREFIX}, "right": {"value": "VALUE"}}}}
+                """.replace("GROUP1", group(1)).replace("PREFIX", variable("prefix"));
+        final String config = tokens("any", where.replace("VALUE", "ke"))
+                .replace("\"pattern\": \"([^;]*);\"}}", "\"pattern\": \"([^;]*);\"}, \"where\": "
+                                                       + where.replace("VALUE", "dr") + "}");
+
+        assertThat(compile(config).warnings()).isEmpty();
+        assertThat(run(config, "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
+    }
+
+    /// Strict, lax and lexer levels go in data order, and what the sibling wrote is the record before's.
+    @ParameterizedTest
+    @CsvSource({"strict", "lax", "lexer"})
+    void inDataOrderAWhereReadingWhatASiblingWritesIsNotWarnedOf(final String dispatch) {
+        for (final String how : List.of("itself", "called", "appended", "through", "nested")) {
+            assertThat(written(dispatch, how)).as(how).isEmpty();
+        }
+    }
+
+    // The input dispatched by the document, at the source's `any`, into the default mode, where
+    // `kv`'s where compares its key with `last` and `other` takes any token
+    private static List<Message> fromTheDocument(final String document, final String other) {
+        return compile("""
+                {"name": "where", "version": 5,
+                 "source": {"dispatch": "any", "buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "declarations": [{"name": "last", "type": "scalar"}, {"name": "file", "type": "bytes"}],
+                   DOCUMENT},
+                  {"id": "KV", "name": "kv",
+                   "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"},
+                             "where": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"ref": LAST}}}}},
+                   "body": [{"value-of": GROUP2}]},
+                  {"id": "00000000-0000-0000-0000-000000000011", "name": "other",
+                   "match": {"regex": {"pattern": "([^;]*);"}},
+                   "body": [OTHER]}
+                 ]}
+                """.replace("DOCUMENT", document)
+                .replace("OTHER", other)
+                .replace("KV", KV)
+                .replace("GROUP1", group(1))
+                .replace("GROUP2", group(2))
+                .replace("LAST", variable("last"))).warnings();
+    }
+
+    /// The document template runs once, before any level, so it is no template's sibling: setting a
+    /// variable there before dispatching, and a sibling's dispatching back into the document's mode,
+    /// are not warned of.
+    @Test
+    void underAnyTheDocumentTemplateIsNoSiblingToWarnOf() {
+        final String document = """
+                "body": [{"variable": {"name": "last", "body": [{"text": "none"}]}},
+                         {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}}}]""";
+
+        assertThat(fromTheDocument(document, "{\"apply-templates\": {\"select\": " + group(1) + "}}"))
+                .isEmpty();
+    }
+
+    /// A stream root sends nothing to the default mode at the source's dispatch: what reaches it is
+    /// its own dispatches', here strict, though they sit where the plan does not look for them.
+    @Test
+    void aStreamRootsStrictDispatchLeavesTheDefaultModeUnwarned() {
+        final String document = """
+                "captures": [{"name": "file", "select": {"group": 0}}],
+                "body": [{"if": {"test": {"ne": {"left": {"ref": {"parts": [{"size": {"of": "file"}}]}},
+                                                 "right": {"value": "0"}}},
+                                 "then": [{"apply-templates": {"select": FILE, "dispatch": "strict"}}]}}]"""
+                .replace("FILE", variable("file"));
+        final String write = "{\"variable\": {\"name\": \"last\", \"body\": [{\"value-of\": " + group(1) + "}]}}";
+
+        assertThat(fromTheDocument(document, write)).isEmpty();
+        // Dispatched with any, the same templates are warned of
+        assertThat(fromTheDocument(document.replace("strict", "any"), write)).singleElement()
+                .satisfies(message -> assertThat(message.text())
+                        .startsWith("The where of template 'kv' reads 'last', which template 'other' writes"));
+    }
+
     @Test
     void theDocumentsTemplateAndANamedTemplateAreRefusedAWhere() {
         final String document = tokens("strict", KEEP).replace("\"match\": \"source\"",

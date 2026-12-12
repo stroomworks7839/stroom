@@ -122,6 +122,11 @@ final class ReferenceCheck {
     private final Map<String, Set<String>> callsByTemplate = new HashMap<>();
     /// The first match read in each template, for the message that names it.
     private final Map<String, String> matchReadByTemplate = new HashMap<>();
+    /// The names each template's `where` reads, and the names each template writes, by template,
+    /// for the warning under `any` (design 51 M13); a template's own names in place are left out
+    /// of both at [#report()], being no one else's.
+    private final Map<String, Set<String>> whereReads = new HashMap<>();
+    private final Map<String, Set<String>> writes = new HashMap<>();
 
     private final List<TypedUse> typedUses = new ArrayList<>();
     /// The uses among [#typedUses] that bind the bytes a call returns, which only a name declared
@@ -193,6 +198,7 @@ final class ReferenceCheck {
         }
         writable.add(name);
         binds.add(new NamedUse(templateName, name));
+        writes.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(name);
     }
 
     /// A reader's events are read whole, by name alone: as what an apply-templates selects, which
@@ -613,6 +619,11 @@ final class ReferenceCheck {
             boundBeforeWhere(name);
             elsewhere(name);
         }
+        final String root = declaredRoot(ref);
+        if (root != null && mutation(verb)) {
+            // A change through an accessor changes the declared name it starts from
+            writes.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(root);
+        }
         if (name != null && dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' " + verb + " '" + name + "', a reader's"
                     + " events, which are dispatched with apply-templates: iterating them waits for records"
@@ -635,6 +646,9 @@ final class ReferenceCheck {
                     + " match, so it would read the last match's: read the group or the field itself"
                     + " (design 51 §6.3)");
         }
+        if (unboundInWhere != null && name != null) {
+            whereReads.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(name);
+        }
     }
 
     /// Whether a reference is a group of the current match, or reached from one through accessors.
@@ -647,6 +661,20 @@ final class ReferenceCheck {
             case final RefExpression.RefPart.Accessor accessor -> rootedInTheMatch(accessor.of());
             case final RefExpression.RefPart.Text ignored -> false;
             case final RefExpression.RefPart.Counter ignored -> false;
+        };
+    }
+
+    // The declared name a reference starts from, through any accessors, or null where it starts
+    // from the match, text or a function
+    private static String declaredRoot(final RefExpression ref) {
+        if (ref == null || ref.parts().size() != 1) {
+            return null;
+        }
+        return switch (ref.parts().getFirst()) {
+            case final RefExpression.RefPart.Capture capture -> capture.varId();
+            case final RefExpression.RefPart.Accessor accessor -> declaredRoot(accessor.of());
+            case final RefExpression.RefPart.Text ignored -> null;
+            case final RefExpression.RefPart.Counter ignored -> null;
         };
     }
 
@@ -1061,6 +1089,21 @@ final class ReferenceCheck {
                     + " start as 0-based; version 5 reads it as 1-based. Add 1 to each start"
                     + " when bumping the version."));
         }
+        TemplateUses.lintAnyWheres(project, dispatchReads, ownless(whereReads), ownless(writes), warnings);
+    }
+
+    // The names given less those each template declares in place, a parameter, a loop's `as` or a
+    // where's let, which are its own
+    private Map<String, Set<String>> ownless(final Map<String, Set<String>> byTemplate) {
+        final Map<String, Set<String>> shared = new HashMap<>();
+        byTemplate.forEach((name, names) -> {
+            for (final String used : names) {
+                if (!implicitIn(name, used)) {
+                    shared.computeIfAbsent(name, ignored -> new HashSet<>()).add(used);
+                }
+            }
+        });
+        return shared;
     }
 
     /// E37 through call-template: a named template the document template calls, directly or

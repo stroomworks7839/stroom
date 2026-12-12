@@ -33,6 +33,7 @@ import stroom.shapeshifter.engine.graph.CompiledTemplate;
 import stroom.shapeshifter.regex.LeadingAnchor;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,6 +41,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 /// What one template's body refers to — the templates it calls and the applies it makes —
 /// collected in one walk per body, and the two checks that read the collection: every name
@@ -161,6 +163,117 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                         + " starts. If line iteration is intended, add a line eater."));
             }
         }
+    }
+
+    /// Design 51 M13: under `any` dispatch, a `where` that reads a variable a sibling template
+    /// writes draws a warning naming both. `any` tries the templates in list order, each over what
+    /// the ones before it left, so the value the where reads is the last the sibling wrote anywhere
+    /// in the content, not the one before this match in the data. What the sibling writes includes
+    /// what the templates it calls or dispatches into write, which run within its body, the reader
+    /// among them where the sibling dispatches back into its mode. Strict and lax levels, and
+    /// readers', go in data order and are not warned; nor is `classify`, whose templates all run on
+    /// the one content in list order by design. The document template is no one's sibling: it runs
+    /// once, before any level.
+    ///
+    /// @param project    the configuration
+    /// @param reads      what each dispatch reads, which says whether the document is a stream root
+    /// @param whereReads the names each template's where reads, by template name, its own left out
+    /// @param writes     the names each template writes, by template name, its own left out
+    /// @param warnings   where the warnings go
+    static void lintAnyWheres(final Project project,
+                              final Reads reads,
+                              final Map<String, Set<String>> whereReads,
+                              final Map<String, Set<String>> writes,
+                              final List<Message> warnings) {
+        if (whereReads.isEmpty()) {
+            return;
+        }
+        final List<TemplateUses> uses = of(project);
+        final Set<String> anyModes = new HashSet<>();
+        for (final TemplateUses use : uses) {
+            for (final OutputNode.ApplyDirective directive : use.applies()) {
+                if (Dispatch.effective(directive.dispatch(), project) == Dispatch.ANY) {
+                    anyModes.add(directive.mode());
+                }
+            }
+        }
+        if (defaultModeFromTheRoot(project, reads) && Dispatch.effective(null, project) == Dispatch.ANY) {
+            anyModes.add(null);
+        }
+        final Map<Template, Set<String>> within = new HashMap<>();
+        for (final Template reader : project.templates()) {
+            final Set<String> read = whereReads.get(reader.name());
+            if (read == null || !levelled(reader) || !anyModes.contains(reader.mode())) {
+                continue;
+            }
+            for (final Template sibling : project.templates()) {
+                if (sibling == reader || !levelled(sibling) || !Objects.equals(sibling.mode(), reader.mode())) {
+                    continue;
+                }
+                final Set<String> both = new TreeSet<>(read);
+                both.retainAll(within.computeIfAbsent(sibling, template -> writtenWithin(template, uses, writes)));
+                if (!both.isEmpty()) {
+                    warnings.add(new Message(Severity.WARNING, "The where of template '" + reader.name() + "' reads "
+                            + String.join(", ", both.stream().map(name -> "'" + name + "'").toList())
+                            + ", which template '" + sibling.name() + "' writes, in " + modeName(reader.mode())
+                            + ", dispatched with any: any tries its templates in list order, each over what"
+                            + " the ones before it left, so the where reads the last value written anywhere in"
+                            + " the content, not the one before its match in the data (design 51 M13)."));
+                }
+            }
+        }
+    }
+
+    // Whether the root plan sends the input to the default mode at the source's dispatch: with no
+    // document template, or one that is no stream root and applies no templates where the plan
+    // finds them. A stream root's dispatches are its body's, counted as any template's are
+    private static boolean defaultModeFromTheRoot(final Project project, final Reads reads) {
+        for (final Template template : project.templates()) {
+            if (template.match() instanceof MatchExpression.Source
+                && (RootPlanner.streamRoot(template, reads) || RootPlanner.applyDirective(template.body()) != null)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // Whether a template is matched in a level: neither a named template nor the document's
+    private static boolean levelled(final Template template) {
+        return template.match() != null && !(template.match() instanceof MatchExpression.Source);
+    }
+
+    // What a template writes, and every template it calls or dispatches into, which run within its body
+    private static Set<String> writtenWithin(final Template from,
+                                             final List<TemplateUses> uses,
+                                             final Map<String, Set<String>> writes) {
+        final Map<Template, TemplateUses> usesOf = new HashMap<>();
+        for (final TemplateUses use : uses) {
+            usesOf.put(use.template(), use);
+        }
+        final Set<String> written = new HashSet<>();
+        final Set<Template> seen = new HashSet<>();
+        final List<Template> pending = new ArrayList<>(List.of(from));
+        while (!pending.isEmpty()) {
+            final Template template = pending.removeLast();
+            if (!seen.add(template)) {
+                continue;
+            }
+            written.addAll(writes.getOrDefault(template.name(), Set.of()));
+            final TemplateUses use = usesOf.get(template);
+            if (use == null) {
+                continue;
+            }
+            for (final TemplateUses other : uses) {
+                final Template next = other.template();
+                final boolean called = next.match() == null && use.calls().contains(next.name());
+                final boolean dispatched = levelled(next) && use.applies().stream()
+                        .anyMatch(directive -> Objects.equals(directive.mode(), next.mode()));
+                if (called || dispatched) {
+                    pending.add(next);
+                }
+            }
+        }
+        return written;
     }
 
     /// A mode is all byte templates or all records (design 42 §3), since a level of records runs a
