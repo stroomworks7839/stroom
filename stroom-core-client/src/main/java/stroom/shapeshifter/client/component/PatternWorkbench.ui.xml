@@ -16,18 +16,18 @@
             <t:Label styleName="pattern-workbench__spacer"/>
             <b:Toolbar name="Actions" ui:field="buttons"/>
         </g:FlowPanel>
-        <!-- What is written on the left, the template's own: its match, then its where and
-             limits, folded away when there are none. The data on the right, where the Design
+        <!-- What is written on the left, the template's own: its match, then its conditions
+             and limits, folded away when there are none. The data on the right, where the Design
              tab has its input: the sample, what the match found in it, and each match's groups
              (ruled 2026-11-20). -->
         <split:SplitPane thin="true" sizes="*, 45%" names="Match, Data"
                          addStyleNames="max default-min-sizes">
             <split:SplitPane ui:field="match" vertical="true" thin="true" sizes="*, 210px"
-                             minSizes="120px, 26px" names="Match, Where and limits"
+                             minSizes="120px, 26px" names="Match, Conditions and limits"
                              addStyleNames="max default-min-sizes">
                 <g:SimplePanel ui:field="editor" styleName="max"/>
-                <ss:CollapsiblePane ui:field="wherePane" heading="Where and limits">
-                    <g:SimplePanel ui:field="whereAndLimits" styleName="max"/>
+                <ss:CollapsiblePane ui:field="conditionsPane" heading="Conditions and limits">
+                    <g:SimplePanel ui:field="conditionsAndLimits" styleName="max"/>
                 </ss:CollapsiblePane>
             </split:SplitPane>
             <g:SimplePanel ui:field="sample" styleName="max"/>

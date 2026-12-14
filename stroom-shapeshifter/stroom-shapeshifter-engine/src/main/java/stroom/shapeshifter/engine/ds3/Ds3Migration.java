@@ -143,7 +143,7 @@ public final class Ds3Migration {
                         ? template
                         : new Template(template.id(), template.name(), ROOT_MODE, template.consume(),
                         template.guard(), template.param(), template.declarations(), template.match(),
-                        template.where(), template.matchLimits(),
+                        template.conditions(), template.matchLimits(),
                         template.captures(), template.body(), template.encoding(), template.ignoreErrors()))
                 .toList();
 

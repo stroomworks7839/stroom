@@ -279,25 +279,25 @@ public final class ShapeshifterSplitStories {
     }
 
     /// §6.4 step 7. The limit that makes it the header and not every record: one match. Set in
-    /// the workbench, which is where the limits are; the template's `+ where or limit` opens it
+    /// the workbench, which is where the limits are; the template's `+ condition or limit` opens it
     /// on them (design 48 C1), where its own button opens it with them folded away while the
     /// template has none (ruled 2026-11-20).
     private static void onlyTheFirst(final Play play, final Play screen) {
-        play.click(play.getByRole("button", StroomDom.button("+ where or limit")));
-        play.waitFor(() -> play.expect(whereAndLimits(play, "no where · no limits"))
+        play.click(play.getByRole("button", StroomDom.button("+ condition or limit")));
+        play.waitFor(() -> play.expect(conditionsAndLimits(play, "no conditions · no limits"))
                 .toHaveAttribute("aria-expanded", "true"));
         play.waitFor(() -> play.expect(play.getByLabelText("Match at most")).toBeVisible());
         play.type(play.getByLabelText("Match at most"), "1");
         play.keyboard("{Tab}");
         // The title bar says what they hold, so it is read when they are folded away again
-        play.waitFor(() -> play.expect(whereAndLimits(play, "no where · max 1")).toBeVisible());
+        play.waitFor(() -> play.expect(conditionsAndLimits(play, "no conditions · max 1")).toBeVisible());
         closeWorkbench(play);
     }
 
-    // The workbench's where and limits, by their title bar, which says what they hold (as a
+    // The workbench's conditions and limits, by their title bar, which says what they hold (as a
     // pattern, but none of what it says is special in one)
-    static Query whereAndLimits(final Play play, final String holds) {
-        return play.getByRole("button", TextMatch.regex("^Where and limits " + holds + "$"));
+    static Query conditionsAndLimits(final Play play, final String holds) {
+        return play.getByRole("button", TextMatch.regex("^Conditions and limits " + holds + "$"));
     }
 
     /// §6.4 step 8. The header's columns: a mode added for them, and the header record's card

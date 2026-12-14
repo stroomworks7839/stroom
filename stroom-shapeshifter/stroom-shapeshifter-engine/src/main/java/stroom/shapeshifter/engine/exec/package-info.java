@@ -26,7 +26,7 @@
  * their calls; {@code AbortRun} is how a fatal message ends a run. What they read and write:
  * the scoped {@code VarRegistry} of declared values, the names the engine sets
  * itself ({@code config.EngineVars}), references resolved by {@code Refs} and {@code CompiledRefs},
- * conditions decided by {@code Conditions}. The values are {@code value}'s, the matching
+ * conditions decided by {@code ConditionEvaluator}. The values are {@code value}'s, the matching
  * {@code match}'s, the sinks {@code output}'s; this package depends on all three, on the
  * compiled graph, the model, the encodings, the function contract, the root's contracts and the
  * regex library, and nothing depends on it but the facade. The graph performs the execution

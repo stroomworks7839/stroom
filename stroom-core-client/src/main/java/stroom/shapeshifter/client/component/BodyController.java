@@ -81,7 +81,7 @@ public class BodyController extends Controller {
     private ProjectHost host;
     private String templateId;
     private List<OutputNode> body = List.of();
-    // Whether the list is a where's let rather than the body (design 51 §6.4): its cards are
+    // Whether the list is the conditions' let rather than the body (design 51 §6.4): its cards are
     // transforms binding names, and the run says nothing of them
     private boolean let;
 
@@ -126,8 +126,8 @@ public class BodyController extends Controller {
         this.host = host;
     }
 
-    /// Makes the list a `where`'s `let` rather than the template's body (design 51 §6.4), before a
-    /// template is shown: its cards are the transforms that bind the names the where's test reads,
+    /// Makes the list a `conditions`' `let` rather than the template's body (design 51 §6.4), before a
+    /// template is shown: its cards are the transforms that bind the names the conditions' test reads,
     /// a call naming only a function that is not impure, and the run says nothing of them.
     ///
     /// @param let Whether the list is the let.
@@ -256,15 +256,15 @@ public class BodyController extends Controller {
         host.replace(host.withTemplate(withCards(template, next)));
     }
 
-    // The cards the list shows of a template: its where's let, or its body
+    // The cards the list shows of a template: its conditions' let, or its body
     private List<OutputNode> cards(final Template template) {
         if (template == null) {
             return List.of();
         }
         if (let) {
-            return template.where() == null
+            return template.conditions() == null
                     ? List.of()
-                    : template.where().let();
+                    : template.conditions().let();
         }
         return template.body();
     }

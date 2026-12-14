@@ -7,17 +7,17 @@
              xmlns:tickbox="urn:import:stroom.widget.tickbox.client"
              xmlns:ss="urn:import:stroom.shapeshifter.client.component">
     <split:ScrollPane addStyleNames="max scroll-region"
-                      focusable="true" role="region" ariaLabel="Where and limits">
+                      focusable="true" role="region" ariaLabel="Conditions and limits">
         <g:FlowPanel styleName="workbench-form__right">
             <g:FlowPanel styleName="workbench-form__section">
-                <t:Html styleName="workbench-form__heading">Where <span class="workbench-form__heading-note">(decided after the match, against its groups or fields and the names in scope: a match whose where fails is no match)</span></t:Html>
+                <t:Html styleName="workbench-form__heading">Conditions <span class="workbench-form__heading-note">(decided after the match, against its groups or fields and the names in scope: a match whose conditions fail is no match)</span></t:Html>
                 <ss:ClauseListPanel ui:field="clauses"/>
                 <t:Label ui:field="error" styleName="workbench-form__error"/>
             </g:FlowPanel>
-            <!-- The names the test reads, bound with pure functions: a let is a where's, so it is
-                 shown only once there is a test for it to serve (design 51 §6.4). -->
+            <!-- The names the test reads, bound with pure functions: a let is the conditions', so
+                 it is shown only once there is a test for it to serve (design 51 §6.4). -->
             <g:FlowPanel ui:field="letSection" styleName="workbench-form__section">
-                <t:Html styleName="workbench-form__heading">Let <span class="workbench-form__heading-note">(the names the test reads, each bound by a pure function, and unset again once the where is decided)</span></t:Html>
+                <t:Html styleName="workbench-form__heading">Let <span class="workbench-form__heading-note">(the names the test reads, each bound by a pure function, and unset again once the conditions are decided)</span></t:Html>
                 <g:SimplePanel ui:field="let"/>
             </g:FlowPanel>
             <g:FlowPanel styleName="workbench-form__section">

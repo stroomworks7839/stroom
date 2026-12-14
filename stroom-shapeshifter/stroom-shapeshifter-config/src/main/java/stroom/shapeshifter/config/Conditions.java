@@ -18,22 +18,22 @@ package stroom.shapeshifter.config;
 
 import java.util.List;
 
-/// A condition inside a template's match, beside the pattern (design 51 §6.3): a match whose
-/// `where` fails is no match, and the next template is tried. It is an `if` test that runs before
+/// Conditions inside a template's match, beside the pattern (design 51 §6.3): a match whose
+/// `conditions` fail is no match, and the next template is tried. It is an `if` test that runs before
 /// the template takes the item, and can neither write nor change anything (M9): `let` binds the
 /// names its `test` needs with pure functions, which the compiler checks, and they are the
-/// `where`'s own, unset again once it is decided. It reads the item, the match's groups or a
+/// `conditions`' own, unset again once they are decided. It reads the item, the match's groups or a
 /// record's fields, and the variables and parameters in scope.
 ///
 /// @param let  the function instructions the test needs, each binding a name; empty for none
 /// @param test the condition, as an `if` takes
-public record Where(List<OutputNode> let, Condition test) {
+public record Conditions(List<OutputNode> let, Condition test) {
 
     /// @throws ConfigException where there is no test
-    public Where {
+    public Conditions {
         let = let == null ? List.of() : List.copyOf(let);
         if (test == null) {
-            throw new ConfigException("A where needs a test");
+            throw new ConfigException("Conditions need a test");
         }
     }
 }

@@ -209,11 +209,11 @@ public class ShapeshifterDesignController
         strip.setOnAddTemplate(mode -> templatePanel.addTemplate(mode));
         strip.setOnRenameMode(this::renameMode);
         strip.setOnOpenWorkbench(this::openWorkbench);
-        // The where and limits are in the workbench: asked for, it opens on them (design 48 C1)
-        strip.setOnOpenWhere(id -> {
+        // The conditions and limits are in the workbench: asked for, it opens on them (design 48 C1)
+        strip.setOnOpenConditions(id -> {
             openWorkbench(id);
             if (workbenchOpen) {
-                workbench.openWhereAndLimits();
+                workbench.openConditionsAndLimits();
             }
         });
         workbench.setHost(this);

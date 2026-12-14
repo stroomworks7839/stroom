@@ -67,12 +67,12 @@ public class TemplateStrip extends Component {
     };
     private Runnable onOpenWorkbench = () -> {
     };
-    private Runnable onOpenWhere = () -> {
+    private Runnable onOpenConditions = () -> {
     };
-    // What decides which of the where, the declarations and the captures are shown
+    // What decides which of the conditions, the declarations and the captures are shown
     private boolean matchShown = true;
     private boolean detailsShown = true;
-    private boolean whereSet;
+    private boolean conditionsSet;
     private BiConsumer<MatchLine, Boolean> onMatch = (line, entered) -> {
     };
     private Consumer<String> onMatchTyped = pattern -> {
@@ -108,7 +108,7 @@ public class TemplateStrip extends Component {
     @UiField
     Label mode;
     @UiField
-    FlowPanel whereLine;
+    FlowPanel conditionsLine;
     @UiField
     FlowPanel roleLine;
     @UiField
@@ -144,11 +144,11 @@ public class TemplateStrip extends Component {
     @UiField
     Label matchSummary;
     @UiField
-    Label whereLimits;
+    Label conditionsLimits;
     @UiField
     FlowPanel addLine;
     @UiField
-    LinkButton addWhere;
+    LinkButton addConditions;
     @UiField
     LinkButton addDeclaration;
     @UiField
@@ -211,8 +211,8 @@ public class TemplateStrip extends Component {
         // card that is open in it. Moving between its own fields, or into the kind box's list,
         // is not leaving it.
         listenForLeaving(matchEditor.getElement());
-        whereLimits.addClickHandler(event -> onWhereLimits(event));
-        addWhere.setOnClick(() -> onOpenWhere.run());
+        conditionsLimits.addClickHandler(event -> onConditionsLimits(event));
+        addConditions.setOnClick(() -> onOpenConditions.run());
         addDeclaration.setOnClick(() -> declarations.add());
         addCapture.setOnClick(() -> captures.add());
         declarations.setOnShown(this::layoutSections);
@@ -409,27 +409,27 @@ public class TemplateStrip extends Component {
         onMatch.accept(getMatchLine(), entered);
     }
 
-    private void onWhereLimits(final ClickEvent e) {
-        onOpenWhere.run();
+    private void onConditionsLimits(final ClickEvent e) {
+        onOpenConditions.run();
     }
 
-    // Which of the where, the declarations and the captures are shown, and which are a link on
+    // Which of the conditions, the declarations and the captures are shown, and which are a link on
     // the add line instead: a section is shown once it holds something (design 48 C1). Read
     // only, an empty one is not shown at all, as there is no way to add to it.
     private void layoutSections() {
         final boolean declarationsWere = declarations.isVisible();
         final boolean capturesWere = captures.isVisible();
         final boolean editable = declarations.isEnabled();
-        final boolean whereShown = matchShown && whereSet;
+        final boolean conditionsShown = matchShown && conditionsSet;
         final boolean declarationsShown = detailsShown && !declarations.isEmpty();
         final boolean capturesShown = detailsShown && !captures.isEmpty();
-        whereLine.setVisible(whereShown);
+        conditionsLine.setVisible(conditionsShown);
         declarations.setVisible(declarationsShown);
         captures.setVisible(capturesShown);
-        addWhere.setVisible(editable && matchShown && !whereSet);
+        addConditions.setVisible(editable && matchShown && !conditionsSet);
         addDeclaration.setVisible(editable && detailsShown && !declarationsShown);
         addCapture.setVisible(editable && detailsShown && !capturesShown);
-        addLine.setVisible(addWhere.isVisible() || addDeclaration.isVisible() || addCapture.isVisible());
+        addLine.setVisible(addConditions.isVisible() || addDeclaration.isVisible() || addCapture.isVisible());
         keepFocus(declarations, addDeclaration, declarationsWere, declarationsShown);
         keepFocus(captures, addCapture, capturesWere, capturesShown);
     }
@@ -536,13 +536,13 @@ public class TemplateStrip extends Component {
     ///
     /// @param kind The kind of match.
     /// @param summary The match, described.
-    /// @param whereAndLimits The where and limits, described.
-    /// @param conditioned Whether there is a where or a limit: the where's line is shown only then.
+    /// @param conditionsAndLimits The conditions and limits, described.
+    /// @param conditioned Whether there are conditions or a limit: their line is shown only then.
     /// @param line What the line opens on, when the match is a kind the line spells and can be
     ///             changed here, in place; null when it is not, and the workbench is the way in.
-    public void setMatch(final String kind, final String summary, final String whereAndLimits,
+    public void setMatch(final String kind, final String summary, final String conditionsAndLimits,
                          final boolean conditioned, final MatchLine line) {
-        whereSet = conditioned;
+        conditionsSet = conditioned;
         this.line = line;
         matchKind.setText(kind);
         showSummary(Instructions.oneLine(summary));
@@ -550,7 +550,7 @@ public class TemplateStrip extends Component {
         matchChip.setTitle(line == null
                 ? "Open the pattern workbench — editing, validation, groups, the plan"
                 : "Click to change the match");
-        whereLimits.setText(whereAndLimits);
+        conditionsLimits.setText(conditionsAndLimits);
         if (line == null && matchOpen) {
             // Read only now, or no longer a kind the line spells: there is nothing here to take
             closeMatch();
@@ -688,10 +688,10 @@ public class TemplateStrip extends Component {
         layoutSections();
     }
 
-    /// @param onOpenWhere Told when the where and limits are asked for: the workbench, open on
+    /// @param onOpenConditions Told when the conditions and limits are asked for: the workbench, open on
     ///                    them.
-    public void setOnOpenWhere(final Runnable onOpenWhere) {
-        this.onOpenWhere = onOpenWhere;
+    public void setOnOpenConditions(final Runnable onOpenConditions) {
+        this.onOpenConditions = onOpenConditions;
     }
 
 

@@ -21,6 +21,7 @@ import stroom.shapeshifter.client.component.Parts;
 import stroom.shapeshifter.client.component.Regex;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
+import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
@@ -36,7 +37,6 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
-import stroom.shapeshifter.config.Where;
 
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -169,8 +169,8 @@ public final class Templates {
         return withDeclarations(t, declarations);
     }
 
-    /// The template with another match. Its `where`, and a count of its parent's matches, go where the
-    /// match becomes the document's or a call's, which have no match for a where to test and no
+    /// The template with another match. Its `conditions`, and a count of its parent's matches, go where the
+    /// match becomes the document's or a call's, which have no match for conditions to test and no
     /// parent's match to count, and which the compiler refuses either (design 51 §6.3, M10); the
     /// editor has no card to clear them until 5b.
     ///
@@ -181,7 +181,7 @@ public final class Templates {
         final boolean matchless = match == null || match instanceof MatchExpression.Source;
         final MatchLimits limits = t.matchLimits();
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
-                match, matchless ? null : t.where(), matchless && limits.ofParent()
+                match, matchless ? null : t.conditions(), matchless && limits.ofParent()
                         ? new MatchLimits(limits.minMatch(), limits.maxMatch(), null)
                         : limits, t.captures(), t.body(), t.encoding(),
                 t.ignoreErrors());
@@ -189,46 +189,46 @@ public final class Templates {
 
     public static Template withDeclarations(final Template t, final List<Declaration> declarations) {
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), declarations,
-                t.match(), t.where(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
+                t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
     public static Template withCaptures(final Template t, final List<CaptureBinding> captures) {
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
-                t.match(), t.where(), t.matchLimits(), captures, t.body(), t.encoding(), t.ignoreErrors());
+                t.match(), t.conditions(), t.matchLimits(), captures, t.body(), t.encoding(), t.ignoreErrors());
     }
 
-    /// The template with another `where` (design 51 §6.3).
+    /// The template with other `conditions` (design 51 §6.3).
     ///
     /// @param t     the template
     /// @param where its new where, or null for none
-    /// @return the template deciding its match by `where`
-    public static Template withWhere(final Template t, final Where where) {
+    /// @return the template deciding its match by `conditions`
+    public static Template withConditions(final Template t, final Conditions conditions) {
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
-                t.match(), where, t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
+                t.match(), conditions, t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
-    /// The template with another `let` in its `where`, whose test stays: a template with no where
+    /// The template with another `let` in its `conditions`, whose test stays: a template with no conditions
     /// has no let to change, and is itself.
     ///
     /// @param t   the template
-    /// @param let the where's new let
-    /// @return the template whose where binds `let`
+    /// @param let the conditions' new let
+    /// @return the template whose conditions bind `let`
     public static Template withLet(final Template t, final List<OutputNode> let) {
-        return t.where() == null
+        return t.conditions() == null
                 ? t
-                : withWhere(t, new Where(let, t.where().test()));
+                : withConditions(t, new Conditions(let, t.conditions().test()));
     }
 
     public static Template withLimits(final Template t, final MatchLimits limits) {
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
-                t.match(), t.where(), limits, t.captures(), t.body(), t.encoding(), t.ignoreErrors());
+                t.match(), t.conditions(), limits, t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
     public static Template withIdentity(final Template t, final String name, final String mode, final boolean consume,
                                         final List<ParamDecl> params, final String encoding,
                                         final boolean ignoreErrors) {
         return new Template(t.id(), name, mode, consume, t.guard(), params, t.declarations(),
-                t.match(), t.where(), t.matchLimits(), t.captures(), t.body(), encoding, ignoreErrors);
+                t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), encoding, ignoreErrors);
     }
 
     /// The template with the identity another has: its name, mode, params, encoding and whether
@@ -319,21 +319,21 @@ public final class Templates {
                 : String.join(" · ", parts);
     }
 
-    /// A template's `where` in a line, as the strip and the workbench say it: `no where`, its test as
+    /// A template's `conditions` in a line, as the strip and the workbench say it: `no conditions`, its test as
     /// the condition rows read it, `status ge 400`, with the names its let binds after, `prefix eq
-    /// "ab" (let prefix)`, or `a where (see workbench)` for a test the rows cannot say.
+    /// "ab" (let prefix)`, or `conditions (see workbench)` for a test the rows cannot say.
     ///
-    /// @param where The where, or null for none.
+    /// @param conditions The conditions, or null for none.
     /// @return The line.
-    public static String describeWhere(final Where where) {
-        if (where == null) {
-            return "no where";
+    public static String describeConditions(final Conditions conditions) {
+        if (conditions == null) {
+            return "no conditions";
         }
-        final String test = GuardClause.read(where.test()) == null
-                ? "a where (see workbench)"
-                : GuardClause.describe(where.test());
+        final String test = GuardClause.read(conditions.test()) == null
+                ? "conditions (see workbench)"
+                : GuardClause.describe(conditions.test());
         final List<String> names = new ArrayList<>();
-        for (final OutputNode node : where.let()) {
+        for (final OutputNode node : conditions.let()) {
             if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
                 names.add(binding.name());
             }
@@ -343,21 +343,21 @@ public final class Templates {
                 : test + " (let " + String.join(", ", names) + ")";
     }
 
-    /// A template's `where` and limits in a line, as the workbench's title bar for them says it:
-    /// `no where · no limits`, `status ge 400 · max 1`.
+    /// A template's `conditions` and limits in a line, as the workbench's title bar for them says it:
+    /// `no conditions · no limits`, `status ge 400 · max 1`.
     ///
     /// @param template The template.
     /// @return The line.
-    public static String describeWhereAndLimits(final Template template) {
-        return describeWhere(template.where()) + " · " + describeLimits(template.matchLimits());
+    public static String describeConditionsAndLimits(final Template template) {
+        return describeConditions(template.conditions()) + " · " + describeLimits(template.matchLimits());
     }
 
     /// @param template The template.
-    /// @return Whether it has neither a `where` nor any limit, so that every match it makes is
+    /// @return Whether it has neither `conditions` nor any limit, so that every match it makes is
     ///         taken and counts.
     public static boolean unconditional(final Template template) {
         final MatchLimits limits = template.matchLimits();
-        return template.where() == null
+        return template.conditions() == null
                && (limits == null || (limits.minMatch() == 0 && limits.maxMatch() == MatchLimits.UNLIMITED
                                       && (limits.onlyMatch() == null || limits.onlyMatch().isEmpty())));
     }
@@ -365,12 +365,12 @@ public final class Templates {
     /// What the template's matches are for: a record, or only the cursor's advance (§5f).
     public static Template withRole(final Template t, final boolean consume) {
         return new Template(t.id(), t.name(), t.mode(), consume, t.guard(), t.param(), t.declarations(),
-                t.match(), t.where(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
+                t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
     public static Template withBody(final Template t, final List<OutputNode> body) {
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
-                t.match(), t.where(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors());
+                t.match(), t.conditions(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors());
     }
 
     /// A new template: a regex that matches nothing yet, everything else empty.
@@ -442,7 +442,7 @@ public final class Templates {
 
     /// The project of one template a workbench sample is tried with (design 44 §2): the subject's
     /// match and encoding under the document's source settings and with its pattern library, at
-    /// the root with no where, limits, declarations, captures or body — so every match is found
+    /// the root with no conditions, limits, declarations, captures or body — so every match is found
     /// and nothing else runs.
     public static Project experiment(final Project project, final Template template) {
         // Never a skipping template, whatever the subject is: skipped bytes open no frame (D36),
@@ -450,7 +450,7 @@ public final class Templates {
         return project.withTemplates(List.of(bare(template, template.id(), template.name(), template.match())));
     }
 
-    // The subject as a trial runs it: its match and encoding at the root, with no where, limits,
+    // The subject as a trial runs it: its match and encoding at the root, with no conditions, limits,
     // declarations, captures or body, under an id and name of the trial's choosing
     private static Template bare(final Template template, final String id, final String name,
                                  final MatchExpression match) {

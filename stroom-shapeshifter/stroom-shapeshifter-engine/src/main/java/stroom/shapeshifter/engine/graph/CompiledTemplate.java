@@ -50,7 +50,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// @param parentOnly   the parent's match indices the template is a candidate at, decided on the
 ///                     way into a level as a guard is (design 51 M10), or null for every one
 /// @param guard        the compiled guard to evaluate on the way into a level, or null
-/// @param where        the compiled `where` a match must hold to be one (design 51 §6.3), or null
+/// @param conditions        the compiled `conditions` a match must hold to be one (design 51 §6.3), or null
 /// @param clearNames   the captures' lists a first match restarts: every list-declared binding but a
 ///                     key-value one, which names its own. The compiler's array, never written;
 ///                     handed out rather than copied because the run iterates it per record
@@ -73,7 +73,7 @@ public record CompiledTemplate(Template template,
                                int[] onlyMatch,
                                int[] parentOnly,
                                CompiledCondition guard,
-                               CompiledWhere where,
+                               CompiledConditions conditions,
                                VarName[] clearNames,
                                VarName[] declared,
                                TypedValue[] initial,

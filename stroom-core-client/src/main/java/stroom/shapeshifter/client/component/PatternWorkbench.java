@@ -46,22 +46,22 @@ public class PatternWorkbench extends Component {
     @UiField
     SplitPane match;
     @UiField
-    CollapsiblePane wherePane;
+    CollapsiblePane conditionsPane;
     @UiField
-    SimplePanel whereAndLimits;
+    SimplePanel conditionsAndLimits;
 
     private final FoldingPanes matchPanes;
-    // Whether the user has folded or opened the where and limits while the workbench is open:
+    // Whether the user has folded or opened the conditions and limits while the workbench is open:
     // until then they are open when there is something in them, and after it they stay as the
     // user left them
-    private Boolean whereFolded;
+    private Boolean conditionsFolded;
 
     public PatternWorkbench() {
         initWidget(BINDER.createAndBindUi(this));
         matchPanes = new FoldingPanes(match)
                 .add(editor, "*")
-                .add(wherePane, "210px");
-        matchPanes.setOnFold(pane -> whereFolded = pane.isCollapsed());
+                .add(conditionsPane, "210px");
+        matchPanes.setOnFold(pane -> conditionsFolded = pane.isCollapsed());
     }
 
 
@@ -94,43 +94,43 @@ public class PatternWorkbench extends Component {
         editor.setWidget(view.asWidget());
     }
 
-    public void setWhereAndLimits(final IsWidget view) {
-        whereAndLimits.setWidget(view.asWidget());
+    public void setConditionsAndLimits(final IsWidget view) {
+        conditionsAndLimits.setWidget(view.asWidget());
     }
 
-    /// @param shown Whether the subject has a where and limits: a template has, a part has not.
-    public void showWhereAndLimits(final boolean shown) {
-        match.setPaneHidden(wherePane, !shown);
+    /// @param shown Whether the subject has conditions and limits: a template has, a part has not.
+    public void showConditionsAndLimits(final boolean shown) {
+        match.setPaneHidden(conditionsPane, !shown);
     }
 
-    /// @param summary What the where and limits hold, said on their title bar so that it is
-    ///                read when they are folded away, e.g. `no where · max 1`.
-    public void describeWhereAndLimits(final String summary) {
-        wherePane.setNote(summary);
+    /// @param summary What the conditions and limits hold, said on their title bar so that it is
+    ///                read when they are folded away, e.g. `no conditions · max 1`.
+    public void describeConditionsAndLimits(final String summary) {
+        conditionsPane.setNote(summary);
     }
 
-    /// Forgets whether the user folded or opened the where and limits, as the workbench closes:
+    /// Forgets whether the user folded or opened the conditions and limits, as the workbench closes:
     /// opened again, they are open when there is something in them.
-    public void forgetWhereFold() {
-        whereFolded = null;
+    public void forgetConditionsFold() {
+        conditionsFolded = null;
     }
 
-    /// Folds the where and limits away when they hold nothing and opens them when they hold
+    /// Folds the conditions and limits away when they hold nothing and opens them when they hold
     /// something, for a subject just shown — unless the user has folded or opened them, which
     /// is kept.
     ///
-    /// @param empty Whether they hold nothing: no where and no limits.
-    public void foldWhereAndLimits(final boolean empty) {
-        matchPanes.fold(wherePane, whereFolded == null
+    /// @param empty Whether they hold nothing: no conditions and no limits.
+    public void foldConditionsAndLimits(final boolean empty) {
+        matchPanes.fold(conditionsPane, conditionsFolded == null
                 ? empty
-                : whereFolded);
+                : conditionsFolded);
     }
 
-    /// Opens the where and limits, whatever they hold: asked for from the template, they are what
+    /// Opens the conditions and limits, whatever they hold: asked for from the template, they are what
     /// the workbench is open for. Not recorded as the user's fold, which would hold for every
     /// template shown after it; the next template shown is folded by what it holds.
-    public void openWhereAndLimits() {
-        matchPanes.fold(wherePane, false);
+    public void openConditionsAndLimits() {
+        matchPanes.fold(conditionsPane, false);
     }
 
     interface Binder extends UiBinder<Widget, PatternWorkbench> {

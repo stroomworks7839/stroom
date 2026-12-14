@@ -73,9 +73,9 @@ final class MatchCompiler {
             collect(template.guard(), template);
         }
         collect(template.body(), template);
-        if (template.where() != null) {
-            collect(template.where().let(), template);
-            collect(template.where().test(), template);
+        if (template.conditions() != null) {
+            collect(template.conditions().let(), template);
+            collect(template.conditions().test(), template);
         }
         return compileMatch(template, matchEncoding, names);
     }

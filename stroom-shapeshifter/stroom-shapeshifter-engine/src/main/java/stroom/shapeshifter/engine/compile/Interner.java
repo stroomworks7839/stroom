@@ -232,8 +232,8 @@ final class Interner {
         wholeReads = read;
     }
 
-    /// How many references to a group or a field of a match have been compiled, for a `where` to
-    /// say whether it reads any (design 51 §6.3).
+    /// How many references to a group or a field of a match have been compiled, for `conditions` to
+    /// say whether they read any (design 51 §6.3).
     ///
     /// @return the count, which only grows
     int groupReads() {

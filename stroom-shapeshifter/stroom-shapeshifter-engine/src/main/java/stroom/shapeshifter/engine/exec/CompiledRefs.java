@@ -35,7 +35,7 @@ import java.nio.charset.StandardCharsets;
 ///
 /// Two resolvers stay, and after design 30 phase 5 the second one is the design's last loose
 /// end rather than a deferred optimisation. Bodies and capture bindings resolve compiled
-/// references here, by **slot**; `Conditions` still resolves the authored expression
+/// references here, by **slot**; `ConditionEvaluator` still resolves the authored expression
 /// through `Refs`, by **name**. That was deferred on a measurement — design 10 §2's open
 /// performance row, at 0.4% to 0.7% (design 27 §2.7, E39) — and the measurement still holds. What
 /// changed is that it is now the only run-time name lookup left whose key the compiler knew:

@@ -165,9 +165,9 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
     }
 
-    /// Design 51 M13: under `any` dispatch, a `where` that reads a variable a sibling template
-    /// writes draws a warning naming both. `any` tries the templates in list order, each over what
-    /// the ones before it left, so the value the where reads is the last the sibling wrote anywhere
+    /// Design 51 M13: under `any` dispatch, `conditions` that read a variable a sibling template
+    /// writes draw a warning naming both. `any` tries the templates in list order, each over what
+    /// the ones before it left, so the value the conditions read is the last the sibling wrote anywhere
     /// in the content, not the one before this match in the data. What the sibling writes includes
     /// what the templates it calls or dispatches into write, which run within its body, the reader
     /// among them where the sibling dispatches back into its mode. Strict and lax levels, and
@@ -177,15 +177,15 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     ///
     /// @param project    the configuration
     /// @param reads      what each dispatch reads, which says whether the document is a stream root
-    /// @param whereReads the names each template's where reads, by template name, its own left out
+    /// @param conditionsReads the names each template's conditions read, by template name, its own left out
     /// @param writes     the names each template writes, by template name, its own left out
     /// @param warnings   where the warnings go
-    static void lintAnyWheres(final Project project,
+    static void lintAnyConditions(final Project project,
                               final Reads reads,
-                              final Map<String, Set<String>> whereReads,
+                              final Map<String, Set<String>> conditionsReads,
                               final Map<String, Set<String>> writes,
                               final List<Message> warnings) {
-        if (whereReads.isEmpty()) {
+        if (conditionsReads.isEmpty()) {
             return;
         }
         final List<TemplateUses> uses = of(project);
@@ -202,7 +202,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         }
         final Map<Template, Set<String>> within = new HashMap<>();
         for (final Template reader : project.templates()) {
-            final Set<String> read = whereReads.get(reader.name());
+            final Set<String> read = conditionsReads.get(reader.name());
             if (read == null || !levelled(reader) || !anyModes.contains(reader.mode())) {
                 continue;
             }
@@ -213,11 +213,12 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                 final Set<String> both = new TreeSet<>(read);
                 both.retainAll(within.computeIfAbsent(sibling, template -> writtenWithin(template, uses, writes)));
                 if (!both.isEmpty()) {
-                    warnings.add(new Message(Severity.WARNING, "The where of template '" + reader.name() + "' reads "
+                    warnings.add(new Message(Severity.WARNING, "The conditions of template '" + reader.name()
+                            + "' read "
                             + String.join(", ", both.stream().map(name -> "'" + name + "'").toList())
                             + ", which template '" + sibling.name() + "' writes, in " + modeName(reader.mode())
                             + ", dispatched with any: any tries its templates in list order, each over what"
-                            + " the ones before it left, so the where reads the last value written anywhere in"
+                            + " the ones before it left, so the conditions read the last value written anywhere in"
                             + " the content, not the one before its match in the data (design 51 M13)."));
                 }
             }

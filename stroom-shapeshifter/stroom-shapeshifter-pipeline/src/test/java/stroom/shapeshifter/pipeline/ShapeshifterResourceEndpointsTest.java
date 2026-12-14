@@ -195,7 +195,7 @@ class ShapeshifterResourceEndpointsTest {
                         tuple("header", OptionType.BOOLEAN, "Whether the first line names them."));
     }
 
-    /// Stroom's registry by name, each said impure or not, which a where's let offers only where it
+    /// Stroom's registry by name, each said impure or not, which the conditions' let offers only where it
     /// is not (design 51 step 5b).
     @Test
     void functionsAreStroomsRegistryByNameEachSaidImpureOrNot() {

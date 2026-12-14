@@ -28,7 +28,7 @@ import java.util.List;
 
 /// The functions this Stroom has registered, which a call may name (design 51 step 5b): each by
 /// its name and whether it is impure, writing or changing something beyond the run, so that a
-/// `where`'s `let`, which binds names with pure functions only (M21), offers none that is.
+/// `conditions`' `let`, which binds names with pure functions only (M21), offers none that is.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterFunctions {
 
@@ -52,7 +52,7 @@ public class ShapeshifterFunctions {
         return functions;
     }
 
-    /// The names of the functions a `where`'s `let` may call: every one that is not impure.
+    /// The names of the functions a `conditions`' `let` may call: every one that is not impure.
     ///
     /// @return the names, in the order of the functions
     public List<String> pureNames() {

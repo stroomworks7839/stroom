@@ -165,16 +165,16 @@ public final class ShapeshifterConceptStories {
                     play.expect(advanced(play)).toHaveAttribute(EXPANDED, "false");
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // `+ where or limit` opens the where and limits for the template it was pressed
+                // `+ condition or limit` opens the conditions and limits for the template it was pressed
                 // on, not for every template shown after it
                 .story("AskingForOneWhereOpensNoOther", context -> render(context, ONE_MODE))
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
-                    play.waitFor(() -> play.expect(addWhere(play)).toBeVisible());
-                    play.click(addWhere(play));
-                    play.waitFor(() -> play.expect(whereAndLimits(play)).toHaveAttribute(EXPANDED, "true"));
+                    play.waitFor(() -> play.expect(addConditions(play)).toBeVisible());
+                    play.click(addConditions(play));
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play)).toHaveAttribute(EXPANDED, "true"));
                     ShapeshifterEditorStories.selectTemplate(play, "junk_line");
-                    play.waitFor(() -> play.expect(whereAndLimits(play)).toHaveAttribute(EXPANDED, "false"));
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play)).toHaveAttribute(EXPANDED, "false"));
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // The add link goes as its section comes, and the keyboard goes with it, and
@@ -320,16 +320,16 @@ public final class ShapeshifterConceptStories {
         return play.getByRole("button", TextMatch.regex("^Advanced"));
     }
 
-    private static Query addWhere(final Play play) {
-        return play.getByRole("button", StroomDom.button("+ where or limit"));
+    private static Query addConditions(final Play play) {
+        return play.getByRole("button", StroomDom.button("+ condition or limit"));
     }
 
     private static Query addDeclaration(final Play play) {
         return play.getByRole("button", StroomDom.button("+ declaration"));
     }
 
-    private static Query whereAndLimits(final Play play) {
-        return play.getByRole("button", TextMatch.regex("^Where and limits"));
+    private static Query conditionsAndLimits(final Play play) {
+        return play.getByRole("button", TextMatch.regex("^Conditions and limits"));
     }
 
     // The project's own dispatch, which the root level is run with

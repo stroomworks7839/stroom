@@ -59,7 +59,7 @@ public record Template(String id,
                        List<ParamDecl> param,
                        List<Declaration> declarations,
                        MatchExpression match,
-                       Where where,
+                       Conditions conditions,
                        MatchLimits matchLimits,
                        List<CaptureBinding> captures,
                        List<OutputNode> body,
@@ -79,8 +79,8 @@ public record Template(String id,
         captures = captures == null ? List.of() : List.copyOf(captures);
         body = body == null ? List.of() : List.copyOf(body);
         matchLimits = matchLimits == null ? MatchLimits.unlimited() : matchLimits;
-        if (match == null && where != null) {
-            throw new ConfigException("Template '" + name + "' has a where, but no match for it to test: it is"
+        if (match == null && conditions != null) {
+            throw new ConfigException("Template '" + name + "' has conditions, but no match for them to test: it is"
                                       + " called by name (design 51 §6.3)");
         }
         if (match == null && matchLimits.ofParent()) {

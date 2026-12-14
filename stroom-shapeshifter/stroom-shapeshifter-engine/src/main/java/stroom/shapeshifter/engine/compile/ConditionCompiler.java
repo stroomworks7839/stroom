@@ -33,7 +33,7 @@ import java.util.Map;
 /// A pattern can nest arbitrarily deep inside `and`, `or` and `not`, which is
 /// why there is a compiled condition tree at all — there was nowhere else to put the compiled
 /// pattern (design 30 phase 2). Resolving it here rather than per evaluation also takes the
-/// pattern map out of the run: `Conditions.evaluate` does not take one, so nothing threads
+/// pattern map out of the run: `ConditionEvaluator.evaluate` does not take one, so nothing threads
 /// it through a guard evaluation on every template on every record.
 final class ConditionCompiler {
 

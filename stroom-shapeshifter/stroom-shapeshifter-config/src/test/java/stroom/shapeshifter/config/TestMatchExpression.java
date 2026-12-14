@@ -32,17 +32,17 @@ class TestMatchExpression {
     }
 
     @Test
-    void aTemplateWithNoMatchIsNamedAndHasNoWhere() {
-        final Where where = new Where(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
+    void aTemplateWithNoMatchIsNamedAndHasNoConditions() {
+        final Conditions conditions = new Conditions(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(RefExpression.group(1), null, null),
                 new Condition.Operand(null, new Condition.Literal.Text("a"), null)));
 
         assertThat(new Template("00000000-0000-0000-0000-000000000001", "called", null, false, null, null, null,
                 null, null, null, null, null, null, false).named()).isTrue();
         assertThatThrownBy(() -> new Template("00000000-0000-0000-0000-000000000001", "called", null, false, null,
-                null, null, null, where, null, null, null, null, false))
+                null, null, null, conditions, null, null, null, null, false))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'called' has a where, but no match for it to test: it is called by name"
+                .hasMessage("Template 'called' has conditions, but no match for them to test: it is called by name"
                             + " (design 51 §6.3)");
     }
 }

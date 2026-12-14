@@ -16,15 +16,15 @@
 
 package stroom.shapeshifter.engine.graph;
 
-/// A template's `where`, compiled (design 51 §6.3): the instructions its `let` runs, the names
-/// they bind, which are the `where`'s own and unset again once it is decided, and its test.
+/// A template's `conditions`, compiled (design 51 §6.3): the instructions its `let` runs, the names
+/// they bind, which are the `conditions`' own and unset again once they are decided, and its test.
 ///
 /// @param let   the `let`'s instructions, each binding a name
-/// @param names the names they bind, declared for the `where` alone
+/// @param names the names they bind, declared for the `conditions` alone
 /// @param test  the test
 /// @param early whether it reads no group and no field of the item, only variables and
 ///              parameters, so that it is decided before the match is tried and a match it would
 ///              refuse is never tried (§6.3)
-public record CompiledWhere(CompiledOp[] let, VarName[] names, CompiledCondition test, boolean early) {
+public record CompiledConditions(CompiledOp[] let, VarName[] names, CompiledCondition test, boolean early) {
 
 }

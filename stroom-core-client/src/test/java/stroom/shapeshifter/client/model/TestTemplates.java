@@ -17,6 +17,7 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.Condition;
+import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Declaration.Type;
@@ -31,7 +32,6 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
-import stroom.shapeshifter.config.Where;
 
 import org.junit.jupiter.api.Test;
 
@@ -45,13 +45,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TestTemplates {
 
     @Test
-    void everyEditOfATemplateKeepsItsWhere() {
-        // The where has no card until design 51 step 5b, so nothing the editor does may drop it
-        final Where where = new Where(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
+    void everyEditOfATemplateKeepsItsConditions() {
+        // The conditions had no card until design 51 step 5b, so nothing the editor does may drop it
+        final Conditions conditions = new Conditions(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(RefExpression.group(1), null, null),
                 new Condition.Operand(null, new Condition.Literal.Text("keep"), null)));
         final Template t = new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
-                new MatchExpression.Regex("(a)", null, 0), where, null, null, List.of(), null, false);
+                new MatchExpression.Regex("(a)", null, 0), conditions, null, null, List.of(), null, false);
 
         assertThat(List.of(
                 Templates.withMatch(t, new MatchExpression.Regex("(b)", null, 0)),
@@ -62,21 +62,21 @@ class TestTemplates {
                 Templates.withIdentity(t, "u", "m", false, List.of(), null, false),
                 Templates.withRole(t, true),
                 Templates.withBody(t, List.of())))
-                .extracting(Template::where)
-                .containsOnly(where);
+                .extracting(Template::conditions)
+                .containsOnly(conditions);
     }
 
     @Test
-    void aMatchMadeTheDocumentsOrACallsDropsItsWhere() {
-        // The compiler refuses a where on either, and the editor has no card to clear it until 5b
-        final Where where = new Where(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
+    void aMatchMadeTheDocumentsOrACallsDropsItsConditions() {
+        // The compiler refuses conditions on either, and the editor has no card to clear them until 5b
+        final Conditions conditions = new Conditions(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(RefExpression.group(1), null, null),
                 new Condition.Operand(null, new Condition.Literal.Text("keep"), null)));
         final Template t = new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
-                new MatchExpression.Regex("(a)", null, 0), where, null, null, List.of(), null, false);
+                new MatchExpression.Regex("(a)", null, 0), conditions, null, null, List.of(), null, false);
 
-        assertThat(Templates.withMatch(t, new MatchExpression.Source()).where()).isNull();
-        assertThat(Templates.withMatch(t, null).where()).as("no match is a named template's").isNull();
+        assertThat(Templates.withMatch(t, new MatchExpression.Source()).conditions()).isNull();
+        assertThat(Templates.withMatch(t, null).conditions()).as("no match is a named template's").isNull();
     }
 
     /// Design 51 M10: neither the document's template nor a called one has a parent's match to
@@ -294,17 +294,18 @@ class TestTemplates {
         assertThat(Templates.limitNote(eater)).isNull();
     }
 
-    /// The workbench's title bar for the where and limits says what they hold when folded away,
+    /// The workbench's title bar for the conditions and limits says what they hold when folded away,
     /// and a template with neither takes every match and counts it.
     @Test
-    void theWhereAndLimitsAreSaidInALine() {
+    void theConditionsAndLimitsAreSaidInALine() {
         final Template plain = limited(MatchLimits.unlimited());
-        assertThat(Templates.describeWhereAndLimits(plain)).isEqualTo("no where · no limits");
+        assertThat(Templates.describeConditionsAndLimits(plain)).isEqualTo("no conditions · no limits");
         assertThat(Templates.unconditional(plain)).isTrue();
         assertThat(Templates.unconditional(limited(null))).isTrue();
 
         final Template limitedOnly = limited(new MatchLimits(2, 5, Set.of(3)));
-        assertThat(Templates.describeWhereAndLimits(limitedOnly)).isEqualTo("no where · min 2 · max 5 · only [3]");
+        assertThat(Templates.describeConditionsAndLimits(limitedOnly))
+                .isEqualTo("no conditions · min 2 · max 5 · only [3]");
         assertThat(Templates.unconditional(limitedOnly)).isFalse();
         // Any one limit is a limit
         assertThat(Templates.unconditional(limited(new MatchLimits(1, MatchLimits.UNLIMITED, null)))).isFalse();
@@ -313,40 +314,41 @@ class TestTemplates {
 
         final Condition status = GuardClause.write(
                 List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL);
-        final Template tested = Templates.withWhere(plain, new Where(List.of(), status));
-        assertThat(Templates.describeWhereAndLimits(tested)).isEqualTo("status eq 400 · no limits");
+        final Template tested = Templates.withConditions(plain, new Conditions(List.of(), status));
+        assertThat(Templates.describeConditionsAndLimits(tested)).isEqualTo("status eq 400 · no limits");
         assertThat(Templates.unconditional(tested)).isFalse();
     }
 
-    /// A where's line names what its let binds after its test, and says a test the rows cannot
+    /// The conditions' line names what its let binds after its test, and says a test the rows cannot
     /// spell is the workbench's to show.
     @Test
-    void aWheresLineNamesWhatItsLetBinds() {
+    void theConditionsLineNamesWhatTheirLetBinds() {
         final Condition prefix = GuardClause.write(
                 List.of(new GuardClause("prefix", GuardClause.Op.EQ, "\"ab\"", null)), GuardClause.Join.ALL);
         final OutputNode substring = new OutputNode.Substring(List.of(RefExpression.group(1)), 1, 2, "prefix");
-        assertThat(Templates.describeWhere(null)).isEqualTo("no where");
-        assertThat(Templates.describeWhere(new Where(List.of(substring), prefix)))
+        assertThat(Templates.describeConditions(null)).isEqualTo("no conditions");
+        assertThat(Templates.describeConditions(new Conditions(List.of(substring), prefix)))
                 .isEqualTo("prefix eq \"ab\" (let prefix)");
         final Condition groups = new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(RefExpression.group(1), null, null),
                 new Condition.Operand(RefExpression.group(2), null, null));
-        assertThat(Templates.describeWhere(new Where(List.of(), groups))).isEqualTo("a where (see workbench)");
+        assertThat(Templates.describeConditions(new Conditions(List.of(), groups)))
+                .isEqualTo("conditions (see workbench)");
     }
 
-    /// A let changed keeps its where's test; a template with no where has no let to change.
+    /// A let changed keeps its conditions' test; a template with no conditions has no let to change.
     @Test
-    void aLetChangedKeepsItsWheresTest() {
+    void aLetChangedKeepsItsConditionsTest() {
         final Condition status = GuardClause.write(
                 List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL);
         final OutputNode trim = new OutputNode.Trim(List.of(RefExpression.group(1)), "t");
         final Template plain = limited(MatchLimits.unlimited());
         assertThat(Templates.withLet(plain, List.of(trim))).isSameAs(plain);
 
-        final Template tested = Templates.withLet(Templates.withWhere(plain, new Where(List.of(), status)),
+        final Template tested = Templates.withLet(Templates.withConditions(plain, new Conditions(List.of(), status)),
                 List.of(trim));
-        assertThat(tested.where()).isEqualTo(new Where(List.of(trim), status));
-        assertThat(Templates.withWhere(tested, null).where()).isNull();
+        assertThat(tested.conditions()).isEqualTo(new Conditions(List.of(trim), status));
+        assertThat(Templates.withConditions(tested, null).conditions()).isNull();
     }
 
     @Test

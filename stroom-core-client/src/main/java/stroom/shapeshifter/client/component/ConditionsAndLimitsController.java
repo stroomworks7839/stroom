@@ -20,6 +20,7 @@ import stroom.shapeshifter.client.model.GuardClause;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.Condition;
+import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.EngineVars;
@@ -27,7 +28,6 @@ import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
-import stroom.shapeshifter.config.Where;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
 import stroom.widget.component.client.Contexts;
@@ -42,20 +42,20 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-/// A template's `where` and limits (design 51 §6.3, §6.5, step 5b): mechanism-independent, decided
-/// whatever the match kind, so they belong to the workbench, not to any kind of match. The where's
+/// A template's `conditions` and limits (design 51 §6.3, §6.5, step 5b): mechanism-independent, decided
+/// whatever the match kind, so they belong to the workbench, not to any kind of match. The conditions'
 /// test is condition rows, as the body's `if` has them (variable · operator · value), joined by
 /// *all* or *any*, the names in scope offered; a test the rows cannot express is edited as its
 /// wire form. Its let is a card list of the transforms that bind the names the test reads, shown
 /// once there is a test. Limits are three fields with their semantics stated inline, and whether
 /// the only matches count the parent's. Everything commits as a field is left.
-public class WhereAndLimitsController extends Controller {
+public class ConditionsAndLimitsController extends Controller {
 
     // From Contexts.READ_ONLY: true until the document says otherwise, so a
     // controller with no owner fails closed rather than editable.
     private boolean readOnly = true;
 
-    private final WhereAndLimits view;
+    private final ConditionsAndLimits view;
     private final BodyController let;
 
     private ProjectHost host;
@@ -71,7 +71,9 @@ public class WhereAndLimitsController extends Controller {
     };
 
     @Inject
-    public WhereAndLimitsController(final EventBus eventBus, final WhereAndLimits view, final BodyController let) {
+    public ConditionsAndLimitsController(final EventBus eventBus,
+                                         final ConditionsAndLimits view,
+                                         final BodyController let) {
         super(eventBus);
         this.view = view;
         this.let = own(let);
@@ -85,7 +87,7 @@ public class WhereAndLimitsController extends Controller {
         view.setOnClauseChange(this::onClauseChange);
         view.setOnClauseRemove(this::onClauseRemove);
         view.setOnClauseAdd(this::onClauseAdd);
-        view.setOnWhereJson(this::onWhereJson);
+        view.setOnConditionsJson(this::onConditionsJson);
         // Changing all/any rewrites the test exactly as editing a row does
         view.setOnJoin(join -> commitClauses(view.getClauses()));
         view.setOnLimitsChange(this::onLimitsChange);
@@ -97,12 +99,12 @@ public class WhereAndLimitsController extends Controller {
         let.setHost(host);
     }
 
-    /// @param onChange Told when the template's where or limits have been changed here.
+    /// @param onChange Told when the template's conditions or limits have been changed here.
     public void setOnChange(final Runnable onChange) {
         this.onChange = onChange;
     }
 
-    /// Shows a template's where and limits.
+    /// Shows a template's conditions and limits.
     ///
     /// @param id The template's id.
     public void setTemplate(final String id) {
@@ -114,10 +116,10 @@ public class WhereAndLimitsController extends Controller {
         }
         applyReadOnly();
         view.setNames(namesInScope(template));
-        final Where where = template.where();
-        final Condition test = where == null
+        final Conditions conditions = template.conditions();
+        final Condition test = conditions == null
                 ? null
-                : where.test();
+                : conditions.test();
         final GuardClause.Rows read = GuardClause.read(test);
         final List<GuardClause> clauses = read == null
                 ? null
@@ -136,10 +138,10 @@ public class WhereAndLimitsController extends Controller {
                 view.setClauses(clauses, read.join());
             }
         } else {
-            view.setWhereJson(JsonText.printPretty(ProjectJson.writeCondition(test)));
+            view.setConditionsJson(JsonText.printPretty(ProjectJson.writeCondition(test)));
         }
         // A let serves a test: with none, there is nothing for it to bind names for
-        view.setLetShown(where != null);
+        view.setLetShown(conditions != null);
         let.setTemplate(id);
         final MatchLimits limits = template.matchLimits();
         if (!sameTemplate) {
@@ -171,7 +173,7 @@ public class WhereAndLimitsController extends Controller {
     }
 
     /// What a clause's variable can name: the template's declarations and params, the names its
-    /// where's let binds, and the functions.
+    /// conditions' let binds, and the functions.
     private static List<String> namesInScope(final Template template) {
         final Set<String> names = new LinkedHashSet<>();
         for (final Declaration declaration : template.declarations()) {
@@ -180,8 +182,8 @@ public class WhereAndLimitsController extends Controller {
         for (final ParamDecl param : template.param()) {
             names.add(param.name());
         }
-        if (template.where() != null) {
-            for (final OutputNode node : template.where().let()) {
+        if (template.conditions() != null) {
+            for (final OutputNode node : template.conditions().let()) {
                 if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
                     names.add(binding.name());
                 }
@@ -236,9 +238,9 @@ public class WhereAndLimitsController extends Controller {
         view.setClauses(clauses, view.getJoin());
         if (!commitClauses(clauses)) {
             final Template template = host.template(templateId);
-            final GuardClause.Rows read = template == null || template.where() == null
+            final GuardClause.Rows read = template == null || template.conditions() == null
                     ? null
-                    : GuardClause.read(template.where().test());
+                    : GuardClause.read(template.conditions().test());
             if (read != null) {
                 view.setClauses(read.rows(), read.join());
             }
@@ -284,7 +286,7 @@ public class WhereAndLimitsController extends Controller {
     /// The test's wire form edited.
     ///
     /// @param json What it says now: blank for no test.
-    public void onWhereJson(final String json) {
+    public void onConditionsJson(final String json) {
         if (host.template(templateId) == null || readOnly) {
             return;
         }
@@ -300,26 +302,26 @@ public class WhereAndLimitsController extends Controller {
         commitTest(test);
     }
 
-    // The where with a new test, its let kept: no test is no where, which a let left behind would
+    // The conditions with a new test, its let kept: no test is no conditions, which a let left behind would
     // have nothing to serve, so a test is not taken away from a let, nor from a let's card open.
     // False where it was refused, which has been said
     private boolean commitTest(final Condition test) {
         final Template template = host.template(templateId);
-        final Where was = template.where();
+        final Conditions was = template.conditions();
         final List<OutputNode> lets = was == null
                 ? List.of()
                 : was.let();
         if (test == null && (!lets.isEmpty() || let.isTyped())) {
-            showTestError("A where's let binds names for its test: remove the let's cards before the test's last"
-                          + " row");
+            showTestError("The conditions' let binds names for their test: remove the let's cards before the"
+                          + " test's last row");
             return false;
         }
         showTestError(null);
-        final Where where = test == null
+        final Conditions conditions = test == null
                 ? null
-                : new Where(lets, test);
-        if (!Objects.equals(where, was)) {
-            host.replace(host.withTemplate(Templates.withWhere(template, where)));
+                : new Conditions(lets, test);
+        if (!Objects.equals(conditions, was)) {
+            host.replace(host.withTemplate(Templates.withConditions(template, conditions)));
             onChange.run();
         }
         return true;

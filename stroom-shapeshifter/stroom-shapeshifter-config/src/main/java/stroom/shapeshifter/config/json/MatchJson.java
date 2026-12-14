@@ -17,11 +17,11 @@
 package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.Cast;
+import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template.RegexFlags;
-import stroom.shapeshifter.config.Where;
 
 import java.util.Map;
 
@@ -79,7 +79,7 @@ final class MatchJson {
                 yield new MatchExpression.All();
             }
             case "path" -> {
-                // A bare name, or an empty body beside a where, is the root: the value dispatched
+                // A bare name, or an empty body beside conditions, is the root: the value dispatched
                 if (body.isString()) {
                     yield new MatchExpression.Path(Route.parse(body.asString()));
                 }
@@ -98,7 +98,7 @@ final class MatchJson {
     }
 
     /// A template's match as written, or null where it has none: a template with no match key is
-    /// called by name, and so is one whose match is a `where` alone, which the template refuses for
+    /// called by name, and so is one whose match is `conditions` alone, which the template refuses for
     /// having nothing to test (design 51 M11, §6.3).
     ///
     /// @param node the match as written, or null
@@ -107,64 +107,64 @@ final class MatchJson {
         if (node == null) {
             return null;
         }
-        if (node.isObject() && node.get("where") != null && node.size() == 1) {
+        if (node.isObject() && node.get("conditions") != null && node.size() == 1) {
             return null;
         }
-        return readMatch(withoutWhere(node));
+        return readMatch(withoutConditions(node));
     }
 
-    /// A match as written, its `where` taken out: the match is a name or a single-key object, and a
-    /// `where` is the one key written beside it (design 51 §6.3).
+    /// A match as written, its `conditions` taken out: the match is a name or a single-key object, and
+    /// `conditions` is the one key written beside it (design 51 §6.3).
     ///
     /// @param node the match as written
     /// @return the match alone
-    static JsonValue withoutWhere(final JsonValue node) {
-        if (node == null || !node.isObject() || node.get("where") == null) {
+    static JsonValue withoutConditions(final JsonValue node) {
+        if (node == null || !node.isObject() || node.get("conditions") == null) {
             return node;
         }
         final JsonObject match = new JsonObject();
         for (final Map.Entry<String, JsonValue> entry : ((JsonObject) node).entries()) {
-            if (!entry.getKey().equals("where")) {
+            if (!entry.getKey().equals("conditions")) {
                 match.put(entry.getKey(), entry.getValue());
             }
         }
         return match;
     }
 
-    /// The `where` written beside a match, or null where there is none.
+    /// The `conditions` written beside a match, or null where there is none.
     ///
     /// @param node the match as written
-    /// @return the where, or null
-    static Where readWhere(final JsonValue node) {
-        final JsonValue where = node == null || !node.isObject() ? null : node.get("where");
-        if (where == null || where.isNull()) {
+    /// @return the conditions, or null
+    static Conditions readConditions(final JsonValue node) {
+        final JsonValue conditions = node == null || !node.isObject() ? null : node.get("conditions");
+        if (conditions == null || conditions.isNull()) {
             return null;
         }
-        JsonFields.checkFields(where, "where", "let", "test");
-        return new Where(JsonFields.list(where.get("let"), "let", OutputJson::readOutput),
-                ConditionJson.readCondition(JsonFields.required(where, "test", "where")));
+        JsonFields.checkFields(conditions, "conditions", "let", "test");
+        return new Conditions(JsonFields.list(conditions.get("let"), "let", OutputJson::readOutput),
+                ConditionJson.readCondition(JsonFields.required(conditions, "test", "conditions")));
     }
 
-    /// A match written, with its `where` beside it where it has one: a match written as a name is
+    /// A match written, with its `conditions` beside it where it has one: a match written as a name is
     /// written as a key of its own then, with an empty body.
     ///
     /// @param match the match
-    /// @param where its where, or null
+    /// @param conditions its conditions, or null
     /// @return the match as written
-    static JsonValue writeMatch(final MatchExpression match, final Where where) {
+    static JsonValue writeMatch(final MatchExpression match, final Conditions conditions) {
         final JsonValue written = writeMatch(match);
-        if (where == null) {
+        if (conditions == null) {
             return written;
         }
         final JsonObject node = written.isObject()
                 ? (JsonObject) written
                 : JsonFields.wrap(written.asString(), new JsonObject());
         final JsonObject body = new JsonObject();
-        if (!where.let().isEmpty()) {
-            body.put("let", JsonFields.array(where.let(), OutputJson::writeOutput));
+        if (!conditions.let().isEmpty()) {
+            body.put("let", JsonFields.array(conditions.let(), OutputJson::writeOutput));
         }
-        body.put("test", ConditionJson.writeCondition(where.test()));
-        return node.put("where", body);
+        body.put("test", ConditionJson.writeCondition(conditions.test()));
+        return node.put("conditions", body);
     }
 
     static JsonValue writeMatch(final MatchExpression match) {

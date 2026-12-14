@@ -112,7 +112,7 @@ public final class Instructions {
     /// concatenated, so a kind in both is offered twice. `BodiesTest` holds them disjoint.
     public static final List<String> TRANSFORM_KINDS = List.of();
 
-    /// The kinds a `where`'s `let` may hold (design 51 §6.4): the transforms, each binding a name
+    /// The kinds a `conditions`' `let` may hold (design 51 §6.4): the transforms, each binding a name
     /// for the test to read, from `translate` to `call` in [#FORM_KINDS]. Nothing else binds
     /// without writing, so nothing else is offered there.
     public static final List<String> LET_KINDS = FORM_KINDS.subList(FORM_KINDS.indexOf("translate"),
@@ -121,7 +121,7 @@ public final class Instructions {
     private Instructions() {
     }
 
-    /// Why a `where`'s `let` may not hold an instruction, as the compiler says it (design 51 §6.4,
+    /// Why a `conditions`' `let` may not hold an instruction, as the compiler says it (design 51 §6.4,
     /// M21), or null where it may: a let binds names with pure functions, so it holds a transform
     /// that binds a name, and no call to an impure function or to a format, whose events only an
     /// apply-templates dispatches. A name that is a function is the function's, as the compiler
@@ -146,7 +146,7 @@ public final class Instructions {
         } else {
             return null;
         }
-        return "A where's let may not hold " + kind(node) + ", " + why + ": a where can neither write nor"
+        return "The conditions' let may not hold " + kind(node) + ", " + why + ": conditions can neither write nor"
                + " change anything, and its let binds names with pure functions (design 51 §6.4)";
     }
 

@@ -673,7 +673,7 @@ final class BodyCompiler {
         return wholeNodes;
     }
 
-    /// A `where`'s `let`, compiled for the template whose body was compiled last (design 51 §6.4):
+    /// A `conditions`' `let`, compiled for the template whose body was compiled last (design 51 §6.4):
     /// functions that bind a name and do nothing else. An instruction that writes or changes
     /// anything is refused, as are a transform that writes for want of a name, a call to a format,
     /// whose events only an apply-templates dispatches, and a call to an `IMPURE` function (M9,
@@ -685,15 +685,15 @@ final class BodyCompiler {
         for (final OutputNode node : let) {
             final String refused = refusedInLet(node);
             if (refused != null) {
-                throw new ConfigException("Template '" + template + "' lets " + spelling(node) + " in its where, "
-                                          + refused + ": a where can neither write nor change anything, and its"
+                throw new ConfigException("Template '" + template + "' lets " + spelling(node) + " in its conditions, "
+                                          + refused + ": conditions can neither write nor change anything, and their"
                                           + " let binds names with pure functions (design 51 §6.4)");
             }
         }
         return compile(let);
     }
 
-    // Why an instruction may not be in a where's let, or null where it may
+    // Why an instruction may not be in the conditions' let, or null where it may
     private String refusedInLet(final OutputNode node) {
         if (!(node instanceof final OutputNode.Transform transform)) {
             return "which is no function";

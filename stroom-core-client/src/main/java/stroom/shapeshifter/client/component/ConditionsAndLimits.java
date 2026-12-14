@@ -36,10 +36,10 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
-/// A template's `where` and limits (design 51 §6.3, §6.5): the where's test as condition rows, its
+/// A template's `conditions` and limits (design 51 §6.3, §6.5): the conditions' test as condition rows, its
 /// let as a card list beneath them, shown once there is a test, and the limits, which may count
 /// the parent's matches.
-public class WhereAndLimits
+public class ConditionsAndLimits
         extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
@@ -50,7 +50,7 @@ public class WhereAndLimits
     };
     private Runnable onClauseAdd = () -> {
     };
-    private Consumer<String> onWhereJson = json -> {
+    private Consumer<String> onConditionsJson = json -> {
     };
     private LimitsChangeHandler limitsChangeHandler = (min, max, only, ofParent) -> {
     };
@@ -72,7 +72,7 @@ public class WhereAndLimits
     @UiField
     TickBox ofParent;
 
-    public WhereAndLimits() {
+    public ConditionsAndLimits() {
         initWidget(BINDER.createAndBindUi(this));
         min.addBlurHandler(event -> limitsChanged());
         max.addBlurHandler(event -> limitsChanged());
@@ -81,8 +81,8 @@ public class WhereAndLimits
         clauses.setOnChange((index, clause) -> onClauseChange.accept(index, clause));
         clauses.setOnRemove(index -> onClauseRemove.accept(index));
         clauses.setOnAdd(() -> onClauseAdd.run());
-        clauses.setOnJson(json -> onWhereJson.accept(json));
-        clauses.setEmptyText("(no where — every match the pattern makes is taken)");
+        clauses.setOnJson(json -> onConditionsJson.accept(json));
+        clauses.setEmptyText("(no conditions — every match the pattern makes is taken)");
         setError(null);
     }
 
@@ -129,7 +129,7 @@ public class WhereAndLimits
     }
 
     /// @param json The test as its wire form, for a test the rows cannot say.
-    public void setWhereJson(final String json) {
+    public void setConditionsJson(final String json) {
         clauses.setJson(json);
     }
 
@@ -177,9 +177,9 @@ public class WhereAndLimits
         this.onClauseAdd = onClauseAdd;
     }
 
-    /// @param onWhereJson Told when the test's wire form is edited.
-    public void setOnWhereJson(final Consumer<String> onWhereJson) {
-        this.onWhereJson = onWhereJson;
+    /// @param onConditionsJson Told when the test's wire form is edited.
+    public void setOnConditionsJson(final Consumer<String> onConditionsJson) {
+        this.onConditionsJson = onConditionsJson;
     }
 
     /// @param limitsChangeHandler Told when a limit changes.
@@ -187,7 +187,7 @@ public class WhereAndLimits
         this.limitsChangeHandler = limitsChangeHandler;
     }
 
-    interface Binder extends UiBinder<Widget, WhereAndLimits> {
+    interface Binder extends UiBinder<Widget, ConditionsAndLimits> {
 
     }
 

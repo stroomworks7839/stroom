@@ -33,7 +33,7 @@ import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// What a `where`'s `let` may hold (design 51 §6.4, step 5b): the transforms, each binding a name,
+/// What a `conditions`' `let` may hold (design 51 §6.4, step 5b): the transforms, each binding a name,
 /// and no call to an impure function or to a format.
 class TestInstructions {
 
@@ -78,13 +78,13 @@ class TestInstructions {
     @Test
     void whatALetMayNotHoldIsRefusedSayingWhy() {
         assertThat(Instructions.refusedInLet(new Text("x"), FUNCTIONS, FORMATS))
-                .startsWith("A where's let may not hold text, which is no function:");
+                .startsWith("The conditions' let may not hold text, which is no function:");
         assertThat(Instructions.refusedInLet(new Trim(List.of(RefExpression.group(1)), null), FUNCTIONS, FORMATS))
-                .startsWith("A where's let may not hold trim, which binds no name, and so writes:");
+                .startsWith("The conditions' let may not hold trim, which binds no name, and so writes:");
         assertThat(Instructions.refusedInLet(new Call("add-meta", List.of(), "m"), FUNCTIONS, FORMATS))
-                .startsWith("A where's let may not hold call, calling 'add-meta', which is impure:");
+                .startsWith("The conditions' let may not hold call, calling 'add-meta', which is impure:");
         assertThat(Instructions.refusedInLet(new Call("json", List.of(), "events"), FUNCTIONS, FORMATS))
-                .startsWith("A where's let may not hold call, a reader, whose events only an apply-templates"
+                .startsWith("The conditions' let may not hold call, a reader, whose events only an apply-templates"
                             + " dispatches:");
     }
 

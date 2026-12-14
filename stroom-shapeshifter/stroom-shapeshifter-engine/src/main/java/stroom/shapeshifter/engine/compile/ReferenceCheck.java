@@ -107,9 +107,9 @@ final class ReferenceCheck {
     private boolean streamRoot;
     private boolean inApplySelect;
     private final Set<String> ownCaptures = new HashSet<>();
-    /// While a template's `where` is walked, its own captures and declarations, which are bound
-    /// only once the where has taken the match; null elsewhere.
-    private Set<String> unboundInWhere;
+    /// While a template's `conditions` are walked, its own captures and declarations, which are bound
+    /// only once the conditions have taken the match; null elsewhere.
+    private Set<String> unboundInConditions;
     /// This template's captures that declare a kind (design 25 §9), by name.
     private final Map<String, Cast> ownCasts = new HashMap<>();
     private final List<String> documentTemplates = new ArrayList<>();
@@ -122,10 +122,10 @@ final class ReferenceCheck {
     private final Map<String, Set<String>> callsByTemplate = new HashMap<>();
     /// The first match read in each template, for the message that names it.
     private final Map<String, String> matchReadByTemplate = new HashMap<>();
-    /// The names each template's `where` reads, and the names each template writes, by template,
+    /// The names each template's `conditions` reads, and the names each template writes, by template,
     /// for the warning under `any` (design 51 M13); a template's own names in place are left out
     /// of both at [#report()], being no one else's.
-    private final Map<String, Set<String>> whereReads = new HashMap<>();
+    private final Map<String, Set<String>> conditionsReads = new HashMap<>();
     private final Map<String, Set<String>> writes = new HashMap<>();
 
     private final List<TypedUse> typedUses = new ArrayList<>();
@@ -285,20 +285,20 @@ final class ReferenceCheck {
         if (template.guard() != null) {
             condition(template.guard());
         }
-        if (template.where() != null) {
-            // A where's names are its own, declared in place as a loop's are (design 51 §6.3)
-            for (final OutputNode node : template.where().let()) {
+        if (template.conditions() != null) {
+            // The conditions' names are their own, declared in place as a loop's are (design 51 §6.3)
+            for (final OutputNode node : template.conditions().let()) {
                 if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
                     bindImplicit(binding.name());
                 }
             }
-            unboundInWhere = new HashSet<>(ownCaptures);
+            unboundInConditions = new HashSet<>(ownCaptures);
             for (final Declaration declaration : template.declarations()) {
-                unboundInWhere.add(declaration.name());
+                unboundInConditions.add(declaration.name());
             }
-            body(template.where().let());
-            condition(template.where().test());
-            unboundInWhere = null;
+            body(template.conditions().let());
+            condition(template.conditions().test());
+            unboundInConditions = null;
         }
         for (final CaptureBinding capture : template.captures()) {
             bind(capture.name());
@@ -616,7 +616,7 @@ final class ReferenceCheck {
         }
         final String name = ref.bareName();
         if (name != null) {
-            boundBeforeWhere(name);
+            boundBeforeConditions(name);
             elsewhere(name);
         }
         final String root = declaredRoot(ref);
@@ -637,17 +637,17 @@ final class ReferenceCheck {
         value(ref);
     }
 
-    // A where is decided before its template's captures and declarations are bound, so a read of
+    // Conditions are decided before their template's captures and declarations are bound, so a read of
     // one there would be the previous match's value (design 51 §6.3)
-    private void boundBeforeWhere(final String name) {
-        if (unboundInWhere != null && name != null && unboundInWhere.contains(name)) {
-            throw new ConfigException("Template '" + templateName + "' reads '" + name + "' in its where,"
-                    + " but its captures and declarations are bound only once the where has taken the"
+    private void boundBeforeConditions(final String name) {
+        if (unboundInConditions != null && name != null && unboundInConditions.contains(name)) {
+            throw new ConfigException("Template '" + templateName + "' reads '" + name + "' in its conditions,"
+                    + " but its captures and declarations are bound only once the conditions have taken the"
                     + " match, so it would read the last match's: read the group or the field itself"
                     + " (design 51 §6.3)");
         }
-        if (unboundInWhere != null && name != null) {
-            whereReads.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(name);
+        if (unboundInConditions != null && name != null) {
+            conditionsReads.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(name);
         }
     }
 
@@ -867,7 +867,7 @@ final class ReferenceCheck {
         readerEvents(ref);
         for (final RefExpression.RefPart part : ref.parts()) {
             if (part instanceof final RefExpression.RefPart.Capture capture) {
-                boundBeforeWhere(capture.varId());
+                boundBeforeConditions(capture.varId());
             }
         }
         reads.add(new Read(template, ref, asText, bytesOk, bytesTarget, handedTo));
@@ -1089,11 +1089,11 @@ final class ReferenceCheck {
                     + " start as 0-based; version 5 reads it as 1-based. Add 1 to each start"
                     + " when bumping the version."));
         }
-        TemplateUses.lintAnyWheres(project, dispatchReads, ownless(whereReads), ownless(writes), warnings);
+        TemplateUses.lintAnyConditions(project, dispatchReads, ownless(conditionsReads), ownless(writes), warnings);
     }
 
     // The names given less those each template declares in place, a parameter, a loop's `as` or a
-    // where's let, which are its own
+    // conditions' let, which are its own
     private Map<String, Set<String>> ownless(final Map<String, Set<String>> byTemplate) {
         final Map<String, Set<String>> shared = new HashMap<>();
         byTemplate.forEach((name, names) -> {
@@ -1145,7 +1145,7 @@ final class ReferenceCheck {
                 && !bytesWanted(read)) {
                 // A slice is bytes, which go only where bytes are wanted (design 50 S3)
                 throw new ConfigException("Template '" + read.templateName() + "' slices bytes "
-                        + where(read) + BYTES_USES);
+                        + conditions(read) + BYTES_USES);
             }
             if (part instanceof RefExpression.RefPart.Capture capture) {
                 if (capture.varId() != null) {
@@ -1167,7 +1167,7 @@ final class ReferenceCheck {
                                 + capture.varId() + "', " + (implicit
                                 ? "a parameter template '" + handedBy + "' hands bytes"
                                 : "which is declared as bytes") + ", "
-                                + where(read) + BYTES_USES);
+                                + conditions(read) + BYTES_USES);
                     }
                     final boolean collection = declaration != null && declaration.type() != Declaration.Type.SCALAR
                                                && declaration.type() != Declaration.Type.BYTES && !implicit;
@@ -1189,7 +1189,7 @@ final class ReferenceCheck {
                     && read.templateName().equals(streamRootTemplate) && !bytesWanted(read)) {
                     // A stream root's group 0 is the input, bytes over a source, which go where bytes go
                     throw new ConfigException("Template '" + read.templateName() + "' reads capture group 0, the"
-                            + " input's bytes, " + where(read) + BYTES_USES);
+                            + " input's bytes, " + conditions(read) + BYTES_USES);
                 }
                 if (capture.matchIndex() != null && capture.matchIndex().varRef() != null) {
                     declaredAndWritten(read.templateName(), capture.matchIndex().varRef(), "indexes by");
@@ -1199,7 +1199,7 @@ final class ReferenceCheck {
     }
 
     /// Where bytes were read that they may not go, as a refusal says it.
-    private static String where(final Read read) {
+    private static String conditions(final Read read) {
         if (read.handedTo() != null) {
             return "to hand to " + read.handedTo() + ", which reads records: call a format on the bytes and"
                    + " dispatch its events";

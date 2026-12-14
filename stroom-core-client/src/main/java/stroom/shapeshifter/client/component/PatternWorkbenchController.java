@@ -43,7 +43,7 @@ import java.util.function.BiConsumer;
 /// The pattern workbench (design 18 §5.6, design 44): an in-place mode of the Design tab, not a
 /// dialog and not full-screen. Its subject is a template's match, a part of the library, or a read
 /// on a dispatch, tried on what is pasted for it (design 50 step 4d). What is written is on the
-/// left: the match editor — the kind and its form — and under it the where and limits,
+/// left: the match editor — the kind and its form — and under it the conditions and limits,
 /// mechanism-independent, folded away when there are none. The data is on the right, where the
 /// Design tab has its input: the sample to try the match against, what it found, and each
 /// match's groups (ruled 2026-11-20). There is no Apply or
@@ -55,7 +55,7 @@ public class PatternWorkbenchController extends Controller {
 
     private final SampleController sample;
     private final MatchEditorController matchEditor;
-    private final WhereAndLimitsController whereAndLimits;
+    private final ConditionsAndLimitsController conditionsAndLimits;
     private final ReadSubject readSubject;
     private final FileChooserController fileChooser;
     private final ToolbarButton closeButton;
@@ -78,7 +78,7 @@ public class PatternWorkbenchController extends Controller {
                                      final PatternWorkbench view,
                                      final SampleController sample,
                                      final MatchEditorController matchEditor,
-                                     final WhereAndLimitsController whereAndLimits,
+                                     final ConditionsAndLimitsController conditionsAndLimits,
                                      final ReadSubject readSubject,
                                      final FileChooserController fileChooser) {
         super(eventBus);
@@ -93,7 +93,7 @@ public class PatternWorkbenchController extends Controller {
         initWidget(view);
         this.sample = own(sample);
         this.matchEditor = own(matchEditor);
-        this.whereAndLimits = own(whereAndLimits);
+        this.conditionsAndLimits = own(conditionsAndLimits);
         matchEditor.setOnGroupSelect(sample::isolate);
         // A group pointed at in the pattern or its row is shown alone in the sample, and one
         // pointed at in the sample alone in the pattern and its row (ruled 2026-11-20)
@@ -108,7 +108,7 @@ public class PatternWorkbenchController extends Controller {
         // node does (ruled 2026-11-20)
         sample.setOnPinGroup(matchEditor::selectGroup);
         sample.setOnPinLabel(matchEditor::selectLabel);
-        whereAndLimits.setOnChange(this::describeWhereAndLimits);
+        conditionsAndLimits.setOnChange(this::describeConditionsAndLimits);
         watch(Contexts.READ_ONLY, locked -> {
             this.readOnly = locked;
             if (part != null) {
@@ -129,7 +129,7 @@ public class PatternWorkbenchController extends Controller {
         });
         view.setSample(sample);
         view.setEditor(matchEditor);
-        view.setWhereAndLimits(whereAndLimits);
+        view.setConditionsAndLimits(conditionsAndLimits);
         // Enabled from the start: closing has nothing to decide (design 18 §5.6 - every field
         // has already committed), and SvgImage.CLOSE is a disabled preset.
         closeButton = view.getToolbar().button(SvgImage.CLOSE, "Close the workbench (Escape)", () -> {
@@ -159,30 +159,30 @@ public class PatternWorkbenchController extends Controller {
     ///         is open with something in it that is not in the project.
     public boolean isTyped() {
         return part != null && view.getSubject().isOpen() && !view.getSubject().getText().trim().equals(part)
-               || whereAndLimits.isTyped();
+               || conditionsAndLimits.isTyped();
     }
 
     /// The project is about to step back or on: a let card left open is taken if it can be, as
     /// the body's is ([BodyController#leave()]).
     public void leave() {
-        whereAndLimits.leave();
+        conditionsAndLimits.leave();
     }
 
     /// Closed: the match editor's drafts of the kinds not chosen go with the session.
     public void closed() {
         matchEditor.forget();
         // A let card left open is taken if it can be, as the body's is when its template goes
-        whereAndLimits.leave();
-        // Opened again, the template is shown afresh: its where and limits open if it has any
+        conditionsAndLimits.leave();
+        // Opened again, the template is shown afresh: its conditions and limits open if it has any
         templateId = null;
-        view.forgetWhereFold();
+        view.forgetConditionsFold();
     }
 
     public void setHost(final ProjectHost host) {
         this.host = host;
         sample.setHost(host);
         matchEditor.setHost(host);
-        whereAndLimits.setHost(host);
+        conditionsAndLimits.setHost(host);
     }
 
     /// Told when the workbench is to be closed.
@@ -199,18 +199,18 @@ public class PatternWorkbenchController extends Controller {
         view.setSubject("", template == null
                 ? ""
                 : template.name(), false);
-        view.showWhereAndLimits(true);
+        view.showConditionsAndLimits(true);
         recolour(id, template);
         matchEditor.setTemplate(id);
-        whereAndLimits.setTemplate(id);
+        conditionsAndLimits.setTemplate(id);
         sample.setTemplate(id);
         // Folded or opened for a template just shown, and not as it is edited: deleting the last
         // clause must not fold the clauses away under the pointer
         final boolean shown = !id.equals(templateId);
         templateId = id;
-        describeWhereAndLimits();
+        describeConditionsAndLimits();
         if (shown && template != null) {
-            view.foldWhereAndLimits(Templates.unconditional(template));
+            view.foldConditionsAndLimits(Templates.unconditional(template));
         }
     }
 
@@ -237,20 +237,20 @@ public class PatternWorkbenchController extends Controller {
         }
     }
 
-    // What the template's where and limits hold, on their title bar
-    private void describeWhereAndLimits() {
+    // What the template's conditions and limits hold, on their title bar
+    private void describeConditionsAndLimits() {
         final Template template = templateId == null
                 ? null
                 : host.template(templateId);
         if (template != null) {
-            view.describeWhereAndLimits(Templates.describeWhereAndLimits(template));
+            view.describeConditionsAndLimits(Templates.describeConditionsAndLimits(template));
         }
     }
 
-    /// Opens the where and limits, as asked for from the template's own line for them: what the
+    /// Opens the conditions and limits, as asked for from the template's own line for them: what the
     /// workbench was opened for.
-    public void openWhereAndLimits() {
-        view.openWhereAndLimits();
+    public void openConditionsAndLimits() {
+        view.openConditionsAndLimits();
     }
 
     /// Opens the part's name to be changed, where it reads.
@@ -306,7 +306,7 @@ public class PatternWorkbenchController extends Controller {
         templateId = null;
         view.setEditor(matchEditor);
         view.setSubject("part", name, !readOnly);
-        view.showWhereAndLimits(false);
+        view.showConditionsAndLimits(false);
         recolour(null, null);
         matchEditor.setPattern(name);
         sample.setPattern(name);
@@ -325,7 +325,7 @@ public class PatternWorkbenchController extends Controller {
         part = null;
         templateId = null;
         view.setSubject("reader", ReadForms.subject(reader, dispatch), false);
-        view.showWhereAndLimits(false);
+        view.showConditionsAndLimits(false);
         readSubject.setRead(ReadForms.readLine(reader, host.getProject(), dispatch), ReadForms.optionsLine(reader));
         readSubject.setTemplates(dispatch == null
                 ? List.of(ReadForms.undispatched(reader))

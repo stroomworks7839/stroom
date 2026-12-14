@@ -31,27 +31,27 @@ import stroom.shapeshifter.shared.ShapeshifterDoc;
 
 import com.google.gwt.user.client.ui.Widget;
 
-/// A template's `where` and limits in the pattern workbench (design 51 §6.3, step 5b):
-/// `WhereAndLimitsController`, the where's test as condition rows, its let as a card list of the
+/// A template's `conditions` and limits in the pattern workbench (design 51 §6.3, step 5b):
+/// `ConditionsAndLimitsController`, the conditions' test as condition rows, its let as a card list of the
 /// transforms that bind the names the test reads, offering no writing instruction and no impure
 /// function, and the limits.
 ///
 /// | Route | What it answers |
 /// |---|---|
-/// | `GET /shapeshifter/v1/ss-strict-kv` | the strict_kv document, its pair's match given a where |
+/// | `GET /shapeshifter/v1/ss-strict-kv` | the strict_kv document, its pair's match given conditions |
 /// | `GET /shapeshifter/v1/functions` | one impure function and one pure |
 /// | the editor's own | as `ShapeshifterEditorStories` answers them |
-public final class ShapeshifterWhereStories {
+public final class ShapeshifterConditionsStories {
 
     private static final String DOC_ROUTE = "/shapeshifter/v1/ss-strict-kv";
     private static final String EXPANDED = "aria-expanded";
 
     // The pair's match taken only where the first two letters of its key are not zz, which the
-    // where's let cuts out as prefix
-    private static final String WHERE = ShapeshifterEditorStories.PROJECT.replace(
+    // conditions' let cuts out as prefix
+    private static final String CONDITIONS = ShapeshifterEditorStories.PROJECT.replace(
             "\"match\": {\"regex\": {\"pattern\": \"([a-z]+)=([^\\\\n]*)\\\\n\"}},",
             "\"match\": {\"regex\": {\"pattern\": \"([a-z]+)=([^\\\\n]*)\\\\n\"},"
-            + " \"where\": {\"let\": [{\"substring\": {\"select\": [{\"parts\": [{\"capture\": {\"group\": 1}}]}],"
+            + " \"conditions\": {\"let\": [{\"substring\": {\"select\": [{\"parts\": [{\"capture\": {\"group\": 1}}]}],"
             + " \"start\": 1, \"length\": 2, \"name\": \"prefix\"}}],"
             + " \"test\": {\"ne\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"var_id\": \"prefix\"}}]}},"
             + " \"right\": {\"value\": \"zz\"}}}}},");
@@ -60,10 +60,10 @@ public final class ShapeshifterWhereStories {
     private static final String FUNCTIONS = """
             {"functions": [{"name": "add-meta", "impure": true}, {"name": "hash", "impure": false}]}""";
 
-    // The where and limits' title bar, which says what they hold
+    // The conditions and limits' title bar, which says what they hold
     private static final String HOLDS = "prefix ne \"zz\" (let prefix) · no limits";
 
-    private ShapeshifterWhereStories() {
+    private ShapeshifterConditionsStories() {
         // Static utility
     }
 
@@ -71,29 +71,29 @@ public final class ShapeshifterWhereStories {
     ///
     /// @param registry The registry to add to.
     public static void addTo(final StoryRegistry registry) {
-        registry.component("App/Shapeshifter/WhereAndLimits", ShapeshifterWhereStories.class)
+        registry.component("App/Shapeshifter/ConditionsAndLimits", ShapeshifterConditionsStories.class)
                 .layout(StoryLayout.FULLSCREEN)
-                // The strip says the where on its line, and the workbench opens it, as it holds
-                // one: the test's row, and the let's card beneath it
+                // The strip says the conditions on its line, and the workbench opens them, as
+                // there are some: the test's row, and the let's card beneath it
                 .story("Default", context -> render(context, false))
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
                     play.waitFor(() -> play.expect(play.getByText(HOLDS)).toBeInTheDocument());
                     openWorkbench(play);
-                    play.waitFor(() -> play.expect(whereAndLimits(play, HOLDS)).toHaveAttribute(EXPANDED, "true"));
-                    final Play card = whereCard(play);
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play, HOLDS)).toHaveAttribute(EXPANDED, "true"));
+                    final Play card = conditionsCard(play);
                     play.expect(card.getByText("substring", ShapeshifterEditorStories.CARD_KIND)).toBeVisible();
                     play.expect(card.getByTitle(ShapeshifterEditorStories.ADD_LINK)).toBeVisible();
                     play.expect(card.getByLabelText("Match at most")).toBeEnabled();
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
-                // Read only: the where and its let are shown, and nothing in them can be changed
+                // Read only: the conditions and their let are shown, and nothing in them can be changed
                 .story("ReadOnly", context -> render(context, true))
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
                     openWorkbench(play);
-                    play.waitFor(() -> play.expect(whereAndLimits(play, HOLDS)).toHaveAttribute(EXPANDED, "true"));
-                    final Play card = whereCard(play);
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play, HOLDS)).toHaveAttribute(EXPANDED, "true"));
+                    final Play card = conditionsCard(play);
                     play.expect(card.getByText("substring", ShapeshifterEditorStories.CARD_KIND)).toBeVisible();
                     play.expect(card.queryByTitle(ShapeshifterEditorStories.ADD_LINK)).toBeNull();
                     play.expect(card.getByLabelText("Match at most")).toBeDisabled();
@@ -141,7 +141,7 @@ public final class ShapeshifterWhereStories {
                     fillHash(letCard);
                     play.click(letCard.getByRole("button", StroomDom.button("OK")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    play.waitFor(() -> play.expect(whereAndLimits(play,
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play,
                             "prefix ne \"zz\" (let prefix, h) · no limits")).toBeVisible());
                     play.expect(play.getByRole("button", "Save")).not().toHaveAttribute("aria-disabled");
                     ShapeshifterEditorStories.expectNoProblems(play);
@@ -153,7 +153,7 @@ public final class ShapeshifterWhereStories {
                     fillHash(letCard);
                     play.click(letCard.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
-                    play.expect(whereAndLimits(play, HOLDS)).toBeVisible();
+                    play.expect(conditionsAndLimits(play, HOLDS)).toBeVisible();
                     play.expect(play.getByRole("button", "Save")).toHaveAttribute("aria-disabled", "true");
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
@@ -163,21 +163,21 @@ public final class ShapeshifterWhereStories {
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
                     openWorkbench(play);
-                    final Play card = whereCard(play);
+                    final Play card = conditionsCard(play);
                     play.waitFor(() -> play.expect(card.getByLabelText("Match at most")).toBeVisible());
                     card.type(card.getByLabelText("Match at most"), "1");
                     play.keyboard("{Tab}");
-                    play.waitFor(() -> play.expect(whereAndLimits(play,
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play,
                             "prefix ne \"zz\" (let prefix) · max 1")).toBeVisible());
                     play.click(play.getByRole("button", "Undo (Ctrl+Z)"));
-                    play.waitFor(() -> play.expect(whereAndLimits(play, HOLDS)).toBeVisible());
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play, HOLDS)).toBeVisible());
                     play.click(card.getByTitle(ShapeshifterEditorStories.ADD_LINK));
                     final Play letCard = ShapeshifterEditorStories.cardEditor(play);
                     letCard.type(letCard.getByLabelText("Function"), "hash");
                     play.click(play.getByRole("button", "Redo (Ctrl+Shift+Z)"));
                     play.waitFor(() -> play.expect(play.spy(ScreenHarness.ALERT_SPY)).toHaveBeenCalled());
                     play.expect(letCard.getByLabelText("Function")).toHaveValue("hash");
-                    play.expect(whereAndLimits(play, HOLDS)).toBeVisible();
+                    play.expect(conditionsAndLimits(play, HOLDS)).toBeVisible();
                 })
                 // The test's last row is not taken away from a let, which would have nothing to
                 // serve: the card says so, and the row stays as the template holds it
@@ -185,13 +185,13 @@ public final class ShapeshifterWhereStories {
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
                     openWorkbench(play);
-                    final Play card = whereCard(play);
+                    final Play card = conditionsCard(play);
                     play.waitFor(() -> play.expect(card.getByLabelText("Remove this clause")).toBeVisible());
                     play.click(card.getByLabelText("Remove this clause"));
                     play.waitFor(() -> play.expect(card.getByText(TextMatch.containing(
                             "remove the let's cards before the test's last row"))).toBeVisible());
                     play.expect(card.getByLabelText("Value")).toHaveValue("\"zz\"");
-                    play.expect(whereAndLimits(play, HOLDS)).toBeVisible();
+                    play.expect(conditionsAndLimits(play, HOLDS)).toBeVisible();
                     play.expect(play.getByRole("button", "Save")).toHaveAttribute("aria-disabled", "true");
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
@@ -201,7 +201,7 @@ public final class ShapeshifterWhereStories {
                 .withPlay(play -> {
                     ShapeshifterEditorStories.selectTemplate(play, "pair");
                     openWorkbench(play);
-                    final Play card = whereCard(play);
+                    final Play card = conditionsCard(play);
                     final Query tick = card.getByLabelText("Only counts the parent's matches");
                     // The tick box's input is drawn by its own mark, so it is clicked by its label
                     play.waitFor(() -> play.expect(tick).toBeInTheDocument());
@@ -212,13 +212,13 @@ public final class ShapeshifterWhereStories {
                     play.clear(card.getByLabelText("Value"));
                     card.type(card.getByLabelText("Value"), "\"yy\"");
                     play.keyboard("{Tab}");
-                    play.waitFor(() -> play.expect(whereAndLimits(play,
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play,
                             "prefix ne \"yy\" (let prefix) · no limits")).toBeVisible());
                     play.expect(tick).toBeChecked();
                     play.expect(card.getByText(TextMatch.containing("need an only"))).toBeVisible();
                     card.type(card.getByLabelText("Match only"), "1");
                     play.keyboard("{Tab}");
-                    play.waitFor(() -> play.expect(whereAndLimits(play,
+                    play.waitFor(() -> play.expect(conditionsAndLimits(play,
                             "prefix ne \"yy\" (let prefix) · only [1] of the parent's")).toBeVisible());
                     ShapeshifterEditorStories.expectNoProblems(play);
                 });
@@ -234,19 +234,19 @@ public final class ShapeshifterWhereStories {
     private static String doc() {
         return "{\"type\": \"" + ShapeshifterDoc.TYPE + "\","
                + " \"uuid\": \"ss-strict-kv\", \"name\": \"Key Value Lines\","
-               + " \"data\": " + ShapeshifterEditorStories.asJsonString(WHERE) + "}";
+               + " \"data\": " + ShapeshifterEditorStories.asJsonString(CONDITIONS) + "}";
     }
 
-    // The pair in the workbench, its where and limits open as it holds a where
+    // The pair in the workbench, its conditions and limits open as it holds conditions
     private static void openWorkbench(final Play play) {
         play.click(ShapeshifterEditorStories.workbenchButton(play));
         play.waitFor(() -> play.expect(play.getByRole("button",
                 TextMatch.regex("close the workbench", "i"))).toBeInTheDocument());
     }
 
-    // The where and limits, by their title bar, which says what they hold
-    private static Query whereAndLimits(final Play play, final String holds) {
-        return play.getByRole("button", TextMatch.regex("^Where and limits " + literal(holds) + "$"));
+    // The conditions and limits, by their title bar, which says what they hold
+    private static Query conditionsAndLimits(final Play play, final String holds) {
+        return play.getByRole("button", TextMatch.regex("^Conditions and limits " + literal(holds) + "$"));
     }
 
     // Text as a pattern matching it alone: each character a pattern gives a meaning to, escaped
@@ -263,15 +263,15 @@ public final class ShapeshifterWhereStories {
 
     // The card itself, as a Play to scope queries to it: the body's list is beside it, and has
     // an add link of its own
-    private static Play whereCard(final Play play) {
-        return play.within(play.getByRole("region", "Where and limits"));
+    private static Play conditionsCard(final Play play) {
+        return play.within(play.getByRole("region", "Conditions and limits"));
     }
 
-    // The pair in the workbench, and a new card in its where's let, open
+    // The pair in the workbench, and a new card in its conditions' let, open
     private static Play newLetCard(final Play play) {
         ShapeshifterEditorStories.selectTemplate(play, "pair");
         openWorkbench(play);
-        final Play card = whereCard(play);
+        final Play card = conditionsCard(play);
         play.waitFor(() -> play.expect(card.getByTitle(ShapeshifterEditorStories.ADD_LINK)).toBeVisible());
         play.click(card.getByTitle(ShapeshifterEditorStories.ADD_LINK));
         return ShapeshifterEditorStories.cardEditor(play);

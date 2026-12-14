@@ -18,11 +18,11 @@ package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Condition;
+import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.config.Where;
 
 import org.junit.jupiter.api.Test;
 
@@ -32,11 +32,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// The `path` and `value` matches' spellings (design 51 §6.1, M19), each a bare name where it says
-/// nothing more; and the `where` written beside a match (design 51 §6.3).
+/// nothing more; and the `conditions` written beside a match (design 51 §6.3).
 class TestMatchJson {
 
-    /// A where whose let takes the first two characters of group 1, and whose test asks they are `ke`.
-    private static final String WHERE = "{\"let\":[{\"substring\":{\"select\":[{\"parts\":[{\"capture\":"
+    /// Conditions whose let takes the first two characters of group 1, and whose test asks they are `ke`.
+    private static final String CONDITIONS = "{\"let\":[{\"substring\":{\"select\":[{\"parts\":[{\"capture\":"
                                         + "{\"group\":1}}]}],\"start\":1,\"length\":2,\"name\":\"p\"}}],"
                                         + "\"test\":{\"eq\":{\"left\":{\"ref\":{\"parts\":[{\"capture\":"
                                         + "{\"var_id\":\"p\"}}]}},\"right\":{\"value\":\"ke\"}}}}";
@@ -80,47 +80,50 @@ class TestMatchJson {
     }
 
     @Test
-    void aWhereIsWrittenBesideTheMatchAndReadBack() {
-        final JsonValue node = JsonText.parse("{\"regex\": {\"pattern\": \"(\\\\w+)\"}, \"where\": " + WHERE + "}");
+    void conditionsAreWrittenBesideTheMatchAndReadBack() {
+        final JsonValue node = JsonText.parse("{\"regex\": {\"pattern\": \"(\\\\w+)\"}, \"conditions\": "
+                                              + CONDITIONS + "}");
 
-        final MatchExpression match = MatchJson.readMatch(MatchJson.withoutWhere(node));
-        final Where where = MatchJson.readWhere(node);
+        final MatchExpression match = MatchJson.readMatch(MatchJson.withoutConditions(node));
+        final Conditions conditions = MatchJson.readConditions(node);
 
         assertThat(match).isEqualTo(new MatchExpression.Regex("(\\w+)", null, 0));
-        assertThat(where.let()).singleElement().isInstanceOf(OutputNode.Substring.class);
-        assertThat(where.test()).isInstanceOfSatisfying(Condition.Compare.class, compare -> {
+        assertThat(conditions.let()).singleElement().isInstanceOf(OutputNode.Substring.class);
+        assertThat(conditions.test()).isInstanceOfSatisfying(Condition.Compare.class, compare -> {
             assertThat(compare.op()).isEqualTo(Condition.Compare.Op.EQ);
             assertThat(compare.left().ref().bareName()).isEqualTo("p");
             assertThat(compare.right().literal()).isEqualTo(new Condition.Literal.Text("ke"));
         });
-        final JsonValue written = MatchJson.writeMatch(match, where);
-        assertThat(MatchJson.readMatch(MatchJson.withoutWhere(written))).isEqualTo(match);
-        assertThat(MatchJson.readWhere(written)).isEqualTo(where);
+        final JsonValue written = MatchJson.writeMatch(match, conditions);
+        assertThat(MatchJson.readMatch(MatchJson.withoutConditions(written))).isEqualTo(match);
+        assertThat(MatchJson.readConditions(written)).isEqualTo(conditions);
     }
 
     @Test
-    void aMatchWrittenAsANameIsWrittenAsAKeyBesideItsWhere() {
-        final Where where = MatchJson.readWhere(JsonText.parse("{\"all\": {}, \"where\": " + WHERE + "}"));
+    void aMatchWrittenAsANameIsWrittenAsAKeyBesideItsConditions() {
+        final Conditions conditions = MatchJson.readConditions(
+                JsonText.parse("{\"all\": {}, \"conditions\": " + CONDITIONS + "}"));
 
-        final JsonValue written = MatchJson.writeMatch(new MatchExpression.All(), where);
+        final JsonValue written = MatchJson.writeMatch(new MatchExpression.All(), conditions);
 
-        assertThat(JsonText.print(written)).startsWith("{\"all\":{},\"where\":");
-        assertThat(MatchJson.readMatch(MatchJson.withoutWhere(written))).isEqualTo(new MatchExpression.All());
-        assertThat(MatchJson.readWhere(written)).isEqualTo(where);
+        assertThat(JsonText.print(written)).startsWith("{\"all\":{},\"conditions\":");
+        assertThat(MatchJson.readMatch(MatchJson.withoutConditions(written))).isEqualTo(new MatchExpression.All());
+        assertThat(MatchJson.readConditions(written)).isEqualTo(conditions);
         assertThat(JsonText.print(MatchJson.writeMatch(new MatchExpression.All(), null))).isEqualTo("\"all\"");
-        assertThat(MatchJson.readWhere(JsonText.parse("\"all\""))).isNull();
+        assertThat(MatchJson.readConditions(JsonText.parse("\"all\""))).isNull();
     }
 
     @Test
-    void aWhereWithoutATestOrWithAFieldItDoesNotKnowIsRefused() {
-        assertThatThrownBy(() -> MatchJson.readWhere(JsonText.parse("{\"all\": {}, \"where\": {\"let\": []}}")))
+    void conditionsWithoutATestOrWithAFieldTheyDoNotKnowAreRefused() {
+        assertThatThrownBy(() -> MatchJson.readConditions(
+                JsonText.parse("{\"all\": {}, \"conditions\": {\"let\": []}}")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("test");
-        assertThatThrownBy(() -> MatchJson.readWhere(JsonText.parse(
-                "{\"all\": {}, \"where\": {\"test\": {\"eq\": {\"left\": {\"value\": \"a\"},"
+        assertThatThrownBy(() -> MatchJson.readConditions(JsonText.parse(
+                "{\"all\": {}, \"conditions\": {\"test\": {\"eq\": {\"left\": {\"value\": \"a\"},"
                 + " \"right\": {\"value\": \"a\"}}}, \"if\": 1}}")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown field 'if' in where");
+                .hasMessage("Unknown field 'if' in conditions");
     }
 
     @Test
@@ -138,14 +141,15 @@ class TestMatchJson {
     }
 
     @Test
-    void aTemplateWithNoMatchOrAWhereAloneHasNoMatchToRead() {
-        // No match is a template called by name (design 51 M11); a where alone is no match, and is
-        // left for the template to refuse, as there is nothing for it to test
+    void aTemplateWithNoMatchOrConditionsAloneHasNoMatchToRead() {
+        // No match is a template called by name (design 51 M11); conditions alone are no match, and are
+        // left for the template to refuse, as there is nothing for them to test
         assertThat(MatchJson.readOptionalMatch(null)).isNull();
-        assertThat(MatchJson.readOptionalMatch(JsonText.parse("{\"where\": " + WHERE + "}"))).isNull();
+        assertThat(MatchJson.readOptionalMatch(JsonText.parse("{\"conditions\": " + CONDITIONS + "}"))).isNull();
         assertThat(MatchJson.readOptionalMatch(JsonText.parse("\"value\"")))
                 .isEqualTo(new MatchExpression.Value(null));
-        assertThat(MatchJson.readOptionalMatch(JsonText.parse("{\"path\": \"a[*]\", \"where\": " + WHERE + "}")))
+        assertThat(MatchJson.readOptionalMatch(
+                JsonText.parse("{\"path\": \"a[*]\", \"conditions\": " + CONDITIONS + "}")))
                 .isEqualTo(new MatchExpression.Path(Route.parse("a[*]")));
     }
 }

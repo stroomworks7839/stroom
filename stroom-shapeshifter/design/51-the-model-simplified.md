@@ -7,7 +7,7 @@ things and change course if necessary." Twelve questions were ruled the same day
 proposed: M1 to M8 in §2, M9 to M12 in §10. Later the same day M7 and M9 were amended, when
 conditions in the match gained functions, and M13 to M15 added; on review, M16 to M19 settled
 what the first draft left unsaid or had decided without a ruling, and M20 and M21 how readers
-and functions are registered and which a `where` may call. M22 to M25 settle what the design
+and functions are registered and which `conditions` may call. M22 to M25 settle what the design
 changes about encodings (§9). Nothing is built.*
 
 *It suspends design 50's phase 6 after 6a (§8), replaces design 50 §4's spelling of a reader,
@@ -46,12 +46,12 @@ Each as proposed.
 |---|---|---|
 | M1 | Who makes the input seekable? | **The caller, and only where the project needs it.** The compiled project says whether it seeks anywhere. Where it does, Stroom provides a seekable source, copying to a local file where it holds none. The engine refuses a forward source where it must seek, naming the template. `Spill` and `spillLimit` leave the engine (§3). |
 | M2 | What do templates match when a reader yields items? | **Records at a path.** The reader is pulled as events inside the engine. A template's path pattern picks which nodes are built, and each picked node is built as a map or list that its body reads freely, of only what the templates read (M15). Live matching of the open-event stack, as XSLT 3 streaming does, is not taken (§6.2). |
-| M3 | Do guards survive? | **No.** A test on the item's values is a `where` in the match (§6.3). Counts stay match limits, with a setting that counts the parent's matches as DS3's `onlyMatch` does (§6.5). A test on a variable is a `where` that reads it. |
+| M3 | Do guards survive? | **No.** A test on the item's values is `conditions` in the match (§6.3). Counts stay match limits, with a setting that counts the parent's matches as DS3's `onlyMatch` does (§6.5). A test on a variable is in `conditions` that read it. |
 | M4 | What is a reader's stream used twice? | **Read again from the source.** With seekable input guaranteed, a second use opens the reader from the start. Nothing is held. The editor can say that the input is read twice (§5.3). |
 | M5 | Does the language have one bytes type? | **Yes, for authors.** One `bytes` type, held or not. The engine keeps arrays inside, so that a regex is handed one with no copy (D37 stands), on the hottest path, gated as it always is (§4). |
 | M6 | How are line and column known? | **From offsets.** Offsets are the truth, as they are now. A line and column are worked out from an offset when a message or an event asks, from a newline index over the input. Text runs seek like any other (§3.3). |
-| M7 | How is a path pattern written? | **Design 42's route grammar, positional as it is, with a `where` beside it.** *Amended later the same day, when predicates gained functions (M9): the first ruling put predicates in the route's text, `Event[System/EventID = 4624]`, which with functions would make the route the only place with an expression language. The route stays names and `[*]`; the condition is a `where` of `let` and `test` in the vocabulary bodies already have (design 17 §4), §6.3.* |
-| M8 | Do byte templates take a `where`? | **Yes, the same one.** One form for every kind of match: over a record's fields, a byte match's named groups, or a plain value itself. A `where` that fails is a match that fails, so the next template is tried (§6.3). |
+| M7 | How is a path pattern written? | **Design 42's route grammar, positional as it is, with `conditions` beside it.** *Amended later the same day, when predicates gained functions (M9): the first ruling put predicates in the route's text, `Event[System/EventID = 4624]`, which with functions would make the route the only place with an expression language. The route stays names and `[*]`; the condition is `conditions` of `let` and `test` in the vocabulary bodies already have (design 17 §4), §6.3.* |
+| M8 | Do byte templates take `conditions`? | **Yes, the same.** One form for every kind of match: over a record's fields, a byte match's named groups, or a plain value itself. A match whose `conditions` fail is a match that fails, so the next template is tried (§6.3). |
 
 ## 3. The input
 
@@ -206,11 +206,11 @@ Readers stay plug-ins, installed as they are now, and become functions to the au
 | Offered | Matched by | Kinds |
 |---|---|---|
 | bytes | byte patterns | regex, delimiter, pattern tree, parts: as now |
-| a structured item: a reader's stream, a record, a built map or list | a path pattern | `path`, a route, with a `where` (§6.3) |
-| a plain value: a number, a string, a date | a value match | `value`, any plain value or one of a type, with a `where` over `.` (M19) |
+| a structured item: a reader's stream, a record, a built map or list | a path pattern | `path`, a route, with `conditions` (§6.3) |
+| a plain value: a number, a string, a date | a value match | `value`, any plain value or one of a type, with `conditions` over `.` (M19) |
 
 A mode may hold templates of more than one kind; the item decides which are tried. Every kind
-takes a `where`. `record` goes: it is a `path` of one step. `named` goes as a kind: a named
+takes `conditions`. `record` goes: it is a `path` of one step. `named` goes as a kind: a named
 template is a template with no match, called by name (M11). `source`, the document's template,
 matched once with its body split around the loop over the input, and `all`, which takes the
 whole of what it is offered faster than any pattern, stay as they are (M17).
@@ -225,58 +225,61 @@ record at a time is held, and a file of any size streams, as design 42 phase 3 a
 phase 3 read today.
 
 The record is complete before a template sees it: the reader has passed its end event, so a
-`where` that reads a descendant reads the built value, not the stream, and nothing is read ahead
+`conditions` that read a descendant read the built value, not the stream, and nothing is read ahead
 or rewound. A template that refuses the record leaves it for the next template, the same value;
 the reader goes on from after it either way. Deciding at a node's start, without building it,
 is what an event stack would need, and is why M2 refused one.
 
-### 6.3 The `where`
+### 6.3 The `conditions`
 
-A `where` is a condition inside the match, beside the pattern. A template whose pattern matches
-and whose `where` fails has not matched, and the next template is tried, as if the bytes or the
-item had not fitted. A match that fails its `where` is no match: it counts toward no match
+*Named `where` until 2026-12-12, when the owner ruled it `conditions`, in the configuration, the
+model, the engine and the editor alike: the notes in §11 written before then say `where`.*
+
+`Conditions` are a test inside the match, beside the pattern. A template whose pattern matches
+and whose `conditions` fail has not matched, and the next template is tried, as if the bytes or the
+item had not fitted. A match that fails its `conditions` is no match: it counts toward no match
 limit and moves no match number.
 
 Under lax dispatch, which searches the region, a template's pattern finds its first occurrence;
-if the `where` fails there, that template has failed this attempt, as if its pattern had found
+if the `conditions` fail there, that template has failed this attempt, as if its pattern had found
 nothing, and the other templates are tried (M18). It does not search on for a later occurrence
 that would pass: that would put a loop in the hottest code, and an author who wants the first
 `ERROR` line writes `ERROR` into the pattern.
 
 It is written in the vocabulary a body already has (M7, amended), because design 17 §4 ruled
 "instructions, not expressions" and that ruling stands: a function is an instruction that binds
-a name, and a condition compares references. A `where` has two parts: `let`, the function
+a name, and a condition compares references. `Conditions` have two parts: `let`, the function
 instructions it needs, each binding a name; and `test`, one condition, as an `if` takes.
 
 ```json
 "match": {"path": "Event",
-  "where": {
+  "conditions": {
     "let":  [{"substring": {"select": [{"parts": [{"capture": {"field": "Name"}}]}],
                             "start": 0, "length": 3, "name": "prefix"}}],
     "test": {"eq": {"left": {"ref": "prefix"}, "right": {"value": "abc"}}}}}
 ```
 
-- **Over a record**, a `where` reads its fields.
-- **Over a byte match**, it reads the match's groups: a line regex whose `level` group must be
-  `ERROR`. A `where` costs nothing where none is written: the compiled match has none, and
+- **Over a record**, `conditions` read its fields.
+- **Over a byte match**, they read the match's groups: a line regex whose `level` group must be
+  `ERROR`. `Conditions` cost nothing where none is written: the compiled match has none, and
   the dispatch loop takes no branch for one (§7.2).
 - **Over a plain value**, it reads the value itself.
 
-A `where` may read a variable or a parameter in scope. That is how the guard's one other use
+`Conditions` may read a variable or a parameter in scope. That is how the guard's one other use
 is spelt (M3), and how a record is tested against one before it: the parent declares the
 variable, the earlier sibling's template writes it (design 35: a descendant shares its
-ancestor's variable), and the later one's `where` reads it as it stands when that record is
+ancestor's variable), and the later one's `conditions` read it as it stands when that record is
 reached (§6.6). Under `any` dispatch, which tries templates in list order over a working copy,
-"before it" is not before it in the data; the compiler warns where a `where` under `any`
+"before it" is not before it in the data; the compiler warns where `conditions` under `any`
 reads a variable a sibling template writes (M13).
 
-Every field and group a `where` reads is a reference the compiler sees, so the reader is told
+Every field and group `conditions` read is a reference the compiler sees, so the reader is told
 of it as it is told of a body's (§5.4), and Parquet still decodes only the columns read.
 
-A `where` that reads no group and no field of the item, only variables and parameters, cannot
-change its answer by matching, so the engine may evaluate it before the match and skip the
-attempt where it fails. That is an optimisation the compiler licenses from what the `where`
-reads, and is invisible to the author.
+`Conditions` that read no group and no field of the item, only variables and parameters, cannot
+change their answer by matching, so the engine may evaluate them before the match and skip the
+attempt where they fail. That is an optimisation the compiler licenses from what the `conditions`
+read, and is invisible to the author.
 
 In substance this is today's guard condition moved into the match, given pure functions, and
 run after the match so that it sees the captures and fields. Before a byte match, the guard ran
@@ -289,21 +292,21 @@ in a guard or the body, because "once a match can ask a question about a value, 
 language grows predicates, axes and functions until it is a query language and the body is an
 afterthought." M3, M8 and M9 cross that line. This draws a new one (M9, amended):
 
-> **A `where` is an `if` test that runs before the template takes the item, and can neither
+> **`Conditions` are an `if` test that runs before the template takes the item, and can neither
 > write nor change anything.**
 
 So: `let` takes pure functions only, and the compiler refuses output, `append`, `put`,
 `remove`, `clear`, `apply-templates`, `call-template` and `emit-error` there. A registered
 function is admitted by the purity it declares (design 26 §4): `PURE` and `CONTEXT`, which reads
 the run's context, the feed or the clock, with no effect, are allowed; `IMPURE` is refused
-(M21). A `where` reads
+(M21). `Conditions` read
 its own item, its match's groups, and variables and parameters in scope; nothing else. No axes,
-no `//`, no `where` over another record. What design 42 said about the rest stands: anything
+no `//`, no `conditions` over another record. What design 42 said about the rest stands: anything
 across records is a list or a map the author keeps.
 
-A descendant within the picked record is the item's own, built before the `where` runs, and is
-read with `get` as a body reads it: `a` whose `b.c` is `x` is a `where` over
-`get(get(., "b"), "c")`. What a `where` cannot ask is whether *any* element of a list
+A descendant within the picked record is the item's own, built before the `conditions` run, and is
+read with `get` as a body reads it: `a` whose `b.c` is `x` is written as `conditions` over
+`get(get(., "b"), "c")`. What `conditions` cannot ask is whether *any* element of a list
 satisfies a test, since nothing in the reference vocabulary iterates, and a `for-each` setting
 a flag writes; `contains` answers it for a list of plain values only. That question is the
 body's, or a pure `any` and `every` condition, ruled on its own should it prove common.
@@ -312,7 +315,7 @@ The route stays design 42's: positional, a chain of names and `[*]`, parsed once
 which publishes every fact about it (the standing rule), and rendered by the editor as crumbs.
 It does not grow conditions in text. Should the JSON prove too heavy to author, design 17 left
 one door open, an expression front end that compiles down to these instructions; it would be
-added for bodies and `where` at once, never for `where` alone.
+added for bodies and `conditions` at once, never for `conditions` alone.
 
 ### 6.5 Counts
 
@@ -354,7 +357,7 @@ one template's path lies inside another's, naming both.
 **The paths read, and nothing else** (M15). Today a reader is told the fields its templates
 name, skips every other member as it streams past (Jackson's `skipChildren`, StAX's
 `skipElement`, Parquet's column projection), and builds a named field all the way down. Under
-M15 it is told the **paths** read, as the compiler sees them in every `where` and body: a
+M15 it is told the **paths** read, as the compiler sees them in all `conditions` and bodies: a
 `get(get(., "b"), "c")` is the path `b/c`, and the reader builds `b/c` alone and skips the rest
 of `b`. What a record holds is then exactly what its templates reference.
 
@@ -386,7 +389,7 @@ else infers it (the standing rule).
 
 ### 7.2 What it costs
 
-- **The hot path.** A `where` on a byte match adds a branch where they are written and none
+- **The hot path.** `Conditions` on a byte match add a branch where they are written and none
   where they are not. The byte rows are gated as always: the full suite at the base and the head,
   five forks, interleaved, `PrintInlining` of the dispatch loop against the base.
 - **Lines from offsets.** A newline index replaces counting. The text rows are gated the same
@@ -409,8 +412,8 @@ Design 50's encoding review (§17 there) left a model this design keeps whole: e
 the encoding its bytes are text in, or is raw; a reader reads the encoding its bytes carry, decoded
 to UTF-8 as it reads (`TextInput`), and does not obey an encoding the document declares (X6); a
 reader's fields are UTF-8; and a template that declares no encoding reads what the templates
-handing it text read, compiled once for each it can be handed (`EncodingInheritance`). A `where`
-is compiled per encoding as the guard was, reading values by the encodings they carry. Four of
+handing it text read, compiled once for each it can be handed (`EncodingInheritance`). `Conditions`
+are compiled per encoding as the guard was, reading values by the encodings they carry. Four of
 this design's changes cross that model, and each has a rule.
 
 **The copy Stroom makes is UTF-8** (M25). After a reader element, Stroom holds characters, not
@@ -444,7 +447,7 @@ binary format, Parquet or Avro, reads its bytes as they are and refuses an `enco
 its strings are UTF-8 by its own specification. A byte mode keeps the template's declaration (E3).
 No other way to retag bytes is added.
 
-What is to be checked rather than ruled: a `where` comparing a reader's UTF-8 field with a group
+What is to be checked rather than ruled: `conditions` comparing a reader's UTF-8 field with a group
 read in ISO-8859-1, or with a literal, compares characters, not bytes. Step 4a carries the test,
 and fixes the comparison if it fails.
 
@@ -454,19 +457,19 @@ Each as proposed.
 
 | # | Question | Ruling |
 |---|---|---|
-| M9 | Where is the new line (§6.4)? | **A `where` is an `if` test that runs before the template takes the item, and can neither write nor change anything.** *Amended later the same day, on the owner's "I can envisage situations where a user would want to test the value of something after a substring etc so I think adding function support is the right call": first ruled as comparisons alone, no functions. Pure functions are allowed in `let`; a `where` reads its item, its groups, and variables and parameters in scope; no axes, no `where` over another record.* |
+| M9 | Where is the new line (§6.4)? | **`Conditions` are an `if` test that runs before the template takes the item, and can neither write nor change anything.** *Amended later the same day, on the owner's "I can envisage situations where a user would want to test the value of something after a substring etc so I think adding function support is the right call": first ruled as comparisons alone, no functions. Pure functions are allowed in `let`; `conditions` read its item, its groups, and variables and parameters in scope; no axes, no `conditions` over another record.* |
 | M10 | How is a count of the parent's matches spelt? | **`match_limits.of: "parent"`**, beside `min`, `max` and `only`, which count the template's own matches where it is absent. |
 | M11 | Does `named` stay a kind of match? | **No**: a named template is a template with no match, called by name. The editor shows it apart, as it does now. |
-| M12 | In what order is it built? | **Input first, then the type, then readers, then templates**: (1) `seeks()`, the engine's refusal, Stroom's copy, lines from offsets, `Spill` removed; (2) one `bytes` type; (3) readers as functions, `read` removed; (4) path patterns, `where`, the parent count, guards removed; (5) the editor and the rungs. Each phase is gated, reviewed and committed apart. |
-| M13 | Under `any` dispatch, may a `where` read a variable a sibling template writes? | **Yes, with a warning** naming the `where` and the template that writes the variable: `any` tries templates in list order over a working copy, so "the record before" is not the one before in the data. Strict and lax dispatch, and readers, go in data order and are not warned. |
+| M12 | In what order is it built? | **Input first, then the type, then readers, then templates**: (1) `seeks()`, the engine's refusal, Stroom's copy, lines from offsets, `Spill` removed; (2) one `bytes` type; (3) readers as functions, `read` removed; (4) path patterns, `conditions`, the parent count, guards removed; (5) the editor and the rungs. Each phase is gated, reviewed and committed apart. |
+| M13 | Under `any` dispatch, may `conditions` read a variable a sibling template writes? | **Yes, with a warning** naming the `conditions` and the template that writes the variable: `any` tries templates in list order over a working copy, so "the record before" is not the one before in the data. Strict and lax dispatch, and readers, go in data order and are not warned. |
 | M14 | Where templates of one mode pick at different depths, which is the record? | **The outermost pick.** What lies inside it is reached by dispatching the built value to a mode of its own; the compiler refuses a mode where one template's path lies inside another's (§6.7). |
 | M15 | How much of a picked record is built? | **The paths its templates read, and nothing else.** The reader is told paths, not fields, and skips the rest as it streams. A node is built whole only where something reads it whole (its image, a dispatch the compiler cannot follow, a function, a variable), and the editor says where and why (§6.7). |
 | M16 | What does a reader function return? | **A pulled event stream**, as in the owner's first sketch: dispatched, the mode's template paths pick records from it; iterated with `for-each`, it yields the format's natural items, built whole. A path is relative to what was dispatched (§5.2). |
 | M17 | Do `source` and `all` stay kinds of match? | **Yes.** The first draft dropped them unruled. `source` is the document's template, matched once with its body split around the input's loop; `all` takes the whole of what it is offered, faster than a pattern could. `record` (now a `path`) and `named` (M11) go (§6.1). |
-| M18 | Under lax dispatch, what follows a `where` that fails at a pattern's first occurrence? | **That template has failed this attempt**, as if its pattern had found nothing; the others are tried. It does not search on. A match that fails its `where` counts toward no limit and moves no match number (§6.3). |
-| M19 | How is a template offered a plain value spelt? | **`"match": "value"`**, any plain value, or `{"value": {"type": "integer"}}` for one type, with a `where` over `.` (§6.1). |
+| M18 | Under lax dispatch, what follows `conditions` that fail at a pattern's first occurrence? | **That template has failed this attempt**, as if its pattern had found nothing; the others are tried. It does not search on. A match that fails its `conditions` counts toward no limit and moves no match number (§6.3). |
+| M19 | How is a template offered a plain value spelt? | **`"match": "value"`**, any plain value, or `{"value": {"type": "integer"}}` for one type, with `conditions` over `.` (§6.1). |
 | M20 | How is a reader registered, now that it is a function? | **One name space, two contracts.** Formats stay plug-ins in their own `FormatRegistry`, with `RecordFormat`'s richer contract; `call` resolves a name across both registries, and a clash is refused at start-up. `Kind` gains `BYTES` and `EVENTS` (§5.5). |
-| M21 | Which registered functions may a `where` call? | **`PURE` and `CONTEXT`**, by the purity each declares (design 26 §4); `IMPURE` is refused when the project compiles (§6.4). |
+| M21 | Which registered functions may `conditions` call? | **`PURE` and `CONTEXT`**, by the purity each declares (design 26 §4); `IMPURE` is refused when the project compiles (§6.4). |
 | M22 | What are a line and a column? | **A line is found in the run's encoding, resolved; a column counts characters.** Today's index counts `0x0A` bytes and byte columns, wrong for UTF-16 and UTF-32 and for multibyte UTF-8 columns (§9). |
 | M23 | How is the line index bounded over a seekable input? | **Sparse checkpoints**: an offset and a line count every so many MiB, an offset placed by counting forward from the checkpoint before it (§9). |
 | M24 | How does an author say what encoding a reader's bytes are in? | **An `encoding` on the reader's call.** A text format reads by the call's encoding, else the bytes' own, else, for raw bytes, its own reckoning; a binary format refuses one. No general retagging instruction (§9). |
@@ -1024,7 +1027,7 @@ so that no step leaves the corpus without a spelling for what it does. Iterating
 | 4b | **`path` and `value`.** `path` takes a route and a `where` and replaces `record`; `value` takes any plain value or one type (M19). The compiler refuses a mode where one template's path lies inside another's, naming both (M14). `named` stops being a match kind: a template with no match, called by name (M11). `source` and `all` stay (M17). | compile tests for each; the corpus's eighteen `record` configurations rewritten to `path`, goldens unchanged; the reader rows within their intervals |
 | 4c | **The parent's count** (M10). `match_limits` gains `"of": "parent"`; DS3 migration writes it in place of the guard over `matchIndex()` it writes now. | `015_regex_only_match` and `018_split_only_match` migrated anew, goldens unchanged; design 45's head-to-head unchanged |
 | 4d | **The warning under `any`** (M13). Where a `where` under `any` dispatch reads a variable a sibling template writes, the compiler warns, naming both. | a test that warns, and one under strict that does not |
-| 4e | **Guards go.** `Template.guard`, its JSON, `Level.guarded`, `Instrument.onGuard` and its trace, and their uses in the compiler, `RootPlanner` and `ReferenceCheck` go; the corpus's guards are rewritten as a `where`. | every golden unchanged; the full suite at the base and the head in an evening, filed in `design/benchmarks` |
+| 4e | **Guards go.** `Template.guard`, its JSON, `Level.guarded`, `Instrument.onGuard` and its trace, and their uses in the compiler, `RootPlanner` and `ReferenceCheck` go; the corpus's guards are rewritten as `conditions`. | every golden unchanged; the full suite at the base and the head in an evening, filed in `design/benchmarks` |
 | 4f | **Events iterated** (M16, moved from 3b). `for-each` over a reader's events yields the format's natural items, built whole, which each format names; 3b refuses it, naming this step. It needs records built in the configuration (§6.7), so it follows 4b. | a fixture per format iterated; the refusal's test turned to a run |
 
 **Built, 4a, 2026-12-09.** A `where` is a template's, beside its match: `Template.where`, a `Where`
@@ -1369,6 +1372,18 @@ until 4e takes the guard away. Found on the way: `ProjectJson` wrote the only ma
 compiles to a cast to `Long`; so committing any only match in the editor threw
 `ClassCastException`, from before 5b, as no story had set one. A loop now; the tick's story sets
 one.
+
+**Built, the rename, 2026-12-12, after 5b.** By ruling (2026-12-12), `where` is `conditions`
+everywhere, as its own step so that 5b stood as it was reviewed: the configuration's key
+(`"match": {..., "conditions": {"let": [...], "test": ...}}`), the model's record
+(`Conditions`), the engine's (`CompiledConditions`, and the names that carried the word), the
+editor's card (`ConditionsAndLimits`: *Conditions and limits*, the strip's *Conditions* line,
+`+ condition or limit`, `no conditions`), its stories, and this design's sections before §11
+(§6.3 says so). The notes above it keep the word they were written in. The engine's evaluator,
+which was already `Conditions`, is `ConditionEvaluator`, so the one name means one thing. The
+word is plural, and the messages are too: "The conditions of template 'kv' read ...". No
+configuration in the corpus or the fixtures wrote a `where`, so no golden moved; every test
+asserting a message or a name was renamed with it.
 
 ### 11.6 After
 

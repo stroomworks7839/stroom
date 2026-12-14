@@ -132,7 +132,7 @@ public class InstructionEditController extends Controller {
     // Whether the reader's form holds the card's call yet: it is filled once, when the card is
     // first a call
     private boolean readerFilled;
-    // Whether the card is in a where's let, which binds names with pure functions only (design 51
+    // Whether the card is in the conditions' let, which binds names with pure functions only (design 51
     // §6.4): it offers the transforms alone, and the functions not impure
     private boolean let;
     // The functions a call may name, each said impure or not: none until the server says, so that
@@ -779,7 +779,7 @@ public class InstructionEditController extends Controller {
         }
     }
 
-    /// Puts the card in a where's let (design 51 §6.4), before it is read: it offers the transforms
+    /// Puts the card in the conditions' let (design 51 §6.4), before it is read: it offers the transforms
     /// alone, each binding a name, and a call the functions that are not impure; what it writes
     /// is refused where a let may not hold it.
     ///
@@ -1730,7 +1730,7 @@ public class InstructionEditController extends Controller {
         return kinds;
     }
 
-    /// The kinds a card in a where's let can be (design 51 §6.4): the transforms, which bind a
+    /// The kinds a card in the conditions' let can be (design 51 §6.4): the transforms, which bind a
     /// name, and the wire form, whose instruction is refused where a let may not hold it.
     ///
     /// @return the kinds, in the order they are offered

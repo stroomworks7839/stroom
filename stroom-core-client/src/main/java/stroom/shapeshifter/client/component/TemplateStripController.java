@@ -53,7 +53,7 @@ import java.util.function.Consumer;
 /// The template strip (design 18 §5.6): "what it is", beneath the panes that say what
 /// happened. Its title line is the template's identity — swatch, name, mode, where it is
 /// dispatched from, computed from the mode graph — and its body opens with the match as a
-/// read-only chip that opens the pattern workbench, then where and limits as a summary, then the
+/// read-only chip that opens the pattern workbench, then conditions and limits as a summary, then the
 /// body as cards, with what it declares and captures listed above them.
 /// For the project row the strip shows the document: its name and source settings.
 public class TemplateStripController extends Controller {
@@ -94,7 +94,7 @@ public class TemplateStripController extends Controller {
     private ProjectHost host;
     private Consumer<String> onOpenWorkbench = templateId -> {
     };
-    private Consumer<String> onOpenWhere = templateId -> {
+    private Consumer<String> onOpenConditions = templateId -> {
     };
     private Consumer<String> onSelectTemplate = id -> {
     };
@@ -159,9 +159,9 @@ public class TemplateStripController extends Controller {
         view.setOnModeDispatch(this::onModeDispatch);
         view.setOnRole(this::onRole);
         view.setOnOpenWorkbench(this::onOpenWorkbench);
-        view.setOnOpenWhere(() -> {
+        view.setOnOpenConditions(() -> {
             if (templateId != null) {
-                onOpenWhere.accept(templateId);
+                onOpenConditions.accept(templateId);
             }
         });
         view.setOnMatch(this::onMatch);
@@ -286,12 +286,12 @@ public class TemplateStripController extends Controller {
         }
     }
 
-    /// Told when a template's where and limits are asked for, from the strip's `+ where or limit`
-    /// or its where line: the match workbench is to be opened on them.
+    /// Told when a template's conditions and limits are asked for, from the strip's `+ condition or limit`
+    /// or its conditions line: the match workbench is to be opened on them.
     ///
-    /// @param onOpenWhere Told with the template's id.
-    public void setOnOpenWhere(final Consumer<String> onOpenWhere) {
-        this.onOpenWhere = onOpenWhere;
+    /// @param onOpenConditions Told with the template's id.
+    public void setOnOpenConditions(final Consumer<String> onOpenConditions) {
+        this.onOpenConditions = onOpenConditions;
     }
 
     /// Told when the match workbench is to be opened, with the template's id.
@@ -337,7 +337,7 @@ public class TemplateStripController extends Controller {
                 dispatchedNote(project, template) + runNote(project, template),
                 dispatchedNote(project, template) + runTitle(template));
         view.setMatch(Templates.kind(template.match()), Templates.describe(template.match()),
-                Templates.describeWhereAndLimits(template), !Templates.unconditional(template),
+                Templates.describeConditionsAndLimits(template), !Templates.unconditional(template),
                 readOnly
                         ? null
                         : MatchLine.of(template.match()));

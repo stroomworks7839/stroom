@@ -507,7 +507,7 @@ public final class ShapeshifterEditorStories {
                 })
 
                 // A template picked in the panel: the strip beside it shows that template's match,
-                // what the match is for, its where and its body. Nothing had ever drawn the
+                // what the match is for, its conditions and its body. Nothing had ever drawn the
                 // Design tab's inner panes before these stories
                 .story("TemplateSelected", context -> render(context, false))
                 .withPlay(play -> {
@@ -516,7 +516,7 @@ public final class ShapeshifterEditorStories {
                     play.waitFor(() -> play.expect(play.getByText("Match", STRIP_KEY))
                             .toBeInTheDocument());
                     play.expect(play.getByText("Match is", STRIP_KEY)).toBeInTheDocument();
-                    play.expect(play.getByText("Where", STRIP_KEY)).toBeInTheDocument();
+                    play.expect(play.getByText("Conditions", STRIP_KEY)).toBeInTheDocument();
                     // The match chip carries the pattern, and opens the workbench
                     play.expect(play.querySelector(MATCH_CHIP)).not().toBeNull();
                     // Declarations and captures are sections of the template, above its body
@@ -1653,7 +1653,7 @@ public final class ShapeshifterEditorStories {
     // The kind of instruction a body card holds ("text", "value-of", ...)
     static final String CARD_KIND = ".body-card__kind";
 
-    // The strip labels each row with its key ("match", "match is", "where", "body")
+    // The strip labels each row with its key ("match", "match is", "conditions", "body")
     private static final String STRIP_KEY = ".key-label";
 
     // An item in the list a SelectionBox opens (selection-item-cell.css): its text, or its content

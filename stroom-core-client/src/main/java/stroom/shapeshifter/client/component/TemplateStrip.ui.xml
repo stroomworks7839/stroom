@@ -7,13 +7,13 @@
              xmlns:form="urn:import:stroom.widget.form.client"
              xmlns:btn="urn:import:stroom.widget.button.client"
              xmlns:ss="urn:import:stroom.shapeshifter.client.component">
-    <!-- The template, title and all: one scrolled area holding its name, the match, the where,
+    <!-- The template, title and all: one scrolled area holding its name, the match, the conditions,
          the names it defines and the body (the owner, 2026-11-23; the title was a pane of its
          own over the scrolled area). The declarations and the captures were a strip of two
          grids under this, 170px whether or not they held anything; they are sections of the
          template now, a line each when empty (the owner, 2026-11-18).
 
-         Named and marked as a region: with the document shown the match, role and where rows
+         Named and marked as a region: with the document shown the match, role and conditions rows
          are hidden, so nothing in here takes the focus and the pane makes itself the tab stop
          that scrolling it with the keys needs. -->
     <split:ScrollPane ui:field="scroll" addStyleNames="max scroll-region template-strip" role="region"
@@ -103,19 +103,19 @@
                      (design 48 C1): a section is shown once it holds something, so a new
                      template shows what it has rather than everything it could have. -->
                 <g:FlowPanel ui:field="addLine" styleName="template-strip__line template-strip__adds">
-                    <btn:LinkButton ui:field="addWhere" addStyleNames="add-button" text="+ where or limit"
-                                    title="A where, or a limit on how often it matches: set in the workbench"/>
+                    <btn:LinkButton ui:field="addConditions" addStyleNames="add-button" text="+ condition or limit"
+                                    title="Conditions, or a limit on how often it matches: set in the workbench"/>
                     <btn:LinkButton ui:field="addDeclaration" addStyleNames="add-button" text="+ declaration"
                                     title="A name this template declares, for its body or what it dispatches to"/>
                     <btn:LinkButton ui:field="addCapture" addStyleNames="add-button" text="+ capture"
                                     title="A part of the match bound to a name"/>
                 </g:FlowPanel>
-                <!-- Where and limits off the match row, so the match can have the width
+                <!-- Conditions and limits off the match row, so the match can have the width
                      (design 44 §5h). Shown once there are some. -->
-                <g:FlowPanel ui:field="whereLine" styleName="template-strip__line">
-                    <t:Label styleName="key-label" text="Where"/>
-                    <t:Label ui:field="whereLimits" styleName="placeholder template-strip--clickable"
-                             title="Where and limits — edited in the workbench"/>
+                <g:FlowPanel ui:field="conditionsLine" styleName="template-strip__line">
+                    <t:Label styleName="key-label" text="Conditions"/>
+                    <t:Label ui:field="conditionsLimits" styleName="placeholder template-strip--clickable"
+                             title="Conditions and limits — edited in the workbench"/>
                 </g:FlowPanel>
                 <!-- The names the template defines, before the body that uses them: what it
                      declares, and what its match binds. -->

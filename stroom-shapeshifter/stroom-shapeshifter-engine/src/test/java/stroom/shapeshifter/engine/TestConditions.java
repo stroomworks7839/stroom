@@ -45,14 +45,14 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A template's `where` (design 51 §6.3): a condition inside the match, which a match must hold to
+/// A template's `conditions` (design 51 §6.3): a condition inside the match, which a match must hold to
 /// be one, under every dispatch strategy and over bytes and records alike.
-class TestWhere {
+class TestConditions {
 
     /// The template id of `kv`, whose attempts the licence test counts.
     private static final String KV = "00000000-0000-0000-0000-000000000010";
 
-    /// A where taking only keys of `keep`.
+    /// Conditions taking only keys of `keep`.
     private static final String KEEP = "{\"test\": {\"eq\": {\"left\": {\"ref\": " + group(1) + "},"
                                        + " \"right\": {\"value\": \"keep\"}}}}";
 
@@ -63,28 +63,28 @@ class TestWhere {
             FunctionDefinition.of("clock", Signature.of(Kind.STRING), Purity.CONTEXT,
                     context -> args -> TypedValue.of("tick")));
 
-    // Each line dispatched into mode `m` by the strategy given: `kv` takes a `key=value;` its where
+    // Each line dispatched into mode `m` by the strategy given: `kv` takes a `key=value;` its conditions
     // holds for, writing its value and count, and `other` takes any token
-    private static String tokens(final String dispatch, final String where) {
+    private static String tokens(final String dispatch, final String conditions) {
         return project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
                  "body": [{"apply-templates": {"select": GROUP1, "mode": "m", "dispatch": "DISPATCH"}},
                           {"text": "\\n"}]},
                 {"id": "KV", "name": "kv", "mode": "m",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "where": WHERE},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "conditions": CONDITIONS},
                  "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": "#"},
                           {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
                  "match": {"regex": {"pattern": "([^;]*);"}},
                  "body": [{"text": "O"}, {"value-of": GROUP1}, {"text": ";"}]}
-                """.replace("DISPATCH", dispatch).replace("WHERE", where));
+                """.replace("DISPATCH", dispatch).replace("CONDITIONS", conditions));
     }
 
     // The document dispatching its lines into mode `lines`, with the templates given
     private static String project(final String templates) {
         return """
-                {"name": "where", "version": 5,
+                {"name": "conditions", "version": 5,
                  "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
@@ -138,14 +138,14 @@ class TestWhere {
 
     @ParameterizedTest
     @CsvSource({"strict", "lexer"})
-    void aMatchItsWhereRefusesIsNoMatchAndMovesNoCount(final String dispatch) {
-        // The second token matches kv's pattern and fails its where: other takes it, and kv's next
+    void aMatchItsConditionsRefuseIsNoMatchAndMovesNoCount(final String dispatch) {
+        // The second token matches kv's pattern and fails its conditions: other takes it, and kv's next
         // match is its second
         assertThat(run(tokens(dispatch, KEEP), "keep=1;drop=2;keep=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
     }
 
     @Test
-    void underLaxDispatchAWhereFailingAtThePatternsFirstOccurrenceFailsTheAttempt() {
+    void underLaxDispatchConditionsFailingAtThePatternsFirstOccurrenceFailTheAttempt() {
         // kv finds drop=2 first and gives up, though keep=3 lies further on, and other takes the
         // token before it
         assertThat(run(tokens("lax", KEEP), "drop=2;keep=3;\n")).isEqualTo("Odrop=2;K3#1;\n");
@@ -155,43 +155,43 @@ class TestWhere {
     }
 
     @Test
-    void underAnyDispatchAMatchItsWhereRefusesLeavesTheContentForTheOthers() {
+    void underAnyDispatchAMatchItsConditionsRefuseLeavesTheContentForTheOthers() {
         assertThat(run(tokens("any", KEEP), "drop=2;keep=3;\n")).isEqualTo("Odrop=2;K3#1;\n");
     }
 
     @Test
-    void underClassifyAWhereThatFailsRunsNoBody() {
+    void underClassifyConditionsThatFailRunNoBody() {
         assertThat(run(tokens("classify", KEEP), "keep=1;\n")).isEqualTo("K1#1;Okeep=1;\n");
         assertThat(run(tokens("classify", KEEP), "drop=1;\n")).isEqualTo("Odrop=1;\n");
     }
 
     @Test
-    void aWhereAtTheRootDecidesEachRecordOfTheStream() {
+    void conditionsAtTheRootDecideEachRecordOfTheStream() {
         final String config = project("""
                 {"id": "KV", "name": "kv", "mode": "lines",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+)\\\\n"}, "where": WHERE},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+)\\\\n"}, "conditions": CONDITIONS},
                  "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "lines",
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
                  "body": [{"text": "O"}, {"value-of": GROUP1}, {"text": ";"}]}
-                """.replace("WHERE", KEEP));
+                """.replace("CONDITIONS", KEEP));
         assertThat(run(config, "keep=1\ndrop=2\nkeep=3\n")).isEqualTo("K1;Odrop=2;K3;");
     }
 
     @Test
     void aLetBindsNamesItsTestReadsWhichAreItsOwn() {
-        final String where = """
+        final String conditions = """
                 {"let": [{"substring": {"select": [GROUP1], "start": 1, "length": 2, "name": "prefix"}}],
                  "test": {"eq": {"left": {"ref": PREFIX}, "right": {"value": "ke"}}}}
                 """.replace("GROUP1", group(1)).replace("PREFIX", variable("prefix"));
-        // The body reads the name the let bound, and finds it unset: it is the where's alone
-        final String config = tokens("strict", where).replace("{\"text\": \"K\"}",
+        // The body reads the name the let bound, and finds it unset: it is the conditions' alone
+        final String config = tokens("strict", conditions).replace("{\"text\": \"K\"}",
                 "{\"text\": \"K\"}, {\"value-of\": " + variable("prefix") + "}");
         assertThat(run(config, "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
     }
 
     @Test
-    void aWhereAndAGuardBothDecide() {
+    void conditionsAndAGuardBothDecide() {
         final String config = tokens("strict", KEEP).replace("\"name\": \"kv\", \"mode\": \"m\",",
                 "\"name\": \"kv\", \"mode\": \"m\", \"guard\": {\"eq\": {\"left\": {\"ref\": {\"parts\":"
                 + " [{\"function\": {\"name\": \"matchCount\"}}]}}, \"right\": {\"value\": 1}}},");
@@ -200,7 +200,7 @@ class TestWhere {
     }
 
     @Test
-    void aWhereReadsTheParentsCountAsAGuardDoes() {
+    void conditionsReadTheParentsCountAsAGuardDoes() {
         // Not the count of the template's own matches before it, which reaches 2 on the first line
         final String parentIsFirst = "{\"test\": {\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"function\":"
                                      + " {\"name\": \"matchCount\"}}]}}, \"right\": {\"value\": 1}}}}";
@@ -209,7 +209,7 @@ class TestWhere {
     }
 
     @Test
-    void aWhereThatReadsNoGroupIsDecidedBeforeThePatternIsTried() {
+    void conditionsThatReadNoGroupAreDecidedBeforeThePatternIsTried() {
         // Each line's flag, captured before its tokens are dispatched, is all kv's where reads
         final String config = project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
@@ -219,7 +219,7 @@ class TestWhere {
                  "body": [{"apply-templates": {"select": GROUP2, "mode": "m"}}, {"text": "\\n"}]},
                 {"id": "KV", "name": "kv", "mode": "m",
                  "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"},
-                           "where": {"test": {"eq": {"left": {"ref": FLAG}, "right": {"value": "on"}}}}},
+                           "conditions": {"test": {"eq": {"left": {"ref": FLAG}, "right": {"value": "on"}}}}},
                  "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
                  "match": {"regex": {"pattern": "([^;]*);"}},
@@ -241,19 +241,19 @@ class TestWhere {
 
         final String output = run(compiled, "off a=1;b=2;\non c=3;\n".getBytes(StandardCharsets.UTF_8), counting);
 
-        assertThat(template(compiled, "kv").where().early()).isTrue();
+        assertThat(template(compiled, "kv").conditions().early()).isTrue();
         assertThat(output).isEqualTo("Oa=1;Ob=2;\nK3;\n");
         // kv's pattern is tried once, on the line whose flag is on: never on the other's two tokens
         assertThat(attempts).filteredOn(KV::equals).hasSize(1);
     }
 
     @Test
-    void aWhereThatReadsAGroupIsDecidedAfterThePattern() {
-        assertThat(template(compile(tokens("strict", KEEP)), "kv").where().early()).isFalse();
+    void conditionsThatReadAGroupAreDecidedAfterThePattern() {
+        assertThat(template(compile(tokens("strict", KEEP)), "kv").conditions().early()).isFalse();
     }
 
     @Test
-    void aWhereOverARecordReadsItsFieldsAndIsToldToItsReader() {
+    void conditionsOverARecordReadItsFieldsAndAreToldToItsReader() {
         final String config = project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
@@ -262,7 +262,7 @@ class TestWhere {
                           {"text": "\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "a", "mode": "events",
                  "match": {"path": {},
-                           "where": {"test": {"eq": {"left": {"ref": KIND}, "right": {"value": "a"}}}}},
+                           "conditions": {"test": {"eq": {"left": {"ref": KIND}, "right": {"value": "a"}}}}},
                  "body": [{"text": "A"}, {"value-of": V}, {"text": "#"},
                           {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "b", "mode": "events",
@@ -277,7 +277,7 @@ class TestWhere {
     }
 
     @Test
-    void aWhereComparesCharactersWhateverEncodingsItsSidesAreIn() {
+    void conditionsCompareCharactersWhateverEncodingsTheirSidesAreIn() {
         // The line is ISO-8859-1, so its name is é as one byte; the JSON field read from it is text
         // the reader decoded
         final String config = project("""
@@ -289,7 +289,7 @@ class TestWhere {
                           {"apply-templates": {"select": EVENTS, "mode": "events"}}, {"text": "\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "same", "mode": "events",
                  "match": {"path": {},
-                           "where": {"test": {"and": [
+                           "conditions": {"test": {"and": [
                                {"eq": {"left": {"ref": N}, "right": {"ref": NAME}}},
                                {"eq": {"left": {"ref": N}, "right": {"value": "café"}}}]}}},
                  "body": [{"text": "same"}]},
@@ -307,16 +307,16 @@ class TestWhere {
     }
 
     @Test
-    void aWhereRefusingAMatchCutShortAtTheWindowsEdgeJudgesItAgainstMore() {
+    void conditionsRefusingAMatchCutShortAtTheWindowsEdgeJudgeItAgainstMore() {
         // A window of 16: once the digits are taken, `word` reaches the edge with "abcde" and its
-        // where refuses it. Judged against more it matches the whole word, which the where takes;
+        // conditions refuse it. Judged against more it matches the whole word, which the conditions take;
         // decided there, `letter` would win with "a" and the output would be the window's size
         final String config = project("""
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "digits", "mode": "lines",
                  "match": {"regex": {"pattern": "(\\\\d+);"}}, "body": [{"text": "D;"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "word", "mode": "lines",
                  "match": {"regex": {"pattern": "([a-z]+)"},
-                           "where": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"value": "abcdefgh"}}}}},
+                           "conditions": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"value": "abcdefgh"}}}}},
                  "body": [{"text": "W"}, {"value-of": GROUP1}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000014", "name": "letter", "mode": "lines",
                  "match": {"regex": {"pattern": "([a-z])"}},
@@ -328,7 +328,7 @@ class TestWhere {
     }
 
     @Test
-    void anEaterAfterARefusedWhereReadsTheCountTheLastWinnerLeft() {
+    void anEaterAfterRefusingConditionsReadsTheCountTheLastWinnerLeft() {
         // On the second line kv takes keep=1, counting 1, and refuses drop=2: deciding that changes
         // nothing, so the eater reads kv's 1, not the line's 2
         final String config = tokens("strict", KEEP).replace("""
@@ -340,8 +340,8 @@ class TestWhere {
     }
 
     @Test
-    void aWhereReadingItsOwnCaptureOrDeclarationIsRefused() {
-        // Both are bound once the where has taken the match: read there, they are the last match's
+    void conditionsReadingTheirOwnCaptureOrDeclarationAreRefused() {
+        // Both are bound once the conditions have taken the match: read there, they are the last match's
         final String reads = "{\"test\": {\"eq\": {\"left\": {\"ref\": " + variable("NAME") + "},"
                              + " \"right\": {\"value\": \"keep\"}}}}";
         final String captured = tokens("strict", reads.replace("NAME", "key")).replace(
@@ -350,15 +350,15 @@ class TestWhere {
                 + " \"captures\": [{\"name\": \"key\", \"select\": {\"group\": 1}}],");
         assertThatThrownBy(() -> compile(captured))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'kv' reads 'key' in its where, but its captures and declarations are bound"
-                            + " only once the where has taken the match, so it would read the last match's: read"
+                .hasMessage("Template 'kv' reads 'key' in its conditions, but its captures and declarations are bound"
+                            + " only once the conditions have taken the match, so it would read the last match's: read"
                             + " the group or the field itself (design 51 §6.3)");
         final String declared = tokens("strict", reads.replace("NAME", "seen")).replace(
                 "\"name\": \"kv\", \"mode\": \"m\",",
                 "\"name\": \"kv\", \"mode\": \"m\", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],");
         assertThatThrownBy(() -> compile(declared))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'kv' reads 'seen' in its where,");
+                .hasMessageStartingWith("Template 'kv' reads 'seen' in its conditions,");
     }
 
     @Test
@@ -366,13 +366,13 @@ class TestWhere {
         assertThatThrownBy(() -> compile(tokens("strict", "{\"let\": [{\"text\": \"x\"}], \"test\": "
                                                           + KEEP.substring(9))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'kv' lets text in its where, which is no function: a where can neither"
-                            + " write nor change anything, and its let binds names with pure functions"
+                .hasMessage("Template 'kv' lets text in its conditions, which is no function: conditions can neither"
+                            + " write nor change anything, and their let binds names with pure functions"
                             + " (design 51 §6.4)");
         assertThatThrownBy(() -> compile(tokens("strict", "{\"let\": [{\"upper-case\": {\"select\": ["
                                                           + group(1) + "]}}], \"test\": " + KEEP.substring(9))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'kv' lets upper-case in its where, which binds no name, and so"
+                .hasMessageStartingWith("Template 'kv' lets upper-case in its conditions, which binds no name, and so"
                                         + " writes:");
     }
 
@@ -383,10 +383,10 @@ class TestWhere {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(tokens("strict", let.replace("FN",
                 "fetch"))), IMPURE))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'kv' lets call in its where, calling 'fetch', which is impure:");
+                .hasMessageStartingWith("Template 'kv' lets call in its conditions, calling 'fetch', which is impure:");
         assertThatThrownBy(() -> compile(tokens("strict", let.replace("FN", "json"))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'kv' lets call in its where, a reader, whose events only an"
+                .hasMessageStartingWith("Template 'kv' lets call in its conditions, a reader, whose events only an"
                                         + " apply-templates dispatches:");
         // A function that reads the run's context and changes nothing is allowed
         assertThat(Shapeshifter.compile(ProjectReader.read(tokens("strict",
@@ -414,7 +414,7 @@ class TestWhere {
             case "through" -> "{\"parts\": [{\"size\": {\"of\": \"by_key\"}}]}";
             default -> "LAST";
         };
-        final String where = "{\"test\": {\"eq\": {\"left\": {\"ref\": GROUP1}, \"right\": {\"ref\": READ}}}}"
+        final String conditions = "{\"test\": {\"eq\": {\"left\": {\"ref\": GROUP1}, \"right\": {\"ref\": READ}}}}"
                 .replace("READ", read);
         return compile(project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
@@ -423,13 +423,13 @@ class TestWhere {
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
                  "body": [{"apply-templates": {"select": GROUP1, "mode": "m", "dispatch": "DISPATCH"}}]},
                 {"id": "KV", "name": "kv", "mode": "m",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "where": WHERE},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "conditions": CONDITIONS},
                  "body": [WRITE, {"value-of": GROUP2}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
                  "match": {"regex": {"pattern": "([^;]*);"}},
                  "body": [WRITES]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "remember", "body": [WRITE]}
-                """.replace("WHERE", where)
+                """.replace("CONDITIONS", conditions)
                 .replace("WRITES", writes)
                 .replace("WRITE", write)
                 .replace("DISPATCH", dispatch)
@@ -437,31 +437,31 @@ class TestWhere {
                 .replace("SEEN", "{\"parts\": [{\"last\": {\"of\": \"seen\"}}]}"))).warnings();
     }
 
-    /// Design 51 M13: under `any`, a where reading a variable a sibling writes is warned of, naming
+    /// Design 51 M13: under `any`, conditions reading a variable a sibling writes are warned of, naming
     /// both, whether the sibling writes it itself, through a template it calls, by changing it or
     /// something reached through it, or through the reader's own matches nested in its body, which
     /// write in the sibling's turn; what the template writes itself at its own level is not.
     @ParameterizedTest
     @CsvSource({"itself, last", "called, last", "appended, seen", "through, by_key", "nested, last"})
-    void underAnyAWhereReadingWhatASiblingWritesIsWarnedOfNamingBoth(final String how, final String name) {
+    void underAnyConditionsReadingWhatASiblingWritesAreWarnedOfNamingBoth(final String how, final String name) {
         assertThat(written("any", how)).singleElement().satisfies(message -> {
             assertThat(message.severity()).isEqualTo(Severity.WARNING);
-            assertThat(message.text()).startsWith("The where of template 'kv' reads '" + name + "', which template"
+            assertThat(message.text()).startsWith("The conditions of template 'kv' read '" + name + "', which template"
                                                   + " 'other' writes, in mode 'm', dispatched with any:");
         });
     }
 
-    /// A where's let binds names of its own, so two siblings under `any` that each bind one of the
+    /// The conditions' let binds names of its own, so two siblings under `any` that each bind one of the
     /// same name, and read it, share nothing to be warned of.
     @Test
-    void underAnyTheNamesAWhereBindsItselfAreNoSiblingsToWarnOf() {
-        final String where = """
+    void underAnyTheNamesConditionsBindThemselvesAreNoSiblingsToWarnOf() {
+        final String conditions = """
                 {"let": [{"substring": {"select": [GROUP1], "start": 1, "length": 2, "name": "prefix"}}],
                  "test": {"eq": {"left": {"ref": PREFIX}, "right": {"value": "VALUE"}}}}
                 """.replace("GROUP1", group(1)).replace("PREFIX", variable("prefix"));
-        final String config = tokens("any", where.replace("VALUE", "ke"))
-                .replace("\"pattern\": \"([^;]*);\"}}", "\"pattern\": \"([^;]*);\"}, \"where\": "
-                                                       + where.replace("VALUE", "dr") + "}");
+        final String config = tokens("any", conditions.replace("VALUE", "ke"))
+                .replace("\"pattern\": \"([^;]*);\"}}", "\"pattern\": \"([^;]*);\"}, \"conditions\": "
+                                                       + conditions.replace("VALUE", "dr") + "}");
 
         assertThat(compile(config).warnings()).isEmpty();
         assertThat(run(config, "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
@@ -470,7 +470,7 @@ class TestWhere {
     /// Strict, lax and lexer levels go in data order, and what the sibling wrote is the record before's.
     @ParameterizedTest
     @CsvSource({"strict", "lax", "lexer"})
-    void inDataOrderAWhereReadingWhatASiblingWritesIsNotWarnedOf(final String dispatch) {
+    void inDataOrderConditionsReadingWhatASiblingWritesAreNotWarnedOf(final String dispatch) {
         for (final String how : List.of("itself", "called", "appended", "through", "nested")) {
             assertThat(written(dispatch, how)).as(how).isEmpty();
         }
@@ -480,7 +480,7 @@ class TestWhere {
     // `kv`'s where compares its key with `last` and `other` takes any token
     private static List<Message> fromTheDocument(final String document, final String other) {
         return compile("""
-                {"name": "where", "version": 5,
+                {"name": "conditions", "version": 5,
                  "source": {"dispatch": "any", "buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
@@ -488,7 +488,7 @@ class TestWhere {
                    DOCUMENT},
                   {"id": "KV", "name": "kv",
                    "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"},
-                             "where": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"ref": LAST}}}}},
+                             "conditions": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"ref": LAST}}}}},
                    "body": [{"value-of": GROUP2}]},
                   {"id": "00000000-0000-0000-0000-000000000011", "name": "other",
                    "match": {"regex": {"pattern": "([^;]*);"}},
@@ -531,22 +531,22 @@ class TestWhere {
         // Dispatched with any, the same templates are warned of
         assertThat(fromTheDocument(document.replace("strict", "any"), write)).singleElement()
                 .satisfies(message -> assertThat(message.text())
-                        .startsWith("The where of template 'kv' reads 'last', which template 'other' writes"));
+                        .startsWith("The conditions of template 'kv' read 'last', which template 'other' writes"));
     }
 
     @Test
-    void theDocumentsTemplateAndANamedTemplateAreRefusedAWhere() {
+    void theDocumentsTemplateAndANamedTemplateAreRefusedConditions() {
         final String document = tokens("strict", KEEP).replace("\"match\": \"source\"",
-                "\"match\": {\"source\": {}, \"where\": " + KEEP + "}");
+                "\"match\": {\"source\": {}, \"conditions\": " + KEEP + "}");
         assertThatThrownBy(() -> compile(document))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' has a where, but it is the document's template, matched once, and has"
-                            + " no match for a where to test (design 51 §6.3)");
+                .hasMessage("Template 'source' has conditions, but it is the document's template, matched once, and has"
+                            + " no match for conditions to test (design 51 §6.3)");
         final String named = tokens("strict", KEEP).replace("\"match\": {\"regex\": {\"pattern\": \"([^;]*);\"}}",
-                "\"match\": {\"where\": " + KEEP + "}");
+                "\"match\": {\"conditions\": " + KEEP + "}");
         assertThatThrownBy(() -> compile(named))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'other' has a where, but no match for it to test: it is called by name"
+                .hasMessage("Template 'other' has conditions, but no match for them to test: it is called by name"
                             + " (design 51 §6.3)");
     }
 

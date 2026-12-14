@@ -31,7 +31,7 @@ import stroom.shapeshifter.regex.BytePattern;
 /// That makes every compiled node hold its own pattern without exception —
 /// [CompiledMatch.Regex] since design 10, the step interpreter's regex step since design
 /// 29 phase 2 (retired by design 38), the body's regex replace since phase 3, and now
-/// conditions. It also takes the map out of the run: `Conditions.evaluate` no longer
+/// conditions. It also takes the map out of the run: `ConditionEvaluator.evaluate` no longer
 /// takes one, so nothing threads it through a guard evaluation on every template on every
 /// record.
 ///

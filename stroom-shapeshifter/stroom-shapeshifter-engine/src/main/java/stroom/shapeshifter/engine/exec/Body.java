@@ -473,7 +473,7 @@ final class Body {
     private boolean test(final CompiledCondition condition,
                          final MatchResult match,
                          final int matchCount) {
-        return Conditions.evaluate(condition, match, matchCount, vars);
+        return ConditionEvaluator.evaluate(condition, match, matchCount, vars);
     }
 
     private String textOf(final CompiledRef ref, final MatchResult match, final int matchCount) {

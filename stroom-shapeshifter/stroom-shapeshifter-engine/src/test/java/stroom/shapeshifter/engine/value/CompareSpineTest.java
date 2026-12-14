@@ -165,7 +165,7 @@ class CompareSpineTest {
                         java.util.List.of(guarded), null);
         final stroom.shapeshifter.engine.graph.CompiledProject compiled =
                 stroom.shapeshifter.engine.Shapeshifter.compile(project);
-        return stroom.shapeshifter.engine.exec.Conditions.evaluate(
+        return stroom.shapeshifter.engine.exec.ConditionEvaluator.evaluate(
                 compiled.templates()[0].guard(),
                 MatchResult.empty(), 1,
                 new stroom.shapeshifter.engine.exec.VarRegistry(compiled.names()));

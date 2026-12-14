@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// The functions as the editor is told them (design 51 step 5b): a list the JSON leaves out is
-/// none, and the pure ones are those a `where`'s `let` may call.
+/// none, and the pure ones are those a `conditions`' `let` may call.
 class TestShapeshifterFunctions {
 
     /// A list left out is none, and names nothing impure.

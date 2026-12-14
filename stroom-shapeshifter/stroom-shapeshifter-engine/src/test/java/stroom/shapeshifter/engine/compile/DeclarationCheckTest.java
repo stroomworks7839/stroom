@@ -183,7 +183,7 @@ class DeclarationCheckTest {
         final Project byKey = new Project("t", 5, Project.SourceConfig.defaults(),
                 List.of(base.templates().getFirst(), new Template(
                         line.id(), line.name(), line.mode(), false, null, List.of(), line.declarations(),
-                        line.match(), line.where(), line.matchLimits(), line.captures(),
+                        line.match(), line.conditions(), line.matchLimits(), line.captures(),
                         List.of(new OutputNode.ValueOf(new RefExpression(
                                 List.of(new RefExpression.RefPart.Accessor(
                                         RefExpression.RefPart.Accessor.Kind.GET,
