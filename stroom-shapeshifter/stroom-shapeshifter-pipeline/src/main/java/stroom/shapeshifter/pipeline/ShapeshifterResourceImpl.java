@@ -124,7 +124,7 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             project = ProjectReader.read(projectText);
         } catch (final ConfigException e) {
             messages.add(message(Severity.FATAL, e.getMessage()));
-            return new ShapeshifterValidation(false, messages, null);
+            return new ShapeshifterValidation(false, messages, null, null);
         }
         final String canonical = ProjectReader.writePretty(project);
         try {
@@ -133,10 +133,10 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             for (final Message warning : compiled.warnings()) {
                 messages.add(message(warning.severity(), warning.text()));
             }
-            return new ShapeshifterValidation(true, messages, canonical);
+            return new ShapeshifterValidation(true, messages, canonical, ProjectNotes.of(compiled));
         } catch (final ConfigException e) {
             messages.add(message(Severity.FATAL, e.getMessage()));
-            return new ShapeshifterValidation(false, messages, canonical);
+            return new ShapeshifterValidation(false, messages, canonical, null);
         }
     }
 

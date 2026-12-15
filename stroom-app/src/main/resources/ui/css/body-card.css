@@ -79,6 +79,7 @@
    run's note and the grip have elsewhere do not stand off the selection's fill. */
 .body-card__card--selected .body-card__literal,
 .body-card__card--selected .body-card__note,
+.body-card__card--selected .body-card__cost,
 .body-card__card--selected .body-card__grip {
     color: inherit;
 }
@@ -136,6 +137,16 @@
     color: var(--text-color--muted);
     font-size: var(--font-size-12);
     white-space: nowrap;
+}
+
+/* What the compile says the node costs (design 51 step 5d): quieter than a warning, since the
+   project runs as written, but set apart from the run's note, which changes with each run. */
+.body-card__cost {
+    color: var(--text-color--muted);
+    font-size: var(--font-size-12);
+    font-style: italic;
+    white-space: nowrap;
+    cursor: help;
 }
 
 .body-card__note--link {

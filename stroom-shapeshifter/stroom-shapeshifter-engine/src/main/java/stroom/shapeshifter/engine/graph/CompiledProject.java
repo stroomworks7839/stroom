@@ -54,6 +54,9 @@ public final class CompiledProject {
     /// The nodes the record templates build whole, and why (design 51 M15).
     private final List<WholeNode> wholeNodes;
 
+    /// What the reader calls cost where the author may not expect it (design 51 M4, §5.4).
+    private final List<ReaderNote> readerNotes;
+
     /// Every variable name the configuration uses, each with its slot (design 30 phase 5).
     ///
     /// This one **is** read while a record runs, and deliberately: a key-value capture
@@ -77,6 +80,7 @@ public final class CompiledProject {
     /// @param names     every variable name the configuration uses, each with its slot
     /// @param rootPlan  how a run begins and ends
     /// @param wholeNodes the nodes the record templates build whole, and why
+    /// @param readerNotes what the reader calls cost where the author may not expect it
     public CompiledProject(final Project project,
                            final CompiledTemplate[] templates,
                            final Encoding encoding,
@@ -86,7 +90,8 @@ public final class CompiledProject {
                            final boolean structured,
                            final Names names,
                            final RootPlan rootPlan,
-                           final List<WholeNode> wholeNodes) {
+                           final List<WholeNode> wholeNodes,
+                           final List<ReaderNote> readerNotes) {
         this.names = names;
         this.transcodeFrom = transcodeFrom;
         this.functions = List.copyOf(functions);
@@ -97,6 +102,7 @@ public final class CompiledProject {
         this.structured = structured;
         this.rootPlan = rootPlan;
         this.wholeNodes = List.copyOf(wholeNodes);
+        this.readerNotes = List.copyOf(readerNotes);
     }
 
     /// Whether the configuration writes structure. A structured configuration can be run straight
@@ -170,6 +176,16 @@ public final class CompiledProject {
     /// @return the nodes, template by template in authored order and field by field in group order
     public List<WholeNode> wholeNodes() {
         return wholeNodes;
+    }
+
+    /// What the reader calls cost where the author may not expect it (design 51 M4, §5.4): events
+    /// read again from their bytes, each dispatch or walk reading them once more, and a reader that
+    /// decodes every field, its items walked and each built whole. The editor says so on the call
+    /// (design 51 step 5d).
+    ///
+    /// @return the notes, template by template in authored order and call by call in body order
+    public List<ReaderNote> readerNotes() {
+        return readerNotes;
     }
 
     /// Compilation's messages, reported at the start of every run.

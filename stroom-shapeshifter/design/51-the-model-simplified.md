@@ -1503,6 +1503,76 @@ word is plural, and the messages are too: "The conditions of template 'kv' read 
 configuration in the corpus or the fixtures wrote a `where`, so no golden moved; every test
 asserting a message or a name was renamed with it.
 
+**Built, 5d, 2026-12-15.** The type picker already offered `bytes`: 2a made `Declaration.Type` one
+`BYTES`, and the declaration's picker lists every type. What was left was the notes, and the
+compile had two of their three facts already. `wholeNodes()` (3f) says which nodes are built whole
+and why; nothing said which reader calls are read again or decoded whole, so the compile now does.
+
+- **The compile says what a reader's call costs** (`CompiledProject.readerNotes()`,
+  `ReaderNotes`). It reads the body after the call, where the name it binds is seen. Events are
+  *read twice*, or *read N times*, where they are dispatched or walked more than once. They are
+  *read in a loop* where one of those reads sits in a loop the call is outside of; a call inside
+  the loop is a new call each time round, read once. They are *handed on* where they go to a
+  template called or into a value, to be read wherever they end up. Each of these says why: "each
+  dispatch or walk of it reads its bytes again, and nothing read is held between" (M4). Events a
+  for-each walks are *decoded whole*: "a for-each walks it, and each value is built whole, so its
+  reader decodes every field" (§5.4, 4f), naming the format's item.
+- **The editor is told with every validation and every run.** `ShapeshifterValidation` and
+  `ShapeshifterTrace` carry the same notes (`ProjectNotes`): the reader calls', then the nodes
+  built whole. A run carries them because the editor runs rather than validates once a sample is
+  chosen, and its compile is the same one. A project that does not compile has none. The strip
+  is drawn again when a validation's notes change, and a run draws it anyway.
+- **A reader's note is on its call's card**, where the name is bound, as §5.3 asks: a few words
+  beside the run's note, in italics, and the cost with why, a line each, when pointed at
+  (`CostNotes.onCalls`). A call nested in a holder has its note too.
+- **The nodes built whole are a line on the template**, *Built whole*, under its captures: a line
+  for each reason, its nodes and then why. The record itself, read as its image, is *the record*
+  (`CostNotes.builtWhole`). A field read as a value is said to be built whole even where it is a
+  scalar. The compile cannot tell a scalar from an object, and the line is quiet, one row for
+  every field that reason covers.
+
+Tested: `TestReaderNotes`, seven cases (read once, twice, three times with a walk, in a loop, a call
+inside the loop, handed on, a choose's branches), each note and its message. The server's validation and a run of one
+project give the same notes, and one with nothing read again still names its fields read as values.
+`TestCostNotes` covers a call's notes joined and kept to their template, and the reasons' lines.
+Stories (`ShapeshifterNotesStories`): the call's note and why, and the record's line, read-only
+too; the same from a run with a sample; a card taken with OK and a dispatch removed, after which
+the note says only *decoded whole*; a card cancelled, its note as it was; a run unable to read its
+sample, the notes as they were. Every Shapeshifter story, 344, green with the leak check.
+
+From the review:
+
+- **Branches.** Of a choose's or a switch's branches only one runs. A dispatch in each was counted
+  as two reads, and is now the most any one branch makes.
+- **Template ids.** Templates in different modes may share a name, so the notes carry the template's
+  id, and the editor finds them by it.
+- **Stale notes.** A run that could not read its sample says nothing of the project, so the notes
+  the editor had stand. Once there is a sample, the runs say the notes, and a validation sent before
+  it was chosen is not taken. That race has no story, since a story cannot order the two replies.
+- **Findings that cannot happen.** Two were found not to apply: events whose name is bound again
+  later in the body, and a call to a function binding a reader's name. `ReferenceCheck` refuses
+  both when the project compiles, as a reader's name is bound once in its template, and only a
+  project that compiles has notes.
+- **Docs.** The trace's constructors document their parameters.
+
+Eighteen mutants, each caught:
+
+- a choose's branches added together;
+- notes found by template name, not id, on a call or on the template;
+- a run that could not read its sample clearing the notes (a story);
+- a loop's read not counted;
+- events handed on not said;
+- two reads taken for one;
+- a walk not said to decode whole;
+- the call taken to be inside the loop;
+- reads before the call counted;
+- the nodes built whole left out of the notes, a run's notes dropped, or a validation's;
+- a call's two notes not joined;
+- another template's notes taken;
+- the record not named;
+- the editor ignoring a run's notes, or not drawing a validation's (stories, each failing on the
+  note itself, not a timeout).
+
 ### 11.6 After
 
 The whole suite once more in an evening, filed in `design/benchmarks`, against the base this

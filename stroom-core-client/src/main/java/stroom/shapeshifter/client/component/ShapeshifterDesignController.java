@@ -37,6 +37,7 @@ import stroom.shapeshifter.shared.ShapeshifterDoc.SampleKind;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFunctions;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
+import stroom.shapeshifter.shared.ShapeshifterNote;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterResource;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
@@ -135,6 +136,9 @@ public class ShapeshifterDesignController
     private boolean workbenchOpen;
     private boolean samplePageOpen;
     private List<ShapeshifterMessage> lastMessages;
+    /// What the compile last said the parts cost (design 51 step 5d), shown where each part is: from
+    /// a validation, or from a run, whose compile says the same.
+    private List<ShapeshifterNote> notes = List.of();
 
     private SampleSource sampleSource;
     /// True while the sample on screen is the one the document remembered rather than one chosen
@@ -899,6 +903,11 @@ public class ShapeshifterDesignController
     }
 
     @Override
+    public List<ShapeshifterNote> notes() {
+        return notes;
+    }
+
+    @Override
     public ShapeshifterFormats knownFormats() {
         return formats;
     }
@@ -1093,6 +1102,14 @@ public class ShapeshifterDesignController
                     stale = false;
                     lastMessages = result.getMessages();
                     messages.setMessages(sourceError, lastMessages);
+                    // The run's compile says what the parts cost, as a validation does; the strip
+                    // is drawn again below. A sample that could not be read was not run, and says
+                    // nothing of the project, so what was said of it stands
+                    if (result.isSampleRead()) {
+                        notes = result.getNotes() == null
+                                ? List.of()
+                                : result.getNotes();
+                    }
                     if (!trace.has(cursor)) {
                         cursor = TraceModel.ROOT;
                         trace.setCursor(cursor);
@@ -1347,6 +1364,17 @@ public class ShapeshifterDesignController
                 .onSuccess(result -> {
                     lastMessages = result.getMessages();
                     messages.setMessages(sourceError, lastMessages);
+                    // Drawn again only when they change: a validation follows every edit, and the
+                    // strip carries over what is open in it, but need not be asked to. Once there
+                    // is a sample the runs say them, and a validation sent before it was chosen,
+                    // landing after a run, would say them of a project that has moved on
+                    final List<ShapeshifterNote> said = result.getNotes() == null
+                            ? List.of()
+                            : result.getNotes();
+                    if (sampleSource == null && !said.equals(notes)) {
+                        notes = said;
+                        strip.refresh();
+                    }
                 })
                 .owner(this)
                 .exec();

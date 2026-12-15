@@ -20,6 +20,7 @@ import stroom.alert.client.event.AlertEvent;
 import stroom.alert.client.event.ConfirmEvent;
 import stroom.shapeshifter.client.model.Bodies;
 import stroom.shapeshifter.client.model.CardNote;
+import stroom.shapeshifter.client.model.CostNotes;
 import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.client.model.Modes;
@@ -52,6 +53,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -148,9 +150,12 @@ public class BodyController extends Controller {
             dropDraft();
         }
         applyReadOnly();
+        // What the reader calls cost is the compile's word, not the run's, and a let has none
         view.setBody(body, let
                 ? List.of()
-                : notes(template));
+                : notes(template), let || template == null
+                ? Map.of()
+                : CostNotes.onCalls(host.notes(), template.id()));
     }
 
     /// The run's annotations, one per top-level card, about one frame of this template: the

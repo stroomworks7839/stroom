@@ -94,7 +94,8 @@ final class PreviewRun {
         final long begun = System.nanoTime();
         Shapeshifter.runWhole(compiled, input, new XmlByteSink(out), recorder);
         final long runNanos = System.nanoTime() - begun;
-        return traced(recorder, input, shown, out.toByteArray(), new ArrayList<>(compiling), runNanos);
+        return traced(recorder, input, shown, out.toByteArray(), new ArrayList<>(compiling), runNanos)
+                .withNotes(ProjectNotes.of(compiled));
     }
 
     /// A run over a stored record or a file chosen, read whole by the run and shown in part.
@@ -138,7 +139,7 @@ final class PreviewRun {
             compiled.warnings().forEach(warning -> messages.add(message(warning)));
             messages.addAll(copying);
             messages.addAll(compiling);
-            return notRun(input, shown, messages);
+            return notRun(input, shown, messages).withNotes(ProjectNotes.of(compiled));
         }
         final List<ShapeshifterMessage> messages = new ArrayList<>(copying);
 
@@ -163,7 +164,7 @@ final class PreviewRun {
         }
         messages.addAll(compiling);
         final byte[] output = kept(out, recorder);
-        return traced(recorder, input, shown, output, messages, runNanos);
+        return traced(recorder, input, shown, output, messages, runNanos).withNotes(ProjectNotes.of(compiled));
     }
 
     // Where the input shown is only the head of a sample not run over, which part it is

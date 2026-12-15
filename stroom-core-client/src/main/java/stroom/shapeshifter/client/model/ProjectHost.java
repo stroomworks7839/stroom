@@ -24,6 +24,7 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFunctions;
+import stroom.shapeshifter.shared.ShapeshifterNote;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -64,6 +65,15 @@ public interface ProjectHost {
     ///
     /// @param then Given the functions, now or when they arrive.
     void functions(Consumer<ShapeshifterFunctions> then);
+
+    /// What the compile says the project's parts cost, where the author may not expect it, as the
+    /// last validation that compiled gave them (design 51 step 5d): none until one has, and none
+    /// while the project does not compile.
+    ///
+    /// @return The notes.
+    default List<ShapeshifterNote> notes() {
+        return List.of();
+    }
 
     /// The record formats this Stroom has, where they have already been asked for and told, without
     /// asking: what a call may name as a reader, as far as it is known (design 51 M20).

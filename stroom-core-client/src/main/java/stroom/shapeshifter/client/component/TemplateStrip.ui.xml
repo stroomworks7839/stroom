@@ -121,6 +121,15 @@
                      declares, and what its match binds. -->
                 <ss:DefinitionList ui:field="declarations" heading="Declarations" kind="declaration"/>
                 <ss:DefinitionList ui:field="captures" heading="Captures" kind="capture"/>
+                <!-- The nodes of its records the template builds whole, and why, as the compile
+                     says (design 51 M15, step 5d): a line for each reason. Shown once there are
+                     some; there is nothing to add here, so it is never a link. -->
+                <g:FlowPanel ui:field="builtWholeLine" styleName="template-strip__line template-strip__built-whole"
+                             visible="false">
+                    <t:Label styleName="key-label" text="Built whole"
+                             title="A reader builds only the parts of a record its templates read. These are built all the way down, for the reason given."/>
+                    <g:FlowPanel ui:field="builtWhole" styleName="template-strip__built-whole-reasons"/>
+                </g:FlowPanel>
                 <g:SimplePanel ui:field="content" styleName="template-strip__content"/>
             </g:FlowPanel>
         </g:FlowPanel>

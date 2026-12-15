@@ -23,6 +23,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.shared.ShapeshifterMessage;
+import stroom.shapeshifter.shared.ShapeshifterNote;
 import stroom.shapeshifter.shared.ShapeshifterPreviewRequest;
 import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterValidation;
@@ -275,6 +276,39 @@ class TestShapeshifterFormats {
 
         assertThat(validation.isValid()).as(validation.getMessages().toString()).isTrue();
         assertThat(validation.getMessages()).isEmpty();
+    }
+
+    /// The editor's validate says what the project's parts cost (design 51 step 5d): a node built
+    /// whole where a template reads it as a value, by its path, and its record where it reads its
+    /// image; events read again where they are dispatched twice, by the name they are bound to. A
+    /// run's trace carries them too.
+    @Test
+    void theEditorsValidateSaysWhatThePartsCost() {
+        assertThat(resource.validate(PEOPLE).getNotes())
+                .extracting(ShapeshifterNote::getTemplate, ShapeshifterNote::getKind, ShapeshifterNote::getSubject,
+                        ShapeshifterNote::getWhy)
+                .containsExactly(
+                        tuple("person", ShapeshifterNote.BUILT_WHOLE, "name", "its value-of reads it as a value"),
+                        tuple("person", ShapeshifterNote.BUILT_WHOLE, "age", "its value-of reads it as a value"));
+        final String costly = PEOPLE
+                .replace("\"mode\": \"people\"}}]}}]},", "\"mode\": \"people\"}},"
+                         + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\":"
+                         + " \"events\"}}]}, \"mode\": \"people\"}}]}}]},")
+                .replace("{\"text\": \" is \"},", "{\"text\": \" is \"}, {\"capture\": {\"group\": 0}},");
+
+        final ShapeshifterValidation validation = resource.validate(costly);
+
+        assertThat(validation.isValid()).as(validation.getMessages().toString()).isTrue();
+        assertThat(validation.getNotes())
+                .extracting(ShapeshifterNote::getTemplate, ShapeshifterNote::getKind, ShapeshifterNote::getSubject,
+                        ShapeshifterNote::getSaid)
+                .containsExactly(tuple("root", ShapeshifterNote.READ_AGAIN, "events", "read twice"),
+                        tuple("person", ShapeshifterNote.BUILT_WHOLE, "", "built whole"),
+                        tuple("person", ShapeshifterNote.BUILT_WHOLE, "name", "built whole"),
+                        tuple("person", ShapeshifterNote.BUILT_WHOLE, "age", "built whole"));
+        // A run's compile says the same, as the editor runs rather than validates with a sample
+        assertThat(resource.preview(new ShapeshifterPreviewRequest(costly, INPUT)).getNotes())
+                .isEqualTo(validation.getNotes());
     }
 
     /// The editor's Run reads the sample's records, one frame each.

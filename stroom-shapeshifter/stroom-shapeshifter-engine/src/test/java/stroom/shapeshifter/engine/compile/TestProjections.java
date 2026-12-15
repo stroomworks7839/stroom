@@ -54,7 +54,7 @@ class TestProjections {
 
         assertThat(compiled.told()).containsExactly(List.of("b/c/d"));
         assertThat(compiled.project().wholeNodes()).containsExactly(new WholeNode("t", "b/c/d",
-                WholeNode.Reason.VALUE, "its value-of reads it as a value"));
+                WholeNode.Reason.VALUE, "its value-of reads it as a value", id("t")));
         assertThat(run(compiled, "{\"b\": {\"c\": {\"d\": \"1\", \"e\": \"2\"}, \"f\": [3]}}\n")).isEqualTo("1;\n");
     }
 
@@ -121,7 +121,7 @@ class TestProjections {
         assertThat(compiled.fields().getFirst().member("a")).isEqualTo(Projection.WHOLE);
         assertThat(compiled.images()).containsExactly(true);
         assertThat(compiled.project().wholeNodes()).contains(new WholeNode("t", "", WholeNode.Reason.CALL,
-                "it calls a template, which reads each of its fields as it will"));
+                "it calls a template, which reads each of its fields as it will", id("t")));
     }
 
     @Test
@@ -131,7 +131,7 @@ class TestProjections {
 
         assertThat(compiled.images()).containsExactly(true);
         assertThat(compiled.project().wholeNodes()).containsExactly(new WholeNode("t", "", WholeNode.Reason.IMAGE,
-                "it reads its record's image, group 0"));
+                "it reads its record's image, group 0", id("t")));
     }
 
     @Test
@@ -141,7 +141,7 @@ class TestProjections {
 
         assertThat(compiled.told()).containsExactly(List.of("b/x"));
         assertThat(compiled.project().wholeNodes()).containsExactly(new WholeNode("u", "x",
-                WholeNode.Reason.VALUE, "its value-of reads it as a value"));
+                WholeNode.Reason.VALUE, "its value-of reads it as a value", id("u")));
         assertThat(run(compiled, "{\"b\": [{\"x\": \"1\", \"y\": \"2\"}, {\"x\": \"3\"}]}\n")).isEqualTo("1;3;\n");
     }
 
@@ -232,9 +232,14 @@ class TestProjections {
         final String match = test == null
                 ? "\"path\""
                 : "{\"path\": {}, \"conditions\": {\"test\": " + test + "}}";
-        return "{\"id\": \"00000000-0000-0000-0000-" + String.format("%012x", Math.abs(name.hashCode()))
+        return "{\"id\": \"" + id(name)
                + "\", \"name\": \"" + name + "\", \"mode\": \"" + mode + "\","
                + " \"match\": " + match + ", \"body\": [" + body + "]}";
+    }
+
+    // A path template's id, made from its name
+    private static String id(final String name) {
+        return "00000000-0000-0000-0000-" + String.format("%012x", Math.abs(name.hashCode()));
     }
 
     // A value-of of a reference, and a semicolon

@@ -10,6 +10,9 @@
                 <t:Label ui:field="kind" styleName="body-card__kind"/>
                 <t:Label ui:field="summary" styleName="body-card__literal"/>
                 <t:Label ui:field="note" styleName="body-card__note"/>
+                <!-- What the compile says the node costs, a reader's events read again or
+                     decoded whole, and why when pointed at (design 51 step 5d). -->
+                <t:Label ui:field="cost" styleName="body-card__cost" visible="false"/>
             </g:FlowPanel>
         </g:FocusPanel>
         <!-- The card's editor, shown in place of the line above while the card is open

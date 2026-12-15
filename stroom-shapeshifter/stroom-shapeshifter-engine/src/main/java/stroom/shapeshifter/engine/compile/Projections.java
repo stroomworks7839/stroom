@@ -112,12 +112,13 @@ final class Projections {
                 continue;
             }
             final String name = template.template().name();
+            final String id = template.template().id();
             if (read.readsImage()) {
-                nodes.add(new WholeNode(name, "", WholeNode.Reason.IMAGE, "it reads its record's image, group 0"));
+                nodes.add(new WholeNode(name, "", WholeNode.Reason.IMAGE, "it reads its record's image, group 0", id));
             }
             if (read.callsTemplates()) {
                 nodes.add(new WholeNode(name, "", WholeNode.Reason.CALL,
-                        "it calls a template, which reads each of its fields as it will"));
+                        "it calls a template, which reads each of its fields as it will", id));
                 continue;
             }
             for (int group = 1; group < record.groupNames().length; group++) {
@@ -235,8 +236,9 @@ final class Projections {
                        final String path,
                        final FieldReads.Node node) {
         final String name = template.template().name();
+        final String id = template.template().id();
         if (node.whole() != null) {
-            nodes.add(new WholeNode(name, path, node.whole(), why(node)));
+            nodes.add(new WholeNode(name, path, node.whole(), why(node), id));
             return;
         }
         // A node dispatched where it cannot be followed is built whole, and nothing below it is said
@@ -245,12 +247,12 @@ final class Projections {
             if (reaches(mode, from)) {
                 nodes.add(new WholeNode(name, path, WholeNode.Reason.DISPATCH, "its apply-templates dispatches it into "
                         + modeName(mode) + ", which dispatches back into " + modeName(from)
-                        + ", where it is read"));
+                        + ", where it is read", id));
                 return;
             }
             if (mode(mode).isWhole()) {
                 nodes.add(new WholeNode(name, path, WholeNode.Reason.DISPATCH, "its apply-templates dispatches it into "
-                        + modeName(mode) + ", whose templates read their records whole or match bytes"));
+                        + modeName(mode) + ", whose templates read their records whole or match bytes", id));
                 return;
             }
         }

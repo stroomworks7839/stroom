@@ -25,7 +25,8 @@ package stroom.shapeshifter.engine.graph;
 ///                 itself, read as its image
 /// @param reason   why the node is built whole
 /// @param why      the reason in words, naming the instruction or the mode
-public record WholeNode(String template, String path, Reason reason, String why) {
+/// @param templateId the template's id, which tells apart templates sharing a name
+public record WholeNode(String template, String path, Reason reason, String why, String templateId) {
 
     /// The node in words, for a message or the editor's note.
     ///

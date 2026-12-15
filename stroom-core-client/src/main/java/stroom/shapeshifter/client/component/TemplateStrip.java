@@ -110,6 +110,10 @@ public class TemplateStrip extends Component {
     @UiField
     FlowPanel conditionsLine;
     @UiField
+    FlowPanel builtWholeLine;
+    @UiField
+    FlowPanel builtWhole;
+    @UiField
     FlowPanel roleLine;
     @UiField
     SelectionBox<MatchRole> role;
@@ -424,6 +428,7 @@ public class TemplateStrip extends Component {
         final boolean declarationsShown = detailsShown && !declarations.isEmpty();
         final boolean capturesShown = detailsShown && !captures.isEmpty();
         conditionsLine.setVisible(conditionsShown);
+        builtWholeLine.setVisible(detailsShown && builtWhole.getWidgetCount() > 0);
         declarations.setVisible(declarationsShown);
         captures.setVisible(capturesShown);
         addConditions.setVisible(editable && matchShown && !conditionsSet);
@@ -680,6 +685,20 @@ public class TemplateStrip extends Component {
     /// @return The section its captures controller attaches to.
     public DefinitionList getCaptures() {
         return captures;
+    }
+
+    /// What the template builds whole of its records, and why (design 51 step 5d), shown with its
+    /// details where there is something to say.
+    ///
+    /// @param reasons A line for each reason: the nodes, then why.
+    public void setBuiltWhole(final List<String> reasons) {
+        builtWhole.clear();
+        for (final String reason : reasons) {
+            final Label line = new Label(reason);
+            line.setStyleName("edit-form__description");
+            builtWhole.add(line);
+        }
+        layoutSections();
     }
 
     /// @param visible Whether there is a template to list the declarations and captures of.

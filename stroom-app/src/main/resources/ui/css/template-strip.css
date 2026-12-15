@@ -256,3 +256,15 @@
 .template-strip__adds {
     gap: 16px;
 }
+
+/* The nodes built whole, a line for each reason (design 51 step 5d). */
+.template-strip__built-whole {
+    align-items: baseline;
+}
+
+.template-strip__built-whole-reasons {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}

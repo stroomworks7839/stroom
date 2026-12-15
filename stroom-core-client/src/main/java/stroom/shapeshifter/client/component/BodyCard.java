@@ -18,6 +18,7 @@ package stroom.shapeshifter.client.component;
 
 import stroom.shapeshifter.client.model.Bodies;
 import stroom.shapeshifter.client.model.CardNote;
+import stroom.shapeshifter.client.model.CostNotes.CostNote;
 import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.Choose;
@@ -68,6 +69,8 @@ public class BodyCard extends Composite {
     Label swatch;
     @UiField
     Label note;
+    @UiField
+    Label cost;
     @UiField
     FlowPanel branches;
 
@@ -135,6 +138,14 @@ public class BodyCard extends Composite {
                     handlers.onDescend(runNote.getDescendTo());
                 });
             }
+        }
+        // The compile's word on the card (design 51 step 5d): what a reader's call costs, and why
+        // when pointed at
+        final CostNote costNote = handlers.costOf(node);
+        cost.setVisible(costNote != null);
+        if (costNote != null) {
+            cost.setText(costNote.getText());
+            cost.setTitle(costNote.getWhy());
         }
         if (node instanceof Holder holder) {
             final List<List<OutputNode>> bodies = holder.bodies();

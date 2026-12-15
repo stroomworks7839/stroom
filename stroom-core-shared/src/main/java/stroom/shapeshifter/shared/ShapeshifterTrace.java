@@ -71,6 +71,8 @@ public class ShapeshifterTrace {
     private final long runNanos;
     @JsonProperty
     private final String inputEncoding;
+    @JsonProperty
+    private final List<ShapeshifterNote> notes;
 
     /// A trace whose input is shown as UTF-8.
     public ShapeshifterTrace(final boolean compiled,
@@ -91,6 +93,60 @@ public class ShapeshifterTrace {
                 attemptsSeen, timings, messages, runNanos, null);
     }
 
+    /// A trace with no notes on what the project's parts cost.
+    ///
+    /// @param compiled      Whether the project compiled.
+    /// @param sampleRead    Whether the sample could be read.
+    /// @param input         The input shown.
+    /// @param output        The output written, or null where nothing ran.
+    /// @param frames        The matches.
+    /// @param captures      What each match captured.
+    /// @param groups        Each match's groups.
+    /// @param outputs       Where each match's output lies.
+    /// @param attempts      The tries that did not match.
+    /// @param instructions  What each instruction wrote.
+    /// @param attemptsSeen  How many tries there were, shown or not.
+    /// @param timings       Each template's time.
+    /// @param messages      What the compile and the run said.
+    /// @param runNanos      How long the run took.
+    /// @param inputEncoding The encoding the input is shown in.
+    public ShapeshifterTrace(final boolean compiled,
+                             final boolean sampleRead,
+                             final String input,
+                             final String output,
+                             final List<Frame> frames,
+                             final List<Capture> captures,
+                             final List<Group> groups,
+                             final List<OutputSpan> outputs,
+                             final List<Attempt> attempts,
+                             final List<Instruction> instructions,
+                             final long attemptsSeen,
+                             final List<Timing> timings,
+                             final List<ShapeshifterMessage> messages,
+                             final long runNanos,
+                             final String inputEncoding) {
+        this(compiled, sampleRead, input, output, frames, captures, groups, outputs, attempts, instructions,
+                attemptsSeen, timings, messages, runNanos, inputEncoding, null);
+    }
+
+    /// A trace, with what the compile says the project's parts cost (design 51 step 5d).
+    ///
+    /// @param compiled      Whether the project compiled.
+    /// @param sampleRead    Whether the sample could be read.
+    /// @param input         The input shown.
+    /// @param output        The output written, or null where nothing ran.
+    /// @param frames        The matches.
+    /// @param captures      What each match captured.
+    /// @param groups        Each match's groups.
+    /// @param outputs       Where each match's output lies.
+    /// @param attempts      The tries that did not match.
+    /// @param instructions  What each instruction wrote.
+    /// @param attemptsSeen  How many tries there were, shown or not.
+    /// @param timings       Each template's time.
+    /// @param messages      What the compile and the run said.
+    /// @param runNanos      How long the run took.
+    /// @param inputEncoding The encoding the input is shown in.
+    /// @param notes         What the compile says the parts cost, or null where it said nothing.
     @JsonCreator
     public ShapeshifterTrace(@JsonProperty("compiled") final boolean compiled,
                              @JsonProperty("sampleRead") final boolean sampleRead,
@@ -106,7 +162,8 @@ public class ShapeshifterTrace {
                              @JsonProperty("timings") final List<Timing> timings,
                              @JsonProperty("messages") final List<ShapeshifterMessage> messages,
                              @JsonProperty("runNanos") final long runNanos,
-                             @JsonProperty("inputEncoding") final String inputEncoding) {
+                             @JsonProperty("inputEncoding") final String inputEncoding,
+                             @JsonProperty("notes") final List<ShapeshifterNote> notes) {
         this.compiled = compiled;
         this.sampleRead = sampleRead;
         this.input = input;
@@ -122,6 +179,16 @@ public class ShapeshifterTrace {
         this.messages = messages;
         this.runNanos = runNanos;
         this.inputEncoding = inputEncoding;
+        this.notes = notes;
+    }
+
+    /// This trace, with what the compile says the project's parts cost (design 51 step 5d).
+    ///
+    /// @param notes The notes, or null where the project did not compile.
+    /// @return The trace with them.
+    public ShapeshifterTrace withNotes(final List<ShapeshifterNote> notes) {
+        return new ShapeshifterTrace(compiled, sampleRead, input, output, frames, captures, groups, outputs,
+                attempts, instructions, attemptsSeen, timings, messages, runNanos, inputEncoding, notes);
     }
 
     /// Whether the project compiled; when it did not, only the messages are meaningful.
@@ -188,6 +255,12 @@ public class ShapeshifterTrace {
     /// sent back as a sample is encoded in it, to be the bytes it was shown from. Null is UTF-8.
     public String getInputEncoding() {
         return inputEncoding;
+    }
+
+    /// @return What the compile says the project's parts cost, or null where it did not compile or
+    ///         did not say.
+    public List<ShapeshifterNote> getNotes() {
+        return notes;
     }
 
     /// A match: a frame, its parent by id (0 is the document), and where its content is.

@@ -192,14 +192,7 @@ final class Reads {
     /// @return true where one does
     static boolean handedOn(final List<OutputNode> body, final String name) {
         for (final OutputNode node : body) {
-            final boolean handed = switch (node) {
-                case final OutputNode.CallTemplate call -> anyParam(call.withParam(), name);
-                case final OutputNode.Put put -> isName(put.select(), name);
-                case final OutputNode.Append append -> isName(append.select(), name);
-                case final OutputNode.Insert insert -> isName(insert.select(), name);
-                default -> false;
-            };
-            if (handed) {
+            if (handsOn(node, name)) {
                 return true;
             }
             if (node instanceof final OutputNode.Holder holder) {
@@ -211,6 +204,22 @@ final class Reads {
             }
         }
         return false;
+    }
+
+    /// Whether a node itself, not what it holds, hands a name on whole: as a parameter of a template
+    /// called, or a value put, appended or inserted (design 51 step 3c).
+    ///
+    /// @param node the node
+    /// @param name the name
+    /// @return true where it does
+    static boolean handsOn(final OutputNode node, final String name) {
+        return switch (node) {
+            case final OutputNode.CallTemplate call -> anyParam(call.withParam(), name);
+            case final OutputNode.Put put -> isName(put.select(), name);
+            case final OutputNode.Append append -> isName(append.select(), name);
+            case final OutputNode.Insert insert -> isName(insert.select(), name);
+            default -> false;
+        };
     }
 
     // Whether a parameter's value is the name alone

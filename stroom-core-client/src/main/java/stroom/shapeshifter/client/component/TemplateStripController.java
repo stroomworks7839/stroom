@@ -19,6 +19,7 @@ package stroom.shapeshifter.client.component;
 import stroom.alert.client.event.AlertEvent;
 import stroom.alert.client.event.ConfirmEvent;
 import stroom.dispatch.client.RestFactory;
+import stroom.shapeshifter.client.model.CostNotes;
 import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.MatchKind;
 import stroom.shapeshifter.client.model.MatchLine;
@@ -352,6 +353,7 @@ public class TemplateStripController extends Controller {
         view.setContent(bodyPresenter);
         declarations.setTemplate(id);
         captures.setTemplate(id);
+        view.setBuiltWhole(CostNotes.builtWhole(host.notes(), template.id()));
         view.setDetailsVisible(true);
     }
 
