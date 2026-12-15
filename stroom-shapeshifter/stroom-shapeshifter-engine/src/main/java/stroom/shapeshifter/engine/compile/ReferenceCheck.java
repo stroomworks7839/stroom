@@ -203,8 +203,8 @@ final class ReferenceCheck {
 
     /// A reader's events are read whole, by name alone: as what an apply-templates selects, which
     /// dispatches them (design 51 M16), or handed on as a value is, to be dispatched where they go
-    /// (step 3c). They are no text and have no members, and are iterated with `for-each` once
-    /// records are built (phase 4).
+    /// (step 3c). They are no text and have no members; a `for-each` walks them as the format's
+    /// items (step 4f), which [#walksEvents] judges.
     private void readerEvents(final RefExpression ref) {
         final boolean whole = ref.bareName() != null;
         for (final RefExpression.RefPart part : ref.parts()) {
@@ -214,8 +214,8 @@ final class ReferenceCheck {
                     && !(whole && (handing || name.equals(dispatching)))) {
                     throw new ConfigException("Template '" + templateName + "' reads '" + name + "', a"
                             + " reader's events, other than whole: they are dispatched by an apply-templates"
-                            + " that selects them, or handed on by name alone, as a parameter or a value put,"
-                            + " appended or inserted (design 51 M16)");
+                            + " that selects them, walked by a for-each that selects them, or handed on by name"
+                            + " alone, as a parameter or a value put, appended or inserted (design 51 M16)");
                 }
                 elsewhere(name);
             }
@@ -495,7 +495,13 @@ final class ReferenceCheck {
                 iterationDepth--;
             }
             case OutputNode.ForEach value -> {
-                target(value.select(), "walks", Declaration.Type.LIST, Declaration.Type.MAP, Declaration.Type.SET);
+                final String walked = value.select().bareName();
+                if (walked != null && dispatchReads.reader(template, walked) != null) {
+                    walksEvents(walked, value);
+                } else {
+                    target(value.select(), "walks", Declaration.Type.LIST, Declaration.Type.MAP,
+                            Declaration.Type.SET);
+                }
                 if (value.as() != null) {
                     bindImplicit(value.as());
                 }
@@ -511,6 +517,18 @@ final class ReferenceCheck {
                 body(value.body());
                 iterationDepth--;
             }
+        }
+    }
+
+    /// A `for-each` over a reader's events (design 51 M16, step 4f): the format's items, read and
+    /// built one at a time as the events stream, so there is no walk to sort before the first body
+    /// runs.
+    private void walksEvents(final String name, final OutputNode.ForEach value) {
+        boundBeforeConditions(name);
+        if (!value.sort().isEmpty()) {
+            throw new ConfigException("Template '" + templateName + "' sorts its walk of '" + name + "', a reader's"
+                    + " events, whose items are read one at a time as they stream: append them to a declared list"
+                    + " and sort a walk of that (design 51 step 4f).");
         }
     }
 
@@ -581,13 +599,14 @@ final class ReferenceCheck {
             // Read where they are dispatched next, still told that mode's fields, but by a reader
             // made as the run goes, whose format's refusals are found then (design 51 step 3c)
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
-                    + " and hands its events, '" + value.name() + "', on: where they are dispatched, a reader"
-                    + " is made for them as the run goes, rather than when the project compiles"
-                    + " (design 51 step 3c)."));
-        } else if (!Reads.dispatched(template.body(), value.name())) {
+                    + " and hands its events, '" + value.name() + "', on: where they are dispatched or"
+                    + " walked, a reader is made for them as the run goes, rather than when the project"
+                    + " compiles (design 51 step 3c)."));
+        } else if (!Reads.dispatched(template.body(), value.name())
+                   && !Reads.iterated(template.body(), value.name())) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
-                    + " and binds its events to '" + value.name() + "', which no apply-templates in it dispatches:"
-                    + " the reader is never read (design 51 M16)."));
+                    + " and binds its events to '" + value.name() + "', which no apply-templates in it dispatches"
+                    + " and no for-each in it walks: the reader is never read (design 51 M16)."));
         }
     }
 
@@ -623,8 +642,8 @@ final class ReferenceCheck {
         }
         if (name != null && dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' " + verb + " '" + name + "', a reader's"
-                    + " events, which are dispatched with apply-templates: iterating them waits for records"
-                    + " built in the configuration (design 51 §6.7, phase 4)");
+                    + " events, which are dispatched with apply-templates or walked with for-each, and are no"
+                    + " collection (design 51 M16)");
         }
         if (name != null) {
             // A bare name is judged as a typed use, not read: the operation is the writer.

@@ -1328,6 +1328,84 @@ flat, from 0.987 (`xml_native`) to 1.036 (`ausearch`), every one with rounds eit
 None of these workloads had a guard, so removing it only took a check off each candidate, and
 that check costs nothing measurable.
 
+**Built, 4f, 2026-12-15.** A `for-each` walks a reader's events. Its items are the format's own
+values, each built whole and bound to `as` in turn: a JSON document's top-level values, an XML
+document's root elements, a Parquet file's rows. A format names its item (`RecordFormat.item()`:
+`value`, `element`, `row`) and makes the reader of its items (`items(options)`). By default that
+reader is one pick at the root, `Pick.items`, whose records are built whole as group 1, with no
+fields and no image. Each of the three readers takes such a pick with one branch: JSON and XML
+build the value whole, and Parquet asks for every column. The walk runs in `Body`, wherever the
+events came from. The reader is made the first time a call's events are walked and kept for the
+run, so events handed on are walked as they are where they were bound.
+
+Decided here:
+
+- **The walk streams.** Items are read and built one at a time, as a dispatch reads its records,
+  so a file of any size is walked in what one item holds. `for-each` over a list takes its
+  entries first, which is what makes `sort` and `last()` work; a walk of events cannot do either.
+  The compiler refuses a `sort` where it follows the events to the walk, and the run refuses one
+  where they were handed on. `last()` is absent in the walk (`Frames.noLast`), not the enclosing
+  walk's value. `position()` and `index()` count the items from 1. An absent item, a JSON
+  `null`, is skipped and not counted, as a list's absent entry is.
+- **An unreadable item is a record that could not be read**, said the same way: an error under
+  `ignore_errors`, otherwise the run's end. A reader that answers for the same place twice is
+  stopped, and the walk says once that it cannot make progress, as a level does.
+- **An item is built whole**, since nothing tells the walk what its body reads. This is §5.4's
+  "decodes everything", returned where it said it would be. So a broken Parquet column is read,
+  where a dispatch whose templates do not read that column reads round it; a test says so.
+- **The root planner counts a walk as a read.** A document that walks its input's events and
+  does nothing else with it reads the input once, in order, and a walk of a format that seeks
+  seeks. Reading what an item holds reads none of the input, since the item is a value the walk
+  built (`Reads.items`, `Reads.ofAnItem`). That covers a dispatch of the item or of anything
+  reached from it through accessors, an entry of a list taken from it and walked, and a reader's
+  call on its bytes, whether dispatched or walked. A seeking format's call on an item seeks
+  nothing. A list entry bound to the same name inside the walk is that entry, not the item.
+- **The warnings follow.** A reader whose events are only walked is no longer said to be never
+  read. Events handed on are said to get a reader where they are "dispatched or walked". Read as
+  a value, they say they are "dispatched with apply-templates or walked with for-each". So do the
+  refusals of a call with no name, of a call in a `let`, and of reading the events other than
+  whole.
+
+The 3b refusal's test is now a compile, beside a refused `sort` and a refused `clear`. Each format
+reads its items in its own tests: JSON's top-level values, a scalar and a null among them, in
+place and a byte at a time; XML's root element with an attribute, a repeated child and a nested
+one; Parquet's row with a struct whose every member is read. The engine runs walks of JSON and
+XML (`TestWalkedEvents`), and Parquet's module walks a file's rows (`TestParquetFormatWalked`).
+
+Three walked twins join the corpus, each over its native original's input and against its golden:
+`json_to_xml_walked`, which reads each item's fields with `get`; `xml_to_json_walked`, which
+dispatches each root element as a value to the native's own record templates; and
+`parquet_cities_walked`, run with the other Parquet fixtures in the pipeline. The XML twin found
+the root planner taking that dispatch for a second read of the input, which is why items are
+exempted.
+
+The review found two more gaps in that exemption, now closed: a list walk over what an item
+holds, and a reader's call on an item's bytes, were each still counted as reading the input. It
+also found that the walk ran its body for an absent item where a list walk does not, that a
+stalled reader was reported twice and then said nothing, and three messages still naming
+apply-templates alone.
+
+Twenty-four mutants, each caught:
+
+- `last()` left as the enclosing walk's;
+- either sort refusal dropped;
+- a walk not counted as a read, or as a seeking format's;
+- the never-read warning blind to walks;
+- the index not set;
+- an unreadable item not ending the run;
+- `Pick` taking fields;
+- each format's item not built, or Parquet asked for no columns, or filled with an empty map;
+- XML giving an item an image;
+- an item's dispatch counted as a read in either place, its shadowing, or one through `get`;
+- a walk of what an item holds, or a reader's call on an item's bytes, counted as reading the
+  input, or a seeking one as seeking it;
+- an absent item walked;
+- a stalled walk going on.
+
+Not measured. The hot paths each gain one test: a type check on what `for-each` selects, a
+boolean per JSON and XML record, and a check per Parquet row. `bench-4e.sh` can measure them
+against `3759332655` when the machine is free.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,

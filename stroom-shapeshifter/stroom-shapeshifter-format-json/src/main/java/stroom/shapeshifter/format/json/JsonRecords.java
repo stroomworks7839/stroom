@@ -57,7 +57,8 @@ import java.util.regex.Pattern;
 /// it (P4); a fraction or exponent a double, or its text where a `double` cannot; `true` and
 /// `false` booleans; an object a map and an array a list, filled all the way down; and `null`
 /// absence, held as an entry in a map or a list as a failed capture's is. A record that is not an
-/// object has no fields, and is its image alone.
+/// object has no fields, and is its image alone. An item, a top-level value a `for-each` walks
+/// (design 51 M16), is built whole as group 1, whatever it is.
 ///
 /// **Group 0**, where the template reads it, is the record's compact form, Jackson's, written as
 /// the record is read and so in the one pass, with every number as its text came, so an
@@ -271,7 +272,10 @@ final class JsonRecords implements Records {
         start = parser.currentTokenLocation().getByteOffset();
         final JsonGenerator out = images[pick] ? imageWriter() : null;
         final RecordFields read = fields[pick];
-        if (first == JsonToken.START_OBJECT && !read.isEmpty()) {
+        if (read.item()) {
+            // An item, built whole (design 51 M16): JSON's null is absent, as anywhere
+            groups[1] = value(out, Projection.WHOLE);
+        } else if (first == JsonToken.START_OBJECT && !read.isEmpty()) {
             if (out != null) {
                 out.writeStartObject();
             }

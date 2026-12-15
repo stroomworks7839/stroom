@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /// Settling how a run begins and ends, once, when the project compiles.
 ///
@@ -145,28 +146,29 @@ final class RootPlanner {
         if (!readsOnce) {
             return new RootPlan.Seek(document.name(), null);
         }
-        final String format = seekingRead(document, document.body(), formats, reads);
+        final String format = seekingRead(document, document.body(), Set.of(), formats, reads);
         return format == null ? null : new RootPlan.Seek(document.name(), format);
     }
 
-    // The format of a read in a body, any element or branch within it, that seeks, or null
+    // The format of a read of the input in a body, any element or branch within it, that seeks, or
+    // null; a read of a walk's item reads a value the walk built, not the input
     private static String seekingRead(final Template template,
                                       final List<OutputNode> body,
+                                      final Set<String> items,
                                       final FormatRegistry formats,
                                       final Reads reads) {
         for (final OutputNode node : body) {
-            final Reads.Read read = node instanceof final OutputNode.ApplyTemplates apply
-                    ? reads.of(template, apply.directive())
-                    : null;
-            if (read != null) {
+            final Reads.Read read = read(template, node, reads);
+            if (read != null && !Reads.ofAnItem(read.bytes(), items)) {
                 final RecordFormat format = formats.format(read.format());
                 if (format != null && format.access() == StreamSource.Access.SEEKABLE) {
                     return format.name();
                 }
             }
             if (node instanceof final OutputNode.Holder holder) {
+                final Set<String> within = reads.items(template, node, items);
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    final String seeking = seekingRead(template, inner, formats, reads);
+                    final String seeking = seekingRead(template, inner, within, formats, reads);
                     if (seeking != null) {
                         return seeking;
                     }
@@ -177,9 +179,9 @@ final class RootPlanner {
     }
 
     /// Whether a stream root's document reads its input once and does nothing else with it (design
-    /// 50 Q-S1): its one reference to its group 0, a capture of it counted as one,
-    /// is its one apply-templates, which reads, and no for-each or for-each-group runs it more than
-    /// once.
+    /// 50 Q-S1): its one reference to its group 0, a capture of it counted as one, is its one
+    /// apply-templates that reads, or its one walk of a reader's events (design 51 step 4f), and no
+    /// for-each or for-each-group runs it more than once.
     ///
     /// @param document      the document template, a stream root
     /// @param documentReads how often its body and captures reference its group 0
@@ -187,7 +189,7 @@ final class RootPlanner {
     /// @return whether its input can be handed to it read once in order
     static boolean readsOnce(final Template document, final int documentReads, final Reads reads) {
         return documentReads == 1 && reads.only(document, document.body())
-               && applies(document, document.body(), false, reads) == 1 && !handsOn(document, reads);
+               && applies(document, document.body(), false, Set.of(), reads) == 1 && !handsOn(document, reads);
     }
 
     // Whether a template hands a reader's events on (design 51 step 3c), to be read wherever they
@@ -201,26 +203,44 @@ final class RootPlanner {
         return false;
     }
 
-    // How many apply-templates a body runs that read its whole group 0: any that does not, or one
-    // in a for-each or a for-each-group, which may run it again and again, counts as more than one.
-    // What a dispatch reads is its read's bytes, a reader call's argument where it selects one's events
+    // How many apply-templates, and walks of a reader's events, a body runs that read its whole group
+    // 0: any that does not, or one in a for-each or a for-each-group, which may run it again and
+    // again, counts as more than one. What a dispatch or a walk reads is its read's bytes, a reader
+    // call's argument where it selects one's events
     private static int applies(final Template template,
                                final List<OutputNode> body,
                                final boolean repeated,
+                               final Set<String> items,
                                final Reads reads) {
         int count = 0;
         for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply) {
-                final Reads.Read read = reads.of(template, apply.directive());
-                count += repeated || !wholeGroup(read == null ? apply.directive().select() : read.bytes()) ? 2 : 1;
+            // A dispatch, or a walk of a reader's events, which reads its bytes once as a dispatch of
+            // them does (step 4f); none of the input where what it reads is a walk's item or reached
+            // from one, a value the walk built
+            final Reads.Read read = read(template, node, reads);
+            final RefExpression bytes = read != null
+                    ? read.bytes()
+                    : node instanceof final OutputNode.ApplyTemplates apply ? apply.directive().select() : null;
+            if ((read != null || node instanceof OutputNode.ApplyTemplates) && !Reads.ofAnItem(bytes, items)) {
+                count += repeated || !wholeGroup(bytes) ? 2 : 1;
             }
             if (node instanceof final OutputNode.Holder holder) {
+                final Set<String> within = reads.items(template, node, items);
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    count += applies(template, inner, repeated || repeats(node), reads);
+                    count += applies(template, inner, repeated || repeats(node), within, reads);
                 }
             }
         }
         return count;
+    }
+
+    // What a node reads: an apply-templates' dispatch, or a for-each's walk, of a reader's events
+    private static Reads.Read read(final Template template, final OutputNode node, final Reads reads) {
+        return switch (node) {
+            case final OutputNode.ApplyTemplates apply -> reads.of(template, apply.directive());
+            case final OutputNode.ForEach each -> reads.of(template, each);
+            default -> null;
+        };
     }
 
     // Whether a holder runs its bodies more than once

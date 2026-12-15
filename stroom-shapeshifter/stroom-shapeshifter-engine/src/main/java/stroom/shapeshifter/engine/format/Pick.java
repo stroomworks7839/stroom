@@ -19,9 +19,12 @@ package stroom.shapeshifter.engine.format;
 
 import stroom.shapeshifter.config.Route;
 
+import java.util.List;
+import java.util.Map;
+
 /// A route a reading walks, and what it reads of the records the route reaches (design 51 step 4b2):
 /// what a mode's paths at one route ask of a reader, a mode's paths at several routes asking one
-/// pick of each.
+/// pick of each; or, for a `for-each` over a reader's events, its items (step 4f).
 ///
 /// @param route  where the records are within each value read
 /// @param fields the fields the paths at the route read, in group order from 1, and what they read of
@@ -29,12 +32,35 @@ import stroom.shapeshifter.config.Route;
 /// @param image  whether any of them reads a record's group 0. An image that has to be made, a
 ///               serialisation of what was read, is made only where it is; one that costs nothing,
 ///               the record's own bytes in the stream, is given either way (design 42 §3)
-public record Pick(Route route, Projection fields, boolean image) {
+/// @param item   whether each record is an item, built whole as group 1 in place of fields, as a
+///               `for-each` walks it (design 51 M16)
+public record Pick(Route route, Projection fields, boolean image, boolean item) {
 
-    /// A pick, checked: a route and fields, even none.
+    /// A pick, checked: a route and fields, even none, and no fields where it is an item's.
     public Pick {
         if (route == null || fields == null) {
             throw new IllegalArgumentException("A pick needs a route and fields, even none");
         }
+        if (item && !fields.names().isEmpty()) {
+            throw new IllegalArgumentException("An item is built whole, and has no fields: " + fields);
+        }
+    }
+
+    /// A pick of a mode's paths at a route, its records filling their fields.
+    ///
+    /// @param route  where the records are within each value read
+    /// @param fields the fields the paths at the route read, and what they read of each
+    /// @param image  whether any of them reads a record's group 0
+    public Pick(final Route route, final Projection fields, final boolean image) {
+        this(route, fields, image, false);
+    }
+
+    /// The pick of a format's items (design 51 M16): the records at a route, each built whole as
+    /// group 1, with no image.
+    ///
+    /// @param route where the items are within each value read
+    /// @return the pick
+    public static Pick items(final Route route) {
+        return new Pick(route, Projection.record(List.of(), Map.of()), false, true);
     }
 }

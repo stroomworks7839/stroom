@@ -51,6 +51,14 @@ public final class JsonFormat implements RecordFormat {
         return true;
     }
 
+    /// A JSON document's items are its top-level values (design 51 M16), each built whole.
+    ///
+    /// @return `value`
+    @Override
+    public String item() {
+        return "value";
+    }
+
     @Override
     public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
         return new JsonReader(picks, WholeStream.LIMIT);

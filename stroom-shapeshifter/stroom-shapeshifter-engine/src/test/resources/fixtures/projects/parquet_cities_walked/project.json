@@ -1,0 +1,79 @@
+{
+  "name": "parquet_cities_walked",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "b1f00000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "call": {
+            "function": "parquet",
+            "select": [
+              {
+                "parts": [
+                  {
+                    "capture": {
+                      "group": 0
+                    }
+                  }
+                ]
+              }
+            ],
+            "name": "events"
+          }
+        },
+        {
+          "for-each": {
+            "select": "events",
+            "as": "row",
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "text": "<city id=\""
+                    },
+                    {
+                      "get": {
+                        "of": "row",
+                        "key": "id"
+                      }
+                    },
+                    {
+                      "text": "\" name=\""
+                    },
+                    {
+                      "get": {
+                        "of": "row",
+                        "key": "city"
+                      }
+                    },
+                    {
+                      "text": "\" pop=\""
+                    },
+                    {
+                      "get": {
+                        "of": "row",
+                        "key": "population"
+                      }
+                    },
+                    {
+                      "text": "\"/>\n"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

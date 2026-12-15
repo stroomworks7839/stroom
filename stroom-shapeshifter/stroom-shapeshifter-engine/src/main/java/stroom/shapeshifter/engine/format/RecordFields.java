@@ -27,10 +27,21 @@ public final class RecordFields {
 
     private final Map<String, Integer> groups;
     private final Projection[] built;
+    private final boolean item;
 
-    private RecordFields(final Map<String, Integer> groups, final Projection[] built) {
+    private RecordFields(final Map<String, Integer> groups, final Projection[] built, final boolean item) {
         this.groups = groups;
         this.built = built;
+        this.item = item;
+    }
+
+    /// A pick's fields, or, where it is an item's, none, the record being built whole as group 1
+    /// (design 51 M16).
+    ///
+    /// @param pick the pick
+    /// @return the fields
+    public static RecordFields of(final Pick pick) {
+        return pick.item() ? new RecordFields(Map.of(), new Projection[1], true) : of(pick.fields());
     }
 
     /// The fields of a record's projection, numbered from 1 in its order; a name given twice is the
@@ -46,7 +57,7 @@ public final class RecordFields {
             groups.putIfAbsent(names.get(i), i + 1);
             built[i + 1] = fields.member(names.get(i));
         }
-        return new RecordFields(groups, built);
+        return new RecordFields(groups, built, false);
     }
 
     /// The group a field fills.
@@ -64,6 +75,14 @@ public final class RecordFields {
     /// @return its projection, or null where no template reads it (design 51 M15)
     public Projection built(final int group) {
         return built[group];
+    }
+
+    /// Whether each record is an item, built whole as group 1 in place of fields, as a `for-each`
+    /// over a reader's events walks it (design 51 M16).
+    ///
+    /// @return true where it is
+    public boolean item() {
+        return item;
     }
 
     /// Whether there are no fields at all.

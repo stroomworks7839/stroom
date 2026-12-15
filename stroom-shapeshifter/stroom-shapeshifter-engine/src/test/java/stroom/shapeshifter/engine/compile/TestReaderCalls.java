@@ -77,12 +77,14 @@ class TestReaderCalls {
 
     private static final String READ_WHOLE = "Template 'source' reads 'read', a reader's events, other than"
                                              + " whole: they are dispatched by an apply-templates that selects"
-                                             + " them, or handed on by name alone, as a parameter or a value"
-                                             + " put, appended or inserted (design 51 M16)";
+                                             + " them, walked by a for-each that selects them, or handed on by"
+                                             + " name alone, as a parameter or a value put, appended or inserted"
+                                             + " (design 51 M16)";
 
     private static final String HANDED_ON = "Template 'source' calls lines and hands its events, 'read', on:"
-                                            + " where they are dispatched, a reader is made for them as the run"
-                                            + " goes, rather than when the project compiles (design 51 step 3c).";
+                                            + " where they are dispatched or walked, a reader is made for them as"
+                                            + " the run goes, rather than when the project compiles (design 51"
+                                            + " step 3c).";
 
     private static final FunctionRegistry FUNCTIONS = FunctionRegistry.of(
             FunctionDefinition.of("upper", Signature.of(Kind.STRING, Kind.STRING), Purity.PURE,
@@ -193,16 +195,40 @@ class TestReaderCalls {
                 .hasMessage(READ_WHOLE);
     }
 
+    /// A `for-each` walks a reader's events as the format's items (design 51 step 4f), and a walk
+    /// alone reads them.
     @Test
-    void aReadersEventsAreNotIteratedYet() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+    void aReadersEventsAreWalkedWithForEach() {
+        final String body = then(call("lines", DOCUMENT, null, null),
                 "{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"body\": []}}");
+
+        assertThat(compile(body).warnings()).isEmpty();
+    }
+
+    /// A walk of a reader's events is not sorted: its items are read one at a time as they stream.
+    @Test
+    void aWalkOfAReadersEventsIsNotSorted() {
+        final String body = then(call("lines", DOCUMENT, null, null),
+                "{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"sort\": [{\"by\": {\"parts\":"
+                + " [{\"capture\": {\"var_id\": \"row\"}}]}}], \"body\": []}}");
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' walks 'read', a reader's events, which are dispatched with"
-                            + " apply-templates: iterating them waits for records built in the configuration"
-                            + " (design 51 §6.7, phase 4)");
+                .hasMessage("Template 'source' sorts its walk of 'read', a reader's events, whose items are read one"
+                            + " at a time as they stream: append them to a declared list and sort a walk of that"
+                            + " (design 51 step 4f).");
+    }
+
+    /// A reader's events are no collection to change.
+    @Test
+    void aReadersEventsAreNotCleared() {
+        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"clear\": {\"target\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}}");
+
+        assertThatThrownBy(() -> compile(body))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' clears 'read', a reader's events, which are dispatched with"
+                            + " apply-templates or walked with for-each, and are no collection (design 51 M16)");
     }
 
     @Test
@@ -285,7 +311,8 @@ class TestReaderCalls {
         assertThat(compileWith("[]", Map.of("LINE_BODY", call("lines", DOCUMENT, null, null))).warnings())
                 .extracting(Message::text)
                 .containsExactly("Template 'line' calls lines and binds its events to 'read', which no"
-                                 + " apply-templates in it dispatches: the reader is never read (design 51 M16).");
+                                 + " apply-templates in it dispatches and no for-each in it walks: the reader is"
+                                 + " never read (design 51 M16).");
         assertThat(compileWith("[]", Map.of("LINE_BODY", then(call("lines", DOCUMENT, null, null), DISPATCH)))
                 .warnings()).isEmpty();
     }
@@ -303,7 +330,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, null).replace(", \"name\": \"read\"", "")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' calls lines and writes what it returns: a reader's events are bound"
-                            + " to a name, which an apply-templates dispatches");
+                            + " to a name, which an apply-templates dispatches or a for-each walks");
     }
 
     @Test

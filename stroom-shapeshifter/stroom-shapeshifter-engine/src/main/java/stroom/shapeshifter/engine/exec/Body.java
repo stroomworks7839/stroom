@@ -109,6 +109,9 @@ final class Body {
     /// The readers made for events handed on, by the dispatch and then the call (design 51 step
     /// 3c): made once a run, as a reader the compile makes is once a project.
     private final Map<RecordLevel, Map<CompiledOp.CallReader, RecordReader>> handedReaders = new IdentityHashMap<>();
+    /// The readers of a format's items, by the call whose events a `for-each` walks (design 51 step
+    /// 4f): made the first time they are walked and kept for the run.
+    private final Map<CompiledOp.CallReader, RecordReader> itemReaders = new IdentityHashMap<>();
 
     /// The one list every transform's inputs are resolved into; see [#inputs].
     private final ArrayList<TypedValue> scratchInputs = new ArrayList<>(4);
@@ -1105,7 +1108,12 @@ final class Body {
                          final long inputBase,
                          final boolean ignoreErrors,
                          final int depth) {
-        final List<Item> items = items(CompiledRefs.resolveValue(op.select(), match, matchCount, vars));
+        final TypedValue walked = CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
+        if (walked instanceof final TypedValue.Events events) {
+            forEachItem(op, events, match, matchCount, content, out, inputBase, ignoreErrors, depth);
+            return;
+        }
+        final List<Item> items = items(walked);
         if (items.isEmpty()) {
             return;
         }
@@ -1131,6 +1139,123 @@ final class Body {
         }
         vars.frames().popIteration();
         vars.pop();
+    }
+
+    /// Walk a reader's events (design 51 M16, step 4f): the format's items, each built whole and
+    /// bound in turn, read one at a time as they stream, so that a file of any size is walked in
+    /// what one item holds. An absent item, JSON's null, is passed over and not counted, as a
+    /// list's absent entry is. How many there are is not known until the last has been read, so
+    /// `last()` is absent in the walk, and it is not sorted, which the compile refuses where it
+    /// follows the events here and this refuses where they were handed on. An item that cannot be
+    /// read is said as a record that cannot be read is: an error under `ignore_errors`, and the run's
+    /// end without it.
+    private void forEachItem(final CompiledOp.ForEach op,
+                             final TypedValue.Events events,
+                             final MatchResult match,
+                             final int matchCount,
+                             final TypedValue content,
+                             final Output out,
+                             final long inputBase,
+                             final boolean ignoreErrors,
+                             final int depth) {
+        final CompiledOp.CallReader call = (CompiledOp.CallReader) events.reading();
+        if (op.sort().length > 0) {
+            throw new EventsRefused("A for-each sorts its walk of a reader's events, read as " + call.formatName()
+                                    + ", whose items are read one at a time as they stream: append them to a"
+                                    + " declared list and sort a walk of that");
+        }
+        final TypedValue bytes = events.bytes();
+        if (bytes instanceof final TypedValue.Collection collection) {
+            final String said = "A for-each walks what is read as " + call.formatName() + ", and was handed a "
+                                + collection.kind() + ", which has no bytes to read";
+            messages.add(new Message(ignoreErrors ? Severity.ERROR : Severity.FATAL, said));
+            if (!ignoreErrors) {
+                throw new AbortRun();
+            }
+            return;
+        }
+        if (bytes.isEmpty()) {
+            return;
+        }
+        final TypedValue[] groups = new TypedValue[2];
+        vars.push();
+        declareBindings(op);
+        vars.frames().pushIteration();
+        vars.frames().noLast();
+        try (Records items = openItems(itemReader(call), bytes)) {
+            int index = 0;
+            long stalled = Records.NOWHERE;
+            while (true) {
+                final int read = items.next(groups);
+                if (read == Records.END) {
+                    break;
+                }
+                if (read == Records.UNREADABLE) {
+                    // A reader that answers for the same place twice has stopped moving: said once,
+                    // as a level says it, and the walk ends
+                    if (items.start() != Records.NOWHERE && items.start() == stalled) {
+                        messages.add(new Message(Severity.ERROR, "A for-each could not read past content offset "
+                                                                 + stalled + " of what is read as "
+                                                                 + call.formatName() + "; the walk cannot make"
+                                                                 + " progress."));
+                        break;
+                    }
+                    final String item = call.format().item();
+                    final String article = "aeiou".indexOf(item.charAt(0)) < 0 ? "a " : "an ";
+                    final String said = "A for-each could not read " + article + item + " of what is read as "
+                                        + call.formatName() + ": " + items.problem();
+                    messages.add(new Message(ignoreErrors ? Severity.ERROR : Severity.FATAL, said));
+                    if (!ignoreErrors) {
+                        throw new AbortRun();
+                    }
+                    stalled = items.start();
+                    continue;
+                }
+                if (groups[1] == null) {
+                    // An absent item, JSON's null, is not walked, as a list's absent entry is not
+                    continue;
+                }
+                index++;
+                vars.frames().index(index);
+                vars.frames().position(index);
+                bindItem(op, new Item(index, null, groups[1]));
+                body(op.body(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
+            }
+        }
+        vars.frames().popIteration();
+        vars.pop();
+    }
+
+    // The reader of a call's format's items, made the first time its events are walked
+    private RecordReader itemReader(final CompiledOp.CallReader call) {
+        final RecordReader known = itemReaders.get(call);
+        if (known != null) {
+            return known;
+        }
+        final RecordReader reader;
+        try {
+            reader = call.format().items(call.options());
+        } catch (final RuntimeException e) {
+            // A format's own failure, said as its refusal is: a run never throws through its caller
+            throw new EventsRefused("A for-each walks a reader's events, read as " + call.formatName()
+                                    + ", whose reader could not be made: " + e.getMessage());
+        }
+        itemReaders.put(call, reader);
+        return reader;
+    }
+
+    // A reader's items opened on its bytes: a stream as it is, where it lies, and bytes held as a
+    // stream over them, in the encoding they were matched in, which a text format decodes them from
+    private static Records openItems(final RecordReader reader, final TypedValue bytes) {
+        if (bytes instanceof final TypedValue.Stream stream) {
+            return refusing(() -> reader.open(stream));
+        }
+        final TypedValue.Bytes content = bytes instanceof final TypedValue.Bytes held
+                ? held
+                : (TypedValue.Bytes) TypedValue.utf8(bytes.asUtf8());
+        final int from = content.readOffset();
+        return reader.open(TypedValue.Stream.of(content.readArray(), from, from + content.readLength())
+                .in(content.encoding()));
     }
 
     /// A structural call, with the sink's refusal turned into the run's last message. The sink

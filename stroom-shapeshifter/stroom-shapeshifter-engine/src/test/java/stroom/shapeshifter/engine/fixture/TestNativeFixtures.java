@@ -43,6 +43,20 @@ class TestNativeFixtures {
         twin("win_sec_xml", "input.xml");
     }
 
+    /// The walked twins (design 51 step 4f): each a native fixture's job with its reader's events
+    /// walked by `for-each` rather than dispatched, over the same input and against the same
+    /// golden. JSON's reads each item's fields by `get`; XML's dispatches each item, a root
+    /// element built whole, to the native's own record templates as a value.
+    @Test
+    void theWalkedTwinsReadTheNativesInputsAgainstTheirGoldens() {
+        walked("json_to_xml_native", "json_to_xml_walked", "input.txt");
+        walked("xml_to_json_native", "xml_to_json_walked", "input.txt");
+        for (final String file : new String[]{"input.bin", "example_output.xml"}) {
+            assertThat(FixtureLedger.bytes("projects/parquet_cities_walked/" + file)).as("parquet_cities' " + file)
+                    .isEqualTo(FixtureLedger.bytes("projects/parquet_cities/" + file));
+        }
+    }
+
     /// `xml_to_json_native` lists the fields a record may have, the native way, and writes those
     /// present in the list's order, a comma before all but the first written: a record without
     /// the first is still JSON (3d's review).
@@ -111,6 +125,17 @@ class TestNativeFixtures {
         }
         assertThat(EngineHarness.runProject(project(original + "_native"),
                 FixtureLedger.bytes("projects/" + original + "_native/" + input)).messages()).as(original).isEmpty();
+    }
+
+    private static void walked(final String original, final String twin, final String input) {
+        for (final String file : new String[]{input, "example_output.xml"}) {
+            assertThat(FixtureLedger.bytes("projects/" + twin + "/" + file))
+                    .as(original + "'s " + file)
+                    .isEqualTo(FixtureLedger.bytes("projects/" + original + "/" + file));
+        }
+        assertThat(project(twin)).contains("\"for-each\"").doesNotContain("\"var_id\": \"events\"");
+        assertThat(EngineHarness.runProject(project(twin), FixtureLedger.bytes("projects/" + twin + "/" + input))
+                .messages()).as(twin).isEmpty();
     }
 
     private static EngineHarness.Outcome run(final String name) {

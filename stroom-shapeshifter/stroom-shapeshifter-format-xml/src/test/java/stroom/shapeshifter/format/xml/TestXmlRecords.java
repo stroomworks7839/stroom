@@ -135,6 +135,31 @@ class TestXmlRecords {
         assertThat(groupZeros(input, "p[*].@Name[1]")).isEmpty();
     }
 
+    /// The item a `for-each` walks (design 51 M16): the root element, built whole as group 1 as its
+    /// value is (X2), every attribute and child, a repeated child a list.
+    @Test
+    void theItemIsTheRootElementBuiltWhole() {
+        final String input = "<r id=\"7\"><b>one</b><b>two</b><c><d>x</d></c></r>";
+        final XmlReader reader = new XmlReader(List.of(Pick.items(Route.ROOT)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 2);
+
+        final TypedValue.List bs = new TypedValue.List();
+        bs.append(TypedValue.of("one"));
+        bs.append(TypedValue.of("two"));
+        final TypedValue.Map c = new TypedValue.Map();
+        c.put(TypedValue.of("d"), TypedValue.of("x"));
+        final TypedValue.Map whole = new TypedValue.Map();
+        whole.put(TypedValue.of("@id"), TypedValue.of("7"));
+        whole.put(TypedValue.of("b"), bs);
+        whole.put(TypedValue.of("c"), c);
+        assertThat(reads).singleElement().satisfies(read -> {
+            assertThat(read.answer()).isEqualTo(Records.RECORD);
+            assertThat(read.groups()[1]).isEqualTo(whole);
+        });
+        assertThat(new XmlFormat().item()).isEqualTo("element");
+    }
+
     @Test
     void routesWalkedAtOnceAnswerEachRecordByItsPickInTheDocumentsOrder() {
         // design 51 step 4b2: a name with no index is each element of it, as one route reads it alone

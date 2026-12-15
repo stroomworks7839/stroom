@@ -676,8 +676,8 @@ final class BodyCompiler {
     /// A `conditions`' `let`, compiled for the template whose body was compiled last (design 51 §6.4):
     /// functions that bind a name and do nothing else. An instruction that writes or changes
     /// anything is refused, as are a transform that writes for want of a name, a call to a format,
-    /// whose events only an apply-templates dispatches, and a call to an `IMPURE` function (M9,
-    /// M21).
+    /// whose events only an apply-templates dispatches or a for-each walks, and a call to an `IMPURE`
+    /// function (M9, M21).
     ///
     /// @param let the `let`'s instructions
     /// @return them compiled
@@ -704,7 +704,7 @@ final class BodyCompiler {
         if (transform instanceof final OutputNode.Call call) {
             if (!functions.registered(call.function())) {
                 return formats.format(call.function()) != null
-                        ? "a reader, whose events only an apply-templates dispatches"
+                        ? "a reader, whose events only an apply-templates dispatches or a for-each walks"
                         : null;
             }
             if (functions.resolve(call.function()).purity() == Purity.IMPURE) {
@@ -804,7 +804,7 @@ final class BodyCompiler {
         if (value.name() == null) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + " and writes what it"
                                       + " returns: a reader's events are bound to a name, which an"
-                                      + " apply-templates dispatches");
+                                      + " apply-templates dispatches or a for-each walks");
         }
         final String refused = format.check(Route.ROOT, value.options());
         if (refused != null) {

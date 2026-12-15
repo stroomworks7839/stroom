@@ -21,10 +21,12 @@ import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// What every format's check refuses unless it says otherwise: an option it does not take, and a
 /// route where it takes none.
@@ -75,6 +77,57 @@ class TestRecordFormat {
         assertThat(lines.check(Route.ROOT, Map.of())).isNull();
         assertThat(lines.check(Route.parse("a[*]"), Map.of()))
                 .isEqualTo("The lines format takes no route, and was given a[*]");
+    }
+
+    /// A format's items are, unless it says otherwise, called items, and read by its reader of one
+    /// pick at the root, each built whole and with no image (design 51 M16).
+    @Test
+    void aFormatsItemsAreItsReaderOfTheRootBuiltWhole() {
+        final List<List<Pick>> told = new ArrayList<>();
+        final RecordReader made = stream -> Records.unreadable("unread");
+        final RecordFormat plain = new RecordFormat() {
+            @Override
+            public String name() {
+                return "plain";
+            }
+
+            @Override
+            public StreamSource.Access access() {
+                return StreamSource.Access.FORWARD;
+            }
+
+            @Override
+            public boolean takesRoute() {
+                return true;
+            }
+
+            @Override
+            public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
+                told.add(picks);
+                return made;
+            }
+        };
+
+        assertThat(plain.item()).isEqualTo("item");
+        assertThat(plain.items(Map.of())).isSameAs(made);
+        assertThat(told).singleElement().isEqualTo(List.of(Pick.items(Route.ROOT)));
+        assertThat(told.getFirst().getFirst()).satisfies(pick -> {
+            assertThat(pick.item()).isTrue();
+            assertThat(pick.image()).isFalse();
+            assertThat(RecordFields.of(pick).item()).isTrue();
+            assertThat(RecordFields.of(pick).isEmpty()).isTrue();
+        });
+    }
+
+    /// An item is built whole, so a pick of items names no fields; a pick of a mode's paths is no
+    /// item.
+    @Test
+    void anItemsPickHasNoFields() {
+        assertThatThrownBy(() -> new Pick(Route.ROOT, Projection.whole(List.of("a")), false, true))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("An item is built whole, and has no fields: [a]");
+        assertThat(new Pick(Route.ROOT, Projection.whole(List.of("a")), false).item()).isFalse();
+        assertThat(RecordFields.of(new Pick(Route.ROOT, Projection.whole(List.of("a")), false)).item()).isFalse();
     }
 
     private static RecordFormat format(final String name, final boolean route, final List<FormatOption> options) {

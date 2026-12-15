@@ -59,6 +59,9 @@ import java.util.List;
 /// step needs is passed over, as is a null the route reaches. A record that is not a struct has
 /// no fields.
 ///
+/// **An item**, a row a `for-each` walks (design 51 M16), is read whole, every column, and is group
+/// 1.
+///
 /// **No group 0, and no place** (ruling 2): no bytes of the file are a record's own, a row's
 /// values lying in pages column by column, so group 0 is always absent and a record is located by
 /// its count alone ([Records#NOWHERE]).
@@ -200,7 +203,15 @@ final class ParquetRecords implements Records, Routes.Reached {
         final MessageType schema = reader.getFooter().getFileMetaData().getSchema();
         final List<Type> read = new ArrayList<>();
         final int root = routes.ends(Routes.START);
-        if (root != Routes.NONE) {
+        if (root != Routes.NONE && fields[root].isWhole()) {
+            // Items, rows read whole (design 51 M16): every column
+            read.addAll(schema.getFields());
+            if (read.isEmpty()) {
+                counted = true;
+                rowsLeft = reader.getRecordCount();
+                return true;
+            }
+        } else if (root != Routes.NONE) {
             for (final String field : fields[root].names()) {
                 final Projection built = fields[root].member(field);
                 if (built != null && schema.containsField(field)) {
@@ -295,10 +306,13 @@ final class ParquetRecords implements Records, Routes.Reached {
         }
     }
 
-    // A record's fields, by name, into the groups it is handed; group 0 is never made.
+    // A record's fields, by name, into the groups it is handed, or an item, a row read whole, as
+    // group 1, a fresh map where no column was read; group 0 is never made.
     private void fill(final TypedValue[] groups, final TypedValue record, final int pick) {
         Arrays.fill(groups, null);
-        if (record instanceof final TypedValue.Map struct) {
+        if (fields[pick].isWhole()) {
+            groups[1] = record == NO_FIELDS ? new TypedValue.Map() : record;
+        } else if (record instanceof final TypedValue.Map struct) {
             final TypedValue[] named = keys[pick];
             for (int group = 1; group < named.length && group < groups.length; group++) {
                 groups[group] = struct.get(named[group]);

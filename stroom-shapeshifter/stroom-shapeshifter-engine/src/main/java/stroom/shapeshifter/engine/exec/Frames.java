@@ -180,6 +180,15 @@ public final class Frames {
         frame.lastValue = null;
     }
 
+    /// That how many entries the iteration will run is not known before the first body does, as
+    /// in a walk of a reader's events, read as they stream (design 51 step 4f): `last()` is absent
+    /// in it, not the enclosing walk's.
+    public void noLast() {
+        final Iteration frame = iterations[iterationDepth - 1];
+        frame.hasLast = false;
+        frame.lastValue = null;
+    }
+
     /// Open a group frame. Its key and size are absent until the group sets them.
     public void pushGroup() {
         if (groupDepth == groups.length) {

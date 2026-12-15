@@ -53,7 +53,8 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
         this.fields = new Projection[picks.size()];
         for (int pick = 0; pick < picks.size(); pick++) {
             routes.add(picks.get(pick).route());
-            fields[pick] = picks.get(pick).fields();
+            // An item is a row read whole (design 51 M16), which is what a whole projection is
+            fields[pick] = picks.get(pick).item() ? Projection.WHOLE : picks.get(pick).fields();
         }
         this.routes = Routes.of(routes);
     }

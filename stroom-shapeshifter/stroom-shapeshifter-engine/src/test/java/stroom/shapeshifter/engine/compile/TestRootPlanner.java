@@ -82,6 +82,14 @@ class TestRootPlanner {
     private static final String DISPATCH = """
             {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}}""";
 
+    // A walk of the reader's events (design 51 step 4f), each item bound to `item`
+    private static final String WALK = """
+            {"for-each": {"select": "events", "as": "item", "body": []}}""";
+
+    // A dispatch of the walk's item into mode `records`, as a value
+    private static final String DISPATCH_ITEM = """
+            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "item"}}]}, "mode": "records"}}""";
+
     // The reader's events handed to the template HANDED, which dispatches them (design 51 step 3c)
     private static final String HAND_ON = """
             {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
@@ -140,6 +148,64 @@ class TestRootPlanner {
         final String call = CALL.replace("\"json\"", "\"seeking\"");
 
         assertThat(compile(project("", "[" + call + ", " + DISPATCH + "]", "")).seeks())
+                .contains(new RootPlan.Seek("source", "seeking"));
+    }
+
+    /// A walk of a reader's events reads the input once, as a dispatch of them does (design 51
+    /// step 4f); walked twice, or walked and dispatched, it is read more than once.
+    @Test
+    void aWalkOfAReadersEventsReadsItOnce() {
+        assertThat(plan("", "[" + CALL + ", " + WALK + "]").readsOnce()).isTrue();
+        assertThat(plan("", "[" + CALL + ", " + WALK + ", " + WALK + "]").readsOnce()).isFalse();
+        assertThat(plan("", "[" + CALL + ", " + WALK + ", " + DISPATCH + "]").readsOnce()).isFalse();
+    }
+
+    /// A dispatch of a walk's item, or of what is reached from it, reads none of the input: the item
+    /// is a value the walk built. A list's entry bound to the item's name within the walk is not
+    /// the item, and its dispatch may hand the input on.
+    @Test
+    void aDispatchOfAWalksItemDoesNotReadTheInput() {
+        final String item = WALK.replace("\"body\": []", "\"body\": [" + DISPATCH_ITEM + "]");
+        final String member = WALK.replace("\"body\": []", "\"body\": [" + DISPATCH_ITEM.replace(
+                "{\"capture\": {\"var_id\": \"item\"}}", "{\"get\": {\"of\": \"item\", \"key\": \"n\"}}") + "]");
+        final String shadowed = WALK.replace("\"body\": []", "\"body\": [{\"for-each\": {\"select\": \"items\","
+                                             + " \"as\": \"item\", \"body\": [" + DISPATCH_ITEM + "]}}]");
+        final String declarations = "\"declarations\": [{\"name\": \"items\", \"type\": \"list\"}],";
+
+        assertThat(plan("", "[" + CALL + ", " + item + "]").readsOnce()).isTrue();
+        assertThat(plan("", "[" + CALL + ", " + member + "]").readsOnce()).isTrue();
+        assertThat(plan(declarations, "[" + CALL + ", " + shadowed + "]").readsOnce()).isFalse();
+    }
+
+    /// What an item holds is a value too: an entry of a list taken from it and walked, dispatched,
+    /// or its own bytes read by a reader's call and dispatched or walked, reads none of the input;
+    /// a seeking format's call of an item's bytes seeks nothing of it.
+    @Test
+    void whatAnItemHoldsReadsNoneOfTheInput() {
+        final String children = WALK.replace("\"body\": []", "\"body\": [{\"for-each\": {\"select\": {\"parts\":"
+                + " [{\"get\": {\"of\": \"item\", \"key\": \"children\"}}]}, \"as\": \"child\", \"body\": ["
+                + DISPATCH_ITEM.replace("\"item\"", "\"child\"") + "]}}]");
+        final String inner = "{\"call\": {\"function\": \"FORMAT\", \"select\": [{\"parts\": [{\"get\": {\"of\":"
+                             + " \"item\", \"key\": \"payload\"}}]}], \"name\": \"inner\"}}";
+        final String innerDispatched = WALK.replace("\"body\": []", "\"body\": [" + inner + ", "
+                + DISPATCH_ITEM.replace("\"item\"", "\"inner\"") + "]");
+        final String innerWalked = WALK.replace("\"body\": []", "\"body\": [" + inner + ", {\"for-each\":"
+                + " {\"select\": \"inner\", \"as\": \"deep\", \"body\": []}}]");
+
+        assertThat(plan("", "[" + CALL + ", " + children + "]").readsOnce()).isTrue();
+        assertThat(plan("", "[" + CALL + ", " + innerDispatched.replace("FORMAT", "json") + "]").readsOnce())
+                .isTrue();
+        assertThat(plan("", "[" + CALL + ", " + innerWalked.replace("FORMAT", "json") + "]").readsOnce()).isTrue();
+        assertThat(compile(project("", "[" + CALL + ", " + innerWalked.replace("FORMAT", "seeking") + "]", ""))
+                .seeks()).isEmpty();
+    }
+
+    /// A walk of a format that seeks seeks, as a dispatch of it does.
+    @Test
+    void aWalkOfAFormatThatSeeksSeeks() {
+        final String call = CALL.replace("\"json\"", "\"seeking\"");
+
+        assertThat(compile(project("", "[" + call + ", " + WALK + "]", "")).seeks())
                 .contains(new RootPlan.Seek("source", "seeking"));
     }
 

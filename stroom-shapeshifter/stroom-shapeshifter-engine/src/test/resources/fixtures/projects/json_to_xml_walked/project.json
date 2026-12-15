@@ -1,0 +1,133 @@
+{
+  "name": "json_to_xml_walked",
+  "version": 5,
+  "source": {
+    "buffer_size": 20000,
+    "ignore_errors": false,
+    "encoding": "utf-8"
+  },
+  "templates": [
+    {
+      "id": "a1f00000-0000-0000-0000-000000000001",
+      "name": "source",
+      "match": "source",
+      "body": [
+        {
+          "value-of": {
+            "parts": [
+              {
+                "text": "<records>\n"
+              }
+            ]
+          }
+        },
+        {
+          "call": {
+            "function": "json",
+            "select": [
+              {
+                "parts": [
+                  {
+                    "capture": {
+                      "group": 0
+                    }
+                  }
+                ]
+              }
+            ],
+            "name": "events"
+          }
+        },
+        {
+          "for-each": {
+            "select": "events",
+            "as": "record",
+            "body": [
+              {
+                "value-of": {
+                  "parts": [
+                    {
+                      "text": "<record>"
+                    },
+                    {
+                      "text": "<name>"
+                    },
+                    {
+                      "get": {
+                        "of": "record",
+                        "key": "name"
+                      }
+                    },
+                    {
+                      "text": "</name>"
+                    },
+                    {
+                      "text": "<age>"
+                    },
+                    {
+                      "get": {
+                        "of": "record",
+                        "key": "age"
+                      }
+                    },
+                    {
+                      "text": "</age>"
+                    },
+                    {
+                      "text": "<city>"
+                    },
+                    {
+                      "get": {
+                        "of": "record",
+                        "key": "city"
+                      }
+                    },
+                    {
+                      "text": "</city>"
+                    },
+                    {
+                      "text": "<role>"
+                    },
+                    {
+                      "get": {
+                        "of": "record",
+                        "key": "role"
+                      }
+                    },
+                    {
+                      "text": "</role>"
+                    },
+                    {
+                      "text": "<department>"
+                    },
+                    {
+                      "get": {
+                        "of": "record",
+                        "key": "department"
+                      }
+                    },
+                    {
+                      "text": "</department>"
+                    },
+                    {
+                      "text": "</record>\n"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        {
+          "value-of": {
+            "parts": [
+              {
+                "text": "</records>\n"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

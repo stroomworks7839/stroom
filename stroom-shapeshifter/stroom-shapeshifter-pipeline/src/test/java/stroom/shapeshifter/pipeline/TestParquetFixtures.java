@@ -61,7 +61,8 @@ class TestParquetFixtures {
     /// @throws IOException when the ledger cannot be read
     @Test
     void theLedgerMarksTheParquetFixturesToRunHere() throws IOException {
-        assertThat(elsewhere()).containsExactly("parquet_cities", "parquet_nested", "parquet_logical_types");
+        assertThat(elsewhere()).containsExactly("parquet_cities", "parquet_cities_walked", "parquet_nested",
+                "parquet_logical_types");
     }
 
     private static void check(final String name) throws IOException {

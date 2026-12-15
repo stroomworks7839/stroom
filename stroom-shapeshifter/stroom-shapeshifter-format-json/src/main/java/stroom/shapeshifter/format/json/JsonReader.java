@@ -102,7 +102,7 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
         this.images = new boolean[picks.size()];
         for (int pick = 0; pick < picks.size(); pick++) {
             routes.add(picks.get(pick).route());
-            fields[pick] = RecordFields.of(picks.get(pick).fields());
+            fields[pick] = RecordFields.of(picks.get(pick));
             images[pick] = picks.get(pick).image();
         }
         this.routes = Routes.of(routes);

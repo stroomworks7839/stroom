@@ -83,6 +83,14 @@ so when a phase of the port makes one work the build breaks until the line is pr
   `TestParquetFixtureInputs`, which checks that each reads as its generator writes it; their
   goldens were checked by hand.
 
+  Three are design 51's walked twins (step 4f, 2026-12-15), each a native fixture's job with its
+  reader's events walked by `for-each` rather than dispatched, over its original's input and
+  against its golden, copies `TestNativeFixtures` holds identical: `json_to_xml_walked`, each
+  top-level value an item whose fields are read by `get`; `xml_to_json_walked`, each root element
+  an item, built whole and dispatched as a value to the native's own record templates; and
+  `parquet_cities_walked`, each row an item read whole, run by the pipeline module's
+  `TestParquetFixtures` beside its original.
+
 ## Beside the families: scenarios
 
 **`scenarios/`** holds a configuration a test builds its own input for, and so has no input or

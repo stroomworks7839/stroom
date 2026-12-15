@@ -24,9 +24,11 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /// What each dispatch reads, and as what (design 51 M16): an apply-templates reads a format where
 /// it selects the name a call to a format, a reader, bound its events to, and then reads the
@@ -71,7 +73,20 @@ final class Reads {
     /// @param directive the dispatch
     /// @return the read, or null where it reads nothing: a byte mode's dispatch, or a mode of values'
     Read of(final Template template, final OutputNode.ApplyDirective directive) {
-        final String name = directive.select() == null ? null : directive.select().bareName();
+        return named(template, directive.select() == null ? null : directive.select().bareName());
+    }
+
+    /// What a `for-each` reads, where it walks a reader's events as the format's items (step 4f).
+    ///
+    /// @param template the template the `for-each` is in
+    /// @param each     the `for-each`
+    /// @return the read, or null where it walks a collection
+    Read of(final Template template, final OutputNode.ForEach each) {
+        return named(template, each.select().bareName());
+    }
+
+    // The read of a reader's events selected by name alone, or null
+    private Read named(final Template template, final String name) {
         final OutputNode.Call call = name == null ? null : reader(template, name);
         return call == null
                 ? null
@@ -111,6 +126,28 @@ final class Reads {
             if (node instanceof final OutputNode.Holder holder) {
                 for (final List<OutputNode> inner : holder.bodies()) {
                     if (dispatched(inner, name)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /// Whether a `for-each` in a body, however deep, walks a reader's events by the name they are
+    /// bound to, reading the format's items (design 51 M16, step 4f).
+    ///
+    /// @param body the body
+    /// @param name the name
+    /// @return true where one selects the name alone
+    static boolean iterated(final List<OutputNode> body, final String name) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.ForEach each && name.equals(each.select().bareName())) {
+                return true;
+            }
+            if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> inner : holder.bodies()) {
+                    if (iterated(inner, name)) {
                         return true;
                     }
                 }
@@ -233,20 +270,86 @@ final class Reads {
     /// @param body     the body
     /// @return true where none hands what it selects to a byte mode or a mode of values
     boolean only(final Template template, final List<OutputNode> body) {
+        return only(template, body, Set.of());
+    }
+
+    // Whether every dispatch in a body reads, or dispatches an item of a walk around it, which is a
+    // value the walk built and none of the input's bytes
+    private boolean only(final Template template, final List<OutputNode> body, final Set<String> items) {
         for (final OutputNode node : body) {
             if (node instanceof final OutputNode.ApplyTemplates apply
-                && of(template, apply.directive()) == null) {
+                && of(template, apply.directive()) == null && !ofAnItem(apply.directive().select(), items)) {
                 return false;
             }
             if (node instanceof final OutputNode.Holder holder) {
+                final Set<String> within = items(template, node, items);
                 for (final List<OutputNode> inner : holder.bodies()) {
-                    if (!only(template, inner)) {
+                    if (!only(template, inner, within)) {
                         return false;
                     }
                 }
             }
         }
         return true;
+    }
+
+    /// The names the items of the walks of a reader's events around a node's bodies are bound to
+    /// (step 4f), and what is taken from them: those around the node, and its own where it is such
+    /// a walk or a walk of what an item holds; less a name a walk of anything else binds again,
+    /// which is that walk's entry within it.
+    ///
+    /// @param template the template the node is in
+    /// @param node     the node
+    /// @param items    the names around it
+    /// @return the names within its bodies
+    Set<String> items(final Template template, final OutputNode node, final Set<String> items) {
+        if (!(node instanceof final OutputNode.ForEach each)) {
+            return items;
+        }
+        // A walk of events binds their items; a walk of an item, or of what is reached from one,
+        // binds what the item holds, a value too; any other walk's entry is not an item
+        final boolean walked = of(template, each) != null;
+        final boolean ofItem = !walked && ofAnItem(each.select(), items);
+        final Set<String> within = new HashSet<>(items);
+        if (each.asKey() != null) {
+            if (ofItem) {
+                within.add(each.asKey());
+            } else {
+                within.remove(each.asKey());
+            }
+        }
+        if (each.as() != null) {
+            if (walked || ofItem) {
+                within.add(each.as());
+            } else {
+                within.remove(each.as());
+            }
+        }
+        return within;
+    }
+
+    /// Whether a reference is a walk's item, or reached from one through accessors: a value the walk
+    /// built, none of the input's bytes (step 4f).
+    ///
+    /// @param select the reference, or null
+    /// @param items  the names items are bound to around it
+    /// @return true where it starts from one
+    static boolean ofAnItem(final RefExpression select, final Set<String> items) {
+        final String root = root(select);
+        return root != null && items.contains(root);
+    }
+
+    // The name a reference of one part starts from, through accessors, or null
+    private static String root(final RefExpression ref) {
+        if (ref == null || ref.parts().size() != 1) {
+            return null;
+        }
+        return switch (ref.parts().getFirst()) {
+            case final RefExpression.RefPart.Capture capture -> capture.varId();
+            case final RefExpression.RefPart.Accessor accessor -> root(accessor.of());
+            case final RefExpression.RefPart.Text ignored -> null;
+            case final RefExpression.RefPart.Counter ignored -> null;
+        };
     }
 
     // The reader calls in a body, however deep, by the name each binds

@@ -121,6 +121,27 @@ class TestParquetRecords {
         assertThat(reads.getFirst().groups()[1]).isEqualTo(profile);
     }
 
+    /// The items a `for-each` walks (design 51 M16): each row, read whole as group 1, every column
+    /// and every member of a struct, where a template's fields would ask for those it reads alone.
+    @Test
+    void anItemIsARowReadWhole() {
+        final byte[] file = profiles();
+
+        final List<Read> reads = ParquetFiles.read(new ParquetReader(List.of(Pick.items(Route.ROOT)))
+                .open(file, 0, file.length), 1);
+
+        final TypedValue.Map home = map("street", TypedValue.of("High Street"));
+        home.put(TypedValue.of("number"), integer(5));
+        final TypedValue.Map profile = map("city", TypedValue.of("Leeds"));
+        profile.put(TypedValue.of("bio"), TypedValue.of("a long story"));
+        profile.put(TypedValue.of("home"), home);
+        final TypedValue.Map row = map("id", integer(1));
+        row.put(TypedValue.of("profile"), profile);
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD, Records.END);
+        assertThat(reads.getFirst().groups()).containsExactly(null, row);
+        assertThat(new ParquetFormat().item()).isEqualTo("row");
+    }
+
     @Test
     void aRouteIsAskedForWhatItReachesAndTheFieldsReadOfThat() {
         final Projection fields = Projection.record(List.of("home", "bio"),

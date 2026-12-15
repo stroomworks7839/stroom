@@ -133,6 +133,25 @@ public interface RecordFormat {
     /// @return the reader
     RecordReader reader(List<Pick> picks, Map<String, String> options);
 
+    /// What the format's items are, as a message names one: what a `for-each` over its events
+    /// yields (design 51 M16), each built whole, a Parquet file's rows, a JSON document's top-level
+    /// values, an XML document's root element.
+    ///
+    /// @return the item, in the singular: `row`, `value`, `element`; `item` by default
+    default String item() {
+        return "item";
+    }
+
+    /// A reader of the format's items, for a `for-each` over its events (design 51 M16): each is a
+    /// record at the root, the format's own value read, built whole as group 1 and no image, so
+    /// the items are decoded whole. A format whose items lie elsewhere says so here.
+    ///
+    /// @param options the options the call gives, by name
+    /// @return the reader
+    default RecordReader items(final Map<String, String> options) {
+        return reader(List.of(Pick.items(Route.ROOT)), options);
+    }
+
     /// A reader of the records at one route, as [#reader(List, Map)] makes it.
     ///
     /// @param route   where the records are within each value read

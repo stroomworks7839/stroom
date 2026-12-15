@@ -131,6 +131,28 @@ class TestJsonRecords {
         assertThat(reads.get(2).groups()).containsExactly(null, null, TypedValue.of("b"));
     }
 
+    /// The items a `for-each` walks (design 51 M16): each top-level value, built whole as group 1,
+    /// whatever it is, null absent, and no image.
+    @Test
+    void itemsAreTheTopLevelValuesEachBuiltWhole() {
+        final JsonReader reader = new JsonReader(List.of(Pick.items(Route.ROOT)), WholeStream.LIMIT);
+
+        final List<Read> reads = readBoth(reader, "{\"a\": {\"b\": [1, 2]}, \"c\": \"d\"} 3 null", 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(0, 0, 0);
+        final TypedValue.List numbers = new TypedValue.List();
+        numbers.append(integer(1));
+        numbers.append(integer(2));
+        final TypedValue.Map inner = map("b", numbers);
+        final TypedValue.Map whole = map("a", inner);
+        whole.put(TypedValue.of("c"), TypedValue.of("d"));
+        assertThat(reads.get(0).groups()).containsExactly(null, whole);
+        assertThat(reads.get(1).groups()).containsExactly(null, integer(3));
+        assertThat(reads.get(2).groups()).containsExactly(null, null);
+        assertThat(reads).extracting(Read::start).containsExactly(0L, 31L, 33L);
+        assertThat(new JsonFormat().item()).isEqualTo("value");
+    }
+
     @Test
     void anElementAPlaceNamesIsGoneOnFromByEveryRouteThroughIt() {
         final JsonReader reader = new JsonReader(List.of(

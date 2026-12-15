@@ -71,6 +71,14 @@ public final class ParquetFormat implements RecordFormat {
         return null;
     }
 
+    /// A Parquet file's items are its rows (design 51 M16), each read whole, every column.
+    ///
+    /// @return `row`
+    @Override
+    public String item() {
+        return "row";
+    }
+
     @Override
     public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
         // Group 0 is never made, so whether a template reads it does not matter (ruling 2)

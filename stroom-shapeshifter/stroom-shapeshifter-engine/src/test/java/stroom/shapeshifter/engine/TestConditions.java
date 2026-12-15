@@ -378,7 +378,7 @@ class TestConditions {
         assertThatThrownBy(() -> compile(tokens("strict", let.replace("FN", "json"))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageStartingWith("Template 'kv' lets call in its conditions, a reader, whose events only an"
-                                        + " apply-templates dispatches:");
+                                        + " apply-templates dispatches or a for-each walks:");
         // A function that reads the run's context and changes nothing is allowed
         assertThat(Shapeshifter.compile(ProjectReader.read(tokens("strict",
                 "{\"let\": [{\"call\": {\"function\": \"clock\", \"select\": [], \"name\": \"x\"}}], \"test\": "

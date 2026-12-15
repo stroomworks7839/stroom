@@ -256,7 +256,7 @@ class TestHandedEvents {
 
         assertThat(ran.messages()).extracting(Message::text).last().isEqualTo("Reading a reader's events: a"
                 + " reader's events, read as told, were read as a value, which they have no form as:"
-                + " they are dispatched with apply-templates");
+                + " they are dispatched with apply-templates or walked with for-each");
     }
 
     @Test

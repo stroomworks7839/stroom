@@ -288,7 +288,7 @@ class TypedValueTest {
                 events::asInteger, events::asBoolean)) {
             assertThatThrownBy(read::run).isInstanceOf(EventsRefused.class)
                     .hasMessage("a reader's events, read as json, were read as a value, which they have no form"
-                                + " as: they are dispatched with apply-templates");
+                                + " as: they are dispatched with apply-templates or walked with for-each");
         }
     }
 }

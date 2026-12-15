@@ -101,6 +101,14 @@ public final class XmlFormat implements RecordFormat {
         return XmlRoutes.clash(routes);
     }
 
+    /// An XML document's item is its root element (design 51 M16), built whole as its value is (X2).
+    ///
+    /// @return `element`
+    @Override
+    public String item() {
+        return "element";
+    }
+
     @Override
     public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
         // Group 0 is the record's own bytes (X5): free over a region held, and copied as read, where

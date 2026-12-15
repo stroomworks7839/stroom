@@ -65,7 +65,8 @@ import javax.xml.stream.XMLStreamException;
 ///
 /// **A record** fills the groups its pick reads, by member name, and skips every child it
 /// does not read unbuilt; a field it has not got is absent, and an element that is its text has
-/// no fields. **Group 0** is the record's own bytes (X5): over a region held, a slice of it, never
+/// no fields. An item, the root element a `for-each` walks (design 51 M16), is built whole as
+/// group 1. **Group 0** is the record's own bytes (X5): over a region held, a slice of it, never
 /// copied, so what a body hands on from it is placed in the input; over a stream read forward
 /// (design 50 step 3c), a copy of them made as they are read, only where its pick reads it
 /// (Q-S2), and a record whose bytes are more than the limit is unreadable. An attribute's or
@@ -446,7 +447,10 @@ final class XmlRecords implements Records {
         Arrays.fill(groups, null);
         start = startOf();
         final RecordFields read = fields[pick];
-        if (!read.isEmpty()) {
+        if (read.item()) {
+            // An item, built whole (design 51 M16)
+            groups[1] = value(Projection.WHOLE);
+        } else if (!read.isEmpty()) {
             final boolean attributes = reader.getAttributeCount() > 0;
             for (int i = 0; i < reader.getAttributeCount(); i++) {
                 final int group = read.group("@" + reader.getAttributeLocalName(i));
@@ -485,7 +489,9 @@ final class XmlRecords implements Records {
             reader.skipElement();
         }
         end = endOf();
-        groups[0] = image();
+        final TypedValue image = image();
+        // An item has no image (design 51 M16): what a walk binds is the value alone
+        groups[0] = read.item() ? null : image;
     }
 
     // The record's own bytes (X5): a slice of the region where it is held; a copy of them where it is

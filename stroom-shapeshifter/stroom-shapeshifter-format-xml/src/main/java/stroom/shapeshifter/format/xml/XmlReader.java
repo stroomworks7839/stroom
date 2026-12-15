@@ -116,7 +116,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
                 read.add(asRead);
                 walked.add(pick);
             }
-            fields[pick] = RecordFields.of(picks.get(pick).fields());
+            fields[pick] = RecordFields.of(picks.get(pick));
             images[pick] = picks.get(pick).image();
             any |= images[pick];
         }
