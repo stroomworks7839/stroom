@@ -1573,6 +1573,25 @@ Eighteen mutants, each caught:
 - the editor ignoring a run's notes, or not drawing a validation's (stories, each failing on the
   note itself, not a timeout).
 
+**Built, 5e, 2026-12-15.** The seven rungs' walkthroughs run on the new model: 103 stories, green
+with the leak check. Nothing in them needed changing for it; what design 51 changed in the walks was
+renames, the guard's link become the condition's, and a fixture field dropped.
+
+- **Design 47's counts** were taken again off each rung's step log, by a rule now written down
+  (design 47 §7.22): 58, 56, 49, 38, 115 and 43 for rungs 1 to 6, 359 where §7.20 had 366, and
+  55 for rung 7, counted for the first time. The model moved none of them. The rule reproduces
+  §7.20 for the four rungs whose walks have not changed since. Rungs 4 and 5 come out one and three
+  lower than their history accounts for, and that is recorded as a difference in the counting.
+- **Design 48's concepts** were taken again from rung 1's screenshots (design 48 §9). The blank
+  project shows 21 entries where it showed 26, the first template 39 where it showed 45, and the
+  built project 45 where it showed 49. What each stage uses is unchanged.
+- **Design 46** points at both.
+
+One finding, left for design 44: until the document's dispatch is pointed at a mode of its own, the
+document's strip says it is dispatched from itself (design 48 §9).
+
+No code changed, so there are no mutants and no gate beyond the stories.
+
 ### 11.6 After
 
 The whole suite once more in an evening, filed in `design/benchmarks`, against the base this

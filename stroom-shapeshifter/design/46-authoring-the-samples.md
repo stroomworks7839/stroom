@@ -1487,6 +1487,10 @@ eleven body cards. That is the *simplest* of the six samples. Where they go:
 | picking from a selection box | 10 | 5 × (open the box, choose) |
 | everything else | 38 | naming, renaming, the two patterns, the reorder, selecting templates |
 
+*Counted again 2026-12-15, on design 51's model (design 47 §7.22): rung 1 is 58, as design 47
+§7.20 left it, and the seven rungs are 58, 56, 49, 38, 115, 43 and 55. The model changed no walk's
+count. Rung 1's concepts were taken again too (design 48 §9).*
+
 ### W1 — every card is a modal round trip (design 18 §5.6)
 
 `+ instruction` → pick a kind from a menu → type one value in a dialog → OK. Four acts for a

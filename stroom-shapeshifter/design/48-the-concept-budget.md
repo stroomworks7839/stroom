@@ -371,3 +371,55 @@ before it is needed; it does not find what a newcomer misreads, which is the lar
 cognitive load. The next step after ruling on §5 is design 46's rung 1 with a DS3 author
 thinking aloud — half an hour, recorded, with this table as the script: for each concept, could
 they say what it was for when they first saw it?
+
+## 9. Taken again, on design 51's model — 2026-12-15
+
+Design 51 step 5e. Rung 1's walkthrough was run with screenshots again, and §3's table read
+against them by §1's method. Its column **Shown** is still the first stage an entry is on screen,
+and the counts below still count an entry from the stage it is first shown, as §4 did.
+
+### What changed since §3
+
+Every change is a cut of §7 or a fix it found. Design 51 changed nothing rung 1 sees, but for the
+words in one link.
+
+| Entry | §3 | Now |
+|---|---|---|
+| `mode: default` heading | shown 1 | never shown: the document sits under no heading, and `mode: kv` heads its templates from stage 10, when the mode is made (C4) |
+| Patterns heading | shown 1 | never shown (C9) |
+| the settings header | "the root frame: …", engine | "the document: every template is reached from here", editor (C7) |
+| Version, Dispatch, Max sequence entries, Strict values | shown 1 | folded under Advanced, never shown (C3) |
+| **Advanced**, and the four it holds, named | — | **new**: shown 1, never used |
+| Match is, and its help | shown 6, used 24 | shown 23, when a second template shares the mode (C2); its help says *match* |
+| Guard, Declarations, Captures | three headings, shown 6 | one line, `+ condition or limit · + declaration · + capture`, shown 6 (C1; the first link renamed by design 51) |
+| the Input's empty text | wrong | points at the Data row (C10) |
+| Variables | an open pane, shown 1 | a folded heading, shown 1 (C6) |
+| the line entry | left open into the finished screenshot | closed at stage 27 (C10) |
+| the mode note, `nothing dispatches into this` | shown 10 | shown within stage 10 and gone before its screenshot: the mode is dispatched from the document as it is made (design 47 C) |
+
+### What it adds up to now
+
+**50 entries, 22 of them never used by rung 1; 45 are ever on screen, 17 of those never used.**
+
+| Stage | Entries on screen, §4 | Now | Of them, used by this stage |
+|---|---|---|---|
+| 1, the blank project | 26 | 21 | 0 |
+| 6, the first template shown | 45 | 39 | 7 |
+| 11, the first pattern typed | 47 | 42 | 13 |
+| 20, `pair` finished | 47 | 42 | 17 |
+| 27, built and run | 49 | 45 | 25 |
+
+The used column has not moved: the cuts took off only what rung 1 did not use, as §5a required.
+§5 hoped for 15 entries at stage 1 and 26 at stage 6. The gap is the cuts that were amended or
+refused: ignore errors and buffer size stay in Settings, Advanced is itself an entry, both template
+adds stay (C8), and C5 shows a template's results once there is a run, which from stage 5 there
+always is.
+
+### Still wrong
+
+- **The document says it is dispatched from itself, at stages 6 to 8.** A blank project's document
+  dispatches `$0` into the default mode, which is its own, so its strip's note reads
+  `dispatched from the document, document` (`TemplateStripController.dispatchedFrom` lists the
+  document, then every site dispatching into its mode), and is cut off at the strip's edge besides.
+  It goes at stage 10, when the dispatch is pointed at `kv`. Not fixed here; it is a finding for
+  the strip's owner, design 44.
