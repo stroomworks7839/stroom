@@ -137,7 +137,7 @@ public final class ShapeshifterJsonNativeStories {
               {"frameId": 1, "index": 0, "contentOffset": -1, "contentLength": 0},
               {"frameId": 2, "index": 0, "contentOffset": -1, "contentLength": 0},
               {"frameId": 3, "index": 0, "contentOffset": -1, "contentLength": 0}],
-             "attempts": [], "guards": [], "attemptsSeen": 0, "timings": [], "outputs": [], "instructions": [],
+             "attempts": [], "attemptsSeen": 0, "timings": [], "outputs": [], "instructions": [],
              "messages": [], "runNanos": 0}""".replace("INPUT", ShapeshifterEditorStories.asJsonString(SAMPLE_TEXT));
 
     // ShapeshifterResource.preview() of PROJECT over SAMPLE_TEXT, as the server answered it:
@@ -200,7 +200,7 @@ public final class ShapeshifterJsonNativeStories {
                 {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true, "in\
             putOffset": 168, "contentOffset": 168, "nanos": 0}
               ],
-              "guards": [],
+
               "instructions": [
                 {"frameId": 1, "index": 0, "offset": 10, "length": 14, "unit": "BYTES"},
                 {"frameId": 1, "index": 1, "offset": 24, "length": 5, "unit": "BYTES"},

@@ -146,17 +146,6 @@ public interface Instrument {
                           final int[] contentLengths) {
     }
 
-    /// A guard's verdict, as a level begins in a frame: every guarded template of the level is
-    /// reported once, held or refused, before any attempt is made (design 27 ruling 11 - guards
-    /// read once on the way in, so a template refused here is refused for the whole level).
-    /// The editor's strip shows it beside the guard (design 18 §5.6).
-    ///
-    /// @param parentFrameId the frame whose body is dispatching; [#ROOT_FRAME] at the root
-    /// @param templateId    the guarded template
-    /// @param allowed       whether the guard held
-    default void onGuard(final long parentFrameId, final String templateId, final boolean allowed) {
-    }
-
     /// What one instruction of a frame's body wrote: the top-level instruction at `index`
     /// in the template's body, and the output it produced, in the sink's unit - the finer
     /// attribution the editor's output pane colours by (design 18 §5.5: the body card that wrote

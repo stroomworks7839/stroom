@@ -34,7 +34,7 @@ import java.util.Objects;
 import java.util.Set;
 
 /// What each record template reads of its record, resolved once every template has compiled
-/// (design 51 M15, §6.7): the paths its body, captures and guard read, and of a node it dispatches
+/// (design 51 M15, §6.7): the paths its body, captures and conditions read, and of a node it dispatches
 /// into a mode of records, what that mode's templates read of it in turn.
 ///
 /// A dispatch is followed unless the mode it goes into can dispatch back into the mode it comes

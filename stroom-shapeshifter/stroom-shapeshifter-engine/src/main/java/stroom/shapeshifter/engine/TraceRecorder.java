@@ -66,7 +66,6 @@ public final class TraceRecorder implements Instrument {
     private final List<Group> groups = new ArrayList<>();
     private final List<OutputSpan> outputs = new ArrayList<>();
     private final List<Attempt> attempts = new ArrayList<>();
-    private final List<Guard> guards = new ArrayList<>();
     private final List<Instruction> instructions = new ArrayList<>();
     private final List<Said> said = new ArrayList<>();
     private final Map<String, Timing> timings = new LinkedHashMap<>();
@@ -135,11 +134,6 @@ public final class TraceRecorder implements Instrument {
 
     /// Something the engine said, in the frame it was in.
     public record Said(long frameId, Message message) {
-
-    }
-
-    /// A guard's verdict for a template, as a frame's body began dispatching.
-    public record Guard(long parentFrameId, String templateId, boolean allowed) {
 
     }
 
@@ -246,13 +240,6 @@ public final class TraceRecorder implements Instrument {
         if (said.size() < saidCap) {
             // Said in a frame not kept, it is the document's to show
             said.add(new Said(keeps(frameId) ? frameId : ROOT_FRAME, message));
-        }
-    }
-
-    @Override
-    public void onGuard(final long parentFrameId, final String templateId, final boolean allowed) {
-        if (keeps(parentFrameId)) {
-            guards.add(new Guard(parentFrameId, templateId, allowed));
         }
     }
 
@@ -374,10 +361,6 @@ public final class TraceRecorder implements Instrument {
     /// Every message of the run in order, each with its frame.
     public List<Said> said() {
         return Collections.unmodifiableList(said);
-    }
-
-    public List<Guard> guards() {
-        return Collections.unmodifiableList(guards);
     }
 
     public List<Instruction> instructions() {

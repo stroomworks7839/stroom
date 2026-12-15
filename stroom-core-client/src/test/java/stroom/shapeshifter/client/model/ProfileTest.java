@@ -33,7 +33,7 @@ class ProfileTest {
 
     private static TraceModel trace() {
         return new TraceModel(new ShapeshifterTrace(true, true, "", "", List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), 0,
+                List.of(), List.of(), List.of(), 0,
                 List.of(new Timing("cheap", 100, 50, 100_000), new Timing("dear", 10, 0, 300_000)),
                 List.of(), 500_000));
     }
@@ -71,7 +71,7 @@ class ProfileTest {
 
     private static Template template(final String name, final String mode, final boolean consume,
                                      final MatchExpression match) {
-        return new Template(ProjectText.newId(), name, mode, consume, null, null, null, match, null, null, null,
+        return new Template(ProjectText.newId(), name, mode, consume, null, null, match, null, null, null,
                 List.of(), null, false);
     }
 
@@ -81,7 +81,7 @@ class ProfileTest {
 
     private static TraceModel trace(final Timing... timings) {
         return new TraceModel(new ShapeshifterTrace(true, true, "", "", List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), 0, List.of(timings), List.of(), 500_000));
+                List.of(), List.of(), List.of(), 0, List.of(timings), List.of(), 500_000));
     }
 
     @Test

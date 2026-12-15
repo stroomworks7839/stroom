@@ -109,7 +109,7 @@ final class Level {
     ///
     /// Each pass tries the level's templates in order from the first; the first that matches
     /// consumes one match, and the next pass starts again from the first template. A template that
-    /// fails, is past its `maxMatch`, or whose guard declines eats nothing and the next is
+    /// fails, is past its `maxMatch`, or whose conditions fail eats nothing and the next is
     /// tried. Order therefore expresses priority, and a template can never be starved by an
     /// earlier sibling being "finished" — there is no finished, only not-matching-here.
     ///
@@ -177,8 +177,8 @@ final class Level {
         final boolean atCursor = dispatch == Dispatch.STRICT || dispatch == Dispatch.LEXER;
         final int[] counts = new int[templates.length];
 
-        final boolean[] allowed = guards(templates, depth);
-        // The parent's count, which conditions read as a guard does, whatever a winner has counted since
+        final boolean[] allowed = candidates(templates);
+        // The parent's count, which conditions read, whatever a winner has counted since
         final long parentMatch = vars.frames().savedMatch();
 
         int cursor = from;
@@ -390,7 +390,7 @@ final class Level {
         final boolean atCursor = dispatch == Dispatch.STRICT || dispatch == Dispatch.LEXER;
 
         final int[] counts = new int[templates.length];
-        final boolean[] allowed = guards(templates, depth);
+        final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
         enterLevel(depth, placed ? window.consumed() : Instrument.UNLOCATABLE);
 
@@ -541,7 +541,7 @@ final class Level {
         long base = inputBase;
 
         final int[] counts = new int[templates.length];
-        final boolean[] allowed = guards(templates, depth);
+        final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
 
         boolean matched = true;
@@ -622,9 +622,9 @@ final class Level {
                          final int depth,
                          final ByteSource source,
                          final TypedValue value) {
-        // Guards once on the way in, as every mode (design 27 ruling 11): a guard read after an
-        // earlier sibling's match would see that sibling's counters and captures.
-        final boolean[] allowed = guards(templates, depth);
+        // The parent's place once on the way in, as every mode: read after an earlier sibling's
+        // match, it would be that sibling's (design 51 M10).
+        final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
         for (int i = 0; i < templates.length; i++) {
             if (allowed != null && !allowed[i]) {
@@ -662,7 +662,7 @@ final class Level {
     /// selected or the values it was handed, and each record offered to the mode's paths at the route
     /// that reached it (design 51 step 4b2) by the mode's strategy (S5). Strict and lax give a record
     /// to the first of those templates in order whose
-    /// guard, evaluated for that record (Q-P6), takes it, and which is short of its `max_match`; a
+    /// conditions, evaluated for that record, hold, and which is short of its `max_match`; a
     /// strict level then says how many records none took, as it says unmatched bytes. `classify`
     /// gives it to every such template (Q-P7). A template's groups are its own indexes into the
     /// union the reading fills, so its body sees what it would were it alone. The reading stops,
@@ -735,7 +735,7 @@ final class Level {
                 matches[i] = new MatchResult(groups[i], 0, 0);
             }
         }
-        // The parent's count, which each record's guards read (Q-P6), and which the records before
+        // The parent's count, which each record's conditions read, and which the records before
         // it and their nested levels overwrite
         final long parentMatch = vars.frames().savedMatch();
         // The record templates that can still take a record: none left, the reading stops, as one
@@ -794,7 +794,7 @@ final class Level {
                 final long timing = instrument.startTiming();
                 fill(union, indexes[i], groups[i]);
                 final MatchResult match = matches[i];
-                final boolean takes = guarded(candidate, match, counts[i] + 1, parentMatch, depth)
+                final boolean takes = atParentMatch(candidate, parentPlace)
                                       && (candidate.conditions() == null
                                           || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out,
                                                    depth));
@@ -841,32 +841,9 @@ final class Level {
         }
     }
 
-    /// Whether a template's guard takes a record, evaluated against its fields with the parent's
-    /// captures and variables in scope (design 50 Q-P6); unguarded, it takes every record. One that
-    /// counts its parent's matches takes none where the parent's place is not among them (M10).
-    ///
-    /// @param matchCount  the count the record would have, were it taken
-    /// @param parentMatch the parent's match frame, as [Frames#savedMatch] gave it at the level's start
-    private boolean guarded(final CompiledTemplate candidate,
-                            final MatchResult match,
-                            final int matchCount,
-                            final long parentMatch,
-                            final int depth) {
-        if (!atParentMatch(candidate, vars.frames().parentPlace())) {
-            return false;
-        }
-        if (candidate.guard() == null) {
-            return true;
-        }
-        vars.frames().restoreMatch(parentMatch);
-        final boolean takes = ConditionEvaluator.evaluate(candidate.guard(), match, matchCount, vars);
-        instrument.onGuard(parentFrame(depth), candidate.template().id(), takes);
-        return takes;
-    }
-
     /// Whether a template's `conditions` hold for what it matched (design 51 §6.3): its `let` run, its
     /// names its own and unset again once it is decided, and its test read with the parent's count in
-    /// scope, as a guard reads it. The match frame is put back as it was, so a body after it reads
+    /// scope. The match frame is put back as it was, so a body after it reads
     /// the count the last winner left.
     ///
     /// @param match       what the template matched, or [#NOTHING_MATCHED] for conditions decided first
@@ -1078,20 +1055,18 @@ final class Level {
         return match.group(0) instanceof final TypedValue.Bytes image ? image : NO_IMAGE;
     }
 
-    /// Guards, and the parent's place a template's limits name (design 51 M10, which [Frames] keeps
-    /// level by level), decided once on the way in — not per pass. The distinction is load-bearing:
-    /// a guard reads scope, and scope includes the parent's match counter. Once matching starts,
-    /// each winner overwrites that counter with its own count, so a guard re-read mid-level would
-    /// compare a template against itself. Evaluating here, while the scope still describes the
-    /// parent, is what passing the parent's count down as a parameter would say.
+    /// The templates that are candidates at the parent's place a template's limits name (design 51
+    /// M10, which [Frames] keeps level by level), decided once on the way in — not per pass. The
+    /// distinction is load-bearing: once matching starts, each winner overwrites the parent's
+    /// counter with its own count, so the place re-read mid-level would be a sibling's.
     ///
     /// Returns **null when every template may be tried**, which is the shape a level takes
-    /// when nothing in it is guarded — most levels in most configurations — and which then costs
-    /// neither the array nor the walk (design 29 §3.1).
-    private boolean[] guards(final CompiledTemplate[] templates, final int depth) {
+    /// when nothing in it counts its parent's matches — most levels in most configurations — and
+    /// which then costs neither the array nor the walk (design 29 §3.1).
+    private boolean[] candidates(final CompiledTemplate[] templates) {
         boolean any = false;
         for (final CompiledTemplate candidate : templates) {
-            if (candidate.guard() != null || candidate.parentOnly() != null) {
+            if (candidate.parentOnly() != null) {
                 any = true;
                 break;
             }
@@ -1102,18 +1077,7 @@ final class Level {
         final long parentPlace = vars.frames().parentPlace();
         final boolean[] allowed = new boolean[templates.length];
         for (int i = 0; i < templates.length; i++) {
-            final CompiledTemplate candidate = templates[i];
-            allowed[i] = atParentMatch(candidate, parentPlace)
-                         && (candidate.guard() == null
-                             || ConditionEvaluator.evaluate(candidate.guard(), MatchResult.empty(), 1, vars));
-        }
-        if (instrument != Instrument.NONE) {
-            for (int i = 0; i < templates.length; i++) {
-                // What the guard said, where it was asked: not at its parent's match, it was not
-                if (templates[i].guard() != null && atParentMatch(templates[i], parentPlace)) {
-                    instrument.onGuard(parentFrame(depth), templates[i].template().id(), allowed[i]);
-                }
-            }
+            allowed[i] = atParentMatch(templates[i], parentPlace);
         }
         return allowed;
     }

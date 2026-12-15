@@ -29,7 +29,7 @@ import java.util.Map;
 /// `ProjectReader`, so the format can change hands without the model moving.
 ///
 /// The design is XSLT's, taken deliberately: a flat list of templates, each combining a match,
-/// its captures and its output, dispatched by mode and guard rather than by position in a tree.
+/// its captures and its output, dispatched by mode and match rather than by position in a tree.
 ///
 /// @param name      a human-readable name for the configuration
 /// @param version   the format version; 3 is the template format described here, and 4 is the

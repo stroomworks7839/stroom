@@ -108,7 +108,7 @@ public final class ShapeshifterClassifyStories {
                  "content": "code=57"}
               ],
               "captures": [],
-              "groups": [], "attempts": [], "guards": [],
+              "groups": [], "attempts": [],
               "attemptsSeen": 3, "timings": [],
               "outputs": [
                 {"frameId": 1, "offset": 0, "length": 39, "unit": "BYTES"},

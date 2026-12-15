@@ -1288,6 +1288,46 @@ default mode's condition), each caught.
 Not measured: the warning is the compiler's, once per configuration, and returns at once where no
 where reads a variable; nothing a run does changes.
 
+**Built, 4e, 2026-12-14, after 5b and the rename.** The guard is gone: `Template.guard` and its
+JSON, which now refuses `"guard"` as an unknown field; `CompiledTemplate.guard`; its compile in
+`Compiler`, with the interner's setting aside of what it read of group 0; its patterns in
+`MatchCompiler` and its references in `ReferenceCheck`; `Level.guarded`, and the evaluation in
+`Level.guards`, which is `Level.candidates` now and decides only the parent's place a template's
+limits name (M10); `Instrument.onGuard`, `TraceRecorder.Guard`, `ShapeshifterTrace.Guard`, the
+trace's `guards` and `TraceModel`'s verdicts. No configuration in the corpus or the fixtures wrote a
+guard, so none was rewritten, and no golden moved.
+
+Decided here:
+
+- **The root planner's "no guard" goes without a replacement.** A document template's input is
+  read once only where nothing else reads it; a guard was one reason it might not run. Conditions
+  cannot take its place: the compiler refuses conditions on the document's template, which is
+  matched once and has nothing for them to test.
+- **Design 27 ruling 11 goes with the guard.** It had a `classify` guard decided once on the way
+  in, so it could not see a capture an earlier sibling bound in the same pass. Conditions are
+  decided in list order, after the earlier siblings' bodies, and see what those set for the one
+  content, which is what 4d decided `classify` is for. The guard's test, carried over first,
+  still passed, but only because the capture's variable was declared on the sibling and gone
+  out of scope; the review found it. It now declares the variable on the source and pins that
+  the later template sees it, and is held back without it.
+- **`GuardClause` is `Clause`, and `GuardClauseRow` is `ClauseRow`**, the rows of a condition
+  wherever one is edited: the conditions' test, an `if`, a `when`. A test the rows cannot say
+  reads *a test the rows cannot say*, and no test reads *no test*: an `if`'s card read *guarded
+  (see workbench)* before, which was the guard's line and wrong for an `if`.
+
+The tests that wrote a guard write conditions: the comparison spine, read through a parameter,
+which conditions may read where a template's own captures are not yet bound; the reader's union of
+fields and the paths read, through a path's conditions; a `matches` under an encoding override; a
+level declining. Those that tested only the guard went: its verdicts in the trace, and a guard
+beside conditions. Six mutants (the parent's place ignored on the way in, for a record, and in
+the candidates; `"guard"` read again; the two lines a condition's rows describe), each caught.
+
+Measured: against `5289f5f03b`, every workload's run, three rounds each way, interleaved and the
+order alternated (`bench-4e.sh`), the medians of fifteen forks a side: all fifteen workloads
+flat, from 0.987 (`xml_native`) to 1.036 (`ausearch`), every one with rounds either side of 1.
+None of these workloads had a guard, so removing it only took a check off each candidate, and
+that check costs nothing measurable.
+
 ### 11.5 Phase 5, the editor (M3, M5, M11, M15, M20)
 
 The editor's screens change together, and each that changes keeps its workbench stories,

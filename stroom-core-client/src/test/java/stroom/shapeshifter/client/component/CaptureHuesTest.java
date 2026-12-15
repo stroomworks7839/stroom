@@ -129,7 +129,7 @@ class CaptureHuesTest {
                 capture(4, "head", 0, 2));
         final TraceModel trace = new TraceModel(new ShapeshifterTrace(true, true, INPUT, "", frames,
                 captures, Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
-                Collections.emptyList(), Collections.emptyList(), 7L,
+                Collections.emptyList(), 7L,
                 Collections.emptyList(), Collections.emptyList(), 412_000L));
 
         assertThat(CaptureHues.reached(trace, TraceModel.ROOT)).contains(3L, 4L);
@@ -225,8 +225,7 @@ class CaptureHuesTest {
                 capture(7, "value", 3, 2),
                 capture(8, "short", 0, 3));
         return new TraceModel(new ShapeshifterTrace(true, true, INPUT, "", frames, captures,
-                Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
-                Collections.emptyList(), Collections.emptyList(), 7L,
+                Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), 7L,
                 Collections.emptyList(), Collections.emptyList(), 412_000L));
     }
 

@@ -312,7 +312,7 @@ public final class ShapeshifterTreeStories {
                + "  \"input\": \"" + SAMPLE + "\",\n"
                + "  \"output\": \"\",\n"
                + "  \"frames\": [" + frames + "], \"captures\": [],\n"
-               + "  \"groups\": [" + groups + "], \"attempts\": [" + attempts + "], \"guards\": [],\n"
+               + "  \"groups\": [" + groups + "], \"attempts\": [" + attempts + "],\n"
                + "  \"attemptsSeen\": 0, \"timings\": [],\n"
                + "  \"outputs\": [], \"instructions\": [], \"messages\": [],\n"
                + "  \"runNanos\": 0\n"

@@ -61,7 +61,6 @@ class TestTraceRecorder {
         recorder.onCapture(1, "t", "c", TypedValue.of("v"), 1, 0, 1);
         recorder.onGroups(1, "t", 1, new String[]{null}, new int[]{0}, new int[]{1});
         recorder.onMatchContent(2, new byte[]{1});
-        recorder.onGuard(1, "t", true);
         recorder.stopTiming(1, "t", recorder.startTiming(), true, 20, 0);
         recorder.onInstruction(1, 0, 0, 1, OutputSink.Unit.BYTES);
         recorder.onOutput(1, "t", 1, 0, 1, OutputSink.Unit.BYTES);
@@ -70,7 +69,6 @@ class TestTraceRecorder {
         assertThat(recorder.captures()).isEmpty();
         assertThat(recorder.groups()).isEmpty();
         assertThat(recorder.contents()).isEmpty();
-        assertThat(recorder.guards()).isEmpty();
         assertThat(recorder.attempts()).isEmpty();
         assertThat(recorder.instructions()).isEmpty();
         assertThat(recorder.outputs()).isEmpty();
@@ -87,13 +85,11 @@ class TestTraceRecorder {
         recorder.onCapture(1, "t", "c", TypedValue.of("v"), 1, 0, 1);
         recorder.onGroups(1, "t", 1, new String[]{null}, new int[]{0}, new int[]{1});
         recorder.onMatchContent(1, new byte[]{1});
-        recorder.onGuard(1, "t", true);
         recorder.stopTiming(1, "t", recorder.startTiming(), true, 0, 0);
 
         assertThat(recorder.captures()).hasSize(1);
         assertThat(recorder.groups()).hasSize(1);
         assertThat(recorder.contents()).containsKey(1L);
-        assertThat(recorder.guards()).hasSize(1);
         assertThat(recorder.attempts()).hasSize(1);
     }
 

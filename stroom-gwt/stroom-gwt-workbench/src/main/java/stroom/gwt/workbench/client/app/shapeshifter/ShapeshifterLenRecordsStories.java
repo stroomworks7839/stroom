@@ -109,7 +109,7 @@ public final class ShapeshifterLenRecordsStories {
                  "depth": 1, "inputOffset": 10, "inputLength": 5, "contentOffset": 10, "contentLength": 5}
               ],
               "captures": [],
-              "groups": [], "attempts": [], "guards": [],
+              "groups": [], "attempts": [],
               "attemptsSeen": 3,
               "timings": [{"templateId": "fixture-root", "attempts": 3, "matched": 3, "nanos": 0}],
               "outputs": [

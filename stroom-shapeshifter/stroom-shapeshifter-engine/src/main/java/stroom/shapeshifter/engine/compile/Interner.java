@@ -215,23 +215,6 @@ final class Interner {
         fieldReads.calls();
     }
 
-    /// Set aside what the current template has read of group 0, for a guard to compile without
-    /// adding to it: a guard is decided before any record is read (`Level.guards`), so group 0 is
-    /// empty to it, and no reason to make an image. A `record` template's guard is the exception:
-    /// it is decided for each record (design 50 Q-P6), and what it reads of group 0 is kept.
-    ///
-    /// @return what had been read, for [#restoreWholeRead]
-    int setAsideWholeRead() {
-        return wholeReads;
-    }
-
-    /// Put back what [#setAsideWholeRead] set aside, forgetting what was read since.
-    ///
-    /// @param read what it returned
-    void restoreWholeRead(final int read) {
-        wholeReads = read;
-    }
-
     /// How many references to a group or a field of a match have been compiled, for `conditions` to
     /// say whether they read any (design 51 §6.3).
     ///

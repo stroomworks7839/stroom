@@ -21,15 +21,10 @@ import java.util.Set;
 
 /// One processing template: how to match, what to capture, and what to write.
 ///
-/// Dispatch happens in three stages, cheapest first. The **mode** decides whether the
-/// template is a candidate at all for a given `apply-templates`. The **guard** is a
-/// condition over things already known — scope variables, parameters, depth — evaluated before
-/// any matching is attempted; it cannot see captures, because they do not exist yet. Only then is
-/// the **match** tried against the content, and a match always consumes bytes. A **where** beside
-/// the match decides whether what it matched is taken (design 51 §6.3).
-///
-/// Conditional logic over what was captured belongs in the body, as `If` or
-/// `Choose`, not in the guard.
+/// The **mode** decides whether the template is a candidate at all for a given `apply-templates`;
+/// the **match** is then tried against what it is offered, and the **conditions** beside the match
+/// decide whether what it matched is taken (design 51 §6.3). Conditions that read nothing the match
+/// found are decided before it is tried, and cost no attempt.
 ///
 /// @param id           a stable identifier, referenced by capture bindings and instrumentation
 /// @param name         a human-readable name, used in messages
@@ -37,11 +32,10 @@ import java.util.Set;
 /// @param consume      this template's matches exist to advance the cursor, not to count
 ///                     (D36): an eater. Its wins move no match number, bind no captures —
 ///                     declaring any is a compile-time error — and restart no list
-/// @param guard        a pre-filter over scope, or null
 /// @param param        parameters this template expects from its callers
 /// @param match        how this template matches content; null for a template called by name
 ///                     alone, which no apply-templates offers anything (design 51 M11)
-/// @param where        a condition over what the match found, which it must hold for the match to
+/// @param conditions   a condition over what the match found, which it must hold for the match to
 ///                     be one (design 51 §6.3), or null
 /// @param matchLimits  how many times it may match, and which matches produce output
 /// @param captures     bindings from match groups to named scope variables
@@ -55,7 +49,6 @@ public record Template(String id,
                        String name,
                        String mode,
                        boolean consume,
-                       Condition guard,
                        List<ParamDecl> param,
                        List<Declaration> declarations,
                        MatchExpression match,

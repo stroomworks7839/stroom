@@ -18,8 +18,8 @@ package stroom.shapeshifter.config;
 
 /// Binds something a match produced to a name the body can use.
 ///
-/// Captures are populated after a successful match and before the body runs, which is the
-/// whole reason a guard cannot see them.
+/// Captures are populated once a match has been taken and before the body runs, which is the
+/// whole reason a template's conditions cannot see them: the conditions decide whether it is taken.
 ///
 /// @param name   the variable the value binds to (ignored by a key-value source, which names
 ///               its own)

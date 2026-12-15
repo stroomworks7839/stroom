@@ -1,5 +1,5 @@
 /*
- * The small actions on a card or a clause row (BodyCard, GuardClauseRow, SortKeyRow),
+ * The small actions on a card or a clause row (BodyCard, ClauseRow, SortKeyRow),
  * the delete among them. Not row-action, which is the data grid's.
  */
 .item-action {

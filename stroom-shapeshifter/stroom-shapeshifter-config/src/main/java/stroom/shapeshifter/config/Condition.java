@@ -20,9 +20,10 @@ import java.util.List;
 
 /// A test that yields true or false without consuming anything.
 ///
-/// Conditions appear in two places, and the difference matters. As a template's **guard** a
-/// condition runs before matching, so it can only see scope — variables, parameters, depth. In a
-/// body's `If` or `Choose` it runs after matching, so it can see the captures too.
+/// Conditions appear in two places, and the difference matters. As the test of a template's
+/// **conditions** a condition decides whether a match is taken, so it sees what the match found and
+/// the scope it was offered in, but not the template's own captures, which bind only once it is
+/// taken (design 51 §6.3). In a body's `If` or `Choose` it runs after them, so it sees them too.
 ///
 /// The comparisons are deliberately few and deliberately typed. There is no general expression
 /// evaluator here, and adding one should be a decision rather than a drift.

@@ -206,7 +206,7 @@ class ShapeshifterResourceImpl implements ShapeshifterResource {
             // The sample could not be read - gone, or not this caller's to see. The editor shows
             // it as a message rather than an error page, since the project may still be sound.
             return new ShapeshifterTrace(false, false, "", null, List.of(), List.of(), List.of(), List.of(), List.of(),
-                    List.of(), List.of(), 0, List.of(),
+                    List.of(), 0, List.of(),
                     List.of(message(Severity.FATAL, "The sample could not be read: " + e.getMessage())), 0);
         }
     }

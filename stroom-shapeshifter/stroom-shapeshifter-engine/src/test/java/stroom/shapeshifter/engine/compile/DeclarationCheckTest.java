@@ -56,14 +56,14 @@ class DeclarationCheckTest {
                                    final List<Declaration> onLine,
                                    final List<OutputNode> body) {
         final Template line = new Template(
-                UUID.randomUUID().toString(), "line", "doc", false, null, List.of(), onLine,
+                UUID.randomUUID().toString(), "line", "doc", false, List.of(), onLine,
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
                 body,
                 null, false);
         final Template source = new Template(
-                UUID.randomUUID().toString(), "source", null, false, null, List.of(), onSource,
+                UUID.randomUUID().toString(), "source", null, false, List.of(), onSource,
                 new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
@@ -133,7 +133,7 @@ class DeclarationCheckTest {
     void parameterIsADeclarationInPlace() {
         final Template.ParamDecl depth = new Template.ParamDecl("depth", "0");
         final Template line = new Template(
-                UUID.randomUUID().toString(), "line", "doc", false, null, List.of(depth), List.of(scalar("seed")),
+                UUID.randomUUID().toString(), "line", "doc", false, List.of(depth), List.of(scalar("seed")),
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
@@ -166,7 +166,7 @@ class DeclarationCheckTest {
                 new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 1, null))),
                 new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 1, null)))), null);
         final Template line = new Template(
-                UUID.randomUUID().toString(), "line", "doc", false, null, List.of(),
+                UUID.randomUUID().toString(), "line", "doc", false, List.of(),
                 List.of(new Declaration("pairs", Declaration.Type.MAP)),
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
@@ -182,7 +182,7 @@ class DeclarationCheckTest {
                 .hasMessageContaining("get or last");
         final Project byKey = new Project("t", 5, Project.SourceConfig.defaults(),
                 List.of(base.templates().getFirst(), new Template(
-                        line.id(), line.name(), line.mode(), false, null, List.of(), line.declarations(),
+                        line.id(), line.name(), line.mode(), false, List.of(), line.declarations(),
                         line.match(), line.conditions(), line.matchLimits(), line.captures(),
                         List.of(new OutputNode.ValueOf(new RefExpression(
                                 List.of(new RefExpression.RefPart.Accessor(

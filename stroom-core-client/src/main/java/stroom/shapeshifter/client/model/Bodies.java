@@ -331,7 +331,7 @@ public final class Bodies {
             return "then";
         } else if (holder instanceof Choose c) {
             return branch < c.when().size()
-                    ? "when " + GuardClause.describe(c.when().get(branch).test())
+                    ? "when " + Clause.describe(c.when().get(branch).test())
                     : "otherwise";
         } else if (holder instanceof Switch s) {
             return branch < s.cases().size()

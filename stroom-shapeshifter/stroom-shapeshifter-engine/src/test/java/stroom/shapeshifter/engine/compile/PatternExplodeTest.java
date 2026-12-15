@@ -244,7 +244,7 @@ class PatternExplodeTest {
         final PatternNode tree = PatternExplode.explode(
                 "^(?<level>ERROR|WARN|INFO) +(?<msg>.*?)(?=\\n|$)", new RegexFlags(false, true));
         final String json = ProjectReader.write(new Project("t", 5, Project.SourceConfig.defaults(), List.of(
-                new Template(java.util.UUID.randomUUID().toString(), "t", null, false, null, List.of(), List.of(),
+                new Template(java.util.UUID.randomUUID().toString(), "t", null, false, List.of(), List.of(),
                         new MatchExpression.Pattern(tree), null, Template.MatchLimits.unlimited(), List.of(), List.of(),
                         null, false)), null));
         assertThat(ProjectReader.read(json).templates().getFirst().match())

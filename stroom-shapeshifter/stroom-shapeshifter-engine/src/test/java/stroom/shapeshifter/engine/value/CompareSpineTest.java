@@ -118,14 +118,13 @@ class CompareSpineTest {
     // The aliases, asserted at the reader
     // -----------------------------------------------------------------------------------
 
-    private static Condition readGuard(final String conditionJson) {
+    private static Condition readTest(final String conditionJson) {
         final Project project = ProjectReader.read("""
                 {"name": "t", "version": 4,
                  "templates": [{"id": "00000000-0000-0000-0000-000000000001", "name": "t",
-                   "guard": %s,
-                   "match": {"regex": {"pattern": "x"}}, "body": []}]}
+                   "match": {"regex": {"pattern": "x"}, "conditions": {"test": %s}}, "body": []}]}
                 """.formatted(conditionJson));
-        return project.templates().getFirst().guard();
+        return project.templates().getFirst().conditions().test();
     }
 
     // -----------------------------------------------------------------------------------
@@ -133,40 +132,38 @@ class CompareSpineTest {
     // absent never compares, and since the legacy aliases went there is only the strict rule.
     // -----------------------------------------------------------------------------------
 
-    /// Evaluate a condition as a template's guard, with no match and no variables so that every
-    /// reference is absent.
+    /// Evaluate a condition as a template's conditions' test, with no match and no variables so that
+    /// every reference is absent.
     ///
     /// It compiles a whole configuration to get there, rather than calling a compiler pass,
     /// because the passes are the compiler's business and only `Compiler` is its face
     /// (2026-09-10, when the compiled vocabulary moved to `graph` and the passes stopped
     /// being reachable from outside).
     ///
-    /// The template **declares** the name these conditions read, because the compiler
-    /// rightly refuses a configuration that reads a name nothing writes. Declaring it does not
-    /// bind it: no match has been made and the registry is empty, so it still resolves to nothing,
-    /// which is the absence every case here is about.
+    /// The template takes the name these conditions read as a **parameter**, because the compiler
+    /// rightly refuses a configuration that reads a name nothing writes, and conditions may not read
+    /// the template's own captures or declarations. Naming it does not bind it: nothing has called
+    /// the template and the registry is empty, so it still resolves to nothing, which is the absence
+    /// every case here is about.
     private static boolean evaluate(final Condition condition) {
-        final stroom.shapeshifter.config.Template guarded =
+        final stroom.shapeshifter.config.Template conditional =
                 new stroom.shapeshifter.config.Template(
-                        java.util.UUID.randomUUID().toString(), "guarded", "doc", false, condition,
+                        java.util.UUID.randomUUID().toString(), "conditional", "doc", false,
+                        java.util.List.of(new stroom.shapeshifter.config.Template.ParamDecl("missing", null)),
                         java.util.List.of(),
-                        java.util.List.of(new stroom.shapeshifter.config.Declaration("missing",
-                                stroom.shapeshifter.config.Declaration.Type.SCALAR)),
-                        new stroom.shapeshifter.config.MatchExpression.Regex(".*", null, 0), null,
+                        new stroom.shapeshifter.config.MatchExpression.Regex(".*", null, 0),
+                        new stroom.shapeshifter.config.Conditions(java.util.List.of(), condition),
                         new stroom.shapeshifter.config.Template.MatchLimits(0, -1, null),
-                        java.util.List.of(new stroom.shapeshifter.config.CaptureBinding(
-                                "missing",
-                                new stroom.shapeshifter.config.CaptureBinding
-                                        .CaptureSource.Group(1), null)),
+                        java.util.List.of(),
                         java.util.List.of(), null, false);
         final stroom.shapeshifter.config.Project project =
                 new stroom.shapeshifter.config.Project("t", 5,
                         stroom.shapeshifter.config.Project.SourceConfig.defaults(),
-                        java.util.List.of(guarded), null);
+                        java.util.List.of(conditional), null);
         final stroom.shapeshifter.engine.graph.CompiledProject compiled =
                 stroom.shapeshifter.engine.Shapeshifter.compile(project);
         return stroom.shapeshifter.engine.exec.ConditionEvaluator.evaluate(
-                compiled.templates()[0].guard(),
+                compiled.templates()[0].conditions().test(),
                 MatchResult.empty(), 1,
                 new stroom.shapeshifter.engine.exec.VarRegistry(compiled.names()));
     }
@@ -179,7 +176,7 @@ class CompareSpineTest {
 
     @Test
     void theNewSpellingsKeepTheStrictRuleOnAbsence() {
-        final Condition condition = readGuard(
+        final Condition condition = readTest(
                 "{\"ne\": {\"left\": {\"ref\": " + MISSING_REF + "}, \"right\": {\"value\": \"x\"}}}");
         assertThat(evaluate(condition)).isFalse();
     }
@@ -188,22 +185,21 @@ class CompareSpineTest {
     // The lint, and the date refusal
     // -----------------------------------------------------------------------------------
 
-    private static CompiledProject compileGuard(final String conditionJson) {
+    private static CompiledProject compileTest(final String conditionJson) {
         return Shapeshifter.compile(ProjectReader.read("""
                 {"name": "t", "version": 4,
                  "templates": [{"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "match": "source",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                              "mode": "doc"}}]},
-                  {"id": "00000000-0000-0000-0000-000000000002", "name": "guarded", "mode": "doc",
-                   "guard": %s,
-                   "match": {"regex": {"pattern": "x"}}, "body": []}]}
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "conditional", "mode": "doc",
+                   "match": {"regex": {"pattern": "x"}, "conditions": {"test": %s}}, "body": []}]}
                 """.formatted(conditionJson)));
     }
 
     @Test
     void typedLiteralAgainstAnUncastRefDrawsTheLint() {
-        final CompiledProject compiled = compileGuard(
+        final CompiledProject compiled = compileTest(
                 "{\"gt\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 1}}]}},"
                 + " \"right\": {\"value\": 100}}}");
         assertThat(compiled.warnings())
@@ -212,7 +208,7 @@ class CompareSpineTest {
 
     @Test
     void theCastSilencesTheLint() {
-        final CompiledProject compiled = compileGuard(
+        final CompiledProject compiled = compileTest(
                 "{\"gt\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 1}}]},"
                 + " \"as\": \"number\"}, \"right\": {\"value\": 100}}}");
         assertThat(compiled.warnings())
@@ -222,7 +218,7 @@ class CompareSpineTest {
     @Test
     void stringLiteralDrawsNoLint() {
         // Two untyped sides are a string comparison — the corpus's whole shape.
-        final CompiledProject compiled = compileGuard(
+        final CompiledProject compiled = compileTest(
                 "{\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 1}}]}},"
                 + " \"right\": {\"value\": \"x\"}}}");
         assertThat(compiled.warnings())

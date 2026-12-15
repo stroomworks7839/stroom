@@ -180,7 +180,7 @@ public final class Templates {
     public static Template withMatch(final Template t, final MatchExpression match) {
         final boolean matchless = match == null || match instanceof MatchExpression.Source;
         final MatchLimits limits = t.matchLimits();
-        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
+        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), t.declarations(),
                 match, matchless ? null : t.conditions(), matchless && limits.ofParent()
                         ? new MatchLimits(limits.minMatch(), limits.maxMatch(), null)
                         : limits, t.captures(), t.body(), t.encoding(),
@@ -188,22 +188,22 @@ public final class Templates {
     }
 
     public static Template withDeclarations(final Template t, final List<Declaration> declarations) {
-        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), declarations,
+        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), declarations,
                 t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
     public static Template withCaptures(final Template t, final List<CaptureBinding> captures) {
-        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
+        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), t.declarations(),
                 t.match(), t.conditions(), t.matchLimits(), captures, t.body(), t.encoding(), t.ignoreErrors());
     }
 
     /// The template with other `conditions` (design 51 §6.3).
     ///
-    /// @param t     the template
-    /// @param where its new where, or null for none
+    /// @param t          the template
+    /// @param conditions its new conditions, or null for none
     /// @return the template deciding its match by `conditions`
     public static Template withConditions(final Template t, final Conditions conditions) {
-        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
+        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), t.declarations(),
                 t.match(), conditions, t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
@@ -220,14 +220,14 @@ public final class Templates {
     }
 
     public static Template withLimits(final Template t, final MatchLimits limits) {
-        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
+        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), t.declarations(),
                 t.match(), t.conditions(), limits, t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
     public static Template withIdentity(final Template t, final String name, final String mode, final boolean consume,
                                         final List<ParamDecl> params, final String encoding,
                                         final boolean ignoreErrors) {
-        return new Template(t.id(), name, mode, consume, t.guard(), params, t.declarations(),
+        return new Template(t.id(), name, mode, consume, params, t.declarations(),
                 t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), encoding, ignoreErrors);
     }
 
@@ -329,9 +329,9 @@ public final class Templates {
         if (conditions == null) {
             return "no conditions";
         }
-        final String test = GuardClause.read(conditions.test()) == null
+        final String test = Clause.read(conditions.test()) == null
                 ? "conditions (see workbench)"
-                : GuardClause.describe(conditions.test());
+                : Clause.describe(conditions.test());
         final List<String> names = new ArrayList<>();
         for (final OutputNode node : conditions.let()) {
             if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
@@ -364,18 +364,18 @@ public final class Templates {
 
     /// What the template's matches are for: a record, or only the cursor's advance (§5f).
     public static Template withRole(final Template t, final boolean consume) {
-        return new Template(t.id(), t.name(), t.mode(), consume, t.guard(), t.param(), t.declarations(),
+        return new Template(t.id(), t.name(), t.mode(), consume, t.param(), t.declarations(),
                 t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
     public static Template withBody(final Template t, final List<OutputNode> body) {
-        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(), t.declarations(),
+        return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), t.declarations(),
                 t.match(), t.conditions(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors());
     }
 
     /// A new template: a regex that matches nothing yet, everything else empty.
     public static Template create(final String name, final String mode, final boolean consume) {
-        return new Template(ProjectText.newId(), name, mode, consume, null, null, null,
+        return new Template(ProjectText.newId(), name, mode, consume, null, null,
                 new MatchExpression.Regex("", null, 0), null, null, null, null, null, false);
     }
 
@@ -454,7 +454,7 @@ public final class Templates {
     // declarations, captures or body, under an id and name of the trial's choosing
     private static Template bare(final Template template, final String id, final String name,
                                  final MatchExpression match) {
-        return new Template(id, name, null, false, null, null, null, match, null, null, null, null, template.encoding(),
+        return new Template(id, name, null, false, null, null, match, null, null, null, null, template.encoding(),
                 template.ignoreErrors());
     }
 
@@ -506,7 +506,7 @@ public final class Templates {
         final OutputNode trialDispatch = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
                 Instructions.read(TRIAL_EVENTS), mode, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH,
                 false, Dispatch.STRICT));
-        final Template document = new Template(TRIAL_DOCUMENT_ID, "document", null, false, null, null, null,
+        final Template document = new Template(TRIAL_DOCUMENT_ID, "document", null, false, null, null,
                 new MatchExpression.Source(), null, null, null, List.of(call, trialDispatch), null, false);
         final List<Template> templates = new ArrayList<>();
         templates.add(document);
@@ -517,7 +517,7 @@ public final class Templates {
                 }
             }
         } else {
-            templates.add(new Template(TRIAL_RECORD_ID, "record", mode, false, null, null, null,
+            templates.add(new Template(TRIAL_RECORD_ID, "record", mode, false, null, null,
                     new MatchExpression.Path(Route.ROOT), null, null, null, null, null, false));
         }
         return project.withTemplates(templates);

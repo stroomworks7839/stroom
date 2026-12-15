@@ -374,8 +374,7 @@ public final class ShapeshifterPaneStories {
                 // the third binding generation, and so past the cap from any cursor above it
                 capture(8, "short", "web", 0, 3));
         return new ShapeshifterTrace(true, true, input, "", frames, captures,
-                Collections.emptyList(), Collections.emptyList(), Collections.emptyList(),
-                Collections.emptyList(), Collections.emptyList(), 7L,
+                Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), 7L,
                 Collections.emptyList(), Collections.emptyList(), 412_000L);
     }
 

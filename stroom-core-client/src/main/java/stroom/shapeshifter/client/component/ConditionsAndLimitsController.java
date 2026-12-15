@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.client.component;
 
-import stroom.shapeshifter.client.model.GuardClause;
+import stroom.shapeshifter.client.model.Clause;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.Condition;
@@ -120,8 +120,8 @@ public class ConditionsAndLimitsController extends Controller {
         final Condition test = conditions == null
                 ? null
                 : conditions.test();
-        final GuardClause.Rows read = GuardClause.read(test);
-        final List<GuardClause> clauses = read == null
+        final Clause.Rows read = Clause.read(test);
+        final List<Clause> clauses = read == null
                 ? null
                 : read.rows();
         if (clauses != null) {
@@ -215,8 +215,8 @@ public class ConditionsAndLimitsController extends Controller {
     ///
     /// @param index  The row.
     /// @param clause What it says now.
-    public void onClauseChange(final int index, final GuardClause clause) {
-        final List<GuardClause> clauses = view.getClauses();
+    public void onClauseChange(final int index, final Clause clause) {
+        final List<Clause> clauses = view.getClauses();
         if (index < 0 || index >= clauses.size()) {
             return;
         }
@@ -228,7 +228,7 @@ public class ConditionsAndLimitsController extends Controller {
     ///
     /// @param index The row.
     public void onClauseRemove(final int index) {
-        final List<GuardClause> clauses = view.getClauses();
+        final List<Clause> clauses = view.getClauses();
         if (index < 0 || index >= clauses.size()) {
             return;
         }
@@ -238,9 +238,9 @@ public class ConditionsAndLimitsController extends Controller {
         view.setClauses(clauses, view.getJoin());
         if (!commitClauses(clauses)) {
             final Template template = host.template(templateId);
-            final GuardClause.Rows read = template == null || template.conditions() == null
+            final Clause.Rows read = template == null || template.conditions() == null
                     ? null
-                    : GuardClause.read(template.conditions().test());
+                    : Clause.read(template.conditions().test());
             if (read != null) {
                 view.setClauses(read.rows(), read.join());
             }
@@ -249,15 +249,15 @@ public class ConditionsAndLimitsController extends Controller {
 
     /// A row asked for.
     public void onClauseAdd() {
-        final List<GuardClause> clauses = view.getClauses();
-        clauses.add(new GuardClause("", GuardClause.Op.EQ, "", null));
+        final List<Clause> clauses = view.getClauses();
+        clauses.add(new Clause("", Clause.Op.EQ, "", null));
         // An empty clause is not yet a condition: show the row, commit when it is filled in.
         view.setClauses(clauses, view.getJoin());
     }
 
-    private static List<GuardClause> filled(final List<GuardClause> clauses) {
-        final List<GuardClause> filled = new ArrayList<>();
-        for (final GuardClause clause : clauses) {
+    private static List<Clause> filled(final List<Clause> clauses) {
+        final List<Clause> filled = new ArrayList<>();
+        for (final Clause clause : clauses) {
             if (!clause.isBlank()) {
                 filled.add(clause);
             }
@@ -267,7 +267,7 @@ public class ConditionsAndLimitsController extends Controller {
 
     // Whether the rows are what the model holds now: false where they were refused, which has
     // been said
-    private boolean commitClauses(final List<GuardClause> clauses) {
+    private boolean commitClauses(final List<Clause> clauses) {
         if (host.template(templateId) == null || readOnly) {
             return true;
         }
@@ -275,7 +275,7 @@ public class ConditionsAndLimitsController extends Controller {
         // an unchanged test is not written back.
         final Condition test;
         try {
-            test = GuardClause.write(filled(clauses), view.getJoin());
+            test = Clause.write(filled(clauses), view.getJoin());
         } catch (final ConfigException e) {
             showTestError(e.getMessage());
             return false;

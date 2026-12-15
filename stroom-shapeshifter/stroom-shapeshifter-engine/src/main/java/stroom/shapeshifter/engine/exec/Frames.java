@@ -83,7 +83,7 @@ public final class Frames {
     }
 
     /// The match frame as it stands, for [#restoreMatch] to put back: a level of records offers
-    /// each record to guards that read the parent's count, which the records before it and their
+    /// each record to conditions that read the parent's count, which the records before it and their
     /// nested levels overwrite (design 50 Q-P6).
     ///
     /// @return the count, or [#NO_MATCH] where no level has counted a match yet

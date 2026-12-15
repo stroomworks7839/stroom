@@ -4,7 +4,7 @@
  */
 .key-label {
     color: var(--form-group__label-color);
-    /* One column for match, match is, guard and body, so every control starts at the same x
+    /* One column for match, match is, conditions and body, so every control starts at the same x
        and the body's cards line up under them; in ems, so it grows with the words. */
     width: 5em;
     flex: none;

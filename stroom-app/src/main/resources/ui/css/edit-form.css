@@ -57,7 +57,7 @@
     width: 64px;
 }
 
-/* Guard clauses and limits: the mockup's step rows. */
+/* Clauses and limits: the mockup's step rows. */
 .edit-form__step-row {
     display: flex;
     align-items: center;

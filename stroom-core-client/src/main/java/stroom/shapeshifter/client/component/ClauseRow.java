@@ -16,9 +16,9 @@
 
 package stroom.shapeshifter.client.component;
 
-import stroom.shapeshifter.client.model.GuardClause;
-import stroom.shapeshifter.client.model.GuardClause.Join;
-import stroom.shapeshifter.client.model.GuardClause.Op;
+import stroom.shapeshifter.client.model.Clause;
+import stroom.shapeshifter.client.model.Clause.Join;
+import stroom.shapeshifter.client.model.Clause.Op;
 import stroom.shapeshifter.config.Cast;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.form.client.TextBox;
@@ -40,9 +40,9 @@ import java.util.Locale;
 import java.util.function.BiConsumer;
 import java.util.function.IntConsumer;
 
-/// One guard clause: *and* · variable · *not* · operator · value · as · ✕. Commits when a field
+/// One clause of a condition: *and* · variable · *not* · operator · value · as · ✕. Commits when a field
 /// is left.
-public class GuardClauseRow extends Composite {
+public class ClauseRow extends Composite {
 
     private static final Binder BINDER = GWT.create(Binder.class);
 
@@ -65,13 +65,13 @@ public class GuardClauseRow extends Composite {
     LinkButton remove;
 
     private final int index;
-    private BiConsumer<Integer, GuardClause> onChange = (at, clause) -> {
+    private BiConsumer<Integer, Clause> onChange = (at, clause) -> {
     };
     private IntConsumer onRemove = at -> {
     };
-    private GuardClause committed;
+    private Clause committed;
 
-    public GuardClauseRow(final int index, final GuardClause clause, final Join join,
+    public ClauseRow(final int index, final Clause clause, final Join join,
                           final List<String> names, final boolean enabled) {
         this.index = index;
         initWidget(BINDER.createAndBindUi(this));
@@ -157,15 +157,15 @@ public class GuardClauseRow extends Composite {
     }
 
     /// The row as it stands.
-    public GuardClause getClause() {
+    public Clause getClause() {
         // With text entry allowed the text is the value: a pick writes it, and typing replaces it.
-        return new GuardClause(variable.getText(), op.getValue(), value.getText(), as.getValue(),
+        return new Clause(variable.getText(), op.getValue(), value.getText(), as.getValue(),
                 NOT.equals(negated.getValue()));
     }
 
     private void commit() {
-        final GuardClause now = getClause();
-        // GuardClause is a value and its equality is every field a row holds, the negation
+        final Clause now = getClause();
+        // Clause is a value and its equality is every field a row holds, the negation
         // included. A second comparison here is how the negation came to be left out of one of
         // them: the first version of this compared four fields of the five.
         if (now.equals(committed)) {
@@ -178,7 +178,7 @@ public class GuardClauseRow extends Composite {
     /// Told when this row's clause changes, with the row's index and the clause it now holds.
     ///
     /// @param onChange The handler.
-    public void setOnChange(final BiConsumer<Integer, GuardClause> onChange) {
+    public void setOnChange(final BiConsumer<Integer, Clause> onChange) {
         this.onChange = onChange;
     }
 
@@ -189,7 +189,7 @@ public class GuardClauseRow extends Composite {
         this.onRemove = onRemove;
     }
 
-    interface Binder extends UiBinder<Widget, GuardClauseRow> {
+    interface Binder extends UiBinder<Widget, ClauseRow> {
 
     }
 }

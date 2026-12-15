@@ -17,8 +17,8 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.alert.client.event.AlertEvent;
+import stroom.shapeshifter.client.model.Clause;
 import stroom.shapeshifter.client.model.ControlEscapes;
-import stroom.shapeshifter.client.model.GuardClause;
 import stroom.shapeshifter.client.model.Instructions;
 import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.ReadForms;
@@ -110,7 +110,7 @@ public class InstructionEditController extends Controller {
 
     private List<List<OutputNode>> bodies = List.of();
     private OutputNode original;
-    private List<GuardClause> clauses = new ArrayList<>();
+    private List<Clause> clauses = new ArrayList<>();
     private List<SortKey> sortKeys = new ArrayList<>();
     private String conditionJson;
     // The names the card's template may read as they are now, for the offer to declare one
@@ -166,7 +166,7 @@ public class InstructionEditController extends Controller {
         });
         view.getCondition().setOnAdd(() -> {
             clauses = view.getCondition().getClauses();
-            clauses.add(new GuardClause("", GuardClause.Op.EQ, "", null));
+            clauses.add(new Clause("", Clause.Op.EQ, "", null));
             view.getCondition().setClauses(clauses, view.getCondition().getJoin());
         });
         view.getCondition().setOnJson(text -> conditionJson = text);
@@ -683,7 +683,7 @@ public class InstructionEditController extends Controller {
                     // An if with no clause is not an instruction, so its first is there already,
                     // whether the card is new or is another kind made an if. An if read from the
                     // project has its own clauses, and the form fills them
-                    clauses = new ArrayList<>(List.of(new GuardClause("", GuardClause.Op.EQ, "", null)));
+                    clauses = new ArrayList<>(List.of(new Clause("", Clause.Op.EQ, "", null)));
                     v.getCondition().setClauses(clauses, v.getCondition().getJoin());
                 }
                 break;
@@ -1027,7 +1027,7 @@ public class InstructionEditController extends Controller {
     }
 
     private void condition(final Condition test) {
-        final GuardClause.Rows read = GuardClause.read(test);
+        final Clause.Rows read = Clause.read(test);
         if (read != null) {
             clauses = new ArrayList<>(read.rows());
             view.getCondition().setClauses(clauses, read.join());
@@ -1446,13 +1446,13 @@ public class InstructionEditController extends Controller {
             final String text = view.getCondition().getJson();
             return ProjectJson.readCondition(JsonText.parse(text));
         }
-        final List<GuardClause> filled = new ArrayList<>();
-        for (final GuardClause clause : view.getCondition().getClauses()) {
+        final List<Clause> filled = new ArrayList<>();
+        for (final Clause clause : view.getCondition().getClauses()) {
             if (!clause.isBlank()) {
                 filled.add(clause);
             }
         }
-        final Condition condition = GuardClause.write(filled, view.getCondition().getJoin());
+        final Condition condition = Clause.write(filled, view.getCondition().getJoin());
         if (condition == null) {
             throw new ConfigException("An if needs a test");
         }

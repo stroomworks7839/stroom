@@ -164,7 +164,7 @@ public final class ShapeshifterLibraryStories {
                  "inputOffset": 92, "inputLength": 87, "contentOffset": 92, "contentLength": 87}
               ],
               "captures": [],
-              "groups": [], "attempts": [], "guards": [],
+              "groups": [], "attempts": [],
               "attemptsSeen": 2,
               "timings": [
                 {"templateId": "00000000-0000-0000-0000-000000000001", "attempts": 2, "matched": 2, "nanos": 0}

@@ -246,7 +246,7 @@ final class ReferenceCheck {
         return implicit.contains(new NamedUse(template, name));
     }
 
-    /// Walk one template, once, in authored order, before [#report()]: guard, then where,
+    /// Walk one template, once, in authored order, before [#report()]: conditions,
     /// captures, then body, which is the order that decides which of two unknown names a
     /// template reports.
     void template(final Template template) {
@@ -281,9 +281,6 @@ final class ReferenceCheck {
             if (capture.as() != null) {
                 castCaptures.add(new CastCapture(template.name(), capture.name()));
             }
-        }
-        if (template.guard() != null) {
-            condition(template.guard());
         }
         if (template.conditions() != null) {
             // The conditions' names are their own, declared in place as a loop's are (design 51 §6.3)

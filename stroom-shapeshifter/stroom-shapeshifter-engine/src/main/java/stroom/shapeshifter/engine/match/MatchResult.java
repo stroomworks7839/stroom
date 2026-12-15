@@ -48,8 +48,7 @@ public record MatchResult(TypedValue[] groups, int advance, int matchStart) {
     private static final MatchResult EMPTY = new MatchResult(new TypedValue[0], 0, 0);
 
     /// A result with no groups, for the places that need a match-shaped nothing. One shared
-    /// instance: a zero-length array has nothing to mutate, and a guard is evaluated against
-    /// it once per template per level entry.
+    /// instance: a zero-length array has nothing to mutate.
     public static MatchResult empty() {
         return EMPTY;
     }

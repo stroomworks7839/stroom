@@ -32,7 +32,7 @@ import stroom.shapeshifter.regex.BytePattern;
 /// [CompiledMatch.Regex] since design 10, the step interpreter's regex step since design
 /// 29 phase 2 (retired by design 38), the body's regex replace since phase 3, and now
 /// conditions. It also takes the map out of the run: `ConditionEvaluator.evaluate` no longer
-/// takes one, so nothing threads it through a guard evaluation on every template on every
+/// takes one, so nothing threads it through a condition's evaluation on every template on every
 /// record.
 ///
 /// **The references are compiled too, since design 30 phase 6.** They were not, and the

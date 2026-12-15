@@ -1,5 +1,5 @@
 /*
- * One clause of a guard or a sort key (GuardClauseRow, SortKeyRow): its variable,
+ * One clause of a condition or a sort key (ClauseRow, SortKeyRow): its variable,
  * operator, value, and the name it captures into.
  */
 .clause-row__variable {

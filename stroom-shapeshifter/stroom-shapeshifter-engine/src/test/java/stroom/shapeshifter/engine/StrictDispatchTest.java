@@ -180,21 +180,24 @@ class StrictDispatchTest {
         assertThat(result.messages()).noneMatch(m -> m.severity() == Severity.ERROR);
     }
 
-    /// Design 27 ruling 11: a classify guard is evaluated once on the way in, like every other
-    /// mode's, so it cannot see a sibling's capture bound by an earlier match in the same pass.
-    /// Before, has_b's guard ran after has_a had matched and bound "seen", and has_b ran.
+    /// Under classify, a template's conditions see what an earlier sibling captured for the same
+    /// content: every template runs on the one content in list order, and reading what an earlier
+    /// one set is what classify is for (design 51, step 4d). This replaces design 27 ruling 11,
+    /// which had the guard decided once on the way in. Without has_a's match, has_b's conditions
+    /// fail, so the capture is what lets has_b run.
     @Test
-    void classifyGuardsAreEvaluatedOnceOnTheWayIn() {
-        final Run result = run(project(4, "classify",
-                row("02", "has_a", "a", ", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],"
-                        + " \"captures\": [{\"name\": \"seen\", \"select\": {\"group\": 0}}]",
+    void classifyConditionsSeeAnEarlierSiblingsCapture() {
+        final String json = project(4, "classify",
+                row("02", "has_a", "a", ", \"captures\": [{\"name\": \"seen\", \"select\": {\"group\": 0}}]",
                         "{\"value-of\": {\"parts\": [{\"text\": \"[A]\"}]}}") + ",\n"
-                + row("03", "has_b", "b",
-                        ", \"guard\": {\"exists\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"seen\","
-                        + " \"group\": 0}}]}}}",
-                        "{\"value-of\": {\"parts\": [{\"text\": \"[B]\"}]}}")),
-                "xaxb");
-        assertThat(result.output()).isEqualTo("[A]");
+                + row("03", "has_b", "b", "", "{\"value-of\": {\"parts\": [{\"text\": \"[B]\"}]}}")
+                        .replace("{\"pattern\": \"b\"}}", "{\"pattern\": \"b\"}, \"conditions\": {\"test\":"
+                                 + " {\"exists\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"seen\","
+                                 + " \"group\": 0}}]}}}}}"))
+                .replace("\"match\": \"source\",",
+                        "\"match\": \"source\", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],");
+        assertThat(run(json, "xaxb").output()).isEqualTo("[A][B]");
+        assertThat(run(json, "xb").output()).isEmpty();
     }
 
     @Test

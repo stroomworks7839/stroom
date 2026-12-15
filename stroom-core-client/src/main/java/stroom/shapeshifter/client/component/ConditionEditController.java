@@ -17,7 +17,7 @@
 package stroom.shapeshifter.client.component;
 
 import stroom.alert.client.event.AlertEvent;
-import stroom.shapeshifter.client.model.GuardClause;
+import stroom.shapeshifter.client.model.Clause;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.json.JsonText;
@@ -42,7 +42,7 @@ public class ConditionEditController extends Controller {
 
     private final ConditionEdit view;
 
-    private List<GuardClause> clauses = new ArrayList<>();
+    private List<Clause> clauses = new ArrayList<>();
     private String json;
 
     @Inject
@@ -63,7 +63,7 @@ public class ConditionEditController extends Controller {
         });
         view.getClauses().setOnAdd(() -> {
             clauses = view.getClauses().getClauses();
-            clauses.add(new GuardClause("", GuardClause.Op.EQ, "", null));
+            clauses.add(new Clause("", Clause.Op.EQ, "", null));
             view.getClauses().setClauses(clauses, view.getClauses().getJoin());
         });
         view.getClauses().setOnJson(text -> json = text);
@@ -72,7 +72,7 @@ public class ConditionEditController extends Controller {
     public void read(final Condition condition, final List<String> names) {
         view.getClauses().setNames(names);
         view.getClauses().setError(null);
-        final GuardClause.Rows read = GuardClause.read(condition);
+        final Clause.Rows read = Clause.read(condition);
         if (read != null) {
             clauses = new ArrayList<>(read.rows());
             json = null;
@@ -91,13 +91,13 @@ public class ConditionEditController extends Controller {
             if (view.getClauses().isWireForm()) {
                 condition = ProjectJson.readCondition(JsonText.parse(view.getClauses().getJson()));
             } else {
-                final List<GuardClause> filled = new ArrayList<>();
-                for (final GuardClause clause : view.getClauses().getClauses()) {
+                final List<Clause> filled = new ArrayList<>();
+                for (final Clause clause : view.getClauses().getClauses()) {
                     if (!clause.isBlank()) {
                         filled.add(clause);
                     }
                 }
-                condition = GuardClause.write(filled, view.getClauses().getJoin());
+                condition = Clause.write(filled, view.getClauses().getJoin());
             }
             if (condition == null) {
                 throw new ConfigException("A branch needs a condition");

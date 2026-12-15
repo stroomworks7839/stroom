@@ -198,7 +198,7 @@ public final class ShapeshifterEditorStories {
         {"frameId": 4, "name": "key", "value": "level", "contentOffset": 0, "contentLength": 5},
         {"frameId": 4, "name": "value", "value": "warn", "contentOffset": 6, "contentLength": 4}
       ],
-      "groups": [], "attempts": [], "guards": [],
+      "groups": [], "attempts": [],
       "attemptsSeen": 3,
       "timings": [
         {"templateId": "00000000-0000-0000-0000-000000000002", "attempts": 3, "matched": 2, "nanos": 0},
@@ -264,7 +264,7 @@ public final class ShapeshifterEditorStories {
         {"parentFrameId": 0, "templateId": "00000000-0000-0000-0000-000000000002", "matched": true,
          "inputOffset": 49, "contentOffset": 49, "nanos": 0}
       ],
-      "guards": [], "instructions": [], "outputs": [], "messages": [], "timings": [],
+      "instructions": [], "outputs": [], "messages": [], "timings": [],
       "attemptsSeen": 3, "runNanos": 1000
     }""";
 

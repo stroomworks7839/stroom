@@ -217,7 +217,7 @@ public final class Instructions {
         } else if (node instanceof CallTemplate c) {
             return c.name();
         } else if (node instanceof If i) {
-            return GuardClause.describe(i.test());
+            return Clause.describe(i.test());
         } else if (node instanceof Choose c) {
             return c.when().size() + (c.when().size() == 1
                     ? " branch"

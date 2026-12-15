@@ -1,5 +1,5 @@
 /*
- * The chrome every workbench pane's form shares (Delimiter, GuardAndLimits, Parts,
+ * The chrome every workbench pane's form shares (Delimiter, ConditionsAndLimits, Parts,
  * PatternTree, Regex and the rest): headings and their notes, sections, errors, the lint
  * beneath a pattern, and the toolbar above them.
  */

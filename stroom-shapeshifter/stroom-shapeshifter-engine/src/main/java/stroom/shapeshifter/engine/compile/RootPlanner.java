@@ -177,7 +177,7 @@ final class RootPlanner {
     }
 
     /// Whether a stream root's document reads its input once and does nothing else with it (design
-    /// 50 Q-S1): it has no guard, its one reference to its group 0, a capture of it counted as one,
+    /// 50 Q-S1): its one reference to its group 0, a capture of it counted as one,
     /// is its one apply-templates, which reads, and no for-each or for-each-group runs it more than
     /// once.
     ///
@@ -186,7 +186,7 @@ final class RootPlanner {
     /// @param reads         what each dispatch reads
     /// @return whether its input can be handed to it read once in order
     static boolean readsOnce(final Template document, final int documentReads, final Reads reads) {
-        return document.guard() == null && documentReads == 1 && reads.only(document, document.body())
+        return documentReads == 1 && reads.only(document, document.body())
                && applies(document, document.body(), false, reads) == 1 && !handsOn(document, reads);
     }
 

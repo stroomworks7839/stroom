@@ -97,7 +97,7 @@ final class BodyCompiler {
     private final Map<CompiledOp.Apply, Reads.Read> recordApplies = new LinkedHashMap<>();
 
     /// What each template reads of its groups, path by path, by the template (design 51 M15): the
-    /// interner's, as the template's body began to compile, which its captures and guard add to.
+    /// interner's, as the template's body began to compile, which its captures and conditions add to.
     private final Map<Template, FieldReads> fieldReads = new IdentityHashMap<>();
 
     /// The nodes the record templates build whole, and why, said once [#link] has resolved them.

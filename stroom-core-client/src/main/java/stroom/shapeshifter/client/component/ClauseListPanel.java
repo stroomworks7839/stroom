@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.client.component;
 
-import stroom.shapeshifter.client.model.GuardClause;
-import stroom.shapeshifter.client.model.GuardClause.Join;
+import stroom.shapeshifter.client.model.Clause;
+import stroom.shapeshifter.client.model.Clause.Join;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.component.client.Component;
 import stroom.widget.form.client.TextArea;
@@ -35,7 +35,7 @@ import java.util.function.IntConsumer;
 
 /// A condition as clause rows joined by *and* or by *or*, each row optionally negated, with
 /// *+ clause* — or as its wire form when the rows cannot express it: the one condition editor,
-/// shared by the guard, `if` and `when` (design 43 §4.2).
+/// shared by the conditions, `if` and `when` (design 43 §4.2).
 ///
 /// <p>The join is one choice above the rows rather than a word between each pair, because a
 /// condition in the corpus is an *and* or an *or* and never a mixture (design 46 §7.2). Mixing
@@ -52,12 +52,12 @@ public class ClauseListPanel extends Component {
     private final FlowPanel jsonPanel = new FlowPanel();
     private final TextArea json = new TextArea();
     private final Label error = new Label();
-    private final List<GuardClauseRow> rowWidgets = new ArrayList<>();
+    private final List<ClauseRow> rowWidgets = new ArrayList<>();
 
     private List<String> names = List.of();
     private boolean enabled = true;
     private String committedJson = "";
-    private BiConsumer<Integer, GuardClause> onChange = (at, clause) -> {
+    private BiConsumer<Integer, Clause> onChange = (at, clause) -> {
     };
     private IntConsumer onRemove = at -> {
     };
@@ -87,7 +87,7 @@ public class ClauseListPanel extends Component {
         join.addValueChangeHandler(event -> {
             // The word between the rows was baked in when they were built, so the rows are
             // rebuilt before anyone is told: otherwise the picker reads "any" while the rows
-            // still say "and", and the guard the author sees is not the one being written.
+            // still say "and", and the condition the author sees is not the one being written.
             setClauses(getClauses(), event.getValue());
             onJoin.accept(event.getValue());
         });
@@ -128,7 +128,7 @@ public class ClauseListPanel extends Component {
     /// Told when a clause changes, with its index and the clause it now holds.
     ///
     /// @param onChange The handler.
-    public void setOnChange(final BiConsumer<Integer, GuardClause> onChange) {
+    public void setOnChange(final BiConsumer<Integer, Clause> onChange) {
         this.onChange = onChange;
     }
 
@@ -171,7 +171,7 @@ public class ClauseListPanel extends Component {
     }
 
     /// Show the condition as rows; the wire form goes.
-    public void setClauses(final List<GuardClause> list, final Join how) {
+    public void setClauses(final List<Clause> list, final Join how) {
         join.setValue(how == null
                 ? Join.ALL
                 : how, false);
@@ -179,7 +179,7 @@ public class ClauseListPanel extends Component {
         rows.clear();
         rowWidgets.clear();
         for (int i = 0; i < list.size(); i++) {
-            final GuardClauseRow row = new GuardClauseRow(i, list.get(i), join.getValue(), names,
+            final ClauseRow row = new ClauseRow(i, list.get(i), join.getValue(), names,
                     enabled);
             row.setOnChange((at, clause) -> onChange.accept(at, clause));
             row.setOnRemove(at -> onRemove.accept(at));
@@ -209,9 +209,9 @@ public class ClauseListPanel extends Component {
     }
 
     /// The rows as they stand; empty when the wire form is showing.
-    public List<GuardClause> getClauses() {
-        final List<GuardClause> list = new ArrayList<>();
-        for (final GuardClauseRow row : rowWidgets) {
+    public List<Clause> getClauses() {
+        final List<Clause> list = new ArrayList<>();
+        for (final ClauseRow row : rowWidgets) {
             list.add(row.getClause());
         }
         return list;

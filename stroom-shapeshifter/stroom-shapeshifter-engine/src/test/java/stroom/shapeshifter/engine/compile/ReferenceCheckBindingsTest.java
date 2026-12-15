@@ -133,14 +133,14 @@ class ReferenceCheckBindingsTest {
         final OutputNode read = new OutputNode.ValueOf(new RefExpression(
                 List.of(new RefExpression.RefPart.Capture(name, group, null))));
         final Template line = new Template(
-                UUID.randomUUID().toString(), "line", "doc", false, null, List.of(), declared("seed", name),
+                UUID.randomUUID().toString(), "line", "doc", false, List.of(), declared("seed", name),
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
                 List.of(read),
                 null, false);
         final Template source = new Template(
-                UUID.randomUUID().toString(), "source", null, false, null, List.of(), List.of(),
+                UUID.randomUUID().toString(), "source", null, false, List.of(), List.of(),
                 new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
@@ -154,7 +154,7 @@ class ReferenceCheckBindingsTest {
     /// The binder writes the name; the instruction after it reads the same name back.
     private static Project project(final OutputNode binder, final String bound) {
         final Template line = new Template(
-                UUID.randomUUID().toString(), "line", "doc", false, null, List.of(),
+                UUID.randomUUID().toString(), "line", "doc", false, List.of(),
                 // tokenize fills a list with the pieces; every other binder binds one value
                 declared(binder instanceof OutputNode.Tokenize ? Declaration.Type.LIST : Declaration.Type.SCALAR,
                         "seed", bound),
@@ -167,7 +167,7 @@ class ReferenceCheckBindingsTest {
                         : ref(bound))),
                 null, false);
         final Template source = new Template(
-                UUID.randomUUID().toString(), "source", null, false, null, List.of(), List.of(),
+                UUID.randomUUID().toString(), "source", null, false, List.of(), List.of(),
                 new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
                 List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(

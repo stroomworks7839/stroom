@@ -204,8 +204,7 @@ class InstructionHuesTest {
     private static TraceModel model(final List<Frame> frames, final List<OutputSpan> outputs,
                                     final List<Instruction> instructions) {
         return new TraceModel(new ShapeshifterTrace(true, true, "", OUTPUT, frames,
-                Collections.emptyList(), Collections.emptyList(), outputs, Collections.emptyList(),
-                Collections.emptyList(), instructions, 7L,
+                Collections.emptyList(), Collections.emptyList(), outputs, Collections.emptyList(), instructions, 7L,
                 Collections.emptyList(), Collections.emptyList(), 412_000L));
     }
 

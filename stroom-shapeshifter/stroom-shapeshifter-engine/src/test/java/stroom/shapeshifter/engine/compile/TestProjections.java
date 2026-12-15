@@ -45,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /// What a reader is told to build of each record, and which nodes are built whole and why (design
 /// 51 M15, step 3f): the paths the templates read, as the compiler sees them in their bodies,
-/// captures and guards, and in the templates of the modes they dispatch nodes into.
+/// captures and conditions, and in the templates of the modes they dispatch nodes into.
 class TestProjections {
 
     @Test
@@ -99,7 +99,7 @@ class TestProjections {
     }
 
     @Test
-    void aGuardsPathsAreRead() {
+    void theConditionsPathsAreRead() {
         final Compiled compiled = compile(record("t",
                 "{\"eq\": {\"left\": {\"ref\": " + get(label("b"), "k") + "}, \"right\": {\"value\": \"y\"}}}",
                 valueOf(get(label("b"), "v"))) + ",\n" + record("rest", null, ""));
@@ -220,19 +220,21 @@ class TestProjections {
             """;
 
     // A path template in mode `events`
-    private static String record(final String name, final String guard, final String body) {
-        return record(name, "events", guard, body);
+    private static String record(final String name, final String test, final String body) {
+        return record(name, "events", test, body);
     }
 
-    // A path template in a mode, with the guard and body given
+    // A path template in a mode, with the conditions' test, or null for none, and the body given
     private static String record(final String name,
                                  final String mode,
-                                 final String guard,
+                                 final String test,
                                  final String body) {
+        final String match = test == null
+                ? "\"path\""
+                : "{\"path\": {}, \"conditions\": {\"test\": " + test + "}}";
         return "{\"id\": \"00000000-0000-0000-0000-" + String.format("%012x", Math.abs(name.hashCode()))
                + "\", \"name\": \"" + name + "\", \"mode\": \"" + mode + "\","
-               + (guard == null ? "" : " \"guard\": " + guard + ",")
-               + " \"match\": \"path\", \"body\": [" + body + "]}";
+               + " \"match\": " + match + ", \"body\": [" + body + "]}";
     }
 
     // A value-of of a reference, and a semicolon

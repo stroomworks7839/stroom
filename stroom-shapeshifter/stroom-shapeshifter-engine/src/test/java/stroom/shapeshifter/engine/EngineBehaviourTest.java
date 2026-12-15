@@ -34,8 +34,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// Engine behaviour the fixtures cannot reach, ported from the Rust crate's suite.
 ///
 /// Every fixture fits in one buffer, so nothing in the corpus exercises chunking — the one
-/// limitation this port deliberately kept (D33). No fixture uses `call-template` either, and
-/// only DS3 import produces a guard. Those are exactly the places where a port can be wrong and
+/// limitation this port deliberately kept (D33). No fixture uses `call-template` either.
+/// Those are exactly the places where a port can be wrong and
 /// still show 48 of 48.
 class EngineBehaviourTest {
 
@@ -519,31 +519,32 @@ class EngineBehaviourTest {
     }
 
     // -----------------------------------------------------------------------------------
-    // Guards
+    // Conditions
     // -----------------------------------------------------------------------------------
 
     @Test
-    void guardStopsATemplateBeforeItMatches() {
+    void conditionsThatFailStopATemplateMatching() {
         final String config = """
                 {
-                  "name": "guard", "version": 3,
+                  "name": "conditions", "version": 3,
                   "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "row"}}]},
-                    {"id": "00000000-0000-0000-0000-000000000002", "name": "guarded", "mode": "row",
-                     "guard": {"eq": {"left": {"ref": {"parts": [{"text": "no"}]}, "as": "string"},
-                                      "right": {"value": "yes", "as": "string"}}},
-                     "match": {"delimiter": {"delimiter": "\\n"}},
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "conditional", "mode": "row",
+                     "match": {"delimiter": {"delimiter": "\\n"},
+                               "conditions": {"test": {"eq": {
+                                       "left": {"ref": {"parts": [{"text": "no"}]}, "as": "string"},
+                                       "right": {"value": "yes", "as": "string"}}}}},
                      "body": [{"text": "matched"}]}
                   ]
                 }
                 """;
         final Run result = run(config, "a\nb\n");
 
-        // Nothing is written, and the report that follows accuses nobody in particular: a guard
-        // that says "not mine" is a template declining, so what gets reported is the level's
+        // Nothing is written, and the report that follows accuses nobody in particular: conditions
+        // that fail are a template declining, so what gets reported is the level's
         // failure to match the content — DS3's own message — not the template's failure to
         // consume it (D34).
         assertThat(result.output()).isEmpty();
@@ -802,7 +803,7 @@ class EngineBehaviourTest {
         // value. Real DS3 does exactly this — its clear only happens on the first *store* of a
         // sequence, and a template that never matches never stores. A configuration that does
         // not want the leak anchors its patterns and lets absence mean absence per record type,
-        // or guards its references.
+        // or tests its references.
         assertThat(run(STALE_CONFIG, "x=a,x=b;y=z").output()).isEqualTo("<b><b>");
     }
 

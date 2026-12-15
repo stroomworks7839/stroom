@@ -41,8 +41,8 @@ import java.util.Map;
 ///
 /// Owns the interned patterns as state, because the order matters and is easy to get wrong
 /// from outside: a body's compiled form resolves its regex replaces against the interned map,
-/// so a template's guard and body patterns are interned before its body is compiled. The key
-/// is text, flags and encoding (design 19; design 27 ruling 9): guards and bodies match
+/// so a template's body and conditions' patterns are interned before its body is compiled. The key
+/// is text, flags and encoding (design 19; design 27 ruling 9): bodies and conditions match
 /// resolved values, internal form, UTF-8 whatever the feed's encoding, and only the match
 /// vocabulary sees feed bytes and compiles for the template's encoding.
 final class MatchCompiler {
@@ -69,9 +69,6 @@ final class MatchCompiler {
                           final Encoding matchEncoding,
                           final Interner names) {
         names.labels(null);
-        if (template.guard() != null) {
-            collect(template.guard(), template);
-        }
         collect(template.body(), template);
         if (template.conditions() != null) {
             collect(template.conditions().let(), template);

@@ -192,13 +192,6 @@ class TestRootPlanner {
     }
 
     @Test
-    void aGuardDoesNotReadItOnce() {
-        final String guard = "\"guard\": {\"exists\": {\"select\": {\"parts\": [{\"text\": \"x\"}]}}},";
-
-        assertThat(plan(guard, "[" + READ + "]").readsOnce()).isFalse();
-    }
-
-    @Test
     void aReadersCallOfABinaryFormatReadsTheInputAsBinaryWhereverItsEventsGo() {
         final FormatRegistry formats = FormatRegistry.builder().register(new Binary()).build();
         final String call = CALL.replace("\"json\"", "\"binary\"");
@@ -333,7 +326,6 @@ class TestRootPlanner {
                 ,
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "header", "body": []}""";
         final String call = "{\"call-template\": {\"name\": \"header\", \"with-param\": []}}";
-        final String guard = "\"guard\": {\"exists\": {\"select\": {\"parts\": [{\"text\": \"x\"}]}}},";
         return Stream.of(
                 Arguments.of("read twice", project("", "[" + READ + ", " + READ_AGAIN + "]", "")),
                 Arguments.of("read in a for-each", project(items, "[{\"for-each\": {\"select\": \"items\", "
@@ -344,7 +336,6 @@ class TestRootPlanner {
                 Arguments.of("captured", project(captures, "[" + READ + "]", "")),
                 Arguments.of("its size asked", project("", "[" + READ + ", " + size + "]", "")),
                 Arguments.of("a template called", project("", "[" + READ + ", " + call + "]", header)),
-                Arguments.of("a guard", project(guard, "[" + READ + "]", "")),
                 Arguments.of("a reader's events handed on", project("", "[" + CALL + ", " + HAND_ON + "]", HANDED)),
                 Arguments.of("a reader's events dispatched and handed on",
                         project("", "[" + CALL + ", " + DISPATCH + ", " + HAND_ON + "]", HANDED)),

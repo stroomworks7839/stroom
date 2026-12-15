@@ -38,9 +38,9 @@ names. Its **body** is a flat sequence of instructions that write the output, an
 instructions can hand a captured group down to another set of templates, which is how a record
 becomes fields and a field becomes parts.
 
-Dispatch is three stages, cheapest first: the **mode** decides whether a template is a candidate
-at all, the **guard** is a condition over what is already known, and only then is the match
-tried. The templates of a mode are dispatched as iterated ordered choice — `(A|B|C)*`, DS3's own
+Dispatch is in stages: the **mode** decides whether a template is a candidate at all, then the
+match is tried, and the **conditions** beside it decide whether what it matched is taken; conditions
+that read nothing the match found are decided before it is tried. The templates of a mode are dispatched as iterated ordered choice — `(A|B|C)*`, DS3's own
 model ([D34](../design/00-decisions.md)): each pass the first template that matches wins one
 match, and the choice re-opens. Content a match skips, and content nothing can match, is
 reported rather than lost, gated by the dispatching container's `ignore_errors`.

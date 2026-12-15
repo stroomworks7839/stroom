@@ -132,10 +132,10 @@ class TestMatchCompiler {
     }
 
     @Test
-    void aCallIsTakenToReadGroupZeroAndSoIsAGuard() {
+    void aCallIsTakenToReadGroupZeroAndSoAreConditions() {
         // A callee's body runs against the caller's match, and is compiled on its own; a record
-        // template's guard is decided for each record (design 50 Q-P6), so what it reads of group 0
-        // it reads of the record.
+        // template's conditions are decided for each record (design 50 Q-P6), so what they read of
+        // group 0 they read of the record.
         compile("""
                 {"name": "records", "version": 5,
                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
@@ -150,9 +150,10 @@ class TestMatchCompiler {
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "emit",
                    "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
                 """);
-        compile(project("\"path\"", ", \"body\": [" + label("a") + "], \"guard\": {\"eq\": {"
-                                     + "\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-                                     + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}"));
+        compile(project("{\"path\": {}, \"conditions\": {\"test\": {\"eq\": {"
+                        + "\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
+                        + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}}}",
+                ", \"body\": [" + label("a") + "]"));
 
         assertThat(images).containsExactly(true, true);
     }

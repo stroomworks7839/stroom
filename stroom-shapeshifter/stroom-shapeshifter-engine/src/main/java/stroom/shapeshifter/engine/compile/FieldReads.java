@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.Set;
 
 /// What one template reads of its match's groups, path by path (design 51 M15), as its body,
-/// captures and guard compile: of each group, the node read whole and why, or the members read of
+/// captures and conditions compile: of each group, the node read whole and why, or the members read of
 /// it, or the modes it is dispatched into, which are followed once every template has compiled.
 ///
 /// Only a record template's are asked for: its groups are a record's fields, and a reader builds

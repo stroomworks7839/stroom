@@ -68,7 +68,7 @@ class SampleExperimentTest {
         assertThat(bare.consume()).as("never skipping: skipped bytes open no frame, and frames "
                                       + "are all the sample has").isFalse();
         assertThat(bare.mode()).as("at the root, whatever mode it had").isNull();
-        assertThat(bare.guard()).isNull();
+        assertThat(bare.conditions()).isNull();
         assertThat(bare.matchLimits()).as("no limits: every match").isEqualTo(new MatchLimits(0, -1, null));
         assertThat(bare.declarations()).isEmpty();
         assertThat(bare.captures()).isEmpty();

@@ -34,7 +34,7 @@ import java.time.format.DateTimeParseException;
 /// Two `Bytes` compare **on their bytes, unsigned**, with no decode. This is not
 /// an approximation: UTF-8 is injective, so byte equality is string equality, and UTF-8's
 /// unsigned lexicographic byte order is exactly code-point order. The hottest comparison
-/// site in the engine — a guard, run per dispatch attempt — allocates nothing.
+/// site in the engine — a template's conditions, decided per dispatch attempt — allocates nothing.
 public final class Comparisons {
 
     private Comparisons() {

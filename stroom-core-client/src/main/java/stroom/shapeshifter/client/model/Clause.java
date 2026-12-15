@@ -30,8 +30,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-/// One row of the guard editor — *variable · operator · value*, optionally negated (design 18
-/// §5.6) — and the reading of a [Condition] as rows joined by *and* or by *or*. A guard the rows
+/// One row of a condition's editor — *variable · operator · value*, optionally negated (design 18
+/// §5.6) — and the reading of a [Condition] as rows joined by *and* or by *or*: a template's
+/// conditions' test, an `if`'s or a `when`'s. A condition the rows
 /// cannot express (a comparison between two references, a path reference, or any nesting deeper
 /// than one level) reads as null, and the editor shows its wire form instead: the model is the
 /// whole vocabulary, the rows are the common case.
@@ -47,7 +48,7 @@ import java.util.Objects;
 /// name or a counter. A comparison of a bare group, a label, a path or an accessor is still the
 /// wire form's, whatever its shape, and that is now the commoner reason to see JSON: 77 of the
 /// 476 remain on it, where 234 did before the rows learnt *or* and *not*.
-public final class GuardClause {
+public final class Clause {
 
     /// The operators a row offers, spelt as the wire format spells them.
     public enum Op {
@@ -97,11 +98,11 @@ public final class GuardClause {
     private final Cast as;
     private final boolean negated;
 
-    public GuardClause(final String variable, final Op op, final String value, final Cast as) {
+    public Clause(final String variable, final Op op, final String value, final Cast as) {
         this(variable, op, value, as, false);
     }
 
-    public GuardClause(final String variable, final Op op, final String value, final Cast as,
+    public Clause(final String variable, final Op op, final String value, final Cast as,
                        final boolean negated) {
         this.variable = variable == null
                 ? ""
@@ -140,13 +141,13 @@ public final class GuardClause {
     ///
     /// @param negate Whether it holds where the clause does not.
     /// @return The row.
-    public GuardClause withNegated(final boolean negate) {
-        return new GuardClause(variable, op, value, as, negate);
+    public Clause withNegated(final boolean negate) {
+        return new Clause(variable, op, value, as, negate);
     }
 
     @Override
     public boolean equals(final Object other) {
-        return other instanceof GuardClause that
+        return other instanceof Clause that
                && variable.equals(that.variable)
                && op == that.op
                && value.equals(that.value)
@@ -164,27 +165,27 @@ public final class GuardClause {
         return op != null && op.takesVariable() && variable.trim().isEmpty() && value.trim().isEmpty();
     }
 
-    /// The rows a guard reads as, or null when the rows cannot say it.
+    /// The rows a condition reads as, or null when the rows cannot say it.
     ///
-    /// @param guard The guard, or null for none.
-    /// @return Its rows and how they are joined, or null for a guard that must be edited as its
+    /// @param condition The condition, or null for none.
+    /// @return Its rows and how they are joined, or null for a condition that must be edited as its
     /// wire form.
-    public static Rows read(final Condition guard) {
-        if (guard == null) {
+    public static Rows read(final Condition condition) {
+        if (condition == null) {
             return new Rows(new ArrayList<>(), Join.ALL);
         }
-        final Join join = guard instanceof Condition.Or
+        final Join join = condition instanceof Condition.Or
                 ? Join.ANY
                 : Join.ALL;
         final List<Condition> parts;
-        if (guard instanceof Condition.And and) {
+        if (condition instanceof Condition.And and) {
             parts = and.conditions();
-        } else if (guard instanceof Condition.Or or) {
+        } else if (condition instanceof Condition.Or or) {
             parts = or.conditions();
         } else {
-            parts = List.of(guard);
+            parts = List.of(condition);
         }
-        final List<GuardClause> clauses = new ArrayList<>();
+        final List<Clause> clauses = new ArrayList<>();
         for (final Condition part : parts) {
             // A part may be negated, and that is the only nesting the rows allow: a not of
             // anything but a clause — not(not(x)), not(and(...)) — belongs to the wire form.
@@ -192,7 +193,7 @@ public final class GuardClause {
             final Condition inner = negated
                     ? ((Condition.Not) part).condition()
                     : part;
-            final GuardClause clause = readOne(inner);
+            final Clause clause = readOne(inner);
             if (clause == null) {
                 return null;
             }
@@ -201,7 +202,7 @@ public final class GuardClause {
         return new Rows(clauses, join);
     }
 
-    private static GuardClause readOne(final Condition c) {
+    private static Clause readOne(final Condition c) {
         if (c instanceof Compare compare) {
             final Operand left = compare.left();
             final Operand right = compare.right();
@@ -211,7 +212,7 @@ public final class GuardClause {
             final String variable = ProjectJson.refOrName(left.ref());
             return variable == null
                     ? null
-                    : new GuardClause(variable, Op.valueOf(compare.op().name()), spell(right.literal()), left.as());
+                    : new Clause(variable, Op.valueOf(compare.op().name()), spell(right.literal()), left.as());
         } else if (c instanceof Condition.Matches m) {
             return simple(m.select(), Op.MATCHES, m.pattern());
         } else if (c instanceof Condition.Contains m) {
@@ -221,18 +222,18 @@ public final class GuardClause {
         } else if (c instanceof Condition.Exists e) {
             return simple(e.select(), Op.EXISTS, "");
         } else if (c instanceof Condition.IsFirst) {
-            return new GuardClause("", Op.IS_FIRST, "", null);
+            return new Clause("", Op.IS_FIRST, "", null);
         } else if (c instanceof Condition.IsLast) {
-            return new GuardClause("", Op.IS_LAST, "", null);
+            return new Clause("", Op.IS_LAST, "", null);
         }
         return null;
     }
 
-    private static GuardClause simple(final RefExpression ref, final Op op, final String value) {
+    private static Clause simple(final RefExpression ref, final Op op, final String value) {
         final String variable = ProjectJson.refOrName(ref);
         return variable == null
                 ? null
-                : new GuardClause(variable, op, value, null);
+                : new Clause(variable, op, value, null);
     }
 
     /// A literal as the value field shows it: text in quotes, so that "123" and 123 stay apart.
@@ -249,14 +250,14 @@ public final class GuardClause {
         return "";
     }
 
-    /// The guard the rows mean: null for none, the one clause for one, else joined.
+    /// The condition the rows mean: null for none, the one clause for one, else joined.
     ///
     /// @param clauses The rows.
     /// @param join    How they are joined, where there is more than one.
     /// @return The condition, or null where there are no rows.
-    public static Condition write(final List<GuardClause> clauses, final Join join) {
+    public static Condition write(final List<Clause> clauses, final Join join) {
         final List<Condition> conditions = new ArrayList<>();
-        for (final GuardClause clause : clauses) {
+        for (final Clause clause : clauses) {
             final Condition condition = clause.toCondition();
             conditions.add(clause.isNegated()
                     ? new Condition.Not(condition)
@@ -332,21 +333,21 @@ public final class GuardClause {
     /// One line for the strip: `status ge 400 and user exists`, or `a not b` where a row is
     /// negated, joined by the word the rows are joined with.
     ///
-    /// @param guard The guard, or null for none.
+    /// @param condition The condition, or null for none.
     /// @return The line.
-    public static String describe(final Condition guard) {
-        final Rows read = read(guard);
+    public static String describe(final Condition condition) {
+        final Rows read = read(condition);
         if (read == null) {
-            return "guarded (see workbench)";
+            return "a test the rows cannot say";
         }
         if (read.rows().isEmpty()) {
-            return "no guard";
+            return "no test";
         }
         final String joiner = read.join() == Join.ANY
                 ? " or "
                 : " and ";
         final StringBuilder sb = new StringBuilder();
-        for (final GuardClause clause : read.rows()) {
+        for (final Clause clause : read.rows()) {
             if (sb.length() > 0) {
                 sb.append(joiner);
             }
@@ -387,7 +388,7 @@ public final class GuardClause {
     ///
     /// @param rows The rows, in order.
     /// @param join How they are joined, where there is more than one.
-    public record Rows(List<GuardClause> rows, Join join) {
+    public record Rows(List<Clause> rows, Join join) {
 
     }
 }

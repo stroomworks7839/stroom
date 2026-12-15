@@ -50,7 +50,7 @@ class TestTemplates {
         final Conditions conditions = new Conditions(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(RefExpression.group(1), null, null),
                 new Condition.Operand(null, new Condition.Literal.Text("keep"), null)));
-        final Template t = new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
+        final Template t = new Template(ProjectText.newId(), "t", null, false, null, List.of(),
                 new MatchExpression.Regex("(a)", null, 0), conditions, null, null, List.of(), null, false);
 
         assertThat(List.of(
@@ -72,7 +72,7 @@ class TestTemplates {
         final Conditions conditions = new Conditions(List.of(), new Condition.Compare(Condition.Compare.Op.EQ,
                 new Condition.Operand(RefExpression.group(1), null, null),
                 new Condition.Operand(null, new Condition.Literal.Text("keep"), null)));
-        final Template t = new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
+        final Template t = new Template(ProjectText.newId(), "t", null, false, null, List.of(),
                 new MatchExpression.Regex("(a)", null, 0), conditions, null, null, List.of(), null, false);
 
         assertThat(Templates.withMatch(t, new MatchExpression.Source()).conditions()).isNull();
@@ -84,7 +84,7 @@ class TestTemplates {
     @Test
     void aMatchMadeTheDocumentsOrACallsDropsACountOfItsParentsMatchesAndKeepsItsOwnLimits() {
         final MatchLimits parent = new MatchLimits(1, 3, Set.of(2), true);
-        final Template t = new Template(ProjectText.newId(), "t", "m", false, null, null, List.of(),
+        final Template t = new Template(ProjectText.newId(), "t", "m", false, null, List.of(),
                 new MatchExpression.Regex("(a)", null, 0), null, parent, null, List.of(), null, false);
 
         assertThat(Templates.withMatch(t, new MatchExpression.Source()).matchLimits())
@@ -95,7 +95,7 @@ class TestTemplates {
     }
 
     private static Template template(final String name, final List<Declaration> declarations) {
-        return new Template(ProjectText.newId(), name, null, false, null, null, declarations,
+        return new Template(ProjectText.newId(), name, null, false, null, declarations,
                 new MatchExpression.Regex("a", null, 0), null, null, null, List.of(), null, false);
     }
 
@@ -312,8 +312,8 @@ class TestTemplates {
         assertThat(Templates.unconditional(limited(new MatchLimits(0, MatchLimits.UNLIMITED, Set.of(1)))))
                 .isFalse();
 
-        final Condition status = GuardClause.write(
-                List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL);
+        final Condition status = Clause.write(
+                List.of(new Clause("status", Clause.Op.EQ, "400", null)), Clause.Join.ALL);
         final Template tested = Templates.withConditions(plain, new Conditions(List.of(), status));
         assertThat(Templates.describeConditionsAndLimits(tested)).isEqualTo("status eq 400 · no limits");
         assertThat(Templates.unconditional(tested)).isFalse();
@@ -323,8 +323,8 @@ class TestTemplates {
     /// spell is the workbench's to show.
     @Test
     void theConditionsLineNamesWhatTheirLetBinds() {
-        final Condition prefix = GuardClause.write(
-                List.of(new GuardClause("prefix", GuardClause.Op.EQ, "\"ab\"", null)), GuardClause.Join.ALL);
+        final Condition prefix = Clause.write(
+                List.of(new Clause("prefix", Clause.Op.EQ, "\"ab\"", null)), Clause.Join.ALL);
         final OutputNode substring = new OutputNode.Substring(List.of(RefExpression.group(1)), 1, 2, "prefix");
         assertThat(Templates.describeConditions(null)).isEqualTo("no conditions");
         assertThat(Templates.describeConditions(new Conditions(List.of(substring), prefix)))
@@ -339,8 +339,8 @@ class TestTemplates {
     /// A let changed keeps its conditions' test; a template with no conditions has no let to change.
     @Test
     void aLetChangedKeepsItsConditionsTest() {
-        final Condition status = GuardClause.write(
-                List.of(new GuardClause("status", GuardClause.Op.EQ, "400", null)), GuardClause.Join.ALL);
+        final Condition status = Clause.write(
+                List.of(new Clause("status", Clause.Op.EQ, "400", null)), Clause.Join.ALL);
         final OutputNode trim = new OutputNode.Trim(List.of(RefExpression.group(1)), "t");
         final Template plain = limited(MatchLimits.unlimited());
         assertThat(Templates.withLet(plain, List.of(trim))).isSameAs(plain);
@@ -394,7 +394,7 @@ class TestTemplates {
     }
 
     private static Template limited(final MatchLimits limits) {
-        return new Template(ProjectText.newId(), "t", null, false, null, null, List.of(),
+        return new Template(ProjectText.newId(), "t", null, false, null, List.of(),
                 new MatchExpression.Regex("a", null, 0), null, limits, null, List.of(), null, false);
     }
 

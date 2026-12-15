@@ -97,7 +97,7 @@ final class Walkthrough {
                + "  \"input\": " + ShapeshifterEditorStories.asJsonString(input) + ",\n"
                + "  \"output\": \"\",\n"
                + "  \"frames\": [], \"captures\": [],\n"
-               + "  \"groups\": [], \"attempts\": [], \"guards\": [],\n"
+               + "  \"groups\": [], \"attempts\": [],\n"
                + "  \"attemptsSeen\": 0, \"timings\": [],\n"
                + "  \"outputs\": [], \"instructions\": [], \"messages\": [],\n"
                + "  \"runNanos\": 0\n"

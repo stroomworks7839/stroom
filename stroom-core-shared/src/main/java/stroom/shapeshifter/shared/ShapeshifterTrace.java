@@ -60,8 +60,6 @@ public class ShapeshifterTrace {
     @JsonProperty
     private final List<Attempt> attempts;
     @JsonProperty
-    private final List<Guard> guards;
-    @JsonProperty
     private final List<Instruction> instructions;
     @JsonProperty
     private final long attemptsSeen;
@@ -84,13 +82,12 @@ public class ShapeshifterTrace {
                              final List<Group> groups,
                              final List<OutputSpan> outputs,
                              final List<Attempt> attempts,
-                             final List<Guard> guards,
                              final List<Instruction> instructions,
                              final long attemptsSeen,
                              final List<Timing> timings,
                              final List<ShapeshifterMessage> messages,
                              final long runNanos) {
-        this(compiled, sampleRead, input, output, frames, captures, groups, outputs, attempts, guards, instructions,
+        this(compiled, sampleRead, input, output, frames, captures, groups, outputs, attempts, instructions,
                 attemptsSeen, timings, messages, runNanos, null);
     }
 
@@ -104,7 +101,6 @@ public class ShapeshifterTrace {
                              @JsonProperty("groups") final List<Group> groups,
                              @JsonProperty("outputs") final List<OutputSpan> outputs,
                              @JsonProperty("attempts") final List<Attempt> attempts,
-                             @JsonProperty("guards") final List<Guard> guards,
                              @JsonProperty("instructions") final List<Instruction> instructions,
                              @JsonProperty("attemptsSeen") final long attemptsSeen,
                              @JsonProperty("timings") final List<Timing> timings,
@@ -120,7 +116,6 @@ public class ShapeshifterTrace {
         this.groups = groups;
         this.outputs = outputs;
         this.attempts = attempts;
-        this.guards = guards;
         this.instructions = instructions;
         this.attemptsSeen = attemptsSeen;
         this.timings = timings;
@@ -165,10 +160,6 @@ public class ShapeshifterTrace {
 
     public List<Attempt> getAttempts() {
         return attempts;
-    }
-
-    public List<Guard> getGuards() {
-        return guards;
     }
 
     public List<Instruction> getInstructions() {
@@ -447,39 +438,6 @@ public class ShapeshifterTrace {
 
         public String getUnit() {
             return unit;
-        }
-    }
-
-    /// A guard's verdict for a template as a frame's body began dispatching (design 18 §5.6).
-    @JsonInclude(Include.NON_NULL)
-    public static class Guard {
-
-        @JsonProperty
-        private final long parentFrameId;
-        @JsonProperty
-        private final String templateId;
-        @JsonProperty
-        private final boolean allowed;
-
-        @JsonCreator
-        public Guard(@JsonProperty("parentFrameId") final long parentFrameId,
-                     @JsonProperty("templateId") final String templateId,
-                     @JsonProperty("allowed") final boolean allowed) {
-            this.parentFrameId = parentFrameId;
-            this.templateId = templateId;
-            this.allowed = allowed;
-        }
-
-        public long getParentFrameId() {
-            return parentFrameId;
-        }
-
-        public String getTemplateId() {
-            return templateId;
-        }
-
-        public boolean isAllowed() {
-            return allowed;
         }
     }
 

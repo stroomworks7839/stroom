@@ -422,7 +422,7 @@ public final class ShapeshifterLongSampleStories {
                    + " \"input\": " + ShapeshifterEditorStories.asJsonString(shownInput()) + ","
                    + " \"output\": " + ShapeshifterEditorStories.asJsonString(output.toString()) + ","
                    + " \"frames\": " + frames + ", \"captures\": " + captures + ","
-                   + " \"groups\": [], \"attempts\": [], \"guards\": [],"
+                   + " \"groups\": [], \"attempts\": [],"
                    + " \"attemptsSeen\": " + (RECORDS + fields + 2 * junk) + ","
                    + " \"timings\": [" + timing(RECORD, RECORDS, RECORDS, 90_000) + ","
                    + timing(FIELD, fields + junk, fields, 210_000) + "," + timing(JUNK, junk, junk, 4_000) + "],"

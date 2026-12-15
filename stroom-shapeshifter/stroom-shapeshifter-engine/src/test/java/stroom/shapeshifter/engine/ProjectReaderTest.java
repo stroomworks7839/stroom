@@ -211,6 +211,20 @@ class ProjectReaderTest {
                 .hasMessageContaining("Unknown match expression: telepathy");
     }
 
+    /// A template's guard is gone (design 51 step 4e): its test is the conditions' now, beside the
+    /// match, and a configuration that still writes one is refused rather than run unconditionally.
+    @Test
+    void aGuardIsRefusedAsAnUnknownField() {
+        assertThatThrownBy(() -> ProjectReader.read("""
+                {"name": "x", "version": 3, "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
+                   "guard": {"exists": {"select": {"parts": [{"text": "x"}]}}},
+                   "match": {"regex": {"pattern": "x"}}}]}
+                """))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'guard' in template");
+    }
+
     /// A scalar where a list belongs is refused by name rather than read as no entries, and a
     /// JSON null where a choice belongs means "not said", the same as absence (design 27 phase 8).
     @Test

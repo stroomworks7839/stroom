@@ -16,8 +16,8 @@
 
 package stroom.shapeshifter.client.component;
 
-import stroom.shapeshifter.client.model.GuardClause;
-import stroom.shapeshifter.client.model.GuardClause.Join;
+import stroom.shapeshifter.client.model.Clause;
+import stroom.shapeshifter.client.model.Clause.Join;
 import stroom.widget.component.client.Component;
 import stroom.widget.form.client.TextBox;
 import stroom.widget.text.client.Label;
@@ -44,7 +44,7 @@ public class ConditionsAndLimits
 
     private static final Binder BINDER = GWT.create(Binder.class);
 
-    private BiConsumer<Integer, GuardClause> onClauseChange = (index, clause) -> {
+    private BiConsumer<Integer, Clause> onClauseChange = (index, clause) -> {
     };
     private IntConsumer onClauseRemove = index -> {
     };
@@ -107,7 +107,7 @@ public class ConditionsAndLimits
 
     /// @param list The test's rows.
     /// @param join How they are joined.
-    public void setClauses(final List<GuardClause> list, final Join join) {
+    public void setClauses(final List<Clause> list, final Join join) {
         clauses.setClauses(list, join);
     }
 
@@ -120,7 +120,7 @@ public class ConditionsAndLimits
         clauses.setOnJoin(onJoin);
     }
 
-    public List<GuardClause> getClauses() {
+    public List<Clause> getClauses() {
         return clauses.getClauses();
     }
 
@@ -163,7 +163,7 @@ public class ConditionsAndLimits
     }
 
     /// @param onClauseChange Told when a row of the test changes.
-    public void setOnClauseChange(final BiConsumer<Integer, GuardClause> onClauseChange) {
+    public void setOnClauseChange(final BiConsumer<Integer, Clause> onClauseChange) {
         this.onClauseChange = onClauseChange;
     }
 

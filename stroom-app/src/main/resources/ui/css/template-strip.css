@@ -65,7 +65,7 @@
     padding: 4px 12px;
     font-size: var(--font-size-13);
     min-width: 0;
-    /* The match and role rows are as tall as the control in them; the guard row holds only
+    /* The match and role rows are as tall as the control in them; the conditions row holds only
        text and would sit shorter. One control's height, so the four rows are one rhythm. */
     min-height: calc(1.2em + 2 * var(--input__padding--vertical) + 2px);
 }
@@ -252,7 +252,7 @@
 }
 
 /* What a template does not have yet, as one quiet line of ways to add it (design 48 C1): its
-   guard or limit, a declaration, a capture. Each section is shown once it holds something. */
+   conditions or a limit, a declaration, a capture. Each section is shown once it holds something. */
 .template-strip__adds {
     gap: 16px;
 }

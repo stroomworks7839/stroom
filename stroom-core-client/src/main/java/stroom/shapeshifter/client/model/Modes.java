@@ -634,7 +634,7 @@ public final class Modes {
                     ? new ApplyDirective(directive.select(), to, directive.withParam(), directive.maxDepth(),
                     directive.ignoreErrors(), directive.dispatch())
                     : directive);
-            templates.add(new Template(t.id(), t.name(), mode, t.consume(), t.guard(), t.param(), t.declarations(),
+            templates.add(new Template(t.id(), t.name(), mode, t.consume(), t.param(), t.declarations(),
                     t.match(), t.conditions(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors()));
         }
         return project.withTemplates(templates);
@@ -650,7 +650,7 @@ public final class Modes {
                     ? new ApplyDirective(directive.select(), null, directive.withParam(), directive.maxDepth(),
                     directive.ignoreErrors(), directive.dispatch())
                     : directive);
-            templates.add(new Template(t.id(), t.name(), t.mode(), t.consume(), t.guard(), t.param(),
+            templates.add(new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(),
                     t.declarations(), t.match(), t.conditions(), t.matchLimits(), t.captures(), body, t.encoding(),
                     t.ignoreErrors()));
         }

@@ -53,7 +53,7 @@ class InternedNamesTest {
 
     @Test
     void conditionResolvesACaptureAfterNamesBecameSlots() {
-        // A capture writes the name and a guard is the only thing that reads it.
+        // A capture writes the name and an if's test is the only thing that reads it.
         assertThat(run("kept")).contains("<row>yes</row>");
     }
 
@@ -76,7 +76,7 @@ class InternedNamesTest {
         assertThat(compiled().names().all().keySet()).noneMatch(name -> name.endsWith("()"));
     }
 
-    /// A configuration binding one name, which a guard is the only thing to read.
+    /// A configuration binding one name, which an if's test is the only thing to read.
     private static String json(final String name) {
         return """
                 {"name": "t", "version": 5,

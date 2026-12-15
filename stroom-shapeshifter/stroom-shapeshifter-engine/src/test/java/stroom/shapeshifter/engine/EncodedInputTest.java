@@ -472,16 +472,16 @@ class EncodedInputTest {
                 .hasMessageContaining("declare it on the source");
     }
 
-    /// Found by the phase-3 audit: guards were evaluated with the run's project-level
-    /// encoding while their patterns were interned under the template-effective one, so a
-    /// guard's `matches` on an encoding-overridden template missed the map at run time
-    /// and died with "Pattern was not compiled". The guard now evaluates under the same
-    /// effective encoding its patterns were compiled for.
+    /// Found by the phase-3 audit, on the guard the conditions replaced: a condition was evaluated
+    /// with the run's project-level encoding while its patterns were interned under the
+    /// template-effective one, so a `matches` on an encoding-overridden template missed the map at
+    /// run time and died with "Pattern was not compiled". The conditions evaluate under the same
+    /// effective encoding their patterns were compiled for.
     @Test
-    void guardMatchesConditionHonoursTheTemplateEncodingOverride() {
+    void aMatchesConditionHonoursTheTemplateEncodingOverride() {
         final String config = """
                 {
-                  "name": "guarded", "version": 4,
+                  "name": "conditional", "version": 4,
                   "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
@@ -489,9 +489,9 @@ class EncodedInputTest {
                                                    "mode": "row"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "row",
                      "encoding": "windows-1252",
-                     "guard": {"matches": {"select": {"parts": [{"text": "é"}]},
-                                           "pattern": "é"}},
-                     "match": {"regex": {"pattern": "L:([^\\n]*)\\n"}},
+                     "match": {"regex": {"pattern": "L:([^\\n]*)\\n"},
+                               "conditions": {"test": {"matches": {"select": {"parts": [{"text": "é"}]},
+                                                                   "pattern": "é"}}}},
                      "body": [{"value-of": {"parts": [
                        {"text": "["}, {"capture": {"group": 1}}, {"text": "]"}]}}]}]
                 }

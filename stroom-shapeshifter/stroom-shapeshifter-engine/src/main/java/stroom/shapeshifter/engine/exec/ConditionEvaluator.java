@@ -49,7 +49,7 @@ public final class ConditionEvaluator {
                                    final VarRegistry vars) {
         // The five arms hot on some row — a compare is a third to nine tenths of every row's
         // conditions, then exists, not, and, or — in a dispatcher under the JIT's hot-method
-        // size, so a guard inlines where it is evaluated; the compare's own work is behind a
+        // size, so a condition inlines where it is evaluated; the compare's own work is behind a
         // call for the same reason, and the four arms hot nowhere are behind one call
         // (design 37 §8, 7c).
         switch (condition) {

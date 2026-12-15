@@ -45,10 +45,10 @@ import stroom.shapeshifter.config.Dispatch;
 ///                         format (design 50 Q-S5): the input is then bytes as stored, which no
 ///                         encoding describes
 /// @param readsOnce        whether the stream root's document reads its input once and does nothing
-///                         else with it (design 50 Q-S1): it captures nothing, has no guard,
-///                         and its one apply-templates, run once, reads its group 0. Its input is then
-///                         read once in order, from whatever source it is handed, held nowhere,
-///                         unless the format of that one read seeks, which [#seek] says; any other
+///                         else with it (design 50 Q-S1): it captures nothing, and its one
+///                         apply-templates, run once, reads its group 0. Its input is then read
+///                         once in order, from whatever source it is handed, held nowhere, unless
+///                         the format of that one read seeks, which [#seek] says; any other
 ///                         stream root seeks in its input, and a run of it is refused one read once
 ///                         in order
 /// @param seek             what makes a run of the project seek in its input (design 51 M1), or
@@ -75,7 +75,7 @@ public record RootPlan(Dispatch dispatch,
     /// @param template the name of the template whose reading seeks, the stream root's document
     /// @param format   the format that seeks, where the document's one read is what seeks; null
     ///                 where the document captures its input, references it again, reads it more
-    ///                 than once or may, calls a template, or has a guard
+    ///                 than once or may, or calls a template
     public record Seek(String template, String format) {
 
         /// What seeks, as a message says it.

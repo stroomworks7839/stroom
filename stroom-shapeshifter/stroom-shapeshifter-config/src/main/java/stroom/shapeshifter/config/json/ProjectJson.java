@@ -192,14 +192,13 @@ public final class ProjectJson {
     }
 
     private static Template readTemplate(final JsonValue node) {
-        JsonFields.checkFields(node, "template", "id", "name", "mode", "guard", "param", "declarations",
+        JsonFields.checkFields(node, "template", "id", "name", "mode", "param", "declarations",
                 "match", "match_limits", "captures", "body", "encoding", "ignore_errors", "consume");
         return new Template(
                 JsonFields.uuid(node, "id", "template"),
                 JsonFields.text(node, "name", "template"),
                 JsonFields.optionalText(node, "mode"),
                 JsonFields.flag(node, "consume"),
-                node.has("guard") ? ConditionJson.readCondition(node.get("guard")) : null,
                 JsonFields.list(node.get("param"), "param", ProjectJson::readParamDecl),
                 JsonFields.list(node.get("declarations"), "declarations", ProjectJson::readDeclaration),
                 MatchJson.readOptionalMatch(node.get("match")),
@@ -218,9 +217,6 @@ public final class ProjectJson {
         JsonFields.putIfPresent(node, "mode", template.mode());
         if (template.consume()) {
             node.put("consume", true);
-        }
-        if (template.guard() != null) {
-            node.put("guard", ConditionJson.writeCondition(template.guard()));
         }
         if (!template.param().isEmpty()) {
             node.put("param", JsonFields.array(template.param(), ProjectJson::writeParamDecl));

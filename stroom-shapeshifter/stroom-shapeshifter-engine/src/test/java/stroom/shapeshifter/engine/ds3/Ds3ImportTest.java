@@ -67,7 +67,7 @@ class Ds3ImportTest {
     }
 
     /// Design 51 M10: DS3's `onlyMatch` counts the parent's matches; its `minMatch` and `maxMatch`
-    /// count its own, and no guard is written.
+    /// count its own, and no conditions are written.
     @Test
     void onlyMatchIsWrittenAsAnOnlyOfTheParentsCountBesideItsOwnLimits() {
         final Project project = Ds3Migration.importXml("""
@@ -84,7 +84,7 @@ class Ds3ImportTest {
                 .filter(template -> template.match() instanceof MatchExpression.Regex)
                 .findFirst()
                 .orElseThrow();
-        assertThat(word.guard()).isNull();
+        assertThat(word.conditions()).isNull();
         assertThat(word.matchLimits()).isEqualTo(new Template.MatchLimits(1, 3, Set.of(2, 4), true));
         // A node with no onlyMatch counts its own, as it always did
         final Template split = project.templates().stream()

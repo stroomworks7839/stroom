@@ -142,7 +142,7 @@ public final class ShapeshifterLexerStories {
                  "content": "7"}
               ],
               "captures": [],
-              "groups": [], "attempts": [], "guards": [],
+              "groups": [], "attempts": [],
               "attemptsSeen": 11, "timings": [],
               "outputs": [
                 {"frameId": 1, "offset": 0, "length": 70, "unit": "BYTES"},

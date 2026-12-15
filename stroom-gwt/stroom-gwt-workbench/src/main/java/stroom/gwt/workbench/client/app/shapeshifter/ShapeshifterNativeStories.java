@@ -98,7 +98,7 @@ public final class ShapeshifterNativeStories {
               {"frameId": 2, "index": 0, "contentOffset": -1, "contentLength": 0},
               {"frameId": 2, "index": 1, "name": "name", "contentOffset": -1, "contentLength": 0},
               {"frameId": 2, "index": 2, "name": "items", "contentOffset": -1, "contentLength": 0}],
-             "attempts": [], "guards": [], "attemptsSeen": 0, "timings": [], "outputs": [], "instructions": [],
+             "attempts": [], "attemptsSeen": 0, "timings": [], "outputs": [], "instructions": [],
              "messages": [], "runNanos": 0}""".replace("INPUT", ShapeshifterEditorStories.asJsonString(PAYLOAD));
     // Ann's name as the trial's trace has it, and given an offset within her record, as a reader
     // whose fields are slices of its own image could give it

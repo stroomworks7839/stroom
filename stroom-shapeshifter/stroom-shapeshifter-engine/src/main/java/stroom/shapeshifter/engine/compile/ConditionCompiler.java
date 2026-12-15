@@ -34,7 +34,7 @@ import java.util.Map;
 /// why there is a compiled condition tree at all — there was nowhere else to put the compiled
 /// pattern (design 30 phase 2). Resolving it here rather than per evaluation also takes the
 /// pattern map out of the run: `ConditionEvaluator.evaluate` does not take one, so nothing threads
-/// it through a guard evaluation on every template on every record.
+/// it through a condition's evaluation on every template on every record.
 final class ConditionCompiler {
 
     private ConditionCompiler() {
@@ -44,7 +44,7 @@ final class ConditionCompiler {
     /// compiler interned. This is the only place that reads that map for a condition, and it runs
     /// once per authored condition rather than once per evaluation.
     ///
-    /// @param condition the authored condition, or null for a template with no guard
+    /// @param condition the authored condition, or null for none
     /// @param patterns  every pattern the configuration compiled, by key
     /// @param names     the interner, so a condition's references become slots like any other
     /// @return the compiled form, or null when there was no condition

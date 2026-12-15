@@ -22,7 +22,6 @@ import stroom.shapeshifter.shared.ShapeshifterTrace.Attempt;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Capture;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Group;
-import stroom.shapeshifter.shared.ShapeshifterTrace.Guard;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Instruction;
 import stroom.shapeshifter.shared.ShapeshifterTrace.OutputSpan;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Timing;
@@ -48,8 +47,6 @@ public final class TraceModel {
     private final Map<Long, List<Group>> groups = new HashMap<>();
     private final Map<Long, OutputSpan> outputs = new HashMap<>();
     private final Map<Long, List<Attempt>> attempts = new HashMap<>();
-    private final Map<Long, Map<String, Boolean>> guards = new HashMap<>();
-    private final Map<String, int[]> guardCounts = new HashMap<>();
     private final Map<Long, List<ShapeshifterMessage>> messages = new HashMap<>();
     private final Map<Long, Integer> worstHere = new HashMap<>();
     private final Map<Long, Integer> worstBelow = new HashMap<>();
@@ -77,13 +74,6 @@ public final class TraceModel {
         }
         for (final Attempt attempt : list(trace.getAttempts())) {
             attempts.computeIfAbsent(attempt.getParentFrameId(), k -> new ArrayList<>()).add(attempt);
-        }
-        for (final Guard guard : list(trace.getGuards())) {
-            guards.computeIfAbsent(guard.getParentFrameId(), k -> new HashMap<>())
-                    .put(guard.getTemplateId(), guard.isAllowed());
-            guardCounts.computeIfAbsent(guard.getTemplateId(), k -> new int[2])[guard.isAllowed()
-                    ? 0
-                    : 1]++;
         }
         for (final Instruction instruction : list(trace.getInstructions())) {
             instructions.computeIfAbsent(instruction.getFrameId(), k -> new ArrayList<>()).add(instruction);
@@ -258,22 +248,6 @@ public final class TraceModel {
             }
         }
         return -1;
-    }
-
-    /// The guard's verdict for a template as this frame's body dispatched, or null when it was not read there.
-    public Boolean guard(final long parentFrameId, final String templateId) {
-        final Map<String, Boolean> verdicts = guards.get(parentFrameId);
-        return verdicts == null
-                ? null
-                : verdicts.get(templateId);
-    }
-
-    /// How often a template's guard held and was refused over the run: `{held, refused}`.
-    public int[] guardCounts(final String templateId) {
-        final int[] counts = guardCounts.get(templateId);
-        return counts == null
-                ? new int[2]
-                : new int[]{counts[0], counts[1]};
     }
 
     /// What each top-level instruction of the frame's body wrote, in execution order.

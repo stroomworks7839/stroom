@@ -231,21 +231,10 @@ public final class Compiler {
             }
             names.template(template.name());
             final CompiledOp[] body = bodies.compile(template);
-            // A node a capture or the guard reads whole is said to be read by it (design 51 M15)
+            // A node a capture reads whole is said to be read by it (design 51 M15)
             names.instruction("capture");
             final CompiledCapture[] captures = CaptureCompiler.compile(template.captures(), names);
-            names.instruction("guard");
-            // The guard's patterns were interned by the match compile above. A record template's
-            // guard is decided for each record (design 50 Q-P6), so what it reads of group 0 it
-            // reads of the record, and is a reason for a reading to make an image; any other
-            // template's guard is decided before its match is, and is not.
-            final boolean perRecord = template.match() instanceof MatchExpression.Path;
-            final int read = names.setAsideWholeRead();
-            final CompiledCondition guard = ConditionCompiler.compile(template.guard(), matches.patterns(), names);
             names.instruction(null);
-            if (!perRecord) {
-                names.restoreWholeRead(read);
-            }
             // The conditions are decided after the match, and reads what it matched (design 51 §6.3)
             final CompiledConditions conditions = conditions(template, bodies, matches, names);
             if (template.match() instanceof MatchExpression.Source) {
@@ -254,13 +243,13 @@ public final class Compiler {
             // A record match is finished last: its fields are the labels the body and captures
             // just named (design 42 §2).
             templates.add(template(template, matches.finish(template, match, names),
-                    body, reading, captures, guard, conditions, names, dispatchReads));
+                    body, reading, captures, conditions, names, dispatchReads));
             if (others.length > 0) {
-                // The same body, captures and guard, which read values by the encodings they carry
+                // The same body, captures and conditions, which read values by the encodings they carry
                 variants[position] = new CompiledTemplate[others.length];
                 for (int i = 0; i < others.length; i++) {
                     variants[position][i] = template(template, matches.finish(template, others[i], names),
-                            body, readings[i + 1], captures, guard, conditions, names, dispatchReads);
+                            body, readings[i + 1], captures, conditions, names, dispatchReads);
                 }
             }
             position++;
@@ -455,7 +444,7 @@ public final class Compiler {
     }
 
     /// The parent's match indices a template is a candidate at, sorted, or null where it counts its
-    /// own (design 51 M10): decided on the way into a level, as a guard is, so it costs nothing per
+    /// own (design 51 M10): decided once on the way into a level, so it costs nothing per
     /// attempt. The document's template is matched once, at no parent's match, and is refused one.
     private static int[] parentOnly(final Template template) {
         final MatchLimits limits = template.matchLimits();
@@ -478,7 +467,6 @@ public final class Compiler {
                                              final CompiledOp[] body,
                                              final Encoding encoding,
                                              final CompiledCapture[] captures,
-                                             final CompiledCondition guard,
                                              final CompiledConditions conditions,
                                              final Interner names,
                                              final Reads reads) {
@@ -535,7 +523,6 @@ public final class Compiler {
                 template.match() instanceof MatchExpression.Delimiter ? 1 : 0,
                 onlyMatch(template),
                 parentOnly(template),
-                guard,
                 conditions,
                 clear.toArray(VarName[]::new),
                 declared.toArray(VarName[]::new),

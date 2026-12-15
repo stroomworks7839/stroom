@@ -142,9 +142,9 @@ public final class Ds3Migration {
                 .map(template -> template.mode() != null
                         ? template
                         : new Template(template.id(), template.name(), ROOT_MODE, template.consume(),
-                        template.guard(), template.param(), template.declarations(), template.match(),
-                        template.conditions(), template.matchLimits(),
-                        template.captures(), template.body(), template.encoding(), template.ignoreErrors()))
+                        template.param(), template.declarations(), template.match(), template.conditions(),
+                        template.matchLimits(), template.captures(), template.body(), template.encoding(),
+                        template.ignoreErrors()))
                 .toList();
 
         // Every name the migration binds is declared once, on the envelope, as a list. On the
@@ -206,7 +206,6 @@ public final class Ds3Migration {
                 "envelope",
                 null,
                 false,
-                null,
                 List.of(),
                 declarations,
                 new MatchExpression.Source(), null,
@@ -280,7 +279,6 @@ public final class Ds3Migration {
                 name(node),
                 mode,
                 false,
-                null,
                 List.of(),
                 List.of(),
                 matchExpression(node), null,

@@ -207,7 +207,7 @@ final class PreviewRun {
                                             final ShownText shown,
                                             final List<ShapeshifterMessage> messages) {
         return new ShapeshifterTrace(true, true, shown.text(input), "", List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), 0, List.of(), messages, 0, shown.charset().name());
+                List.of(), List.of(), List.of(), 0, List.of(), messages, 0, shown.charset().name());
     }
 
     // The input alone, for a project that did not compile
@@ -215,7 +215,7 @@ final class PreviewRun {
                                            final ShownText shown,
                                            final List<ShapeshifterMessage> messages) {
         return new ShapeshifterTrace(false, true, shown.text(input), null, List.of(), List.of(), List.of(),
-                List.of(), List.of(), List.of(), List.of(), 0, List.of(), messages, 0, shown.charset().name());
+                List.of(), List.of(), List.of(), 0, List.of(), messages, 0, shown.charset().name());
     }
 
     // The trace of a run: every message of it, in order, with the frame it was said in, after
@@ -234,7 +234,7 @@ final class PreviewRun {
         final TraceChars chars = new TraceChars(recorder, input, shown, output);
         return new ShapeshifterTrace(true, true, chars.input(), chars.output(),
                 chars.frames(),
-                chars.captures(), chars.groups(), chars.outputs(), chars.attempts(), chars.guards(),
+                chars.captures(), chars.groups(), chars.outputs(), chars.attempts(),
                 chars.instructions(),
                 recorder.attemptsSeen(),
                 timings(recorder), messages, runNanos, shown.charset().name());

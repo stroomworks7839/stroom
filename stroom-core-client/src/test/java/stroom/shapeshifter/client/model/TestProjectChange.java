@@ -108,7 +108,7 @@ class TestProjectChange {
     }
 
     private static Template template(final String id, final String pattern) {
-        return new Template(id, "t", null, false, null, null, null, regex(pattern), null, null, null, List.of(), null,
+        return new Template(id, "t", null, false, null, null, regex(pattern), null, null, null, List.of(), null,
                 false);
     }
 

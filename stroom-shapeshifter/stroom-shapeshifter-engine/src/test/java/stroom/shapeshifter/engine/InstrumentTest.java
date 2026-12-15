@@ -55,10 +55,6 @@ class InstrumentTest {
 
     }
 
-    private record Verdict(long parent, String templateId, boolean allowed) {
-
-    }
-
     private record Wrote(long frame, int index, long offset, long length) {
 
     }
@@ -87,7 +83,6 @@ class InstrumentTest {
         private final List<Long> captureFrames = new ArrayList<>();
         private final List<Placed> placed = new ArrayList<>();
         private final List<Group> groups = new ArrayList<>();
-        private final List<Verdict> verdicts = new ArrayList<>();
         private final List<Wrote> wrote = new ArrayList<>();
         private final List<SaidIn> said = new ArrayList<>();
         private final List<Long> contentFrames = new ArrayList<>();
@@ -130,11 +125,6 @@ class InstrumentTest {
         @Override
         public void onMessage(final long frameId, final Message message) {
             said.add(new SaidIn(frameId, message.text()));
-        }
-
-        @Override
-        public void onGuard(final long parentFrameId, final String templateId, final boolean allowed) {
-            verdicts.add(new Verdict(parentFrameId, templateId, allowed));
         }
 
         @Override
@@ -591,81 +581,6 @@ class InstrumentTest {
                 new Placed(1, "v", 4, 5),
                 new Placed(2, "w", 0, 2),
                 new Placed(3, "w", 0, 2));
-    }
-
-    @Test
-    void guardVerdictsAreReportedAsALevelBeginsInItsFrame() {
-        // Two row templates, one guarded on a name the source binds: the guard is read once
-        // as the source's body begins dispatching, and reported against the source's frame.
-        final Recorder recorder = new Recorder();
-        Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read("""
-                        {
-                          "name": "guarded", "version": 3,
-                          "source": {"dispatch": "lax",
-                                     "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
-                          "templates": [
-                            {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
-                             "match": "source",
-                             "declarations": [{"name": "flag", "type": "scalar"}],
-                             "body": [{"variable": {"name": "flag", "body": [{"text": "no"}]}},
-                                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                           "mode": "row"}}]},
-                            {"id": "00000000-0000-0000-0000-000000000002", "name": "yes", "mode": "row",
-                             "guard": {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "flag", "group": 0}}]},
-                                              "as": "string"},
-                                              "right": {"value": "yes", "as": "string"}}},
-                             "match": {"regex": {"pattern": "[^\\n]*\\n"}},
-                             "body": [{"text": "Y"}]},
-                            {"id": "00000000-0000-0000-0000-000000000003", "name": "any", "mode": "row",
-                             "match": {"regex": {"pattern": "[^\\n]*\\n"}},
-                             "body": [{"text": "A"}]}
-                          ]
-                        }
-                        """)),
-                "a\nb\n".getBytes(StandardCharsets.UTF_8),
-                new XmlByteSink(new ByteArrayOutputStream()), recorder);
-        assertThat(recorder.verdicts).containsExactly(
-                new Verdict(Instrument.ROOT_FRAME, "00000000-0000-0000-0000-000000000002", false));
-        assertThat(recorder.matches).extracting(Match::name).containsExactly("any", "any");
-    }
-
-    /// A guard is reported for what it said, and only where it was asked: a template not at its
-    /// parent's place (design 51 M10) is no candidate, and its guard says nothing either way.
-    @Test
-    void aGuardIsReportedOnlyWhereItsTemplateIsAtItsParentsPlace() {
-        assertThat(guardVerdicts("[1]")).containsExactly(
-                new Verdict(Instrument.ROOT_FRAME, "00000000-0000-0000-0000-000000000002", true));
-        assertThat(guardVerdicts("[2]")).isEmpty();
-    }
-
-    // The guard holds, the source having set the flag; the top level is at the parent's first place
-    private static List<Verdict> guardVerdicts(final String only) {
-        final Recorder recorder = new Recorder();
-        Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read("""
-                        {
-                          "name": "guarded", "version": 5,
-                          "source": {"dispatch": "lax",
-                                     "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
-                          "templates": [
-                            {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
-                             "match": "source",
-                             "declarations": [{"name": "flag", "type": "scalar"}],
-                             "body": [{"variable": {"name": "flag", "body": [{"text": "yes"}]}},
-                                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                                           "mode": "row"}}]},
-                            {"id": "00000000-0000-0000-0000-000000000002", "name": "yes", "mode": "row",
-                             "guard": {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "flag", "group": 0}}]},
-                                              "as": "string"},
-                                              "right": {"value": "yes", "as": "string"}}},
-                             "match": {"regex": {"pattern": "[^\\n]*\\n"}},
-                             "match_limits": {"only_match": ONLY, "of": "parent"},
-                             "body": [{"text": "Y"}]}
-                          ]
-                        }
-                        """.replace("ONLY", only))),
-                "a\n".getBytes(StandardCharsets.UTF_8),
-                new XmlByteSink(new ByteArrayOutputStream()), recorder);
-        return recorder.verdicts;
     }
 
     @Test

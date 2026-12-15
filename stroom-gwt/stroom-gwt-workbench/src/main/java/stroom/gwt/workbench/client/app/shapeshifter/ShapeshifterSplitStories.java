@@ -156,7 +156,7 @@ public final class ShapeshifterSplitStories {
                  "inputOffset": 123, "inputLength": 270, "contentOffset": 123, "contentLength": 270}
               ],
               "captures": [],
-              "groups": [], "attempts": [], "guards": [],
+              "groups": [], "attempts": [],
               "attemptsSeen": 3,
               "timings": [
                 {"templateId": "00000000-0000-0000-0000-000000000002", "attempts": 1, "matched": 1, "nanos": 0},

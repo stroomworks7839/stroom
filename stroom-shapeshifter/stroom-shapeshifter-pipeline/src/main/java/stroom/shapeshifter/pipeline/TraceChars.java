@@ -205,14 +205,6 @@ final class TraceChars {
         return out;
     }
 
-    List<ShapeshifterTrace.Guard> guards() {
-        final List<ShapeshifterTrace.Guard> out = new ArrayList<>(recorder.guards().size());
-        for (final TraceRecorder.Guard g : recorder.guards()) {
-            out.add(new ShapeshifterTrace.Guard(g.parentFrameId(), g.templateId(), g.allowed()));
-        }
-        return out;
-    }
-
     List<ShapeshifterTrace.Instruction> instructions() {
         final List<ShapeshifterTrace.Instruction> out = new ArrayList<>(recorder.instructions().size());
         for (final TraceRecorder.Instruction i : recorder.instructions()) {

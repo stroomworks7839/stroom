@@ -48,7 +48,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// A read on a dispatch and the mode of records it reaches (design 50 §15, step 2a): one reading
 /// for the dispatch, the union of the mode's fields, and each record offered by the mode's strategy,
-/// a guard evaluated for each record (Q-P6, Q-P7).
+/// conditions evaluated for each record (Q-P6, Q-P7).
 class TestRecordLevel {
 
     // Three records, one of each kind, read from the line's `items`
@@ -61,7 +61,7 @@ class TestRecordLevel {
     private static final String ITEMS_PATH = "{\"path\": \"items[*]\"}";
 
     @Test
-    void aStrictModeGivesEachRecordToTheFirstTemplateWhoseGuardTakesIt() {
+    void aStrictModeGivesEachRecordToTheFirstTemplateWhoseConditionsHold() {
         final String templates = record("ta", kindIs("a"), "A", "v")
                                  + ",\n" + record("tb", kindIs("b"), "B", "v")
                                  + ",\n" + record("any", null, "*", "v");
@@ -142,7 +142,7 @@ class TestRecordLevel {
 
     @Test
     void theReaderIsToldTheUnionOfTheFieldsAndEachTemplateSeesItsOwn() {
-        // `ta` reads v in its body and kind in its guard, which compiles after it; `tb` reads w and
+        // `ta` reads v in its body and kind in its conditions, which compile after it; `tb` reads w and
         // kind, one `ta` does not: the union is v, kind, w, and tb's groups are union groups 3 and 2
         final List<List<String>> told = new ArrayList<>();
         final FormatRegistry formats = FormatRegistry.builder()
@@ -185,8 +185,8 @@ class TestRecordLevel {
     }
 
     @Test
-    void aGuardReadingTheRecordIsDecidedForEachRecord() {
-        // Q-P6: the guard sees the record's fields; at level entry it would see none and take nothing
+    void conditionsReadingTheRecordAreDecidedForEachRecord() {
+        // Q-P6: the conditions see the record's fields; at level entry they would see none and take nothing
         final String templates = record("tb", kindIs("b"), "B", "v");
 
         final Outcome outcome = run(project(read(JSON, "lax"), templates), ITEMS);
@@ -349,7 +349,7 @@ class TestRecordLevel {
     @Test
     void aModeOfRecordsHandedValuesTakesTheSameStrategy() {
         // The document's record hands its `items` list on: each element a record, offered by the
-        // mode's strategy and guarded for each, as a read's are
+        // mode's strategy and its conditions decided for each, as a read's are
         final String apply = read(JSON, "strict");
         final String doc = """
                 {"id": "00000000-0000-0000-0000-000000000020", "name": "doc", "mode": "events",
@@ -438,8 +438,8 @@ class TestRecordLevel {
     }
 
     @Test
-    void aGuardReadsTheParentsMatchCountForEveryRecord() {
-        // The line is the parent's first match: `ta`'s guard sees 1 for every record, not the count
+    void conditionsReadTheParentsMatchCountForEveryRecord() {
+        // The line is the parent's first match: `ta`'s conditions see 1 for every record, not the count
         // its own second record left
         final String count = "{\"ref\": {\"parts\": [{\"function\": {\"name\": \"matchCount\"}}]}, \"as\": \"number\"}";
         final String templates = record("ta",
@@ -634,23 +634,27 @@ class TestRecordLevel {
     // A path template in mode `events` at the items of each line's document, writing its prefix, its
     // field `field` and a semicolon
     private static String record(final String name,
-                                 final String guard,
+                                 final String test,
                                  final String prefix,
                                  final String field) {
-        return record(name, guard, "[{\"text\": \"" + prefix + "\"}, {\"value-of\": " + ref(field)
+        return record(name, test, "[{\"text\": \"" + prefix + "\"}, {\"value-of\": " + ref(field)
                                            + "}, {\"text\": \";\"}]");
     }
 
-    // A path template in mode `events` at the items of each line's document, with the body given
-    private static String record(final String name, final String guard, final String body) {
+    // A path template in mode `events` at the items of each line's document, with the conditions'
+    // test, or null for none, and the body given
+    private static String record(final String name, final String test, final String body) {
+        final String match = test == null
+                ? ITEMS_PATH
+                : ITEMS_PATH.replace("}", ", \"conditions\": {\"test\": " + test + "}}");
         return "{\"id\": \"" + id(name) + "\", \"name\": \"" + name + "\", \"mode\": \"events\","
-               + (guard == null ? "" : " \"guard\": " + guard + ",")
-               + " \"match\": " + ITEMS_PATH + ", \"body\": " + body + "}";
+               + " \"match\": " + match + ", \"body\": " + body + "}";
     }
 
     // Templates as given, their paths moved to what is dispatched, a document of one record
     private static String atRoot(final String templates) {
-        return templates.replace(ITEMS_PATH, "\"path\"");
+        return templates.replace(ITEMS_PATH, "\"path\"")
+                .replace("{\"path\": \"items[*]\", \"conditions\"", "{\"path\": {}, \"conditions\"");
     }
 
     // An apply or template as given, moved from mode `events` to the default mode

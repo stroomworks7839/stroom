@@ -22,6 +22,7 @@ import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.Condition;
+import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.EngineVars;
@@ -199,11 +200,11 @@ class EveryVariantTest {
                         new MatchExpression.MatchPart.Seek(new MatchExpression.Length.Literal(8), true),
                         new MatchExpression.MatchPart.Read(BinaryCast.ZIGZAG, "count"),
                         new MatchExpression.MatchPart.Read(BinaryCast.UINT8, null))))) {
-            templates.add(new Template(ID, "carrier", null, false, null, List.of(), List.of(), match, null,
+            templates.add(new Template(ID, "carrier", null, false, List.of(), List.of(), match, null,
                     MatchLimits.unlimited(), List.of(), List.of(), null, false));
         }
         // A template with no match, called by name (design 51 M11)
-        templates.add(new Template(ID, "called", null, false, null, List.of(), List.of(), null, null,
+        templates.add(new Template(ID, "called", null, false, List.of(), List.of(), null, null,
                 MatchLimits.unlimited(), List.of(), List.of(), null, false));
         return new Project(
                 "every variant",
@@ -224,7 +225,6 @@ class EveryVariantTest {
                 "matching",
                 "mode",
                 false,
-                new Condition.Exists(ref()),
                 List.of(new ParamDecl("depth", "0"), new ParamDecl("required", null)),
                 List.of(new Declaration("declared", Declaration.Type.LIST),
                         new Declaration("total", Declaration.Type.SCALAR),
@@ -232,7 +232,9 @@ class EveryVariantTest {
                         new Declaration("payload", Declaration.Type.BYTES),
                         new Declaration("lookup", Declaration.Type.MAP,
                                 List.of(new Declaration.Entry("1", "one"), new Declaration.Entry("2", "two")))),
-                new MatchExpression.Pattern(nodes), null,
+                new MatchExpression.Pattern(nodes),
+                new Conditions(List.of(new OutputNode.Variable("prefix", List.of(new OutputNode.Text("p")))),
+                        new Condition.Exists(ref())),
                 new MatchLimits(1, 9, Set.of(1, 2, 5)),
                 List.of(
                         new CaptureBinding("byGroup", new CaptureSource.Group(2), Cast.INTEGER),
@@ -345,7 +347,7 @@ class EveryVariantTest {
                         new Accessor(Accessor.Kind.SLICE, name("payload"), ref(), null, null, null, null),
                         new Accessor(Accessor.Kind.BYTES, name("payload"), null, null, null, null, 1024))))));
 
-        // The remaining conditions, each inside its own guard-shaped instruction so that the
+        // The remaining conditions, each inside its own `if` so that the
         // walker sees them all.
         for (final Condition condition : List.of(
                 new Condition.Compare(Condition.Compare.Op.EQ,
@@ -382,7 +384,6 @@ class EveryVariantTest {
                 "output",
                 null,
                 true,
-                null,
                 List.of(),
                 List.of(),
                 new MatchExpression.All(), null,

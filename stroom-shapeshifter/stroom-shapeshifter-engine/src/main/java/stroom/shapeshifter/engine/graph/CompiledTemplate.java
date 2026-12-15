@@ -30,8 +30,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// position, which is the hottest thing the engine does — and what a match runs next is its
 /// body, already compiled.
 ///
-/// @param template     the authored template, carried for its name, its identifier, its
-///                     messages and its guard expression; the facts below are decided once here
+/// @param template     the authored template, carried for its name, its identifier, and its
+///                     messages; the facts below are decided once here
 ///                     rather than read from it per candidate (design 29 §3.1)
 /// @param match        its compiled match expression
 /// @param body         its compiled body
@@ -48,9 +48,8 @@ import stroom.shapeshifter.engine.value.TypedValue;
 ///                     which is group 1, and the whole match for every other
 /// @param onlyMatch    the match indices whose bodies run, or null for all of them
 /// @param parentOnly   the parent's match indices the template is a candidate at, decided on the
-///                     way into a level as a guard is (design 51 M10), or null for every one
-/// @param guard        the compiled guard to evaluate on the way into a level, or null
-/// @param conditions        the compiled `conditions` a match must hold to be one (design 51 §6.3), or null
+///                     way into a level (design 51 M10), or null for every one
+/// @param conditions   the compiled `conditions` a match must hold to be one (design 51 §6.3), or null
 /// @param clearNames   the captures' lists a first match restarts: every list-declared binding but a
 ///                     key-value one, which names its own. The compiler's array, never written;
 ///                     handed out rather than copied because the run iterates it per record
@@ -72,7 +71,6 @@ public record CompiledTemplate(Template template,
                                int contentGroup,
                                int[] onlyMatch,
                                int[] parentOnly,
-                               CompiledCondition guard,
                                CompiledConditions conditions,
                                VarName[] clearNames,
                                VarName[] declared,

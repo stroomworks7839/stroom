@@ -191,16 +191,7 @@ class TestConditions {
     }
 
     @Test
-    void conditionsAndAGuardBothDecide() {
-        final String config = tokens("strict", KEEP).replace("\"name\": \"kv\", \"mode\": \"m\",",
-                "\"name\": \"kv\", \"mode\": \"m\", \"guard\": {\"eq\": {\"left\": {\"ref\": {\"parts\":"
-                + " [{\"function\": {\"name\": \"matchCount\"}}]}}, \"right\": {\"value\": 1}}},");
-        // The guard reads the line's count: the first line's tokens may be kv's, the second's not
-        assertThat(run(config, "keep=1;drop=2;\nkeep=3;\n")).isEqualTo("K1#1;Odrop=2;\nOkeep=3;\n");
-    }
-
-    @Test
-    void conditionsReadTheParentsCountAsAGuardDoes() {
+    void conditionsReadTheParentsCount() {
         // Not the count of the template's own matches before it, which reaches 2 on the first line
         final String parentIsFirst = "{\"test\": {\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"function\":"
                                      + " {\"name\": \"matchCount\"}}]}}, \"right\": {\"value\": 1}}}}";
