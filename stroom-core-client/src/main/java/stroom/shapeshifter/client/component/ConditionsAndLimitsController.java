@@ -22,12 +22,9 @@ import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.Declaration;
-import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
-import stroom.shapeshifter.config.Template.ParamDecl;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
 import stroom.widget.component.client.Contexts;
@@ -115,7 +112,7 @@ public class ConditionsAndLimitsController extends Controller {
             return;
         }
         applyReadOnly();
-        view.setNames(namesInScope(template));
+        view.setNames(Templates.conditionNames(host.getProject(), template));
         final Conditions conditions = template.conditions();
         final Condition test = conditions == null
                 ? null
@@ -170,29 +167,6 @@ public class ConditionsAndLimitsController extends Controller {
     /// @return Whether the let has a card open with something in it that is not in the project.
     public boolean isTyped() {
         return let.isTyped();
-    }
-
-    /// What a clause's variable can name: the template's declarations and params, the names its
-    /// conditions' let binds, and the functions.
-    private static List<String> namesInScope(final Template template) {
-        final Set<String> names = new LinkedHashSet<>();
-        for (final Declaration declaration : template.declarations()) {
-            names.add(declaration.name());
-        }
-        for (final ParamDecl param : template.param()) {
-            names.add(param.name());
-        }
-        if (template.conditions() != null) {
-            for (final OutputNode node : template.conditions().let()) {
-                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
-                    names.add(binding.name());
-                }
-            }
-        }
-        for (final EngineVars function : EngineVars.values()) {
-            names.add(function.spelling());
-        }
-        return new ArrayList<>(names);
     }
 
     private static String only(final MatchLimits limits) {

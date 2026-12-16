@@ -270,7 +270,8 @@ a finding for the editor as much as for the engine.
 ### 7.1 Built, 2026-12-16: fifteen cases
 
 `TestXsltScenarios`, in `stroom-shapeshifter-xmlbench`, with its cases under
-`xmlbench/scenarios/`. Each configuration reads its input with the XML reader at a path; the
+`xmlbench/scenarios/`, written by `tools/xslt-scenarios.py` (each case is edited there and
+regenerated, never by hand). Each configuration reads its input with the XML reader at a path; the
 input is held whole, so a configuration that reads twice may seek, as Stroom guarantees (design
 51 M1). The contract is the SAX events, Saxon's against `SaxEventSink`'s, which is how Stroom
 takes either. A third list joins the catalogue's cases and walls: **faults**, whose spelling is

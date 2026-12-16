@@ -50,7 +50,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /// would write, and `project.json`, the Shapeshifter configuration that reads the input with the
 /// XML reader. Saxon and the engine run live against each other and deliver their output as SAX
 /// events, which is how Stroom takes either, so the contract is the same events, text coalesced
-/// and whitespace between elements dropped; how either lays out bytes is not the question.
+/// and whitespace between elements dropped; how either lays out bytes is not the question. The
+/// three are written by `stroom-shapeshifter/tools/xslt-scenarios.py`, where a scenario is edited.
 ///
 /// A wall is a scenario with no configuration: the stylesheet runs, and the idiom has no
 /// spelling yet (design 52 §5). A wall fails the day a configuration appears, so a gap closed is

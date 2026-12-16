@@ -78,6 +78,37 @@ public final class Templates {
         return declared(project, template, declaration -> true);
     }
 
+    /// The names a template's conditions may read, as the engine's reference check sees them: the
+    /// names other templates declare, the variables of whatever dispatched it, and the names its
+    /// conditions' let binds, then the functions. Not its own declarations, captures or parameters,
+    /// which are bound only once the conditions have taken the match (design 51 §6.3, design 52 F1).
+    ///
+    /// @param project The project, or null for none.
+    /// @param template The template whose conditions they are.
+    /// @return The names, in the project's order and then the let's, each once, then the functions.
+    public static List<String> conditionNames(final Project project, final Template template) {
+        // A name is declared once in a project, so another template's are never its own
+        final Set<String> names = new LinkedHashSet<>();
+        if (project != null) {
+            for (final Template other : project.templates()) {
+                if (other != template) {
+                    addDeclared(other, declaration -> true, names);
+                }
+            }
+        }
+        if (template.conditions() != null) {
+            for (final OutputNode node : template.conditions().let()) {
+                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+                    names.add(binding.name());
+                }
+            }
+        }
+        for (final EngineVars function : EngineVars.values()) {
+            names.add(function.spelling());
+        }
+        return new ArrayList<>(names);
+    }
+
     /// Every list a template may read, as [#declaredNames] finds the names: the template's own
     /// first, then the rest in the project's order, each once.
     ///

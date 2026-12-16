@@ -99,6 +99,28 @@ class TestTemplates {
                 new MatchExpression.Regex("a", null, 0), null, null, null, List.of(), null, false);
     }
 
+    /// Conditions are decided before their template's own declarations and parameters are bound,
+    /// which the engine refuses them: they are offered what other templates declare, the
+    /// variables of whatever dispatched the template, its let's names and the functions
+    /// (design 51 §6.3, design 52 F1).
+    @Test
+    void conditionsAreOfferedWhatOthersDeclareNotTheirOwnTemplates() {
+        final Template document = template("document", List.of(new Declaration("depth", Type.SCALAR)));
+        final Template node = new Template(ProjectText.newId(), "node", null, false,
+                List.of(new ParamDecl("parent", null)), List.of(new Declaration("seen", Type.SET)),
+                new MatchExpression.Regex("a", null, 0),
+                new Conditions(List.of(new OutputNode.Variable("near", List.of())),
+                        new Condition.Exists(RefExpression.group(1))),
+                null, null, List.of(), null, false);
+        final Project project = new Project("p", 5, null, List.of(document, node), null);
+
+        final List<String> names = Templates.conditionNames(project, node);
+
+        assertThat(names).startsWith("depth", "near").doesNotContain("seen", "parent")
+                .contains("matchCount()", "image()");
+        assertThat(Templates.conditionNames(null, node)).startsWith("near");
+    }
+
     @Test
     void aCaptureIsOfferedTheNamesDeclaredOnOtherTemplates() {
         // Rung 5 (design 46 §6.4a): `heading` is declared on the document and bound in
