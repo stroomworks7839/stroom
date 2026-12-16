@@ -36,7 +36,9 @@ import java.util.Map;
 ///               nothing, the record's own bytes in the stream, is given either way (design 42 §3)
 /// @param item   whether each record is an item, built whole as group 1 in place of fields, as a
 ///               `for-each` walks it (design 51 M16)
-public record Pick(Route route, Projection fields, boolean record, boolean image, boolean item) {
+/// @param copy   whether a template at the route copies a record as it stands (design 52 §10.2): its
+///               events are kept as it is read, [Verbatim], and held for its life as its image is
+public record Pick(Route route, Projection fields, boolean record, boolean image, boolean item, boolean copy) {
 
     /// A pick, checked: a route and fields, even none, and no fields where it is an item's.
     public Pick {
@@ -49,6 +51,9 @@ public record Pick(Route route, Projection fields, boolean record, boolean image
         if (item && record) {
             throw new IllegalArgumentException("An item is group 1, and is no record read as group 0");
         }
+        if (item && copy) {
+            throw new IllegalArgumentException("An item is a value a walk binds, and is not copied as it stands");
+        }
     }
 
     /// A pick of a mode's paths at a route, its records filling their fields.
@@ -57,7 +62,7 @@ public record Pick(Route route, Projection fields, boolean record, boolean image
     /// @param fields the fields the paths at the route read, and what they read of each
     /// @param image  whether any of them reads a record's image
     public Pick(final Route route, final Projection fields, final boolean image) {
-        this(route, fields, false, image, false);
+        this(route, fields, false, image, false, false);
     }
 
     /// The pick of a format's items (design 51 M16): the records at a route, each built whole as
@@ -66,6 +71,6 @@ public record Pick(Route route, Projection fields, boolean record, boolean image
     /// @param route where the items are within each value read
     /// @return the pick
     public static Pick items(final Route route) {
-        return new Pick(route, Projection.record(List.of(), Map.of()), false, false, true);
+        return new Pick(route, Projection.record(List.of(), Map.of()), false, false, true, false);
     }
 }

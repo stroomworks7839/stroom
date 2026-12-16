@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.Locator;
+import org.xml.sax.ext.LexicalHandler;
+import org.xml.sax.helpers.DefaultHandler;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -142,8 +144,119 @@ class SaxEventSinkTest {
                 .hasMessageContaining("'late'");
     }
 
+    /// Design 52 §10.4: a comment and a processing instruction where the output is. Before the
+    /// root they start the document; after it, it has ended, and they have no event to be.
+    @Test
+    void commentsAndProcessingInstructionsAreEventsWhereTheOutputIs() {
+        sink.comment("top");
+        sink.processingInstruction("pi", "data");
+        sink.startElement("a");
+        sink.write("x");
+        sink.comment("in");
+        sink.processingInstruction("p", "");
+        sink.endElement();
+        sink.comment("after");
+        assertThat(events).containsExactly(
+                "startDocument", "comment top", "processingInstruction pi data", "startElement {}a a []",
+                "characters \"x\"", "comment in", "processingInstruction p ", "endElement {}a", "endDocument");
+    }
+
+    /// A binding already in scope is no prefix mapping again (design 52 §10.2).
+    @Test
+    void aBindingAlreadyInScopeIsNoPrefixMappingAgain() {
+        sink.startElement("a", "");
+        sink.namespace("x", "urn:x");
+        sink.startElement("x:b", "urn:x");
+        sink.namespace("x", "urn:x");
+        sink.namespace("", "");
+        sink.endElement();
+        sink.endElement();
+        assertThat(events).containsExactly(
+                "startDocument", "startPrefixMapping x -> urn:x", "startElement {}a a []",
+                "startElement {urn:x}b x:b []", "endElement {urn:x}b", "endElement {}a", "endPrefixMapping x",
+                "endDocument");
+    }
+
+    /// As in the byte sink, a prefix something on the element names is not bound again; `xml` is
+    /// the specification's, and never mapped.
+    @Test
+    void aPrefixInUseIsNotReboundAndXmlIsNeverMapped() {
+        sink.startElement("x:out", "urn:other");
+        sink.startElement("x:w", "urn:other");
+        assertThatThrownBy(() -> sink.namespace("x", "urn:x"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessage("namespace 'x' = 'urn:x' would rebind a prefix <x:w> already uses for 'urn:other'");
+        sink.namespace("xml", "http://www.w3.org/XML/1998/namespace");
+        sink.startAttribute("xml:lang");
+        sink.write("en");
+        sink.endAttribute();
+        sink.endElement();
+        sink.endElement();
+        assertThat(events).containsExactly(
+                "startDocument", "startPrefixMapping x -> urn:other", "startElement {urn:other}out x:out []",
+                "startElement {urn:other}w x:w [{http://www.w3.org/XML/1998/namespace}lang=en]",
+                "endElement {urn:other}w", "endElement {urn:other}out", "endPrefixMapping x", "endDocument");
+    }
+
+    /// Before the root, a comment or processing instruction waits for the root to start the
+    /// document; with no root there is no document, so nothing starts that would never end.
+    @Test
+    void whatComesBeforeTheRootWaitsForIt() {
+        sink.processingInstruction("p", "d");
+        sink.comment("c");
+        assertThat(events).isEmpty();
+        sink.startElement("a");
+        sink.endElement();
+        assertThat(events).containsExactly(
+                "startDocument", "processingInstruction p d", "comment c", "startElement {}a a []",
+                "endElement {}a", "endDocument");
+    }
+
+    /// A comment opens an omittable element: it is content.
+    @Test
+    void aCommentIsContentOfAnOmittableElement() {
+        sink.startElement("a", null, true);
+        sink.comment("kept");
+        sink.endElement();
+        assertThat(events).containsExactly(
+                "startDocument", "startElement {}a a []", "comment kept", "endElement {}a", "endDocument");
+    }
+
+    /// Stroom's filters are content handlers only, so a comment into one is dropped, as Saxon drops
+    /// it into a SAX pipeline; a processing instruction is not.
+    @Test
+    void aHandlerWithoutLexicalEventsLosesTheCommentAndKeepsTheInstruction() {
+        final List<String> plain = new ArrayList<>();
+        final SaxEventSink toPlain = new SaxEventSink(new DefaultHandler() {
+            @Override
+            public void processingInstruction(final String target, final String data) {
+                plain.add("processingInstruction " + target + " " + data);
+            }
+
+            @Override
+            public void startElement(final String uri, final String localName, final String qName,
+                                     final Attributes atts) {
+                plain.add("startElement " + qName);
+            }
+        });
+        toPlain.startElement("a");
+        toPlain.comment("gone");
+        toPlain.processingInstruction("p", "d");
+        toPlain.endElement();
+        assertThat(plain).containsExactly("startElement a", "processingInstruction p d");
+    }
+
+    @Test
+    void aCommentInsideAnAttributeIsRefused() {
+        sink.startElement("a");
+        sink.startAttribute("v");
+        assertThatThrownBy(() -> sink.comment("c"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessageContaining("attribute 'v' is open");
+    }
+
     /// One line per event, in the terms the pipeline module's recorder uses.
-    private record Recorder(List<String> into) implements ContentHandler {
+    private record Recorder(List<String> into) implements ContentHandler, LexicalHandler {
 
         @Override
         public void setDocumentLocator(final Locator locator) {
@@ -194,10 +307,40 @@ class SaxEventSinkTest {
 
         @Override
         public void processingInstruction(final String target, final String data) {
+            into.add("processingInstruction " + target + " " + data);
         }
 
         @Override
         public void skippedEntity(final String name) {
+        }
+
+        @Override
+        public void comment(final char[] ch, final int start, final int length) {
+            into.add("comment " + new String(ch, start, length));
+        }
+
+        @Override
+        public void startDTD(final String name, final String publicId, final String systemId) {
+        }
+
+        @Override
+        public void endDTD() {
+        }
+
+        @Override
+        public void startEntity(final String name) {
+        }
+
+        @Override
+        public void endEntity(final String name) {
+        }
+
+        @Override
+        public void startCDATA() {
+        }
+
+        @Override
+        public void endCDATA() {
         }
     }
 }

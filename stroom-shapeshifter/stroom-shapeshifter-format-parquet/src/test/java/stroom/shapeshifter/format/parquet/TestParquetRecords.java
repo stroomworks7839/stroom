@@ -176,9 +176,9 @@ class TestParquetRecords {
     void aPickThatReadsItsRecordIsGivenItWholeAsGroupZero() {
         final byte[] file = people();
         final ParquetReader rows = new ParquetReader(List.of(
-                new Pick(Route.ROOT, Projection.whole(List.of("name")), true, false, false)));
+                new Pick(Route.ROOT, Projection.whole(List.of("name")), true, false, false, false)));
         final ParquetReader addresses = new ParquetReader(List.of(
-                new Pick(Route.parse("address"), Projection.whole(List.of("city")), true, false, false)));
+                new Pick(Route.parse("address"), Projection.whole(List.of("city")), true, false, false, false)));
 
         final List<Read> row = ParquetFiles.read(rows.open(file, 0, file.length), 1);
         final List<Read> address = ParquetFiles.read(addresses.open(file, 0, file.length), 1);

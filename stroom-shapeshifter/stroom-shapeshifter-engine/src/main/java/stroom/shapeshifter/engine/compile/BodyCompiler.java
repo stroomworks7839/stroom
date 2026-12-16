@@ -374,7 +374,7 @@ final class BodyCompiler {
                 }
             }
             made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), records.get(pick),
-                    images.get(pick), false));
+                    images.get(pick), false, false));
         }
         if (format != null && picked.size() > 1) {
             final String refused = format.checkRoutes(picked);

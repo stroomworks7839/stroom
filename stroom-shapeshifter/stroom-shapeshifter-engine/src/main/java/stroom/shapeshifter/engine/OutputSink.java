@@ -131,6 +131,22 @@ public interface OutputSink {
         throw new StructureException("This sink does not carry structure: endElement");
     }
 
+    /// Write a comment, where the output is: at document level or as content of the open element.
+    /// Only a copy writes one (design 52 §10.4); no instruction offers it.
+    ///
+    /// @param text the comment's text, without its delimiters
+    default void comment(final String text) {
+        throw new StructureException("This sink does not carry structure: comment");
+    }
+
+    /// Write a processing instruction, where the output is. Only a copy writes one (design 52 §10.4).
+    ///
+    /// @param target the instruction's target
+    /// @param data   its data, which may be empty
+    default void processingInstruction(final String target, final String data) {
+        throw new StructureException("This sink does not carry structure: processingInstruction");
+    }
+
     /// The output's structure was misused — an attribute after content, a close with nothing open.
     final class StructureException extends IllegalStateException {
 

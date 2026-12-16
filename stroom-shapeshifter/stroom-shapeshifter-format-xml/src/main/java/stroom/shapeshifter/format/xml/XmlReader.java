@@ -69,6 +69,8 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     private final int[] picks;
     private final RecordFields[] fields;
     private final boolean[] images;
+    /// By pick, whether a record's events are kept as it is read, to be copied as it stood.
+    private final boolean[] copies;
     private final boolean image;
 
     /// A reader of one route.
@@ -109,6 +111,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         final List<Integer> walked = new ArrayList<>();
         this.fields = new RecordFields[picks.size()];
         this.images = new boolean[picks.size()];
+        this.copies = new boolean[picks.size()];
         boolean any = false;
         for (int pick = 0; pick < picks.size(); pick++) {
             final Route asRead = XmlRoutes.asRead(picks.get(pick).route());
@@ -118,6 +121,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
             }
             fields[pick] = RecordFields.of(picks.get(pick));
             images[pick] = picks.get(pick).image();
+            copies[pick] = picks.get(pick).copy();
             any |= images[pick];
         }
         this.routes = Routes.of(read);
@@ -143,14 +147,14 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
         } catch (final IllegalStateException e) {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
-        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, images, limit,
-                routes, picks, fields);
+        return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, images, copies,
+                limit, routes, picks, fields);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new XmlRecords(factory, new Utf8Reader(new ByteArrayInputStream(data, from, to - from), false, limit),
-                data, from, at -> null, new boolean[images.length], limit, routes, picks, fields);
+                data, from, at -> null, new boolean[images.length], copies, limit, routes, picks, fields);
     }
 
     // Woodstox's factory, the most text it reads at once this limit. Woodstox counts a text it passes

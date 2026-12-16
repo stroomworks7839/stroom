@@ -19,10 +19,13 @@ package stroom.shapeshifter.engine.output;
 import stroom.shapeshifter.engine.OutputSink;
 
 import org.xml.sax.ContentHandler;
+import org.xml.sax.ext.LexicalHandler;
 import org.xml.sax.helpers.AttributesImpl;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
 /// An [OutputSink] that forwards structure as SAX events.
 ///
@@ -60,6 +63,8 @@ public final class SaxEventSink implements OutputSink {
     private final Utf8.Carry carry = new Utf8.Carry();
     private boolean documentStarted;
     private boolean documentEnded;
+    /// The comments and processing instructions before the root, which starts the document.
+    private final List<SaxEvents.Call> beforeRoot = new ArrayList<>();
 
     /// A sink delivering the document's events to a handler.
     public SaxEventSink(final ContentHandler handler) {
@@ -84,6 +89,7 @@ public final class SaxEventSink implements OutputSink {
         spare = element.parent;
         element.open(qName, parent, omitIfEmpty);
         innermost = element;
+        element.namespace = namespace;
         if (namespace != null) {
             final String prefix = QNames.prefixOf(qName);
             if (!namespace.equals(inScope(element, prefix))) {
@@ -92,6 +98,8 @@ public final class SaxEventSink implements OutputSink {
         }
     }
 
+    /// A binding the scope already holds is not declared again, as Saxon's serialiser does not: a
+    /// copy declares every binding in scope where it stood (design 52 §10.2).
     @Override
     public void namespace(final String prefix, final String uri) {
         final Element element = current("namespace", prefix);
@@ -99,7 +107,31 @@ public final class SaxEventSink implements OutputSink {
             throw new StructureException(
                     "namespace '" + prefix + "' arrived after the content of <" + element.qName + "> had begun");
         }
-        declare(element, prefix, uri);
+        final String bound = inScope(element, prefix);
+        if (!uri.equals(bound)) {
+            checkNotRebinding(element, prefix, uri, bound);
+            declare(element, prefix, uri);
+        }
+    }
+
+    // As in the byte sink: a prefix something here already names is not bound again (XTDE0430).
+    private static void checkNotRebinding(final Element element, final String prefix,
+                                          final String uri, final String bound) {
+        if (bound == null) {
+            return;
+        }
+        boolean named = "xml".equals(prefix)
+                        || element.namespace != null && prefix.equals(QNames.prefixOf(element.qName));
+        for (int i = 0; i < element.declarationCount && !named; i += 2) {
+            named = element.declarations[i].equals(prefix);
+        }
+        for (int i = 0; i < element.attributeCount && !named && !prefix.isEmpty(); i += 2) {
+            named = prefix.equals(QNames.prefixOf(element.attributes[i]));
+        }
+        if (named) {
+            throw new StructureException("namespace '" + prefix + "' = '" + uri + "' would rebind a prefix <"
+                                         + element.qName + "> already uses for '" + bound + "'");
+        }
     }
 
     private static void declare(final Element element, final String prefix, final String uri) {
@@ -220,6 +252,40 @@ public final class SaxEventSink implements OutputSink {
         events.make(() -> handler.characters(chars, 0, chars.length));
     }
 
+    /// A comment goes to the handler where it takes lexical events, and is dropped where it does
+    /// not, as an XSLT copy into a SAX pipeline drops it (design 52 §10.4).
+    @Override
+    public void comment(final String text) {
+        if (handler instanceof final LexicalHandler lexical) {
+            final char[] chars = text.toCharArray();
+            node("comment", () -> lexical.comment(chars, 0, chars.length));
+        } else {
+            checkNoAttributeOpen("comment", text);
+        }
+    }
+
+    @Override
+    public void processingInstruction(final String target, final String data) {
+        node("processingInstruction", () -> handler.processingInstruction(target, data));
+    }
+
+    /// A comment or processing instruction where the output is: content of the open element, or
+    /// at document level before the root, where it is held until the root starts the document.
+    /// A document is its root: with none, nothing held is a document, and nothing is started that
+    /// would never end. After the root has closed the document has ended and there is no event
+    /// for it to be, so it is dropped.
+    private void node(final String call, final SaxEvents.Call event) {
+        checkNoAttributeOpen(call, "");
+        flushCarry();
+        final Element element = innermost;
+        if (element != null) {
+            ensureStarted(element);
+            events.make(event);
+        } else if (!documentEnded) {
+            beforeRoot.add(event);
+        }
+    }
+
     private void flushCarry() {
         final String rest = carry.flush();
         if (rest != null) {
@@ -241,6 +307,10 @@ public final class SaxEventSink implements OutputSink {
         } else if (!documentStarted) {
             events.make(handler::startDocument);
             documentStarted = true;
+            for (final SaxEvents.Call held : beforeRoot) {
+                events.make(held);
+            }
+            beforeRoot.clear();
         }
         for (int i = 0; i < element.declarationCount; i += 2) {
             final String prefix = element.declarations[i];
@@ -362,6 +432,8 @@ public final class SaxEventSink implements OutputSink {
         private int declarationCount;
         private String[] attributes;
         private int attributeCount;
+        /// The namespace the element was given, or null where it is written as told.
+        private String namespace;
         private boolean started;
         private String uri;
         private String localName;
@@ -373,6 +445,7 @@ public final class SaxEventSink implements OutputSink {
             omitIfEmpty = omit;
             declarationCount = 0;
             attributeCount = 0;
+            namespace = null;
             started = false;
             uri = null;
             localName = null;

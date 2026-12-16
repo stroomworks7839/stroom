@@ -68,6 +68,8 @@ public final class XmlByteSink implements OutputSink {
         FAITHFUL
     }
 
+    private static final String XML_NS = "http://www.w3.org/XML/1998/namespace";
+
     private final OutputStream out;
     private final Layout layout;
     /// The element being written, or null at document level.
@@ -106,6 +108,7 @@ public final class XmlByteSink implements OutputSink {
         final Element element = new Element(qName, parent == null ? 1 : parent.level + 1, parent,
                 omitIfEmpty);
         innermost = element;
+        element.namespace = namespace;
         if (namespace != null) {
             // Element-declared (S3): the prefix's binding in scope serves if it already says so,
             // otherwise the element declares it.
@@ -116,6 +119,8 @@ public final class XmlByteSink implements OutputSink {
         }
     }
 
+    /// A binding the scope already holds is not declared again, as Saxon's serialiser does not: a
+    /// copy declares every binding in scope where it stood (design 52 §10.2).
     @Override
     public void namespace(final String prefix, final String uri) {
         final Element element = current("namespace", prefix);
@@ -123,7 +128,52 @@ public final class XmlByteSink implements OutputSink {
             throw new StructureException(
                     "namespace '" + prefix + "' arrived after the content of <" + element.qName + "> had begun");
         }
+        final String bound = inScope(element, prefix);
+        if (!uri.equals(bound)) {
+            checkNotRebinding(element, prefix, uri, bound);
+            declare(element, prefix, uri);
+        }
+    }
+
+    /// Declare a binding on the open element as given, whether or not the scope already holds it.
+    ///
+    /// Stroom's `XMLWriter` writes every prefix mapping it is handed, redundant or not, and an
+    /// image of the events must be what it would have written; [#namespace] is Saxon's, which
+    /// writes only what the scope does not already say.
+    ///
+    /// @param prefix the prefix, empty for the default namespace
+    /// @param uri    the namespace it is bound to
+    public void declareAsGiven(final String prefix, final String uri) {
+        final Element element = current("namespace", prefix);
+        if (element.started) {
+            throw new StructureException(
+                    "namespace '" + prefix + "' arrived after the content of <" + element.qName + "> had begun");
+        }
         declare(element, prefix, uri);
+    }
+
+    // A binding that differs from the one in scope is a new scope for what follows, unless something
+    // already fixed here is named by the prefix: an element given its namespace, an attribute, or a
+    // declaration of its own. Rebinding it then would move that name, or declare the prefix twice,
+    // which no parser accepts; Saxon refuses the same (XTDE0430). `xml` is the specification's. An
+    // element written as told takes the namespace its prefix ends up bound to, as it always has.
+    private static void checkNotRebinding(final Element element, final String prefix,
+                                          final String uri, final String bound) {
+        if (bound == null) {
+            return;
+        }
+        boolean named = "xml".equals(prefix)
+                        || element.namespace != null && prefix.equals(QNames.prefixOf(element.qName));
+        for (int i = 0; i < element.declarationCount && !named; i += 2) {
+            named = element.declarations[i].equals(prefix);
+        }
+        for (int i = 0; i < element.attributeCount && !named && !prefix.isEmpty(); i += 2) {
+            named = prefix.equals(QNames.prefixOf(element.attributes[i]));
+        }
+        if (named) {
+            throw new StructureException("namespace '" + prefix + "' = '" + uri + "' would rebind a prefix <"
+                                         + element.qName + "> already uses for '" + bound + "'");
+        }
     }
 
     private static void declare(final Element element, final String prefix, final String uri) {
@@ -133,7 +183,9 @@ public final class XmlByteSink implements OutputSink {
 
     /// A prefix's binding here, or null — walked up the open elements rather than held as a map.
     ///
-    /// The innermost declaration wins, which is what a copied-down map said by overwriting.
+    /// The innermost declaration wins, which is what a copied-down map said by overwriting. The
+    /// two the document always has are answered as the event sink answers them: the empty prefix
+    /// is bound to no namespace where nothing binds it, and `xml` is bound by the specification.
     private static String inScope(final Element from, final String prefix) {
         for (Element e = from; e != null; e = e.parent) {
             for (int i = 0; i < e.declarationCount; i += 2) {
@@ -142,7 +194,10 @@ public final class XmlByteSink implements OutputSink {
                 }
             }
         }
-        return null;
+        if (prefix.isEmpty()) {
+            return "";
+        }
+        return "xml".equals(prefix) ? XML_NS : null;
     }
 
     /// Add a name and value to a flat pair array, growing it — null until the first pair.
@@ -190,7 +245,7 @@ public final class XmlByteSink implements OutputSink {
         final Element element = current("endElement");
         checkNoAttributeOpen("endElement", element.qName);
         flushCarry();
-        settleWhitespace(element);
+        settleWhitespace(element, element.hasElementChildren && !element.hasText);
         if (!element.started) {
             if (element.omitIfEmpty && element.declarationCount == 0 && element.attributeCount == 0) {
                 innermost = element.parent;
@@ -207,6 +262,50 @@ public final class XmlByteSink implements OutputSink {
             // Saxon ends an indented document with a newline after the root's close.
             emit("\n");
         }
+    }
+
+    @Override
+    public void comment(final String text) {
+        if (text.contains("--") || text.endsWith("-")) {
+            throw new StructureException("a comment cannot hold '--' or end with '-': " + text);
+        }
+        node("comment", "<!--" + text + "-->");
+    }
+
+    @Override
+    public void processingInstruction(final String target, final String data) {
+        if (target.isEmpty() || target.equalsIgnoreCase("xml") || data.contains("?>")) {
+            throw new StructureException("not a processing instruction: <?" + target + " " + data + "?>");
+        }
+        node("processingInstruction", data.isEmpty()
+                ? "<?" + target + "?>"
+                : "<?" + target + " " + data + "?>");
+    }
+
+    /// A comment or processing instruction, laid out as Saxon's indenter lays it: on a line of its
+    /// own at document level, and inside an element only where it follows a child element (Saxon
+    /// 9.9's `XMLIndenter`, probed 2026-12-16), the whitespace before it written otherwise.
+    private void node(final String call, final String markup) {
+        checkNoAttributeOpen(call, markup);
+        flushCarry();
+        final Element element = innermost;
+        if (element == null) {
+            emit(indented() ? markup + "\n" : markup);
+            return;
+        }
+        ensureStarted(element);
+        final boolean indentThis = indented() && element.hasElementChildren && !element.hasText;
+        if (indentThis) {
+            element.pendingWhitespace.setLength(0);
+            emit("\n" + spaces(element.level * INDENT) + markup);
+        } else {
+            if (!element.pendingWhitespace.isEmpty()) {
+                emit(escapeContent(element.pendingWhitespace.toString()));
+                element.pendingWhitespace.setLength(0);
+            }
+            emit(markup);
+        }
+        element.afterNode = true;
     }
 
     // -----------------------------------------------------------------------------------
@@ -239,6 +338,7 @@ public final class XmlByteSink implements OutputSink {
         }
         ensureStarted(element);
         element.hasText = true;
+        element.afterNode = false;
         if (!element.pendingWhitespace.isEmpty()) {
             emit(escapeContent(element.pendingWhitespace.toString()));
             element.pendingWhitespace.setLength(0);
@@ -249,11 +349,15 @@ public final class XmlByteSink implements OutputSink {
     /// Pending whitespace at a boundary — a child starting, the element closing. In an element that
     /// has text it is text, and is written (a parser splits one text node at line ends, so the last
     /// line of a `<pre>` arrives alone); in element-only content it is the indenter's, and goes.
-    private void settleWhitespace(final Element element) {
+    /// After a comment or processing instruction it is written where no indent follows to replace
+    /// it, as Saxon's indenter leaves it.
+    ///
+    /// @param indentFollows whether the boundary writes an indent of its own
+    private void settleWhitespace(final Element element, final boolean indentFollows) {
         if (element.pendingWhitespace.isEmpty()) {
             return;
         }
-        if (element.hasText) {
+        if (element.hasText || (element.afterNode && !indentFollows)) {
             emit(escapeContent(element.pendingWhitespace.toString()));
         }
         element.pendingWhitespace.setLength(0);
@@ -292,7 +396,8 @@ public final class XmlByteSink implements OutputSink {
         if (element.parent != null) {
             ensureStarted(element.parent);
             element.parent.hasElementChildren = true;
-            settleWhitespace(element.parent);
+            settleWhitespace(element.parent, true);
+            element.parent.afterNode = false;
         }
         final StringBuilder tag = new StringBuilder();
         if (indentThis) {
@@ -470,9 +575,13 @@ public final class XmlByteSink implements OutputSink {
         private int declarationCount;
         private String[] attributes;
         private int attributeCount;
+        /// The namespace the element was given, or null where it is written as told.
+        private String namespace;
         private boolean started;
         private boolean hasElementChildren;
         private boolean hasText;
+        /// The last thing written in this element was a comment or processing instruction.
+        private boolean afterNode;
         private final StringBuilder pendingWhitespace = new StringBuilder();
 
         private Element(final String qName, final int level, final Element parent, final boolean omitIfEmpty) {

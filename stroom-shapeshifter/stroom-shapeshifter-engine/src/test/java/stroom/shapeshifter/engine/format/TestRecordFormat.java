@@ -123,7 +123,7 @@ class TestRecordFormat {
     /// item.
     @Test
     void anItemsPickHasNoFields() {
-        assertThatThrownBy(() -> new Pick(Route.ROOT, Projection.whole(List.of("a")), false, false, true))
+        assertThatThrownBy(() -> new Pick(Route.ROOT, Projection.whole(List.of("a")), false, false, true, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("An item is built whole, and has no fields: [a]");
         assertThat(new Pick(Route.ROOT, Projection.whole(List.of("a")), false).item()).isFalse();

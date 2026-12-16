@@ -16,6 +16,8 @@
 
 package stroom.shapeshifter.engine.output;
 
+import stroom.shapeshifter.engine.OutputSink;
+
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -265,6 +267,184 @@ class XmlByteSinkTest {
         assertThatThrownBy(sink::endElement).hasMessageContaining("'x' is open");
         assertThatThrownBy(() -> new XmlByteSink(new ByteArrayOutputStream()).endAttribute())
                 .hasMessageContaining("no attribute open");
+    }
+
+    /// Design 52 §10.4, as Saxon 9.9's indenter lays them out (probed 2026-12-16 with an identity
+    /// transform): on their own lines at document level, and inside an element indented only after
+    /// a child element; after a start tag or text they stay where they are.
+    @Test
+    void commentsAndProcessingInstructionsAreLaidOutAsSaxonLaysThemOut() {
+        sink.comment("top");
+        sink.processingInstruction("pi", "top data");
+        sink.startElement("root");
+        sink.comment("first");
+        sink.startElement("a");
+        sink.write("x");
+        sink.comment("in text");
+        sink.write("y");
+        sink.endElement();
+        sink.processingInstruction("p", "d");
+        sink.startElement("b");
+        sink.endElement();
+        sink.comment("last");
+        sink.endElement();
+        sink.comment("after");
+        assertThat(output()).isEqualTo("""
+                <!--top-->
+                <?pi top data?>
+                <root><!--first-->
+                   <a>x<!--in text-->y</a>
+                   <?p d?>
+                   <b/>
+                   <!--last-->
+                </root>
+                <!--after-->
+                """);
+    }
+
+    /// The whitespace around a comment is the author's where no indent replaces it, and the
+    /// indenter's where one does: Saxon's `<f>\n<!--c-->\n</f>` and `<g>\n<!--c-->\n<h/>\n</g>`.
+    @Test
+    void whitespaceBesideACommentIsKeptUnlessAnIndentReplacesIt() {
+        sink.startElement("r");
+        sink.startElement("f");
+        sink.write("\n");
+        sink.comment("c");
+        sink.write("\n");
+        sink.endElement();
+        sink.startElement("g");
+        sink.write("\n");
+        sink.comment("c");
+        sink.write("\n");
+        sink.startElement("h");
+        sink.endElement();
+        sink.write("\n");
+        sink.endElement();
+        sink.endElement();
+        assertThat(output()).isEqualTo("""
+                <r>
+                   <f>
+                <!--c-->
+                </f>
+                   <g>
+                <!--c-->
+                      <h/>
+                   </g>
+                </r>
+                """);
+    }
+
+    @Test
+    void theFaithfulLayoutAddsNothingAroundThem() {
+        final XmlByteSink faithful = new XmlByteSink(bytes, XmlByteSink.Layout.FAITHFUL);
+        faithful.comment("top");
+        faithful.startElement("a");
+        faithful.startElement("b");
+        faithful.endElement();
+        faithful.processingInstruction("p", "");
+        faithful.endElement();
+        assertThat(output()).isEqualTo("<!--top--><a><b/><?p?></a>");
+    }
+
+    @Test
+    void aCommentMakesAnOmittableElementWritten() {
+        sink.startElement("a", null, true);
+        sink.comment("kept");
+        sink.endElement();
+        assertThat(output()).isEqualTo("<a><!--kept--></a>\n");
+    }
+
+    @Test
+    void whatCannotBeWellFormedIsRefused() {
+        assertThatThrownBy(() -> sink.comment("a--b"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessageContaining("'--'");
+        assertThatThrownBy(() -> sink.comment("ends-"))
+                .isInstanceOf(OutputSink.StructureException.class);
+        assertThatThrownBy(() -> sink.processingInstruction("xml", "version=\"1.0\""))
+                .isInstanceOf(OutputSink.StructureException.class);
+        assertThatThrownBy(() -> sink.processingInstruction("p", "a?>b"))
+                .isInstanceOf(OutputSink.StructureException.class);
+        sink.startElement("a");
+        sink.startAttribute("v");
+        assertThatThrownBy(() -> sink.comment("c"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessageContaining("attribute 'v' is open");
+    }
+
+    /// A binding already in scope is not declared again, as Saxon's serialiser does not, and no
+    /// namespace is what the empty prefix is bound to where nothing binds it (design 52 §10.2).
+    @Test
+    void aBindingAlreadyInScopeIsNotDeclaredAgain() {
+        sink.startElement("a", "");
+        sink.namespace("x", "urn:x");
+        sink.startElement("x:b", "urn:x");
+        sink.namespace("x", "urn:x");
+        sink.namespace("", "");
+        sink.namespace("y", "urn:y");
+        sink.endElement();
+        sink.endElement();
+        assertThat(output()).isEqualTo("""
+                <a xmlns:x="urn:x">
+                   <x:b xmlns:y="urn:y"/>
+                </a>
+                """);
+    }
+
+    /// A prefix something on the element already names is not bound to another namespace: that
+    /// would move the name, or declare the prefix twice. One nothing here names is a new scope.
+    @Test
+    void aPrefixInUseIsNotRebound() {
+        sink.startElement("x:out", "urn:other");
+        sink.startElement("x:w", "urn:other");
+        assertThatThrownBy(() -> sink.namespace("x", "urn:x"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessage("namespace 'x' = 'urn:x' would rebind a prefix <x:w> already uses for 'urn:other'");
+        sink.startElement("w");
+        sink.namespace("y", "urn:y");
+        sink.startAttribute("y:k");
+        sink.endAttribute();
+        assertThatThrownBy(() -> sink.namespace("y", "urn:y2")).isInstanceOf(OutputSink.StructureException.class);
+        assertThatThrownBy(() -> sink.namespace("xml", "urn:x")).isInstanceOf(OutputSink.StructureException.class);
+        sink.namespace("x", "urn:x");
+        sink.endElement();
+        sink.endElement();
+        sink.endElement();
+        assertThat(output()).isEqualTo("""
+                <x:out xmlns:x="urn:other">
+                   <x:w>
+                      <w xmlns:y="urn:y" xmlns:x="urn:x" y:k=""/>
+                   </x:w>
+                </x:out>
+                """);
+    }
+
+    /// `xml` is bound by the specification and is never declared, as the event sink never maps it.
+    @Test
+    void theXmlPrefixIsNeverDeclared() {
+        sink.startElement("w");
+        sink.namespace("xml", "http://www.w3.org/XML/1998/namespace");
+        sink.startAttribute("xml:lang");
+        sink.write("en");
+        sink.endAttribute();
+        sink.endElement();
+        assertThat(output()).isEqualTo("<w xml:lang=\"en\"/>\n");
+    }
+
+    /// An image of events declares what it is handed, as Stroom's `XMLWriter` writes it.
+    @Test
+    void aBindingDeclaredAsGivenIsWrittenThoughTheScopeHoldsIt() {
+        sink.startElement("a");
+        sink.declareAsGiven("x", "urn:x");
+        sink.startElement("b");
+        sink.declareAsGiven("x", "urn:x");
+        sink.endElement();
+        sink.endElement();
+        assertThat(output()).isEqualTo("""
+                <a xmlns:x="urn:x">
+                   <b xmlns:x="urn:x"/>
+                </a>
+                """);
     }
 
     /// The refusals name the call and its subject. They are composed where they are thrown rather

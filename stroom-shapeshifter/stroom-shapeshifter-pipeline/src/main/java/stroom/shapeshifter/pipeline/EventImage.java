@@ -67,7 +67,7 @@ final class EventImage implements ContentHandler {
     public void startElement(final String uri, final String localName, final String qName, final Attributes atts) {
         sink.startElement(qName);
         for (final String[] namespace : pendingNamespaces) {
-            sink.namespace(namespace[0], namespace[1]);
+            sink.declareAsGiven(namespace[0], namespace[1]);
         }
         pendingNamespaces.clear();
         for (int i = 0; i < atts.getLength(); i++) {

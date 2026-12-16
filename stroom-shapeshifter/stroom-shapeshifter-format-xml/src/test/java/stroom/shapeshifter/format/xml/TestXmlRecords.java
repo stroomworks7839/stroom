@@ -21,7 +21,9 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.format.WholeStream;
+import stroom.shapeshifter.engine.output.XmlByteSink;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -30,6 +32,7 @@ import com.sun.management.ThreadMXBean;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -184,7 +187,7 @@ class TestXmlRecords {
     void aPickThatReadsItsRecordIsGivenItWholeAsGroupZero() {
         final String input = "<doc><e id=\"1\"><name>Ann</name><skip><deep/></skip></e><e>bob</e></doc>";
         final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("e"),
-                Projection.whole(List.of("@id", "name", "#text")), true, true, false)), WholeStream.LIMIT);
+                Projection.whole(List.of("@id", "name", "#text")), true, true, false, false)), WholeStream.LIMIT);
 
         final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 4);
 
@@ -199,6 +202,99 @@ class TestXmlRecords {
                 .isEqualTo(TypedValue.of("<e id=\"1\"><name>Ann</name><skip><deep/></skip></e>"));
         assertThat(reads.get(1).groups()).containsExactly(TypedValue.of("bob"), null, null, TypedValue.of("bob"));
         assertThat(reads.get(1).image()).isEqualTo(TypedValue.of("<e>bob</e>"));
+    }
+
+    /// A pick that copies keeps its record as it stood (design 52 §10.2), whatever its fields read of
+    /// it: children of different names in their order, the text between them, a comment, an
+    /// instruction, CDATA as text, and every binding in scope where it stood, a child's own among them.
+    @Test
+    void aPickThatCopiesKeepsItsRecordAsItStood() {
+        final String input = "<doc xmlns=\"urn:d\" xmlns:x=\"urn:x\"><e id=\"1\" x:k=\"v\">a<b>1</b><!--c-->"
+                             + "<c xmlns:x=\"urn:x2\"/>t<?p d?><b>2</b><![CDATA[<z>]]></e><e id=\"2\"/></doc>";
+        final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("e"),
+                Projection.whole(List.of("@id")), false, true, false, true)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 2);
+
+        assertThat(reads).extracting(read -> read.groups()[1]).containsExactly(TypedValue.of("1"), TypedValue.of("2"));
+        assertThat(reads).extracting(Read::copied).containsExactly(
+                "<w><e xmlns=\"urn:d\" xmlns:x=\"urn:x\" id=\"1\" x:k=\"v\">a<b>1</b><!--c--><c xmlns:x=\"urn:x2\"/>t"
+                + "<?p d?><b>2</b>&lt;z&gt;</e></w>",
+                "<w><e xmlns=\"urn:d\" xmlns:x=\"urn:x\" id=\"2\"/></w>");
+    }
+
+    /// `xml` is bound by the specification, so an attribute in it is copied without a declaration.
+    @Test
+    void anAttributeInTheXmlNamespaceIsCopiedWithoutADeclaration() {
+        final String input = "<r><p xml:lang=\"en\"/></r>";
+        final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("p.@lang"),
+                Projection.whole(List.of()), false, true, false, true)), WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1)).extracting(Read::copied)
+                .containsExactly("<w xml:lang=\"en\"/>");
+    }
+
+    /// What a record kept is its own: a reading that answers anything else has nothing kept, so
+    /// a record cut short is not copied as the one before it.
+    @Test
+    void nothingIsKeptOnceTheRecordsAreUnreadableOrEnded() {
+        final byte[] data = bytes("<doc><e>1</e><e>2");
+        final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("e"),
+                Projection.whole(List.of()), false, true, false, true)), WholeStream.LIMIT);
+        final TypedValue[] groups = new TypedValue[1];
+
+        try (Records records = reader.open(data, 0, data.length)) {
+            assertThat(records.next(groups)).isEqualTo(Records.RECORD);
+            assertThat(records.verbatim()).isNotNull();
+            assertThat(records.next(groups)).isEqualTo(Records.UNREADABLE);
+            assertThat(records.verbatim()).isNull();
+            assertThat(records.next(groups)).isEqualTo(Records.END);
+            assertThat(records.verbatim()).isNull();
+        }
+    }
+
+    /// A record read whole and copied is read once, both from the same events.
+    @Test
+    void aRecordReadWholeIsCopiedToo() {
+        final String input = "<doc><e><n>Ann</n><!--c--></e></doc>";
+        final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("e"),
+                Projection.whole(List.of("n")), true, true, false, true)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 2);
+
+        assertThat(reads.getFirst().groups()).containsExactly(map("n", TypedValue.of("Ann")), TypedValue.of("Ann"));
+        assertThat(reads.getFirst().copied()).isEqualTo("<w><e><n>Ann</n><!--c--></e></w>");
+    }
+
+    /// An attribute is copied with its prefix's binding, onto the element it is copied into; a text
+    /// is copied as text. The root element copied has nothing around it to inherit.
+    @Test
+    void attributesTextsAndTheRootAreCopiedToo() {
+        final String input = "<r xmlns:x=\"urn:x\"><p x:k=\"v\">t</p></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("p.@k"), Projection.whole(List.of()), false, true, false, true),
+                new Pick(Route.parse("p.#text"), Projection.whole(List.of()), false, true, false, true)),
+                WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1)).extracting(Read::copied)
+                .containsExactly("<w xmlns:x=\"urn:x\" x:k=\"v\"/>", "<w>t</w>");
+
+        final XmlReader root = new XmlReader(List.of(new Pick(Route.ROOT, Projection.whole(List.of()), false, true,
+                false, true)), WholeStream.LIMIT);
+        assertThat(readAll(root, bytes(input), 0, input.length(), 1)).extracting(Read::copied)
+                .containsExactly("<w><r xmlns:x=\"urn:x\"><p x:k=\"v\">t</p></r></w>");
+    }
+
+    /// Only a pick that copies keeps its records' events: another, in the same reading, keeps none.
+    @Test
+    void aPickThatDoesNotCopyKeepsNothing() {
+        final String input = "<doc><a>1</a><b>2</b></doc>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("a"), Projection.whole(List.of()), false, true, false, true),
+                new Pick(Route.parse("b"), Projection.whole(List.of()), true)), WholeStream.LIMIT);
+
+        assertThat(readAll(reader, bytes(input), 0, input.length(), 1)).extracting(Read::copied)
+                .containsExactly("<w><a>1</a></w>", null);
     }
 
     /// A pick that does not read its record is given none, only the fields it reads.
@@ -953,8 +1049,8 @@ class TestXmlRecords {
         try (Records records = reader.open(data, from, to)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
-                held.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(), records.start(),
-                        records.end(), records.problem()));
+                held.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(),
+                        copied(records.verbatim()), records.start(), records.end(), records.problem()));
             }
         }
         final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
@@ -970,8 +1066,8 @@ class TestXmlRecords {
         try (Records records = reader.open(stream)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
-                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(), records.start(),
-                        records.end(), records.problem()));
+                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(),
+                        copied(records.verbatim()), records.start(), records.end(), records.problem()));
             }
         }
         return reads;
@@ -996,6 +1092,20 @@ class TestXmlRecords {
         return TypedValue.Stream.over(StreamSource.forward(new ByteArrayInputStream(data)));
     }
 
+    // A record's kept events written inside an element, as a copy writes them, laid out as they
+    // stood; null where none were kept
+    private static String copied(final Verbatim verbatim) {
+        if (verbatim == null) {
+            return null;
+        }
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final XmlByteSink sink = new XmlByteSink(out, XmlByteSink.Layout.FAITHFUL);
+        sink.startElement("w");
+        verbatim.writeTo(sink);
+        sink.endElement();
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
     private static byte[] bytes(final String text) {
         return text.getBytes(StandardCharsets.UTF_8);
     }
@@ -1005,13 +1115,14 @@ class TestXmlRecords {
     }
 
     /// One answer of [Records#next], and what came with it.
-    private record Read(int answer, TypedValue[] groups, TypedValue image, long start, long end, String problem) {
+    private record Read(int answer, TypedValue[] groups, TypedValue image, String copied, long start, long end,
+                        String problem) {
 
         /// What the reading says, its groups by value: a slice and a copy of the same bytes the same.
         ///
-        /// @return the answer, the groups, the start, the end and the problem
+        /// @return the answer, the groups, the image, the copy, the start, the end and the problem
         List<Object> compared() {
-            return Arrays.asList(answer, Arrays.asList(groups), image, start, end, problem);
+            return Arrays.asList(answer, Arrays.asList(groups), image, copied, start, end, problem);
         }
 
     }

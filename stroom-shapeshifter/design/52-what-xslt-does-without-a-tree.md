@@ -531,3 +531,188 @@ What it found, each put right the same day, as ruled:
   same way, so a base64 payload decoded and read in UTF-16 (M24's own case) and a word read in
   UTF-16 are one kind of value. `TestRun` pins the decoded case read as the call says;
   `TestReaderCalls` the three refusals, each with a mutant caught.
+
+## 10. G1, designed: `copy`, and copying through what no template picks
+
+*Proposed 2026-12-16, for X1, and ruled the same day (§10.6): C1 to C3 as proposed, and C4 not
+as proposed: JSON is copied now, in the `json-to-xml` form, and C5 in Stroom's namespace, as its
+`JSONParser` writes it. Nothing is built.*
+
+### 10.1 What is there to build on
+
+- **The output** (`OutputSink`) writes text, and structure through `startElement`, `namespace`,
+  `startAttribute` and their ends. It has no comment and no processing instruction. The byte
+  sink writes text at document level as it is, so a record's image there is markup; the event
+  sink refuses text outside an element, since markup as text has no event (design 20 S7).
+- **A built record is lossy** (X2): children by local name, so the order between differently
+  named ones is gone (G3); text runs joined into `#text`, so mixed content is gone; comments
+  and processing instructions dropped; CDATA merged into text; namespaces and prefixes gone, and
+  an attribute in another namespace overwrites one of the same local name. A copy written from
+  the map would not be the node as it stands.
+- **Passing over** is the XML reader's own loop: StAX events between and around the picked
+  records, and every element on no route (`pass`, `skipElement`), are pulled and discarded.
+  `Records` answers a pick, the end or an unreadable record, and has no way to say anything else.
+- **A mode is only a name.** What a dispatch does is said on the `apply-templates` that makes it,
+  `dispatch` and `ignore_errors` among it.
+- **No JSON output exists.** The sinks write XML or text. Stroom's own JSON parser
+  (`stroom.pipeline.xml.converter.json.JSONParser`) writes JSON as XML: `map`, `array`, `string`,
+  `number`, `boolean` and `null`, each member's name in a `key` attribute, a number as the text it
+  was written in, in the namespace `http://www.w3.org/2013/XSL/json`, XSLT 3.0's draft one. XPath
+  3.1's `json-to-xml` writes the same elements in `http://www.w3.org/2005/xpath-functions`.
+
+### 10.2 `copy`
+
+```json
+{"copy": {"select": {"parts": [{"capture": {"group": 0}}]}}}
+{"copy": {"select": {"parts": [{"capture": {"label": "IPAddress"}}]}}}
+```
+
+`copy` writes a node of the template's record as it stands, as structure: the same to the byte
+sink and the event sink, at document level or inside an `element`. `select` is the record, group
+0, or a member of it by its label, which copies every child of that name in document order, as
+`copy-of select="IPAddress"` does.
+
+**What it writes from.** Not the built map, which has lost the order, the mixed content and the
+namespaces (§10.1), and not the image parsed again, which is a second parse for every copy. A pick
+whose template copies is read **as events**: the reader keeps the record's StAX events as it reads
+it, a compact list of starts with their namespaces and attributes, text, CDATA, comments,
+processing instructions and ends, and the copy replays them through the sink. It is held as the
+image is, for the record's life, and only where a template copies (M15's rule: the compile marks
+the pick, as it marks `record` and `image`, and the editor says why it is held).
+
+**What it refuses**, at compile:
+
+- a `select` that is not the template's record or a label of it: a value built or handed on has
+  only the lossy map, and a copy of it would not be the node as it stood;
+- a record a Parquet reader built, or a byte match: a Parquet row has no form as it stands, and
+  over bytes the match written again already is the copy (design 14);
+- a `copy` inside an `attribute`, whose value is text.
+
+**A JSON record** (C4, ruled) is copied as Stroom's JSON parser writes JSON (§10.1): the record's
+tokens kept as it is read, as an XML record's events are, and written as `map`, `array`,
+`string`, `number`, `boolean` and `null`, a member's name in `key`, a number as written, in
+`http://www.w3.org/2013/XSL/json` (C5), so that a Shapeshifter step drops into a pipeline whose
+stylesheets were written for Stroom's `JSONParser`.
+### 10.3 Copying through: `on_no_match`
+
+```json
+{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "decorate",
+                     "on_no_match": "copy"}}
+```
+
+On the dispatch, beside `dispatch` and `ignore_errors`, because that is where what a dispatch does
+is said; a mode has no declaration to put it on. `skip`, today's, is the default.
+
+With `copy`, the reader hands the engine **every event it would have passed over**, in document
+order, interleaved with the records it picks, and the engine writes each to the output as it comes:
+the start and end tags of the ancestors of a pick, the siblings no route reaches, the text between,
+comments and processing instructions. A picked record is replaced by what its template writes, as
+in XSLT 3's `shallow-copy`, where a template that matches replaces the node. Nothing is held: an
+event is written as it is read, so the cost is the parse, which the dispatch paid anyway.
+
+- **The seam.** `Records.next` gains one answer, *passed*, with the event it passed: a start (its
+  name, namespace and attributes), text, a comment, a processing instruction or an end. The level
+  writes it and asks again. A reader dispatched without `on_no_match` is not asked to say them,
+  and passes over as it does now.
+- **A pick that is an attribute** (`@host`) replaces that attribute: the start tag is written with
+  the attributes no route picks, and the template's output follows while the tag is open, so an
+  `attribute` it writes lands on the copied element. The event sink already defers a start until
+  its attributes are known.
+- **A record its template does not take** (its conditions fail, or its limits are reached) is
+  copied as it stands, as XSLT copies a node no template matches. Its events are kept for that
+  as a copy's are; where `on_no_match` is `copy` and a template has conditions or limits, the
+  compile marks the pick to be read as events.
+- **Over JSON**, what is passed over is written in the same form as a copy: the maps and arrays
+  around a pick and the members no route reaches. A picked member is replaced by its template's
+  output, which is written where the member's element would be; its `key` is the template's to
+  write.
+- **Refused** where the dispatch is into a byte mode or a Parquet reader's events, for the
+  reasons §10.2 gives.
+
+### 10.4 The output gains comments and processing instructions
+
+`OutputSink.comment(text)` and `processingInstruction(target, data)`. The byte sink writes them
+as markup; the event sink forwards them where its handler takes lexical events
+(`org.xml.sax.ext.LexicalHandler`) for comments, and to `processingInstruction` for those, and
+otherwise drops a comment as an XSLT copy into a SAX pipeline does. The text sinks refuse them as
+they refuse structure. Nothing but `copy` and copying through writes them; no instruction is added
+for authors to write one.
+
+### 10.5 Steps
+
+1. **G1a, the output and the events.** `comment` and `processingInstruction` on the sinks. The XML
+   reader keeps a pick's events where the compile marks it; `Pick` gains `copy` beside `record`
+   and `image`.
+2. **G1b, `copy`.** The instruction in the config and its JSON, compiled with its refusals, run by
+   replaying the events. S15 is promoted from a wall, and a case copies a child by label inside a
+   new element (S16's `copy-of select="IPAddress"`).
+3. **G1c, `on_no_match`.** `Records`' *passed*, the XML reader saying what it passes over, the level
+   writing it, attributes and untaken records as §10.3 says. S16 is promoted, and a case with
+   namespaces, a comment and mixed content proves the copy is the node as it stood, against Saxon.
+4. **G1d, JSON.** The JSON reader's tokens kept for a copy and handed when passed over, written in
+   the form §10.2 says, proved against Stroom's `JSONParser` and the same XSLT in the pipeline's
+   tests.
+5. **G1e, the editor.** The `copy` card; `on_no_match` on the apply-templates card; the cost note
+   that a pick is read as events and why. Stories for each.
+
+Each step gated, reviewed and committed apart, as design 51's were.
+
+### 10.7 G1a, built 2026-12-16
+
+- **The sinks.** `OutputSink` has `comment` and `processingInstruction`, refused by default as
+  structure is. The byte sink lays them out as Saxon 9.9's indenter does, probed with an identity
+  transform: a line of their own at document level; inside an element indented only after a child
+  element, and after a start tag or text left where they are, the whitespace beside them written
+  unless an indent replaces it. The event sink forwards a comment to a handler that takes lexical
+  events, and drops it otherwise; a processing instruction goes to any handler. Before the root
+  either starts the document; after it the document has ended, and they are dropped.
+- **Stroom carries no comment.** Its filters are `ContentHandler`s only: nothing in
+  `stroom-pipeline` implements `LexicalHandler`. So in a Stroom pipeline a copied comment is
+  dropped at the event sink, as Saxon drops one into the same filters. Processing instructions do
+  travel; the filter's queue of events (`FilterRun`) drops them today, and carries them from G1b,
+  where a copy first writes one and a test can drive it.
+- **A binding in scope is not declared again**, in either sink, as Saxon's serialiser does not, and
+  the byte sink, as the event sink already did, takes an unbound empty prefix as no namespace. A
+  copy declares every binding in scope where its record stood, as `copy-of` does; the output keeps
+  only those it lacks. No fixture changed.
+- **The kept events** are `Verbatim`, in the engine's format package: a record's events in three
+  arrays, written again through any sink. `Pick` has `copy`, and `Records.verbatim()` gives the
+  last record's.
+- **The XML reader** keeps them through `RecordingReader`, a wrapper of the parser that keeps every
+  event between a record's start and end, those its fields pass over too: Woodstox's own
+  `skipElement` reads past a wrapper, so the wrapper skips through its own `next`. Only a reading
+  with a pick that copies is wrapped. Woodstox gives an element's own declarations, not those in
+  scope, so the reader keeps the declarations of the elements a route enters, a level each, and a
+  record is copied with them. An attribute record is copied with its prefix's binding, a text
+  record as text.
+- **Proved** by the sinks' and the reader's tests, every reader case read in place and forward
+  alike; thirteen mutants caught.
+- **The review put right:**
+  - *A prefix in use is not bound again.* A copied attribute brings its prefix's binding onto the
+    element it is copied to. Where something on that element already names the prefix (an
+    element given its namespace, an attribute already written, the element's own declaration of
+    it) a different binding would move that name or declare the prefix twice. Both sinks refuse
+    it by name, as Saxon refuses `xsl:namespace` there (XTDE0430). An element written as told
+    still takes the namespace its prefix ends up bound to, which is how every DS3 fixture puts
+    `<records>` in `records:2`. Saxon's `copy-of` would instead rename the attribute's prefix;
+    whether G1b does so is left to G1b, where an attribute is first copied.
+  - *`xml` is the specification's.* The byte sink answers it as the event sink did, so a copied
+    `xml:lang` is written without declaring `xmlns:xml`.
+  - *A record's kept events are its own:* a reading that answers `UNREADABLE` or `END` has none.
+  - *The event sink starts no document it cannot end.* A comment or processing instruction before
+    the root waits for the root to start the document; with no root there is no document.
+  - *The image of events keeps every mapping it is handed.* Stroom's `XMLWriter` writes a mapping
+    the scope already holds, so `EventImage` declares as given (`declareAsGiven`) and only the
+    engine's output is reduced as Saxon reduces it. A redundant declaration is not content, so an
+    omittable element with nothing else is omitted.
+  - Seven further mutants caught.
+
+### 10.6 Questions
+
+| # | Question | Proposed |
+|---|---|---|
+| C1 | What does `copy` write from? | **Ruled as proposed: the record's own events, kept as it is read**, where a template copies; not the lossy map, not the image parsed again. |
+| C2 | Where is copying through spelt? | **Ruled as proposed: `on_no_match` on the `apply-templates`**, beside `dispatch`, default `skip`. |
+| C3 | Are comments and processing instructions copied? | **Ruled as proposed: yes**, as XSLT copies them: the sinks gain both (§10.4). |
+| C4 | JSON, Parquet and byte modes? | Proposed: refused for now. **Ruled: JSON is copied now, as `json-to-xml` writes it** (§10.2); Parquet and byte modes refused. |
+| C5 | In which namespace is a JSON copy written? | **Ruled as proposed: Stroom's, `http://www.w3.org/2013/XSL/json`**, which its `JSONParser` writes and every Stroom stylesheet after it matches; not XPath 3.1's, which no Stroom pipeline has seen. |

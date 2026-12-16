@@ -24,6 +24,7 @@ import org.xml.sax.XMLReader;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,5 +58,16 @@ class EventImageTest {
     @Test
     void theFaithfulImageIsTheDocumentsOwnWhitespace() throws Exception {
         assertThat(image(true)).isEqualTo(golden("mixed.faithful.xml"));
+    }
+
+    /// Stroom's `XMLWriter` writes every prefix mapping it is handed, one the scope already holds
+    /// too, so the image does; the engine's own output writes only what the scope does not say.
+    @Test
+    void aMappingTheScopeAlreadyHoldsIsInTheImage() throws Exception {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final XMLReader parser = SAXParserFactoryFactory.newInstance().newSAXParser().getXMLReader();
+        parser.setContentHandler(new EventImage(out, true));
+        parser.parse(new InputSource(new StringReader("<a xmlns:x=\"urn:x\"><b xmlns:x=\"urn:x\"/></a>")));
+        assertThat(out.toString(StandardCharsets.UTF_8)).endsWith("<a xmlns:x=\"urn:x\"><b xmlns:x=\"urn:x\"/></a>");
     }
 }

@@ -138,7 +138,7 @@ class TestJsonRecords {
     @Test
     void aPickThatReadsItsRecordIsGivenItWholeAsGroupZero() {
         final JsonReader reader = new JsonReader(List.of(new Pick(Route.parse("rows[*]"),
-                Projection.whole(List.of("a")), true, false, false)), WholeStream.LIMIT);
+                Projection.whole(List.of("a")), true, false, false, false)), WholeStream.LIMIT);
 
         final List<Read> reads = readBoth(reader, "{\"rows\": [{\"a\": 1, \"b\": {\"c\": [2]}}, 3]}", 2);
 

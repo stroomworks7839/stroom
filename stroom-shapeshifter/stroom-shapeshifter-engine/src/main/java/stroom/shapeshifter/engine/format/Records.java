@@ -90,6 +90,14 @@ public interface Records extends AutoCloseable {
         return null;
     }
 
+    /// The record last read as it stood, its events kept as it was read, where its pick is a copy's
+    /// ([Pick#copy], design 52 §10.2).
+    ///
+    /// @return the events, or null where they were not kept, or the format keeps none
+    default Verbatim verbatim() {
+        return null;
+    }
+
     /// Why the last record could not be read.
     ///
     /// @return the reason, in words for the run's messages; null if it could be read
