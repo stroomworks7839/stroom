@@ -35,6 +35,7 @@ def apply(sel, mode, params=None):
     if params: d["with-param"] = params
     return {"apply-templates": d}
 def capture(name, ref): return {"name": name, "select": {"select": ref}}
+def cp(ref): return {"copy": {"select": ref}}
 def decl(name, type="scalar"): return {"name": name, "type": type}
 
 class P:
@@ -426,14 +427,44 @@ def s14_count_first():
 
 @scenario
 def s15_copy_of():
-    # copy-of select=".": the record written as it stands (G1). A wall: no configuration.
-    write("s15_copy_of", BATCH, """
+    # copy-of select=".": the record written as it stands, kept as the reader read it (G1b).
+    p = P("s15_copy_of")
+    p.source("events", lambda a: [a])
+    p.t("record", {"path": "record[*]"}, [el("event", at("user", vo(lab("user"))), cp(R(cur())))], mode="top")
+    write(p.name, BATCH, """
   <xsl:template match="/batch">
     <events><xsl:apply-templates select="record"/></events>
   </xsl:template>
   <xsl:template match="record">
     <event user="{user}"><xsl:copy-of select="."/></event>
-  </xsl:template>""")
+  </xsl:template>""", p)
+
+# Records in namespaces, with a comment and a processing instruction among their children.
+NAMESPACED = """
+<batch xmlns="urn:b" xmlns:x="urn:x">
+  <record x:id="1"><user>alice</user><!-- seen --><ip>10.0.0.1</ip><x:tag>a</x:tag><?audit on?><user>bob</user></record>
+  <record x:id="2"><user>carol</user><ip>10.0.0.2</ip></record>
+</batch>"""
+
+@scenario
+def s15b_copy_children():
+    # copy-of an attribute and of children by name, inside new elements, then of the record: each
+    # node with the namespaces in scope where it stood, comments and instructions with it (G1b).
+    p = P("s15b_copy_children")
+    p.source("events", lambda a: [a])
+    # Every binding a copied child has is one it uses or one its output has in scope already:
+    # Saxon 9.9 can drop one in scope and unused from a copy, after another copy declared it
+    # (design 52 §10.8)
+    p.t("record", {"path": "record[*]"}, [el("event", cp(R(lab("@id"))), el("addr", cp(R(lab("ip")))),
+        cp(R(lab("user"))), cp(R(cur())))], mode="top")
+    write(p.name, NAMESPACED, """
+  <xsl:template match="/b:batch" xmlns:b="urn:b">
+    <events xsl:exclude-result-prefixes="b"><xsl:apply-templates select="b:record"/></events>
+  </xsl:template>
+  <xsl:template match="b:record" xmlns:b="urn:b" xmlns:x="urn:x">
+    <event xsl:exclude-result-prefixes="b x"><xsl:copy-of select="@x:id"/><addr><xsl:copy-of select="b:ip"/></addr>
+      <xsl:copy-of select="b:user"/><xsl:copy-of select="."/></event>
+  </xsl:template>""", p)
 
 DECORATE = """
 <Events>
@@ -586,7 +617,7 @@ def s20_string_functions():
     <events><xsl:apply-templates select="line"/></events>
   </xsl:template>
   <xsl:template match="line" xmlns:xs="http://www.w3.org/2001/XMLSchema">
-    <event date="{format-dateTime(xs:dateTime(when), '[D01]/[M01]/[Y0001] [H01]:[m01]')}"
+    <event xsl:exclude-result-prefixes="xs" date="{format-dateTime(xs:dateTime(when), '[D01]/[M01]/[Y0001] [H01]:[m01]')}"
            file="{tokenize(path, '/')[last()]}"
            dir="{replace(path, '/[^/]*$', '')}"
            user="{substring-before(substring-after(msg, 'user='), ' ')}"

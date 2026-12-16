@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<batch xmlns="urn:b" xmlns:x="urn:x">
+  <record x:id="1"><user>alice</user><!-- seen --><ip>10.0.0.1</ip><x:tag>a</x:tag><?audit on?><user>bob</user></record>
+  <record x:id="2"><user>carol</user><ip>10.0.0.2</ip></record>
+</batch>

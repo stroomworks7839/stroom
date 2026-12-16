@@ -608,6 +608,7 @@ class BodiesTest {
         assertThat(Instructions.describe(BODY.get(1))).isEqualTo("is-first");
         assertThat(Instructions.describe(BODY.get(2))).isEqualTo("1 branch and otherwise");
         assertThat(Instructions.category("text")).isEqualTo(Instructions.Category.OUTPUT);
+        assertThat(Instructions.category("copy")).isEqualTo(Instructions.Category.OUTPUT);
         assertThat(Instructions.category("trim")).isEqualTo(Instructions.Category.TRANSFORM);
         for (final String kind : Instructions.TRANSFORM_KINDS) {
             assertThat(Instructions.category(kind)).isEqualTo(Instructions.Category.TRANSFORM);

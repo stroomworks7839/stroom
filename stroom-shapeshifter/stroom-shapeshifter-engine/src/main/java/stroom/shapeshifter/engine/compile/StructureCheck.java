@@ -17,8 +17,10 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 
 import java.util.List;
@@ -38,14 +40,18 @@ final class StructureCheck {
 
     private final String templateName;
 
+    /// What the template matches, which says what a copy of its record writes.
+    private final MatchExpression match;
+
     /// Whether the walk met an element, attribute or namespace anywhere, containers included.
     private boolean structured;
 
     /// Whether the walk met text or a value written anywhere but into a variable.
     private boolean wrote;
 
-    private StructureCheck(final String templateName) {
-        this.templateName = templateName;
+    private StructureCheck(final Template template) {
+        this.templateName = template.name();
+        this.match = template.match();
     }
 
     /// Check one template's bodies.
@@ -54,7 +60,7 @@ final class StructureCheck {
     ///         anywhere in its body, which decides whether a configuration can run straight into
     ///         an event sink (design 20 §7, design 22)
     static boolean check(final Template template) {
-        final StructureCheck check = new StructureCheck(template.name());
+        final StructureCheck check = new StructureCheck(template);
         check.body(template.body(), Enclosing.NONE, null, false);
         return check.structured;
     }
@@ -69,7 +75,7 @@ final class StructureCheck {
     static boolean writesText(final Project project) {
         boolean wrote = false;
         for (final Template template : project.templates()) {
-            final StructureCheck check = new StructureCheck(template.name());
+            final StructureCheck check = new StructureCheck(template);
             try {
                 check.body(template.body(), Enclosing.NONE, null, false);
             } catch (final ConfigException e) {
@@ -113,6 +119,22 @@ final class StructureCheck {
                     structured = true;
                     refuseInAttribute(within, name, "namespace '" + value.prefix() + "'");
                     refuseAfterContent(within, name, contentSeen, "namespace '" + value.prefix() + "'");
+                }
+                // A copy is structure: what it writes is an attribute, content, or not known here
+                case OutputNode.Copy value -> {
+                    structured = true;
+                    refuseInAttribute(within, name, "copy");
+                    final String label = BodyCompiler.copiedLabel(value);
+                    final String copied = label == null ? copiedRecord() : label;
+                    if (copied == null) {
+                        // A named template's record is its caller's: the sink judges it as it runs
+                        continue;
+                    }
+                    if (copied.startsWith("@")) {
+                        refuseAfterContent(within, name, contentSeen, "copy of '" + copied + "'");
+                    } else {
+                        contentSeen = true;
+                    }
                 }
                 // A variable's body writes to its own buffer: a document of its own.
                 case OutputNode.Variable value -> {
@@ -162,6 +184,21 @@ final class StructureCheck {
             }
         }
         return contentSeen;
+    }
+
+    // What a copy of the template's record is, as its route's last name says: an attribute's name,
+    // with `@`, or anything else for content; null where the template matches no route of its own
+    private String copiedRecord() {
+        if (!(match instanceof final MatchExpression.Path path)) {
+            return null;
+        }
+        String last = "";
+        for (final Route.Step step : path.route().steps()) {
+            if (step instanceof final Route.Step.Member member) {
+                last = member.name();
+            }
+        }
+        return last;
     }
 
     private void refuseInAttribute(final Enclosing within, final String name, final String what) {

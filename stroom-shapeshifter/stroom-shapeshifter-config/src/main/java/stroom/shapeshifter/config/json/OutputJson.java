@@ -43,6 +43,10 @@ final class OutputJson {
         return switch (tagged.name()) {
             case "text" -> new OutputNode.Text(JsonFields.text(body, "text"));
             case "value-of" -> new OutputNode.ValueOf(ReferenceJson.readRef(body));
+            case "copy" -> {
+                JsonFields.checkFields(body, "copy", "select");
+                yield new OutputNode.Copy(ReferenceJson.readRef(JsonFields.required(body, "select", "copy")));
+            }
             case "call" -> {
                 JsonFields.checkFields(body, "call", "function", "select", "options", "encoding", "name");
                 yield new OutputNode.Call(JsonFields.text(body, "function", "call"),
@@ -297,6 +301,10 @@ final class OutputJson {
             return JsonFields.wrap("text", new JsonString(value.value()));
         } else if (output instanceof OutputNode.ValueOf value) {
             return JsonFields.wrap("value-of", ReferenceJson.writeRef(value.select()));
+        } else if (output instanceof OutputNode.Copy value) {
+            final JsonObject body = new JsonObject();
+            body.put("select", ReferenceJson.writeRef(value.select()));
+            return JsonFields.wrap("copy", body);
         } else if (output instanceof OutputNode.Call value) {
             final JsonObject body = new JsonObject();
             body.put("function", value.function());

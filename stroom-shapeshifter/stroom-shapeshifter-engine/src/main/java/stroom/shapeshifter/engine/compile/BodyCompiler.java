@@ -109,6 +109,8 @@ final class BodyCompiler {
 
     /// The modes whose templates are records, which an apply into enters by a level of records.
     private final Set<String> recordModes;
+    /// The templates that copy their record, or call one that does, by name (design 52 §10.2).
+    private final Set<String> copying;
 
     /// What each dispatch reads, by the reader's events it selects (design 51 M16).
     private final Reads reads;
@@ -129,6 +131,7 @@ final class BodyCompiler {
         this.names = names;
         this.formats = formats;
         this.recordModes = recordModes(project);
+        this.copying = copying(project);
         this.reads = reads;
     }
 
@@ -296,6 +299,7 @@ final class BodyCompiler {
         final List<Map<String, Projection>> built = new ArrayList<>();
         final List<Boolean> images = new ArrayList<>();
         final List<Boolean> records = new ArrayList<>();
+        final List<Boolean> copies = new ArrayList<>();
         final int[] at = new int[candidates.length];
         String readsAlone = null;
         int readers = 0;
@@ -312,6 +316,7 @@ final class BodyCompiler {
                 built.add(new LinkedHashMap<>());
                 images.add(false);
                 records.add(false);
+                copies.add(false);
             }
             at[i] = pick;
             final String[] groupNames = record.groupNames();
@@ -328,6 +333,13 @@ final class BodyCompiler {
             }
             images.set(pick, images.get(pick) || record.image());
             records.set(pick, records.get(pick) || record.record());
+            copies.set(pick, copies.get(pick) || record.copy());
+            if (record.copy() && format != null && !format.keepsRecords()) {
+                throw new ConfigException("Template '" + candidates[i].template().name() + "' copies its record, and"
+                                          + " template '" + apply.template() + "' dispatches '" + read.events()
+                                          + "', read as " + read.format() + ", which keeps no record as it stood"
+                                          + " to copy");
+            }
             readsAlone = candidates[i].template().name();
             readers++;
         }
@@ -341,6 +353,7 @@ final class BodyCompiler {
             built.add(new LinkedHashMap<>());
             images.add(false);
             records.add(false);
+            copies.add(false);
         }
         int widest = 1;
         for (final Map<String, Integer> union : unions) {
@@ -374,7 +387,7 @@ final class BodyCompiler {
                 }
             }
             made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), records.get(pick),
-                    images.get(pick), false, false));
+                    images.get(pick), false, copies.get(pick)));
         }
         if (format != null && picked.size() > 1) {
             final String refused = format.checkRoutes(picked);
@@ -402,6 +415,86 @@ final class BodyCompiler {
             same &= indexes[group] == group;
         }
         return same ? RecordLevel.SAME : indexes;
+    }
+
+    /// The templates that copy their record, or call, at any depth, one that does: a call runs the
+    /// callee against the caller's record, so the caller's reader keeps what the callee copies.
+    /// Found once, before any body compiles, so that a template that calls no copier keeps nothing.
+    private static Set<String> copying(final Project project) {
+        final Map<String, Set<String>> callees = new HashMap<>();
+        final Set<String> copying = new HashSet<>();
+        for (final Template template : project.templates()) {
+            final Set<String> called = new HashSet<>();
+            if (copiesOrCalls(template.body(), called) && template.name() != null) {
+                copying.add(template.name());
+            }
+            if (template.name() != null) {
+                callees.computeIfAbsent(template.name(), ignored -> new HashSet<>()).addAll(called);
+            }
+        }
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (final Map.Entry<String, Set<String>> caller : callees.entrySet()) {
+                if (!copying.contains(caller.getKey())
+                    && caller.getValue().stream().anyMatch(copying::contains)) {
+                    copying.add(caller.getKey());
+                    grew = true;
+                }
+            }
+        }
+        return copying;
+    }
+
+    // Whether a body copies, noting the templates it calls on the way
+    private static boolean copiesOrCalls(final List<OutputNode> body, final Set<String> called) {
+        boolean copies = false;
+        for (final OutputNode node : body) {
+            if (node instanceof OutputNode.Copy) {
+                copies = true;
+            } else if (node instanceof final OutputNode.CallTemplate call) {
+                called.add(call.name());
+            } else if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> nested : holder.bodies()) {
+                    copies |= copiesOrCalls(nested, called);
+                }
+            }
+        }
+        return copies;
+    }
+
+    /// The label a copy copies the children of, or null where it copies the record, or where its
+    /// select is not a label at all, which compiling it refuses.
+    ///
+    /// @param copy the copy
+    /// @return the label, an attribute's with `@`
+    static String copiedLabel(final OutputNode.Copy copy) {
+        final List<RefPart> parts = copy.select().parts();
+        return parts.size() == 1 && parts.getFirst() instanceof final RefPart.Capture capture ? capture.label() : null;
+    }
+
+    // A copy writes the template's record as it stood, or its children of a label: what a reader
+    // kept of the record as it read it, which nothing built or handed on has (design 52 §10.2)
+    private CompiledOp copy(final OutputNode.Copy copy) {
+        final List<RefPart> parts = copy.select().parts();
+        if (parts.size() != 1
+            || !(parts.getFirst() instanceof final RefPart.Capture capture)
+            || capture.varId() != null
+            || capture.matchIndex() != null
+            || capture.label() == null && capture.group() != 0) {
+            throw new ConfigException("Template '" + template + "' copies something other than its record: a copy "
+                                      + "selects the record, group 0, or a label of it, since a value built or "
+                                      + "handed on is not the node as it stood");
+        }
+        final MatchExpression match = owner.match();
+        if (match != null && !(match instanceof MatchExpression.Path)) {
+            throw new ConfigException("Template '" + template + "' copies, and matches no records: "
+                                      + (match instanceof MatchExpression.Source
+                                              ? "the source is the input, which is no record a reader kept"
+                                              : "over bytes, the match written again is the copy"));
+        }
+        names.copied();
+        return new CompiledOp.Copy(capture.label());
     }
 
     /// The modes whose templates are records, from the model, so that an apply-templates is
@@ -447,6 +540,7 @@ final class BodyCompiler {
                     new CompiledOp.Text(TypedValue.of(text.value()));
                 case final OutputNode.ValueOf valueOf ->
                     new CompiledOp.ValueOf(RefCompiler.compile(valueOf.select(), names));
+                case final OutputNode.Copy value -> copy(value);
                 case final OutputNode.Call value -> call(value);
                 case final OutputNode.If value -> new CompiledOp.If(
                         ConditionCompiler.compile(value.test(), patterns, names), compile(value.then()));
@@ -498,6 +592,9 @@ final class BodyCompiler {
                             new CompiledOp.CallTemplate(value.name(), arguments(value.withParam()));
                     calls.add(call);
                     names.called();
+                    if (copying.contains(value.name())) {
+                        names.copied();
+                    }
                     yield call;
                 }
                 case final OutputNode.Variable value ->

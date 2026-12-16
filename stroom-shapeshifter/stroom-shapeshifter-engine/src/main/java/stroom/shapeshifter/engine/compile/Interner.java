@@ -66,6 +66,8 @@ final class Interner {
     /// input read once in order (design 50 Q-S1). Whether a reader makes an image is [#imageRead]'s.
     private int wholeReads;
     private boolean imageRead;
+    /// Whether the current template copies its record, or calls a template that does (design 52 §10.2).
+    private boolean copied;
 
     /// How many references to a group or a field of a match have been compiled, in any template.
     private int groupReads;
@@ -104,6 +106,7 @@ final class Interner {
         this.open = false;
         this.wholeReads = 0;
         this.imageRead = false;
+        this.copied = false;
         this.fieldReads = new FieldReads();
     }
 
@@ -115,6 +118,7 @@ final class Interner {
         this.open = true;
         this.wholeReads = 0;
         this.imageRead = false;
+        this.copied = false;
         this.fieldReads = new FieldReads();
     }
 
@@ -209,6 +213,19 @@ final class Interner {
         // A read of the match, as group 0 is, so that conditions reading it wait for one
         groupReads++;
         fieldReads.image();
+    }
+
+    /// Note that the current template copies its record, or calls a template that does: its reader
+    /// keeps each record's events as it reads it (design 52 §10.2).
+    void copied() {
+        copied = true;
+    }
+
+    /// Whether the current template copies its record, or calls a template that does.
+    ///
+    /// @return whether a copy, or a call of a template that copies, has been compiled for it
+    boolean copies() {
+        return copied;
     }
 
     /// Whether the current template reads its image, or calls a template, which may.

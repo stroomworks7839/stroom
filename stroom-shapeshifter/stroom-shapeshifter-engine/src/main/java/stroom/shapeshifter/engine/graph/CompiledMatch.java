@@ -229,7 +229,10 @@ public sealed interface CompiledMatch {
     ///                   builds whole (design 52 F3)
     /// @param image      whether the template reads `image()`, the record's text, so that a reader
     ///                   makes one only where it is read
-    record Path(Route route, TypedValue[] keys, String[] groupNames, boolean record, boolean image)
+    /// @param copy       whether the template copies its record, so that a reader keeps its events
+    ///                   only where it is copied (design 52 §10.2)
+    record Path(Route route, TypedValue[] keys, String[] groupNames, boolean record, boolean image,
+                boolean copy)
             implements CompiledMatch {
 
     }

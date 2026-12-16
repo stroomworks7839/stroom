@@ -28,6 +28,7 @@ import stroom.shapeshifter.engine.OutputSink;
 import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.function.Arguments;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
@@ -351,6 +352,7 @@ final class Body {
             case final CompiledOp.Namespace value ->
                 structure(() -> out.sink().namespace(value.prefix(), value.uri()),
                         "namespace", value.prefix());
+            case final CompiledOp.Copy value -> copy(value, match, out);
             case final CompiledOp.CallTemplate value ->
                 callTemplate(value, match, matchCount, content, out, inputBase,
                         ignoreErrors, depth);
@@ -1280,6 +1282,27 @@ final class Body {
                 .in(content.encoding()));
     }
 
+    // The record as it stood, or its children of a label, written as structure (design 52 §10.2).
+    // The compile marks every pick a copier reads, and a reader keeps those records; a match with
+    // nothing kept is no reader's record: a value built and dispatched, which the compile cannot
+    // tell from events handed on, or the match of a byte template that calls a copier.
+    private void copy(final CompiledOp.Copy copy, final MatchResult match, final Output out) {
+        final Verbatim kept = match.verbatim();
+        final String what = copy.label() == null ? "the record" : copy.label();
+        if (kept == null) {
+            messages.add(new Message(Severity.FATAL, "Output structure at copy '" + what
+                                                     + "': this match is no record a reader read, so nothing of it"
+                                                     + " was kept to copy; it is a value built and dispatched, or"
+                                                     + " bytes matched"));
+            throw new AbortRun();
+        }
+        if (copy.label() == null) {
+            structure(() -> kept.writeTo(out.sink()), "copy", what);
+        } else {
+            structure(() -> kept.writeChildrenTo(out.sink(), copy.label()), "copy", what);
+        }
+    }
+
     /// A structural call, with the sink's refusal turned into the run's last message. The sink
     /// knows the rule (an attribute after content, a close with nothing open); the body knows
     /// which instruction broke it, and a fatal is where a misshapen document stops rather than a
@@ -1851,6 +1874,11 @@ final class Body {
             if (refused != null) {
                 throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
                                         + ", which refuses the fields it reads: " + refused);
+            }
+            if (pick.copy() && !call.format().keepsRecords()) {
+                throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                        + ", and a template of it copies its record: " + call.formatName()
+                                        + " keeps no record as it stood to copy");
             }
             final String routeRefused = call.format().check(pick.route(), call.options());
             if (routeRefused != null) {

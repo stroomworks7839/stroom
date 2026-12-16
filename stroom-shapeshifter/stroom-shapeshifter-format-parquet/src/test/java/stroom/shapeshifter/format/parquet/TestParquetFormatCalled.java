@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.format.parquet;
 
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
@@ -35,6 +36,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// Parquet called as a function is (design 51 step 3c): its events handed on, to a template called
 /// or into a map, and dispatched there, are read through the variable. The reader made where they
@@ -116,6 +118,36 @@ class TestParquetFormatCalled {
         final CompiledProject compiled = compile(CALLED, "id");
 
         assertThat(compiled.warnings()).extracting(Message::toString).containsExactly(HANDED_ON);
+    }
+
+    /// A row has no form as it stands, so a template of rows that copies its record is refused:
+    /// where the compile sees the events dispatched, and where they are handed on, when the run
+    /// makes their reader (design 52 §10.2).
+    @Test
+    void aRowIsNoRecordToCopy() {
+        final String dispatched = """
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "people"}}""";
+
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(copying(dispatched)), FunctionRegistry.EMPTY,
+                FORMATS))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'person' copies its record, and template 'source' dispatches 'rows', read as"
+                            + " parquet, which keeps no record as it stood to copy");
+        final CompiledProject handedOn = Shapeshifter.compile(ProjectReader.read(copying(CALLED)),
+                FunctionRegistry.EMPTY, FORMATS);
+        final List<Message> messages = Shapeshifter.runWhole(handedOn, people(),
+                new XmlByteSink(new ByteArrayOutputStream()));
+        assertThat(messages).extracting(Message::text).anySatisfy(text -> assertThat(text).contains(
+                "is handed a reader's events, read as parquet, and a template of it copies its record: parquet keeps"
+                + " no record as it stood to copy"));
+    }
+
+    // The project with the people copied, its events handed on as `handOn` says
+    private static String copying(final String handOn) {
+        return PROJECT.replace("""
+                [{"value-of": {"parts": [{"capture": {"label": "FIELD"}}, {"text": "\\n"}]}}]""", """
+                [{"element": {"name": "p", "body": [{"copy": {"select": {"parts": [{"capture": {"group": 0}}]}}}]}}]""")
+                .replace("HAND_ON", handOn);
     }
 
     // The project compiled, its events handed on as `handOn` says and `field` written of each person

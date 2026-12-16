@@ -28,12 +28,15 @@ import stroom.shapeshifter.format.xml.XmlFormat;
 
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
+import org.xml.sax.Attributes;
+import org.xml.sax.ext.LexicalHandler;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import javax.xml.transform.Templates;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.sax.SAXResult;
@@ -50,7 +53,10 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /// would write, and `project.json`, the Shapeshifter configuration that reads the input with the
 /// XML reader. Saxon and the engine run live against each other and deliver their output as SAX
 /// events, which is how Stroom takes either, so the contract is the same events, text coalesced
-/// and whitespace between elements dropped; how either lays out bytes is not the question. The
+/// and whitespace between elements dropped; how either lays out bytes is not the question. A
+/// copy's events are the node as it stood (design 52 §10.2), so the namespaces each element
+/// declares, the namespace of each attribute, comments and processing instructions are compared
+/// too: a copy that lost any of them would not be the node. The
 /// three are written by `stroom-shapeshifter/tools/xslt-scenarios.py`, where a scenario is edited.
 ///
 /// A wall is a scenario with no configuration: the stylesheet runs, and the idiom has no
@@ -75,6 +81,8 @@ class TestXsltScenarios {
             "s12_group_adjacent",
             "s13_sort",
             "s14_count_first",
+            "s15_copy_of",
+            "s15b_copy_children",
             "s17_any_element",
             "s18_union",
             "s19_parse_and_walk",
@@ -85,9 +93,7 @@ class TestXsltScenarios {
     private static final Map<String, String> FAULTS = Map.of("s17b_interleaved", "G3");
 
     /// The scenarios with no spelling yet, each naming its gap in design 52 §5.
-    private static final List<String> WALLS = List.of(
-            "s15_copy_of",
-            "s16_identity_override");
+    private static final List<String> WALLS = List.of("s16_identity_override");
 
     @TestFactory
     List<DynamicTest> everyScenarioDeliversSaxonsEvents() {
@@ -121,7 +127,7 @@ class TestXsltScenarios {
         final List<String> incumbent = saxon(name, input);
         assertThat(incumbent).as("%s: the stylesheet must write something", name).isNotEmpty();
 
-        final XmlParseParityTest.Recording handler = new XmlParseParityTest.Recording();
+        final Nodes handler = new Nodes();
         // Held whole, so the engine may seek in it, as Stroom guarantees where a project reads its
         // input twice (design 51 M1)
         final List<Message> messages = Shapeshifter.runWhole(compile(name), input, new SaxEventSink(handler));
@@ -150,7 +156,7 @@ class TestXsltScenarios {
         final TransformerFactory factory = new net.sf.saxon.TransformerFactoryImpl();
         final Templates templates = factory.newTemplates(
                 new StreamSource(new ByteArrayInputStream(resource(name, "transform.xsl"))));
-        final XmlParseParityTest.Recording handler = new XmlParseParityTest.Recording();
+        final Nodes handler = new Nodes();
         templates.newTransformer().transform(
                 new StreamSource(new ByteArrayInputStream(input)), new SAXResult(handler));
         return handler.done();
@@ -172,5 +178,65 @@ class TestXsltScenarios {
 
     private static String path(final String name, final String file) {
         return "/xmlbench/scenarios/" + name + "/" + file;
+    }
+
+    /// The parser parity's recording, with what a copy must keep besides: each element's
+    /// declarations, in prefix order since their order is no part of the node; each attribute's
+    /// namespace; comments; and processing instructions.
+    static final class Nodes extends XmlParseParityTest.Recording implements LexicalHandler {
+
+        private final Map<String, String> declared = new TreeMap<>();
+
+        @Override
+        public void startPrefixMapping(final String prefix, final String uri) {
+            declared.put(prefix, uri);
+        }
+
+        @Override
+        public void startElement(final String uri, final String localName, final String qName,
+                                 final Attributes attributes) {
+            final StringBuilder line = new StringBuilder("E ").append(uri).append(' ').append(localName);
+            declared.forEach((prefix, bound) -> line.append(" xmlns:").append(prefix).append('=').append(bound));
+            declared.clear();
+            for (int i = 0; i < attributes.getLength(); i++) {
+                line.append(" {").append(attributes.getURI(i)).append('}').append(attributes.getLocalName(i))
+                        .append('=').append(attributes.getValue(i));
+            }
+            element(line.toString());
+        }
+
+        @Override
+        public void processingInstruction(final String target, final String data) {
+            element("P " + target + " " + data);
+        }
+
+        @Override
+        public void comment(final char[] ch, final int start, final int length) {
+            element("C " + new String(ch, start, length));
+        }
+
+        @Override
+        public void startDTD(final String name, final String publicId, final String systemId) {
+        }
+
+        @Override
+        public void endDTD() {
+        }
+
+        @Override
+        public void startEntity(final String name) {
+        }
+
+        @Override
+        public void endEntity(final String name) {
+        }
+
+        @Override
+        public void startCDATA() {
+        }
+
+        @Override
+        public void endCDATA() {
+        }
     }
 }

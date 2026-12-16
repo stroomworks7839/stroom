@@ -41,6 +41,8 @@ public final class Verbatim {
     private static final byte COMMENT = 4;
     private static final byte INSTRUCTION = 5;
     private static final byte END = 6;
+    /// The label a record's text goes by, as the XML reader names it.
+    private static final String XML_TEXT = "#text";
 
     private byte[] kinds = new byte[16];
     private String[] firsts = new String[16];
@@ -107,11 +109,7 @@ public final class Verbatim {
             switch (kinds[i]) {
                 case START -> sink.startElement(firsts[i], seconds[i]);
                 case NAMESPACE -> sink.namespace(firsts[i], seconds[i]);
-                case ATTRIBUTE -> {
-                    sink.startAttribute(firsts[i]);
-                    sink.write(seconds[i]);
-                    sink.endAttribute();
-                }
+                case ATTRIBUTE -> attribute(sink, i);
                 case TEXT -> sink.write(firsts[i]);
                 case COMMENT -> sink.comment(firsts[i]);
                 case INSTRUCTION -> sink.processingInstruction(firsts[i], seconds[i]);
@@ -119,6 +117,129 @@ public final class Verbatim {
                 default -> throw new IllegalStateException("No such event: " + kinds[i]);
             }
         }
+    }
+
+    /// Write the record's children of one name, in document order, as `copy-of select="name"`
+    /// does: elements by their local name, as a record's fields are named (X2), its attributes by
+    /// `@` and the name, and its text by `#text`. Each copied element and attribute is written with
+    /// the bindings it had in scope where it stood, as the record is.
+    ///
+    /// @param sink  where they are written: inside an open element, where attributes land on it
+    /// @param label the children's name; nothing is written where the record has none of it, or
+    ///              is not an element
+    public void writeChildrenTo(final OutputSink sink, final String label) {
+        if (count == 0 || kinds[0] != START) {
+            return;
+        }
+        // The record's own bindings, every one in scope where it stood, follow its start
+        int i = 1;
+        while (i < count && kinds[i] == NAMESPACE) {
+            i++;
+        }
+        final int bindings = i;
+        if (label.startsWith("@")) {
+            final String local = label.substring(1);
+            for (; i < count && kinds[i] == ATTRIBUTE; i++) {
+                if (localOf(firsts[i]).equals(local)) {
+                    // An unprefixed attribute is in no namespace; `xml` is bound by the
+                    // specification, and no binding of it is kept
+                    final String prefix = prefixOf(firsts[i]);
+                    final String uri = prefix.isEmpty() ? null : boundIn(prefix, 1, bindings);
+                    if (uri != null) {
+                        sink.namespace(prefix, uri);
+                    }
+                    attribute(sink, i);
+                }
+            }
+            return;
+        }
+        while (i < count && kinds[i] == ATTRIBUTE) {
+            i++;
+        }
+        final boolean text = XML_TEXT.equals(label);
+        int depth = 1;
+        while (i < count && depth > 0) {
+            switch (kinds[i]) {
+                case START -> {
+                    if (depth == 1 && !text && localOf(firsts[i]).equals(label)) {
+                        i = writeElement(sink, i, bindings);
+                        continue;
+                    }
+                    depth++;
+                }
+                case END -> depth--;
+                case TEXT -> {
+                    if (depth == 1 && text) {
+                        sink.write(firsts[i]);
+                    }
+                }
+                default -> {
+                    // A namespace, attribute, comment or instruction of no child copied
+                }
+            }
+            i++;
+        }
+    }
+
+    // One child element through its end, with the record's bindings it does not declare itself
+    // after its own; the index after its end
+    private int writeElement(final OutputSink sink, final int start, final int bindings) {
+        sink.startElement(firsts[start], seconds[start]);
+        int i = start + 1;
+        final int own = i;
+        for (; i < count && kinds[i] == NAMESPACE; i++) {
+            sink.namespace(firsts[i], seconds[i]);
+        }
+        for (int b = 1; b < bindings; b++) {
+            if (boundIn(firsts[b], own, i) == null) {
+                sink.namespace(firsts[b], seconds[b]);
+            }
+        }
+        int depth = 1;
+        for (; i < count && depth > 0; i++) {
+            switch (kinds[i]) {
+                case START -> {
+                    depth++;
+                    sink.startElement(firsts[i], seconds[i]);
+                }
+                case NAMESPACE -> sink.namespace(firsts[i], seconds[i]);
+                case ATTRIBUTE -> attribute(sink, i);
+                case TEXT -> sink.write(firsts[i]);
+                case COMMENT -> sink.comment(firsts[i]);
+                case INSTRUCTION -> sink.processingInstruction(firsts[i], seconds[i]);
+                case END -> {
+                    depth--;
+                    sink.endElement();
+                }
+                default -> throw new IllegalStateException("No such event: " + kinds[i]);
+            }
+        }
+        return i;
+    }
+
+    private void attribute(final OutputSink sink, final int i) {
+        sink.startAttribute(firsts[i]);
+        sink.write(seconds[i]);
+        sink.endAttribute();
+    }
+
+    // What a prefix is bound to among the namespace events from one index to another, or null
+    private String boundIn(final String prefix, final int from, final int to) {
+        for (int i = from; i < to; i++) {
+            if (firsts[i].equals(prefix)) {
+                return seconds[i];
+            }
+        }
+        return null;
+    }
+
+    private static String prefixOf(final String qName) {
+        final int colon = qName.indexOf(':');
+        return colon < 0 ? "" : qName.substring(0, colon);
+    }
+
+    private static String localOf(final String qName) {
+        return qName.substring(qName.indexOf(':') + 1);
     }
 
     /// How many events are kept.

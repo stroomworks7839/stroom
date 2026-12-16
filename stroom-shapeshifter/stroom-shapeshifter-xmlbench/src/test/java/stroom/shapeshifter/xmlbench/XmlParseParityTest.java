@@ -140,7 +140,7 @@ class XmlParseParityTest {
     }
 
     /// Records events as lines, coalescing text and dropping whitespace-only runs.
-    static final class Recording extends DefaultHandler {
+    static class Recording extends DefaultHandler {
 
         private final List<String> lines = new ArrayList<>();
         private final StringBuilder text = new StringBuilder();

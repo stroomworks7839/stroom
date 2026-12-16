@@ -37,6 +37,12 @@ public final class XmlFormat implements RecordFormat {
     public XmlFormat() {
     }
 
+    /// The XML reader keeps a record's events as it reads it, where a pick copies (design 52 §10.2).
+    @Override
+    public boolean keepsRecords() {
+        return true;
+    }
+
     @Override
     public String name() {
         return "xml";

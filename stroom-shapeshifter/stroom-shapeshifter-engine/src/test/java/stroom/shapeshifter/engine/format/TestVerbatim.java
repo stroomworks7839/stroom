@@ -94,6 +94,55 @@ class TestVerbatim {
                 "start {urn:d}f", "end f", "end e");
     }
 
+    /// A child copied by its label has the record's bindings it does not declare itself; one it
+    /// declares is its own. Children of other names, and what lies between, are not copied.
+    @Test
+    void childrenOfALabelAreCopiedWithTheirBindings() {
+        final Verbatim kept = new Verbatim();
+        kept.startElement("r", "");
+        kept.namespace("x", "urn:x");
+        kept.namespace("y", "urn:y");
+        kept.text("before");
+        kept.startElement("c", "");
+        kept.namespace("x", "urn:x2");
+        kept.startElement("x:g", "urn:x2");
+        kept.endElement();
+        kept.endElement();
+        kept.startElement("other", "");
+        kept.startElement("c", "");
+        kept.endElement();
+        kept.endElement();
+        kept.comment("between");
+        kept.startElement("y:c", "urn:y");
+        kept.endElement();
+        kept.text("after");
+        kept.endElement();
+
+        assertThat(childrenOf(kept, "c")).isEqualTo(
+                "<w><c xmlns:x=\"urn:x2\" xmlns:y=\"urn:y\"><x:g/></c><y:c xmlns:y=\"urn:y\" xmlns:x=\"urn:x\"/></w>");
+        assertThat(childrenOf(kept, "#text")).isEqualTo("<w>beforeafter</w>");
+        assertThat(childrenOf(kept, "none")).isEqualTo("<w/>");
+    }
+
+    /// An attribute copied by its label brings its prefix's binding; a record that is not an
+    /// element has no children to copy.
+    @Test
+    void attributesOfALabelLandOnTheOpenElement() {
+        assertThat(childrenOf(record(), "@k")).isEqualTo("<w xmlns:x=\"urn:x\" x:k=\"a&lt;b\"/>");
+        final Verbatim attribute = new Verbatim();
+        attribute.attribute("k", "v");
+        assertThat(childrenOf(attribute, "k")).isEqualTo("<w/>");
+    }
+
+    private static String childrenOf(final Verbatim kept, final String label) {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        final XmlByteSink sink = new XmlByteSink(out, XmlByteSink.Layout.FAITHFUL);
+        sink.startElement("w");
+        kept.writeChildrenTo(sink, label);
+        sink.endElement();
+        return out.toString(StandardCharsets.UTF_8);
+    }
+
     // <e xmlns="urn:d" xmlns:x="urn:x" x:k="a<b">t<!--c--><?p d?><f/></e>, as a reader keeps it, its
     // default namespace declared twice, by its own name and as a binding in scope
     private static Verbatim record() {

@@ -81,6 +81,14 @@ public sealed interface CompiledOp {
 
     }
 
+    /// Write the record as it stood, or its children of one name (design 52 §10.2).
+    ///
+    /// @param label the label whose children are copied, an attribute's with `@`; null for the
+    ///              record itself
+    record Copy(String label) implements CompiledOp {
+
+    }
+
     /// Run a body if a condition holds.
     record If(CompiledCondition test, CompiledOp[] then) implements CompiledOp {
 

@@ -76,6 +76,14 @@ public interface RecordFormat {
         return List.of();
     }
 
+    /// Whether the format's reader keeps a record's events as it reads it, where a pick asks, so that
+    /// a template may copy it as it stood (design 52 §10.2).
+    ///
+    /// @return false by default: a format with no form as it stands keeps nothing to copy
+    default boolean keepsRecords() {
+        return false;
+    }
+
     /// Why a route or options are no good for the format, said at compile time and in the editor.
     /// By default an option the format does not take, and a route where it takes none, are
     /// refused; a format that checks more says so and asks this too.

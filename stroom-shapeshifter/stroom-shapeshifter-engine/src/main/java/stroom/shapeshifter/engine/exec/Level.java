@@ -798,6 +798,7 @@ final class Level {
                 final MatchResult match = matches[i];
                 // Group 0 is the record (design 52 F3); its text is the reader's to say
                 match.image(records.image());
+                match.verbatim(records.verbatim());
                 final boolean takes = atParentMatch(candidate, parentPlace)
                                       && (candidate.conditions() == null
                                           || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out,

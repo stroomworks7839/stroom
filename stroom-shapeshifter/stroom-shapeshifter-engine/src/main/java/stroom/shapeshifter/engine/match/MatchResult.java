@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.match;
 
+import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 /// What a match produced.
@@ -46,6 +47,7 @@ public final class MatchResult {
     private final int matchStart;
     private final boolean shared;
     private TypedValue image;
+    private Verbatim verbatim;
     private boolean record;
 
     /// A result.
@@ -134,6 +136,23 @@ public final class MatchResult {
         }
         this.image = image;
         this.record = true;
+    }
+
+    /// The record as it stood, where its reader kept it for a copy (design 52 §10.2).
+    ///
+    /// @return the record's events, or null where none were kept
+    public Verbatim verbatim() {
+        return verbatim;
+    }
+
+    /// Set what a reader kept of the record as it stood, beside its image.
+    ///
+    /// @param verbatim the record's events, or null where none were kept
+    public void verbatim(final Verbatim verbatim) {
+        if (shared) {
+            throw new IllegalStateException("A shared match is no record's, and has nothing kept to set");
+        }
+        this.verbatim = verbatim;
     }
 
     /// Whether a level of records filled this match, so that group 0 is a record rather than what

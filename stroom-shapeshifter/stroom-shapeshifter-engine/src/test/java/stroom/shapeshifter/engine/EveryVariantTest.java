@@ -253,6 +253,7 @@ class EveryVariantTest {
         final List<OutputNode> body = new ArrayList<>(List.of(
                 new OutputNode.Text("literal"),
                 new OutputNode.ValueOf(ref()),
+                new OutputNode.Copy(new RefExpression(List.of(RefPart.Capture.label("IPAddress")))),
                 new OutputNode.Call("hex-to-dec", List.of(ref()), "called"),
                 // A reader's call, its options in the order written and its encoding (design 51 M24)
                 new OutputNode.Call("json", List.of(ref()), readerOptions(), "utf-16", "event"),

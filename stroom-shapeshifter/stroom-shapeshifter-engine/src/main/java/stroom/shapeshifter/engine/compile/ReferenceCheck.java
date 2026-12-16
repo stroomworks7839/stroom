@@ -352,6 +352,9 @@ final class ReferenceCheck {
             case OutputNode.Text ignored -> {
             }
             case OutputNode.ValueOf value -> read(value.select());
+            // The record or a label of it, which compiling the copy checks; it names no value
+            case OutputNode.Copy ignored -> {
+            }
             case OutputNode.EmitError value -> read(value.message());
             case OutputNode.If value -> {
                 condition(value.test());

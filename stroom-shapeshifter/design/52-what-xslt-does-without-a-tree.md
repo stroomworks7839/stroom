@@ -160,7 +160,7 @@ a price in authoring; *gap* that it cannot. Every row is to be proved by a test 
 | S12 | Grouping adjacent or by a start | theory | yes | over text, the pattern; over records, a variable holding the open group, written by a named template | the open group | has, verbose (§7.5) |
 | S13 | Sorting | 0 files | no | `for-each` with `sort` over a list | the list | has |
 | S14 | A count or a total known before the items: `last()`, a trailer | 1 file | no | within a picked record, `size`, `last`; over the stream, read twice | a second read | has |
-| S15 | **A node copied to the output as it stands**, `copy-of select="."` | **26 files** | yes | over bytes, the match written again (design 14, proven); over a record, its image at document level to the byte sink only; never inside an `element`, never to the event sink | over bytes none; to Stroom's event sink a second parse (design 20 S7) | **gap on the native path** (G1) |
+| S15 | **A node copied to the output as it stands**, `copy-of select="."` | **26 files** | yes | over bytes, the match written again (design 14, proven); over a record, its image at document level to the byte sink only; never inside an `element`, never to the event sink | over bytes none; to Stroom's event sink a second parse (design 20 S7) | **has since G1b** (§10.8): `copy`; a gap on the native path until then |
 | S16 | **The identity transform with an override**: decoration | 2 files; Stroom's decoration pipelines | yes, `on-no-match="shallow-copy"` | over bytes, a catch-all template writing its match again; over a native reader, a node no template picks is passed over, not written | over bytes, regex over XML instead of a parser (design 42's reason for the XML reader) | **gap on the native path** (G1) |
 | S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; and X2's map loses the order of differently named siblings | has (§7.5); order lost where names interleave (G3) |
 | S18 | A union match, `a \| b` | 5 files, 4 of them `@* \| node()` for the identity | yes | two templates calling one named template, which reads the record handed on with `get` | authoring | verbose (G4, §7.5) |
@@ -293,7 +293,8 @@ that it is promoted.
 | `s02_depth` | S2 | **passes** since F1's fix (§7.3); a fault until then | a parameter one more at each nested dispatch; the top level hands its record, group 0, to the one recursive template, since F3's fix (§7.4); until then it did its own level's work |
 | `s03_parent_name` | S3 | **passes** since F1's fix; a fault until then | the parent's name passed down as a parameter, the top level handing its record on as S2's does |
 | `s04b_single_child` | S4 | **passes** since F2's fix; a fault until then | S4's spelling over a record with one `data` child |
-| `s15_copy_of` | S15 | **wall G1** | — |
+| `s15_copy_of` | S15 | **passes** since G1b (§10.8); a wall until then | `copy` of group 0 inside a new element |
+| `s15b_copy_children` | S15 | **passes** since G1b | records in namespaces: `copy` of an attribute, of children by label inside new elements, and of the record with its comment, processing instruction and prefixed child |
 | `s16_identity_override` | S16 | **wall G1** | — |
 
 Not yet cased: S10 (`lookup` needs Stroom's reference data, and belongs with the pipeline's
@@ -706,6 +707,56 @@ Each step gated, reviewed and committed apart, as design 51's were.
     engine's output is reduced as Saxon reduces it. A redundant declaration is not content, so an
     omittable element with nothing else is omitted.
   - Seven further mutants caught.
+
+### 10.8 G1b, built 2026-12-16
+
+- **The instruction** is `{"copy": {"select": …}}`, `OutputNode.Copy`, compiled to `CompiledOp.Copy`
+  holding the label, or none for the record. Its select is the template's record, group 0, or a
+  label of it; anything else is refused when it compiles, as is a copy in a template that matches
+  bytes or the source. It is structure (`StructureCheck`): refused inside an attribute, and a copy
+  of attributes, `@name`, after content, as an attribute is.
+- **A label** copies the record's children of that local name in document order, as a record's
+  fields are named (X2); `@name` its attributes, onto the open element; `#text` its text. Each
+  copied element is written with the record's bindings it does not declare itself, as `copy-of`
+  copies the namespaces in scope.
+- **The compile marks the pick** (`CompiledMatch.Path.copy`, then `Pick.copy`) where a template
+  copies, or calls a template that does, at any depth. The callers are found before any body
+  compiles, so that a template calling no copier keeps nothing; `image()` marks every call, since a
+  callee's reads are not known, and a copy's cost is higher.
+- **Where it is refused.** A format that keeps no record as it stood (`RecordFormat.keepsRecords`,
+  false but for XML until G1d) is refused at compile where the dispatch shows its reader, and when
+  the run makes the reader where its events are handed on (design 51 step 3c). A value built and
+  dispatched cannot be told from events handed on when the project compiles, so a copy with
+  nothing kept is the run's FATAL, by name, never silence.
+- **The scenarios compare what a copy keeps.** `TestXsltScenarios` records each element's
+  declarations, each attribute's namespace, comments and processing instructions besides. That
+  found `s20_string_functions`' stylesheet writing `xmlns:xs` on its events, which Saxon does for a
+  namespace a literal result element has in scope; the stylesheet now excludes it, as an author
+  writing it for Stroom would.
+- **Saxon 9.9 drops a binding in scope and unused from some copies.** After one copy has declared
+  the default namespace, Saxon can leave it off a later copied element that does not use it,
+  where `copy-of` copies every namespace in scope; probed, it depends on what was written before,
+  and alone or first the binding is kept. Shapeshifter copies it, as the specification says. The
+  documents are the same to anything that reads names; `s15b_copy_children` copies only elements
+  whose bindings are used or already in scope, so that the comparison is of what Saxon is right
+  about.
+- **No processing instruction crosses a filter.** G1a found `FilterRun` drops one, and a change to
+  carry it waited for a copy to drive it. None can: a filter's image is what Stroom's `XMLWriter`
+  would have written, which writes no processing instruction, so a record a filter reads has
+  none to copy. The change is not made.
+- **Proved** by `TestXmlCopy` and `TestVerbatim`, the Parquet refusals, S15 and its new case
+  against Saxon; seventeen mutants caught.
+- **The review put right:**
+  - *An `xml:` attribute copied by label* threw where it should have been copied: no binding of
+    `xml` is kept, and the copy looked one up. It is now written with none, and an unprefixed
+    attribute with none, whatever the default namespace where it stood.
+  - *A copy of the record is what its route says.* At a route ending in an attribute it is an
+    attribute, so an attribute may follow it and it may not follow content; at any other route it
+    is content. A named template's record is its caller's, so its copy is judged by the sink as it
+    runs, as an `element`'s misplaced attribute is.
+  - The run's message for a copy with nothing kept says what the match is instead; the editor
+    files `copy` with the output instructions (its card is G1e's).
+  - Five further mutants caught.
 
 ### 10.6 Questions
 

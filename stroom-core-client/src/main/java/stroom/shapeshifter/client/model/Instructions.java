@@ -166,6 +166,7 @@ public final class Instructions {
         switch (kind) {
             case "text":
             case "value-of":
+            case "copy":
             case "element":
             case "attribute":
             case "namespace":

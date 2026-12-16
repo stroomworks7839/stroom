@@ -75,7 +75,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
     /// Everything else: writes, reads or declares, and holds nothing (D47).
     sealed interface Leaf extends OutputNode
-            permits Text, ValueOf, EmitError, ApplyTemplates, CallTemplate, Namespace,
+            permits Text, ValueOf, Copy, EmitError, ApplyTemplates, CallTemplate, Namespace,
                     Append, Insert, Put, Remove, Clear {
 
     }
@@ -105,6 +105,14 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
     /// Write the value of an expression. XSLT: `xsl:value-of`.
     record ValueOf(RefExpression select) implements Leaf {
+
+    }
+
+    /// Write a node of the template's record as it stands, as structure (design 52 §10.2): the
+    /// record, group 0, or its children of one name, by label. XSLT: `xsl:copy-of`.
+    ///
+    /// @param select the record, group 0, or a label of it
+    record Copy(RefExpression select) implements Leaf {
 
     }
 
