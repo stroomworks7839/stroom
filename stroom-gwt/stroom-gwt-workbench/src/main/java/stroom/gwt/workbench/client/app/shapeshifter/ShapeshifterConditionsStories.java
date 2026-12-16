@@ -39,7 +39,6 @@ import com.google.gwt.user.client.ui.Widget;
 /// | Route | What it answers |
 /// |---|---|
 /// | `GET /shapeshifter/v1/ss-strict-kv` | the strict_kv document, its pair's match given conditions |
-/// | `GET /shapeshifter/v1/functions` | one impure function and one pure |
 /// | the editor's own | as `ShapeshifterEditorStories` answers them |
 public final class ShapeshifterConditionsStories {
 
@@ -55,10 +54,6 @@ public final class ShapeshifterConditionsStories {
             + " \"start\": 1, \"length\": 2, \"name\": \"prefix\"}}],"
             + " \"test\": {\"ne\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"var_id\": \"prefix\"}}]}},"
             + " \"right\": {\"value\": \"zz\"}}}}},");
-
-    // ShapeshifterResource.functions(): one that writes beyond the run, and one that does not
-    private static final String FUNCTIONS = """
-            {"functions": [{"name": "add-meta", "impure": true}, {"name": "hash", "impure": false}]}""";
 
     // The conditions and limits' title bar, which says what they hold
     private static final String HOLDS = "prefix ne \"zz\" (let prefix) · no limits";
@@ -227,7 +222,6 @@ public final class ShapeshifterConditionsStories {
     private static Widget render(final StoryContext context, final boolean readOnly) {
         return ShapeshifterEditorStories.renderOverriding(context, readOnly, RestFixtures.builder()
                 .get(DOC_ROUTE, RestReply.json(doc()))
-                .get("/shapeshifter/v1/functions", RestReply.json(FUNCTIONS))
                 .build());
     }
 

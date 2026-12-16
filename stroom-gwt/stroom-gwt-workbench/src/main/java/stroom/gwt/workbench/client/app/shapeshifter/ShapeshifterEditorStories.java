@@ -77,6 +77,7 @@ import java.util.List;
 /// | `GET /shapeshifter/v1/library` | the standard library the pattern tree's refs name |
 /// | `GET /shapeshifter/v1/encodings` | the encodings the source and template forms offer |
 /// | `GET /shapeshifter/v1/formats` | the record formats a call may name as a reader |
+/// | `GET /shapeshifter/v1/functions` | the functions a call may name, one of them impure |
 /// | `POST /permission/doc/v1/fetchDocumentUserPermissions` | the Permissions tab's grid |
 /// | `POST /explorer/v2/fetchExplorerNodes` | the explorer tree ([ExplorerFixture]) |
 ///
@@ -291,6 +292,11 @@ public final class ShapeshifterEditorStories {
     static final String ENCODINGS = """
             ["utf-8", "utf-16", "iso-8859-1", "ascii", "raw"]""";
 
+    // ShapeshifterResource.functions(): one that writes beyond the run, and one that does not. A
+    // body's call names both; a let's, the pure one alone
+    static final String FUNCTIONS = """
+            {"functions": [{"name": "add-meta", "impure": true}, {"name": "hash", "impure": false}]}""";
+
     // ShapeshifterResource.formats(): Stroom's three, and one of options of every kind and no
     // route, as none of Stroom's own yet has
     static final String FORMATS = """
@@ -417,6 +423,7 @@ public final class ShapeshifterEditorStories {
             .get("/shapeshifter/v1/library", RestReply.json(LIBRARY))
             .get("/shapeshifter/v1/encodings", RestReply.json(ENCODINGS))
             .get("/shapeshifter/v1/formats", RestReply.json(FORMATS))
+            .get("/shapeshifter/v1/functions", RestReply.json(FUNCTIONS))
             .post("/permission/doc/v1/fetchDocumentUserPermissions", RestReply.json(DOC_PERMISSIONS))
             .post("/meta/v1/find", RestReply.json(META_ROWS))
             .build();
@@ -432,6 +439,7 @@ public final class ShapeshifterEditorStories {
             .get("/shapeshifter/v1/library", RestReply.json(LIBRARY))
             .get("/shapeshifter/v1/encodings", RestReply.json(ENCODINGS))
             .get("/shapeshifter/v1/formats", RestReply.json(FORMATS))
+            .get("/shapeshifter/v1/functions", RestReply.json(FUNCTIONS))
             .post("/permission/doc/v1/fetchDocumentUserPermissions", RestReply.json(DOC_PERMISSIONS))
             .build();
 
@@ -1229,6 +1237,10 @@ public final class ShapeshifterEditorStories {
                     final Play card = cardEditor(play);
                     play.waitFor(() -> play.expect(card.getByLabelText("Name")).toBeVisible());
                     play.expect(card.getByLabelText("Function")).toBeVisible();
+                    // A body's call names every function beside the formats (design 51 M20); its
+                    // help is behind the form group's own help button, so in the document
+                    play.waitFor(() -> play.expect(card.getByText(
+                            TextMatch.containing("the function to call: add-meta, hash;"))).toBeInTheDocument());
                     expectNoProblems(play);
                 })
                 // Cancel leaves the condition as it was

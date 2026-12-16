@@ -32,7 +32,7 @@ public enum Kind {
     /// Bytes, held or over a source, handed as they are: the only kind bytes are handed to, and
     /// what a scalar's text is read as where it is handed to one.
     BYTES,
-    /// The events a reader returns, pulled. A result only: no function takes them, and until
-    /// readers are functions (design 51 phase 3) no configuration can call one that returns them.
+    /// The events a reader returns, pulled (design 51 M16). A result only, and a format's: no
+    /// function takes them, and a registered function that declares them is refused (M20).
     EVENTS
 }

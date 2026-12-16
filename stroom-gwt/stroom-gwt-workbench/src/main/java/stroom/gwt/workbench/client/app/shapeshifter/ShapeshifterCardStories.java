@@ -423,6 +423,9 @@ public final class ShapeshifterCardStories {
                     // apply-templates dispatches is the whole list
                     ShapeshifterEditorStories.newCard(play, screen, "for-each");
                     final Play card = ShapeshifterEditorStories.cardEditor(play);
+                    // A child that may be one or many is walked through each (design 52 F4)
+                    play.waitFor(() -> play.expect(card.getByText(TextMatch.containing("each(...) for a child")))
+                            .toBeInTheDocument());
                     for (final String whole : List.of("for-each", "for-each-group", "apply-templates")) {
                         ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"),
                                 whole);

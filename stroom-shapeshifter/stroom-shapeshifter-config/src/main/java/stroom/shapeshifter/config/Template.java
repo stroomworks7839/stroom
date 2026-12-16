@@ -28,7 +28,8 @@ import java.util.Set;
 ///
 /// @param id           a stable identifier, referenced by capture bindings and instrumentation
 /// @param name         a human-readable name, used in messages
-/// @param mode         the dispatch partition, or null to be a candidate in every dispatch
+/// @param mode         the dispatch partition, or null for the partition a dispatch with no mode
+///                     offers
 /// @param consume      this template's matches exist to advance the cursor, not to count
 ///                     (D36): an eater. Its wins move no match number, bind no captures —
 ///                     declaring any is a compile-time error — and restart no list

@@ -393,6 +393,32 @@ class TestRun {
     }
 
     // A streamed run of the input read once in order
+    /// Decoded bytes are held as text is, so the run cannot tell them apart, and does not try: a
+    /// payload decoded from base64 is read in the encoding the call names, which is what an
+    /// encoding on a call is for (design 51 M24). Text the compile can see is refused there.
+    @Test
+    void decodedBytesAreReadInTheEncodingTheCallNames() {
+        final String project = READ
+                .replace("\"match\": \"source\",",
+                        "\"match\": \"source\", \"declarations\": [{\"name\": \"payload\", \"type\": \"scalar\"}],")
+                .replace("""
+                        "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],""",
+                        """
+                        "body": [{"decode": {"select": [{"parts": [{"text": "ewAiAG4AIgA6ADcAfQA="}]}],
+                                             "codec": "base64", "name": "payload"}},
+                                 {"call": {"function": "json",
+                                  "select": [{"parts": [{"capture": {"var_id": "payload"}}]}],
+                                  "encoding": "utf-16le",""");
+        assertThat(project).contains("utf-16le").contains("payload");
+
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        final List<Message> messages = Shapeshifter.runWhole(compile(project),
+                "x".getBytes(StandardCharsets.UTF_8), new XmlByteSink(output));
+
+        assertThat(messages).isEmpty();
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("7");
+    }
+
     private static Ran stream(final String project, final String input) {
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         final List<Message> messages = Run.stream(compile(project),

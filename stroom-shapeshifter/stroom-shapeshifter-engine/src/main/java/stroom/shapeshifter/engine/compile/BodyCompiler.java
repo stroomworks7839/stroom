@@ -816,8 +816,28 @@ final class BodyCompiler {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + ": " + refused);
         }
         final Encoding encoding = value.encoding() == null ? null : readerEncoding(value, format);
+        if (encoding != null && isText(value.select().getFirst())) {
+            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
+                                      + encoding.label() + " over text, which is characters already: an"
+                                      + " encoding says what bytes are in, so give it over bytes, or leave"
+                                      + " it out (design 51 M24)");
+        }
         return new CompiledOp.CallReader(RefCompiler.compile(value.select().getFirst(), names), encoding,
                 names.intern(value.name()), format, value.options());
+    }
+
+    // Whether what a reader's call reads is text however the run goes: a literal, text joined to
+    // anything, or a record's field, which its reader decoded. Anything else may be bytes, and the
+    // run refuses text it is handed with an encoding
+    private boolean isText(final RefExpression select) {
+        if (select.parts().size() > 1) {
+            return true;
+        }
+        final RefExpression.RefPart part = select.parts().getFirst();
+        return part instanceof RefExpression.RefPart.Text
+               || (owner.match() instanceof MatchExpression.Path
+                   && part instanceof final RefExpression.RefPart.Capture capture && capture.varId() == null
+                   && capture.label() != null);
     }
 
     // The encoding a reader's call names: a text format's, which this build can decode; a binary

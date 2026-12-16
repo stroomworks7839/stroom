@@ -262,6 +262,7 @@ public final class ShapeshifterTreeStories {
                 .get("/shapeshifter/v1/library", RestReply.json(ShapeshifterEditorStories.LIBRARY))
                 .get("/shapeshifter/v1/encodings", RestReply.json(ShapeshifterEditorStories.ENCODINGS))
                 .get("/shapeshifter/v1/formats", RestReply.json(ShapeshifterEditorStories.FORMATS))
+                .get("/shapeshifter/v1/functions", RestReply.json(ShapeshifterEditorStories.FUNCTIONS))
                 .post("/permission/doc/v1/fetchDocumentUserPermissions",
                         RestReply.json(ShapeshifterEditorStories.DOC_PERMISSIONS))
                 .build();

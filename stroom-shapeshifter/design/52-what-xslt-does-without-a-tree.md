@@ -503,3 +503,31 @@ accessor of its own. Then the scenarios not yet cased, then the review of the br
 | X5 | Are the scenarios proved against Saxon's output? | **Yes**, one engine test each (§7), gaps disabled and named. |
 | X6 | Is the cost measured? | **Yes, later**, a pair per scenario (§6), when the owner asks for the run. |
 | F4 | How does a walk say *one or many*, where a lone child is the value and two a list (§7.5)? | **An accessor, `each`**: a list is itself, any other value a list of one. Built. |
+
+## 9. The branch checked against design 51, 2026-12-16
+
+The check this note promised (its preface): every ruling of design 51, M1 to M25, read against the
+code of `native_parsers`, phase by phase, and this note's own rulings with them. **Every one
+conforms**, or deviates where §11 of design 51 licenses it (`spillLimit` kept as Stroom's copy
+limit; no UTF-32; checkpoints every 256 KiB; conditions refused on the document and on a named
+template; a template's own parameters refused in its conditions, §7.3). Nothing of what design 51
+removed survives: no guards, no `where`, no `Spill`, no `read` instruction, no `named` or
+`record` match. X1 and X2 are not built, as ruled, and nothing of either is half built.
+
+What it found, each put right the same day, as ruled:
+
+- two comments that said what was no longer so: `Template`'s `mode`, null being a partition of
+  its own that a dispatch with no mode offers, not a candidate in every dispatch; and
+  `Kind.EVENTS`, written before readers were functions;
+- the call card's help named the formats a body's call may read with, and no function, though step
+  5c offers both: it names both now, as far as the server has told them;
+- `each` was read and spelt by the editor and suggested nowhere: the `for-each` card's help says
+  it, where a child may be one or many;
+- **an `encoding` on a reader's call over text.** M24 says the call's encoding is what the bytes
+  are in; over text, characters already, the text's UTF-8 is read as that encoding and garbled,
+  said nowhere. **Ruled the same day: refused where the compile can see it is text**, a literal,
+  text joined to anything, or a record's field, which its reader decoded. The run does not refuse
+  it, and cannot: the engine holds text as its UTF-8 bytes, and `decode` hands its bytes on the
+  same way, so a base64 payload decoded and read in UTF-16 (M24's own case) and a word read in
+  UTF-16 are one kind of value. `TestRun` pins the decoded case read as the call says;
+  `TestReaderCalls` the three refusals, each with a mutant caught.

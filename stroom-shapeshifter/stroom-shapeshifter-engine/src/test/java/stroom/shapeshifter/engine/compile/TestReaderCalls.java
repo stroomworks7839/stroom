@@ -58,7 +58,7 @@ class TestReaderCalls {
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": DECLARATIONS, "body": BODY},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "path",
-               "body": []},
+               "body": ROW_BODY},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "LINE_NAME", "mode": "lines",
                "match": {"regex": {"pattern": "x"}}, "body": LINE_BODY},
               {"id": "00000000-0000-0000-0000-000000000004", "name": "named",
@@ -414,6 +414,27 @@ class TestReaderCalls {
                             + " bytes as they are, its text as its specification says (design 51 M24)");
     }
 
+    /// An encoding says what bytes are in: over text, characters already, it is refused where the
+    /// compile can see it is text, a literal or text joined to anything (design 51 M24).
+    @Test
+    void anEncodingOverTextIsRefused() {
+        final String refused = "Template 'source' calls lines with utf-16le over text, which is characters"
+                               + " already: an encoding says what bytes are in, so give it over bytes, or leave"
+                               + " it out (design 51 M24)";
+        assertThatThrownBy(() -> compile(call("lines", "{\"parts\": [{\"text\": \"a;b\"}]}", null, "utf-16le")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(refused);
+        assertThatThrownBy(() -> compile(call("lines",
+                "{\"parts\": [{\"capture\": {\"group\": 0}}, {\"text\": \";\"}]}", null, "utf-16le")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(refused);
+        // A record's field is text its reader decoded
+        assertThatThrownBy(() -> compileWith(then(call("lines", DOCUMENT, null, null), DISPATCH), Map.of(
+                "ROW_BODY", call("lines", "{\"parts\": [{\"capture\": {\"label\": \"text\"}}]}", null, "utf-16le"))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(refused.replace("'source'", "'row'"));
+    }
+
     @Test
     void anUnknownEncodingIsRefused() {
         assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, "klingon")))
@@ -454,8 +475,8 @@ class TestReaderCalls {
     }
 
     // The project with the document's body given and any other of its placeholders filled as given,
-    // the rest left empty: the line template's name and body, and the named template's parameters
-    // and body
+    // the rest left empty: the record template's body, the line template's name and body, and the
+    // named template's parameters and body
     private static CompiledProject compileWith(final String body, final Map<String, String> filled) {
         String project = PROJECT;
         for (final Map.Entry<String, String> fill : filled.entrySet()) {
@@ -470,8 +491,9 @@ class TestReaderCalls {
 
     // A project's text with the document's body given and every placeholder left empty
     private static Project filled(final String project, final String body) {
-        return ProjectReader.read(project.replace("LINE_BODY", "[]").replace("NAMED_BODY", "[]")
-                .replace("LINE_NAME", "line").replace("NAMED_PARAMS", "[]").replace("DECLARATIONS", "[]")
+        return ProjectReader.read(project.replace("ROW_BODY", "[]").replace("LINE_BODY", "[]")
+                .replace("NAMED_BODY", "[]").replace("LINE_NAME", "line").replace("NAMED_PARAMS", "[]")
+                .replace("DECLARATIONS", "[]")
                 .replace("BODY", body));
     }
 

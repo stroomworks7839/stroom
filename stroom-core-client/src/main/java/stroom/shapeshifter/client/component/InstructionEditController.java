@@ -700,7 +700,8 @@ public class InstructionEditController extends Controller {
                 field(0, "Name", "what the body beneath is bound to");
                 break;
             case "for-each":
-                field(0, SELECT, "the collection iterated: a declared name, or a function");
+                field(0, SELECT, "the collection iterated: a declared name, or a function; "
+                                 + "each(...) for a child that may be one or many, which walks one as one");
                 field(1, "As", "the name each entry is bound to");
                 field(2, "As key", "for a map, the name each key is bound to; blank for none");
                 v.setSortVisible(true);
@@ -789,13 +790,16 @@ public class InstructionEditController extends Controller {
     }
 
     /// The functions a call may name, as the server says it has them: a let's call offers those
-    /// that are not impure, and refuses one that is.
+    /// that are not impure, and refuses one that is; a body's call offers every one, beside the
+    /// formats (design 51 M20).
     ///
     /// @param told The functions.
     public void setFunctions(final ShapeshifterFunctions told) {
         functions = told;
-        if (let && "call".equals(view.getKind())) {
-            view.setFieldLabel(0, "Function", letFunctionHelp());
+        if ("call".equals(view.getKind())) {
+            view.setFieldLabel(0, "Function", let
+                    ? letFunctionHelp()
+                    : functionHelp());
         }
     }
 
@@ -816,18 +820,26 @@ public class InstructionEditController extends Controller {
     }
 
     // What the call's Function field takes: a function, or a format this Stroom has, whose form
-    // follows (design 51 M20, one name space)
+    // follows (design 51 M20, one name space), each named as far as they are known
     private String functionHelp() {
-        final List<String> names = new ArrayList<>();
-        if (formats.getFormats() != null) {
-            for (final ShapeshifterFormats.Format format : formats.getFormats()) {
-                names.add(format.getName());
+        final List<String> functionNames = new ArrayList<>();
+        if (functions.getFunctions() != null) {
+            for (final ShapeshifterFunctions.Function function : functions.getFunctions()) {
+                functionNames.add(function.getName());
             }
         }
-        return names.isEmpty()
-                ? "the function to call, or a format to read with"
-                : "the function to call, or a format to read with: " + String.join(", ", names)
-                  + ", whose options follow";
+        final List<String> formatNames = new ArrayList<>();
+        if (formats.getFormats() != null) {
+            for (final ShapeshifterFormats.Format format : formats.getFormats()) {
+                formatNames.add(format.getName());
+            }
+        }
+        return (functionNames.isEmpty()
+                ? "the function to call"
+                : "the function to call: " + String.join(", ", functionNames) + ";")
+               + (formatNames.isEmpty()
+                ? " or a format to read with"
+                : " or a format to read with: " + String.join(", ", formatNames) + ", whose options follow");
     }
 
     // The call the form holds, its options from the reader's form where it names a format. A

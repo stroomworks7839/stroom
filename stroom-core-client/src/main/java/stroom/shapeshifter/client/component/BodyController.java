@@ -423,12 +423,9 @@ public class BodyController extends Controller {
         });
     }
 
-    // The functions a call may name, told to a let's card while it is still the one open: its call
-    // offers those that are not impure. The body's calls offer every function, so it never asks
+    // The functions a call may name, told to the card while it is still the one open: a let's call
+    // offers those that are not impure, a body's every one beside the formats (design 51 M20)
     private void tellFunctions(final InstructionEditController card) {
-        if (!let) {
-            return;
-        }
         host.functions(told -> {
             if (editing == card) {
                 card.setFunctions(told);
