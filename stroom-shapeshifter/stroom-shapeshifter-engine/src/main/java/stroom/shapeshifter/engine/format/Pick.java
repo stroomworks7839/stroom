@@ -29,12 +29,14 @@ import java.util.Map;
 /// @param route  where the records are within each value read
 /// @param fields the fields the paths at the route read, in group order from 1, and what they read of
 ///               each (design 51 M15): only that is built, and every other member skipped
-/// @param image  whether any of them reads a record's group 0. An image that has to be made, a
-///               serialisation of what was read, is made only where it is; one that costs nothing,
-///               the record's own bytes in the stream, is given either way (design 42 §3)
+/// @param record whether any of them reads a record's group 0, the record itself (design 52 F3): it
+///               is built whole as group 0, and its fields are its members
+/// @param image  whether any of them reads a record's image, `image()`. An image that has to be
+///               made, a serialisation of what was read, is made only where it is; one that costs
+///               nothing, the record's own bytes in the stream, is given either way (design 42 §3)
 /// @param item   whether each record is an item, built whole as group 1 in place of fields, as a
 ///               `for-each` walks it (design 51 M16)
-public record Pick(Route route, Projection fields, boolean image, boolean item) {
+public record Pick(Route route, Projection fields, boolean record, boolean image, boolean item) {
 
     /// A pick, checked: a route and fields, even none, and no fields where it is an item's.
     public Pick {
@@ -44,15 +46,18 @@ public record Pick(Route route, Projection fields, boolean image, boolean item) 
         if (item && !fields.names().isEmpty()) {
             throw new IllegalArgumentException("An item is built whole, and has no fields: " + fields);
         }
+        if (item && record) {
+            throw new IllegalArgumentException("An item is group 1, and is no record read as group 0");
+        }
     }
 
     /// A pick of a mode's paths at a route, its records filling their fields.
     ///
     /// @param route  where the records are within each value read
     /// @param fields the fields the paths at the route read, and what they read of each
-    /// @param image  whether any of them reads a record's group 0
+    /// @param image  whether any of them reads a record's image
     public Pick(final Route route, final Projection fields, final boolean image) {
-        this(route, fields, image, false);
+        this(route, fields, false, image, false);
     }
 
     /// The pick of a format's items (design 51 M16): the records at a route, each built whole as
@@ -61,6 +66,6 @@ public record Pick(Route route, Projection fields, boolean image, boolean item) 
     /// @param route where the items are within each value read
     /// @return the pick
     public static Pick items(final Route route) {
-        return new Pick(route, Projection.record(List.of(), Map.of()), false, true);
+        return new Pick(route, Projection.record(List.of(), Map.of()), false, false, true);
     }
 }

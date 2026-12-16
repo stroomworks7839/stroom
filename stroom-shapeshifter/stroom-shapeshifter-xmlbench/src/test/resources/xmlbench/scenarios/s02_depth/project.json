@@ -58,120 +58,22 @@
    "id": "52000002-0000-0000-0000-000000000002",
    "name": "top",
    "mode": "top",
-   "param": [
-    {
-     "name": "depth",
-     "default": "0"
-    }
-   ],
-   "declarations": [
-    {
-     "name": "child_depth",
-     "type": "scalar"
-    }
-   ],
    "match": {
     "path": "node[*]"
    },
    "body": [
-    {
-     "element": {
-      "name": "n",
-      "omit-if-empty": false,
-      "body": [
-       {
-        "attribute": {
-         "name": "name",
-         "omit-if-empty": false,
-         "body": [
-          {
-           "value-of": {
-            "parts": [
-             {
-              "capture": {
-               "label": "@name"
-              }
-             }
-            ]
-           }
-          }
-         ]
-        }
-       },
-       {
-        "attribute": {
-         "name": "depth",
-         "omit-if-empty": false,
-         "body": [
-          {
-           "value-of": {
-            "parts": [
-             {
-              "capture": {
-               "var_id": "depth",
-               "group": 0
-              }
-             }
-            ]
-           }
-          }
-         ]
-        }
-       }
-      ]
-     }
-    },
-    {
-     "add": {
-      "select": [
-       {
-        "parts": [
-         {
-          "capture": {
-           "var_id": "depth",
-           "group": 0
-          }
-         }
-        ]
-       },
-       {
-        "parts": [
-         {
-          "text": "1"
-         }
-        ]
-       }
-      ],
-      "name": "child_depth"
-     }
-    },
     {
      "apply-templates": {
       "select": {
        "parts": [
         {
          "capture": {
-          "label": "node"
+          "group": 0
          }
         }
        ]
       },
-      "mode": "node",
-      "with-param": [
-       [
-        "depth",
-        {
-         "parts": [
-          {
-           "capture": {
-            "var_id": "child_depth",
-            "group": 0
-           }
-          }
-         ]
-        }
-       ]
-      ]
+      "mode": "node"
      }
     }
    ]

@@ -22,7 +22,7 @@ package stroom.shapeshifter.engine.graph;
 ///
 /// @param template the record template that reads the node whole
 /// @param path     the node, a field and then its members, `/` between them; empty for the record
-///                 itself, read as its image
+///                 itself, read whole as group 0 or read as its image
 /// @param reason   why the node is built whole
 /// @param why      the reason in words, naming the instruction or the mode
 /// @param templateId the template's id, which tells apart templates sharing a name
@@ -38,8 +38,11 @@ public record WholeNode(String template, String path, Reason reason, String why,
 
     /// Why a node is built whole.
     public enum Reason {
-        /// The template reads its record's image, group 0.
+        /// The template reads its record's image, `image()`, which a reader of a format whose image
+        /// is a serialisation makes of the whole record.
         IMAGE,
+        /// The template reads its record, group 0, which is built whole (design 52 F3).
+        RECORD,
         /// An instruction reads the node as a value: writes it, compares it, hands it to a
         /// function or puts it in a variable.
         VALUE,

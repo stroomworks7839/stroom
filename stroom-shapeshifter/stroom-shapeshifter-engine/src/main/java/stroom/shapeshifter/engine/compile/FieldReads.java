@@ -37,7 +37,10 @@ final class FieldReads {
     /// What is read of each group, by number from 1.
     private final Map<Integer, Node> groups = new HashMap<>();
 
-    /// The template reads its match's group 0, its record's image.
+    /// The template reads its match's group 0, its record itself (design 52 F3).
+    private boolean record;
+
+    /// The template reads its record's image, `image()`.
     private boolean image;
 
     /// The template calls a template, which reads its record as it will.
@@ -71,7 +74,12 @@ final class FieldReads {
         }
     }
 
-    /// Note that the template reads its record's image, its group 0.
+    /// Note that the template reads its record, its group 0.
+    void record() {
+        record = true;
+    }
+
+    /// Note that the template reads its record's image, `image()`.
     void image() {
         image = true;
     }
@@ -79,6 +87,13 @@ final class FieldReads {
     /// Note that the template calls a template.
     void calls() {
         calls = true;
+    }
+
+    /// Whether the template reads its record, so that every field is read whole.
+    ///
+    /// @return true where it does
+    boolean readsRecord() {
+        return record;
     }
 
     /// Whether the template reads its record's image.

@@ -294,7 +294,7 @@ class TestShapeshifterFormats {
                 .replace("\"mode\": \"people\"}}]}}]},", "\"mode\": \"people\"}},"
                          + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\":"
                          + " \"events\"}}]}, \"mode\": \"people\"}}]}}]},")
-                .replace("{\"text\": \" is \"},", "{\"text\": \" is \"}, {\"capture\": {\"group\": 0}},");
+                .replace("{\"text\": \" is \"},", "{\"text\": \" is \"}, {\"function\": {\"name\": \"image\"}},");
 
         final ShapeshifterValidation validation = resource.validate(costly);
 

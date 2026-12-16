@@ -225,9 +225,12 @@ public sealed interface CompiledMatch {
     /// @param keys       each field's key, by group from 1, made once here so that a record's fill
     ///                   allocates none; entry 0 unused
     /// @param groupNames each group's field name, entry 0 the record itself
-    /// @param image      whether the template reads group 0, the record's image where a reader read
-    ///                   it, so that a reader makes one only where it is read
-    record Path(Route route, TypedValue[] keys, String[] groupNames, boolean image) implements CompiledMatch {
+    /// @param record     whether the template reads group 0, the record itself, which a reader then
+    ///                   builds whole (design 52 F3)
+    /// @param image      whether the template reads `image()`, the record's text, so that a reader
+    ///                   makes one only where it is read
+    record Path(Route route, TypedValue[] keys, String[] groupNames, boolean record, boolean image)
+            implements CompiledMatch {
 
     }
 

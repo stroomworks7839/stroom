@@ -111,8 +111,8 @@ public final class XmlFormat implements RecordFormat {
 
     @Override
     public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
-        // Group 0 is the record's own bytes (X5): free over a region held, and copied as read, where
-        // a template reads it, over a stream read forward (Q-S2)
+        // A record's image is its own bytes (X5): free over a region held, and copied as read, where
+        // a template reads it, over a stream read forward (Q-S2); group 0 is the record (design 52 F3)
         return new XmlReader(picks, WholeStream.LIMIT);
     }
 

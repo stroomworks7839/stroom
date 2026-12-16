@@ -69,7 +69,7 @@ final class Level {
     private static final Class<CompiledConditions> WHERE_LOADED = CompiledConditions.class;
 
     /// What `conditions` that read no group are decided against, before anything is matched: no groups.
-    private static final MatchResult NOTHING_MATCHED = new MatchResult(new TypedValue[1], 0, 0);
+    private static final MatchResult NOTHING_MATCHED = MatchResult.nothing(1);
 
     /// The depth a stream root's document body runs at: above the root level, so that the levels
     /// it dispatches start at depth 0, as a byte root's do.
@@ -796,6 +796,8 @@ final class Level {
                 final long timing = instrument.startTiming();
                 fill(union, indexes[i], groups[i]);
                 final MatchResult match = matches[i];
+                // Group 0 is the record (design 52 F3); its text is the reader's to say
+                match.image(records.image());
                 final boolean takes = atParentMatch(candidate, parentPlace)
                                       && (candidate.conditions() == null
                                           || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out,
@@ -955,7 +957,7 @@ final class Level {
     ///              [Instrument#NOT_A_SLICE] where it lies in none
     private static boolean inInput(final MatchResult match, final byte[] data, final int index) {
         return index != Instrument.NOT_A_SLICE
-               && match.group(0) instanceof final TypedValue.Bytes image
+               && match.image() instanceof final TypedValue.Bytes image
                && image.readArray() == data
                && image.readOffset() == index;
     }
@@ -1002,7 +1004,7 @@ final class Level {
     }
 
     /// A wanted record: [#runBody] for a match whose content may be absent. A record's content is
-    /// its image, group 0, which a container or a columnar file has not got (design 42 ruling 2);
+    /// its image, `image()`, which a container or a columnar file has not got (design 42 ruling 2);
     /// its body runs all the same, over its fields, where a byte match with no content has nothing
     /// to run over. The content is placed in its parent's only when it is the input's own bytes;
     /// otherwise the frame carries them.
@@ -1052,9 +1054,9 @@ final class Level {
     }
 
     /// A record's content: its image, or nothing where the format has none or the record is a
-    /// value, whose group 0 is the map itself.
+    /// value handed on.
     private static TypedValue image(final MatchResult match) {
-        return match.group(0) instanceof final TypedValue.Bytes image ? image : NO_IMAGE;
+        return match.image() instanceof final TypedValue.Bytes image ? image : NO_IMAGE;
     }
 
     /// The templates that are candidates at the parent's place a template's limits name (design 51

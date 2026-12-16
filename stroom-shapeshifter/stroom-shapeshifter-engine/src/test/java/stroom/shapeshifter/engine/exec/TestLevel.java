@@ -724,11 +724,11 @@ class TestLevel {
         return document("", dispatch(rootMode, "{\"group\": 0}"), templates);
     }
 
-    /// A watched whole-buffer run of a level whose records hand their image to a byte mode,
+    /// A watched whole-buffer run of a level whose records hand their image, `image()`, to a byte mode,
     /// `words`, whose template matches each word in it.
     private static TraceRecorder watch(final Reader reader, final byte[] input) {
-        final String dispatch = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-                                + "\"mode\": \"words\"}}";
+        final String dispatch = "{\"apply-templates\": {\"select\": {\"parts\": [{\"function\": "
+                                + "{\"name\": \"image\"}}]}, \"mode\": \"words\"}}";
         final String word = """
                 {"id": "%s", "name": "word", "mode": "words",
                  "match": {"regex": {"pattern": "[a-z]+"}},
@@ -984,6 +984,7 @@ class TestLevel {
 
                 private int next;
                 private Fixed last;
+                private TypedValue made;
 
                 @Override
                 public int next(final TypedValue[] groups) {
@@ -1002,11 +1003,15 @@ class TestLevel {
                         return RECORD;
                     }
                     System.arraycopy(last.groups(), 0, groups, 0, Math.min(groups.length, last.groups().length));
-                    if (!image && groups[0] != SLICE) {
-                        groups[0] = null;
+                    // A record's image is its own to say, and group 0 is the record, which this
+                    // reader builds none of (design 52 F3)
+                    made = groups[0];
+                    groups[0] = null;
+                    if (!image && made != SLICE) {
+                        made = null;
                     }
-                    if (groups[0] == SLICE) {
-                        groups[0] = TypedValue.slice(data, (int) last.start(), (int) last.end(), Encoding.UTF_8);
+                    if (made == SLICE) {
+                        made = TypedValue.slice(data, (int) last.start(), (int) last.end(), Encoding.UTF_8);
                     }
                     final TypedValue[] values = last.groups();
                     for (int i = 1; i < groups.length && i <= told.size(); i++) {
@@ -1032,6 +1037,11 @@ class TestLevel {
                 @Override
                 public long end() {
                     return last.end() == NOWHERE ? NOWHERE : last.end() - from;
+                }
+
+                @Override
+                public TypedValue image() {
+                    return made;
                 }
 
                 @Override

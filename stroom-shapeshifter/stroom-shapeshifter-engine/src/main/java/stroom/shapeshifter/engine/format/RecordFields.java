@@ -17,6 +17,8 @@
 
 package stroom.shapeshifter.engine.format;
 
+import stroom.shapeshifter.engine.value.TypedValue;
+
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,20 +30,37 @@ public final class RecordFields {
     private final Map<String, Integer> groups;
     private final Projection[] built;
     private final boolean item;
+    private final boolean record;
 
-    private RecordFields(final Map<String, Integer> groups, final Projection[] built, final boolean item) {
+    private RecordFields(final Map<String, Integer> groups,
+                         final Projection[] built,
+                         final boolean item,
+                         final boolean record) {
         this.groups = groups;
         this.built = built;
         this.item = item;
+        this.record = record;
     }
 
     /// A pick's fields, or, where it is an item's, none, the record being built whole as group 1
-    /// (design 51 M16).
+    /// (design 51 M16); where it reads its records whole, as group 0, each field is built whole too
+    /// (design 52 F3).
     ///
     /// @param pick the pick
     /// @return the fields
     public static RecordFields of(final Pick pick) {
-        return pick.item() ? new RecordFields(Map.of(), new Projection[1], true) : of(pick.fields());
+        if (pick.item()) {
+            return new RecordFields(Map.of(), new Projection[1], true, false);
+        }
+        final RecordFields fields = of(pick.fields());
+        if (!pick.record()) {
+            return fields;
+        }
+        final Projection[] whole = new Projection[fields.built.length];
+        for (int group = 1; group < whole.length; group++) {
+            whole[group] = Projection.WHOLE;
+        }
+        return new RecordFields(fields.groups, whole, false, true);
     }
 
     /// The fields of a record's projection, numbered from 1 in its order; a name given twice is the
@@ -57,7 +76,7 @@ public final class RecordFields {
             groups.putIfAbsent(names.get(i), i + 1);
             built[i + 1] = fields.member(names.get(i));
         }
-        return new RecordFields(groups, built, false);
+        return new RecordFields(groups, built, false, false);
     }
 
     /// The group a field fills.
@@ -83,6 +102,30 @@ public final class RecordFields {
     /// @return true where it is
     public boolean item() {
         return item;
+    }
+
+    /// Fill a record's fields from the record built whole, each its member of the field's name, as
+    /// a pick that reads its records as group 0 fills them (design 52 F3). A record that is no map
+    /// has no members, and its fields are absent.
+    ///
+    /// @param whole  the record, built whole
+    /// @param groups the groups to fill from 1, which the caller cleared
+    public void fill(final TypedValue whole, final TypedValue[] groups) {
+        if (whole instanceof final TypedValue.Map map) {
+            for (final Map.Entry<String, Integer> field : this.groups.entrySet()) {
+                if (field.getValue() < groups.length) {
+                    groups[field.getValue()] = map.get(TypedValue.of(field.getKey()));
+                }
+            }
+        }
+    }
+
+    /// Whether each record is read whole as group 0, the record itself, its fields its members
+    /// (design 52 F3).
+    ///
+    /// @return true where it is
+    public boolean record() {
+        return record;
     }
 
     /// Whether there are no fields at all.

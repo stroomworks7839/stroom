@@ -158,7 +158,7 @@ public interface RecordFormat {
     /// @param options the options the read gives, by name
     /// @param fields  the fields the mode's path templates name, together, in group order from 1,
     ///                and what they read of each (design 51 M15)
-    /// @param image   whether any of them reads group 0
+    /// @param image   whether any of them reads its records' images
     /// @return the reader
     default RecordReader reader(final Route route,
                                 final Map<String, String> options,

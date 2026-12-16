@@ -36,6 +36,8 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
 
     private final Routes routes;
     private final Projection[] fields;
+    private final List<String>[] names;
+    private final boolean[] records;
 
     /// A reader of one route.
     ///
@@ -48,13 +50,20 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
     /// A reader of routes walked at once (design 51 step 4b2).
     ///
     /// @param picks each route, within each row, and what is read of the records at it
+    @SuppressWarnings("unchecked")
     ParquetReader(final List<Pick> picks) {
         final List<Route> routes = new ArrayList<>();
         this.fields = new Projection[picks.size()];
+        this.names = new List[picks.size()];
+        this.records = new boolean[picks.size()];
         for (int pick = 0; pick < picks.size(); pick++) {
-            routes.add(picks.get(pick).route());
-            // An item is a row read whole (design 51 M16), which is what a whole projection is
-            fields[pick] = picks.get(pick).item() ? Projection.WHOLE : picks.get(pick).fields();
+            final Pick each = picks.get(pick);
+            routes.add(each.route());
+            // An item is a row read whole (design 51 M16), which is what a whole projection is, and
+            // so is a record read as group 0 (design 52 F3), whose fields are its members
+            fields[pick] = each.item() || each.record() ? Projection.WHOLE : each.fields();
+            names[pick] = each.fields().names();
+            records[pick] = each.record();
         }
         this.routes = Routes.of(routes);
     }
@@ -69,11 +78,11 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
             || stream.length() == StreamSource.UNKNOWN) {
             return WholeStream.open(stream, this);
         }
-        return new ParquetRecords(new ParquetStream(stream), routes, fields);
+        return new ParquetRecords(new ParquetStream(stream), routes, fields, names, records);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
-        return new ParquetRecords(new ParquetBuffer(data, from, to), routes, fields);
+        return new ParquetRecords(new ParquetBuffer(data, from, to), routes, fields, names, records);
     }
 }

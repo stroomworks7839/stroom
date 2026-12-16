@@ -165,7 +165,7 @@ class TestRecordLevel {
     }
 
     @Test
-    void theReaderMakesAnImageOnlyWhereATemplateReadsGroupZero() {
+    void theReaderMakesAnImageOnlyWhereATemplateReadsIt() {
         final List<Boolean> asked = new ArrayList<>();
         final FormatRegistry formats = FormatRegistry.builder()
                 .register(new FakeFormat("fake", (route, fields, image) -> {
@@ -176,7 +176,7 @@ class TestRecordLevel {
         final String apply = read("{\"format\": \"fake\"}", "strict");
         final String plain = record("ta", null, "A", "v");
         final String whole = record("ta", null, "A", "v")
-                .replace(ref("v"), "{\"parts\": [{\"capture\": {\"group\": 0}}]}");
+                .replace(ref("v"), "{\"parts\": [{\"function\": {\"name\": \"image\"}}]}");
 
         compile(project(apply, plain), formats);
         compile(project(apply, whole), formats);

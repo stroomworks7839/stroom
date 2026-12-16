@@ -62,9 +62,10 @@ import java.util.List;
 /// **An item**, a row a `for-each` walks (design 51 M16), is read whole, every column, and is group
 /// 1.
 ///
-/// **No group 0, and no place** (ruling 2): no bytes of the file are a record's own, a row's
-/// values lying in pages column by column, so group 0 is always absent and a record is located by
-/// its count alone ([Records#NOWHERE]).
+/// **No image, and no place** (ruling 2): no bytes of the file are a record's own, a row's values
+/// lying in pages column by column, so `image()` is always absent and a record is located by its
+/// count alone ([Records#NOWHERE]). **Group 0**, where the template reads it, is the record itself,
+/// every column or member, its fields its members (design 52 F3).
 ///
 /// **What cannot be read** is [Records#UNREADABLE] once, with parquet-java's reason, and then
 /// [Records#END] (PQ3): a file that is not Parquet, or whose footer cannot be read, before any
@@ -77,6 +78,7 @@ final class ParquetRecords implements Records, Routes.Reached {
     private final ParquetInput file;
     private final Routes routes;
     private final Projection[] fields;
+    private final boolean[] records;
 
     /// By pick, the key of each group's field, by group number; entry 0 is null.
     private final TypedValue[][] keys;
@@ -107,17 +109,42 @@ final class ParquetRecords implements Records, Routes.Reached {
     /// @param fields by pick, the fields its templates name, in group order from 1, and what they
     ///               read of each
     ParquetRecords(final ParquetInput file, final Routes routes, final Projection[] fields) {
+        this(file, routes, fields, names(fields), new boolean[fields.length]);
+    }
+
+    /// A reading of a region, some of whose picks read their records whole as group 0.
+    ///
+    /// @param file    the region, as the file parquet-java reads
+    /// @param routes  the routes from each row to its records, by pick
+    /// @param fields  by pick, what is read of each record: whole where it is read as group 0
+    /// @param names   by pick, the fields its templates name, in group order from 1
+    /// @param records by pick, whether its records are read whole as group 0 (design 52 F3)
+    ParquetRecords(final ParquetInput file,
+                   final Routes routes,
+                   final Projection[] fields,
+                   final List<String>[] names,
+                   final boolean[] records) {
         this.file = file;
         this.routes = routes;
         this.fields = fields;
+        this.records = records;
         this.keys = new TypedValue[fields.length][];
         for (int pick = 0; pick < fields.length; pick++) {
-            final List<String> names = fields[pick].names();
-            keys[pick] = new TypedValue[names.size() + 1];
-            for (int i = 0; i < names.size(); i++) {
-                keys[pick][i + 1] = TypedValue.of(names.get(i));
+            keys[pick] = new TypedValue[names[pick].size() + 1];
+            for (int i = 0; i < names[pick].size(); i++) {
+                keys[pick][i + 1] = TypedValue.of(names[pick].get(i));
             }
         }
+    }
+
+    // Each pick's field names, as its projection names them
+    @SuppressWarnings("unchecked")
+    private static List<String>[] names(final Projection[] fields) {
+        final List<String>[] names = new List[fields.length];
+        for (int pick = 0; pick < fields.length; pick++) {
+            names[pick] = fields[pick].names();
+        }
+        return names;
     }
 
     @Override
@@ -307,10 +334,14 @@ final class ParquetRecords implements Records, Routes.Reached {
     }
 
     // A record's fields, by name, into the groups it is handed, or an item, a row read whole, as
-    // group 1, a fresh map where no column was read; group 0 is never made.
+    // group 1, a fresh map where no column was read; group 0 the record itself where its pick reads
+    // it (design 52 F3), its fields then its members. A row has no image.
     private void fill(final TypedValue[] groups, final TypedValue record, final int pick) {
         Arrays.fill(groups, null);
-        if (fields[pick].isWhole()) {
+        if (records[pick]) {
+            groups[0] = record == NO_FIELDS ? new TypedValue.Map() : record;
+        }
+        if (fields[pick].isWhole() && !records[pick]) {
             groups[1] = record == NO_FIELDS ? new TypedValue.Map() : record;
         } else if (record instanceof final TypedValue.Map struct) {
             final TypedValue[] named = keys[pick];

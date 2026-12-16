@@ -168,7 +168,7 @@ class TestHandedEvents {
     void aReaderMadeAsTheRunGoesIsToldOfTheImageWhereItIsRead() {
         final List<Told> told = new ArrayList<>();
 
-        run(CALLED, "rows", "[{\"value-of\": {\"parts\": [{\"capture\": {\"group\": 0}}]}}]", told);
+        run(CALLED, "rows", "[{\"value-of\": {\"parts\": [{\"function\": {\"name\": \"image\"}}]}}]", told);
 
         assertThat(told).containsExactly(new Told(List.of("b"), true));
     }

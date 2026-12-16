@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
@@ -280,7 +281,8 @@ final class BodyCompiler {
     /// and at each the union of the fields its paths read, in the order they are first read,
     /// template by template, and the paths read of each (design 51 M15); each template's groups as
     /// indexes into its pick's union; and, where the apply dispatches a reader's events, the reader,
-    /// told the picks, each asked for an image where a path at it reads group 0 (design 50 §4.3).
+    /// told the picks, each asked for its records whole where a path at it reads group 0 (design 52
+    /// F3), and for an image where one reads `image()` (design 50 §4.3).
     private RecordLevel recordLevel(final CompiledOp.Apply apply,
                                     final Reads.Read read,
                                     final Projections projections) {
@@ -293,6 +295,7 @@ final class BodyCompiler {
         final List<Map<String, Integer>> unions = new ArrayList<>();
         final List<Map<String, Projection>> built = new ArrayList<>();
         final List<Boolean> images = new ArrayList<>();
+        final List<Boolean> records = new ArrayList<>();
         final int[] at = new int[candidates.length];
         String readsAlone = null;
         int readers = 0;
@@ -308,6 +311,7 @@ final class BodyCompiler {
                 unions.add(new LinkedHashMap<>());
                 built.add(new LinkedHashMap<>());
                 images.add(false);
+                records.add(false);
             }
             at[i] = pick;
             final String[] groupNames = record.groupNames();
@@ -323,6 +327,7 @@ final class BodyCompiler {
                 }
             }
             images.set(pick, images.get(pick) || record.image());
+            records.set(pick, records.get(pick) || record.record());
             readsAlone = candidates[i].template().name();
             readers++;
         }
@@ -335,6 +340,7 @@ final class BodyCompiler {
             unions.add(new LinkedHashMap<>());
             built.add(new LinkedHashMap<>());
             images.add(false);
+            records.add(false);
         }
         int widest = 1;
         for (final Map<String, Integer> union : unions) {
@@ -367,7 +373,8 @@ final class BodyCompiler {
                                               + "': " + routeRefused);
                 }
             }
-            made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), images.get(pick)));
+            made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), records.get(pick),
+                    images.get(pick), false));
         }
         if (format != null && picked.size() > 1) {
             final String refused = format.checkRoutes(picked);
@@ -454,8 +461,10 @@ final class BodyCompiler {
                         RefCompiler.compile(value.select(), names), cases(value), compile(value.defaultBody()));
                 case final OutputNode.ApplyTemplates apply -> {
                     // Whole-parent-content is the group-0 special case of a local group, so
-                    // being a local group is the whole of being locatable. A dispatch of a
-                    // reader's events is placed by the bytes its call read (design 51 M16).
+                    // being a local group, or the match's image, is the whole of being
+                    // locatable. A dispatch of a reader's events is placed by the bytes its call
+                    // read (design 51 M16). Whether the whole content is what is handed is the
+                    // run's to say: a record's group 0 is the record, not its image (design 52 F3).
                     final RefExpression select = apply.directive().select();
                     final Reads.Read read = reads.of(owner, apply.directive());
                     // A field, or a member of one, handed to a mode of records is read as that
@@ -467,7 +476,7 @@ final class BodyCompiler {
                                     ? RefCompiler.dispatched(select, names, apply.directive().mode())
                                     : RefCompiler.compile(select, names),
                             isWholeParentContent(select),
-                            isLocalGroup(read == null || read.bytes() == null ? select : read.bytes()),
+                            isLocatable(read == null || read.bytes() == null ? select : read.bytes()),
                             Dispatch.effective(apply.directive().dispatch(), project),
                             template,
                             arguments(apply.directive().withParam()));
@@ -957,10 +966,17 @@ final class BodyCompiler {
                && capture.matchIndex() == null;
     }
 
-    /// True if an expression is one group of this match, wherever that group came from.
-    private static boolean isLocalGroup(final RefExpression expression) {
-        return expression.parts().size() == 1
-               && expression.parts().getFirst() instanceof final RefPart.Capture capture
+    /// True if an expression is one group of this match, wherever that group came from, or its
+    /// image, the text the match was made of: what is found in either lies in the input where the
+    /// match does.
+    private static boolean isLocatable(final RefExpression expression) {
+        if (expression.parts().size() != 1) {
+            return false;
+        }
+        if (expression.parts().getFirst() instanceof final RefPart.Counter counter) {
+            return counter.counter() == EngineVars.IMAGE && counter.matchIndex() == null;
+        }
+        return expression.parts().getFirst() instanceof final RefPart.Capture capture
                && capture.varId() == null
                && capture.matchIndex() == null;
     }

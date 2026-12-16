@@ -61,8 +61,7 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
         if (picks.size() != 1) {
             throw new UnsupportedOperationException("A fake format reads at one route");
         }
-        final Pick pick = picks.getFirst();
-        return readers.reader(pick.route(), pick.fields(), pick.image());
+        return readers.reader(picks.getFirst());
     }
 
     /// Makes a template's reader.
@@ -73,9 +72,17 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
         ///
         /// @param route  the template's route
         /// @param fields the fields it names, and what it reads of each
-        /// @param image  whether it reads group 0
+        /// @param image  whether it reads its records' images
         /// @return the reader
         RecordReader reader(Route route, Projection fields, boolean image);
+
+        /// A template's reader, of the whole pick, for a test that asks what else it says.
+        ///
+        /// @param pick the template's pick
+        /// @return the reader
+        default RecordReader reader(final Pick pick) {
+            return reader(pick.route(), pick.fields(), pick.image());
+        }
     }
 
     /// Makes a template's reader of a region of an array.
@@ -86,7 +93,7 @@ public record FakeFormat(String name, Readers readers) implements RecordFormat {
         ///
         /// @param route  the template's route
         /// @param fields the fields it names, and what it reads of each
-        /// @param image  whether it reads group 0
+        /// @param image  whether it reads its records' images
         /// @return the reader
         WholeStream.Opener reader(Route route, Projection fields, boolean image);
     }

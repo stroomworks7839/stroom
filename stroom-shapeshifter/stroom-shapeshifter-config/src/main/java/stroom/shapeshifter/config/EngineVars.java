@@ -74,7 +74,13 @@ public enum EngineVars {
     GROUP("group"),
 
     /// Within a `for-each-group`: how many members — known before the group opens.
-    GROUP_SIZE("groupSize");
+    GROUP_SIZE("groupSize"),
+
+    /// The text the current match was made of: a record's own bytes as the input holds them, or
+    /// what its reader made of them, and a byte match's whole match; absent for a record handed on
+    /// as a value. A record's group 0 is the record itself (design 52 F3), so its text is read
+    /// here. The match answers it, not a frame.
+    IMAGE("image");
 
     private final String functionName;
 

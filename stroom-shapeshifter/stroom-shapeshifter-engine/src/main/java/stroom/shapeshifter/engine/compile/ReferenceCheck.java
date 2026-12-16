@@ -983,6 +983,10 @@ final class ReferenceCheck {
 
     /// One function read, wherever it sits: the hazards are about where, not about what.
     private void function(final EngineVars function) {
+        if (function == EngineVars.IMAGE && inDocumentTemplate) {
+            throw new ConfigException("Template '" + templateName + "' reads image() in the document, whose input"
+                    + " is no match's text but group 0, read as the input is: read group 0 (design 52 F3)");
+        }
         if (inSortKey) {
             sortKeyPositional(function);
         }

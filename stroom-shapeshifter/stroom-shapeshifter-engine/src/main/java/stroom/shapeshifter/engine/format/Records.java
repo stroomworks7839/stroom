@@ -24,11 +24,14 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// Each record is at one of the reader's picks, which [#next] answers with, and fills the groups it
 /// is handed: the fields of that pick at its group numbers, as plain values (a scalar as the reader
 /// read it, a structured member as an engine map or list, filled all the way down), and group 0 the
-/// record's image or absent: absent where the format has none, or where the image would have to be
-/// made and the pick does not read it ([Pick#image]). An image that is the record's own bytes is
-/// always given, since it is what places the record. A field the record has not got is an absent group. The
-/// array is the level's, as long as the widest pick's groups, and is reused from one record to the
-/// next, so the reader clears what it does not fill.
+/// record itself, built whole, where the pick reads it ([Pick#record]), and absent otherwise (design
+/// 52 F3). A field the record has not got is an absent group. The array is the level's, as long as
+/// the widest pick's groups, and is reused from one record to the next, so the reader clears what it
+/// does not fill.
+///
+/// The record's text, its **image**, is [#image]'s: absent where the format has none, or where the
+/// image would have to be made and the pick does not read it ([Pick#image]). An image that is the
+/// record's own bytes is always given, since it is what places the record.
 ///
 /// A reader never throws through the level. A record it cannot read is [#UNREADABLE], and
 /// [#problem] says why.
@@ -78,6 +81,14 @@ public interface Records extends AutoCloseable {
     /// @return its end, from the start of the stream the reader was opened on, exclusive, or
     ///         [#NOWHERE]
     long end();
+
+    /// The record last read's image, its text: its own bytes as the input holds them, or what the
+    /// reader made of them where the pick reads them.
+    ///
+    /// @return the image, or null where there is none
+    default TypedValue image() {
+        return null;
+    }
 
     /// Why the last record could not be read.
     ///

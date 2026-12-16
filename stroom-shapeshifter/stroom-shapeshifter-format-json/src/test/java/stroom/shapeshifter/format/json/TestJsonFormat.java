@@ -59,7 +59,9 @@ class TestJsonFormat {
 
         try (Records records = reader().open(TypedValue.Stream.of(data, 0, data.length))) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
-            assertThat(groups).containsExactly(TypedValue.of("{\"name\":\"ann\",\"x\":1}"), TypedValue.of("ann"));
+            // Group 0 is the record, which this pick does not read; its compact form is its image
+            assertThat(groups).containsExactly(null, TypedValue.of("ann"));
+            assertThat(records.image()).isEqualTo(TypedValue.of("{\"name\":\"ann\",\"x\":1}"));
             assertThat(records.next(groups)).isEqualTo(Records.END);
         }
     }

@@ -60,10 +60,12 @@ import java.util.regex.Pattern;
 /// object has no fields, and is its image alone. An item, a top-level value a `for-each` walks
 /// (design 51 M16), is built whole as group 1, whatever it is.
 ///
-/// **Group 0**, where the template reads it, is the record's compact form, Jackson's, written as
-/// the record is read and so in the one pass, with every number as its text came, so an
-/// identifier prints as it was sent. It is never the record's own bytes, so what a record's body
-/// hands on is not placed in the input; where the record lies is its byte offsets alone.
+/// **Group 0**, where the template reads it, is the record itself, built whole, its fields its
+/// members (design 52 F3). **Its image**, `image()`, where the template reads that, is the record's
+/// compact form, Jackson's, written as the record is read and so in the one pass, with every number
+/// as its text came, so an identifier prints as it was sent. It is never the record's own bytes, so
+/// what a record's body hands on is not placed in the input; where the record lies is its byte
+/// offsets alone.
 ///
 /// **What cannot be read** is [Records#UNREADABLE] once, with Jackson's reason and the byte and line
 /// it gave, and then [Records#END] (P3): Jackson cannot find its feet in a document it has lost,
@@ -103,6 +105,7 @@ final class JsonRecords implements Records {
     private long start = NOWHERE;
     private long end = NOWHERE;
     private String problem;
+    private TypedValue image;
 
     /// A reading of a region, held or read forward: the parser is made from what is read, and
     /// every place it gives is a byte from the region's start, whichever it is.
@@ -120,7 +123,7 @@ final class JsonRecords implements Records {
     /// @param routes    the routes from each top-level value to its records, by pick
     /// @param fields    by pick, the group of each field its templates name, and what is built of
     ///                  each (design 51 M15)
-    /// @param images    by pick, whether each record's compact form is made, as group 0
+    /// @param images    by pick, whether each record's compact form is made, as its image
     /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
                 final Function<JsonFactory, JsonParser> source,
@@ -135,17 +138,18 @@ final class JsonRecords implements Records {
         this.routes = routes;
         this.fields = fields;
         this.images = images;
-        boolean image = false;
+        boolean any = false;
         for (final boolean made : images) {
-            image |= made;
+            any |= made;
         }
-        this.compact = image ? new Image(limit) : null;
+        this.compact = any ? new Image(limit) : null;
         this.states = new int[routes.depth()];
         this.elements = new int[routes.depth()];
     }
 
     @Override
     public int next(final TypedValue[] groups) {
+        image = null;
         if (done) {
             return END;
         }
@@ -182,6 +186,11 @@ final class JsonRecords implements Records {
     @Override
     public long end() {
         return end;
+    }
+
+    @Override
+    public TypedValue image() {
+        return image;
     }
 
     @Override
@@ -275,6 +284,10 @@ final class JsonRecords implements Records {
         if (read.item()) {
             // An item, built whole (design 51 M16): JSON's null is absent, as anywhere
             groups[1] = value(out, Projection.WHOLE);
+        } else if (read.record()) {
+            // The record itself, built whole as group 0, and its fields its members (design 52 F3)
+            groups[0] = value(out, Projection.WHOLE);
+            read.fill(groups[0], groups);
         } else if (first == JsonToken.START_OBJECT && !read.isEmpty()) {
             if (out != null) {
                 out.writeStartObject();
@@ -301,7 +314,7 @@ final class JsonRecords implements Records {
         end = end(first);
         if (out != null) {
             out.close();
-            groups[0] = TypedValue.utf8(compact.toByteArray());
+            image = TypedValue.utf8(compact.toByteArray());
         }
     }
 

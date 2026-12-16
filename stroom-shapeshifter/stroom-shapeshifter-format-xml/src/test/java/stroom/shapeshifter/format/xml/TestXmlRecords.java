@@ -57,7 +57,7 @@ class TestXmlRecords {
         final List<Read> reads = readAll(input, Route.ROOT, List.of());
 
         assertThat(reads).extracting(Read::answer).containsOnly(Records.RECORD);
-        assertThat(reads).extracting(read -> read.groups()[0])
+        assertThat(reads).extracting(read -> read.image())
                 .containsExactly(TypedValue.of("<r>1</r>"), TypedValue.of("<r>2</r>"), TypedValue.of("<s a=\"3\"/>"));
     }
 
@@ -72,11 +72,11 @@ class TestXmlRecords {
             // Placed from the region's start, 2; the image is where it lies in the array
             assertThat(records.start()).isEqualTo(3);
             assertThat(records.end()).isEqualTo(3 + "<e id=\"1\">é</e>".getBytes(StandardCharsets.UTF_8).length);
-            assertThat(groups[0]).isEqualTo(TypedValue.of("<e id=\"1\">é</e>"));
-            assertThat(((TypedValue.Bytes) groups[0]).readArray()).isSameAs(data);
-            assertThat(((TypedValue.Bytes) groups[0]).readOffset()).isEqualTo(5);
+            assertThat(records.image()).isEqualTo(TypedValue.of("<e id=\"1\">é</e>"));
+            assertThat(((TypedValue.Bytes) records.image()).readArray()).isSameAs(data);
+            assertThat(((TypedValue.Bytes) records.image()).readOffset()).isEqualTo(5);
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
-            assertThat(groups[0]).isEqualTo(TypedValue.of("<e id=\"2\"/>"));
+            assertThat(records.image()).isEqualTo(TypedValue.of("<e id=\"2\"/>"));
             assertThat(records.next(groups)).isEqualTo(Records.END);
         }
     }
@@ -124,10 +124,10 @@ class TestXmlRecords {
         final List<Read> names = readAll(input, Route.parse("p[*].@Name"), List.of());
         final List<Read> texts = readAll(input, Route.parse("p[*].#text"), List.of());
 
-        assertThat(names).extracting(read -> read.groups()[0]).containsExactly(TypedValue.of("a"), TypedValue.of("b"));
+        assertThat(names).extracting(read -> read.image()).containsExactly(TypedValue.of("a"), TypedValue.of("b"));
         assertThat(names.get(0).start()).isEqualTo(3);
         assertThat(names.get(0).end()).isEqualTo(3 + "<p Name=\"a\"/>".length());
-        assertThat(texts).extracting(read -> read.groups()[0]).containsExactly(TypedValue.of("t"));
+        assertThat(texts).extracting(read -> read.image()).containsExactly(TypedValue.of("t"));
         // An element's own text, its runs joined round children whose own text is theirs
         assertThat(groupZeros("<w>a<c>inner<d>deep</d></c>b</w>", "#text")).containsExactly("ab");
         assertThat(groupZeros("<w>\n  <c>inner</c>\n</w>", "#text")).isEmpty();
@@ -173,7 +173,41 @@ class TestXmlRecords {
         assertThat(reads).extracting(Read::answer).containsExactly(0, 1, 0);
         assertThat(reads).extracting(read -> read.groups()[1], read -> read.groups()[2]).containsExactly(
                 tuple(null, TypedValue.of("a")), tuple(TypedValue.of("h"), null), tuple(null, TypedValue.of("b")));
-        assertThat(reads.get(1).groups()[0].asString()).isEqualTo("<head><id>h</id></head>");
+        assertThat(reads.get(1).image().asString()).isEqualTo("<head><id>h</id></head>");
+    }
+
+    /// Group 0 is the record itself where its pick reads it (design 52 F3): the element built whole,
+    /// a map marked as an element's, as a value handed on is, its fields its members; its text is
+    /// its image, where the pick reads that too. An element of text alone is that text, and its one
+    /// field, `#text`.
+    @Test
+    void aPickThatReadsItsRecordIsGivenItWholeAsGroupZero() {
+        final String input = "<doc><e id=\"1\"><name>Ann</name><skip><deep/></skip></e><e>bob</e></doc>";
+        final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("e"),
+                Projection.whole(List.of("@id", "name", "#text")), true, true, false)), WholeStream.LIMIT);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 4);
+
+        final TypedValue.Map first = new TypedValue.Map();
+        first.put(TypedValue.of("@id"), TypedValue.of("1"));
+        first.put(TypedValue.of("name"), TypedValue.of("Ann"));
+        first.put(TypedValue.of("skip"), map("deep", TypedValue.of("")));
+        assertThat(reads).hasSize(2);
+        assertThat(reads.get(0).groups()).containsExactly(first, TypedValue.of("1"), TypedValue.of("Ann"), null);
+        assertThat(((TypedValue.Map) reads.get(0).groups()[0]).isElement()).isTrue();
+        assertThat(reads.get(0).image())
+                .isEqualTo(TypedValue.of("<e id=\"1\"><name>Ann</name><skip><deep/></skip></e>"));
+        assertThat(reads.get(1).groups()).containsExactly(TypedValue.of("bob"), null, null, TypedValue.of("bob"));
+        assertThat(reads.get(1).image()).isEqualTo(TypedValue.of("<e>bob</e>"));
+    }
+
+    /// A pick that does not read its record is given none, only the fields it reads.
+    @Test
+    void aPickThatReadsNoRecordIsGivenNone() {
+        final List<Read> reads = readAll("<doc><e id=\"1\"><name>Ann</name></e></doc>", Route.parse("e"),
+                List.of("@id"));
+
+        assertThat(reads.getFirst().groups()).containsExactly(null, TypedValue.of("1"));
     }
 
     @Test
@@ -186,7 +220,7 @@ class TestXmlRecords {
 
         final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 1);
 
-        assertThat(reads).extracting(Read::answer, read -> read.groups()[0].asString()).containsExactly(
+        assertThat(reads).extracting(Read::answer, read -> read.image().asString()).containsExactly(
                 tuple(0, "1"), tuple(2, "x"), tuple(1, "<v>a</v>"), tuple(1, "<v>b</v>"), tuple(2, "y"));
         // An attribute lies in its start tag where the walk goes on into its element
         assertThat(reads.get(0).start()).isEqualTo(3);
@@ -201,7 +235,7 @@ class TestXmlRecords {
                 new Pick(Route.parse("e.@a"), Projection.whole(List.of()), false)), WholeStream.LIMIT);
 
         assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
-                .extracting(Read::answer, read -> read.groups()[0].asString())
+                .extracting(Read::answer, read -> read.image().asString())
                 .containsExactly(tuple(1, "1"), tuple(0, "2"), tuple(0, "3"), tuple(1, "4"));
     }
 
@@ -213,7 +247,7 @@ class TestXmlRecords {
                 new Pick(Route.parse("e.@b"), Projection.whole(List.of()), false)), WholeStream.LIMIT);
 
         assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
-                .extracting(Read::answer, read -> read.groups()[0].asString())
+                .extracting(Read::answer, read -> read.image().asString())
                 .containsExactly(tuple(0, "2"), tuple(1, "3"));
     }
 
@@ -226,7 +260,7 @@ class TestXmlRecords {
 
         final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 1);
 
-        assertThat(reads).extracting(Read::answer, read -> read.groups()[0].asString())
+        assertThat(reads).extracting(Read::answer, read -> read.image().asString())
                 .containsExactly(tuple(1, "1"), tuple(0, "t"));
     }
 
@@ -238,7 +272,7 @@ class TestXmlRecords {
                 new Pick(Route.parse("b[1]"), Projection.whole(List.of()), true)), WholeStream.LIMIT);
 
         assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
-                .extracting(Read::answer, read -> read.groups()[0].asString())
+                .extracting(Read::answer, read -> read.image().asString())
                 .containsExactly(tuple(0, "<a>a1</a>"), tuple(1, "<b>b1</b>"));
     }
 
@@ -250,7 +284,7 @@ class TestXmlRecords {
                 new Pick(Route.parse("e"), Projection.whole(List.of()), true)), WholeStream.LIMIT);
 
         assertThat(readAll(reader, bytes(input), 0, input.length(), 1))
-                .extracting(Read::answer, read -> read.groups()[0].asString()).containsExactly(tuple(1, "<e>y</e>"));
+                .extracting(Read::answer, read -> read.image().asString()).containsExactly(tuple(1, "<e>y</e>"));
     }
 
     @Test
@@ -258,9 +292,10 @@ class TestXmlRecords {
         final Read read = readAll("<e id=\"7\" kind=\"x\"><name>Ann</name><age>30</age><skip><deep/></skip></e>",
                 Route.ROOT, List.of("@id", "name", "age", "missing")).get(0);
 
+        assertThat(read.image()).isEqualTo(
+                TypedValue.of("<e id=\"7\" kind=\"x\"><name>Ann</name><age>30</age><skip><deep/></skip></e>"));
         assertThat(read.groups()).containsExactly(
-                TypedValue.of("<e id=\"7\" kind=\"x\"><name>Ann</name><age>30</age><skip><deep/></skip></e>"),
-                TypedValue.of("7"), TypedValue.of("Ann"), TypedValue.of("30"), null);
+                null, TypedValue.of("7"), TypedValue.of("Ann"), TypedValue.of("30"), null);
     }
 
     @Test
@@ -305,8 +340,8 @@ class TestXmlRecords {
         assertThat(windows.groups()[1]).isEqualTo(data);
         assertThat(windows.groups()[2]).as("only the layout between children").isNull();
         // Runs joined; the child's own text is its own
-        assertThat(mixed.groups()).containsExactly(TypedValue.of("<p>Hello <b>you</b> there</p>"),
-                TypedValue.of("Hello  there"), TypedValue.of("you"));
+        assertThat(mixed.image()).isEqualTo(TypedValue.of("<p>Hello <b>you</b> there</p>"));
+        assertThat(mixed.groups()).containsExactly(null, TypedValue.of("Hello  there"), TypedValue.of("you"));
         // An element with neither children nor attributes is its text, so has no #text member
         assertThat(leaf.groups()[1]).isNull();
     }
@@ -326,7 +361,7 @@ class TestXmlRecords {
         // 3c's review: reached by the route it was the first, read as a field the last
         final String input = "<E xmlns:x=\"urn:x\" x:type=\"a\" type=\"b\"/>";
 
-        assertThat(readAll(input, Route.parse("@type"), List.of()).get(0).groups()[0]).isEqualTo(TypedValue.of("b"));
+        assertThat(readAll(input, Route.parse("@type"), List.of()).get(0).image()).isEqualTo(TypedValue.of("b"));
         assertThat(readAll(input, Route.ROOT, List.of("@type")).get(0).groups()[1]).isEqualTo(TypedValue.of("b"));
     }
 
@@ -346,9 +381,9 @@ class TestXmlRecords {
 
         final Read read = readAll(input, Route.parse("Event[*]"), List.of("@id", "System")).get(0);
 
-        assertThat(read.groups()).containsExactly(
-                TypedValue.of("<ev:Event xmlns:ev=\"urn:x\" ev:id=\"1\"><System>s</System></ev:Event>"),
-                TypedValue.of("1"), TypedValue.of("s"));
+        assertThat(read.image()).isEqualTo(
+                TypedValue.of("<ev:Event xmlns:ev=\"urn:x\" ev:id=\"1\"><System>s</System></ev:Event>"));
+        assertThat(read.groups()).containsExactly(null, TypedValue.of("1"), TypedValue.of("s"));
     }
 
     @Test
@@ -488,7 +523,8 @@ class TestXmlRecords {
     void theArrayIsClearedOfWhatTheLastRecordFilled() {
         final List<Read> reads = readAll("<r a=\"1\" b=\"2\"/><r b=\"3\"/>", Route.ROOT, List.of("@a", "@b"));
 
-        assertThat(reads.get(1).groups()).containsExactly(TypedValue.of("<r b=\"3\"/>"), null, TypedValue.of("3"));
+        assertThat(reads.get(1).image()).isEqualTo(TypedValue.of("<r b=\"3\"/>"));
+        assertThat(reads.get(1).groups()).containsExactly(null, null, TypedValue.of("3"));
     }
 
     @Test
@@ -523,7 +559,7 @@ class TestXmlRecords {
 
         assertThat(reads).extracting(Read::start, Read::end).containsExactly(tuple(3L, 3L + 3 + 4 + 4),
                 tuple(14L, 22L));
-        assertThat(reads.get(1).groups()[0]).isEqualTo(TypedValue.of("<e>x</e>"));
+        assertThat(reads.get(1).image()).isEqualTo(TypedValue.of("<e>x</e>"));
     }
 
     @Test
@@ -533,11 +569,11 @@ class TestXmlRecords {
         final List<Read> wanted = readStream(new XmlReader(Route.parse("e[*]"), fields(), true), forward(data), 1);
         final List<Read> unwanted = readStream(new XmlReader(Route.parse("e[*]"), fields(), false), forward(data), 1);
 
-        assertThat(wanted).extracting(read -> read.groups()[0])
+        assertThat(wanted).extracting(read -> read.image())
                 .containsExactly(TypedValue.of("<e>1</e>"), TypedValue.of("<e>é</e>"));
         assertThat(unwanted).extracting(Read::answer, Read::start, Read::end)
                 .containsExactly(tuple(Records.RECORD, 3L, 11L), tuple(Records.RECORD, 11L, 20L));
-        assertThat(unwanted).extracting(read -> read.groups()[0]).containsOnlyNulls();
+        assertThat(unwanted).extracting(read -> read.image()).containsOnlyNulls();
     }
 
     @Test
@@ -736,7 +772,7 @@ class TestXmlRecords {
         final List<Read> reads = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
                 new Trickle(new ByteArrayInputStream(data)))), 1);
 
-        assertThat(reads).extracting(Read::answer, read -> read.groups()[0], Read::problem)
+        assertThat(reads).extracting(Read::answer, read -> read.image(), Read::problem)
                 .containsExactly(tuple(Records.RECORD, TypedValue.of("<e>1</e>"), null));
     }
 
@@ -898,7 +934,7 @@ class TestXmlRecords {
 
     private static List<String> groupZeros(final String xml, final String route) {
         return readAll(xml, Route.parse(route), List.of()).stream()
-                .map(read -> read.groups()[0].asString())
+                .map(read -> read.image().asString())
                 .toList();
     }
 
@@ -917,8 +953,8 @@ class TestXmlRecords {
         try (Records records = reader.open(data, from, to)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
-                held.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
-                        records.problem()));
+                held.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(), records.start(),
+                        records.end(), records.problem()));
             }
         }
         final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
@@ -934,8 +970,8 @@ class TestXmlRecords {
         try (Records records = reader.open(stream)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
-                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
-                        records.problem()));
+                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(), records.start(),
+                        records.end(), records.problem()));
             }
         }
         return reads;
@@ -969,13 +1005,13 @@ class TestXmlRecords {
     }
 
     /// One answer of [Records#next], and what came with it.
-    private record Read(int answer, TypedValue[] groups, long start, long end, String problem) {
+    private record Read(int answer, TypedValue[] groups, TypedValue image, long start, long end, String problem) {
 
         /// What the reading says, its groups by value: a slice and a copy of the same bytes the same.
         ///
         /// @return the answer, the groups, the start, the end and the problem
         List<Object> compared() {
-            return Arrays.asList(answer, Arrays.asList(groups), start, end, problem);
+            return Arrays.asList(answer, Arrays.asList(groups), image, start, end, problem);
         }
 
     }

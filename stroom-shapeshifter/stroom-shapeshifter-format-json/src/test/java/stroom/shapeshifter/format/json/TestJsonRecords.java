@@ -124,11 +124,31 @@ class TestJsonRecords {
                                                   + " \"items\": [{\"sku\": \"a\"}, {\"sku\": \"b\", \"id\": 9}]}", 3);
 
         assertThat(reads).extracting(Read::answer).containsExactly(1, 0, 0);
-        assertThat(reads.get(0).groups()).containsExactly(TypedValue.of("{\"id\":\"h\",\"sku\":\"no\"}"),
-                TypedValue.of("h"), null);
+        assertThat(reads.get(0).image()).isEqualTo(TypedValue.of("{\"id\":\"h\",\"sku\":\"no\"}"));
+        assertThat(reads.get(0).groups()).containsExactly(null, TypedValue.of("h"), null);
         // An image only where its pick reads one, and the fields at the pick's own groups
+        assertThat(reads.get(1).image()).isNull();
         assertThat(reads.get(1).groups()).containsExactly(null, null, TypedValue.of("a"));
         assertThat(reads.get(2).groups()).containsExactly(null, null, TypedValue.of("b"));
+    }
+
+    /// Group 0 is the record itself where its pick reads it (design 52 F3): the object built whole,
+    /// its fields its members, and its image made only where the pick reads that too. A record that
+    /// is no object is itself, and has no fields.
+    @Test
+    void aPickThatReadsItsRecordIsGivenItWholeAsGroupZero() {
+        final JsonReader reader = new JsonReader(List.of(new Pick(Route.parse("rows[*]"),
+                Projection.whole(List.of("a")), true, false, false)), WholeStream.LIMIT);
+
+        final List<Read> reads = readBoth(reader, "{\"rows\": [{\"a\": 1, \"b\": {\"c\": [2]}}, 3]}", 2);
+
+        final TypedValue.List c = new TypedValue.List();
+        c.append(integer(2));
+        final TypedValue.Map first = map("a", integer(1));
+        first.put(TypedValue.of("b"), map("c", c));
+        assertThat(reads).extracting(read -> Arrays.asList(read.groups())).containsExactly(
+                Arrays.asList(first, integer(1)), Arrays.asList(integer(3), null));
+        assertThat(reads).extracting(Read::image).containsOnlyNulls();
     }
 
     /// The items a `for-each` walks (design 51 M16): each top-level value, built whole as group 1,
@@ -242,7 +262,7 @@ class TestJsonRecords {
         final List<Read> reads = readAll("[1, 2] \"text\" 12.50 true false null", Route.ROOT, List.of("a"), true);
 
         assertThat(reads).extracting(read -> read.groups()[1]).containsOnlyNulls();
-        assertThat(reads).extracting(read -> read.groups()[0].asString())
+        assertThat(reads).extracting(read -> read.image().asString())
                 .containsExactly("[1,2]", "\"text\"", "12.50", "true", "false", "null");
         assertThat(reads).extracting(Read::start, Read::end).containsExactly(
                 tuple(0L, 6L), tuple(7L, 13L), tuple(14L, 19L), tuple(20L, 24L), tuple(25L, 30L), tuple(31L, 35L));
@@ -257,13 +277,13 @@ class TestJsonRecords {
         final Read read = readAll(json, Route.ROOT, List.of("a"), true).get(0);
         final Read noFields = readAll(json, Route.ROOT, List.of(), true).get(0);
 
-        assertThat(unread.groups()[0]).isNull();
+        assertThat(unread.image()).isNull();
         // Every number as its text came, so an identifier prints as it was sent; the members not
         // read are in the image all the same.
         final String compact = "{\"a\":1.50,\"b\":[true,null],\"c\":\"x/yA\",\"d\":18446744073709551615}";
-        assertThat(read.groups()[0].asString()).isEqualTo(compact);
+        assertThat(read.image().asString()).isEqualTo(compact);
         assertThat(read.groups()[1]).isEqualTo(new TypedValue.Double(1.5));
-        assertThat(noFields.groups()[0].asString()).isEqualTo(compact);
+        assertThat(noFields.image().asString()).isEqualTo(compact);
         assertThat(read.start()).isZero();
         assertThat(read.end()).isEqualTo(json.length());
     }
@@ -424,8 +444,8 @@ class TestJsonRecords {
         assertThat(forward).extracting(Read::answer, Read::start, Read::end)
                 .containsExactly(tuple(Records.RECORD, 0L, 8L), tuple(Records.RECORD, 9L, 20L),
                         tuple(Records.UNREADABLE, 27L, 27L));
-        assertThat(forward.get(1).groups()).containsExactly(TypedValue.utf8(bytes("{\"a\":\"é\"}")),
-                TypedValue.utf8(bytes("é")));
+        assertThat(forward.get(1).image()).isEqualTo(TypedValue.utf8(bytes("{\"a\":\"é\"}")));
+        assertThat(forward.get(1).groups()).containsExactly(null, TypedValue.utf8(bytes("é")));
     }
 
     @Test
@@ -615,7 +635,7 @@ class TestJsonRecords {
         final List<Read> reads = readBoth(new JsonReader(Route.ROOT, fields, true),
                 "{\"b\": {\"c\": 1, \"d\": [2]}, \"e\": 3}", 2);
 
-        assertThat(reads.getFirst().groups()[0].asString()).isEqualTo("{\"b\":{\"c\":1,\"d\":[2]},\"e\":3}");
+        assertThat(reads.getFirst().image().asString()).isEqualTo("{\"b\":{\"c\":1,\"d\":[2]},\"e\":3}");
         assertThat(reads.getFirst().groups()[1]).isEqualTo(map("c", integer(1)));
     }
 
@@ -695,8 +715,8 @@ class TestJsonRecords {
         try (Records records = reader.open(stream)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
-                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
-                        records.problem()));
+                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(), records.start(),
+                        records.end(), records.problem()));
             }
         }
         return reads;
@@ -712,8 +732,8 @@ class TestJsonRecords {
         try (Records records = reader.open(data, from, to)) {
             int answer;
             while ((answer = records.next(groups)) != Records.END) {
-                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.start(), records.end(),
-                        records.problem()));
+                reads.add(new Read(answer, Arrays.copyOf(groups, groups.length), records.image(), records.start(),
+                        records.end(), records.problem()));
             }
         }
         return reads;
@@ -746,7 +766,7 @@ class TestJsonRecords {
     }
 
     /// One answer of [Records#next], and what came with it.
-    private record Read(int answer, TypedValue[] groups, long start, long end, String problem) {
+    private record Read(int answer, TypedValue[] groups, TypedValue image, long start, long end, String problem) {
 
     }
 

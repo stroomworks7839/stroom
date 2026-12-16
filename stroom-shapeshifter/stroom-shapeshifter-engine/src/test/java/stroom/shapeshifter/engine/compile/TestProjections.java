@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.ProjectReader;
@@ -23,7 +24,9 @@ import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.exec.Run;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
 import stroom.shapeshifter.engine.format.FormatRegistry;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.function.RunMode;
 import stroom.shapeshifter.engine.function.Services;
@@ -120,18 +123,104 @@ class TestProjections {
         assertThat(compiled.fields().getFirst().names()).containsExactly("a");
         assertThat(compiled.fields().getFirst().member("a")).isEqualTo(Projection.WHOLE);
         assertThat(compiled.images()).containsExactly(true);
-        assertThat(compiled.project().wholeNodes()).contains(new WholeNode("t", "", WholeNode.Reason.CALL,
-                "it calls a template, which reads each of its fields as it will", id("t")));
+        // The callee may read the record itself, so it is built whole, and the note says both
+        assertThat(compiled.project().wholeNodes()).containsExactly(
+                new WholeNode("t", "", WholeNode.Reason.RECORD, "it reads its record, group 0", id("t")),
+                new WholeNode("t", "", WholeNode.Reason.CALL,
+                        "it calls a template, which reads each of its fields as it will", id("t")));
     }
 
+    /// A record that is a plain value, dispatched into a mode of bytes, is handed as itself: its
+    /// group 0 is the record, not its image, which the template does not read (design 52 F3).
     @Test
-    void aTemplateReadingItsImageIsSaidToBuildItsRecordWhole() {
+    void aPlainRecordDispatchedIntoBytesIsHandedAsItself() {
+        final Compiled compiled = compile(record("t", null, dispatch(GROUP_ZERO, "words"))
+                                          + ",\n{\"id\": \"00000000-0000-0000-0000-0000000000fd\", \"name\": \"w\","
+                                          + " \"mode\": \"words\", \"match\": {\"regex\": {\"pattern\": \"[a-z]+\"}},"
+                                          + " \"body\": [" + valueOf(GROUP_ZERO) + "]}");
+
+        assertThat(compiled.images()).containsExactly(false);
+        assertThat(run(compiled, "\"abc\"\n")).isEqualTo("abc;\n");
+    }
+
+    /// A plain record dispatched into bytes past `max_depth` is stopped, and says so: what it would
+    /// have dispatched is the record, not the image it does not read, which is nothing (design 52 F3).
+    @Test
+    void aRecordDispatchedPastMaxDepthSaysSo() {
+        final Compiled compiled = compile(record("t", null, dispatch(GROUP_ZERO, "words")
+                .replace("\"mode\": \"words\"", "\"mode\": \"words\", \"max_depth\": 1"))
+                                          + ",\n{\"id\": \"00000000-0000-0000-0000-0000000000fd\", \"name\": \"w\","
+                                          + " \"mode\": \"words\", \"match\": {\"regex\": {\"pattern\": \"[a-z]+\"}},"
+                                          + " \"body\": [" + valueOf(GROUP_ZERO) + "]}");
+
+        assertThat(messages(compiled, "\"abc\"\n")).extracting(Message::text).anySatisfy(message ->
+                assertThat(message).contains("max_depth of 1"));
+    }
+
+    /// A template called from a record template runs against its record, so its group 0 is the
+    /// record there too: dispatched, the record is handed on, not its text (design 52 F3).
+    @Test
+    void aTemplateCalledFromARecordHandsTheRecordOnAsGroupZero() {
         final Compiled compiled = compile(record("t", null,
-                valueOf("{\"parts\": [{\"capture\": {\"group\": 0}}]}")));
+                "{\"call-template\": {\"name\": \"onward\", \"with-param\": []}}")
+                                          + ",\n{\"id\": \"00000000-0000-0000-0000-0000000000fe\","
+                                          + " \"name\": \"onward\", \"body\": [" + dispatch(GROUP_ZERO, "inner") + "]}"
+                                          + ",\n" + record("u", "inner", null, valueOf(label("y"))));
+
+        assertThat(run(compiled, "{\"y\": \"2\"}\n")).isEqualTo("2;\n");
+    }
+
+    /// Group 0 is the record itself (design 52 F3): read, it is built whole, and so is each field,
+    /// and no image is made for it.
+    @Test
+    void aTemplateReadingItsRecordIsSaidToBuildItWhole() {
+        final Compiled compiled = compile(record("t", null,
+                dispatch(GROUP_ZERO, "inner") + ", " + valueOf(get(label("x"), "c")))
+                                          + ",\n" + record("u", "inner", null, valueOf(label("y"))));
+
+        assertThat(compiled.images()).containsExactly(false);
+        // Its field read only in part is told whole, as the record it is a member of is built
+        assertThat(compiled.told()).containsExactly(List.of("x"));
+        // One node for the record, none for its fields, which it is all of
+        assertThat(compiled.project().wholeNodes()).containsExactly(
+                new WholeNode("t", "", WholeNode.Reason.RECORD, "it reads its record, group 0", id("t")),
+                new WholeNode("u", "y", WholeNode.Reason.VALUE, "its value-of reads it as a value", id("u")));
+        assertThat(run(compiled, "{\"x\": {\"c\": \"1\"}, \"y\": \"2\"}\n")).isEqualTo("2;1;\n");
+    }
+
+    /// A value handed to a mode whose template reads its record, group 0, is built whole, as the
+    /// record the template is handed is all of it.
+    @Test
+    void aValueHandedToATemplateReadingItsRecordIsBuiltWhole() {
+        final Compiled compiled = compile(record("t", null, dispatch(label("b"), "inner"))
+                                          + ",\n" + record("u", "inner", null, dispatch(GROUP_ZERO, "deep"))
+                                          + ",\n" + record("v", "deep", null, valueOf(label("z"))));
+
+        assertThat(compiled.told()).containsExactly(List.of("b"));
+        assertThat(run(compiled, "{\"b\": {\"z\": \"9\"}}\n")).isEqualTo("9;\n");
+    }
+
+    /// A record handed on as a value has no text of its own: image() reads as absent there, where
+    /// the record the reader picked has its own.
+    @Test
+    void aRecordHandedOnHasNoImage() {
+        final Compiled compiled = compile(record("t", null, valueOf(IMAGE) + ", " + dispatch(GROUP_ZERO, "inner"))
+                                          + ",\n" + record("u", "inner", null, valueOf(IMAGE) + ", "
+                                                           + valueOf(label("y"))));
+
+        assertThat(run(compiled, "{\"y\": 2}\n")).isEqualTo("{\"y\":2};;2;\n");
+    }
+
+    /// A record's text is image()'s, which a reader makes only where it is read, and which builds
+    /// nothing of the record.
+    @Test
+    void aTemplateReadingItsImageIsSaidToReadItsText() {
+        final Compiled compiled = compile(record("t", null, valueOf(IMAGE)));
 
         assertThat(compiled.images()).containsExactly(true);
         assertThat(compiled.project().wholeNodes()).containsExactly(new WholeNode("t", "", WholeNode.Reason.IMAGE,
-                "it reads its record's image, group 0", id("t")));
+                "it reads its record's text, image()", id("t")));
+        assertThat(run(compiled, "{\"x\": 1, \"y\": [2]}\n")).isEqualTo("{\"x\":1,\"y\":[2]};\n");
     }
 
     @Test
@@ -219,6 +308,10 @@ class TestProjections {
              ]}
             """;
 
+    // A record's group 0, the record itself, and its image
+    private static final String GROUP_ZERO = "{\"parts\": [{\"capture\": {\"group\": 0}}]}";
+    private static final String IMAGE = "{\"parts\": [{\"function\": {\"name\": \"image\"}}]}";
+
     // A path template in mode `events`
     private static String record(final String name, final String test, final String body) {
         return record(name, "events", test, body);
@@ -269,10 +362,18 @@ class TestProjections {
         final List<Projection> fields = new ArrayList<>();
         final List<Boolean> images = new ArrayList<>();
         final FormatRegistry formats = FormatRegistry.builder()
-                .register(new FakeFormat("fake", (route, told, image) -> {
-                    fields.add(told);
-                    images.add(image);
-                    return new JsonFormat().reader(route, Map.of(), told, image);
+                .register(new FakeFormat("fake", new FakeFormat.Readers() {
+                    @Override
+                    public RecordReader reader(final Route route, final Projection told, final boolean image) {
+                        throw new IllegalStateException("read by its pick");
+                    }
+
+                    @Override
+                    public RecordReader reader(final Pick pick) {
+                        fields.add(pick.fields());
+                        images.add(pick.image());
+                        return new JsonFormat().reader(List.of(pick), Map.of());
+                    }
                 }))
                 .build();
         final CompiledProject project = Shapeshifter.compile(ProjectReader.read(PROJECT.replace("TEMPLATES",
@@ -288,6 +389,12 @@ class TestProjections {
                 Instrument.NONE, RunMode.NORMAL, Services.NONE);
         assertThat(messages).isEmpty();
         return output.toString(StandardCharsets.UTF_8);
+    }
+
+    // What a run of the compiled project says
+    private static List<Message> messages(final Compiled compiled, final String input) {
+        return Run.stream(compiled.project(), new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
+                new XmlByteSink(new ByteArrayOutputStream()), Instrument.NONE, RunMode.NORMAL, Services.NONE);
     }
 
     /// A compiled project, and what each reader made for it was told.

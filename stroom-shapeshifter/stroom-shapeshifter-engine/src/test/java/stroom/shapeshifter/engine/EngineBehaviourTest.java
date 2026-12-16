@@ -453,6 +453,30 @@ class EngineBehaviourTest {
         assertThat(result.output()).isEqualTo("row=a;row=b;");
     }
 
+    /// `image()` is the text a match was made of: a byte match's group 0, which for a delimiter is
+    /// the segment with its delimiter, beside the field its body runs over (design 52 F3).
+    @Test
+    void aByteMatchsImageIsItsGroupZero() {
+        final Run result = run("""
+                {
+                  "name": "image", "version": 3,
+                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "templates": [
+                    {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                   "mode": "row"}}]},
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
+                     "match": {"delimiter": {"delimiter": ","}},
+                     "body": [{"value-of": {"parts": [
+                       {"text": "["}, {"function": {"name": "image"}}, {"text": "|"},
+                       {"capture": {"group": 1}}, {"text": "]"}]}}]}
+                  ]
+                }
+                """, "a,b,");
+
+        assertThat(result.output()).isEqualTo("[a,|a][b,|b]");
+    }
+
     /// An apply's `with-param` binds the parameters the template it reaches declares, as a call's
     /// does; one it does not pass is the default (design 52 F1, which found both read as absent).
     @Test

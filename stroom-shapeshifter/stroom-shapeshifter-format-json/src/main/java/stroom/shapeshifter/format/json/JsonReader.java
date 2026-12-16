@@ -71,7 +71,7 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     ///
     /// @param route  where the records are within each top-level value
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads group 0, so that each record's compact form is made
+    /// @param image  whether the template reads `image()`, so that each record's compact form is made
     JsonReader(final Route route, final Projection fields, final boolean image) {
         this(route, fields, image, WholeStream.LIMIT);
     }
@@ -81,7 +81,7 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     ///
     /// @param route  where the records are within each top-level value
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads group 0, so that each record's compact form is made
+    /// @param image  whether the template reads `image()`, so that each record's compact form is made
     /// @param limit  the most a value's text and a record's image may be, past which the record is
     ///               unreadable
     JsonReader(final Route route, final Projection fields, final boolean image, final int limit) {

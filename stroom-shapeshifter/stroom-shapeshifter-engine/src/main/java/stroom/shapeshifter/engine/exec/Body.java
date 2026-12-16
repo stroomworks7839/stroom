@@ -1513,8 +1513,10 @@ final class Body {
         // delimiter too. Resolving group 0 here would hand the trailing separator down to the
         // child templates, which is what turns a CSV header's last column name into "what\n".
         // So the content the parent already selected is passed straight through — and whether
-        // that is what the select means was decided at compile time.
-        final TypedValue selected = op.wholeParentContent()
+        // that is what the select means was decided at compile time. A record's group 0 is the
+        // record itself, however the body reached it, its own or a template's it called (design
+        // 52 F3).
+        final TypedValue selected = op.wholeParentContent() && !match.isRecord()
                 ? parentContent
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
         if (selected == null || selected.isEmpty()) {
@@ -1698,7 +1700,7 @@ final class Body {
         if (op.wholeParentContent() || matchBase >= Instrument.UNLOCATABLE) {
             return matchBase;
         }
-        return match.group(0) instanceof final TypedValue.Bytes whole
+        return match.image() instanceof final TypedValue.Bytes whole
                && content.readArray() == whole.readArray()
                && content.readOffset() >= whole.readOffset()
                && content.readOffset() + content.readLength() <= whole.readOffset() + whole.readLength()
@@ -1884,13 +1886,13 @@ final class Body {
     }
 
     /// What an apply into records is handed. The whole parent content is the frame's,
-    /// as for [#apply], except where the frame has none: a record's, whose group 0 is a map, or a
-    /// reader's whose image is a value. There group 0 is read itself.
+    /// as for [#apply], except where the frame has none: a reader's whose image is a value. There
+    /// group 0 is read itself, as it always is in a record's template, where it is the record.
     private TypedValue handed(final CompiledOp.Apply op,
                               final MatchResult match,
                               final int matchCount,
                               final TypedValue parentContent) {
-        return op.wholeParentContent() && !parentContent.isEmpty()
+        return op.wholeParentContent() && !match.isRecord() && !parentContent.isEmpty()
                 ? parentContent
                 : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
     }
@@ -1929,7 +1931,7 @@ final class Body {
             if (toReaders) {
                 selected = handed(op, match, matchCount, parentContent);
             } else {
-                selected = op.wholeParentContent()
+                selected = op.wholeParentContent() && !match.isRecord()
                         ? parentContent
                         : CompiledRefs.resolveValue(op.select(), match, matchCount, vars);
             }

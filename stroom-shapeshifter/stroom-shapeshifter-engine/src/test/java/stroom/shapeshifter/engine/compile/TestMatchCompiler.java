@@ -23,6 +23,7 @@ import stroom.shapeshifter.engine.Shapeshifter;
 import stroom.shapeshifter.engine.fixture.FakeFormat;
 import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.Pick;
+import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -52,13 +53,23 @@ class TestMatchCompiler {
     private final List<Route> matches = new ArrayList<>();
     private final List<List<String>> fields = new ArrayList<>();
     private final List<Boolean> images = new ArrayList<>();
+    private final List<Boolean> records = new ArrayList<>();
 
     private final FormatRegistry formats = FormatRegistry.builder()
-            .register(new FakeFormat("json", (route, named, image) -> {
-                matches.add(route);
-                fields.add(named.names());
-                images.add(image);
-                return stream -> new NoRecords();
+            .register(new FakeFormat("json", new FakeFormat.Readers() {
+                @Override
+                public RecordReader reader(final Route route, final Projection named, final boolean image) {
+                    throw new IllegalStateException("read by its pick");
+                }
+
+                @Override
+                public RecordReader reader(final Pick pick) {
+                    matches.add(pick.route());
+                    fields.add(pick.fields().names());
+                    images.add(pick.image());
+                    records.add(pick.record());
+                    return stream -> new NoRecords();
+                }
             }))
             .build();
 
@@ -118,8 +129,9 @@ class TestMatchCompiler {
 
     @Test
     void theReaderIsToldWhetherTheTemplateReadsGroupZero() {
-        // Design 42 §3: an image that has to be made is made only where something reads it, by a
-        // reference, a capture or a hand-on of the record whole.
+        // Group 0 is the record itself (design 52 F3), built whole only where something reads it, by
+        // a reference, a capture or a hand-on of the record whole; and an image that has to be made
+        // is made only where image() reads it (design 42 §3)
         compile(project("\"path\"", ", \"body\": [" + label("a") + "]"));
         compile(project("\"path\"", ", \"body\": [{\"value-of\": {\"parts\": [{\"capture\": {\"group\": 0}}]}}]"));
         compile(project("\"path\"", ", \"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
@@ -127,8 +139,11 @@ class TestMatchCompiler {
                                      + " \"declarations\": []"));
         compile(project("\"path\"", ", \"declarations\": [{\"name\": \"c\", \"type\": \"scalar\"}],"
                                      + " \"captures\": [{\"name\": \"c\", \"select\": {\"group\": 0}}]"));
+        compile(project("\"path\"",
+                ", \"body\": [{\"value-of\": {\"parts\": [{\"function\": {\"name\": \"image\"}}]}}]"));
 
-        assertThat(images).containsExactly(false, true, true, true);
+        assertThat(records).containsExactly(false, true, true, true, false);
+        assertThat(images).containsExactly(false, false, false, false, true);
     }
 
     @Test
@@ -155,7 +170,9 @@ class TestMatchCompiler {
                         + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}}}",
                 ", \"body\": [" + label("a") + "]"));
 
-        assertThat(images).containsExactly(true, true);
+        // The call is taken to read both, as the callee may; the conditions read the record
+        assertThat(records).containsExactly(true, true);
+        assertThat(images).containsExactly(true, false);
     }
 
     @Test

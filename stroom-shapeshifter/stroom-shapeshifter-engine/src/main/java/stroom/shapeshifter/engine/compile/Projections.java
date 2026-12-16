@@ -88,7 +88,7 @@ final class Projections {
         final Map<String, Projection> built = new LinkedHashMap<>();
         for (int group = 1; group < groupNames.length; group++) {
             fields.add(groupNames[group]);
-            if (read == null || read.callsTemplates()) {
+            if (read == null || read.callsTemplates() || read.readsRecord()) {
                 built.put(groupNames[group], Projection.WHOLE);
             } else {
                 final FieldReads.Node node = read.group(group);
@@ -114,11 +114,16 @@ final class Projections {
             final String name = template.template().name();
             final String id = template.template().id();
             if (read.readsImage()) {
-                nodes.add(new WholeNode(name, "", WholeNode.Reason.IMAGE, "it reads its record's image, group 0", id));
+                nodes.add(new WholeNode(name, "", WholeNode.Reason.IMAGE, "it reads its record's text, image()", id));
+            }
+            if (read.readsRecord()) {
+                nodes.add(new WholeNode(name, "", WholeNode.Reason.RECORD, "it reads its record, group 0", id));
             }
             if (read.callsTemplates()) {
                 nodes.add(new WholeNode(name, "", WholeNode.Reason.CALL,
                         "it calls a template, which reads each of its fields as it will", id));
+            }
+            if (read.readsRecord()) {
                 continue;
             }
             for (int group = 1; group < record.groupNames().length; group++) {
@@ -154,8 +159,8 @@ final class Projections {
         return reaches(mode, from) ? Projection.WHOLE : mode(mode);
     }
 
-    // What a mode's templates read of a value handed it: whole where one reads its image or matches
-    // bytes, and otherwise every field any of them reads, each as the union of theirs, along the route
+    // What a mode's templates read of a value handed it: whole where one reads its record, group 0,
+    // or matches bytes, and otherwise every field any of them reads, each as the union of theirs, along the route
     // its path walks to its records (design 51 step 4b2). The document's template and named
     // templates are in the default mode but are never handed a record, so they read nothing of one
     private Projection mode(final String mode) {
@@ -167,7 +172,7 @@ final class Projections {
             if (template.match() instanceof CompiledMatch.Source || template.match() instanceof CompiledMatch.Named) {
                 continue;
             }
-            if (!(template.match() instanceof final CompiledMatch.Path record) || record.image()) {
+            if (!(template.match() instanceof final CompiledMatch.Path record) || record.record()) {
                 projection = Projection.WHOLE;
                 break;
             }

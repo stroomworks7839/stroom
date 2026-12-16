@@ -56,7 +56,7 @@ public final class CostNotes {
     }
 
     /// The nodes of a template's records built whole, a line for each reason: the nodes, then why.
-    /// The record itself, read as its image, is `the record`.
+    /// The record itself, read whole as group 0 or read as its image, is `the record`.
     ///
     /// @param notes      The project's notes, as the last validation or run gave them.
     /// @param templateId The template's id.

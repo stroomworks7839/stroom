@@ -243,6 +243,18 @@ class TestConditions {
         assertThat(template(compile(tokens("strict", KEEP)), "kv").conditions().early()).isFalse();
     }
 
+    /// `image()` reads the match, as group 0 does, so conditions reading it are decided after the
+    /// pattern: decided before it, they would read no match and refuse every one (design 52 F3).
+    @Test
+    void conditionsThatReadTheImageAreDecidedAfterThePattern() {
+        final String config = tokens("strict", "{\"test\": {\"eq\": {\"left\": {\"ref\": {\"parts\": "
+                                               + "[{\"function\": {\"name\": \"image\"}}]}}, "
+                                               + "\"right\": {\"value\": \"keep=1;\"}}}}");
+
+        assertThat(template(compile(config), "kv").conditions().early()).isFalse();
+        assertThat(run(config, "keep=1;drop=2;\n")).isEqualTo("K1#1;Odrop=2;\n");
+    }
+
     @Test
     void conditionsOverARecordReadItsFieldsAndAreToldToItsReader() {
         final String config = project("""

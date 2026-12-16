@@ -63,7 +63,8 @@ class TestXmlFormat {
 
         try (Records records = reader().open(TypedValue.Stream.of(data, 0, data.length))) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
-            assertThat(groups).containsExactly(TypedValue.of("<u name=\"ann\"/>"), TypedValue.of("ann"));
+            assertThat(records.image()).isEqualTo(TypedValue.of("<u name=\"ann\"/>"));
+            assertThat(groups).containsExactly(null, TypedValue.of("ann"));
             assertThat(records.next(groups)).isEqualTo(Records.END);
         }
     }
@@ -79,7 +80,7 @@ class TestXmlFormat {
             assertThat(records.start()).isEqualTo(USERS.indexOf("<u"));
             assertThat(records.end()).isEqualTo(USERS.indexOf("<x"));
             // The image is the record's own bytes in the array the stream is over: not copied (P1)
-            final TypedValue.Bytes image = (TypedValue.Bytes) groups[0];
+            final TypedValue.Bytes image = (TypedValue.Bytes) records.image();
             assertThat(image.readArray()).isSameAs(data);
             assertThat(image.readOffset()).isEqualTo(4 + USERS.indexOf("<u"));
             assertThat(records.next(groups)).isEqualTo(Records.END);

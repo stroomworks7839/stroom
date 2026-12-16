@@ -170,6 +170,30 @@ class TestParquetRecords {
         assertThat(reads.get(3).groups()).containsExactly(null, integer(1), TypedValue.of("c3"));
     }
 
+    /// Group 0 is the record itself where its pick reads it (design 52 F3): every column of the row,
+    /// or every member of the struct the route reaches, its fields its members. A row has no image.
+    @Test
+    void aPickThatReadsItsRecordIsGivenItWholeAsGroupZero() {
+        final byte[] file = people();
+        final ParquetReader rows = new ParquetReader(List.of(
+                new Pick(Route.ROOT, Projection.whole(List.of("name")), true, false, false)));
+        final ParquetReader addresses = new ParquetReader(List.of(
+                new Pick(Route.parse("address"), Projection.whole(List.of("city")), true, false, false)));
+
+        final List<Read> row = ParquetFiles.read(rows.open(file, 0, file.length), 1);
+        final List<Read> address = ParquetFiles.read(addresses.open(file, 0, file.length), 1);
+
+        assertThat(row.getFirst().groups()[0]).isInstanceOfSatisfying(TypedValue.Map.class, record -> {
+            assertThat(record.get(TypedValue.of("name"))).isEqualTo(row.getFirst().groups()[1]);
+            assertThat(record.get(TypedValue.of("orders"))).isInstanceOf(TypedValue.List.class);
+            assertThat(record.get(TypedValue.of("address"))).isInstanceOf(TypedValue.Map.class);
+        });
+        assertThat(row.getFirst().groups()[1]).isNotNull();
+        assertThat(address.getFirst().groups()[0]).isInstanceOfSatisfying(TypedValue.Map.class, record ->
+                assertThat(record.get(TypedValue.of("city"))).isEqualTo(TypedValue.of("Leeds")));
+        assertThat(address.getFirst().groups()[1]).isEqualTo(TypedValue.of("Leeds"));
+    }
+
     @Test
     void routesThroughOneStructAskForEachMemberTheyGoOnBy() {
         final byte[] file = profiles();

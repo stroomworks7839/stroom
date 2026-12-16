@@ -58,89 +58,22 @@
    "id": "52000003-0000-0000-0000-000000000002",
    "name": "top",
    "mode": "top",
-   "param": [
-    {
-     "name": "parent",
-     "default": ""
-    }
-   ],
    "match": {
     "path": "node[*]"
    },
    "body": [
-    {
-     "element": {
-      "name": "n",
-      "omit-if-empty": false,
-      "body": [
-       {
-        "attribute": {
-         "name": "name",
-         "omit-if-empty": false,
-         "body": [
-          {
-           "value-of": {
-            "parts": [
-             {
-              "capture": {
-               "label": "@name"
-              }
-             }
-            ]
-           }
-          }
-         ]
-        }
-       },
-       {
-        "attribute": {
-         "name": "parent",
-         "omit-if-empty": false,
-         "body": [
-          {
-           "value-of": {
-            "parts": [
-             {
-              "capture": {
-               "var_id": "parent",
-               "group": 0
-              }
-             }
-            ]
-           }
-          }
-         ]
-        }
-       }
-      ]
-     }
-    },
     {
      "apply-templates": {
       "select": {
        "parts": [
         {
          "capture": {
-          "label": "node"
+          "group": 0
          }
         }
        ]
       },
-      "mode": "node",
-      "with-param": [
-       [
-        "parent",
-        {
-         "parts": [
-          {
-           "capture": {
-            "label": "@name"
-           }
-          }
-         ]
-        }
-       ]
-      ]
+      "mode": "node"
      }
     }
    ]

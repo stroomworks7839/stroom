@@ -47,7 +47,7 @@ import javax.xml.stream.XMLInputFactory;
 /// **Held or forward** (design 50 step 3c). A stream over memory whose text is UTF-8 is read where
 /// it lies, its records' images slices of it that cost nothing to give, whether the template
 /// reads them or not. Any other stream is read forward, held nowhere, each record's image a copy
-/// of its bytes made only where a template at its route reads group 0 (Q-S2); text in another encoding is
+/// of its bytes made only where a template at its route reads `image()` (Q-S2); text in another encoding is
 /// decoded as it is read ([TextInput], 3d), over memory too. A value's text and a record's image
 /// are bounded, as JSON's are.
 final class XmlReader implements RecordReader, WholeStream.Opener {
@@ -75,7 +75,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     ///
     /// @param route  where the records are within each document's root element
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads group 0, so that a record read forward is given its
+    /// @param image  whether the template reads `image()`, so that a record read forward is given its
     ///               bytes
     XmlReader(final Route route, final Projection fields, final boolean image) {
         this(route, fields, image, WholeStream.LIMIT);
@@ -86,7 +86,7 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     ///
     /// @param route  where the records are within each document's root element
     /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads group 0, so that a record read forward is given its
+    /// @param image  whether the template reads `image()`, so that a record read forward is given its
     ///               bytes
     /// @param limit  the most a text and a record's image read forward may be, past which the
     ///               record is unreadable

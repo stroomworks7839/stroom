@@ -66,11 +66,13 @@ import javax.xml.stream.XMLStreamException;
 /// **A record** fills the groups its pick reads, by member name, and skips every child it
 /// does not read unbuilt; a field it has not got is absent, and an element that is its text has
 /// no fields. An item, the root element a `for-each` walks (design 51 M16), is built whole as
-/// group 1. **Group 0** is the record's own bytes (X5): over a region held, a slice of it, never
-/// copied, so what a body hands on from it is placed in the input; over a stream read forward
-/// (design 50 step 3c), a copy of them made as they are read, only where its pick reads it
-/// (Q-S2), and a record whose bytes are more than the limit is unreadable. An attribute's or
-/// text's record is that text, placed at its element.
+/// group 1. **Group 0**, where the pick reads it, is the record itself, the element built whole as X2
+/// builds a value, its fields its members (design 52 F3). **Its image**, `image()`, is the
+/// record's own bytes (X5): over a region held, a slice of it, never copied, so what a body hands on
+/// from it is placed in the input; over a stream read forward (design 50 step 3c), a copy of them
+/// made as they are read, only where its pick reads it (Q-S2), and a record whose bytes are more
+/// than the limit is unreadable. An attribute's or text's record is that text, its image too,
+/// placed at its element.
 ///
 /// **The bytes** are read as UTF-8 (X6, D38) by [Utf8Reader], so the declaration's encoding is not
 /// obeyed, and a byte order mark is passed over. The characters end at a byte that is no UTF-8:
@@ -132,6 +134,7 @@ final class XmlRecords implements Records {
     private long start = NOWHERE;
     private long end = NOWHERE;
     private String problem;
+    private TypedValue image;
 
     /// A reading of a region, held or read forward.
     ///
@@ -144,7 +147,7 @@ final class XmlRecords implements Records {
     ///                  asked with the most a place can be: its source short of its length, or
     ///                  bytes not text in its encoding; or null where it ended whole. Asked at its
     ///                  end, where Woodstox ran out, and for a fault in what the end cut short
-    /// @param images    by pick, whether a record read forward is given its own bytes as group 0,
+    /// @param images    by pick, whether a record read forward is given its own bytes as its image,
     ///                  which the text then keeps as they are read where any is
     /// @param limit     the most bytes a record's image read forward may be
     /// @param routes    the routes from each document's root element to its records, as XML reads
@@ -180,6 +183,7 @@ final class XmlRecords implements Records {
 
     @Override
     public int next(final TypedValue[] groups) {
+        image = null;
         if (done) {
             return END;
         }
@@ -275,6 +279,11 @@ final class XmlRecords implements Records {
     @Override
     public long end() {
         return end;
+    }
+
+    @Override
+    public TypedValue image() {
+        return image;
     }
 
     @Override
@@ -428,10 +437,12 @@ final class XmlRecords implements Records {
         }
     }
 
-    // The next record an element's start gave, read into the groups: text, as its image alone
+    // The next record an element's start gave, read into the groups: text, the record and its image
+    // alike
     private int pended(final TypedValue[] groups) {
         Arrays.fill(groups, null);
         groups[0] = pendingValues[answered];
+        image = groups[0];
         pendingValues[answered] = null;
         pick = pendingPicks[answered];
         answered++;
@@ -450,6 +461,16 @@ final class XmlRecords implements Records {
         if (read.item()) {
             // An item, built whole (design 51 M16)
             groups[1] = value(Projection.WHOLE);
+        } else if (read.record()) {
+            // The record itself, built whole as group 0, and its fields its members (design 52 F3):
+            // an element of text alone is that text, which is its one field's
+            final TypedValue whole = value(Projection.WHOLE);
+            groups[0] = whole;
+            read.fill(whole, groups);
+            final int textGroup = read.group(TEXT);
+            if (!(whole instanceof TypedValue.Map) && textGroup != 0 && textGroup < groups.length) {
+                groups[textGroup] = whole;
+            }
         } else if (!read.isEmpty()) {
             final boolean attributes = reader.getAttributeCount() > 0;
             for (int i = 0; i < reader.getAttributeCount(); i++) {
@@ -489,17 +510,18 @@ final class XmlRecords implements Records {
             reader.skipElement();
         }
         end = endOf();
-        final TypedValue image = image();
         // An item has no image (design 51 M16): what a walk binds is the value alone
-        groups[0] = read.item() ? null : image;
+        final TypedValue made = makeImage();
+        image = read.item() ? null : made;
     }
 
     // The record's own bytes (X5): a slice of the region where it is held; a copy of them where it is
-    // read forward and the template reads group 0; else nothing. One more than the limit is the
+    // read forward and the template reads image(); else nothing. One more than the limit is the
     // problem, placed at the record, not a fault Woodstox found, which a byte read ahead past the
     // record could be taken for.
-    private TypedValue image() {
+    private TypedValue makeImage() {
         problem = null;
+        image = null;
         if (data != null) {
             return TypedValue.slice(data, from + (int) start, from + (int) end, Encoding.UTF_8);
         }

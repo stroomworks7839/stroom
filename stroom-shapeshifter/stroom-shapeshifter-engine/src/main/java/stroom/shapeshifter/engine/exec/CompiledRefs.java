@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
+import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.match.MatchResult;
@@ -109,7 +110,7 @@ final class CompiledRefs {
                                      final Output out) {
         final TypedValue value = switch (ref) {
             case final CompiledRef.Empty ignored -> null;
-            case final CompiledRef.Context context -> lookup(context, matchCount, vars);
+            case final CompiledRef.Context context -> lookup(context, match, matchCount, vars);
             case final CompiledRef.Accessor accessor -> accessor(accessor, match, matchCount, vars);
             case final CompiledRef.Bytes ignored -> throw new IllegalStateException("hot arm");
             case final CompiledRef.LocalGroup ignored -> throw new IllegalStateException("hot arm");
@@ -176,7 +177,7 @@ final class CompiledRefs {
                                           final VarRegistry vars) {
         final TypedValue value = switch (ref) {
             case final CompiledRef.Empty ignored -> null;
-            case final CompiledRef.Context context -> lookup(context, matchCount, vars);
+            case final CompiledRef.Context context -> lookup(context, match, matchCount, vars);
             case final CompiledRef.Accessor accessor -> accessor(accessor, match, matchCount, vars);
             case final CompiledRef.Bytes ignored -> throw new IllegalStateException("hot arm");
             case final CompiledRef.LocalGroup ignored -> throw new IllegalStateException("hot arm");
@@ -502,12 +503,15 @@ final class CompiledRefs {
         return values;
     }
 
-    /// A context value, read from the frame that holds it. Which frame was settled when the
-    /// reference compiled (design 30 phase 4).
+    /// A context value, read from the frame that holds it, which was settled when the reference
+    /// compiled (design 30 phase 4); `image()` from the match, whose record's text it is.
     private static TypedValue lookup(final CompiledRef.Context context,
+                                     final MatchResult match,
                                      final int matchCount,
                                      final VarRegistry vars) {
-        final TypedValue value = vars.frames().value(context.var());
+        final TypedValue value = context.var() == EngineVars.IMAGE
+                ? match.image()
+                : vars.frames().value(context.var());
         if (value == null) {
             return null;
         }

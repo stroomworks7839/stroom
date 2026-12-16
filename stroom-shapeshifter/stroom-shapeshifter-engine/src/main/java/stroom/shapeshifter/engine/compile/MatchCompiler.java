@@ -199,7 +199,8 @@ final class MatchCompiler {
             for (int i = 0; i < fields.size(); i++) {
                 keys[i + 1] = TypedValue.of(fields.get(i));
             }
-            return new CompiledMatch.Path(path.route(), keys, groupNames(fields), names.wholeRead());
+            return new CompiledMatch.Path(path.route(), keys, groupNames(fields), names.wholeRead(),
+                    names.imageRead());
         }
         return compiled;
     }

@@ -48,6 +48,21 @@ class TestReferenceCheck {
         Shapeshifter.compile(ProjectReader.read(project(instruction)));
     }
 
+    /// The document's input is group 0, read as the input is, and no match's text: `image()` there
+    /// would read absent, so it is refused (design 52 F3).
+    @Test
+    void anImageReadInTheDocumentIsRefused() {
+        final String json = project("").replace("\"match\": \"source\",\n   \"body\": [",
+                "\"match\": \"source\",\n   \"body\": [{\"value-of\": {\"parts\": [{\"function\": "
+                + "{\"name\": \"image\"}}]}}, ");
+        assertThat(json).contains("image");
+
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(json)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'document' reads image() in the document, whose input is no match's text"
+                            + " but group 0, read as the input is: read group 0 (design 52 F3)");
+    }
+
     @Test
     void aMutationOfAGroupOfTheMatchIsRefused() {
         assertThatThrownBy(() -> compile("{\"append\": {\"target\": "

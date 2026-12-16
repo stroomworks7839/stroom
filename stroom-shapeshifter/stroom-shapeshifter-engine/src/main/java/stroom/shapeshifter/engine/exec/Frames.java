@@ -245,6 +245,8 @@ public final class Frames {
             case GROUP_KEY -> group == null ? null : group.key;
             case GROUP_SIZE -> group == null || !group.hasSize ? null : group.sizeValue();
             case GROUP -> group == null ? null : group.members;
+            // The match answers it, not a frame (CompiledRefs)
+            case IMAGE -> null;
         };
     }
 

@@ -289,8 +289,8 @@ that it is promoted.
 | `s11_group_by` | S11 | **passes** | users appended to a list, totals put in a map, `for-each-group` at the end; a missing total needs `get`'s `default` of 0, where XPath's `sum` of nothing is 0 |
 | `s13_sort` | S13 | **passes** | two lists appended in step; one sorted, the other reached by `index()` |
 | `s14_count_first` | S14 | **passes** | a first dispatch counts, a second writes; the count is known before the root's start tag |
-| `s02_depth` | S2 | **passes** since F1's fix (§7.3); a fault until then | a parameter one more at each nested dispatch; the top level does its own work and dispatches its children, since it cannot hand itself on (F3) |
-| `s03_parent_name` | S3 | **passes** since F1's fix; a fault until then | the parent's name passed down as a parameter |
+| `s02_depth` | S2 | **passes** since F1's fix (§7.3); a fault until then | a parameter one more at each nested dispatch; the top level hands its record, group 0, to the one recursive template, since F3's fix (§7.4); until then it did its own level's work |
+| `s03_parent_name` | S3 | **passes** since F1's fix; a fault until then | the parent's name passed down as a parameter, the top level handing its record on as S2's does |
 | `s04b_single_child` | S4 | **passes** since F2's fix; a fault until then | S4's spelling over a record with one `data` child |
 | `s15_copy_of` | S15 | **wall G1** | — |
 | `s16_identity_override` | S16 | **wall G1** | — |
@@ -322,7 +322,7 @@ owner's unease about the branch was about, found by running what an author would
   dispatch the record it was given to another mode, and a recursive walk must do the top level's
   work in a template of its own. Dispatching group 0 of a reader's record fails, `value 1 is a
   scalar, not a map`, which at least is said. This one is a question for a ruling rather than a
-  bug: what group 0 is should not depend on who built the record.
+  bug: what group 0 is should not depend on who built the record. Ruled and built (§7.4).
 
 Two frictions, not defects: declared names are unique across a project, so a recursive template
 that needs a variable must be the only template declaring it; and adding to an absent map entry
@@ -382,6 +382,53 @@ deciding rather than the parent's (`childNotParent`); parameters admitted in con
 
 F3 is the next step: it changes what every reader hands a template as group 0, and the editor's
 account of what a record is built of, and is a change of its own.
+
+### 7.4 Built, 2026-12-16: F3
+
+**Group 0 is the record, however it was built**: a record the reader picked as much as one a route
+reached in a value handed on. Its text, which group 0 was, is `image()`, an engine function.
+
+- **The seam.** `Pick` says `record`, whether a template at it reads group 0, beside `image`,
+  whether one reads `image()`. `Records.image()` gives the image, which group 0 no longer carries;
+  a level of records sets it on the match as each record fills the groups (`MatchResult.image`), and
+  `image()` reads it there, so it is the template's own record's after a nested dispatch returns.
+  A byte match's image is its group 0. A record handed on as a value has none.
+- **The readers.** A pick that reads its record builds it whole as group 0, and its fields are its
+  members (`RecordFields.fill`): XML's element as X2 builds a value, marked as an element's (F2),
+  and text alone where it is that; JSON's value; Parquet's row or the struct the route reaches.
+  The image is made, or sliced, as before, only where `image()` is read.
+- **The compiler.** Reading group 0 in a record template builds every field whole, and a mode
+  whose template reads its record is handed values built whole; the editor's note says so once,
+  `RECORD`, "it reads its record, group 0", and `IMAGE` is now "it reads its record's text,
+  image()". A dispatch of a record template's group 0 hands the record, not the content its body
+  runs over, which is its image; `image()` handed on is placed in the input as group 0 was.
+
+No fixture changed: none read a reader's record's group 0. The tests that read the image there now
+read `image()`. S02 and S03 hand their record on as XSLT's `apply-templates` does, and pin it.
+
+**Ten mutants, all caught:** XML not building the record, against its tests and against the
+scenarios; JSON and Parquet not building it; `image()` read from the frames; the level not setting
+the image; a record template's group 0 dispatched as its content; a record template's fields not
+built whole; a mode whose template reads its record not handed values whole; `image()` not noted
+as read.
+
+**From the review**, each confirmed and fixed as recommended:
+
+- conditions reading only `image()` were decided before the match, against none, so they refused
+  every match: `image()` is now a read of the match, as group 0 is;
+- a template called from a record template still dispatched group 0 as the content its body runs
+  over, the record's text: whether group 0 hands the content or is read itself is now the run's to
+  say, by whether a level of records filled the match (`MatchResult.isRecord`), not the compile's
+  by the template's own match;
+- `image()` in the document read absent, the input being a stream and no match's text: it is
+  refused there, the input being group 0;
+- a call builds the record whole, as its callee may read it, and the editor now says so beside the
+  call; and the shared empty matches refuse an image, which would otherwise leak into every later
+  empty match.
+
+**Seven mutants more, all caught:** `image()` not a read of the match; a record's group 0 handed as
+content, into records, into bytes, and in the `max_depth` report; `image()` allowed in the
+document; a call not noting the record; a shared match taking an image.
 
 ## 8. Rulings, 2026-12-16
 

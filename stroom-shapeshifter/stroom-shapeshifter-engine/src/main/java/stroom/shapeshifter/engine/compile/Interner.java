@@ -61,10 +61,11 @@ final class Interner {
     private BytesParams bytesParams;
     private String template;
 
-    /// How often the current template reads its match's group 0 (design 42 §3): a reader whose
-    /// image of a record has to be made is told, so that it makes one only where it is read; and a
-    /// stream root that reads it once is handed its input read once in order (design 50 Q-S1).
+    /// How often the current template reads its match's group 0: a record template that reads it is
+    /// handed its records whole (design 52 F3); and a stream root that reads it once is handed its
+    /// input read once in order (design 50 Q-S1). Whether a reader makes an image is [#imageRead]'s.
     private int wholeReads;
+    private boolean imageRead;
 
     /// How many references to a group or a field of a match have been compiled, in any template.
     private int groupReads;
@@ -102,6 +103,7 @@ final class Interner {
         this.labels = labels == null ? Map.of() : labels;
         this.open = false;
         this.wholeReads = 0;
+        this.imageRead = false;
         this.fieldReads = new FieldReads();
     }
 
@@ -112,11 +114,12 @@ final class Interner {
         this.labels = new LinkedHashMap<>();
         this.open = true;
         this.wholeReads = 0;
+        this.imageRead = false;
         this.fieldReads = new FieldReads();
     }
 
     /// A group of the current template's match, read by number and whole: noted where it is group
-    /// 0, and otherwise as a field read whole.
+    /// 0, the record itself, and otherwise as a field read whole.
     ///
     /// @param group the group's number
     /// @return the same number
@@ -124,7 +127,7 @@ final class Interner {
         groupReads++;
         if (group == 0) {
             wholeReads++;
-            fieldReads.image();
+            fieldReads.record();
         } else {
             fieldReads.whole(group, List.of(), WholeNode.Reason.VALUE, instruction);
         }
@@ -199,6 +202,22 @@ final class Interner {
         return wholeReads > 0;
     }
 
+    /// Note a read of the current template's image, `image()`, which a reader of records makes
+    /// only where it is read.
+    void readImage() {
+        imageRead = true;
+        // A read of the match, as group 0 is, so that conditions reading it wait for one
+        groupReads++;
+        fieldReads.image();
+    }
+
+    /// Whether the current template reads its image, or calls a template, which may.
+    ///
+    /// @return whether a read of `image()`, or a call, has been compiled for it
+    boolean imageRead() {
+        return imageRead;
+    }
+
     /// How many references and captures of the current template's group 0 have been compiled, a
     /// call counted as more than one.
     ///
@@ -212,6 +231,8 @@ final class Interner {
     /// reader is made, so the call is taken to read it, and more than once.
     void called() {
         wholeReads += 2;
+        imageRead = true;
+        fieldReads.record();
         fieldReads.calls();
     }
 
