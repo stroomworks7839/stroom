@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<batch host="web01">
+  <record><time>09:00</time><user>alice</user><action>login</action><bytes>120</bytes></record>
+  <record><time>09:05</time><user>bob</user><action>login</action><bytes>80</bytes></record>
+  <record><time>09:07</time><user>alice</user><action>read</action><bytes>300</bytes></record>
+  <record><time>09:12</time><user>carol</user><action>login</action><bytes>50</bytes></record>
+  <record><time>09:20</time><user>bob</user><action>logout</action><bytes>0</bytes></record>
+  <record><time>09:31</time><user>alice</user><action>logout</action><bytes>10</bytes></record>
+  <users>
+    <user id="alice" dept="ops"/>
+    <user id="bob" dept="dev"/>
+    <user id="carol" dept="sec"/>
+  </users>
+</batch>

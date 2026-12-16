@@ -140,16 +140,16 @@ class CompareSpineTest {
     /// (2026-09-10, when the compiled vocabulary moved to `graph` and the passes stopped
     /// being reachable from outside).
     ///
-    /// The template takes the name these conditions read as a **parameter**, because the compiler
-    /// rightly refuses a configuration that reads a name nothing writes, and conditions may not read
-    /// the template's own captures or declarations. Naming it does not bind it: nothing has called
-    /// the template and the registry is empty, so it still resolves to nothing, which is the absence
-    /// every case here is about.
+    /// The document template declares and writes the name these conditions read, because the
+    /// compiler rightly refuses a configuration that reads a name nothing writes, and conditions may read an
+    /// ancestor's variable but not their own template's captures, declarations or parameters.
+    /// Neither binds it here: no run has written it and the registry is empty, so it still resolves
+    /// to nothing, which is the absence every case here is about.
     private static boolean evaluate(final Condition condition) {
         final stroom.shapeshifter.config.Template conditional =
                 new stroom.shapeshifter.config.Template(
                         java.util.UUID.randomUUID().toString(), "conditional", "doc", false,
-                        java.util.List.of(new stroom.shapeshifter.config.Template.ParamDecl("missing", null)),
+                        java.util.List.of(),
                         java.util.List.of(),
                         new stroom.shapeshifter.config.MatchExpression.Regex(".*", null, 0),
                         new stroom.shapeshifter.config.Conditions(java.util.List.of(), condition),
@@ -159,7 +159,17 @@ class CompareSpineTest {
         final stroom.shapeshifter.config.Project project =
                 new stroom.shapeshifter.config.Project("t", 5,
                         stroom.shapeshifter.config.Project.SourceConfig.defaults(),
-                        java.util.List.of(conditional), null);
+                        java.util.List.of(conditional, new stroom.shapeshifter.config.Template(
+                                java.util.UUID.randomUUID().toString(), "document", null, false,
+                                java.util.List.of(),
+                                java.util.List.of(new stroom.shapeshifter.config.Declaration("missing",
+                                        stroom.shapeshifter.config.Declaration.Type.SCALAR)),
+                                new stroom.shapeshifter.config.MatchExpression.Source(), null,
+                                new stroom.shapeshifter.config.Template.MatchLimits(0, -1, null),
+                                java.util.List.of(),
+                                java.util.List.of(new stroom.shapeshifter.config.OutputNode.Variable("missing",
+                                        java.util.List.of())),
+                                null, false)), null);
         final stroom.shapeshifter.engine.graph.CompiledProject compiled =
                 stroom.shapeshifter.engine.Shapeshifter.compile(project);
         return stroom.shapeshifter.engine.exec.ConditionEvaluator.evaluate(

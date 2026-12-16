@@ -352,6 +352,24 @@ class TestConditions {
                 .hasMessageStartingWith("Template 'kv' reads 'seen' in its conditions,");
     }
 
+    /// A template's parameters are bound on its entry, once the conditions have taken the match: read
+    /// there they would be the caller's, so they are refused, as an XSLT match pattern cannot read a
+    /// template's parameter (design 52 F1)
+    @Test
+    void conditionsReadingTheirTemplatesParameterAreRefused() {
+        final String reads = "{\"test\": {\"eq\": {\"left\": {\"ref\": " + variable("depth") + "},"
+                             + " \"right\": {\"value\": \"0\"}}}}";
+        final String config = tokens("strict", reads).replace(
+                "\"name\": \"kv\", \"mode\": \"m\",",
+                "\"name\": \"kv\", \"mode\": \"m\", \"param\": [{\"name\": \"depth\", \"default\": \"0\"}],");
+        assertThatThrownBy(() -> compile(config))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'kv' reads its parameter 'depth' in its conditions, but its parameters are"
+                            + " bound only once the conditions have taken the match, so it would read the caller's:"
+                            + " test the parameter in the body, as an XSLT match pattern cannot read a template's"
+                            + " parameter either (design 52 F1)");
+    }
+
     @Test
     void aLetThatWritesIsRefused() {
         assertThatThrownBy(() -> compile(tokens("strict", "{\"let\": [{\"text\": \"x\"}], \"test\": "

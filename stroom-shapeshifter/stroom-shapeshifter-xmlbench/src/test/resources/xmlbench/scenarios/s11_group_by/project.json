@@ -1,0 +1,248 @@
+{
+ "name": "s11_group_by",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000011-0000-0000-0000-000000000001",
+   "name": "document",
+   "declarations": [
+    {
+     "name": "users",
+     "type": "list"
+    },
+    {
+     "name": "totals",
+     "type": "map"
+    }
+   ],
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "users",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       },
+       {
+        "for-each-group": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "users",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "group_by": null,
+         "body": [
+          {
+           "element": {
+            "name": "user",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "attribute": {
+               "name": "name",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "function": {
+                     "name": "groupKey"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "attribute": {
+               "name": "records",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "function": {
+                     "name": "groupSize"
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "attribute": {
+               "name": "bytes",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "get": {
+                     "of": "totals",
+                     "key": {
+                      "parts": [
+                       {
+                        "function": {
+                         "name": "groupKey"
+                        }
+                       }
+                      ]
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000011-0000-0000-0000-000000000002",
+   "name": "record",
+   "mode": "top",
+   "declarations": [
+    {
+     "name": "total",
+     "type": "scalar"
+    }
+   ],
+   "match": {
+    "path": "record[*]"
+   },
+   "body": [
+    {
+     "append": {
+      "name": "users",
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "user"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "add": {
+      "select": [
+       {
+        "parts": [
+         {
+          "get": {
+           "of": "totals",
+           "key": {
+            "parts": [
+             {
+              "capture": {
+               "label": "user"
+              }
+             }
+            ]
+           },
+           "default": "0"
+          }
+         }
+        ]
+       },
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "bytes"
+          }
+         }
+        ]
+       }
+      ],
+      "name": "total"
+     }
+    },
+    {
+     "put": {
+      "name": "totals",
+      "key": {
+       "parts": [
+        {
+         "capture": {
+          "label": "user"
+         }
+        }
+       ]
+      },
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "var_id": "total",
+          "group": 0
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

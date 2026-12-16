@@ -1,0 +1,402 @@
+# Design 52 — What XSLT does, without a tree: the idioms, how Shapeshifter spells each, and what it costs
+
+*Proposed 2026-12-16, from the owner's question after design 51 step 5e: adding native readers
+brought matches and conditions with them, and with them the worry that Shapeshifter is becoming
+XSLT. That is probably inevitable; if it is, Shapeshifter must reach what XSLT reaches by some
+means, without axes for siblings, parents and ancestors, by keeping ancestors' values in
+variables and capturing children's in their parent's template, and the cost of building no
+document must be counted. Union matches, XSLT's `|`, are to be decided here. The bar, ruled the
+same day: **Shapeshifter can replace the XSLT step everywhere**, for text and binary input as
+well as native. X1, X2, X3, X5 and X6 were ruled the same day, each as proposed (§8); X4 waits
+on S17's test. Nothing is built.*
+
+*This note is the analysis. The check of the `native_parsers` branch against design 51's rulings
+comes after it, so that it checks against whatever this note changes.*
+
+---
+
+## 1. The question
+
+A Stroom pipeline today is a parser and then XSLT: data splitter, XML parser or JSON parser into
+XML, and XSLT over that XML into `event-logging`, an index's fields or a statistic. Shapeshifter
+was a parser. Once it reads JSON, XML and Parquet itself and writes the output directly, it is
+the whole step, and every idiom the XSLT step uses must have a spelling in Shapeshifter, or the
+author keeps the XSLT and Shapeshifter is only a faster parser.
+
+Design 51 §6.6 answers the question in a table: context lives in variables; an ancestor is a
+variable in scope, an earlier sibling a variable kept, a later one a second read, a descendant in
+the picked record. That is an assertion. This note tests it against two things: the XSLT Stroom
+authors actually write (§2), and the published theory of what XSLT can do without a tree (§3).
+
+## 2. What Stroom's XSLT uses
+
+Every stylesheet on this machine that Stroom content or Stroom's own tests ship, deduplicated by
+content: **91**, 52 from `gchq/stroom-content` and 39 from `stroom-core`, `stroom-pipeline` and
+`stroom-app` test resources. The harvest is a script over each stylesheet's elements and over the
+XPath in its `match`, `select`, `test` and value templates.
+
+### 2.1 Instructions
+
+| Instruction | Uses | Files |
+|---|---:|---:|
+| `value-of` | 411 | 67 |
+| `template` | 330 | 90 |
+| `attribute` | 239 | 43 |
+| `variable` | 167 | 33 |
+| `apply-templates` | 164 | 87 |
+| `if` | 55 | 32 |
+| `choose`/`when` | 14/47 | 11 |
+| **`copy-of`** | 32 | **26** |
+| `call-template` / `with-param` / `param` | 19/21/18 | 14/4/5 |
+| `for-each` | 16 | 13 |
+| `element` | 15 | 6 |
+| `copy` | 7 | 3 |
+| `for-each-group` | 1 | 1 |
+| `sort`, `key`, `iterate`, `fork`, `accumulator`, `result-document` | 0 | 0 |
+
+### 2.2 XPath
+
+| Feature | Uses | Files |
+|---|---:|---:|
+| A predicate, any | 422 | 67 |
+| of which `[@name='X']`, `[@Name='X']` | 270 | — |
+| of which `[@key='X']`, `[@j:key eq 'X']` (JSON as XML) | 70 | — |
+| of which a place, `[3]` | 34 | 6 |
+| A route of more than one step in a `match` | 58 | 27 |
+| A predicate in a `match` | 53 | 20 |
+| An absolute route, `/Events` | 21 | 21 |
+| `stroom:lookup`, `stroom:bitmap-lookup` | 33 | 11 |
+| Other `stroom:` functions (`format-date`, `feed-name`, `feed-attribute`, `numeric-ip`, …) | 117 | 45 |
+| `//`, descendant | 16 | 7 |
+| A union match, `a \| b` | 5 | 5 |
+| `..` or `parent::` | 3 | 3 |
+| `count()` | 3 | 2 |
+| `ancestor::` | 2 | 1 |
+| `position()` | 2 | 1 |
+| `key()`, `current-group()` | 3, 2 | 1 |
+| `preceding-sibling::`, `following-sibling::`, `preceding::`, `following::` | **0** | **0** |
+| `last()`, `sum()`, `distinct-values()` | 0 | 0 |
+
+### 2.3 What that says
+
+- **No sibling axis anywhere.** The axes the owner chose not to add are the axes Stroom's
+  authors do not use. The ancestor and parent axes appear in three files, two of them for a
+  name or a depth.
+- **The dominant idiom is a child picked by its name attribute**: `data[@name='X']/@value` and
+  its JSON-as-XML twin `[@key='X']`, 340 of 422 predicates, in most files that transform at all.
+  It exists because the data splitter and the JSON parser emit generic `data` and `string`
+  elements. Where Shapeshifter reads the text or the JSON itself, the author has captures and
+  members by name and the idiom disappears. Where the input *is* XML in that generic shape, the
+  idiom stays (S4).
+- **`copy-of` is in 26 files of 91.** It copies a node, usually the record itself or a child of
+  it, into the output as it stands. Over bytes Shapeshifter does it by writing the matched bytes
+  again (design 14, `computed_names`); over a native reader's record, and into Stroom's event
+  sink, it has no way to (G1).
+- **The identity transform with an override**, `match="node() | @*"` with `xsl:copy` and one
+  template for the element to change, is in 2 files and is how Stroom decorates events with
+  reference data. Over bytes it is a catch-all template writing its match again beside the one
+  that rewrites; over a native reader it cannot be spelt (G1).
+- **Lookups and Stroom's functions are everywhere**, and Shapeshifter already registers them
+  (`LookupFunction`, `FormatDateFunction`, `NumericIpFunction`, `FeedNameFunction`, …).
+
+The corpus is content-pack samples and test translations. It is small, and it shows what is
+common, not what is hard. §3 supplies what is hard.
+
+### 2.4 What design 14 already proved
+
+Design 14 drew an XSLT coverage matrix in August 2026, and the `xmlbench` catalogue (design 13)
+proves its rows: each case an input, a stylesheet and a Shapeshifter configuration, run live
+against Saxon and judged byte for byte, with gaps kept as `WALLS` that fail the day a
+configuration appears. Sixteen cases pass, among them `sort`, `keys_grouping`, `keys_lookup`,
+`adjacent_groups`, `aggregate`, `modes` and `computed_names`; `dual_output`
+(`result-document`) is the one wall.
+
+Every one of those configurations reads the XML **as bytes**, with regex templates: they were
+written before the native readers. So design 14 answers this note's question for the byte model,
+and the question that is new is the one the owner raised: what the native readers' records at a
+path (design 51 M2), and the context they leave in variables (§6.6), can and cannot do. This note
+re-asks design 14's rows on that model and adds the corpus's.
+
+## 3. What XSLT itself can do without a tree
+
+XSLT 3.0 streaming is XSLT with no tree, specified and implemented (Saxon-EE). Its rules are the
+nearest thing to a proof of what a forward-only reader can and cannot do, and every one of them
+has a counterpart here:
+
+| XSLT 3 streaming | What it allows | Shapeshifter |
+|---|---|---|
+| **Climbing**: `ancestor::`, `..` | the open elements' names and attributes, never their children | a capture or variable set above, in scope below; a parameter passed down |
+| **Accumulators** | a value updated as each node passes, read later | a variable, list or map written as records pass (design 35: a descendant shares its ancestor's variable) |
+| **`xsl:iterate`** | a loop over the stream carrying parameters from one item to the next | dispatch with a variable the templates update |
+| **`copy-of()`, `snapshot()`** | one node taken whole, then read freely | the picked record, built of what is read of it (§6.7, M15) |
+| **`xsl:fork`** | two passes over one input at once | two dispatches; the second reads the source again (M4) |
+| **`group-adjacent`, `group-starting-with`** | grouping of consecutive items | over text, the byte pattern itself; over records, a variable holding the open group |
+| **Not streamable**: `following-sibling::`, `preceding::`, `last()` of the stream, `sort` of the stream, `group-by` of the stream | — | hold it, or read twice |
+| **`xsl:mode on-no-match="shallow-copy"`** | whatever no template matches is copied through, in document order | **nothing** (G1) |
+
+The last row is the only one with no counterpart. Everything else XSLT 3 streams, Shapeshifter
+reaches; everything it refuses to stream, Shapeshifter reaches at the same cost, holding or
+reading twice, and says so (design 51 §5.3, M15).
+
+## 4. The scenarios
+
+Each is an idiom, where it is seen (the corpus, §2, or the theory, §3), its spelling here and what
+having no tree costs. *Has* means a configuration can be written today; *verbose* that it can, at
+a price in authoring; *gap* that it cannot. Every row is to be proved by a test (§7).
+
+| # | Idiom | Seen | XSLT 3 streams it | Shapeshifter | Cost of no tree | Verdict |
+|---|---|---|---|---|---|---|
+| S1 | An ancestor's value on each record: a header's field stamped on every event | theory; the feed functions in 45 files | yes, climbing | a capture or variable in the ancestor's template, in scope below | none | has |
+| S2 | The depth, `count(ancestor::*)` | 1 file | yes | a parameter incremented at each nested dispatch | none | has, since F1's fix (§7.3) |
+| S3 | The parent's name, `../name()` | 1 file | yes | the dispatching template knows its route; pass it down | none | has, since F1's fix (§7.3) |
+| S4 | A child by its name attribute, `data[@name='X']/@value` | **67 files, 340 uses** | only after `copy-of` | a mode over the children that puts each into a map, then `get` (design 42's `win_sec_xml_native`) | the picked record, which is small | **verbose** (G2) |
+| S5 | A child's value in the parent's start tag: read ahead | theory; `attribute` is in 43 files, though how many read ahead is not counted | only after `copy-of` | the parent picked whole, then `get` | the parent's size | has |
+| S6 | A child by place, `data[3]` | 6 files | after `copy-of` | `get` by place on the list, 1-based | the parent's size | has |
+| S7 | An earlier sibling: deltas, a running state, sessions | theory | yes, `iterate` | a variable written as each record passes | what is kept | has |
+| S8 | A later sibling: is the next line a continuation? | theory; multi-line logs are common in Stroom | **no** | over text, the byte pattern (a record runs to the next line that starts one); over records, hold the previous one and emit it when the next is seen, or read twice | one record held, or a second read | has |
+| S9 | A record by key from anywhere in the document, `key()` | theory | no | a first dispatch fills a map, a second reads it (M4) | the map; a second read | has |
+| S10 | Reference data, `stroom:lookup` | 11 files | — | the `lookup` function | as XSLT | has |
+| S11 | Grouping by a key, `for-each-group group-by` | 1 file | no | `for-each-group` over a list the author built | the list | has |
+| S12 | Grouping adjacent or by a start | theory | yes | over text, the pattern; over records, a variable holding the open group | the open group | has, verbose |
+| S13 | Sorting | 0 files | no | `for-each` with `sort` over a list | the list | has |
+| S14 | A count or a total known before the items: `last()`, a trailer | 1 file | no | within a picked record, `size`, `last`; over the stream, read twice | a second read | has |
+| S15 | **A node copied to the output as it stands**, `copy-of select="."` | **26 files** | yes | over bytes, the match written again (design 14, proven); over a record, its image at document level to the byte sink only; never inside an `element`, never to the event sink | over bytes none; to Stroom's event sink a second parse (design 20 S7) | **gap on the native path** (G1) |
+| S16 | **The identity transform with an override**: decoration | 2 files; Stroom's decoration pipelines | yes, `on-no-match="shallow-copy"` | over bytes, a catch-all template writing its match again; over a native reader, a node no template picks is passed over, not written | over bytes, regex over XML instead of a parser (design 42's reason for the XML reader) | **gap on the native path** (G1) |
+| S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; and X2's map loses the order of differently named siblings | verbose; order lost (G3) |
+| S18 | A union match, `a \| b` | 5 files, 4 of them `@* \| node()` for the identity | yes | two templates calling one named template | authoring | verbose (G4) |
+| S19 | A result built in a variable and walked again: `$json//…`, `json-to-xml` | 2 files | yes | a reader called as a function on a value (design 51 §5), or a map dispatched | the value | has |
+| S20 | The string and date functions: `replace`, `tokenize`, `substring-*`, `translate`, `format-date`, `numeric-ip`, `hash` | most files | — | the body's instructions and registered functions; `hash` to verify | — | has |
+
+## 5. The gaps
+
+### G1 — Copying through
+
+Two idioms and one cause on the native path: a node no template picks is passed over unbuilt
+(design 51 §6.2), and a picked record can be written as it stands only as text. Over bytes both
+work today, because the bytes *are* the copy: design 14 proved `copy-of` that way, and the
+identity is a catch-all template writing its match again. What the byte model cannot offer is
+what the XML reader was added for: entities, CDATA, comments, namespaces and well-formedness
+handled by a parser, not by regex.
+
+- **S15, a node copied whole.** The XML reader already has the node's image, group 0, the
+  canonical form design 22 fixed, and written at document level to the byte sink it is markup.
+  But the event sink, which is how Stroom takes Shapeshifter's output, refuses markup as text,
+  and inside an `element` text is content and is escaped. What is missing is an instruction that
+  writes a node as structure, the same to either sink and at any depth. For JSON and Parquet
+  records the same instruction would write the value as the output format writes a map or list.
+- **S16, everything copied but one element changed.** This is XSLT 3's
+  `on-no-match="shallow-copy"`: a mode that writes every node no template matches, in document
+  order, and descends into it. In a forward reader it is the cheapest thing there is, events in
+  and events out; it costs nothing held. What it needs is a reader that hands the engine the
+  events of the nodes it passes over, which design 51 §6.2 chose not to do for matching, and an
+  output that takes them in order.
+
+Decoration is a standard stage of Stroom's event pipelines, after translation, so without G1 the
+bar of §1 is not met.
+
+### G2 — A child picked by its name attribute
+
+S4 is written today as a mode over the children that puts each into a map keyed by its name
+attribute, then `get`. It works, it is what `win_sec_xml_native` does, and it costs a template, a
+mode, a declaration and a dispatch per record for what XPath says in one step. Design 51 §6.4
+left the door open: whether *any* element of a list satisfies a test was "the body's, or a pure
+`any` and `every` condition, ruled on its own should it prove common". It is common: 340 uses.
+
+The narrowest answer is a pure accessor beside `get`: the first element of a list whose member
+has a value, `find(list, "@name", "X")`. It is a reference, not a predicate in the route, so the
+line of design 51 §6.4 holds, and the compiler still sees which members are read (M15).
+
+### G3 — Order between differently named siblings
+
+X2 makes an element a map: each child a member by its name, a list where the name repeats. `<a/>
+<b/><a/>` becomes `{a: [..,..], b: ..}`, and that `b` came between the two `a`s is lost. Nothing
+that extracts values cares. A name-agnostic walk (S17) and a copy (G1) do. If G1 writes the image
+or the passed-over events, S17's walk is the only case left, and it is rare in the corpus.
+
+### G4 — Union matches
+
+Of five union matches, four are the identity's `@* | node()`, which G1 replaces. One is real:
+`string | string[@key='stringValue']`, in one mode. The case for `|` is weaker than it looked, but
+the cost of a native one is also small: the reader already walks every route a mode's templates
+name at once (`Routes`, design 51 step 4b2), so a template with a list of paths is a template
+whose routes are several. The questions it raises:
+
+- Do the branches share one `conditions`, or does each have its own? XSLT's `a | b[@x]` gives
+  each its own predicate. Under §6.3 `conditions` are beside the pattern, so one set over a list
+  of paths is the natural reading, and a branch that needs its own is a second template.
+- What is the record when the branches pick different shapes? It is whichever was picked; the
+  body reads it by `get`, and a member the other shape lacks is absent, as any absent member is.
+- Priority: XSLT splits `a | b` into two template rules of their own priorities. Shapeshifter
+  tries templates in list order, so one template with two paths has one place in that order.
+
+## 6. The cost of building no tree
+
+Stroom's XSLT step is Saxon's `TransformerHandler`: the input is built into a tree, then
+transformed. No standard pipeline puts a `SplitFilter` before it, so the tree is the whole
+stream. What that buys is S8, S9, S11, S13 and S14 at no extra authoring; what it costs is
+memory in proportion to the input, and a parse into the tree on top of the parse of the input.
+
+Shapeshifter holds, by the same scenarios:
+
+| Held | When | Bounded by |
+|---|---|---|
+| the reader's open nodes | always | the nesting depth |
+| the picked record | every native template | the record's size, and only the paths read (M15) |
+| a variable, list or map | S7, S9, S11, S12, S13 | what the author keeps; the editor says where (design 51 step 5d) |
+| nothing, the source read again | S8, S9, S14 over the stream | a second read's time |
+
+The claim to measure is that for the common scenarios Shapeshifter holds a record where XSLT
+holds the stream, and for the rest holds what the author keeps, never more than the tree. The
+measure is a pair per scenario, the Stroom pipeline (parser, then XSLT) against Shapeshifter
+alone, on the same input and producing the same output: time, and peak heap, at sizes that
+double. That is a benchmark, and runs only when the owner says.
+
+## 7. Proving it
+
+For each scenario a case in the `xmlbench` catalogue (§2.4), which already does what is needed:
+an input, the stylesheet a Stroom author would write, the Shapeshifter configuration, run live
+against the Saxon Stroom ships and judged byte for byte. The configurations read the input with
+the **native** XML reader, at a path, not as bytes; that is the model under test. Where the
+verdict is *gap*, the case is a wall, the stylesheet with no configuration, so that building G1
+or G2 fails the wall until the case is promoted. JSON and text inputs, which Saxon reads only
+through a parser, are compared against the Stroom pipeline's XSLT run over that parser's XML.
+The scenarios' inputs are small; the catalogue's JMH rows (design 13) are what scales them for
+§6.
+
+The configurations are the evidence the owner asked for: each says, in Shapeshifter's own
+vocabulary, how the idiom is spelt without an axis. A scenario whose configuration is awkward is
+a finding for the editor as much as for the engine.
+
+### 7.1 Built, 2026-12-16: fifteen cases
+
+`TestXsltScenarios`, in `stroom-shapeshifter-xmlbench`, with its cases under
+`xmlbench/scenarios/`. Each configuration reads its input with the XML reader at a path; the
+input is held whole, so a configuration that reads twice may seek, as Stroom guarantees (design
+51 M1). The contract is the SAX events, Saxon's against `SaxEventSink`'s, which is how Stroom
+takes either. A third list joins the catalogue's cases and walls: **faults**, whose spelling is
+right and whose run is not, each naming a defect, and each failing the day the defect is fixed so
+that it is promoted.
+
+| Case | Scenario | Result | How it is spelt |
+|---|---|---|---|
+| `s01_ancestor_value` | S1 | **passes** | one mode with two routes, `@host` and `record[*]`: the attribute comes before the children, so its template writes a variable the source declares, and every record reads it. Nothing of the root is built; this is climbing, streamed |
+| `s04_child_by_name` | S4 | **passes** | the record declares a map; its `data` are dispatched to a mode whose one template's capture puts `@name` → `@value`; then `get` |
+| `s05_read_ahead` | S5 | **passes** | the record is built before its body runs, so the last child is read for the start tag |
+| `s06_child_by_place` | S6 | **passes** | `get(get(data, 2), "@value")`: `get` on a list is 1-based, as XPath is |
+| `s07_earlier_sibling` | S7 | **passes** | a variable the source declares, written at the end of each record's body |
+| `s08_later_sibling` | S8 | **passes** | one record held: each writes the one before it, now that the next is known, and the source writes the last after the dispatch |
+| `s09_key_lookup` | S9 | **passes** | the users come after the records; a first dispatch over the reader's events fills a map, a second writes the records. The input is read twice, and refused where it cannot seek |
+| `s11_group_by` | S11 | **passes** | users appended to a list, totals put in a map, `for-each-group` at the end; a missing total needs `get`'s `default` of 0, where XPath's `sum` of nothing is 0 |
+| `s13_sort` | S13 | **passes** | two lists appended in step; one sorted, the other reached by `index()` |
+| `s14_count_first` | S14 | **passes** | a first dispatch counts, a second writes; the count is known before the root's start tag |
+| `s02_depth` | S2 | **passes** since F1's fix (§7.3); a fault until then | a parameter one more at each nested dispatch; the top level does its own work and dispatches its children, since it cannot hand itself on (F3) |
+| `s03_parent_name` | S3 | **passes** since F1's fix; a fault until then | the parent's name passed down as a parameter |
+| `s04b_single_child` | S4 | **passes** since F2's fix; a fault until then | S4's spelling over a record with one `data` child |
+| `s15_copy_of` | S15 | **wall G1** | — |
+| `s16_identity_override` | S16 | **wall G1** | — |
+
+Not yet cased: S10 (`lookup` needs Stroom's reference data, and belongs with the pipeline's
+tests), S12, S17 to S20.
+
+### 7.2 What the cases found
+
+Three defects, each silent: no error, no warning, and output that is wrong. They are what the
+owner's unease about the branch was about, found by running what an author would write.
+
+- **F1. `apply-templates`' `with-param` is never bound.** The configuration reads it and
+  `ReferenceCheck` checks its references, but `BodyCompiler` compiles arguments for
+  `call-template` alone, and a template's `param`, its default with it, is bound only when it is
+  called by name. A template reached by dispatch reads every parameter as absent. This is not the
+  native readers' doing: it holds for byte templates too. It is the one way to carry an
+  ancestor's value down a recursive structure (S2, S3), since a variable a descendant shares is
+  one variable, which a recursion overwrites.
+- **F2. `[*]` over a dispatched value reaches no single element.** X3's rule, that `[*]` over a
+  value that is not a list is that one value, is the XML reader's; `Routes.walk` over a built
+  value goes into lists alone. So a template at `[*]`, handed an element's children, takes them
+  all where there are two and nothing where there is one, because X2 makes one child the value
+  and two a list. `win_sec_xml_native` escapes it by matching the root, `path` with no route,
+  which takes a list's elements or the one value; `s04_child_by_name` passes only because each of
+  its records has more than one `data`.
+- **F3. A record the reader picked cannot be handed on.** Its group 0 is its image, the text, as
+  §6.7 says; a record built from a dispatched value has the map as group 0. So a template cannot
+  dispatch the record it was given to another mode, and a recursive walk must do the top level's
+  work in a template of its own. Dispatching group 0 of a reader's record fails, `value 1 is a
+  scalar, not a map`, which at least is said. This one is a question for a ruling rather than a
+  bug: what group 0 is should not depend on who built the record.
+
+Two frictions, not defects: declared names are unique across a project, so a recursive template
+that needs a variable must be the only template declaring it; and adding to an absent map entry
+is absent, so a running total needs `get`'s `default`.
+
+### 7.3 Fixed, 2026-12-16: F1 and F2
+
+**F1.** `CompiledOp.Apply` carries its arguments, compiled as a call's are (`BodyCompiler`'s one
+`arguments`, which the call shares now). A template reached by dispatch declares its parameters
+on entry beside its declarations, each its default or unset (`Compiler`, `CompiledTemplate.params`),
+and `Level.enter` sets those the dispatching apply passes (`Body.bindArguments`). The apply resolves
+its arguments in its own scope before its level dispatches, and they are in force while it does:
+an apply that passes none, inside one that did, clears them for its own dispatch, so nothing
+tunnels to a deeper level, which is XSLT's rule for a parameter that is not a tunnel parameter.
+The common case, an apply passing nothing inside one that passed nothing, takes the arm it took
+before and pays one more comparison. The document's own `apply-templates` dispatches from `Run`,
+not from a body, so `RootPlan` carries its arguments and `Run` dispatches the root level with them
+in force, resolved after the document's prologue, in its scope. An argument the template does not
+declare is passed over, as XSLT passes it; one that reads nothing leaves the parameter unset, as a
+call's does.
+
+**F2.** `TypedValue.Map` carries a mark, `markElement`, which the XML reader sets on every element's
+value it builds, a copy keeps and `clear` drops. X2's collapse of a lone child to the one value is
+the parent's doing, so the rule lives with the parent: `Routes.walk` reaches a member of a marked map
+that is no list, a map or its text alike, by `[*]` or `[0]` as a list of one, which is X3's rule. A
+value handed on by itself has no parent, and its own mark says the same. An unmarked map, a JSON
+object, is still no list, as the JSON reader holds.
+
+A template's parameters are bound on its entry, once its `conditions` have taken the match, so a
+condition reading one would read the caller's: the reference check refuses it, as it refuses the
+template's own captures and declarations there, and as an XSLT match pattern cannot read a template's
+parameter.
+
+The three faults were promoted. `EngineBehaviourTest` gains a dispatch's parameters passed and
+defaulted, and that they do not tunnel; `TestRoutes` a marked element reached as a list of one, an
+unmarked map not, and the mark kept by a copy.
+
+**Eight mutants, all caught:** the entry's binding removed (`noBind`); the root's arguments dropped
+(`noRootArgs`); a no-argument apply inside one with arguments leaving them in force (`tunnels`,
+which survived at first, because the test's inner parameter had another name, and was caught once it
+shared the outer's); the records arm always taking the plain path (`recordsArm`); defaults dropped
+(`noDefaults`); the XML reader not marking (`noMark`); a copy losing the mark (`noCopyMark`); the walk
+not reaching a marked map (`noWalkOne`).
+
+**From the review**, each confirmed and fixed as recommended: `clear` kept the mark, so a map an
+author built in a cleared or reused slot was reached as a list of one; the mark sat on the child,
+so a lone child of text alone, which X2 makes plain text, was still passed over, and the rule moved
+to the parent; parameters read in `conditions` saw the caller's value, and are refused; and the
+reference check's message, and `Reads.handedOn`'s note, still said an apply's parameter binds
+nothing. `CompareSpineTest` had used a parameter as a name its conditions could read unbound, and
+now uses the document's variable.
+
+**Six mutants more, all caught:** `clear` keeping the mark (`clearKeeps`); no parent rule
+(`noParentRule`); a value handed on alone ignoring its own mark (`noRootMark`); the child's mark
+deciding rather than the parent's (`childNotParent`); parameters admitted in conditions
+(`paramsInConditions`); the XML reader not marking, against the scenarios (`noMarkScenario`).
+
+F3 is the next step: it changes what every reader hands a template as group 0, and the editor's
+account of what a record is built of, and is a change of its own.
+
+## 8. Rulings, 2026-12-16
+
+X1, X2, X3, X5 and X6 as proposed. X4 is still open, waiting on S17's test.
+
+The cases' findings (§7.2), ruled the same day, each as proposed: F1 and F2 are fixed now, their
+fault cases the regression tests; and F3, **group 0 is the record however it was built**, a
+record the reader picked as much as one built from a dispatched value, its text read by an
+accessor of its own. Then the scenarios not yet cased, then the review of the branch.
+
+| # | Question | Ruling |
+|---|---|---|
+| X1 | Is copying through (G1) part of Shapeshifter? | **Yes.** A `copy` instruction that writes a node as it stands, and a mode setting that copies through what no template picks, in document order, as XSLT 3's `on-no-match="shallow-copy"`. Without them decoration over the XML reader stays XSLT, or goes back to regex over the bytes. |
+| X2 | Is a child picked by a member's value (G2) an accessor? | **Yes**, `find`, pure, beside `get`; not a predicate in the route. |
+| X3 | Does a template take a union of paths (G4)? | **Not yet.** One real use in 91 files; the identity's four go with X1. Revisit if the scenario tests or the DS3 migration show more. |
+| X4 | Does a route get a wildcard member (S17)? | **No**, unless S17's test shows the `keys` walk cannot be written. |
+| X5 | Are the scenarios proved against Saxon's output? | **Yes**, one engine test each (§7), gaps disabled and named. |
+| X6 | Is the cost measured? | **Yes, later**, a pair per scenario (§6), when the owner asks for the run. |

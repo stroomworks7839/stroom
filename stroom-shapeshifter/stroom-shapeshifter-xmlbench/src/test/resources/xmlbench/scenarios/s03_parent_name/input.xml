@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tree>
+  <node name="a">
+    <node name="b">
+      <node name="c"/>
+    </node>
+    <node name="d"/>
+  </node>
+  <node name="e"/>
+</tree>

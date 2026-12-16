@@ -1298,9 +1298,28 @@ public sealed interface TypedValue {
 
         private final java.util.Map<TypedValue, TypedValue> entries = new java.util.LinkedHashMap<>();
 
+        /// Whether the map is an XML element's value, which design 42 X3 reaches by `[*]` or `[0]`
+        /// where its name did not repeat among its siblings, as it reaches a list's one element.
+        private boolean element;
+
         @Override
         public int size() {
             return entries.size();
+        }
+
+        /// Mark the map as an XML element's value (design 42 X2): where the element's name did not
+        /// repeat, X2 made it the one value rather than a list of one, and a route's `[*]` or `[0]`
+        /// reaches it all the same (X3), in a value handed on as in the reader (design 52 F2).
+        public void markElement() {
+            element = true;
+        }
+
+        /// Whether the map is an XML element's value, which a route reaches by `[*]` or `[0]` as it
+        /// reaches a list of one.
+        ///
+        /// @return whether [#markElement] marked it, or the map it was copied from
+        public boolean isElement() {
+            return element;
         }
 
         /// Bind a key, replacing what it held and answering it — null for a new key. The key must be a scalar.
@@ -1342,6 +1361,8 @@ public sealed interface TypedValue {
         @Override
         public void clear() {
             entries.clear();
+            // An emptied map is no element's value: a map built in it after is the author's
+            element = false;
         }
 
         @Override
@@ -1364,6 +1385,7 @@ public sealed interface TypedValue {
         public void copyFrom(final Map source) {
             entries.clear();
             source.entries.forEach((key, value) -> entries.put(key, Collection.stored(value)));
+            element = source.element;
         }
 
         @Override

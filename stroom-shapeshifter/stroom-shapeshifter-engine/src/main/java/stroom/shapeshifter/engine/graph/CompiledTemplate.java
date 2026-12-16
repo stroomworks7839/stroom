@@ -61,6 +61,9 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// @param readers      the names its readers' events are bound to (design 51 M16), declared too
 ///                     where it is called, so that a dispatch finds only the events its own call
 ///                     bound on this entry, never an earlier record's or a caller's
+/// @param params       the parameters it declares on entry when reached by dispatch, declared too,
+///                     which the dispatching apply's arguments set (design 52 F1); none for a
+///                     template called by name, whose call binds them
 public record CompiledTemplate(Template template,
                                CompiledMatch match,
                                CompiledOp[] body,
@@ -75,7 +78,8 @@ public record CompiledTemplate(Template template,
                                VarName[] clearNames,
                                VarName[] declared,
                                TypedValue[] initial,
-                               VarName[] readers) {
+                               VarName[] readers,
+                               VarName[] params) {
 
     public CompiledTemplate {
         // The body is not copied, and the omission is deliberate. The line this replaced read

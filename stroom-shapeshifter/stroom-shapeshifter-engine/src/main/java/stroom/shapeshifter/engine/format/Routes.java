@@ -263,21 +263,31 @@ public final class Routes {
     /// @param value   the value, not null
     /// @param reached what is told each value reached, and by which route
     public void walk(final TypedValue value, final Reached reached) {
-        walk(value, START, reached);
+        // A value handed on alone has no parent to say it stood for one or many: its own mark does
+        walk(value, START, reached, value instanceof final TypedValue.Map map && map.isElement());
     }
 
-    private void walk(final TypedValue value, final int state, final Reached reached) {
+    // `oneOfMany`: whether the value is a member of an XML element's value, where X2 made a child
+    // whose name did not repeat the one value rather than a list of one, a map or its text alike;
+    // X3 reaches it by `[*]` or `[0]` as the list of one it stands for (design 52 F2)
+    private void walk(final TypedValue value, final int state, final Reached reached, final boolean oneOfMany) {
         final int route = ends[state];
         if (route != NONE) {
             reached.reached(route, value);
             return;
+        }
+        if (oneOfMany && !(value instanceof TypedValue.List) && goesIntoElements(state)) {
+            final int one = element(state, 0);
+            if (one != NONE) {
+                walk(value, one, reached, false);
+            }
         }
         if (value instanceof final TypedValue.Map map) {
             final TypedValue[] named = keys[state];
             if (named.length == 1) {
                 final TypedValue found = map.get(named[0]);
                 if (found != null) {
-                    walk(found, byName[state][0], reached);
+                    walk(found, byName[state][0], reached, map.isElement());
                 }
             } else if (named.length > 1) {
                 // In the map's order, so that records come as the value holds them
@@ -289,7 +299,7 @@ public final class Routes {
                         if (named[slot].equals(key)) {
                             final TypedValue found = map.get(key);
                             if (found != null) {
-                                walk(found, byName[state][slot], reached);
+                                walk(found, byName[state][slot], reached, map.isElement());
                             }
                         }
                     }
@@ -300,12 +310,12 @@ public final class Routes {
                 // Only the places named, ascending, so that a long list is not gone through
                 for (final int place : places[state]) {
                     if (place < list.size()) {
-                        walk(list.get(place), element(state, place), reached);
+                        walk(list.get(place), element(state, place), reached, false);
                     }
                 }
             } else {
                 for (int i = 0; i < list.size(); i++) {
-                    walk(list.get(i), element(state, i), reached);
+                    walk(list.get(i), element(state, i), reached, false);
                 }
             }
         }

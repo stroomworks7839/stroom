@@ -469,7 +469,8 @@ final class BodyCompiler {
                             isWholeParentContent(select),
                             isLocalGroup(read == null || read.bytes() == null ? select : read.bytes()),
                             Dispatch.effective(apply.directive().dispatch(), project),
-                            template);
+                            template,
+                            arguments(apply.directive().withParam()));
                     applies.add(applyOp);
                     // The mode chooses the instruction, once, here: a level of records is entered
                     // by an instruction of its own, so the byte apply gains no test (design 42 §3).
@@ -484,13 +485,8 @@ final class BodyCompiler {
                 case final OutputNode.EmitError value ->
                     new CompiledOp.EmitError(value.severity(), RefCompiler.compile(value.message(), names));
                 case final OutputNode.CallTemplate value -> {
-                    final CompiledOp.CallTemplate call = new CompiledOp.CallTemplate(
-                            value.name(),
-                            value.withParam().stream()
-                                    .map(param -> new CompiledOp.Arg(names.intern(param.name()),
-                                            RefCompiler.compile(param.value(), names),
-                                            names.isBytes(param.value())))
-                                    .toArray(CompiledOp.Arg[]::new));
+                    final CompiledOp.CallTemplate call =
+                            new CompiledOp.CallTemplate(value.name(), arguments(value.withParam()));
                     calls.add(call);
                     names.called();
                     yield call;
@@ -967,6 +963,18 @@ final class BodyCompiler {
                && expression.parts().getFirst() instanceof final RefPart.Capture capture
                && capture.varId() == null
                && capture.matchIndex() == null;
+    }
+
+    // A call's or an apply's `with-param`, each the parameter it binds and its value, compiled
+    private CompiledOp.Arg[] arguments(final List<OutputNode.Param> withParam) {
+        if (withParam.isEmpty()) {
+            return CompiledOp.NO_ARGS;
+        }
+        return withParam.stream()
+                .map(param -> new CompiledOp.Arg(names.intern(param.name()),
+                        RefCompiler.compile(param.value(), names),
+                        names.isBytes(param.value())))
+                .toArray(CompiledOp.Arg[]::new);
     }
 
     /// Which parameters a call site leaves unsupplied, and their defaults encoded.

@@ -1,0 +1,195 @@
+{
+ "name": "s13_sort",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000013-0000-0000-0000-000000000001",
+   "name": "document",
+   "declarations": [
+    {
+     "name": "users",
+     "type": "list"
+    },
+    {
+     "name": "bytes",
+     "type": "list"
+    }
+   ],
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "events",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       },
+       {
+        "for-each": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "bytes",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "as": "b",
+         "sort": [
+          {
+           "by": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "b",
+               "group": 0
+              }
+             }
+            ]
+           },
+           "order": "descending",
+           "as": "number"
+          }
+         ],
+         "body": [
+          {
+           "element": {
+            "name": "event",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "attribute": {
+               "name": "user",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "get": {
+                     "of": "users",
+                     "key": {
+                      "parts": [
+                       {
+                        "function": {
+                         "name": "index"
+                        }
+                       }
+                      ]
+                     }
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "attribute": {
+               "name": "bytes",
+               "omit-if-empty": false,
+               "body": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "capture": {
+                     "var_id": "b",
+                     "group": 0
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000013-0000-0000-0000-000000000002",
+   "name": "record",
+   "mode": "top",
+   "match": {
+    "path": "record[*]"
+   },
+   "body": [
+    {
+     "append": {
+      "name": "users",
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "user"
+         }
+        }
+       ]
+      }
+     }
+    },
+    {
+     "append": {
+      "name": "bytes",
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "bytes"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

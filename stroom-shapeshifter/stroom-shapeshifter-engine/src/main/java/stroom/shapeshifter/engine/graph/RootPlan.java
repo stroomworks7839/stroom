@@ -53,6 +53,9 @@ import stroom.shapeshifter.config.Dispatch;
 ///                         in order
 /// @param seek             what makes a run of the project seek in its input (design 51 M1), or
 ///                         null where reading it once, in order, is enough
+/// @param args             the arguments of the document's apply-templates, which the root level's
+///                         templates are entered with (design 52 F1); none for a stream root, whose
+///                         body runs its applies itself
 public record RootPlan(Dispatch dispatch,
                        CompiledTemplate[] roots,
                        boolean ignoreErrors,
@@ -62,7 +65,8 @@ public record RootPlan(Dispatch dispatch,
                        CompiledTemplate stream,
                        boolean readsBinary,
                        boolean readsOnce,
-                       Seek seek) {
+                       Seek seek,
+                       CompiledOp.Arg[] args) {
 
     /// What makes a run of a project seek in its input, settled when it compiles (design 51 M1,
     /// step 1a): the one place that says so, which the caller asks before it hands the input over.

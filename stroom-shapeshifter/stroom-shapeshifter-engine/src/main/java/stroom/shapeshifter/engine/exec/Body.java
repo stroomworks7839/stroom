@@ -127,6 +127,13 @@ final class Body {
     /// back to it: the two are one run's state, and the body owns that state.
     private final Level level;
 
+    /// The arguments of the apply whose level is dispatching, and their values, resolved in the
+    /// caller's scope before it dispatched (design 52 F1): set on entry to each template it reaches
+    /// that declares them. None while an apply that passes none dispatches, so that nothing
+    /// tunnels to a deeper dispatch.
+    private CompiledOp.Arg[] passing = CompiledOp.NO_ARGS;
+    private TypedValue[] passed;
+
     Body(final CompiledProject compiled,
          final Instrument instrument,
          final List<Message> messages,
@@ -222,9 +229,14 @@ final class Body {
                 case final CompiledOp.Text text -> out.write(text.value());
                 case final CompiledOp.ValueOf valueOf ->
                     CompiledRefs.write(valueOf.ref(), match, matchCount, vars, out);
-                case final CompiledOp.Apply apply ->
-                    apply(apply, match, matchCount, content, out, inputBase, ignoreErrors,
-                            depth);
+                case final CompiledOp.Apply apply -> {
+                    if (apply.args().length == 0 && passing.length == 0) {
+                        apply(apply, match, matchCount, content, out, inputBase, ignoreErrors, depth);
+                    } else {
+                        applyPassing(apply, false, match, matchCount, content, out, inputBase, ignoreErrors,
+                                depth);
+                    }
+                }
                 case final CompiledOp.If value -> {
                     if (test(value.test(), match, matchCount)) {
                         body(value.then(), match, matchCount, content, out,
@@ -322,8 +334,14 @@ final class Body {
                           final boolean ignoreErrors,
                           final int depth) {
         switch (op) {
-            case final CompiledOp.ApplyRecords value ->
-                applyRecords(value.apply(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
+            case final CompiledOp.ApplyRecords value -> {
+                if (value.apply().args().length == 0 && passing.length == 0) {
+                    applyRecords(value.apply(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
+                } else {
+                    applyPassing(value.apply(), true, match, matchCount, content, out, inputBase, ignoreErrors,
+                            depth);
+                }
+            }
             case final CompiledOp.Switch value -> {
                 final String selected = textOf(value.select(), match, matchCount);
                 final CompiledOp[] taken = value.cases().get(selected);
@@ -1358,17 +1376,7 @@ final class Body {
 
         // Arguments resolve in the caller's scope — an argument may legitimately read the very
         // variable its parameter will shadow — and only then does the call's own scope open.
-        // Bytes are handed on as they are, held or over a source (design 51 M5), and so are a
-        // reader's events, whatever holds them, a parameter or a collection, which only the run
-        // knows (step 3c); anything else as text.
-        final TypedValue[] resolved = new TypedValue[value.args().length];
-        for (int i = 0; i < resolved.length; i++) {
-            final CompiledOp.Arg arg = value.args()[i];
-            final TypedValue given = CompiledRefs.resolveValue(arg.value(), match, matchCount, vars);
-            resolved[i] = arg.bytes() || given == null || given instanceof TypedValue.Events
-                    ? given
-                    : TypedValue.utf8(given.asUtf8());
-        }
+        final TypedValue[] resolved = resolve(value.args(), match, matchCount);
 
         // The parameters are declarations scoped to the callee's body (design 35 §4).
         vars.push();
@@ -1393,6 +1401,91 @@ final class Body {
         }
         body(target.body(), match, matchCount, content, out, inputBase, ignoreErrors, depth);
         vars.pop();
+    }
+
+    /// Resolve a call's or an apply's arguments in the scope they are written in. Bytes are handed
+    /// on as they are, held or over a source (design 51 M5), and so are a reader's events, whatever
+    /// holds them, a parameter or a collection, which only the run knows (step 3c); anything else
+    /// as text.
+    private TypedValue[] resolve(final CompiledOp.Arg[] args, final MatchResult match, final int matchCount) {
+        final TypedValue[] resolved = new TypedValue[args.length];
+        for (int i = 0; i < resolved.length; i++) {
+            final CompiledOp.Arg arg = args[i];
+            final TypedValue given = CompiledRefs.resolveValue(arg.value(), match, matchCount, vars);
+            resolved[i] = arg.bytes() || given == null || given instanceof TypedValue.Events
+                    ? given
+                    : TypedValue.utf8(given.asUtf8());
+        }
+        return resolved;
+    }
+
+    /// Dispatch an apply that passes arguments, or one that passes none inside a dispatch that did:
+    /// its arguments are in force while its level dispatches, and the outer apply's again after
+    /// (design 52 F1).
+    private void applyPassing(final CompiledOp.Apply op,
+                              final boolean records,
+                              final MatchResult match,
+                              final int matchCount,
+                              final TypedValue content,
+                              final Output out,
+                              final long inputBase,
+                              final boolean ignoreErrors,
+                              final int depth) {
+        final CompiledOp.Arg[] outerArgs = passing;
+        final TypedValue[] outerValues = passed;
+        passed = resolve(op.args(), match, matchCount);
+        passing = op.args();
+        try {
+            if (records) {
+                applyRecords(op, match, matchCount, content, out, inputBase, ignoreErrors, depth);
+            } else {
+                apply(op, match, matchCount, content, out, inputBase, ignoreErrors, depth);
+            }
+        } finally {
+            passing = outerArgs;
+            passed = outerValues;
+        }
+    }
+
+    /// Run the root level's dispatch with the arguments of the document's apply-templates in force
+    /// (design 52 F1), resolved in the source template's scope once its prologue has run, as an
+    /// apply in a body resolves its own before its level dispatches.
+    ///
+    /// @param args     the document's apply-templates' arguments
+    /// @param dispatch the root level's dispatch over the input
+    void withRootArguments(final CompiledOp.Arg[] args, final Runnable dispatch) {
+        if (args.length == 0) {
+            dispatch.run();
+            return;
+        }
+        passed = resolve(args, MatchResult.empty(), 0);
+        passing = args;
+        try {
+            dispatch.run();
+        } finally {
+            passing = CompiledOp.NO_ARGS;
+            passed = null;
+        }
+    }
+
+    /// Set the parameters a template reached by dispatch declares from the arguments of the apply
+    /// that reached it (design 52 F1). Its entry has declared each, its default or unset; one the
+    /// apply passes is set, and to nothing where the argument reads nothing, as a call's is. An
+    /// argument the template does not declare is passed over, as XSLT passes it over.
+    ///
+    /// @param candidate the template entered
+    void bindArguments(final CompiledTemplate candidate) {
+        if (passing.length == 0) {
+            return;
+        }
+        for (final VarName param : candidate.params()) {
+            for (int i = 0; i < passing.length; i++) {
+                if (passing[i].name().equals(param)) {
+                    vars.set(param, passed[i]);
+                    break;
+                }
+            }
+        }
     }
 
     /// Hand some content to another set of templates.

@@ -110,6 +110,10 @@ final class ReferenceCheck {
     /// While a template's `conditions` are walked, its own captures and declarations, which are bound
     /// only once the conditions have taken the match; null elsewhere.
     private Set<String> unboundInConditions;
+
+    // The template's own parameters while its conditions are checked: bound on entry, which is
+    // after the conditions have taken the match (design 52 F1)
+    private Set<String> paramsInConditions;
     /// This template's captures that declare a kind (design 25 §9), by name.
     private final Map<String, Cast> ownCasts = new HashMap<>();
     private final List<String> documentTemplates = new ArrayList<>();
@@ -293,9 +297,14 @@ final class ReferenceCheck {
             for (final Declaration declaration : template.declarations()) {
                 unboundInConditions.add(declaration.name());
             }
+            paramsInConditions = new HashSet<>();
+            for (final Template.ParamDecl param : template.param()) {
+                paramsInConditions.add(param.name());
+            }
             body(template.conditions().let());
             condition(template.conditions().test());
             unboundInConditions = null;
+            paramsInConditions = null;
         }
         for (final CaptureBinding capture : template.captures()) {
             bind(capture.name());
@@ -382,9 +391,9 @@ final class ReferenceCheck {
                     final String name = param.value() == null ? null : param.value().bareName();
                     if (name != null && dispatchReads.reader(template, name) != null) {
                         throw new ConfigException("Template '" + templateName + "' hands '" + name + "', a reader's"
-                                + " events, to an apply-templates as its parameter '" + param.name() + "', which"
-                                + " binds nothing as the run goes: hand them to a call-template (design 51"
-                                + " step 3c)");
+                                + " events, to an apply-templates as its parameter '" + param.name() + "', where"
+                                + " the compile does not follow what the templates it reaches read of them: hand"
+                                + " them to a call-template (design 51 step 3c)");
                     }
                     read(param.value());
                 }
@@ -656,6 +665,12 @@ final class ReferenceCheck {
     // Conditions are decided before their template's captures and declarations are bound, so a read of
     // one there would be the previous match's value (design 51 §6.3)
     private void boundBeforeConditions(final String name) {
+        if (paramsInConditions != null && name != null && paramsInConditions.contains(name)) {
+            throw new ConfigException("Template '" + templateName + "' reads its parameter '" + name + "' in its"
+                    + " conditions, but its parameters are bound only once the conditions have taken the match,"
+                    + " so it would read the caller's: test the parameter in the body, as an XSLT match pattern"
+                    + " cannot read a template's parameter either (design 52 F1)");
+        }
         if (unboundInConditions != null && name != null && unboundInConditions.contains(name)) {
             throw new ConfigException("Template '" + templateName + "' reads '" + name + "' in its conditions,"
                     + " but its captures and declarations are bound only once the conditions have taken the"

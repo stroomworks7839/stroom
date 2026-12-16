@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Events>
+  <Event><Device><IPAddress>10.0.0.1</IPAddress><Data Name="FileNo" Value="7"/></Device><User><Id>alice</Id></User></Event>
+  <Event><Device><IPAddress>10.0.0.2</IPAddress></Device><User><Id>bob</Id></User><Note>kept <b>as</b> is</Note></Event>
+</Events>

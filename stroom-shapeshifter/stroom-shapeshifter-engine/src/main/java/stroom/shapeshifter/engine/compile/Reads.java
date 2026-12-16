@@ -184,8 +184,9 @@ final class Reads {
 
     /// Whether a body, however deep, hands a name on whole (design 51 step 3c): as a parameter of
     /// a template called, or a value put, appended or inserted. A reader's events handed on are
-    /// read where they are dispatched next, which the compile does not follow. An apply-templates'
-    /// parameter binds nothing as the run goes, and the reference check refuses them there.
+    /// read where they are dispatched next, which the compile does not follow. Handed to an
+    /// apply-templates as a parameter, they would reach templates the compile does not follow
+    /// either, and the reference check refuses them there.
     ///
     /// @param body the body
     /// @param name the name

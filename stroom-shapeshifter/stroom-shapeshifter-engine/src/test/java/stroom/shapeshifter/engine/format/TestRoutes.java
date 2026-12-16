@@ -158,6 +158,80 @@ class TestRoutes {
         assertThat(walked(routes("[0]"), value)).isEmpty();
     }
 
+    /// An XML element's child whose name did not repeat is the one value, not a list of one (X2),
+    /// a map or its text alike, and `[*]` or `[0]` reaches it as the XML reader does (X3), in a
+    /// value handed on as much as in the reader (design 52 F2, which found a record's lone child
+    /// passed over).
+    @Test
+    void aLoneChildOfAMarkedElementIsReachedByEveryElementOrTheFirstAsAListOfOne() {
+        final TypedValue.Map lone = new TypedValue.Map();
+        lone.put(TypedValue.of("@name"), TypedValue.of("user"));
+        lone.markElement();
+        final TypedValue.Map record = new TypedValue.Map();
+        record.put(TypedValue.of("data"), lone);
+        record.put(TypedValue.of("note"), TypedValue.of("abc"));
+        record.markElement();
+        final List<TypedValue> reached = new ArrayList<>();
+
+        routes("data[*]").walk(record, (route, at) -> reached.add(at));
+        routes("data[0]").walk(record, (route, at) -> reached.add(at));
+        routes("data[1]").walk(record, (route, at) -> reached.add(at));
+        routes("note[*]").walk(record, (route, at) -> reached.add(at));
+        routes("note[0]").walk(record, (route, at) -> reached.add(at));
+
+        assertThat(reached).containsExactly(lone, lone, TypedValue.of("abc"), TypedValue.of("abc"));
+    }
+
+    /// A lone element handed on by itself has no parent to say what it stood for, so its own mark
+    /// does: the root's `[*]` reaches it once.
+    @Test
+    void aMarkedElementHandedOnAloneIsReachedAsAListOfOne() {
+        final TypedValue.Map lone = new TypedValue.Map();
+        lone.markElement();
+        final List<TypedValue> reached = new ArrayList<>();
+
+        routes("[*]").walk(lone, (route, at) -> reached.add(at));
+
+        assertThat(reached).containsExactly(lone);
+    }
+
+    /// A map no XML reader marked, a JSON object, is no list: the JSON reader reaches nothing by
+    /// `[*]` over an object, and a value handed on is walked the same.
+    @Test
+    void anUnmarkedMapIsNoListOfOne() {
+        final TypedValue.Map object = new TypedValue.Map();
+        object.put(TypedValue.of("name"), TypedValue.of("user"));
+        final TypedValue.Map record = new TypedValue.Map();
+        record.put(TypedValue.of("data"), object);
+        final List<TypedValue> reached = new ArrayList<>();
+
+        routes("data[*]").walk(record, (route, at) -> reached.add(at));
+
+        assertThat(reached).isEmpty();
+    }
+
+    /// A copy keeps the mark, as a variable's copy of an element's value must (design 35 §11).
+    @Test
+    void aCopyOfAMarkedElementIsMarked() {
+        final TypedValue.Map lone = new TypedValue.Map();
+        lone.markElement();
+
+        assertThat(lone.copy().isElement()).isTrue();
+        assertThat(new TypedValue.Map().copy().isElement()).isFalse();
+    }
+
+    /// An emptied map is no element's value: what an author builds in it after is theirs, however
+    /// it is reused (a `clear`, or a parked collection taken again).
+    @Test
+    void aClearedElementIsNoLongerMarked() {
+        final TypedValue.Map map = new TypedValue.Map();
+        map.markElement();
+
+        map.clear();
+
+        assertThat(map.isElement()).isFalse();
+    }
+
     private static Routes routes(final String... routes) {
         return Routes.of(parsed(routes));
     }

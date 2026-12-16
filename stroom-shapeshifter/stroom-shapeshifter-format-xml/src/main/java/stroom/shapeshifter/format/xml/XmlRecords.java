@@ -621,6 +621,7 @@ final class XmlRecords implements Records {
         if (projection.member(TEXT) != null && holdsText(text, attributes, children)) {
             map.put(TEXT_KEY, TypedValue.of(text.toString()));
         }
+        map.markElement();
         return map;
     }
 

@@ -1,0 +1,159 @@
+{
+ "name": "s14_count_first",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000014-0000-0000-0000-000000000001",
+   "name": "document",
+   "declarations": [
+    {
+     "name": "seen",
+     "type": "list"
+    }
+   ],
+   "match": "source",
+   "body": [
+    {
+     "call": {
+      "function": "xml",
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "name": "events"
+     }
+    },
+    {
+     "apply-templates": {
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "var_id": "events",
+          "group": 0
+         }
+        }
+       ]
+      },
+      "mode": "count"
+     }
+    },
+    {
+     "element": {
+      "name": "events",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "count",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "size": {
+               "of": "seen"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000014-0000-0000-0000-000000000002",
+   "name": "counted",
+   "mode": "count",
+   "match": {
+    "path": "record[*]"
+   },
+   "body": [
+    {
+     "append": {
+      "name": "seen",
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "user"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000014-0000-0000-0000-000000000003",
+   "name": "record",
+   "mode": "top",
+   "match": {
+    "path": "record[*]"
+   },
+   "body": [
+    {
+     "element": {
+      "name": "event",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "user",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "label": "user"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

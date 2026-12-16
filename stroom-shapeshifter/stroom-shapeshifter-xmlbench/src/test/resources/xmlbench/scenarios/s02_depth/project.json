@@ -1,0 +1,300 @@
+{
+ "name": "s02_depth",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000002-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "nodes",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000002-0000-0000-0000-000000000002",
+   "name": "top",
+   "mode": "top",
+   "param": [
+    {
+     "name": "depth",
+     "default": "0"
+    }
+   ],
+   "declarations": [
+    {
+     "name": "child_depth",
+     "type": "scalar"
+    }
+   ],
+   "match": {
+    "path": "node[*]"
+   },
+   "body": [
+    {
+     "element": {
+      "name": "n",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "name",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "label": "@name"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "depth",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "depth",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "add": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "var_id": "depth",
+           "group": 0
+          }
+         }
+        ]
+       },
+       {
+        "parts": [
+         {
+          "text": "1"
+         }
+        ]
+       }
+      ],
+      "name": "child_depth"
+     }
+    },
+    {
+     "apply-templates": {
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "node"
+         }
+        }
+       ]
+      },
+      "mode": "node",
+      "with-param": [
+       [
+        "depth",
+        {
+         "parts": [
+          {
+           "capture": {
+            "var_id": "child_depth",
+            "group": 0
+           }
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000002-0000-0000-0000-000000000003",
+   "name": "node",
+   "mode": "node",
+   "param": [
+    {
+     "name": "depth",
+     "default": "0"
+    }
+   ],
+   "declarations": [
+    {
+     "name": "deeper",
+     "type": "scalar"
+    }
+   ],
+   "match": "path",
+   "body": [
+    {
+     "element": {
+      "name": "n",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "name",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "label": "@name"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "depth",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "depth",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "add": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "var_id": "depth",
+           "group": 0
+          }
+         }
+        ]
+       },
+       {
+        "parts": [
+         {
+          "text": "1"
+         }
+        ]
+       }
+      ],
+      "name": "deeper"
+     }
+    },
+    {
+     "apply-templates": {
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "node"
+         }
+        }
+       ]
+      },
+      "mode": "node",
+      "with-param": [
+       [
+        "depth",
+        {
+         "parts": [
+          {
+           "capture": {
+            "var_id": "deeper",
+            "group": 0
+           }
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

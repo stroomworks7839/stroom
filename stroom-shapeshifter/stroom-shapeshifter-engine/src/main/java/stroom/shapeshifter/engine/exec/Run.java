@@ -255,7 +255,8 @@ public final class Run {
         if (plan.stream() != null) {
             streamRoot(plan, rootIgnoreErrors, input, wholeBuffer);
         } else {
-            dispatchInput(roots, rootDispatch, rootIgnoreErrors, input, wholeBuffer);
+            body.withRootArguments(plan.args(),
+                    () -> dispatchInput(roots, rootDispatch, rootIgnoreErrors, input, wholeBuffer));
         }
 
         // And what comes after it, closing the opened elements on the way back up.

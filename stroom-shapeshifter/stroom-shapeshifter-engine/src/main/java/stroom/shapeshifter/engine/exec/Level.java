@@ -333,6 +333,8 @@ final class Level {
     private void enter(final CompiledTemplate candidate) {
         if (candidate.declared().length > 0) {
             vars.push(candidate.declared(), candidate.initial());
+            // Its parameters are among them, at their defaults; the apply's arguments set them
+            body.bindArguments(candidate);
         }
     }
 

@@ -453,6 +453,69 @@ class EngineBehaviourTest {
         assertThat(result.output()).isEqualTo("row=a;row=b;");
     }
 
+    /// An apply's `with-param` binds the parameters the template it reaches declares, as a call's
+    /// does; one it does not pass is the default (design 52 F1, which found both read as absent).
+    @Test
+    void applyTemplatesPassesItsParametersToTheTemplateItReaches() {
+        final String json = """
+                {
+                  "name": "apply-params", "version": 3,
+                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "templates": [
+                    {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                   "mode": "row"WITH}}]},
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
+                     "param": [{"name": "label"}, {"name": "sep", "default": "="}],
+                     "match": {"delimiter": {"delimiter": "\\n"}},
+                     "body": [{"value-of": {"parts": [
+                       {"capture": {"var_id": "label", "group": 0}},
+                       {"capture": {"var_id": "sep", "group": 0}},
+                       {"capture": {"group": 1}},
+                       {"text": ";"}]}}]}
+                  ]
+                }
+                """;
+        final Run passed = run(json.replace("WITH",
+                ", \"with-param\": [[\"label\", {\"parts\": [{\"text\": \"row\"}]}]]"), "a\nb\n");
+        final Run none = run(json.replace("WITH", ""), "a\nb\n");
+
+        assertThat(passed.output()).isEqualTo("row=a;row=b;");
+        assertThat(none.output()).isEqualTo("=a;=b;");
+    }
+
+    /// An apply's arguments bind the templates its own level reaches and no deeper: a dispatch
+    /// that passes none, inside one that did, finds its parameter of the same name its default
+    /// (XSLT's parameters, not its tunnel parameters).
+    @Test
+    void applyTemplatesParametersDoNotTunnel() {
+        final Run result = run("""
+                {
+                  "name": "no-tunnel", "version": 3,
+                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "templates": [
+                    {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                       "mode": "row", "with-param": [["label", {"parts": [{"text": "outer"}]}]]}}]},
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
+                     "param": [{"name": "label"}],
+                     "match": {"delimiter": {"delimiter": "\\n"}},
+                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "label", "group": 0}},
+                                                      {"text": ":"}]}},
+                              {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                                                   "mode": "field"}}]},
+                    {"id": "00000000-0000-0000-0000-000000000003", "name": "field", "mode": "field",
+                     "param": [{"name": "label", "default": "none"}],
+                     "match": {"regex": {"pattern": ".+"}},
+                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "label", "group": 0}},
+                                                      {"text": ";"}]}}]}
+                  ]
+                }
+                """, "a\nb\n");
+
+        assertThat(result.output()).isEqualTo("outer:none;outer:none;");
+    }
+
     @Test
     void parametersDoNotOutliveTheCall() {
         // Each call gets its own scope, so one call's arguments cannot be read by the next.

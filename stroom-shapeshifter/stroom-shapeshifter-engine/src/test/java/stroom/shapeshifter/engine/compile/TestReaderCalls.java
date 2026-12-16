@@ -164,15 +164,15 @@ class TestReaderCalls {
 
     @Test
     void aReadersEventsAreNotAnApplyTemplatesParameter() {
-        // Which binds nothing as the run goes, so they would go nowhere
+        // The templates it reaches are not followed by the compile, so what they read of them is unknown
         final String body = then(call("lines", DOCUMENT, null, null), DISPATCH.replace("\"mode\"",
                 "\"with-param\": [[\"rows\", " + READ + "]], \"mode\""));
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' hands 'read', a reader's events, to an apply-templates as its"
-                            + " parameter 'rows', which binds nothing as the run goes: hand them to a call-template"
-                            + " (design 51 step 3c)");
+                            + " parameter 'rows', where the compile does not follow what the templates it reaches"
+                            + " read of them: hand them to a call-template (design 51 step 3c)");
     }
 
     @Test

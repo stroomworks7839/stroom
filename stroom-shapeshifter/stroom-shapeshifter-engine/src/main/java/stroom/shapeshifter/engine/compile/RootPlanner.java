@@ -96,7 +96,7 @@ final class RootPlanner {
         final boolean binary = readsBinary(project, formats, reads);
         if (source == null) {
             return new RootPlan(dispatch, roots, ignoreErrors, NO_BODIES,
-                    new CompiledOp.Element[0], NO_BODIES, null, binary, false, null);
+                    new CompiledOp.Element[0], NO_BODIES, null, binary, false, null, CompiledOp.NO_ARGS);
         }
         if (streamRoot(source.template(), reads)) {
             // The configuration's own flag alone: each apply-templates in the body adds its own, as
@@ -104,11 +104,12 @@ final class RootPlanner {
             final boolean once = readsOnce(source.template(), documentReads, reads);
             return new RootPlan(dispatch, new CompiledTemplate[0], project.source().ignoreErrors(), NO_BODIES,
                     new CompiledOp.Element[0], NO_BODIES, source, binary, once,
-                    seek(source.template(), once, formats, reads));
+                    seek(source.template(), once, formats, reads), CompiledOp.NO_ARGS);
         }
         final List<CompiledOp[]> prologues = new ArrayList<>();
         final List<CompiledOp.Element> opened = new ArrayList<>();
         final List<CompiledOp[]> tails = new ArrayList<>();
+        CompiledOp.Arg[] args = CompiledOp.NO_ARGS;
         CompiledOp[] level = source.body();
         while (true) {
             final int at = indexOfApplyOrEnclosingElement(level);
@@ -123,12 +124,15 @@ final class RootPlanner {
                 opened.add(element);
                 level = element.body();
             } else {
+                args = level[at] instanceof final CompiledOp.ApplyRecords records
+                        ? records.apply().args()
+                        : ((CompiledOp.Apply) level[at]).args();
                 break;
             }
         }
         return new RootPlan(dispatch, roots, ignoreErrors,
                 prologues.toArray(NO_BODIES), opened.toArray(new CompiledOp.Element[0]),
-                tails.toArray(NO_BODIES), null, binary, false, null);
+                tails.toArray(NO_BODIES), null, binary, false, null, args);
     }
 
     /// What makes a stream root's document seek in its input (design 51 M1, step 1a): anything it

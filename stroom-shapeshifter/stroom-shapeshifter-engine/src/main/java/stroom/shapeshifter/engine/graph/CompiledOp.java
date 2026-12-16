@@ -68,6 +68,9 @@ public sealed interface CompiledOp {
     /// Shared empty, for a call whose target declares no parameters.
     CallTemplate.Param[] EMPTY_PARAMS = new CallTemplate.Param[0];
 
+    /// No arguments: an apply or a call that passes none.
+    Arg[] NO_ARGS = new Arg[0];
+
     /// Write a literal: a UTF-8-tagged value; the sink's encoding decides its bytes (design 25).
     record Text(TypedValue value) implements CompiledOp {
 
@@ -113,6 +116,7 @@ public sealed interface CompiledOp {
         private final boolean locatable;
         private final Dispatch dispatch;
         private final String template;
+        private final Arg[] args;
         private CompiledTemplate[] candidates = EMPTY_CANDIDATES;
         private Encoding handedIn;
         private CompiledTemplate[][] byReading;
@@ -132,18 +136,22 @@ public sealed interface CompiledOp {
         ///                           source default, or the version default, resolved once (D36)
         /// @param template           the name of the template whose body holds the apply, which a
         ///                           chain that reaches the depth limit is said by (design 50 S19)
+        /// @param args               its `with-param`, each bound on entry to whichever template
+        ///                           matches, where that template declares the parameter (design 52 F1)
         public Apply(final ApplyDirective directive,
               final CompiledRef select,
               final boolean wholeParentContent,
               final boolean locatable,
               final Dispatch dispatch,
-              final String template) {
+              final String template,
+              final Arg[] args) {
             this.directive = directive;
             this.select = select;
             this.wholeParentContent = wholeParentContent;
             this.locatable = locatable;
             this.dispatch = dispatch;
             this.template = template;
+            this.args = args;
         }
 
         /// Bind the templates this apply dispatches to, once the whole project has compiled.
@@ -237,6 +245,13 @@ public sealed interface CompiledOp {
         /// @return the template's name
         public String template() {
             return template;
+        }
+
+        /// The apply's arguments, in the order written. The compiler's array, never written.
+        ///
+        /// @return the arguments, [#NO_ARGS] where it passes none
+        public Arg[] args() {
+            return args;
         }
 
         /// The templates answering this apply's mode, in authored order.
@@ -334,7 +349,7 @@ public sealed interface CompiledOp {
 
     }
 
-    /// One argument of a [CallTemplate].
+    /// One argument of a [CallTemplate] or an [Apply].
     ///
     /// @param name  the parameter it binds
     /// @param value what it binds it to

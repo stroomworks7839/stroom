@@ -491,6 +491,18 @@ public final class Compiler {
             }
             initial.add(start);
         }
+        // A template reached by dispatch declares its parameters on entry, each its default or
+        // unset, and the apply that reached it sets those it passes (design 52 F1). One called by
+        // name has them bound by its call instead, which knows what the call site supplies.
+        final List<VarName> params = new ArrayList<>();
+        if (!template.named()) {
+            for (final Template.ParamDecl param : template.param()) {
+                final VarName name = names.intern(param.name());
+                params.add(name);
+                declared.add(name);
+                initial.add(param.defaultValue() == null ? null : TypedValue.of(param.defaultValue()));
+            }
+        }
         // A reader's events are the template's own, declared in place by its call (design 51
         // M16): unset on every entry, as a declaration is, so that a dispatch never reads events
         // another entry bound
@@ -528,7 +540,8 @@ public final class Compiler {
                 clear.toArray(VarName[]::new),
                 declared.toArray(VarName[]::new),
                 initial.toArray(TypedValue[]::new),
-                readers.toArray(VarName[]::new));
+                readers.toArray(VarName[]::new),
+                params.toArray(VarName[]::new));
     }
 
     // A stream root reads the input's bytes as stored (design 50 Q-P9), and a source decoded to
