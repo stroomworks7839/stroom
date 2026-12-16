@@ -187,6 +187,10 @@ public final class ShapeshifterAuthoringStories {
         ShapeshifterEditorStories.selectTemplate(play, "document");
         play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP))
                 .not().toBeNull());
+        // Entered as the document, not dispatched: its own dispatch into its mode, the default,
+        // is no site of it (design 48 §9), so the note is not `dispatched from the document, document`
+        play.waitFor(() -> play.expect(play.getByText(TextMatch.regex("^entered as the document( · .*)?$"),
+                ".template-strip__note")).toBeVisible());
     }
 
     /// §5.3 step 7. The `apply-templates` card it arrived with, selecting nothing — and the help

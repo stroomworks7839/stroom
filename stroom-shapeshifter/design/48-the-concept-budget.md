@@ -415,11 +415,18 @@ refused: ignore errors and buffer size stay in Settings, Advanced is itself an e
 adds stay (C8), and C5 shows a template's results once there is a run, which from stage 5 there
 always is.
 
-### Still wrong
+### Found, and fixed
 
-- **The document says it is dispatched from itself, at stages 6 to 8.** A blank project's document
-  dispatches `$0` into the default mode, which is its own, so its strip's note reads
-  `dispatched from the document, document` (`TemplateStripController.dispatchedFrom` lists the
-  document, then every site dispatching into its mode), and is cut off at the strip's edge besides.
-  It goes at stage 10, when the dispatch is pointed at `kv`. Not fixed here; it is a finding for
-  the strip's owner, design 44.
+- **The document said it was dispatched from itself, at stages 6 to 8.** A blank project's
+  document dispatches `$0` into the default mode, which is its own, and the strip listed every
+  site dispatching into a template's mode, so the document's note read `dispatched from the
+  document, document`, cut off at the strip's edge. The engine never dispatches into the
+  document's template (`RootPlanner` sets it apart from every mode's): it is entered. Its strip
+  now says `entered as the document`, and rung 1's stage 6 holds it to that.
+
+  The note is `Modes.reachedNote` now, and the rule under it, `Modes.reachedFrom`, follows the
+  engine's. The document is named as a site of the templates with no mode where the engine
+  dispatches the input to them by itself: where there is no document template, or its body has
+  no `apply-templates` at its top level or inside its elements, the only places the engine looks
+  for the root's. A template called by name is not dispatched at all, and says `called by name`;
+  it had been given the sites of its mode. `ModesTest` holds each case.

@@ -58,6 +58,11 @@ class ModesTest {
                 ApplyDirective.DEFAULT_MAX_DEPTH, false, dispatch));
     }
 
+    private static Template documentTemplate(final List<OutputNode> body) {
+        return new Template(ProjectText.newId(), "document", null, false, null, null,
+                new MatchExpression.Source(), null, null, null, body, null, false);
+    }
+
     private static Template template(final String name, final String mode, final List<OutputNode> body) {
         return new Template(ProjectText.newId(), name, mode, false, null, null,
                 new MatchExpression.Regex("a", null, 0), null, null, null, body, null, false);
@@ -317,6 +322,76 @@ class ModesTest {
         assertThat(Modes.dispatchSites(project, "kv")).containsExactly("doc");
         assertThat(Modes.dispatchSites(project, "cols")).containsExactly("rec");
         assertThat(Modes.dispatchSites(project, "nowhere")).isEmpty();
+    }
+
+    @Test
+    void theDocumentsTemplateIsEnteredNotDispatched() {
+        // A blank project's document dispatches into its own mode, the default; the engine never
+        // dispatches into the document's template, so that is no site of it (design 48 §9)
+        final Template document = documentTemplate(List.of(apply(null)));
+        final Template pair = template("pair", null, List.of());
+        final Project project = new Project("p", 5, null, List.of(document, pair), null);
+
+        assertThat(Modes.reachedFrom(project, document)).isEmpty();
+        assertThat(Modes.reachedNote(project, document)).isEqualTo("entered as the document");
+        // A template it dispatches into is reached from it, by its name, and not from the document
+        // a second time
+        assertThat(Modes.reachedNote(project, pair)).isEqualTo("dispatched from document");
+    }
+
+    @Test
+    void withoutADocumentTemplateTheTemplatesWithNoModeAreTheRoots() {
+        final Template root = template("root", null, List.of(apply("kv")));
+        final Template pair = template("pair", "kv", List.of(apply(null)));
+        final Project project = new Project("p", 5, null, List.of(root, pair), null);
+
+        assertThat(Modes.reachedFrom(project, root)).containsExactly("the document", "pair");
+        assertThat(Modes.reachedFrom(project, pair)).containsExactly("root");
+    }
+
+    @Test
+    void aDocumentThatDispatchesNowhereTheEngineLooksLeavesTheRootsToTheDocument() {
+        // The engine takes the root's dispatch from the document's top level or its elements
+        // alone (RootPlanner.applyDirective); without one there, it dispatches the input into the
+        // templates with no mode, whatever else the document's body holds
+        final Template pair = template("pair", null, List.of());
+        final Project empty = new Project("p", 5, null, List.of(
+                documentTemplate(List.of(new Element("records", null, false, List.of()))), pair), null);
+        final Project guarded = new Project("p", 5, null, List.of(
+                documentTemplate(List.of(new If(null, List.of(apply("kv"))))), pair), null);
+
+        assertThat(Modes.reachedNote(empty, pair)).isEqualTo("dispatched from the document");
+        assertThat(Modes.reachedNote(guarded, pair)).isEqualTo("dispatched from the document");
+    }
+
+    @Test
+    void aDispatchInsideTheDocumentsElementIsTheRootsOwn() {
+        // `element records { apply-templates in kv }`: the input goes to kv, not the default mode
+        final Template stray = template("stray", null, List.of());
+        final Project project = new Project("p", 5, null, List.of(
+                documentTemplate(List.of(new Element("records", null, false, List.of(apply("kv"))))), stray), null);
+
+        assertThat(Modes.reachedNote(project, stray)).isEqualTo("nothing applies into mode default");
+    }
+
+    @Test
+    void aTemplateCalledByNameIsNotDispatched() {
+        // No match: it runs by call-template alone, though the root dispatches into its mode
+        final Template helper = new Template(ProjectText.newId(), "helper", null, false, null, null,
+                null, null, null, null, List.of(), null, false);
+        final Project project = new Project("p", 5, null, List.of(
+                template("root", null, List.of(apply(null))), helper), null);
+
+        assertThat(Modes.reachedFrom(project, helper)).isEmpty();
+        assertThat(Modes.reachedNote(project, helper)).isEqualTo("called by name");
+    }
+
+    @Test
+    void aTemplateNothingDispatchesIntoIsReachedFromNothing() {
+        final Project project = new Project("p", 5, null, List.of(
+                documentTemplate(List.of(apply("kv"))), template("stray", "lost", List.of())), null);
+
+        assertThat(Modes.reachedNote(project, project.templates().get(1))).isEqualTo("nothing applies into mode lost");
     }
 
     @Test

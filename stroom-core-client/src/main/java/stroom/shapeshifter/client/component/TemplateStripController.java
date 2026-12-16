@@ -335,8 +335,8 @@ public class TemplateStripController extends Controller {
             closeTitle();
         }
         view.setHeader("Template", host.colour(template.id()), template.name(), "mode " + Modes.label(template.mode()),
-                dispatchedNote(project, template) + runNote(project, template),
-                dispatchedNote(project, template) + runTitle(template));
+                Modes.reachedNote(project, template) + runNote(project, template),
+                Modes.reachedNote(project, template) + runTitle(template));
         view.setMatch(Templates.kind(template.match()), Templates.describe(template.match()),
                 Templates.describeConditionsAndLimits(template), !Templates.unconditional(template),
                 readOnly
@@ -403,10 +403,6 @@ public class TemplateStripController extends Controller {
     /// @param index The card's position in the body.
     public void revealCard(final int index) {
         bodyPresenter.revealCard(index);
-    }
-
-    private static String dispatchedNote(final Project project, final Template template) {
-        return "dispatched from " + dispatchedFrom(project, template);
     }
 
     // After a run that has something to say of this template, what it made of it, in the few
@@ -844,18 +840,6 @@ public class TemplateStripController extends Controller {
             }
         }
         return false;
-    }
-
-    /// The static complement to breadcrumb ancestry: the sites whose apply-templates dispatch
-    /// into this template's mode — "record (body pos 3)" — or the document for the root.
-    static String dispatchedFrom(final Project project, final Template template) {
-        final List<String> sites = new ArrayList<>(Modes.dispatchSites(project, template.mode()));
-        if (template.mode() == null) {
-            sites.add(0, "the document");
-        }
-        return sites.isEmpty()
-                ? "nothing applies into mode " + Modes.label(template.mode())
-                : String.join(", ", sites);
     }
 
     // The path a template's match becomes on the line: at its mode's route, as a new template's is

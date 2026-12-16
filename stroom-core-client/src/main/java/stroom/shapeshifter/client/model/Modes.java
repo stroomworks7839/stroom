@@ -55,6 +55,9 @@ public final class Modes {
     public static final String HELP =
             "Templates in a mode are dispatched only by apply-templates sites naming it.";
 
+    // How the strip names the document as a site
+    private static final String THE_DOCUMENT = "the document";
+
     private Modes() {
     }
 
@@ -332,6 +335,73 @@ public final class Modes {
         return match != null
                && !(match instanceof MatchExpression.Path)
                && !(match instanceof MatchExpression.Source);
+    }
+
+    /// How a template is reached, as its strip says it: entered as the document, called by name,
+    /// or dispatched from the sites [#reachedFrom] names.
+    ///
+    /// @param project The project.
+    /// @param template The template.
+    /// @return The note.
+    public static String reachedNote(final Project project, final Template template) {
+        if (template.match() instanceof MatchExpression.Source) {
+            return "entered as the document";
+        }
+        if (template.named()) {
+            return "called by name";
+        }
+        final List<String> sites = reachedFrom(project, template);
+        return sites.isEmpty()
+                ? "nothing applies into mode " + label(template.mode())
+                : "dispatched from " + String.join(", ", sites);
+    }
+
+    /// The sites a template is dispatched from: those dispatching into its mode, and the document
+    /// itself where the engine dispatches the input into the templates with no mode.
+    ///
+    /// The document's own template is entered, not dispatched: the engine sets it apart from every
+    /// mode's templates, so its own dispatch into its mode is not a site of it. A template called
+    /// by name is not dispatched either. The engine dispatches the input into the templates with no
+    /// mode unless the document's template dispatches it elsewhere, by an `apply-templates` at its
+    /// top level or inside its elements (`RootPlanner.applyDirective`); where it does so into no
+    /// mode, that dispatch is already one of the sites.
+    ///
+    /// @param project The project.
+    /// @param template The template.
+    /// @return The sites, the document first where it is one; none where nothing dispatches it.
+    public static List<String> reachedFrom(final Project project, final Template template) {
+        if (template.match() instanceof MatchExpression.Source || template.named()) {
+            return List.of();
+        }
+        final List<String> sites = new ArrayList<>(dispatchSites(project, template.mode()));
+        if (template.mode() == null && documentDispatchesNowhere(project)) {
+            sites.add(0, THE_DOCUMENT);
+        }
+        return sites;
+    }
+
+    // Whether the engine dispatches the input into the templates with no mode by itself: there
+    // is no document template, or its body has no dispatch where the engine looks for the root's
+    private static boolean documentDispatchesNowhere(final Project project) {
+        final Template document = document(project);
+        return document == null || rootDispatch(document.body()) == null;
+    }
+
+    // The document's dispatch as the engine finds it: the first apply-templates at the top of the
+    // body, or inside its elements; one inside any other instruction is not the root's
+    private static ApplyDirective rootDispatch(final List<OutputNode> body) {
+        for (final OutputNode node : body) {
+            if (node instanceof final ApplyTemplates apply) {
+                return apply.directive();
+            }
+            if (node instanceof final Element element) {
+                final ApplyDirective inside = rootDispatch(element.body());
+                if (inside != null) {
+                    return inside;
+                }
+            }
+        }
+        return null;
     }
 
     /// The sites that dispatch into a mode, as the strip names them, in the project's order: the

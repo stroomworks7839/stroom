@@ -1578,19 +1578,43 @@ with the leak check. Nothing in them needed changing for it; what design 51 chan
 renames, the guard's link become the condition's, and a fixture field dropped.
 
 - **Design 47's counts** were taken again off each rung's step log, by a rule now written down
-  (design 47 §7.22): 58, 56, 49, 38, 115 and 43 for rungs 1 to 6, 359 where §7.20 had 366, and
+  (design 47 §7.22): 58, 56, 49, 38, 117 and 43 for rungs 1 to 6, 361 where §7.20 had 366, and
   55 for rung 7, counted for the first time. The model moved none of them. The rule reproduces
-  §7.20 for the four rungs whose walks have not changed since. Rungs 4 and 5 come out one and three
-  lower than their history accounts for, and that is recorded as a difference in the counting.
+  §7.20 for every rung once the changes to its walk are taken off, but rung 4, whose 39 was worked
+  out by subtraction rather than counted.
 - **Design 48's concepts** were taken again from rung 1's screenshots (design 48 §9). The blank
   project shows 21 entries where it showed 26, the first template 39 where it showed 45, and the
   built project 45 where it showed 49. What each stage uses is unchanged.
 - **Design 46** points at both.
 
-One finding, left for design 44: until the document's dispatch is pointed at a mode of its own, the
-document's strip says it is dispatched from itself (design 48 §9).
+**Found, and fixed.** Until the document's dispatch was pointed at a mode of its own, the
+document's strip said it was dispatched from itself. The strip now asks `Modes.reachedNote`: the
+document's template is entered, not dispatched, and says so; a template called by name says that;
+and the document is a site of the templates with no mode exactly where the engine dispatches the
+input to them by itself (design 48 §9).
 
-No code changed, so there are no mutants and no gate beyond the stories.
+From the review:
+
+- **The root rule.** The first fix named the document as a site of the templates with no mode only
+  where there was no document template. The engine also dispatches to them where the document's
+  template has no `apply-templates` at its top level or inside its elements, so those templates
+  were told nothing applied into their mode. The rule is now the engine's.
+- **Named templates** were given the sites of their mode, and are now `called by name`. This was
+  older than the change.
+- **The document's note** said `dispatched from the document`, which the model's own words deny;
+  it says `entered as the document`.
+- **Tidying.** The new lookup of the document template is the class's existing one.
+
+Eight mutants, each caught:
+
+- the document's template given the sites of its mode;
+- a named template given them, or not said to be called by name;
+- the document named as a site only where there is no document template, or always;
+- a dispatch inside the document's element not found, or one inside an `if` taken for the root's;
+- the document's note lost, run against rung 1's stage 6, which fails on the note itself.
+
+Every Shapeshifter story, 344, green with the leak check; the client's 320 tests and Checkstyle
+clean.
 
 ### 11.6 After
 

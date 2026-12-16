@@ -1601,12 +1601,14 @@ leak check, and each rung's actions were counted off its last stage's step log (
 by one rule, written down so that it can be applied again:
 
 - every `userEvent` click, clear, typed value and key is one action;
-- a line typed and taken with Enter is two, the typing and the Enter, as §1 counts it;
+- in what is typed at the keyboard, each key is one and each run of text between keys is one, so
+  a line taken with Enter is two, as §1 counts it, and `{Tab}"{Tab}"` is four;
 - the sample pasted into the Data page is one, however many lines it has;
 - `{{` and `[[` are a literal brace and bracket, not keys.
 
 The rule gives §7.20's counts exactly for rungs 1, 2, 3 and 6, whose walks have not changed
-since. It is the first count of rung 7.
+since, and for rung 5 once the changes to its walk since are taken off. It is the first count of
+rung 7.
 
 | rung | fixture | §7.20 | now | what moved it |
 |---|---|---|---|---|
@@ -1614,18 +1616,22 @@ since. It is the first count of rung 7.
 | 2 | `lexer_tokens` | 56 | 56 | |
 | 3 | `classify_alerts` | 49 | 49 | |
 | 4 | `library_parts` | 39 | 38 | nothing in the walk; see below |
-| 5 | `text_019_single_line_split` | 121 | 115 | design 48: three Escapes C10 made needless and C1's limit opened from its link, less the click the folding sections added; that is 118, and see below |
+| 5 | `text_019_single_line_split` | 121 | 117 | design 48: four Escapes C10 made needless and C1's limit opened from its link, less the click the folding sections added |
 | 6 | `progressive_len_records` | 43 | 43 | |
 | 7 | `json_to_xml_native` | — | 55 | first counted: design 46 §6.6b, the read authored on the dispatch's card |
-| | **rungs 1 to 6** | **366** | **359** | |
+| | **rungs 1 to 6** | **366** | **361** | |
 
 Design 51's model changed none of these. Its steps that reached the walks are renames, a guard
 link that became a condition link, and one fixture field dropped: no action was added or taken
 away by them.
 
-**Rungs 4 and 5 do not reconcile.** Rung 4's walk is unchanged since §7.13 counted 41, and §7.14
-took 2 from that for H, giving 39; by the rule above it is 38. Rung 5's changes since §7.20, read
-off the history of its story and the helpers it calls, take 121 to 118; by the rule it is 115. No
-change to either walk accounts for the one and the three, and §7.14 and §7.20 do not say how those
-two counts were taken, so the difference is taken to be in the counting. These are the counts
-from here on, and the rule is the one written above.
+**Rung 4's one.** Rung 4's walk has not changed since §7.13 gave it 41, but that 41 was not
+counted: it is 122 less the tree's 83 actions plus the regex and its Enter, and §7.14's 39 is 41
+less H's 2. Counted, the walk is 38, so the one is in that arithmetic, in the 122 or the 83. 38 is
+the count from here on.
+
+**Rung 5's three, found.** Counted first with a typed run and its keys as one value, rung 5 came to
+115, three below what its history gives. Its walk twice types `{Tab}"{Tab}"`, a quote into each of
+two boxes, which is two values and two keys; counted as four, as §1 counts them, rung 5 is 117, and
+its history accounts for every action. The four Escapes are three in its story and one in the
+dispatch helper it calls twice.
