@@ -46,7 +46,7 @@ class P:
         if mode: t["mode"] = mode
         for k in ("param", "declarations"):
             if k in kw: t[k] = kw.pop(k)
-        t["match"] = match
+        if match is not None: t["match"] = match
         if "captures" in kw: t["captures"] = kw.pop("captures")
         t["body"] = body
         assert not kw, kw
@@ -188,6 +188,9 @@ def setvar(name, *parts): return {"variable": {"name": name, "body": [vo(*parts)
 def iff(test, *then): return {"if": {"test": test, "then": list(then)}}
 def exists(ref): return {"exists": {"select": ref}}
 def eq(left, right): return {"eq": {"left": {"ref": left}, "right": {"ref": right}}}
+def ne(left, right): return {"ne": {"left": {"ref": left}, "right": {"ref": right}}}
+def each(ref): return {"each": {"of": ref}}
+def call(name, params=()): return {"call-template": {"name": name, "with-param": list(params)}}
 
 # One child alone: X2 makes it the one value, not a list of one (design 42 X3).
 DATA_ONE = """
@@ -214,6 +217,22 @@ def s04b_single_child():
   </xsl:template>
   <xsl:template match="record">
     <event time="{data[@name='time']/@value}" user="{data[@name='user']/@value}"/>
+  </xsl:template>""", p)
+
+@scenario
+def s04c_for_each_single():
+    # for-each select="data" over a record with one data child: X2 makes the lone child a value,
+    # a map, and two a list, so the walk is over each of them, one or many (design 52 F4).
+    p = P("s04c_for_each_single")
+    p.source("events", lambda a: [a])
+    p.t("record", {"path": "record[*]"}, [el("event", {"for-each": {"select": R(each(R(lab("data")))), "as": "d",
+        "body": [el("field", at("name", vo(get(R(var("d")), "@name"))))]}})], mode="top")
+    write(p.name, DATA_ONE, """
+  <xsl:template match="/records">
+    <events><xsl:apply-templates select="record"/></events>
+  </xsl:template>
+  <xsl:template match="record">
+    <event><xsl:for-each select="data"><field name="{@name}"/></xsl:for-each></event>
   </xsl:template>""", p)
 
 @scenario
@@ -326,6 +345,44 @@ def s11_group_by():
     </users>
   </xsl:template>""", p)
 
+# Runs of one level, for grouping the adjacent.
+LEVELS = """
+<log>
+  <line><level>INFO</level><msg>start</msg></line>
+  <line><level>INFO</level><msg>ready</msg></line>
+  <line><level>WARN</level><msg>slow</msg></line>
+  <line><level>WARN</level><msg>slower</msg></line>
+  <line><level>WARN</level><msg>stalled</msg></line>
+  <line><level>INFO</level><msg>recovered</msg></line>
+  <line><level>ERROR</level><msg>lost</msg></line>
+</log>"""
+
+@scenario
+def s12_group_adjacent():
+    # for-each-group group-adjacent: the open group held in variables, written by a named template
+    # when a line of another level arrives, and by the source after the last.
+    p = P("s12_group_adjacent")
+    p.source("runs", lambda a: [a, iff(exists(R(var("open_level"))), call("run"))],
+             declarations=[decl("open_level"), decl("open_msgs", "list")])
+    p.t("line", {"path": "line[*]"}, [
+        iff({"and": [exists(R(var("open_level"))), ne(R(var("open_level")), R(lab("level")))]},
+            call("run"), {"clear": {"name": "open_msgs"}}),
+        setvar("open_level", lab("level")),
+        {"append": {"name": "open_msgs", "select": R(lab("msg"))}}], mode="top")
+    # string-join joins the references it is given, not a list's entries, so the text is walked
+    p.t("run", None, [
+        el("run", at("level", vo(var("open_level"))), at("lines", vo({"size": {"of": "open_msgs"}})),
+           at("text", {"for-each": {"select": R(var("open_msgs")), "as": "msg", "body": [
+               iff({"not": {"is-first": {}}}, vo(T(" "))), vo(var("msg"))]}}))])
+    write(p.name, LEVELS, """
+  <xsl:template match="/log">
+    <runs>
+      <xsl:for-each-group select="line" group-adjacent="level">
+        <run level="{current-grouping-key()}" lines="{count(current-group())}" text="{string-join(current-group()/msg, ' ')}"/>
+      </xsl:for-each-group>
+    </runs>
+  </xsl:template>""", p)
+
 @scenario
 def s13_sort():
     # xsl:sort by bytes, descending: parallel lists, one sorted, the other reached by index().
@@ -399,6 +456,144 @@ def s16_identity_override():
       </xsl:if>
     </Device>
   </xsl:template>""")
+
+@scenario
+def s17_any_element():
+    # match="*" and name(): the record picked whole, group 0 (design 52 F3), and its members walked
+    # by key; no route names them.
+    p = P("s17_any_element")
+    p.source("records", lambda a: [a])
+    p.t("record", {"path": "record[*]"}, [el("record", {"for-each": {"select": R(cur()), "as": "v", "as_key": "k",
+        "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("v"))))]}})], mode="top")
+    write(p.name, BATCH, """
+  <xsl:template match="/batch">
+    <records><xsl:apply-templates select="record"/></records>
+  </xsl:template>
+  <xsl:template match="record">
+    <record><xsl:for-each select="*"><field name="{name()}" value="{.}"/></xsl:for-each></record>
+  </xsl:template>""", p)
+
+# Differently named siblings interleaved: what X2's map does not keep (G3).
+INTERLEAVED = """
+<mail>
+  <message><to>alice</to><cc>bob</cc><to>carol</to></message>
+</mail>"""
+
+@scenario
+def s17b_interleaved():
+    # S17's walk where a name repeats around another: each member is walked one or many (F4), and
+    # the map groups the two to's, so the cc that came between them is written after both (G3).
+    p = P("s17b_interleaved")
+    p.source("messages", lambda a: [a])
+    p.t("message", {"path": "message[*]"}, [el("message", {"for-each": {"select": R(cur()), "as": "v",
+        "as_key": "k", "body": [{"for-each": {"select": R(each(R(var("v")))), "as": "each",
+            "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("each"))))]}}]}})], mode="top")
+    write(p.name, INTERLEAVED, """
+  <xsl:template match="/mail">
+    <messages><xsl:apply-templates select="message"/></messages>
+  </xsl:template>
+  <xsl:template match="message">
+    <message><xsl:for-each select="*"><field name="{name()}" value="{.}"/></xsl:for-each></message>
+  </xsl:template>""", p)
+
+AUDIT = """
+<audit>
+  <login user="alice" at="09:00"/>
+  <read user="alice" at="09:07"/>
+  <login user="bob" at="09:05"/>
+  <logout user="bob" at="09:20"/>
+  <logout user="alice" at="09:31"/>
+</audit>"""
+
+@scenario
+def s18_union():
+    # match="login | logout": a template per path, each calling one named template that reads the
+    # record it was called from, group 0 handed on (design 52 F3); the other elements passed over.
+    p = P("s18_union")
+    p.source("edges", lambda a: [a])
+    for kind in ("login", "logout"):
+        p.t(kind, {"path": kind + "[*]"}, [call("edge", [["kind", R(T(kind))]])], mode="top")
+    p.t("edge", None, [el("edge", at("kind", vo(var("kind"))), at("user", vo(get(R(cur()), "@user"))),
+        at("at", vo(get(R(cur()), "@at"))))], param=[{"name": "kind"}])
+    write(p.name, AUDIT, """
+  <xsl:template match="/audit">
+    <edges><xsl:apply-templates select="*"/></edges>
+  </xsl:template>
+  <xsl:template match="login | logout">
+    <edge kind="{name()}" user="{@user}" at="{@at}"/>
+  </xsl:template>
+  <xsl:template match="*"/>""", p)
+
+WRAPPED = """
+<batch>
+  <record><user>alice</user><payload>&lt;detail&gt;&lt;file&gt;a.txt&lt;/file&gt;&lt;size&gt;120&lt;/size&gt;&lt;/detail&gt;</payload></record>
+  <record><user>bob</user><payload>&lt;detail&gt;&lt;size&gt;80&lt;/size&gt;&lt;file&gt;b.txt&lt;/file&gt;&lt;/detail&gt;</payload></record>
+</batch>"""
+
+@scenario
+def s19_parse_and_walk():
+    # parse-xml(payload) walked again: the XML reader called on the field's value (design 51 §5),
+    # and its events dispatched to a mode that keeps what the event needs.
+    p = P("s19_parse_and_walk")
+    p.source("events", lambda a: [a])
+    p.t("record", {"path": "record[*]"}, [
+        {"call": {"function": "xml", "select": [R(lab("payload"))], "name": "detail"}},
+        apply(R(var("detail")), "detail"),
+        el("event", at("user", vo(lab("user"))), at("file", vo(var("file"))), at("size", vo(var("size"))))],
+        mode="top", declarations=[decl("file"), decl("size")])
+    for field in ("file", "size"):
+        p.t(field, {"path": field}, [], mode="detail", captures=[capture(field, R(cur()))])
+    write(p.name, WRAPPED, """
+  <xsl:template match="/batch">
+    <events><xsl:apply-templates select="record"/></events>
+  </xsl:template>
+  <xsl:template match="record">
+    <xsl:variable name="detail" select="parse-xml(payload)"/>
+    <event user="{user}" file="{$detail//file}" size="{$detail/detail/size}"/>
+  </xsl:template>""", p)
+
+LINES = """
+<log>
+  <line><when>2026-12-16T09:00:05Z</when><path>/var/log/app/server.log</path><msg>user=alice action=login</msg><ip>10.0.0.1</ip></line>
+  <line><when>2026-12-16T17:45:30Z</when><path>/srv/web/access.log</path><msg>user=bob action=logout</msg><ip>192.168.1.20</ip></line>
+</log>"""
+
+@scenario
+def s20_string_functions():
+    # The corpus's string and date functions, each an instruction binding its result.
+    p = P("s20_string_functions")
+    p.source("events", lambda a: [a])
+    names = ["instant", "date", "parts", "dir", "after_user", "user", "after_action", "action", "dashed", "prefix"]
+    p.t("line", {"path": "line[*]"}, [
+        {"parse-date": {"select": [R(lab("when"))], "pattern": "iso", "name": "instant"}},
+        {"format-date": {"select": [R(var("instant"))], "pattern": "dd/MM/yyyy HH:mm", "timezone": "UTC",
+                         "name": "date"}},
+        {"tokenize": {"select": [R(lab("path"))], "delimiter": "/", "name": "parts"}},
+        {"replace": {"select": [R(lab("path"))], "pattern": "/[^/]*$", "replacement": "", "is_regex": True,
+                     "name": "dir"}},
+        {"substring-after": {"select": [R(lab("msg"))], "marker": "user=", "name": "after_user"}},
+        {"substring-before": {"select": [R(var("after_user"))], "marker": " ", "name": "user"}},
+        {"substring-after": {"select": [R(lab("msg"))], "marker": "action=", "name": "after_action"}},
+        {"upper-case": {"select": [R(var("after_action"))], "name": "action"}},
+        {"translate": {"select": [R(lab("ip"))], "from": ["."], "to": ["-"], "name": "dashed"}},
+        {"substring": {"select": [R(lab("ip"))], "start": 1, "length": 4, "name": "prefix"}},
+        el("event", at("date", vo(var("date"))), at("file", vo({"last": {"of": "parts"}})),
+           at("dir", vo(var("dir"))), at("user", vo(var("user"))), at("action", vo(var("action"))),
+           at("ip", vo(var("dashed"))), at("prefix", vo(var("prefix"))))],
+        mode="top", declarations=[decl(n, "list" if n == "parts" else "scalar") for n in names])
+    write(p.name, LINES, """
+  <xsl:template match="/log">
+    <events><xsl:apply-templates select="line"/></events>
+  </xsl:template>
+  <xsl:template match="line" xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <event date="{format-dateTime(xs:dateTime(when), '[D01]/[M01]/[Y0001] [H01]:[m01]')}"
+           file="{tokenize(path, '/')[last()]}"
+           dir="{replace(path, '/[^/]*$', '')}"
+           user="{substring-before(substring-after(msg, 'user='), ' ')}"
+           action="{upper-case(substring-after(msg, 'action='))}"
+           ip="{translate(ip, '.', '-')}"
+           prefix="{substring(ip, 1, 4)}"/>
+  </xsl:template>""", p)
 
 if __name__ == '__main__':
     for n in (sys.argv[1:] or S):

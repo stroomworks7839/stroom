@@ -986,7 +986,8 @@ final class Body {
 
     }
 
-    /// What a walk runs over: a list's populated entries, a set's members, a map's entries, in order.
+    /// What a walk runs over: a list's populated entries, a set's members, a map's entries, in order;
+    /// any other value is one entry, as XPath walks one item (design 52 F4), and an absent one none.
     private static List<Item> items(final TypedValue collection) {
         final List<Item> items = new ArrayList<>();
         switch (collection) {
@@ -1009,8 +1010,11 @@ final class Body {
                     items.add(new Item(i + 1, keys.get(i), map.get(keys.get(i))));
                 }
             }
-            case null, default -> {
+            case null -> {
             }
+            // X2 makes a lone child the value and two a list, so a walk over a repeated child is
+            // handed one value where there is one, and walks it (design 52 F4)
+            default -> items.add(new Item(1, null, collection));
         }
         return items;
     }

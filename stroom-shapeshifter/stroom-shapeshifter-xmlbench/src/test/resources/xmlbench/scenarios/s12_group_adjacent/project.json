@@ -1,0 +1,308 @@
+{
+ "name": "s12_group_adjacent",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000012-0000-0000-0000-000000000001",
+   "name": "document",
+   "declarations": [
+    {
+     "name": "open_level",
+     "type": "scalar"
+    },
+    {
+     "name": "open_msgs",
+     "type": "list"
+    }
+   ],
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "runs",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       },
+       {
+        "if": {
+         "test": {
+          "exists": {
+           "select": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "open_level",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         },
+         "then": [
+          {
+           "call-template": {
+            "name": "run",
+            "with-param": []
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000012-0000-0000-0000-000000000002",
+   "name": "line",
+   "mode": "top",
+   "match": {
+    "path": "line[*]"
+   },
+   "body": [
+    {
+     "if": {
+      "test": {
+       "and": [
+        {
+         "exists": {
+          "select": {
+           "parts": [
+            {
+             "capture": {
+              "var_id": "open_level",
+              "group": 0
+             }
+            }
+           ]
+          }
+         }
+        },
+        {
+         "ne": {
+          "left": {
+           "ref": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "open_level",
+               "group": 0
+              }
+             }
+            ]
+           }
+          },
+          "right": {
+           "ref": {
+            "parts": [
+             {
+              "capture": {
+               "label": "level"
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       ]
+      },
+      "then": [
+       {
+        "call-template": {
+         "name": "run",
+         "with-param": []
+        }
+       },
+       {
+        "clear": {
+         "name": "open_msgs"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "variable": {
+      "name": "open_level",
+      "body": [
+       {
+        "value-of": {
+         "parts": [
+          {
+           "capture": {
+            "label": "level"
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "append": {
+      "name": "open_msgs",
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "msg"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000012-0000-0000-0000-000000000003",
+   "name": "run",
+   "body": [
+    {
+     "element": {
+      "name": "run",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "level",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "open_level",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "lines",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "size": {
+               "of": "open_msgs"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "text",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "for-each": {
+            "select": {
+             "parts": [
+              {
+               "capture": {
+                "var_id": "open_msgs",
+                "group": 0
+               }
+              }
+             ]
+            },
+            "as": "msg",
+            "body": [
+             {
+              "if": {
+               "test": {
+                "not": {
+                 "is-first": {}
+                }
+               },
+               "then": [
+                {
+                 "value-of": {
+                  "parts": [
+                   {
+                    "text": " "
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             },
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "capture": {
+                  "var_id": "msg",
+                  "group": 0
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

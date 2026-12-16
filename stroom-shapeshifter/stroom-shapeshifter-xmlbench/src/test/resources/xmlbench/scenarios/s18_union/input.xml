@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<audit>
+  <login user="alice" at="09:00"/>
+  <read user="alice" at="09:07"/>
+  <login user="bob" at="09:05"/>
+  <logout user="bob" at="09:20"/>
+  <logout user="alice" at="09:31"/>
+</audit>

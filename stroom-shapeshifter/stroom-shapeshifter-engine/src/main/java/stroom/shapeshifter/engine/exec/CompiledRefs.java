@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.match.MatchResult;
@@ -308,6 +309,9 @@ final class CompiledRefs {
                                        final int matchCount,
                                        final VarRegistry vars) {
         final TypedValue of = resolveValue(accessor.of(), match, matchCount, vars);
+        if (accessor.kind() == RefExpression.RefPart.Accessor.Kind.EACH) {
+            return each(of);
+        }
         if (of instanceof final TypedValue.Stream stream) {
             return stream(accessor, stream, match, matchCount, vars);
         }
@@ -363,7 +367,21 @@ final class CompiledRefs {
             case SUM, AVG, MIN, MAX -> Folds.fold(accessor.kind(), members(collection), accessor.as());
             // A stream's: a collection has neither
             case SLICE, BYTES -> null;
+            case EACH -> throw new IllegalStateException("each is answered before a collection is asked");
         };
+    }
+
+    /// A value as its entries, XPath's one or many (design 52 F4): a list is itself, nothing is
+    /// nothing, and any other value, a map among them, is a list of one. A native reader makes one
+    /// child the value and two a list (design 51 X2), so a walk over `each` of a repeated child
+    /// takes every one of them, however many there are.
+    private static TypedValue each(final TypedValue of) {
+        if (of == null || of instanceof TypedValue.List) {
+            return of;
+        }
+        final TypedValue.List one = new TypedValue.List();
+        one.append(of);
+        return one;
     }
 
     /// What a configuration asks of a stream (design 50 S11): its length, a window onto part of

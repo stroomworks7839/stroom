@@ -1,0 +1,438 @@
+{
+ "name": "s20_string_functions",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000020-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "events",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000020-0000-0000-0000-000000000002",
+   "name": "line",
+   "mode": "top",
+   "declarations": [
+    {
+     "name": "instant",
+     "type": "scalar"
+    },
+    {
+     "name": "date",
+     "type": "scalar"
+    },
+    {
+     "name": "parts",
+     "type": "list"
+    },
+    {
+     "name": "dir",
+     "type": "scalar"
+    },
+    {
+     "name": "after_user",
+     "type": "scalar"
+    },
+    {
+     "name": "user",
+     "type": "scalar"
+    },
+    {
+     "name": "after_action",
+     "type": "scalar"
+    },
+    {
+     "name": "action",
+     "type": "scalar"
+    },
+    {
+     "name": "dashed",
+     "type": "scalar"
+    },
+    {
+     "name": "prefix",
+     "type": "scalar"
+    }
+   ],
+   "match": {
+    "path": "line[*]"
+   },
+   "body": [
+    {
+     "parse-date": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "when"
+          }
+         }
+        ]
+       }
+      ],
+      "pattern": "iso",
+      "name": "instant"
+     }
+    },
+    {
+     "format-date": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "var_id": "instant",
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "pattern": "dd/MM/yyyy HH:mm",
+      "timezone": "UTC",
+      "name": "date"
+     }
+    },
+    {
+     "tokenize": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "path"
+          }
+         }
+        ]
+       }
+      ],
+      "delimiter": "/",
+      "name": "parts"
+     }
+    },
+    {
+     "replace": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "path"
+          }
+         }
+        ]
+       }
+      ],
+      "pattern": "/[^/]*$",
+      "replacement": "",
+      "is_regex": true,
+      "name": "dir"
+     }
+    },
+    {
+     "substring-after": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "msg"
+          }
+         }
+        ]
+       }
+      ],
+      "marker": "user=",
+      "name": "after_user"
+     }
+    },
+    {
+     "substring-before": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "var_id": "after_user",
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "marker": " ",
+      "name": "user"
+     }
+    },
+    {
+     "substring-after": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "msg"
+          }
+         }
+        ]
+       }
+      ],
+      "marker": "action=",
+      "name": "after_action"
+     }
+    },
+    {
+     "upper-case": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "var_id": "after_action",
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "name": "action"
+     }
+    },
+    {
+     "translate": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "ip"
+          }
+         }
+        ]
+       }
+      ],
+      "from": [
+       "."
+      ],
+      "to": [
+       "-"
+      ],
+      "name": "dashed"
+     }
+    },
+    {
+     "substring": {
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "label": "ip"
+          }
+         }
+        ]
+       }
+      ],
+      "start": 1,
+      "length": 4,
+      "name": "prefix"
+     }
+    },
+    {
+     "element": {
+      "name": "event",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "date",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "date",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "file",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "last": {
+               "of": "parts"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "dir",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "dir",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "user",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "user",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "action",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "action",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "ip",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "dashed",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "prefix",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "prefix",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

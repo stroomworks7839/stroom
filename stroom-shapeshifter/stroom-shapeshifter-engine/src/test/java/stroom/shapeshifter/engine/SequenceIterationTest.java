@@ -307,6 +307,68 @@ class SequenceIterationTest {
         assertThat(lookup("zzz")).isEqualTo("0:");
     }
 
+    /// A value that is not a collection is walked as one entry, as XPath walks one item: a native
+    /// reader's lone child is a value where two are a list (design 52 F4).
+    @Test
+    void aWalkOverOneValueRunsOnce() {
+        final String epilogue = """
+                {"for-each": {"select": {"parts": [{"get": {"of": "items", "key": "1"}}]}, "as": "v", "body": [
+                  {"value-of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}},
+                  {"value-of": {"parts": [{"function": {"name": "position"}}]}},
+                  {"value-of": {"parts": [{"function": {"name": "last"}}]}},
+                  {"text": ","}]}}
+                """;
+        assertThat(run(config(epilogue, APPEND_FIELD), "a\nb\n")).isEqualTo("a11,");
+    }
+
+    /// `each` reads a value as its entries, XPath's one or many (design 52 F4): a native reader
+    /// makes one child the value and two a list, and a walk over `each` takes them however many.
+    @Test
+    void eachWalksAListAsItselfAndOneValueOnce() {
+        assertThat(run(config(eachWalk("items"), APPEND_FIELD), "a\nb\n")).isEqualTo("a,b,");
+        assertThat(run(config(eachWalk("{\"parts\": [{\"get\": {\"of\": \"items\", \"key\": \"2\"}}]}"),
+                APPEND_FIELD), "a\nb\n")).isEqualTo("b,");
+    }
+
+    @Test
+    void eachOfNothingWalksNothing() {
+        assertThat(run(config(eachWalk("{\"parts\": [{\"get\": {\"of\": \"items\", \"key\": \"9\"}}]}"),
+                APPEND_FIELD), "a\nb\n")).isEmpty();
+    }
+
+    /// A map is one value, as an element is: `each` walks it once, where a bare walk takes its
+    /// members (design 52 S17).
+    @Test
+    void eachWalksAMapOnceAsOneValue() {
+        final String epilogue = """
+                {"put": {"name": "by_value", "key": "k", "select": {"parts": [{"text": "x"}]}}},
+                {"put": {"name": "by_value", "key": "j", "select": {"parts": [{"text": "y"}]}}},
+                {"for-each": {"select": {"parts": [{"each": {"of": "by_value"}}]}, "as": "v", "body": [
+                  {"value-of": {"parts": [{"size": {"of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}}}]}},
+                  {"text": ","}]}}
+                """;
+        assertThat(run(config(epilogue, APPEND_FIELD), "a\n")).isEqualTo("2,");
+    }
+
+    @Test
+    void eachOfASetIsRefused() {
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config(eachWalk("seen"), APPEND_FIELD))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("each reads 'seen'");
+    }
+
+    // A walk over each of what is given, writing every entry and a comma after it
+    private static String eachWalk(final String of) {
+        final String spelt = of.startsWith("{")
+                ? of
+                : "\"" + of + "\"";
+        return """
+                {"for-each": {"select": {"parts": [{"each": {"of": %s}}]}, "as": "v", "body": [
+                  {"value-of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}},
+                  {"text": ","}]}}
+                """.formatted(spelt);
+    }
+
     @Test
     void mapKeyMustBePresent() {
         // A map's keys are values (design 35 §5): get and contains answer absent for an absent

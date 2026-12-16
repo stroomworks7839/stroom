@@ -1,0 +1,207 @@
+{
+ "name": "s18_union",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000018-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "edges",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000018-0000-0000-0000-000000000002",
+   "name": "login",
+   "mode": "top",
+   "match": {
+    "path": "login[*]"
+   },
+   "body": [
+    {
+     "call-template": {
+      "name": "edge",
+      "with-param": [
+       [
+        "kind",
+        {
+         "parts": [
+          {
+           "text": "login"
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000018-0000-0000-0000-000000000003",
+   "name": "logout",
+   "mode": "top",
+   "match": {
+    "path": "logout[*]"
+   },
+   "body": [
+    {
+     "call-template": {
+      "name": "edge",
+      "with-param": [
+       [
+        "kind",
+        {
+         "parts": [
+          {
+           "text": "logout"
+          }
+         ]
+        }
+       ]
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000018-0000-0000-0000-000000000004",
+   "name": "edge",
+   "param": [
+    {
+     "name": "kind"
+    }
+   ],
+   "body": [
+    {
+     "element": {
+      "name": "edge",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "kind",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "capture": {
+               "var_id": "kind",
+               "group": 0
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "user",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "get": {
+               "of": {
+                "parts": [
+                 {
+                  "capture": {
+                   "group": 0
+                  }
+                 }
+                ]
+               },
+               "key": "@user"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "at",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "get": {
+               "of": {
+                "parts": [
+                 {
+                  "capture": {
+                   "group": 0
+                  }
+                 }
+                ]
+               },
+               "key": "@at"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

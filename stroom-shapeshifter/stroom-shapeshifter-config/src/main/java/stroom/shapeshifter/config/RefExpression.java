@@ -156,9 +156,11 @@ public record RefExpression(List<RefPart> parts) {
                 this(kind, of, key, orElse, as, null, null);
             }
 
-            /// The accessors and folds, each with the spelling a configuration uses.
+            /// The accessors and folds, each with the spelling a configuration uses. `each` reads
+            /// a value as its entries, XPath's one or many: a list is itself, any other value a
+            /// list of one, and nothing is nothing (design 52 F4).
             public enum Kind {
-                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, SUM, AVG, MIN, MAX, SLICE, BYTES;
+                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, EACH, SUM, AVG, MIN, MAX, SLICE, BYTES;
 
                 public String spelling() {
                     return name().toLowerCase(java.util.Locale.ROOT);

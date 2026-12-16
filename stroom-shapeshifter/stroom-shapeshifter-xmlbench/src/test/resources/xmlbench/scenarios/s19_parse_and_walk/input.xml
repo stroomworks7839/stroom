@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<batch>
+  <record><user>alice</user><payload>&lt;detail&gt;&lt;file&gt;a.txt&lt;/file&gt;&lt;size&gt;120&lt;/size&gt;&lt;/detail&gt;</payload></record>
+  <record><user>bob</user><payload>&lt;detail&gt;&lt;size&gt;80&lt;/size&gt;&lt;file&gt;b.txt&lt;/file&gt;&lt;/detail&gt;</payload></record>
+</batch>

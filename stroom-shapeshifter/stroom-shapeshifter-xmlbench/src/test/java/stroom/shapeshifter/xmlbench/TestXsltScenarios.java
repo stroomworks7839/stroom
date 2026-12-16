@@ -65,18 +65,24 @@ class TestXsltScenarios {
             "s03_parent_name",
             "s04_child_by_name",
             "s04b_single_child",
+            "s04c_for_each_single",
             "s05_read_ahead",
             "s06_child_by_place",
             "s07_earlier_sibling",
             "s08_later_sibling",
             "s09_key_lookup",
             "s11_group_by",
+            "s12_group_adjacent",
             "s13_sort",
-            "s14_count_first");
+            "s14_count_first",
+            "s17_any_element",
+            "s18_union",
+            "s19_parse_and_walk",
+            "s20_string_functions");
 
-    /// The scenarios whose spelling is right and whose run is not, each for a defect design 52 §5
-    /// names. A fault fails the day its defect is fixed, so that it is promoted to [#SCENARIOS].
-    private static final Map<String, String> FAULTS = Map.of();
+    /// The scenarios whose spelling is right and whose run is not, each for a defect or a gap
+    /// design 52 names. A fault fails the day it is fixed, so that it is promoted to [#SCENARIOS].
+    private static final Map<String, String> FAULTS = Map.of("s17b_interleaved", "G3");
 
     /// The scenarios with no spelling yet, each naming its gap in design 52 §5.
     private static final List<String> WALLS = List.of(

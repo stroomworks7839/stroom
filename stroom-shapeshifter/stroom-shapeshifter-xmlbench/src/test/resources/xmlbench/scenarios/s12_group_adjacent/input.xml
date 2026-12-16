@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<log>
+  <line><level>INFO</level><msg>start</msg></line>
+  <line><level>INFO</level><msg>ready</msg></line>
+  <line><level>WARN</level><msg>slow</msg></line>
+  <line><level>WARN</level><msg>slower</msg></line>
+  <line><level>WARN</level><msg>stalled</msg></line>
+  <line><level>INFO</level><msg>recovered</msg></line>
+  <line><level>ERROR</level><msg>lost</msg></line>
+</log>

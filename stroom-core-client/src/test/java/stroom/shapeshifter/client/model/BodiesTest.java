@@ -298,6 +298,12 @@ class BodiesTest {
                 RefExpression.text("k"), null, null)));
         assertThat(Instructions.spell(get)).isEqualTo("get(m, \"k\")");
         assertThat(Instructions.read("get(m, \"k\")")).isEqualTo(get);
+
+        // each reads a value as its entries, one or many (design 52 F4), over a group's label
+        final RefExpression each = new RefExpression(List.of(new RefPart.Accessor(
+                RefPart.Accessor.Kind.EACH, Instructions.read("$data"), null, null, null)));
+        assertThat(Instructions.spell(each)).isEqualTo("each($data)");
+        assertThat(Instructions.read("each($data)")).isEqualTo(each);
         // A call is one token however its arguments are spaced.
         assertThat(Instructions.read("get(m,\"k\")")).isEqualTo(get);
 

@@ -775,6 +775,9 @@ final class ReferenceCheck {
             case LAST, HEAD -> new Declaration.Type[]{Declaration.Type.LIST};
             case KEYS -> new Declaration.Type[]{Declaration.Type.MAP};
             case VALUES -> new Declaration.Type[]{Declaration.Type.MAP, Declaration.Type.SET};
+            // A list is its entries, and one value, a map among them, is one entry (design 52 F4)
+            case EACH -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
+                    Declaration.Type.SCALAR};
             case SUM, AVG, MIN, MAX -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.SET};
         };
     }

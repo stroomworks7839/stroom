@@ -7,8 +7,8 @@ means, without axes for siblings, parents and ancestors, by keeping ancestors' v
 variables and capturing children's in their parent's template, and the cost of building no
 document must be counted. Union matches, XSLT's `|`, are to be decided here. The bar, ruled the
 same day: **Shapeshifter can replace the XSLT step everywhere**, for text and binary input as
-well as native. X1, X2, X3, X5 and X6 were ruled the same day, each as proposed (§8); X4 waits
-on S17's test. Nothing is built.*
+well as native. X1, X2, X3, X5 and X6 were ruled the same day, each as proposed (§8); X4 waited
+on S17's test, which shows the walk can be written (§7.5). Nothing is built.*
 
 *This note is the analysis. The check of the `native_parsers` branch against design 51's rulings
 comes after it, so that it checks against whatever this note changes.*
@@ -157,15 +157,15 @@ a price in authoring; *gap* that it cannot. Every row is to be proved by a test 
 | S9 | A record by key from anywhere in the document, `key()` | theory | no | a first dispatch fills a map, a second reads it (M4) | the map; a second read | has |
 | S10 | Reference data, `stroom:lookup` | 11 files | — | the `lookup` function | as XSLT | has |
 | S11 | Grouping by a key, `for-each-group group-by` | 1 file | no | `for-each-group` over a list the author built | the list | has |
-| S12 | Grouping adjacent or by a start | theory | yes | over text, the pattern; over records, a variable holding the open group | the open group | has, verbose |
+| S12 | Grouping adjacent or by a start | theory | yes | over text, the pattern; over records, a variable holding the open group, written by a named template | the open group | has, verbose (§7.5) |
 | S13 | Sorting | 0 files | no | `for-each` with `sort` over a list | the list | has |
 | S14 | A count or a total known before the items: `last()`, a trailer | 1 file | no | within a picked record, `size`, `last`; over the stream, read twice | a second read | has |
 | S15 | **A node copied to the output as it stands**, `copy-of select="."` | **26 files** | yes | over bytes, the match written again (design 14, proven); over a record, its image at document level to the byte sink only; never inside an `element`, never to the event sink | over bytes none; to Stroom's event sink a second parse (design 20 S7) | **gap on the native path** (G1) |
 | S16 | **The identity transform with an override**: decoration | 2 files; Stroom's decoration pipelines | yes, `on-no-match="shallow-copy"` | over bytes, a catch-all template writing its match again; over a native reader, a node no template picks is passed over, not written | over bytes, regex over XML instead of a parser (design 42's reason for the XML reader) | **gap on the native path** (G1) |
-| S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; and X2's map loses the order of differently named siblings | verbose; order lost (G3) |
-| S18 | A union match, `a \| b` | 5 files, 4 of them `@* \| node()` for the identity | yes | two templates calling one named template | authoring | verbose (G4) |
-| S19 | A result built in a variable and walked again: `$json//…`, `json-to-xml` | 2 files | yes | a reader called as a function on a value (design 51 §5), or a map dispatched | the value | has |
-| S20 | The string and date functions: `replace`, `tokenize`, `substring-*`, `translate`, `format-date`, `numeric-ip`, `hash` | most files | — | the body's instructions and registered functions; `hash` to verify | — | has |
+| S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; and X2's map loses the order of differently named siblings | has (§7.5); order lost where names interleave (G3) |
+| S18 | A union match, `a \| b` | 5 files, 4 of them `@* \| node()` for the identity | yes | two templates calling one named template, which reads the record handed on with `get` | authoring | verbose (G4, §7.5) |
+| S19 | A result built in a variable and walked again: `$json//…`, `json-to-xml` | 2 files | yes | a reader called as a function on a value (design 51 §5), or a map dispatched | the value | has (§7.5) |
+| S20 | The string and date functions: `replace`, `tokenize`, `substring-*`, `translate`, `format-date`, `numeric-ip`, `hash` | most files | — | the body's instructions and registered functions; `hash` to verify | — | has (§7.5); `numeric-ip` and `hash` not cased |
 
 ## 5. The gaps
 
@@ -297,7 +297,7 @@ that it is promoted.
 | `s16_identity_override` | S16 | **wall G1** | — |
 
 Not yet cased: S10 (`lookup` needs Stroom's reference data, and belongs with the pipeline's
-tests), S12, S17 to S20.
+tests). S12 and S17 to S20 are cased in §7.5.
 
 ### 7.2 What the cases found
 
@@ -431,6 +431,60 @@ as read.
 content, into records, into bytes, and in the `max_depth` report; `image()` allowed in the
 document; a call not noting the record; a shared match taking an image.
 
+### 7.5 Built, 2026-12-16: the rest of the cases
+
+Seven more, written by `tools/xslt-scenarios.py` as the first fifteen are: six pass, S4c since
+F4's fix, and one is a fault for the gap it names.
+
+| Case | Scenario | Result | How it is spelt |
+|---|---|---|---|
+| `s12_group_adjacent` | S12 | **passes** | the open group in two variables the source declares, its level and its messages; a line of another level calls a named template that writes the group and is cleared, and the source calls it once more after the last |
+| `s17_any_element` | S17 | **passes** | the record picked whole, group 0 since F3, and walked with `for-each`'s `as_key`: `name()` is the key. No route names a member, so X4's wildcard is not needed |
+| `s17b_interleaved` | S17, G3 | **fault G3** | S17's walk over `<to/><cc/><to/>`, each member walked with `each`: the map holds the two `to`s together, so the `cc` is written after both. Until F4's fix it was not written at all |
+| `s18_union` | S18 | **passes** | a template for `login[*]` and one for `logout[*]`, each calling one named template with the kind; the callee has no labels of its own and reads the record handed on, `get(group 0, "@user")`. The reader delivers the two paths in document order, and the `read` between them is passed over |
+| `s19_parse_and_walk` | S19 | **passes** | `call` the XML reader on the field's value, then dispatch its events to a mode whose templates capture `file` and `size`. The two are in either order in the payload |
+| `s20_string_functions` | S20 | **passes** | `parse-date` and `format-date`, `tokenize` and `last`, `replace` with a regex, `substring-before` and `-after`, `upper-case`, `translate`, `substring` (1-based from version 5) |
+| `s04c_for_each_single` | S4, F4 | **passes** since F4's fix; a fault until then | `for-each` over `each` of a record's `data`, where it has one |
+
+`numeric-ip` and `hash` are Stroom's functions, not Saxon's, and are not cased here; they go with
+S10 in the pipeline's tests.
+
+**What the cases found.** One defect, silent as F1 to F3 were:
+
+- **F4. `for-each` walks nothing over a lone value.** X2 makes one child the value and two a
+  list, as F2 found for `[*]`; `Body.items` walks a list, a set or a map, and anything else is
+  no entries. So `for-each` over a repeated child writes every one of them where there are two
+  and nothing where there is one, with no message. XPath's `for-each select="data"` writes the
+  one. The fix is F2's: a value that is not a collection is walked as one entry, an absent one as
+  none. It also decides S17b's walk, whose inner `for-each` is over each member's value.
+
+  The fix showed the defect was deeper. A lone element is a map, and a walk over a map takes its
+  members, which is what S17 needs from a record: so `for-each` over a lone `data` walked its
+  `@name` and `@value`. The value cannot say which walk is meant, so the configuration does.
+  **Ruled 2026-12-16 and built: an accessor, `each`**, pure, beside `get`: a list is itself,
+  nothing is nothing, and any other value, a map among them, is a list of one. It applies X3's
+  `[*]` rule to a reference, as F2 applied it to a route. `for-each` over `each(data)` walks one
+  `data` or many; `for-each` over a record walks its members. A declared list, map or scalar may
+  be read with it; a set is refused, having no one value. A value a `for-each` walks bare that is
+  no collection is walked once, as XPath walks one item. The engine's tests are
+  `SequenceIterationTest`'s `each` cases; two mutants, a lone value walked no times and a map
+  read as its members, are caught.
+
+Three frictions, not defects, each a finding for the editor:
+
+- `string-join` joins the references it is given, not a list's entries: XPath's
+  `string-join(current-group()/msg, ' ')` is a `for-each` writing a separator where the entry is
+  not the first (S12).
+- A comparison of two kinds is false, `ne` included (design 17 §8), so `position()` against a
+  text reference, `ne(position(), "1")`, is false on every entry; `is-first`, or a number
+  literal, is what works. Both kinds are known at compile time here, and the compiler could say
+  so rather than run a condition that is always false.
+- A named template reaches its caller's record only as group 0: its labels are its own match's,
+  and it has none, so `@user` is `get(group 0, "@user")` (S18).
+
+X4 is answered: S17's walk is written with `for-each` and `as_key`, so a route needs no wildcard
+member.
+
 ## 8. Rulings, 2026-12-16
 
 X1, X2, X3, X5 and X6 as proposed. X4 is still open, waiting on S17's test.
@@ -448,3 +502,4 @@ accessor of its own. Then the scenarios not yet cased, then the review of the br
 | X4 | Does a route get a wildcard member (S17)? | **No**, unless S17's test shows the `keys` walk cannot be written. |
 | X5 | Are the scenarios proved against Saxon's output? | **Yes**, one engine test each (§7), gaps disabled and named. |
 | X6 | Is the cost measured? | **Yes, later**, a pair per scenario (§6), when the owner asks for the run. |
+| F4 | How does a walk say *one or many*, where a lone child is the value and two a list (§7.5)? | **An accessor, `each`**: a list is itself, any other value a list of one. Built. |
