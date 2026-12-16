@@ -83,6 +83,16 @@ import javax.xml.stream.XMLStreamException;
 /// what it reads in characters, which the [Utf8Reader] turns into bytes; at each element the
 /// reading passes, what lies before it is let go, so a region read forward is held nowhere.
 ///
+/// **Copying through** (design 52 §10.3), a reading made passing says what it passes over as
+/// [Records#PASSED], in document order among its records, as it reads it, holding none of it: the
+/// start tag of each element a route reaches, with the attributes no route picks, before its
+/// attribute records, and its end tag after what lies inside it; each element on no route, its
+/// tags and what lies inside them; and comments, processing instructions and text. Where a route
+/// reaches an element's `#text` and it has one, the text is the record, joined, and what else the
+/// element holds is passed after it, in its order, with the element's end: that element alone is
+/// held, to its end, since its text is one record. A reading that ends unreadable closes every
+/// element whose start it passed before it says [Records#END].
+///
 /// **What cannot be read** is [Records#UNREADABLE] once, with Woodstox's reason and place, and
 /// then [Records#END], as JSON's is (P3). A document type declaration is refused where it is
 /// found, before anything it declares could be expanded or fetched.
@@ -105,6 +115,8 @@ final class XmlRecords implements Records {
     private final LongFunction<String> shortfall;
     private final boolean[] images;
     private final boolean[] copies;
+    /// Whether what is passed over is said, as [Records#PASSED], to be copied through.
+    private final boolean passing;
     private final int limit;
     private final Routes routes;
     private final int[] picks;
@@ -124,6 +136,8 @@ final class XmlRecords implements Records {
     private final int[] states;
     private final int[][] seen;
     private int entered;
+    /// Passing, how deep the reading is in an element no route goes into, passed as it is read.
+    private int skipped;
 
     /// The records an element's start gave beyond the first, its attributes' and its text, still
     /// to be answered: their picks, values, and where they lie.
@@ -165,6 +179,7 @@ final class XmlRecords implements Records {
     ///                  which the text then keeps as they are read where any is
     /// @param copies    by pick, whether a record's events are kept as it is read, to be copied as it
     ///                  stood (design 52 §10.2)
+    /// @param passing   whether what is passed over is said, to be copied through (design 52 §10.3)
     /// @param limit     the most bytes a record's image read forward may be
     /// @param routes    the routes from each document's root element to its records, as XML reads
     ///                  them
@@ -178,6 +193,7 @@ final class XmlRecords implements Records {
                final LongFunction<String> shortfall,
                final boolean[] images,
                final boolean[] copies,
+               final boolean passing,
                final int limit,
                final Routes routes,
                final int[] picks,
@@ -189,15 +205,18 @@ final class XmlRecords implements Records {
         this.shortfall = shortfall;
         this.images = images;
         this.copies = copies;
+        this.passing = passing;
         this.limit = limit;
         this.routes = routes;
         this.picks = picks;
         this.fields = fields;
         this.states = new int[routes.depth() + 1];
         this.seen = new int[routes.depth() + 1][routes.widest()];
-        this.pendingPicks = new int[routes.widest()];
-        this.pendingValues = new TypedValue[routes.widest()];
-        this.pendingVerbatims = new Verbatim[routes.widest()];
+        // Passing, an element's start tag and what follows its text are pending beside its records
+        final int most = routes.widest() + 2;
+        this.pendingPicks = new int[most];
+        this.pendingValues = new TypedValue[most];
+        this.pendingVerbatims = new Verbatim[most];
         this.declared = new String[routes.depth() + 1][];
     }
 
@@ -206,7 +225,7 @@ final class XmlRecords implements Records {
         image = null;
         verbatim = null;
         if (done) {
-            return END;
+            return passing ? closed() : END;
         }
         if (answered < pending) {
             return pended(groups);
@@ -327,6 +346,12 @@ final class XmlRecords implements Records {
     // where it lies, not read as a replacement character
     private void open() throws XMLStreamException {
         reader = (XMLStreamReader2) factory.createXMLStreamReader(characters);
+        if (passing) {
+            // What is passed over whole is kept as it is read, to be copied through
+            recording = new RecordingReader(reader);
+            reader = recording;
+            return;
+        }
         for (final boolean copy : copies) {
             if (copy) {
                 recording = new RecordingReader(reader);
@@ -373,18 +398,51 @@ final class XmlRecords implements Records {
                         + "what is outside the input or expand without bound", reader.getLocation());
                 case XMLStreamConstants.START_ELEMENT -> {
                     characters.release(startOf());
+                    if (skipped > 0) {
+                        skipped++;
+                        return passed(startTag(Routes.NONE));
+                    }
                     if (element(groups)) {
                         return true;
                     }
                 }
                 case XMLStreamConstants.END_ELEMENT -> {
                     characters.release(startOf());
+                    if (skipped > 0) {
+                        skipped--;
+                        return passed(endTag());
+                    }
                     entered--;
+                    if (passing) {
+                        return passed(endTag());
+                    }
                 }
                 case XMLStreamConstants.END_DOCUMENT -> rooted = false;
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> {
+                    // Text inside the root element: Woodstox reports no layout outside it, which
+                    // XSLT's tree does not hold either
+                    if (passing) {
+                        final Verbatim text = new Verbatim();
+                        text.text(reader.getText());
+                        return passed(text);
+                    }
+                }
+                case XMLStreamConstants.COMMENT -> {
+                    if (passing) {
+                        final Verbatim comment = new Verbatim();
+                        comment.comment(reader.getText());
+                        return passed(comment);
+                    }
+                }
+                case XMLStreamConstants.PROCESSING_INSTRUCTION -> {
+                    if (passing) {
+                        final Verbatim instruction = new Verbatim();
+                        instruction.processingInstruction(reader.getPITarget(), emptyIfNull(reader.getPIData()));
+                        return passed(instruction);
+                    }
+                }
                 default -> {
-                    // Text, comments and instructions around the route, and where one document
-                    // ends and the next starts
+                    // Where one document ends and the next starts
                 }
             }
         }
@@ -403,13 +461,11 @@ final class XmlRecords implements Records {
             final int level = entered - 1;
             final int slot = routes.slot(states[level], reader.getLocalName());
             if (slot == Routes.NONE) {
-                pass();
-                return false;
+                return passOver();
             }
             state = routes.element(routes.memberAt(states[level], slot), seen[level][slot]++);
             if (state == Routes.NONE) {
-                pass();
-                return false;
+                return passOver();
             }
         }
         final int ends = routes.ends(state);
@@ -427,6 +483,9 @@ final class XmlRecords implements Records {
     private boolean within(final TypedValue[] groups, final int state) throws XMLStreamException {
         pending = 0;
         answered = 0;
+        if (passing) {
+            passPending(startTag(state));
+        }
         int text = Routes.NONE;
         boolean attributes = false;
         boolean children = false;
@@ -454,7 +513,12 @@ final class XmlRecords implements Records {
             Arrays.fill(seen[entered], 0);
             entered++;
         } else {
-            if (text != Routes.NONE) {
+            if (passing && text == Routes.NONE) {
+                // What it holds is passed as it is read, and its end
+                skipped = 1;
+            } else if (passing) {
+                passContent(text);
+            } else if (text != Routes.NONE) {
                 final TypedValue own = ownText();
                 pend(text, own, own != null && copies(text) ? asText(own) : null);
             } else {
@@ -462,7 +526,132 @@ final class XmlRecords implements Records {
             }
             pendingEnd = endOf();
         }
-        return answered < pending && pended(groups) >= 0;
+        if (answered < pending) {
+            pended(groups);
+            return true;
+        }
+        return false;
+    }
+
+    // Passing, the start tag of the element the parser starts: its name, the bindings it declares,
+    // and the attributes no route from its state picks, which its attribute records follow; every
+    // attribute where it is on no route, its state NONE
+    private Verbatim startTag(final int state) {
+        final Verbatim tag = new Verbatim();
+        tag.startElement(RecordingReader.qualified(reader.getPrefix(), reader.getLocalName()),
+                emptyIfNull(reader.getNamespaceURI()));
+        for (int i = 0; i < reader.getNamespaceCount(); i++) {
+            tag.namespace(emptyIfNull(reader.getNamespacePrefix(i)), emptyIfNull(reader.getNamespaceURI(i)));
+        }
+        final int count = reader.getAttributeCount();
+        for (int i = 0; i < count; i++) {
+            final String local = reader.getAttributeLocalName(i);
+            if (state == Routes.NONE || routes.slot(state, "@" + local) == Routes.NONE
+                || namedAgain(local, i, count)) {
+                tag.attribute(RecordingReader.qualified(reader.getAttributePrefix(i), local),
+                        reader.getAttributeValue(i));
+            }
+        }
+        return tag;
+    }
+
+    // Passing, what lies inside the element the parser starts, whose #text a route reaches: its text a
+    // record where it has one, and what else it holds passed after it with its end; else all it
+    // holds passed, its text too. Held to its end, since its text is one record. The parser is left
+    // at its end.
+    private void passContent(final int text) throws XMLStreamException {
+        final boolean attributes = reader.getAttributeCount() > 0;
+        final Verbatim all = new Verbatim();
+        final Verbatim rest = new Verbatim();
+        final StringBuilder chars = new StringBuilder();
+        boolean children = false;
+        while (reader.next() != XMLStreamConstants.END_ELEMENT) {
+            switch (reader.getEventType()) {
+                case XMLStreamConstants.START_ELEMENT -> {
+                    children = true;
+                    final Verbatim child = whole();
+                    all.append(child);
+                    rest.append(child);
+                }
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> {
+                    chars.append(reader.getText());
+                    all.text(reader.getText());
+                }
+                case XMLStreamConstants.COMMENT -> {
+                    all.comment(reader.getText());
+                    rest.comment(reader.getText());
+                }
+                case XMLStreamConstants.PROCESSING_INSTRUCTION -> {
+                    all.processingInstruction(reader.getPITarget(), emptyIfNull(reader.getPIData()));
+                    rest.processingInstruction(reader.getPITarget(), emptyIfNull(reader.getPIData()));
+                }
+                default -> {
+                    // Nothing else lies inside an element: entities are replaced, and a DTD is refused
+                }
+            }
+        }
+        all.endElement();
+        rest.endElement();
+        if (text != Routes.NONE && holdsText(chars, attributes, children)) {
+            final TypedValue own = TypedValue.of(chars.toString());
+            pend(text, own, copies(text) ? asText(own) : null);
+            passPending(rest);
+        } else {
+            passPending(all);
+        }
+    }
+
+    // The element the parser starts, on no route: passing, its start tag passed, and what it holds
+    // and its end as they are read
+    private boolean passOver() throws XMLStreamException {
+        if (!passing) {
+            pass();
+            return false;
+        }
+        skipped = 1;
+        return passed(startTag(Routes.NONE));
+    }
+
+    private static Verbatim endTag() {
+        final Verbatim end = new Verbatim();
+        end.endElement();
+        return end;
+    }
+
+    // Passing, once the reading is done: the end of each element whose start was passed, innermost
+    // first, so that a reading ended unreadable leaves nothing open; then the end
+    private int closed() {
+        if (skipped > 0) {
+            skipped--;
+        } else if (entered > 0) {
+            entered--;
+        } else {
+            return END;
+        }
+        passed(endTag());
+        return PASSED;
+    }
+
+    // The element the parser starts, kept whole as it is read, the parser left at its end
+    private Verbatim whole() throws XMLStreamException {
+        recording.begin(inherited());
+        recording.skipElement();
+        return recording.take();
+    }
+
+    // What was passed over, answered now
+    private boolean passed(final Verbatim events) {
+        verbatim = events;
+        pick = PASSED;
+        return true;
+    }
+
+    // What was passed over, answered in turn among the records an element's start gave
+    private void passPending(final Verbatim events) {
+        pendingPicks[pending] = PASSED;
+        pendingValues[pending] = null;
+        pendingVerbatims[pending] = events;
+        pending++;
     }
 
     // A record an element's start gave, to be answered in turn, with its events where its pick copies;
@@ -547,7 +736,7 @@ final class XmlRecords implements Records {
     }
 
     // The next record an element's start gave, read into the groups: text, the record and its image
-    // alike
+    // alike; or what was passed over, which has none
     private int pended(final TypedValue[] groups) {
         Arrays.fill(groups, null);
         groups[0] = pendingValues[answered];

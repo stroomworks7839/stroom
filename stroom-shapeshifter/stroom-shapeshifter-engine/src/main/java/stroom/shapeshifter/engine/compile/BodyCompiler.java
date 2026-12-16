@@ -33,6 +33,7 @@ import stroom.shapeshifter.engine.format.FormatRegistry;
 import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFormat;
+import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.Kind;
@@ -290,6 +291,7 @@ final class BodyCompiler {
                                     final Reads.Read read,
                                     final Projections projections) {
         final RecordFormat format = read == null ? null : formats.format(read.format());
+        final boolean passes = apply.directive().copiesThrough();
         final CompiledTemplate[] candidates = apply.candidates();
         // Each route the mode's paths pick, in the order they are first picked, and the template
         // that first picks it, which a format's refusal names
@@ -333,7 +335,8 @@ final class BodyCompiler {
             }
             images.set(pick, images.get(pick) || record.image());
             records.set(pick, records.get(pick) || record.record());
-            copies.set(pick, copies.get(pick) || record.copy());
+            // Copying through, a record a template may leave untaken is written as it stood (design 52 §10.3)
+            copies.set(pick, copies.get(pick) || record.copy() || passes && mayLeave(candidates[i]));
             if (record.copy() && format != null && !format.keepsRecords()) {
                 throw new ConfigException("Template '" + candidates[i].template().name() + "' copies its record, and"
                                           + " template '" + apply.template() + "' dispatches '" + read.events()
@@ -353,6 +356,7 @@ final class BodyCompiler {
             built.add(new LinkedHashMap<>());
             images.add(false);
             records.add(false);
+            // Copying through, its reader is told no pick, and passes the whole of what it reads
             copies.add(false);
         }
         int widest = 1;
@@ -386,6 +390,7 @@ final class BodyCompiler {
                                               + "': " + routeRefused);
                 }
             }
+            // A dispatch that copies through keeps every record, to write one no template takes
             made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), records.get(pick),
                     images.get(pick), false, copies.get(pick)));
         }
@@ -397,11 +402,29 @@ final class BodyCompiler {
                                           + String.join("', '", picks) + "': " + refused);
             }
         }
+        RecordReader reader = null;
+        if (format != null) {
+            reader = passes
+                    ? format.passing(RecordLevel.told(made, at, true), read.options())
+                    : format.reader(made, read.options());
+            if (reader == null) {
+                throw new ConfigException("Template '" + apply.template() + "' dispatches '" + read.events()
+                                          + "', read as " + read.format() + ", copying through what no template"
+                                          + " takes, and " + read.format() + " has no form as it stands to copy");
+            }
+        }
         return new RecordLevel(keys, indexes, at, List.copyOf(made), Routes.of(picked),
-                format == null ? null : format.reader(made, read.options()),
+                reader,
                 format == null ? null : format.name(),
                 readers == 1 ? readsAlone : null,
-                format != null && format.access() == StreamSource.Access.SEEKABLE);
+                format != null && format.access() == StreamSource.Access.SEEKABLE,
+                passes);
+    }
+
+    /// Whether a template may leave a record at its path untaken: its conditions may fail, its limit
+    /// be reached, or it take only the parent's matches it counts (design 51 M10).
+    private static boolean mayLeave(final CompiledTemplate template) {
+        return template.conditions() != null || template.maxMatch() >= 0 || template.parentOnly() != null;
     }
 
     /// A template's groups as union groups: [RecordLevel#SAME] where they are the union's fields in
@@ -582,6 +605,12 @@ final class BodyCompiler {
                     if (read != null || recordModes.contains(apply.directive().mode())) {
                         recordApplies.put(applyOp, read);
                         yield new CompiledOp.ApplyRecords(applyOp);
+                    }
+                    if (apply.directive().copiesThrough()) {
+                        // Over bytes, a catch-all template writing its match again is the copy
+                        throw new ConfigException("Template '" + template + "' copies through what no template takes,"
+                                                  + " into a mode of templates that match bytes: only a reader's"
+                                                  + " events have a form as they stand to copy");
                     }
                     yield applyOp;
                 }

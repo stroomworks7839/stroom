@@ -27,6 +27,7 @@ import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.OnNoMatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.Param;
@@ -269,7 +270,7 @@ class EveryVariantTest {
                         List.of(new OutputNode.Text("default"))),
                 new OutputNode.ApplyTemplates(new ApplyDirective(
                         ref(), "row", List.of(new Param("depth", ref())), 32, true,
-                        Dispatch.CLASSIFY)),
+                        Dispatch.CLASSIFY, OnNoMatch.COPY)),
                 new OutputNode.EmitError(Severity.WARNING, ref()),
                 new OutputNode.CallTemplate("named", List.of(new Param("depth", ref()))),
                 new OutputNode.Variable("bound", List.of(new OutputNode.Text("value"))),

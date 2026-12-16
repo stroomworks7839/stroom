@@ -100,6 +100,15 @@ public final class Verbatim {
         add(END, null, null);
     }
 
+    /// Every event of another, after these.
+    ///
+    /// @param other what is appended; it is not changed
+    public void append(final Verbatim other) {
+        for (int i = 0; i < other.count; i++) {
+            add(other.kinds[i], other.firsts[i], other.seconds[i]);
+        }
+    }
+
     /// Write the record as it stood.
     ///
     /// @param sink where it is written: at document level, or inside an open element, where an

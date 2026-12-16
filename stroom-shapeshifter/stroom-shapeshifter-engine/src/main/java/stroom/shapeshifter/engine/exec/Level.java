@@ -25,6 +25,7 @@ import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.format.Records;
+import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.graph.CompiledCapture;
 import stroom.shapeshifter.engine.graph.CompiledConditions;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
@@ -758,11 +759,18 @@ final class Level {
         int untaken = 0;
         int firstUntaken = 0;
         long stuckAt = Records.NOWHERE;
-        while (!limited || open > 0) {
+        // Copying through, the reading goes on to the end: what follows the last record taken is copied
+        while (!limited || open > 0 || level.passes()) {
             // The pick the record is at, whose paths alone it is offered to
             final int pick = records.next(union);
             if (pick == Records.END) {
                 break;
+            }
+            if (pick == Records.PASSED) {
+                // What lies around and between the records, copied through as it is read (design 52 §10.3)
+                final Verbatim passed = records.verbatim();
+                body.structure(() -> passed.writeTo(out.sink()), "copying through into mode", throughMode(mode));
+                continue;
             }
             ordinal++;
             // The reader counts from the stream's start, which is the region's
@@ -828,12 +836,32 @@ final class Level {
                     break;
                 }
             }
-            if (!taken && untaken++ == 0) {
+            if (!taken && level.passes()) {
+                // Copied as it stood, as XSLT copies a node no template matches: no record left behind
+                untaken(records, out, mode);
+            } else if (!taken && untaken++ == 0) {
                 firstUntaken = ordinal;
             }
         }
         reportRecords(templates, counts, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0, firstUntaken,
                 mode);
+    }
+
+    /// A record no template took, copying through: written as it stood. Its events were kept where a
+    /// template at its pick might leave it (design 52 §10.3); one kept by none, which no template at
+    /// its pick can leave, is not asked for.
+    private void untaken(final Records records, final Output out, final String mode) {
+        final Verbatim kept = records.verbatim();
+        if (kept == null) {
+            throw new IllegalStateException(Body.modeName(mode, true) + " left a record untaken that was not kept"
+                                            + " to copy through");
+        }
+        body.structure(() -> kept.writeTo(out.sink()), "copying through into mode", throughMode(mode));
+    }
+
+    // The mode copied through into, as a structure message names it
+    private static String throughMode(final String mode) {
+        return mode == null ? "#default" : mode;
     }
 
     /// A template's groups filled from the union, where they are not the union's own array.

@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.OnNoMatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
@@ -272,6 +273,28 @@ class ModesTest {
         assertThat(lexed.templates().get(1)).isSameAs(project.templates().get(1));
         // Back to the project's
         assertThat(Modes.dispatchState(Modes.withDispatch(lexed, "kv", null), "kv").dispatch()).isNull();
+    }
+
+    @Test
+    void copyingThroughIsKeptByEveryRewriteOfASite() {
+        // on_no_match has no control yet (design 52 G1e), so no edit of a site may lose it
+        final ApplyTemplates through = new ApplyTemplates(new ApplyDirective(ProjectJson.readRefOrName("x"), "kv",
+                null, ApplyDirective.DEFAULT_MAX_DEPTH, false, null, OnNoMatch.COPY));
+        final Project project = new Project("p", 5, null, List.of(
+                document(List.of(through)),
+                template("pair", "kv", List.of())), null);
+
+        assertThat(onNoMatch(Modes.rename(project, "kv", "pairs"))).isEqualTo(OnNoMatch.COPY);
+        assertThat(onNoMatch(Modes.withDispatch(project, "kv", Dispatch.LEXER))).isEqualTo(OnNoMatch.COPY);
+        assertThat(onNoMatch(Modes.removeSites(project, "kv"))).isEqualTo(OnNoMatch.COPY);
+        final Project unpointed = Modes.removeSites(new Project("p", 5, null, List.of(document(List.of(through)),
+                template("pair", "other", List.of())), null), "kv");
+        assertThat(onNoMatch(Modes.dispatchFromDocument(unpointed, "other"))).isEqualTo(OnNoMatch.COPY);
+    }
+
+    // What the document's first dispatch does with what no template takes
+    private static OnNoMatch onNoMatch(final Project project) {
+        return ((ApplyTemplates) project.templates().getFirst().body().getFirst()).directive().onNoMatch();
     }
 
     @Test

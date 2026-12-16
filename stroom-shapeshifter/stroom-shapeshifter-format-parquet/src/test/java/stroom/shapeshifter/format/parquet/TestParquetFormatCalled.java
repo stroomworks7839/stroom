@@ -142,6 +142,30 @@ class TestParquetFormatCalled {
                 + " no record as it stood to copy"));
     }
 
+    @Test
+    void aRowsSurroundsAreNothingToCopyThrough() {
+        // Refused at the compile where the dispatch shows its reader, and where a reader is made for
+        // events handed on, which the compile cannot follow (design 52 §10.3)
+        final String dispatched = """
+                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "people",
+                  "on_no_match": "copy"}}""";
+
+        assertThatThrownBy(() -> compile(dispatched, "name"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' dispatches 'rows', read as parquet, copying through what no template"
+                            + " takes, and parquet has no form as it stands to copy");
+        final String passing = PROJECT.replace("""
+                "mode": "people"}}]},""", """
+                "mode": "people", "on_no_match": "copy"}}]},""");
+        final CompiledProject handedOn = Shapeshifter.compile(ProjectReader.read(passing.replace("HAND_ON", CALLED)
+                .replace("FIELD", "name")), FunctionRegistry.EMPTY, FORMATS);
+        final List<Message> messages = Shapeshifter.runWhole(handedOn, people(),
+                new XmlByteSink(new ByteArrayOutputStream()));
+        assertThat(messages).extracting(Message::text).anySatisfy(text -> assertThat(text).contains(
+                "is handed a reader's events, read as parquet, copying through what no template takes, and parquet"
+                + " has no form as it stands to copy"));
+    }
+
     // The project with the people copied, its events handed on as `handOn` says
     private static String copying(final String handOn) {
         return PROJECT.replace("""

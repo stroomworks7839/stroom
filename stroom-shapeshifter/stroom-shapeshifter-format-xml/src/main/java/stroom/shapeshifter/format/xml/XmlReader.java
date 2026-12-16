@@ -71,6 +71,8 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     private final boolean[] images;
     /// By pick, whether a record's events are kept as it is read, to be copied as it stood.
     private final boolean[] copies;
+    /// Whether its readings say what they pass over, to be copied through (design 52 §10.3).
+    private final boolean passing;
     private final boolean image;
 
     /// A reader of one route.
@@ -104,6 +106,17 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     /// @param limit the most a text and a record's image read forward may be, past which the
     ///              record is unreadable
     XmlReader(final List<Pick> picks, final int limit) {
+        this(picks, limit, false);
+    }
+
+    /// A reader of routes walked at once, as [#XmlReader(List, int)] makes, whose readings say what
+    /// they pass over where it is passing, to be copied through (design 52 §10.3).
+    ///
+    /// @param picks   as [#XmlReader(List, int)] is given them
+    /// @param limit   as [#XmlReader(List, int)] is given it
+    /// @param passing whether its readings say what they pass over
+    XmlReader(final List<Pick> picks, final int limit, final boolean passing) {
+        this.passing = passing;
         this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
         this.limit = limit;
         // A route that reaches nothing as XML reads it is walked by none
@@ -148,13 +161,14 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
         return new XmlRecords(factory, new Utf8Reader(input, image, limit), null, 0, input::problemAt, images, copies,
-                limit, routes, picks, fields);
+                passing, limit, routes, picks, fields);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new XmlRecords(factory, new Utf8Reader(new ByteArrayInputStream(data, from, to - from), false, limit),
-                data, from, at -> null, new boolean[images.length], copies, limit, routes, picks, fields);
+                data, from, at -> null, new boolean[images.length], copies, passing, limit, routes, picks,
+                fields);
     }
 
     // Woodstox's factory, the most text it reads at once this limit. Woodstox counts a text it passes

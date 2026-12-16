@@ -1,0 +1,181 @@
+{
+ "name": "s16_identity_override",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000016-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "call": {
+      "function": "xml",
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "name": "events"
+     }
+    },
+    {
+     "apply-templates": {
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "var_id": "events",
+          "group": 0
+         }
+        }
+       ]
+      },
+      "mode": "top",
+      "on_no_match": "copy"
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000016-0000-0000-0000-000000000002",
+   "name": "device",
+   "mode": "top",
+   "declarations": [
+    {
+     "name": "fields",
+     "type": "map"
+    }
+   ],
+   "match": {
+    "path": "Event[*].Device"
+   },
+   "body": [
+    {
+     "apply-templates": {
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "label": "Data"
+         }
+        }
+       ]
+      },
+      "mode": "data"
+     }
+    },
+    {
+     "element": {
+      "name": "Device",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "copy": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "label": "IPAddress"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "if": {
+         "test": {
+          "exists": {
+           "select": {
+            "parts": [
+             {
+              "get": {
+               "of": "fields",
+               "key": "FileNo"
+              }
+             }
+            ]
+           }
+          }
+         },
+         "then": [
+          {
+           "element": {
+            "name": "Location",
+            "omit-if-empty": false,
+            "body": [
+             {
+              "value-of": {
+               "parts": [
+                {
+                 "text": "room-"
+                },
+                {
+                 "get": {
+                  "of": "fields",
+                  "key": "FileNo"
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000016-0000-0000-0000-000000000003",
+   "name": "data",
+   "mode": "data",
+   "match": {
+    "path": "[*]"
+   },
+   "captures": [
+    {
+     "name": "fields",
+     "select": {
+      "key-value": {
+       "key_ref": {
+        "parts": [
+         {
+          "capture": {
+           "label": "@Name"
+          }
+         }
+        ]
+       },
+       "value_ref": {
+        "parts": [
+         {
+          "capture": {
+           "label": "@Value"
+          }
+         }
+        ]
+       }
+      }
+     }
+    }
+   ],
+   "body": []
+  }
+ ]
+}

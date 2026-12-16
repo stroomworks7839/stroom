@@ -472,10 +472,23 @@ DECORATE = """
   <Event><Device><IPAddress>10.0.0.2</IPAddress></Device><User><Id>bob</Id></User><Note>kept <b>as</b> is</Note></Event>
 </Events>"""
 
+def through(sel, mode): return {"apply-templates": {"select": sel, "mode": mode, "on_no_match": "copy"}}
+
 @scenario
 def s16_identity_override():
-    # Decoration: everything copied, one element rewritten (G1). A wall: no configuration.
-    write("s16_identity_override", DECORATE, """
+    # Decoration: everything copied through, one element rewritten (G1c). The events dispatched with
+    # on_no_match copy, as on-no-match="shallow-copy" is; the Device's FileNo read as S4 reads data.
+    p = P("s16_identity_override")
+    p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+                               through(R(var("events")), "top")])
+    p.t("device", {"path": "Event[*].Device"}, [
+        apply(R(lab("Data")), "data"),
+        el("Device", cp(R(lab("IPAddress"))),
+           iff(exists(R(get("fields", "FileNo"))), el("Location", vo(T("room-"), get("fields", "FileNo")))))],
+        mode="top", declarations=[decl("fields", "map")])
+    p.t("data", {"path": "[*]"}, [], mode="data", captures=[
+        {"name": "fields", "select": {"key-value": {"key_ref": R(lab("@Name")), "value_ref": R(lab("@Value"))}}}])
+    write(p.name, DECORATE, """
   <xsl:template match="node() | @*">
     <xsl:copy><xsl:apply-templates select="node() | @*"/></xsl:copy>
   </xsl:template>
@@ -486,7 +499,34 @@ def s16_identity_override():
         <Location><xsl:value-of select="concat('room-', Data[@Name='FileNo']/@Value)"/></Location>
       </xsl:if>
     </Device>
-  </xsl:template>""")
+  </xsl:template>""", p)
+
+# A log in two namespaces, a comment before it, and mixed content, a comment and an instruction
+# inside its entries.
+DECORATE_NAMESPACED = """
+<!-- head -->
+<log xmlns="urn:log" xmlns:g="urn:geo">
+  <entry g:zone="eu" id="1"><host>a</host><!-- note --><msg>mixed <b>bold</b> text</msg><?trace 1?></entry>
+  <entry id="2"><host>b</host></entry>
+</log>"""
+
+@scenario
+def s16b_decorate_namespaced():
+    # Copied through with its namespaces, comments, instructions and mixed content as they stood;
+    # one attribute replaced where its conditions hold, and copied as it stood where they do not (G1c).
+    p = P("s16b_decorate_namespaced")
+    p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+                               through(R(var("events")), "top")])
+    p.t("id", {"path": "entry[*].@id", "conditions": {"test": {"eq": {"left": {"ref": R(cur())},
+                                                                      "right": {"value": "1"}}}}},
+        [at("ref", vo(cur()))], mode="top")
+    write(p.name, DECORATE_NAMESPACED, """
+  <xsl:template match="node() | @*">
+    <xsl:copy><xsl:apply-templates select="node() | @*"/></xsl:copy>
+  </xsl:template>
+  <xsl:template match="l:entry/@id[. = '1']" xmlns:l="urn:log">
+    <xsl:attribute name="ref" select="."/>
+  </xsl:template>""", p)
 
 @scenario
 def s17_any_element():

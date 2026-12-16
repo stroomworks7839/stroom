@@ -1780,6 +1780,13 @@ final class Body {
             if (selected instanceof final TypedValue.Stream stream) {
                 throw readerHandedA(directive, stream);
             }
+            if (records.passes()) {
+                // A value built has no form as it stood around its records to copy
+                messages.add(new Message(Severity.FATAL, modeName(mode) + " copies through what no template"
+                                                         + " takes, and is handed a value built, not a reader's"
+                                                         + " events: nothing around its records was kept to copy"));
+                throw new AbortRun();
+            }
             try (Records values = new ValueRecords(selected, records.routes(), records.keys())) {
                 level.offer(op.candidates(), records, values, null, 0, out, Instrument.UNLOCATABLE, gated,
                         depth + 1, op.dispatch(), encoding, mode);
@@ -1875,7 +1882,8 @@ final class Body {
                 throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
                                         + ", which refuses the fields it reads: " + refused);
             }
-            if (pick.copy() && !call.format().keepsRecords()) {
+            // Copying through, the refusal of a format with no form as it stands says it below
+            if (pick.copy() && !records.passes() && !call.format().keepsRecords()) {
                 throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
                                         + ", and a template of it copies its record: " + call.formatName()
                                         + " keeps no record as it stood to copy");
@@ -1894,11 +1902,18 @@ final class Body {
         }
         final RecordReader reader;
         try {
-            reader = call.format().reader(records.picks(), call.options());
+            reader = records.passes()
+                    ? call.format().passing(records.told(), call.options())
+                    : call.format().reader(records.picks(), call.options());
         } catch (final RuntimeException e) {
             // A format's own failure, said as its refusal is: a run never throws through its caller
             throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
                                     + ", whose reader could not be made: " + e.getMessage());
+        }
+        if (reader == null) {
+            throw new EventsRefused(modeName(mode) + " is handed a reader's events, read as " + call.formatName()
+                                    + ", copying through what no template takes, and " + call.formatName()
+                                    + " has no form as it stands to copy");
         }
         made.put(call, reader);
         return reader;

@@ -127,6 +127,17 @@ public interface RecordFormat {
         return null;
     }
 
+    /// A reader as [#reader] makes, that also says what it passes over between and around its
+    /// records ([Records#PASSED]), so that a dispatch copies through what no template takes
+    /// (design 52 §10.3); its records are kept as they stood where their picks say.
+    ///
+    /// @param picks   as [#reader] is given them
+    /// @param options as [#reader] is given them
+    /// @return the reader, or null by default: a format with no form as it stands has nothing to pass
+    default RecordReader passing(final List<Pick> picks, final Map<String, String> options) {
+        return null;
+    }
+
     /// A reader for one dispatch of a reader's events, made once when the apply-templates compiles,
     /// or as it runs for events handed on, and given only what [#check], [#checkRoutes] and
     /// [#checkFields] took. It is shared by every path template in the mode the events are

@@ -1,0 +1,100 @@
+{
+ "name": "s16b_decorate_namespaced",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000016-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "call": {
+      "function": "xml",
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "name": "events"
+     }
+    },
+    {
+     "apply-templates": {
+      "select": {
+       "parts": [
+        {
+         "capture": {
+          "var_id": "events",
+          "group": 0
+         }
+        }
+       ]
+      },
+      "mode": "top",
+      "on_no_match": "copy"
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000016-0000-0000-0000-000000000002",
+   "name": "id",
+   "mode": "top",
+   "match": {
+    "path": "entry[*].@id",
+    "conditions": {
+     "test": {
+      "eq": {
+       "left": {
+        "ref": {
+         "parts": [
+          {
+           "capture": {
+            "group": 0
+           }
+          }
+         ]
+        }
+       },
+       "right": {
+        "value": "1"
+       }
+      }
+     }
+    }
+   },
+   "body": [
+    {
+     "attribute": {
+      "name": "ref",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "value-of": {
+         "parts": [
+          {
+           "capture": {
+            "group": 0
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

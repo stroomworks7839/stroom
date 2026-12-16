@@ -122,6 +122,17 @@ public final class XmlFormat implements RecordFormat {
         return new XmlReader(picks, WholeStream.LIMIT);
     }
 
+    /// The XML reader says what it passes over, and keeps a record as it stood where its pick says
+    /// (design 52 §10.3).
+    ///
+    /// @param picks   each route the mode's paths are at, and what they read of the records
+    /// @param options the options the read gives, by name
+    /// @return a reader whose readings say what they pass over
+    @Override
+    public RecordReader passing(final List<Pick> picks, final Map<String, String> options) {
+        return new XmlReader(picks, WholeStream.LIMIT, true);
+    }
+
     // Whether a name has a prefix, which a local name has not (X7)
     private static boolean prefixed(final String name) {
         return name.indexOf(':') >= 0;

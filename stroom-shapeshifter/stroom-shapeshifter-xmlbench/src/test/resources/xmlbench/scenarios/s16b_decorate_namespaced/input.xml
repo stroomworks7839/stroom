@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- head -->
+<log xmlns="urn:log" xmlns:g="urn:geo">
+  <entry g:zone="eu" id="1"><host>a</host><!-- note --><msg>mixed <b>bold</b> text</msg><?trace 1?></entry>
+  <entry id="2"><host>b</host></entry>
+</log>

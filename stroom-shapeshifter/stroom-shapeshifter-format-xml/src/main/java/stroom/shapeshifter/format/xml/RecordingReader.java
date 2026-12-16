@@ -142,7 +142,12 @@ final class RecordingReader extends StreamReader2Delegate {
         return false;
     }
 
-    private static String qualified(final String prefix, final String local) {
+    /// A name as it is written, its prefix before it where it has one.
+    ///
+    /// @param prefix its prefix, null or empty for none
+    /// @param local  its local name
+    /// @return the name written
+    static String qualified(final String prefix, final String local) {
         return prefix == null || prefix.isEmpty() ? local : prefix + ":" + local;
     }
 

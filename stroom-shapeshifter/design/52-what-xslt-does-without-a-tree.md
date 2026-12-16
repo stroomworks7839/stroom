@@ -161,7 +161,7 @@ a price in authoring; *gap* that it cannot. Every row is to be proved by a test 
 | S13 | Sorting | 0 files | no | `for-each` with `sort` over a list | the list | has |
 | S14 | A count or a total known before the items: `last()`, a trailer | 1 file | no | within a picked record, `size`, `last`; over the stream, read twice | a second read | has |
 | S15 | **A node copied to the output as it stands**, `copy-of select="."` | **26 files** | yes | over bytes, the match written again (design 14, proven); over a record, its image at document level to the byte sink only; never inside an `element`, never to the event sink | over bytes none; to Stroom's event sink a second parse (design 20 S7) | **has since G1b** (§10.8): `copy`; a gap on the native path until then |
-| S16 | **The identity transform with an override**: decoration | 2 files; Stroom's decoration pipelines | yes, `on-no-match="shallow-copy"` | over bytes, a catch-all template writing its match again; over a native reader, a node no template picks is passed over, not written | over bytes, regex over XML instead of a parser (design 42's reason for the XML reader) | **gap on the native path** (G1) |
+| S16 | **The identity transform with an override**: decoration | 2 files; Stroom's decoration pipelines | yes, `on-no-match="shallow-copy"` | over bytes, a catch-all template writing its match again; over a native reader, a node no template picks is passed over, not written | over bytes, regex over XML instead of a parser (design 42's reason for the XML reader) | **has since G1c** (§10.9): `on_no_match: "copy"`; a gap on the native path until then |
 | S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; and X2's map loses the order of differently named siblings | has (§7.5); order lost where names interleave (G3) |
 | S18 | A union match, `a \| b` | 5 files, 4 of them `@* \| node()` for the identity | yes | two templates calling one named template, which reads the record handed on with `get` | authoring | verbose (G4, §7.5) |
 | S19 | A result built in a variable and walked again: `$json//…`, `json-to-xml` | 2 files | yes | a reader called as a function on a value (design 51 §5), or a map dispatched | the value | has (§7.5) |
@@ -295,7 +295,8 @@ that it is promoted.
 | `s04b_single_child` | S4 | **passes** since F2's fix; a fault until then | S4's spelling over a record with one `data` child |
 | `s15_copy_of` | S15 | **passes** since G1b (§10.8); a wall until then | `copy` of group 0 inside a new element |
 | `s15b_copy_children` | S15 | **passes** since G1b | records in namespaces: `copy` of an attribute, of children by label inside new elements, and of the record with its comment, processing instruction and prefixed child |
-| `s16_identity_override` | S16 | **wall G1** | — |
+| `s16_identity_override` | S16 | **passes** since G1c (§10.9); a wall until then | the events dispatched with `on_no_match: "copy"`; the `Device` replaced by a template that copies its `IPAddress` and reads its `FileNo` as S4 does |
+| `s16b_decorate_namespaced` | S16 | **passes** since G1c | a log in a default and a prefixed namespace, a comment before it, mixed content, a comment and an instruction in its entries, all copied through; an `@id` replaced where its conditions hold and copied as it stood where they do not |
 
 Not yet cased: S10 (`lookup` needs Stroom's reference data, and belongs with the pipeline's
 tests). S12 and S17 to S20 are cased in §7.5.
@@ -757,6 +758,74 @@ Each step gated, reviewed and committed apart, as design 51's were.
   - The run's message for a copy with nothing kept says what the match is instead; the editor
     files `copy` with the output instructions (its card is G1e's).
   - Five further mutants caught.
+
+### 10.9 G1c, built 2026-12-16
+
+- **The directive** has `on_no_match`, `OnNoMatch.SKIP` or `COPY`, read and written as
+  `"on_no_match": "copy"`; `skip`, the default, is never written.
+- **The seam** is `Records.PASSED`, with what was passed in `verbatim()`, and
+  `RecordFormat.passing`, a reader that says what it passes over; `null` by default, which refuses
+  copying through for any format without one. The XML reader's passes, as §10.3 says:
+  - the start tag of an element a route goes into, with its declarations and the attributes no
+    route picks, before its attribute records;
+  - its end tag, after what lies inside it;
+  - an element on no route whole;
+  - comments, processing instructions and text, as they come.
+
+  Woodstox reports no layout outside the root element, so none is copied, as XSLT's tree holds
+  none.
+- **The level** writes what is passed, and copies a record no template takes as it stood. When
+  copying through, a strict dispatch reports no record untaken, and the reading goes on to the end
+  after every template has reached its `max_match`, since what follows is still to be copied.
+- **The compile keeps a record's events only where a template may leave it**: where it has
+  conditions or a limit, or counts its parent's matches. A pick every template takes keeps nothing.
+  A mode of named templates alone tells its reader no pick (`RecordLevel.told`), so the whole
+  document is passed as it is read.
+- **A record `only_match` runs no body for is taken.** It is matched and counted, and the template
+  writes nothing for it, as one whose body writes nothing would. An author who wants the later
+  records copied writes `max_match`, which leaves them untaken.
+- **A text record comes first.** Where a route reaches an element's `#text` and it has one, the
+  record is its text joined, as X2 makes it, and what else the element holds is passed after it, in
+  its order. Mixed content picked by its text is therefore not in the order it stood; XSLT's
+  `text()` is a node a run, which X2 has no record for. A text record left untaken is copied as it
+  stood, which is X2's record, the text joined, so the same order holds. Where the element has no
+  `#text`, only the whitespace that lays out its children, everything it holds is passed in order.
+- **Nothing passed over is held.** An element on no route, and one a route reaches only for its
+  attributes, is passed as the parser reads it: its start tag, what lies inside it event by event,
+  and its end. An element whose `#text` a route reaches is the one exception. It is held to its
+  end, since its text is one record.
+- **A reading that ends unreadable closes what it opened.** Before it says `END`, the reader passes
+  the end of every element whose start it passed. Under `ignore_errors`, whatever the caller
+  writes next therefore lands outside the copy.
+- **Where it is refused:**
+  - At compile, a dispatch into templates that match bytes; there, a catch-all template writing
+    its match again is the copy.
+  - At compile, a reader with no passing form where the dispatch shows it.
+  - When the run makes the reader for events handed on.
+  - At run time, as a FATAL, a value built and dispatched, which has nothing around its records
+    to copy.
+
+  Parquet is refused at both of the reader's points; JSON is G1d's.
+- **The editor** keeps a dispatch that copies through. Every rewrite of a mode's sites carries
+  `on_no_match`, and the apply card opens such a dispatch as its wire form until G1e gives the
+  card a control for it. The card's form would otherwise drop the setting on OK.
+- **The scenarios have no walls.** S16 is promoted, and `s16b_decorate_namespaced` copies
+  namespaces, comments, an instruction and mixed content through, against Saxon. The walls list
+  and its check are removed. In their place, every scenario directory written must be listed as a
+  scenario or a fault, so none goes unrun.
+- **Proved** by `TestXmlCopyThrough`, the JSON, Parquet and editor tests, and both S16 cases.
+  Seventeen mutants were run. Fifteen were caught. The other two were code that changed nothing,
+  and both are deleted: a guard against layout outside the root, and a branch that spared a passed
+  event the groups the level never reads.
+- **The review put right:**
+  - *Elements passed over were held whole*, against §10.3. They are now passed as they are read.
+  - *A reading ended unreadable left its copied start tags open.* They are now closed.
+  - *A mode of named templates alone kept the whole document* as one untaken root record. It is
+    now told no pick.
+  - Events handed on to a format with no passing form said a template copied its record. The
+    refusal now says what is refused.
+  - Two rulings are recorded above: `only_match`, and the untaken text record.
+  - Two further mutants caught.
 
 ### 10.6 Questions
 

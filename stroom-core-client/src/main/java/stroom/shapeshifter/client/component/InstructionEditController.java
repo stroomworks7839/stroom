@@ -337,8 +337,9 @@ public class InstructionEditController extends Controller {
         return node instanceof final Call call && call.encoding() != null;
     }
 
-    /// Whether the form can show a node: every reference it would show has a field spelling, and a
-    /// call gives no format an encoding, which it has no field for.
+    /// Whether the form can show a node: every reference it would show has a field spelling, a call
+    /// gives no format an encoding, and a dispatch does not copy through what no template takes;
+    /// the form has no field for either yet (design 52 G1e).
     public static boolean spellable(final OutputNode node) {
         if (node instanceof ValueOf v) {
             return Instructions.spell(v.select()) != null;
@@ -346,7 +347,8 @@ public class InstructionEditController extends Controller {
             return Instructions.spell(e.message()) != null;
         } else if (node instanceof ApplyTemplates a) {
             return Instructions.spell(a.directive().select()) != null
-                   && spellableParams(a.directive().withParam());
+                   && spellableParams(a.directive().withParam())
+                   && !a.directive().copiesThrough();
         } else if (node instanceof CallTemplate c) {
             return spellableParams(c.withParam());
         } else if (node instanceof StringJoin j) {

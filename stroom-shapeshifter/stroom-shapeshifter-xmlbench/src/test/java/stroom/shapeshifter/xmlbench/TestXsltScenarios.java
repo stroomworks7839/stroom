@@ -27,16 +27,21 @@ import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.format.xml.XmlFormat;
 
 import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestFactory;
 import org.xml.sax.Attributes;
 import org.xml.sax.ext.LexicalHandler;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 import javax.xml.transform.Templates;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.sax.SAXResult;
@@ -58,10 +63,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 /// declares, the namespace of each attribute, comments and processing instructions are compared
 /// too: a copy that lost any of them would not be the node. The
 /// three are written by `stroom-shapeshifter/tools/xslt-scenarios.py`, where a scenario is edited.
-///
-/// A wall is a scenario with no configuration: the stylesheet runs, and the idiom has no
-/// spelling yet (design 52 §5). A wall fails the day a configuration appears, so a gap closed is
-/// promoted rather than left misfiled, as the catalogue's walls are (design 14).
 class TestXsltScenarios {
 
     /// The scenarios that have a spelling, by design 52 §4's number.
@@ -83,6 +84,8 @@ class TestXsltScenarios {
             "s14_count_first",
             "s15_copy_of",
             "s15b_copy_children",
+            "s16_identity_override",
+            "s16b_decorate_namespaced",
             "s17_any_element",
             "s18_union",
             "s19_parse_and_walk",
@@ -91,9 +94,6 @@ class TestXsltScenarios {
     /// The scenarios whose spelling is right and whose run is not, each for a defect or a gap
     /// design 52 names. A fault fails the day it is fixed, so that it is promoted to [#SCENARIOS].
     private static final Map<String, String> FAULTS = Map.of("s17b_interleaved", "G3");
-
-    /// The scenarios with no spelling yet, each naming its gap in design 52 §5.
-    private static final List<String> WALLS = List.of("s16_identity_override");
 
     @TestFactory
     List<DynamicTest> everyScenarioDeliversSaxonsEvents() {
@@ -115,11 +115,16 @@ class TestXsltScenarios {
                 .toList();
     }
 
-    @TestFactory
-    List<DynamicTest> everyWallIsStillAWall() {
-        return WALLS.stream()
-                .map(name -> DynamicTest.dynamicTest(name + " (gap)", () -> wall(name)))
-                .toList();
+    @Test
+    void everyScenarioWrittenIsRunOrAFault() throws Exception {
+        // A scenario generated and not listed would never run: a wall, or one forgotten
+        final URL root = getClass().getResource("/xmlbench/scenarios");
+        assertThat(root).isNotNull();
+        try (Stream<Path> written = Files.list(Path.of(root.toURI()))) {
+            assertThat(written.map(dir -> dir.getFileName().toString()).toList())
+                    .containsExactlyInAnyOrderElementsOf(Stream.concat(SCENARIOS.stream(), FAULTS.keySet().stream())
+                            .toList());
+        }
     }
 
     private void run(final String name) throws Exception {
@@ -139,17 +144,6 @@ class TestXsltScenarios {
         assertThat(handler.done())
                 .as("%s: Saxon's events; the run said %s", name, messages)
                 .containsExactlyElementsOf(incumbent);
-    }
-
-    private void wall(final String name) throws Exception {
-        assertThat(saxon(name, resource(name, "input.xml")))
-                .as("%s: a wall's stylesheet must run and write something", name)
-                .isNotEmpty();
-        try (InputStream config = getClass().getResourceAsStream(path(name, "project.json"))) {
-            assertThat(config)
-                    .as("%s has a configuration now: promote it from WALLS to SCENARIOS", name)
-                    .isNull();
-        }
     }
 
     private List<String> saxon(final String name, final byte[] input) throws Exception {

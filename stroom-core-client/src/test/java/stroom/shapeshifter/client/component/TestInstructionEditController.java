@@ -16,7 +16,9 @@
 
 package stroom.shapeshifter.client.component;
 
+import stroom.shapeshifter.config.OnNoMatch;
 import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.RefExpression;
 
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +28,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Which calls the call's form can show: one giving a format an encoding is edited as its wire
-/// form, which keeps it (design 51 M16, M24).
+/// form, which keeps it (design 51 M16, M24); and a dispatch copying through, until the apply
+/// form has a control for it (design 52 G1e).
 class TestInstructionEditController {
 
     @Test
@@ -53,5 +56,16 @@ class TestInstructionEditController {
                 new OutputNode.Call("current-user", List.of(), "user"))).isFalse();
         assertThat(InstructionEditController.beyondTheCallForm(new OutputNode.Text("x"))).isFalse();
         assertThat(InstructionEditController.beyondTheCallForm(null)).isFalse();
+    }
+
+    @Test
+    void aDispatchCopyingThroughIsEditedAsItsWireFormWhichKeepsIt() {
+        final RefExpression select = RefExpression.group(0);
+        assertThat(InstructionEditController.spellable(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                select, "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
+                OnNoMatch.COPY)))).isFalse();
+        assertThat(InstructionEditController.spellable(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                select, "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
+                OnNoMatch.SKIP)))).isTrue();
     }
 }

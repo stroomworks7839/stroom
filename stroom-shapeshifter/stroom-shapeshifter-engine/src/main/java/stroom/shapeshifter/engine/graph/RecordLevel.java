@@ -49,6 +49,9 @@ import java.util.List;
 ///                as it did when every template read for itself; null where there are more or none
 /// @param seeks   whether the read's format must seek, as Parquet must: a run whose input is read
 ///                once in order is refused before it starts (design 51 M1)
+/// @param passes  whether the dispatch copies through what no template takes (design 52 §10.3): its
+///                reader says what it passes over, and a record no template takes is written as it
+///                stood
 public record RecordLevel(TypedValue[][] keys,
                           int[][] indexes,
                           int[] at,
@@ -57,10 +60,38 @@ public record RecordLevel(TypedValue[][] keys,
                           RecordReader reader,
                           String format,
                           String reads,
-                          boolean seeks) {
+                          boolean seeks,
+                          boolean passes) {
 
     /// The indexes of a template whose groups are the union's own, needing no copy.
     public static final int[] SAME = new int[0];
+
+    /// The picks a reader is told ([#told(List, int\[\], boolean)]).
+    ///
+    /// @return the picks, or none
+    public List<Pick> told() {
+        return told(picks, at, passes);
+    }
+
+    /// The picks a reader is told: none where the dispatch copies through into a mode whose
+    /// templates read no records, so that what it reads is passed over as it is read, not one root
+    /// record no template takes, kept whole to be copied (design 52 §10.3).
+    ///
+    /// @param picks  the dispatch's picks
+    /// @param at     the pick each template is at, [Routes#NONE] for one that reads no records
+    /// @param passes whether the dispatch copies through
+    /// @return the picks, or none
+    public static List<Pick> told(final List<Pick> picks, final int[] at, final boolean passes) {
+        if (!passes) {
+            return picks;
+        }
+        for (final int pick : at) {
+            if (pick != Routes.NONE) {
+                return picks;
+            }
+        }
+        return List.of();
+    }
 
     /// How many groups a record of the widest pick has, the image included: the reading's array.
     ///

@@ -18,6 +18,7 @@ package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.OnNoMatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.OutputNode.Param;
@@ -635,7 +636,8 @@ final class OutputJson {
 
     private static ApplyDirective readApply(final JsonValue node) {
         JsonFields.checkFields(node, "apply-templates", "select", "mode", "with-param", "max_depth",
-                "ignore_errors", "dispatch");
+                "ignore_errors", "dispatch", "on_no_match");
+        final JsonValue onNoMatch = JsonFields.optional(node, "on_no_match");
         return new ApplyDirective(
                 ReferenceJson.readRef(JsonFields.required(node, "select", "apply-templates")),
                 JsonFields.optionalText(node, "mode"),
@@ -643,7 +645,8 @@ final class OutputJson {
                 JsonFields.integer(node, "max_depth", "apply-templates",
                         ApplyDirective.DEFAULT_MAX_DEPTH),
                 JsonFields.flag(node, "ignore_errors"),
-                JsonFields.readDispatch(node));
+                JsonFields.readDispatch(node),
+                onNoMatch == null ? null : JsonFields.lowercase(OnNoMatch.class, onNoMatch.asString(), "on_no_match"));
     }
 
     // A reader's call's options, {"name": "value"}, by name in the order written
@@ -682,6 +685,9 @@ final class OutputJson {
             node.put("ignore_errors", true);
         }
         JsonFields.writeDispatch(node, directive.dispatch());
+        if (directive.copiesThrough()) {
+            node.put("on_no_match", "copy");
+        }
         return node;
     }
 }

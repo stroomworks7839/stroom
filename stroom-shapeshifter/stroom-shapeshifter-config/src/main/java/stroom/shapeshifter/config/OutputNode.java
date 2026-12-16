@@ -797,12 +797,15 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// @param dispatch     how the dispatched level runs (D36), or null to inherit the source
     ///                     default. The container owns this too, exactly as DS3's group owned
     ///                     `matchOrder`
+    /// @param onNoMatch    what is done with what no template takes, [OnNoMatch#SKIP] where
+    ///                     null (design 52 §10.3)
     record ApplyDirective(RefExpression select,
                           String mode,
                           List<Param> withParam,
                           int maxDepth,
                           boolean ignoreErrors,
-                          Dispatch dispatch) {
+                          Dispatch dispatch,
+                          OnNoMatch onNoMatch) {
 
 
         /// How deep recursion goes before the engine calls it a runaway.
@@ -819,6 +822,32 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
             if (maxDepth <= 0) {
                 throw new ConfigException("A max depth must be positive: " + maxDepth);
             }
+            onNoMatch = onNoMatch == null ? OnNoMatch.SKIP : onNoMatch;
+        }
+
+        /// A directive that passes over what no template takes, as every dispatch did before
+        /// `on_no_match` (design 52 §10.3).
+        ///
+        /// @param select       what is dispatched, its match's whole content where null
+        /// @param mode         the mode dispatched into, null for the default
+        /// @param withParam    the parameters passed, none where null
+        /// @param maxDepth     how deep recursion goes before it is a runaway
+        /// @param ignoreErrors whether the dispatched level's errors are gated
+        /// @param dispatch     how the dispatched level runs, null to inherit the source default
+        public ApplyDirective(final RefExpression select,
+                              final String mode,
+                              final List<Param> withParam,
+                              final int maxDepth,
+                              final boolean ignoreErrors,
+                              final Dispatch dispatch) {
+            this(select, mode, withParam, maxDepth, ignoreErrors, dispatch, OnNoMatch.SKIP);
+        }
+
+        /// Whether what no template takes is copied to the output as it stands.
+        ///
+        /// @return true where `on_no_match` is `copy`
+        public boolean copiesThrough() {
+            return onNoMatch == OnNoMatch.COPY;
         }
     }
 }

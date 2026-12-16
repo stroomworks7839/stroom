@@ -57,6 +57,12 @@ public interface Records extends AutoCloseable {
     /// for ever.
     int UNREADABLE = -2;
 
+    /// [#next]'s answer for what the reader passed over between and around its records, where it
+    /// was made to say so ([RecordFormat#passing], design 52 §10.3): [#verbatim] is what it passed,
+    /// an element's start or end, a whole element on no route, text, a comment or an instruction,
+    /// to be written as it stood. Neither the groups nor [#start] and [#end] are read after it.
+    int PASSED = -3;
+
     /// [#start] and [#end] for a format with no bytes that are this record: a container's, a
     /// columnar file's. Such a record is located by its count alone.
     long NOWHERE = -1;
@@ -91,7 +97,7 @@ public interface Records extends AutoCloseable {
     }
 
     /// The record last read as it stood, its events kept as it was read, where its pick is a copy's
-    /// ([Pick#copy], design 52 §10.2).
+    /// ([Pick#copy], design 52 §10.2); or what was passed, where [#next] answered [#PASSED].
     ///
     /// @return the events, or null where they were not kept, or the format keeps none
     default Verbatim verbatim() {
