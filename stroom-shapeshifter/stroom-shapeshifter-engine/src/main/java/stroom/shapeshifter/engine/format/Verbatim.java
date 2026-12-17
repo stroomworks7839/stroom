@@ -49,8 +49,6 @@ public final class Verbatim {
     private static final byte COMMENT = 4;
     private static final byte INSTRUCTION = 5;
     private static final byte END = 6;
-    /// The label a record's text goes by, as the XML reader names it.
-    private static final String XML_TEXT = "#text";
     /// The attribute a keyed child is named by.
     private static final String KEY = "key";
 
@@ -200,7 +198,7 @@ public final class Verbatim {
             writeKeyed(sink, label, bindings);
             return;
         }
-        if (label.startsWith("@")) {
+        if (ElementMembers.isAttribute(label)) {
             final String local = label.substring(1);
             for (; i < count && kinds[i] == ATTRIBUTE; i++) {
                 if (localOf(firsts[i]).equals(local)) {
@@ -219,7 +217,7 @@ public final class Verbatim {
         while (i < count && kinds[i] == ATTRIBUTE) {
             i++;
         }
-        final boolean text = XML_TEXT.equals(label);
+        final boolean text = ElementMembers.TEXT.equals(label);
         int depth = 1;
         while (i < count && depth > 0) {
             switch (kinds[i]) {

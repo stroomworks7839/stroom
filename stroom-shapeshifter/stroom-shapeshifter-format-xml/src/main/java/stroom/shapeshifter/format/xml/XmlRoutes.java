@@ -18,6 +18,7 @@
 package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.ElementMembers;
 import stroom.shapeshifter.engine.format.Routes;
 
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ import java.util.List;
 final class XmlRoutes {
 
     /// The member an element's text is, beside its children or attributes (X2).
-    static final String TEXT = "#text";
+    static final String TEXT = ElementMembers.TEXT;
 
     private XmlRoutes() {
     }
@@ -118,7 +119,7 @@ final class XmlRoutes {
     /// @param name the member's name
     /// @return true where it is
     static boolean attribute(final String name) {
-        return name.startsWith("@");
+        return ElementMembers.isAttribute(name);
     }
 
     /// Whether a name is text, an attribute or an element's `#text`, which holds no members.

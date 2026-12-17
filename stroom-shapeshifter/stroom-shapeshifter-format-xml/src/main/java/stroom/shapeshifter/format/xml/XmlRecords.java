@@ -502,7 +502,7 @@ final class XmlRecords implements Records {
             final String name = routes.name(state, slot);
             if (TEXT.equals(name)) {
                 text = routes.ends(routes.memberAt(state, slot));
-            } else if (name.startsWith("@")) {
+            } else if (XmlRoutes.attribute(name)) {
                 attributes = true;
             } else {
                 children = true;

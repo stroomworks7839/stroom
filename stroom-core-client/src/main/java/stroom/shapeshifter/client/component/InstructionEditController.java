@@ -716,7 +716,9 @@ public class InstructionEditController extends Controller {
                 break;
             case "for-each":
                 field(0, SELECT, "the collection iterated: a declared name, or a function; "
-                                 + "each(...) for a child that may be one or many, which walks one as one");
+                                 + "each(...) for a child that may be one or many, which walks one as one; "
+                                 + "children(...) for an element's children, each a map of one, its "
+                                 + "name to its value, grouped by name for now");
                 field(1, "As", "the name each entry is bound to");
                 field(2, "As key", "for a map, the name each key is bound to; blank for none");
                 v.setSortVisible(true);

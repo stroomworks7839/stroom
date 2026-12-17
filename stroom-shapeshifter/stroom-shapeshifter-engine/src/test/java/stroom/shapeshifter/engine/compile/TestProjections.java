@@ -117,6 +117,20 @@ class TestProjections {
         assertThat(run(compiled, "{\"k\": \"n\", \"b\": [{\"n\": \"x\", \"v\": \"2\"}]}\n")).isEqualTo("2;\n");
     }
 
+    /// A map not read from XML has its members for children (design 52 G3), each a map of one in the
+    /// map's own order, a list among them one child; a list or a text has none.
+    @Test
+    void aMapsChildrenAreItsMembersEachAMapOfOne() {
+        final String children = "{\"parts\": [{\"children\": {\"of\": " + label("b") + "}}]}";
+        final Compiled compiled = compile(record("t", null, valueOf(size(children)) + ", "
+                + valueOf(size(get(get(children, "2"), "y"))) + ", " + valueOf(get(get(children, "3"), "z"))));
+
+        assertThat(run(compiled, "{\"b\": {\"x\": 1, \"y\": [2, 3], \"z\": \"w\"}}\n")).isEqualTo("3;2;w;\n");
+        // Nothing, whose size is none
+        assertThat(run(compiled, "{\"b\": [1, 2]}\n")).isEqualTo("0;0;;\n");
+        assertThat(run(compiled, "{\"b\": \"x\"}\n")).isEqualTo("0;0;;\n");
+    }
+
     @Test
     void aFieldReadAsAValueIsBuiltWholeAndSaysWhichInstructionReadsIt() {
         final Compiled compiled = compile(record("t", null, valueOf(label("b"))));
@@ -412,6 +426,10 @@ class TestProjections {
     private static String find(final String of, final String member, final String value) {
         return "{\"parts\": [{\"find\": {\"of\": " + of + ", \"key\": \"" + member + "\", \"value\": \"" + value
                + "\"}}]}";
+    }
+
+    private static String size(final String of) {
+        return "{\"parts\": [{\"size\": {\"of\": " + of + "}}]}";
     }
 
     private static String kindIs(final String kind) {

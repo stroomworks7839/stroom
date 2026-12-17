@@ -210,6 +210,20 @@ class DeclarationCheckTest {
                 .hasMessageContaining("find reads 'seed'");
     }
 
+    /// Children are a map's: a scalar declaration has none, and is refused where it is asked for
+    /// them (design 52 G3).
+    @Test
+    void childrenAreAMapsAndAScalarsAreRefused() {
+        final OutputNode children = new OutputNode.ValueOf(new RefExpression(List.of(new RefExpression.RefPart.Accessor(
+                RefExpression.RefPart.Accessor.Kind.CHILDREN, ref("pairs"), null, null, null))));
+        assertThatCode(() -> Shapeshifter.compile(mapLine(children))).doesNotThrowAnyException();
+        assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(), List.of(scalar("seed")),
+                List.of(new OutputNode.ValueOf(new RefExpression(List.of(new RefExpression.RefPart.Accessor(
+                        RefExpression.RefPart.Accessor.Kind.CHILDREN, ref("seed"), null, null, null))))))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("children reads 'seed'");
+    }
+
     // A value-of of the first entry of a collection whose member k has a value
     private static OutputNode find(final RefExpression of, final RefExpression value) {
         return new OutputNode.ValueOf(new RefExpression(List.of(RefExpression.RefPart.Accessor.find(

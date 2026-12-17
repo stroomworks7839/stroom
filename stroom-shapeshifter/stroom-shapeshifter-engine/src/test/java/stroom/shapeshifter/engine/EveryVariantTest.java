@@ -344,6 +344,8 @@ class EveryVariantTest {
                         new Accessor(Accessor.Kind.MAX, name("seq"), null, null, null),
                         // The first entry whose member has a value (design 52 G2)
                         Accessor.find(name("seq"), RefExpression.text("@name"), ref()),
+                        // An element's children in the order they came (design 52 G3)
+                        new Accessor(Accessor.Kind.CHILDREN, name("lookup"), null, null, null),
                         // A stream's (design 50 S11): a slice with a length and to its end, its bytes
                         new Accessor(Accessor.Kind.SIZE, name("payload"), null, null, null),
                         new Accessor(Accessor.Kind.SLICE, name("payload"), RefExpression.text("4"), null, null,

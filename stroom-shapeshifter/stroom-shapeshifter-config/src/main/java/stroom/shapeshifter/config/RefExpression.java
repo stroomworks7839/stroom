@@ -101,8 +101,9 @@ public record RefExpression(List<RefPart> parts) {
         /// A function over a collection, in an expression (design 35 §5's accessors and folds,
         /// named after XPath 3.1's `array:` and `map:` libraries): `get`,
         /// `size`, `contains`, `last`, `head`, `keys`,
-        /// `values`, `sum`, `avg`, `min`, `max`, `each`, and `find`, the first entry whose member has a
-        /// value (design 52 G2); and over bytes, held or over a source
+        /// `values`, `sum`, `avg`, `min`, `max`, `each`, `find`, the first entry whose member has a
+        /// value (design 52 G2), and `children`, an element's children, each a map of one member, in the
+        /// order the reader kept (G3); and over bytes, held or over a source
         /// (design 50 S11, design 51 M5), `size` their length, `slice` a part of them and
         /// `bytes` the bytes themselves, read within a limit. Nothing here mutates; a mutation is a
         /// statement in a body.
@@ -195,7 +196,8 @@ public record RefExpression(List<RefPart> parts) {
             /// a value as its entries, XPath's one or many: a list is itself, any other value a
             /// list of one, and nothing is nothing (design 52 F4). `find` reads its entries so too.
             public enum Kind {
-                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, EACH, SUM, AVG, MIN, MAX, SLICE, BYTES, FIND;
+                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, EACH, SUM, AVG, MIN, MAX, SLICE, BYTES, FIND,
+                CHILDREN;
 
                 public String spelling() {
                     return name().toLowerCase(java.util.Locale.ROOT);

@@ -345,6 +345,18 @@ class BodiesTest {
                 .isNotInstanceOf(RefPart.Accessor.class);
     }
 
+    /// An element's children are spelt as a call of one argument, and read back (design 52 G3).
+    @Test
+    void childrenAreSpeltAndReadBack() {
+        final RefExpression children = new RefExpression(List.of(new RefPart.Accessor(Kind.CHILDREN,
+                ProjectJson.readRefOrName("message"), null, null, null)));
+        assertThat(Instructions.spell(children)).isEqualTo("children(message)");
+        assertThat(Instructions.read("children(message)")).isEqualTo(children);
+        // A second argument is half another call: no accessor
+        assertThat(Instructions.read("children(message, 1)").parts().get(0))
+                .isNotInstanceOf(RefPart.Accessor.class);
+    }
+
     @Test
     void aSlicesLengthAndBytesLimitAreSpeltAndReadBack() {
         // Design 50 0b's review: both were left off, so a slice read back as one to the end and

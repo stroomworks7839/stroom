@@ -67,6 +67,25 @@ class TestReferenceJson {
                 .hasMessage("find needs a key");
     }
 
+    /// Children are of a map alone: a key, a default or a cast with them is refused, not dropped
+    /// (design 52 G3).
+    @Test
+    void childrenTakeNothingButWhatTheyAreOf() {
+        final RefExpression ref = ReferenceJson.readRef(JsonText.parse(
+                "{\"parts\":[{\"children\":{\"of\":\"message\"}}]}"));
+        assertThat(((Accessor) ref.parts().get(0)).kind()).isEqualTo(Accessor.Kind.CHILDREN);
+        assertThat(JsonText.print(ReferenceJson.writeRef(ref)))
+                .isEqualTo("{\"parts\":[{\"children\":{\"of\":\"message\"}}]}");
+        assertThatThrownBy(() -> ReferenceJson.readRef(JsonText.parse(
+                "{\"parts\":[{\"children\":{\"of\":\"message\",\"key\":\"1\"}}]}")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("children takes no key");
+        assertThatThrownBy(() -> ReferenceJson.readRef(JsonText.parse(
+                "{\"parts\":[{\"children\":{\"of\":\"message\",\"default\":\"-\"}}]}")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("children takes no default");
+    }
+
     /// Only find takes a value: on the wire a get's value is refused, not dropped, pointing at find,
     /// and a contains, whose value is what it looks for, takes no key.
     @Test

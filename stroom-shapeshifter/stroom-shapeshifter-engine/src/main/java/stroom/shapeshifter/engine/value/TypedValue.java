@@ -1351,6 +1351,13 @@ public sealed interface TypedValue {
             return keys;
         }
 
+        /// Each key and its value, in insertion order, with no list made of them.
+        ///
+        /// @param action what is done with each
+        public void forEach(final java.util.function.BiConsumer<TypedValue, TypedValue> action) {
+            entries.forEach(action);
+        }
+
         /// The values, in insertion order, as a list.
         public List values() {
             final List values = new List();

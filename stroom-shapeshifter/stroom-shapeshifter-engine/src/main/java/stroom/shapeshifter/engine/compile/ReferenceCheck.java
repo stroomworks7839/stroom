@@ -777,6 +777,8 @@ final class ReferenceCheck {
             case SLICE, BYTES -> new Declaration.Type[]{Declaration.Type.BYTES};
             case LAST, HEAD -> new Declaration.Type[]{Declaration.Type.LIST};
             case KEYS -> new Declaration.Type[]{Declaration.Type.MAP};
+            // A map's members, an element's children; a list or a scalar has none (design 52 G3)
+            case CHILDREN -> new Declaration.Type[]{Declaration.Type.MAP};
             case VALUES -> new Declaration.Type[]{Declaration.Type.MAP, Declaration.Type.SET};
             // A list is its entries, and one value, a map among them, is one entry (design 52 F4)
             case EACH -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,

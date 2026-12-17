@@ -171,7 +171,8 @@ final class ReferenceJson {
                         label);
             }
             case "text" -> new RefPart.Text(JsonFields.text(body, "text"));
-            case "get", "size", "contains", "last", "head", "keys", "values", "each", "sum", "avg", "min", "max" -> {
+            case "get", "size", "contains", "last", "head", "keys", "values", "each", "sum", "avg", "min", "max",
+                 "children" -> {
                 JsonFields.checkFields(body, tagged.name(), "of", "key", "value", "default", "as");
                 final RefPart.Accessor.Kind kind = JsonFields.lowercase(RefPart.Accessor.Kind.class, tagged.name(),
                         "accessor");

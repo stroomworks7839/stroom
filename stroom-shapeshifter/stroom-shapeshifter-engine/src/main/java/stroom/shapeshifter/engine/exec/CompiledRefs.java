@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.exec;
 
 import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.RefExpression;
+import stroom.shapeshifter.engine.format.ElementMembers;
 import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.match.MatchResult;
@@ -363,6 +364,7 @@ final class CompiledRefs {
             case LAST -> collection instanceof final TypedValue.List list ? list.last() : null;
             case HEAD -> collection instanceof final TypedValue.List list ? list.get(0) : null;
             case KEYS -> collection instanceof final TypedValue.Map map ? map.keys() : null;
+            case CHILDREN -> collection instanceof final TypedValue.Map map ? children(map) : null;
             case VALUES -> switch (collection) {
                 case final TypedValue.Map map -> map.values();
                 case final TypedValue.Set set -> set.values();
@@ -374,6 +376,40 @@ final class CompiledRefs {
             case EACH, FIND -> throw new IllegalStateException(accessor.kind().spelling()
                                                                + " is answered before a collection is asked");
         };
+    }
+
+    /// An element's children, XPath's `*` (design 52 G3): each a map of one member, its name to its
+    /// value, in the order the map holds them, which is by name until the reader keeps the order
+    /// they came in. An element's attributes and its `#text` are members, not children, and a name
+    /// repeated is a child each time. Any other map's members are its children, in its own order, a
+    /// list among them one child.
+    private static TypedValue children(final TypedValue.Map map) {
+        final TypedValue.List children = new TypedValue.List();
+        if (!map.isElement()) {
+            map.forEach((key, value) -> children.append(child(key, value)));
+            return children;
+        }
+        map.forEach((key, value) -> {
+            if (!ElementMembers.isChild(key.asString())) {
+                return;
+            }
+            if (value instanceof final TypedValue.List repeated) {
+                // X2 makes a repeated name a list, each of whose entries is a child
+                for (int i = 0; i < repeated.size(); i++) {
+                    children.append(child(key, repeated.get(i)));
+                }
+            } else {
+                children.append(child(key, value));
+            }
+        });
+        return children;
+    }
+
+    // A child, a map of one member, its name to its value
+    private static TypedValue child(final TypedValue name, final TypedValue value) {
+        final TypedValue.Map child = new TypedValue.Map();
+        child.put(name, value);
+        return child;
     }
 
     /// A value as its entries, XPath's one or many (design 52 F4): a list is itself, nothing is

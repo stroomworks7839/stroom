@@ -490,7 +490,7 @@ member.
 
 ## 8. Rulings, 2026-12-16
 
-X1, X2, X3, X5 and X6 as proposed. X4 is still open, waiting on S17's test.
+X1, X2, X3, X5 and X6 as proposed. X4 waited on S17's test, which answered it: no (§7.5).
 
 The cases' findings (§7.2), ruled the same day, each as proposed: F1 and F2 are fixed now, their
 fault cases the regression tests; and F3, **group 0 is the record however it was built**, a
@@ -966,3 +966,99 @@ Ruled X2: a child picked by a member's value is an accessor, `find`, pure, besid
   now compares text and a number of the same string form.
 - **Not done.** A predicate in the route (design 51 §6.4's line holds), `any`/`every` conditions,
   and a find by more than one member, which no S4 use needs.
+
+## 12. G3, designed: children in the order they came
+
+**Ruled 2026-12-17: O1 to O5 as proposed** (§12.6). G3a and G3b are to be built.
+
+### 12.1 What is lost, and where it matters
+
+X2 makes an element a map: each child a member by its name, a list where the name repeats, in a
+`LinkedHashMap` keyed by name. `<to>a</to><cc>b</cc><to>c</to>` becomes `{to: [a, c], cc: b}`:
+the order of the two `to`s is kept, and so is the order in which names were first seen, but that
+`cc` came between them is not. `s17b_interleaved` is the case, and the one fault left in §7.
+
+Since G1 it matters in one place only. A copy writes the record's own events, kept as they are
+read (§10.2), so a copy or a copy-through has its order whatever the map holds. Extracting a value
+by name (S4, S6) never cared. What is left is a walk over every child whatever its name,
+XSLT's `for-each select="*"` with `name()` (S17: 3 files, `name()` 35 uses), where the children's
+names interleave: an email's `to`, `cc`, `to`; an event whose `Data` and `Attribute` alternate.
+Rare, but a walk that quietly reorders is the kind of wrong nobody sees until a diff.
+
+### 12.2 The proposal: `children`, a pure accessor
+
+`children(x)` is an element's children in the order they came: each a map of one member, its name
+to its value. S17b becomes
+
+```
+for-each children($0) as c
+  for-each c as v as_key k
+    <field name="{k}" value="{v}"/>
+```
+
+which is today's walk with `children($0)` in place of `$0` and `c` in place of `each(v)`: the same
+two loops, the outer now in document order. Nothing new is asked of `for-each`, which walks a map
+of one member as it walks any map. Like `find`, it is pure and beside `get`; a route gets nothing.
+
+- **Which children.** The elements, as XPath's `*` is: no `@` attribute and no `#text`, which are
+  members of the map but not children. Mixed content's text is `#text`, one string, as now.
+- **Of what.** An element's map read in order gives its children in order. Any other map, one not
+  read in order or not read from XML (JSON's object, a map a body built), gives its members in its
+  own order, an element's repeated name expanded, one map of one member each: so `children` is
+  never wrong about what the children are, only, where order was not kept, grouped by name as
+  today. A list or a scalar has no children: nothing, and the check refuses a scalar declaration
+  as it does for `keys`.
+
+### 12.3 What it costs, and who pays
+
+An element map read in order keeps one more thing: its children's names, one per child, in the
+order they came, beside the members. `children` reads them, counting each name's place in its list.
+That is a reference per child and a small array per element, so it is paid only where asked:
+
+- A pick keeps order when a template at its route calls `children` on what it reads (the compile
+  sees it, as it sees `copy`, §10.11): `Pick` gains `ordered`, as it has `copy` and `image`, and the
+  XML reader records order in every element of that pick's records. Every other pick is as now.
+- Per pick, not per node, as M15's paths are per node. S17's walk reads the record whole, group 0,
+  so per pick is what it needs; a node-by-node order is a later refinement if a measurement asks.
+- A map copied from an element (a variable assigned it, a value handed on) keeps its order, as it
+  keeps `isElement` now.
+
+### 12.4 Steps
+
+| Step | What | Proof |
+|---|---|---|
+| G3a | `children` in the model, JSON, the reference check and the editor; evaluated over a map's own order, an element's repeated name expanded | engine tests; `EveryVariantTest`; the editor's spelling |
+| G3b | Order kept: `Pick.ordered` from the compile, the XML reader's element maps recording their children's names where it is set, copies keeping it | `s17b_interleaved` respelt with `children` and passing against Saxon; a pick not calling `children` records nothing (`TestXmlRecords`) |
+
+### 12.5 G3a, built 2026-12-17
+
+- **The accessor.** `children` is a kind of accessor, `{"children": {"of": …}}` on the wire and
+  `children(x)` in the editor, whose `for-each` help names it. The reference check takes a map for
+  it and refuses a scalar declaration.
+- **What it gives.** Over an element's map (one `markElement` marked), its members but `@`
+  attributes and `#text`, a repeated name expanded to a child each time, each a map of one. Over any
+  other map, its members, a list among them one child. Over a list or a scalar, nothing. Until G3b,
+  an element's children come grouped by name, as the map holds them: `TestCompiledRefs` pins that
+  order, which stays an element's read without order; G3b adds one read with it.
+- **The X2 spelling.** Which members are children is X2's naming, `@` for an attribute and `#text`
+  for the text. It is said once, in `ElementMembers`, which the XML reader's routes, `Verbatim`'s
+  copy and `children` all read; it was three private copies of `#text` and three of `@`.
+- **Tests.** `TestCompiledRefs` (an element map's attributes and text not children, a repeated
+  name a child each time, an element of text alone none, a map no element's its members, a list
+  or text none); `TestElementMembers`; `TestProjections` (a JSON map's members); `DeclarationCheckTest`;
+  `EveryVariantTest`; `TestReferenceJson` (a key or default refused); the editor's spelling, and a
+  second argument refused, in `BodiesTest`. Six mutants, all caught.
+- **Review, 2026-12-17.** The help and the docs said "in the order they came", which is G3b's; they
+  now say grouped by name until then. `children` walks the map in place, with no list of its keys
+  or copy of a repeated name's list. The naming went into `ElementMembers`, and the tests were put
+  beside the classes they test.
+
+### 12.6 Questions
+
+| # | Question | Proposed |
+|---|---|---|
+| O1 | Is G3 fixed, or left a named limitation? | **Ruled as proposed: fixed**, by §12.2's accessor: the walk exists in the corpus, and a silent reordering is worse than a refusal. |
+| O2 | What is a child, as `children` gives it? | **Ruled as proposed: a map of one member, name to value**, walked by the `for-each` over a map that exists. Rejected: a map `{name, value}`, one loop shorter but two member names nothing else uses; and a new kind of value, an ordered multimap `for-each` binds directly, which every comparison, writer and cast would have to learn. |
+| O3 | Which children? | **Ruled as proposed: elements only**, as `*`: attributes and `#text` are members, not children. |
+| O4 | Where is order paid for? | **Ruled as proposed: per pick, only where a template at it calls `children`.** Rejected: always, a list per element on every read; and per node, M15's precision, not needed by any case yet. |
+| O5 | Does a `for-each` over an element's map change? | **Ruled as proposed: no.** A map walk stays a walk by name; `children` is the ordered one. Changing it would change every S17 configuration written so far and make a map's walk depend on where it was read. |
