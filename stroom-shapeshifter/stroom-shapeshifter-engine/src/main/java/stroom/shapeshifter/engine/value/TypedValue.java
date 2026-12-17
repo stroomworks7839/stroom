@@ -1301,10 +1301,32 @@ public sealed interface TypedValue {
         /// Whether the map is an XML element's value, which design 42 X3 reaches by `[*]` or `[0]`
         /// where its name did not repeat among its siblings, as it reaches a list's one element.
         private boolean element;
+        /// The names of an element's children, one per child, in the order they came, where its reader
+        /// kept it (design 52 G3); null where it did not.
+        private java.util.List<TypedValue> order;
 
         @Override
         public int size() {
             return entries.size();
+        }
+
+        /// Say that a child of this name came after those said before it: the XML reader says it of
+        /// each child of an element whose order is kept (design 52 G3).
+        ///
+        /// @param name the child's name, a member of the map
+        public void cameNext(final TypedValue name) {
+            if (order == null) {
+                order = new java.util.ArrayList<>();
+            }
+            order.add(name);
+        }
+
+        /// The names of an element's children in the order they came, one per child, a name repeated
+        /// as often as its child was.
+        ///
+        /// @return the names, not to be changed; or null where no order was kept
+        public java.util.List<TypedValue> order() {
+            return order == null ? null : java.util.Collections.unmodifiableList(order);
         }
 
         /// Mark the map as an XML element's value (design 42 X2): where the element's name did not
@@ -1370,6 +1392,7 @@ public sealed interface TypedValue {
             entries.clear();
             // An emptied map is no element's value: a map built in it after is the author's
             element = false;
+            order = null;
         }
 
         @Override
@@ -1393,6 +1416,7 @@ public sealed interface TypedValue {
             entries.clear();
             source.entries.forEach((key, value) -> entries.put(key, Collection.stored(value)));
             element = source.element;
+            order = source.order == null ? null : new java.util.ArrayList<>(source.order);
         }
 
         @Override

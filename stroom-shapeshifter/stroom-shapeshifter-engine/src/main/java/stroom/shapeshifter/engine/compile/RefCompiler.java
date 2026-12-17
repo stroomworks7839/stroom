@@ -182,6 +182,11 @@ final class RefCompiler {
 
     // An accessor, what it reads compiled already
     private static CompiledRef accessor(final RefPart.Accessor accessor, final CompiledRef of, final Interner names) {
+        if (accessor.kind() == RefPart.Accessor.Kind.CHILDREN) {
+            // The children of what the template reads come in the order they came, where its reader
+            // keeps it (design 52 G3)
+            names.ordered();
+        }
         return new CompiledRef.Accessor(accessor.kind(),
                 of,
                 accessor.key() == null ? null : compile(accessor.key(), names),

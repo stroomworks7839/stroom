@@ -67,6 +67,78 @@ class TestCompiledRefs {
         assertThat(children).containsExactly("to=a", "to=c", "cc={@kind=b}");
     }
 
+    /// Where the reader kept the order they came in, an element's children come in it, each the next
+    /// of its name's; a name a body has since removed, or a list it shortened, has no child there,
+    /// and a copy keeps the order (design 52 G3).
+    @Test
+    void anElementReadInOrderHasItsChildrenInTheOrderTheyCame() {
+        final TypedValue.Map message = new TypedValue.Map();
+        final TypedValue to = TypedValue.of("to");
+        final TypedValue cc = TypedValue.of("cc");
+        final TypedValue.List tos = new TypedValue.List();
+        tos.append(TypedValue.of("a"));
+        tos.append(TypedValue.of("c"));
+        message.put(TypedValue.of("@id"), TypedValue.of("1"));
+        message.put(to, tos);
+        message.put(cc, TypedValue.of("b"));
+        message.cameNext(to);
+        message.cameNext(cc);
+        message.cameNext(to);
+        message.markElement();
+
+        assertThat(children(message)).containsExactly("to=a", "cc=b", "to=c");
+        assertThat(children(message.copy())).containsExactly("to=a", "cc=b", "to=c");
+
+        message.remove(cc);
+        assertThat(children(message)).containsExactly("to=a", "to=c");
+        message.put(to, TypedValue.of("a"));
+        assertThat(children(message)).containsExactly("to=a");
+        message.clear();
+        assertThat(message.order()).isNull();
+    }
+
+    /// What a body adds to an element read in order, a member or an entry of a repeated name's list,
+    /// comes after what the order says, grouped by name, as where no order was kept (design 52 G3).
+    @Test
+    void whatABodyAddsAfterTheReadComesAfterTheOrder() {
+        final TypedValue.Map message = new TypedValue.Map();
+        final TypedValue to = TypedValue.of("to");
+        final TypedValue cc = TypedValue.of("cc");
+        message.put(to, TypedValue.of("a"));
+        message.put(cc, TypedValue.of("b"));
+        message.cameNext(to);
+        message.cameNext(cc);
+        message.markElement();
+        final TypedValue.List tos = new TypedValue.List();
+        tos.append(TypedValue.of("a"));
+        tos.append(TypedValue.of("d"));
+        message.put(to, tos);
+        message.put(TypedValue.of("bcc"), TypedValue.of("e"));
+        message.put(TypedValue.of("@id"), TypedValue.of("1"));
+
+        assertThat(children(message)).containsExactly("to=a", "cc=b", "to=d", "bcc=e");
+    }
+
+    /// An absent entry of a repeated name's list is no child, whether or not the order was kept.
+    @Test
+    void anAbsentEntryIsNoChildWithOrderOrWithout() {
+        final TypedValue to = TypedValue.of("to");
+        final TypedValue.List tos = new TypedValue.List();
+        tos.append(TypedValue.of("a"));
+        tos.append(null);
+        tos.append(TypedValue.of("c"));
+        final TypedValue.Map grouped = new TypedValue.Map();
+        grouped.put(to, tos);
+        grouped.markElement();
+        final TypedValue.Map ordered = grouped.copy();
+        ordered.cameNext(to);
+        ordered.cameNext(to);
+        ordered.cameNext(to);
+
+        assertThat(children(grouped)).containsExactly("to=a", "to=c");
+        assertThat(children(ordered)).containsExactly("to=a", "to=c");
+    }
+
     /// An element of attributes and text alone has no children; a list and a text have none either.
     @Test
     void anElementOfTextAndAttributesAloneHasNoChildren() {

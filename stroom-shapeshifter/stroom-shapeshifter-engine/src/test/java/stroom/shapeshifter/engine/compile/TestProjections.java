@@ -117,6 +117,27 @@ class TestProjections {
         assertThat(run(compiled, "{\"k\": \"n\", \"b\": [{\"n\": \"x\", \"v\": \"2\"}]}\n")).isEqualTo("2;\n");
     }
 
+    /// A reader keeps the order children came in where a template at its pick asks for children, or
+    /// calls a template that does, or hands a record on into a mode where one does, at any remove; not
+    /// where none does, a call or a dispatch to templates that do not ask included (design 52 G3).
+    @Test
+    void aPickKeepsOrderWhereATemplateAtItAsksForChildrenOrReachesOneThatDoes() {
+        final String children = valueOf("{\"parts\": [{\"size\": {\"of\": {\"parts\": [{\"children\": {\"of\": "
+                                        + GROUP_ZERO + "}}]}}}]}");
+        final String call = "{\"call-template\": {\"name\": \"helper\", \"with-param\": []}}";
+        final String asking = "{\"id\": \"00000000-0000-0000-0000-0000000000fe\", \"name\": \"helper\", \"body\": ["
+                              + children + "]}";
+
+        assertThat(compile(record("t", null, children)).orders()).containsExactly(true);
+        assertThat(compile(record("t", null, valueOf(label("b")))).orders()).containsExactly(false);
+        assertThat(compile(record("t", null, call) + ",\n" + NAMED_HELPER).orders()).containsExactly(false);
+        assertThat(compile(record("t", null, call) + ",\n" + asking).orders()).containsExactly(true);
+        assertThat(compile(record("t", null, dispatch(GROUP_ZERO, "inner"))
+                           + ",\n" + record("u", "inner", null, children)).orders()).containsExactly(true);
+        assertThat(compile(record("t", null, dispatch(GROUP_ZERO, "inner"))
+                           + ",\n" + record("u", "inner", null, valueOf(label("x")))).orders()).containsExactly(false);
+    }
+
     /// A map not read from XML has its members for children (design 52 G3), each a map of one in the
     /// map's own order, a list among them one child; a list or a text has none.
     @Test
@@ -440,6 +461,7 @@ class TestProjections {
     private static Compiled compile(final String templates) {
         final List<Projection> fields = new ArrayList<>();
         final List<Boolean> images = new ArrayList<>();
+        final List<Boolean> orders = new ArrayList<>();
         final FormatRegistry formats = FormatRegistry.builder()
                 .register(new FakeFormat("fake", new FakeFormat.Readers() {
                     @Override
@@ -451,13 +473,14 @@ class TestProjections {
                     public RecordReader reader(final Pick pick) {
                         fields.add(pick.fields());
                         images.add(pick.image());
+                        orders.add(pick.ordered());
                         return new JsonFormat().reader(List.of(pick), Map.of());
                     }
                 }))
                 .build();
         final CompiledProject project = Shapeshifter.compile(ProjectReader.read(PROJECT.replace("TEMPLATES",
                 templates)), FunctionRegistry.EMPTY, formats);
-        return new Compiled(project, fields, images);
+        return new Compiled(project, fields, images, orders);
     }
 
     // What a run of the compiled project writes, its messages none
@@ -477,7 +500,8 @@ class TestProjections {
     }
 
     /// A compiled project, and what each reader made for it was told.
-    private record Compiled(CompiledProject project, List<Projection> fields, List<Boolean> images) {
+    private record Compiled(CompiledProject project, List<Projection> fields, List<Boolean> images,
+                            List<Boolean> orders) {
 
         // The paths each reader was told
         List<List<String>> told() {

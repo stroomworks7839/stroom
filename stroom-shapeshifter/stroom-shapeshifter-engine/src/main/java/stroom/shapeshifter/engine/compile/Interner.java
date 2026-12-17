@@ -228,6 +228,12 @@ final class Interner {
         return copied;
     }
 
+    /// Note that the current template asks for children (design 52 G3): the reader of the records
+    /// it reads, or is handed or called with, keeps the order each element's children came in.
+    void ordered() {
+        fieldReads.children();
+    }
+
     /// Whether the current template reads its image, or calls a template, which may.
     ///
     /// @return whether a read of `image()`, or a call, has been compiled for it

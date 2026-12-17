@@ -38,7 +38,10 @@ import java.util.Map;
 ///               `for-each` walks it (design 51 M16)
 /// @param copy   whether a template at the route copies a record as it stands (design 52 §10.2): its
 ///               events are kept as it is read, [Verbatim], and held for its life as its image is
-public record Pick(Route route, Projection fields, boolean record, boolean image, boolean item, boolean copy) {
+/// @param ordered whether a template at the route asks for children (design 52 G3): each element of a
+///               record keeps the order its children came in, beside its members by name
+public record Pick(Route route, Projection fields, boolean record, boolean image, boolean item, boolean copy,
+                   boolean ordered) {
 
     /// A pick, checked: a route and fields, even none, and no fields where it is an item's.
     public Pick {
@@ -56,6 +59,19 @@ public record Pick(Route route, Projection fields, boolean record, boolean image
         }
     }
 
+    /// A pick whose records keep no order among their children's names.
+    ///
+    /// @param route  where the records are within each value read
+    /// @param fields the fields the paths at the route read, and what is built of each
+    /// @param record whether any of them reads a record's group 0
+    /// @param image  whether any of them reads a record's image
+    /// @param item   whether each record is an item
+    /// @param copy   whether a template at the route copies a record as it stands
+    public Pick(final Route route, final Projection fields, final boolean record, final boolean image,
+                final boolean item, final boolean copy) {
+        this(route, fields, record, image, item, copy, false);
+    }
+
     /// A pick of a mode's paths at a route, its records filling their fields.
     ///
     /// @param route  where the records are within each value read
@@ -66,11 +82,13 @@ public record Pick(Route route, Projection fields, boolean record, boolean image
     }
 
     /// The pick of a format's items (design 51 M16): the records at a route, each built whole as
-    /// group 1, with no image.
+    /// group 1, with no image, its elements keeping the order their children came in.
     ///
     /// @param route where the items are within each value read
     /// @return the pick
     public static Pick items(final Route route) {
-        return new Pick(route, Projection.record(List.of(), Map.of()), false, false, true, false);
+        // A walk's body is not known to the reader made for it, so its items keep their order,
+        // which only a format whose values lose it records (design 52 G3)
+        return new Pick(route, Projection.record(List.of(), Map.of()), false, false, true, false, true);
     }
 }

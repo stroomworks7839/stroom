@@ -46,6 +46,9 @@ final class FieldReads {
     /// The template calls a template, which reads its record as it will.
     private boolean calls;
 
+    /// The template asks for children, which come in the order they came where kept (design 52 G3).
+    private boolean children;
+
     /// A node read whole: built all the way down, for the reason given. A node already whole, or
     /// below one, is not read again, so the first reason is the one said.
     ///
@@ -87,6 +90,18 @@ final class FieldReads {
     /// Note that the template calls a template.
     void calls() {
         calls = true;
+    }
+
+    /// Note that the template asks for children (design 52 G3).
+    void children() {
+        children = true;
+    }
+
+    /// Whether the template asks for children itself, not counting what it calls or dispatches to.
+    ///
+    /// @return true where it does
+    boolean asksChildren() {
+        return children;
     }
 
     /// Whether the template reads its record, so that every field is read whole.

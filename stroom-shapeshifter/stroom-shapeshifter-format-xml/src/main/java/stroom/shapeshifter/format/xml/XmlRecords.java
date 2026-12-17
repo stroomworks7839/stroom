@@ -117,6 +117,8 @@ final class XmlRecords implements Records {
     private final LongFunction<String> shortfall;
     private final boolean[] images;
     private final boolean[] copies;
+    /// By pick, whether a record's elements keep the order their children came in (design 52 G3).
+    private final boolean[] orders;
     /// Whether what is passed over is said, as [Records#PASSED], to be copied through.
     private final boolean passing;
     private final int limit;
@@ -153,6 +155,8 @@ final class XmlRecords implements Records {
 
     /// The pick of the record last read.
     private int pick;
+    /// Whether the record being built keeps the order of its elements' children, as its pick says.
+    private boolean ordering;
 
     /// Whether the document being read has reached its root element: an input that ends before
     /// one is the end of the documents, not a document cut short.
@@ -181,6 +185,8 @@ final class XmlRecords implements Records {
     ///                  which the text then keeps as they are read where any is
     /// @param copies    by pick, whether a record's events are kept as it is read, to be copied as it
     ///                  stood (design 52 §10.2)
+    /// @param orders    by pick, whether a record's elements keep the order their children came in, for
+    ///                  `children` (design 52 G3)
     /// @param passing   whether what is passed over is said, to be copied through (design 52 §10.3)
     /// @param limit     the most bytes a record's image read forward may be
     /// @param routes    the routes from each document's root element to its records, as XML reads
@@ -195,6 +201,7 @@ final class XmlRecords implements Records {
                final LongFunction<String> shortfall,
                final boolean[] images,
                final boolean[] copies,
+               final boolean[] orders,
                final boolean passing,
                final int limit,
                final Routes routes,
@@ -207,6 +214,7 @@ final class XmlRecords implements Records {
         this.shortfall = shortfall;
         this.images = images;
         this.copies = copies;
+        this.orders = orders;
         this.passing = passing;
         this.limit = limit;
         this.routes = routes;
@@ -772,6 +780,7 @@ final class XmlRecords implements Records {
         if (copy) {
             recording.begin(inherited());
         }
+        ordering = orders[pick];
         final RecordFields read = fields[pick];
         if (read.item()) {
             // An item, built whole (design 51 M16)
@@ -946,6 +955,9 @@ final class XmlRecords implements Records {
                     } else {
                         final TypedValue key = TypedValue.of(reader.getLocalName());
                         map.put(key, repeated(map.get(key), value(child)));
+                        if (ordering) {
+                            map.cameNext(key);
+                        }
                     }
                 }
                 case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> text.append(reader.getText());

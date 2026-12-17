@@ -379,11 +379,15 @@ final class CompiledRefs {
     }
 
     /// An element's children, XPath's `*` (design 52 G3): each a map of one member, its name to its
-    /// value, in the order the map holds them, which is by name until the reader keeps the order
-    /// they came in. An element's attributes and its `#text` are members, not children, and a name
-    /// repeated is a child each time. Any other map's members are its children, in its own order, a
-    /// list among them one child.
+    /// value, in the order they came where the reader kept it, and grouped by name, as the map holds
+    /// them, where it did not. An element's attributes and its `#text` are members, not children,
+    /// and a name repeated is a child each time. Any other map's members are its children, in its
+    /// own order, a list among them one child.
     private static TypedValue children(final TypedValue.Map map) {
+        final java.util.List<TypedValue> order = map.order();
+        if (order != null) {
+            return inOrder(map, order);
+        }
         final TypedValue.List children = new TypedValue.List();
         if (!map.isElement()) {
             map.forEach((key, value) -> children.append(child(key, value)));
@@ -393,13 +397,49 @@ final class CompiledRefs {
             if (!ElementMembers.isChild(key.asString())) {
                 return;
             }
-            if (value instanceof final TypedValue.List repeated) {
-                // X2 makes a repeated name a list, each of whose entries is a child
-                for (int i = 0; i < repeated.size(); i++) {
-                    children.append(child(key, repeated.get(i)));
+            // X2 makes a repeated name a list, each of whose entries is a child
+            appendFrom(children, key, value, 0);
+        });
+        return children;
+    }
+
+    // A member's children from a place on: each entry of a list from it, or the one value where the
+    // place is the first. An absent entry, or an absent value, is no child.
+    private static void appendFrom(final TypedValue.List children,
+                                   final TypedValue name,
+                                   final TypedValue value,
+                                   final int from) {
+        if (value instanceof final TypedValue.List repeated) {
+            for (int i = from; i < repeated.size(); i++) {
+                if (repeated.get(i) != null) {
+                    children.append(child(name, repeated.get(i)));
                 }
-            } else {
-                children.append(child(key, value));
+            }
+        } else if (from == 0 && value != null) {
+            children.append(child(name, value));
+        }
+    }
+
+    // An element's children in the order they came: each name the next of its children, the one
+    // value where the name did not repeat, the next of its list where it did (X2). A variable's copy
+    // is the author's to change: a name since removed or shortened has no child there, and what a
+    // body has added since, beyond what the order says, comes after it, grouped by name.
+    private static TypedValue inOrder(final TypedValue.Map map, final java.util.List<TypedValue> order) {
+        final TypedValue.List children = new TypedValue.List();
+        final java.util.Map<TypedValue, Integer> taken = new java.util.HashMap<>();
+        for (final TypedValue name : order) {
+            final int place = taken.merge(name, 1, Integer::sum) - 1;
+            final TypedValue value = map.get(name);
+            final TypedValue child = value instanceof final TypedValue.List repeated
+                    ? repeated.get(place)
+                    : place == 0 ? value : null;
+            if (child != null) {
+                children.append(child(name, child));
+            }
+        }
+        map.forEach((key, value) -> {
+            if (ElementMembers.isChild(key.asString())) {
+                appendFrom(children, key, value, taken.getOrDefault(key, 0));
             }
         });
         return children;

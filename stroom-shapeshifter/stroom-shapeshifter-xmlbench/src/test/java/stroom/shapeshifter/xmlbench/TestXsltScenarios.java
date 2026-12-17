@@ -88,13 +88,16 @@ class TestXsltScenarios {
             "s16_identity_override",
             "s16b_decorate_namespaced",
             "s17_any_element",
+            "s17b_interleaved",
+            "s17c_handed_on",
+            "s17d_walked_items",
             "s18_union",
             "s19_parse_and_walk",
             "s20_string_functions");
 
     /// The scenarios whose spelling is right and whose run is not, each for a defect or a gap
     /// design 52 names. A fault fails the day it is fixed, so that it is promoted to [#SCENARIOS].
-    private static final Map<String, String> FAULTS = Map.of("s17b_interleaved", "G3");
+    private static final Map<String, String> FAULTS = Map.of();
 
     @TestFactory
     List<DynamicTest> everyScenarioDeliversSaxonsEvents() {

@@ -162,7 +162,7 @@ a price in authoring; *gap* that it cannot. Every row is to be proved by a test 
 | S14 | A count or a total known before the items: `last()`, a trailer | 1 file | no | within a picked record, `size`, `last`; over the stream, read twice | a second read | has |
 | S15 | **A node copied to the output as it stands**, `copy-of select="."` | **26 files** | yes | over bytes, the match written again (design 14, proven); over a record, its image at document level to the byte sink only; never inside an `element`, never to the event sink | over bytes none; to Stroom's event sink a second parse (design 20 S7) | **has since G1b** (§10.8): `copy`; a gap on the native path until then |
 | S16 | **The identity transform with an override**: decoration | 2 files; Stroom's decoration pipelines | yes, `on-no-match="shallow-copy"` | over bytes, a catch-all template writing its match again; over a native reader, a node no template picks is passed over, not written | over bytes, regex over XML instead of a parser (design 42's reason for the XML reader) | **has since G1c** (§10.9): `on_no_match: "copy"`; a gap on the native path until then |
-| S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; and X2's map loses the order of differently named siblings | has (§7.5); order lost where names interleave (G3) |
+| S17 | A template for any element, by its name: `match="*"`, `name()`, `local-name()` | 3 files; `name()` 35 uses | yes | pick the root, `for-each` over `keys`; a route has no wildcard member | the root built whole; `children` in the order they came, kept only for a pick that asks (§12) | has (§7.5); in order where names interleave since G3 (§12) |
 | S18 | A union match, `a \| b` | 5 files, 4 of them `@* \| node()` for the identity | yes | two templates calling one named template, which reads the record handed on with `get` | authoring | verbose (G4, §7.5) |
 | S19 | A result built in a variable and walked again: `$json//…`, `json-to-xml` | 2 files | yes | a reader called as a function on a value (design 51 §5), or a map dispatched | the value | has (§7.5) |
 | S20 | The string and date functions: `replace`, `tokenize`, `substring-*`, `translate`, `format-date`, `numeric-ip`, `hash` | most files | — | the body's instructions and registered functions; `hash` to verify | — | has (§7.5); `numeric-ip` and `hash` not cased |
@@ -207,6 +207,8 @@ has a value, `find(list, "@name", "X")`. It is a reference, not a predicate in t
 line of design 51 §6.4 holds, and the compiler still sees which members are read (M15).
 
 ### G3 — Order between differently named siblings
+
+*Built (§12): `children`, in the order they came where a pick asks for it.*
 
 X2 makes an element a map: each child a member by its name, a list where the name repeats. `<a/>
 <b/><a/>` becomes `{a: [..,..], b: ..}`, and that `b` came between the two `a`s is lost. Nothing
@@ -442,7 +444,9 @@ F4's fix, and one is a fault for the gap it names.
 |---|---|---|---|
 | `s12_group_adjacent` | S12 | **passes** | the open group in two variables the source declares, its level and its messages; a line of another level calls a named template that writes the group and is cleared, and the source calls it once more after the last |
 | `s17_any_element` | S17 | **passes** | the record picked whole, group 0 since F3, and walked with `for-each`'s `as_key`: `name()` is the key. No route names a member, so X4's wildcard is not needed |
-| `s17b_interleaved` | S17, G3 | **fault G3** | S17's walk over `<to/><cc/><to/>`, each member walked with `each`: the map holds the two `to`s together, so the `cc` is written after both. Until F4's fix it was not written at all |
+| `s17b_interleaved` | S17, G3 | **passes** since G3b (§12.6); a fault G3 until then | S17's walk over `<to/><cc/><to/>` with `children`, each a map of one walked by name: the `cc` written between the two `to`s. Until G3b the map held the `to`s together, and the `cc` was written after both; until F4's fix it was not written at all |
+| `s17c_handed_on` | S17, G3 | **passes** since G3b (§12.6) | S17b's walk in a mode the message is handed into by `apply-templates select="$0"`: the reader keeps order for a template that reaches one that asks |
+| `s17d_walked_items` | S17, G3 | **passes** since G3b (§12.6) | S17b's walk in a `for-each` over the XML reader's events, no template at its pick: items keep their order |
 | `s18_union` | S18 | **passes** | a template for `login[*]` and one for `logout[*]`, each calling one named template with the kind; the callee has no labels of its own and reads the record handed on, `get(group 0, "@user")`. The reader delivers the two paths in document order, and the `read` between them is passed over |
 | `s19_parse_and_walk` | S19 | **passes** | `call` the XML reader on the field's value, then dispatch its events to a mode whose templates capture `file` and `size`. The two are in either order in the payload |
 | `s20_string_functions` | S20 | **passes** | `parse-date` and `format-date`, `tokenize` and `last`, `replace` with a regex, `substring-before` and `-after`, `upper-case`, `translate`, `substring` (1-based from version 5) |
@@ -969,14 +973,14 @@ Ruled X2: a child picked by a member's value is an accessor, `find`, pure, besid
 
 ## 12. G3, designed: children in the order they came
 
-**Ruled 2026-12-17: O1 to O5 as proposed** (§12.6). G3a and G3b are to be built.
+**Ruled 2026-12-17: O1 to O5 as proposed** (§12.7). G3a and G3b are built (§12.5, §12.6).
 
 ### 12.1 What is lost, and where it matters
 
 X2 makes an element a map: each child a member by its name, a list where the name repeats, in a
 `LinkedHashMap` keyed by name. `<to>a</to><cc>b</cc><to>c</to>` becomes `{to: [a, c], cc: b}`:
 the order of the two `to`s is kept, and so is the order in which names were first seen, but that
-`cc` came between them is not. `s17b_interleaved` is the case, and the one fault left in §7.
+`cc` came between them is not. `s17b_interleaved` is the case, and was the one fault left in §7.
 
 Since G1 it matters in one place only. A copy writes the record's own events, kept as they are
 read (§10.2), so a copy or a copy-through has its order whatever the map holds. Extracting a value
@@ -1053,7 +1057,43 @@ That is a reference per child and a small array per element, so it is paid only 
   or copy of a repeated name's list. The naming went into `ElementMembers`, and the tests were put
   beside the classes they test.
 
-### 12.6 Questions
+### 12.6 G3b, built 2026-12-17
+
+- **Asked for, then kept.** A template that compiles a `children` asks for order, noted in its
+  field reads. Once every template has compiled, as M15's projections are, a template asks too where
+  it calls a template that asks, or dispatches into a mode where one does, at any remove: a call runs
+  against the caller's record, and a dispatch may hand it on (`s17c_handed_on`). The pick at a route
+  is `ordered` where any template at it asks. `Pick` keeps its six-argument form, unordered, for the
+  readers' own and the tests'.
+- **Items.** A `for-each` over a reader's events (design 51 M16) has no template at its pick, and its
+  reader is made at run time, not knowing what the walk's body asks. Its items keep their order
+  always: an array of names per element, paid by XML item walks only, since only the XML reader's
+  values lose it (`s17d_walked_items`). Taken as O4's reading where no template is at the pick; to
+  be made exact, by the walk's body, if a measurement asks.
+- **The reader.** The XML reader, for a record of an ordered pick, says each child's name to its
+  element's map as the child is put, `Map.cameNext`, in every element of the record. An
+  attribute and the text are put as before and are no child. Every other pick's maps keep no order:
+  `TestXmlRecords` reads one input both ways, and the maps are equal but for it.
+- **The map.** `TypedValue.Map` holds the names, one per child, beside its members; a copy keeps
+  them, `clear` drops them, and equality ignores them. `children` reads them where they are, each
+  name the next of its list, and as §12.5 says where they are not. A name a body has since removed,
+  or a list it has shortened, has no child there, so a variable's copy the author changes is read
+  without a fault.
+- **The scenario.** `s17b_interleaved` is respelt with `children` and matches Saxon: the `cc`
+  between the two `to`s. It is promoted from the faults, which are now none; every scenario of §7
+  has a spelling that runs as Saxon does, 29 with `s17c` and `s17d`.
+- **Tests.** `TestProjections` (a pick ordered where a template asks or calls, not otherwise);
+  `TestXmlRecords` (order kept in every element of an ordered pick's record, none in another's);
+  `TestCompiledRefs` (children in the order kept, a copy keeping it, a removed or shortened name
+  passed over, `clear` dropping it). Nine mutants, all caught.
+- **Review, 2026-12-17.** Order was lost where the template asking was reached by a dispatch of the
+  record, or walked a reader's items; both are kept now, each with a scenario matching Saxon. A call
+  counted as asking whatever it called; it now asks only where what it calls does. What a body adds
+  to an element after the read, a member or an entry, was dropped; it now comes after the order,
+  grouped by name. An absent entry of a list is no child, with order or without. Seven mutants,
+  all caught.
+
+### 12.7 Questions
 
 | # | Question | Proposed |
 |---|---|---|

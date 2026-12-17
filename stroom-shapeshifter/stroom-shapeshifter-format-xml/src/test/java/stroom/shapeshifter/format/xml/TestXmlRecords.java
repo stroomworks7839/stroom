@@ -204,6 +204,31 @@ class TestXmlRecords {
         assertThat(reads.get(1).image()).isEqualTo(TypedValue.of("<e>bob</e>"));
     }
 
+    /// A pick whose templates ask for children keeps the order each element's children came in, one
+    /// name per child, in every element of its records, an attribute or the text no child (design 52
+    /// G3); a pick that does not keeps none.
+    @Test
+    void aPickAskingForChildrenKeepsTheOrderTheyCameIn() {
+        final String input = "<doc><m id=\"1\"><to>a</to><cc><x/><y/><x/></cc><to>c</to>t</m></doc>";
+        final TypedValue to = TypedValue.of("to");
+        final TypedValue x = TypedValue.of("x");
+
+        final TypedValue.Map ordered = (TypedValue.Map) readAll(new XmlReader(List.of(new Pick(Route.parse("m"),
+                Projection.whole(List.of()), true, true, false, false, true)), WholeStream.LIMIT), bytes(input), 0,
+                input.length(), 1).getFirst().groups()[0];
+
+        assertThat(ordered.order()).containsExactly(to, TypedValue.of("cc"), to);
+        assertThat(((TypedValue.Map) ordered.get(TypedValue.of("cc"))).order())
+                .containsExactly(x, TypedValue.of("y"), x);
+
+        final TypedValue.Map unordered = (TypedValue.Map) readAll(new XmlReader(List.of(new Pick(Route.parse("m"),
+                Projection.whole(List.of()), true, true, false, false)), WholeStream.LIMIT), bytes(input), 0,
+                input.length(), 1).getFirst().groups()[0];
+
+        assertThat(unordered).isEqualTo(ordered);
+        assertThat(unordered.order()).isNull();
+    }
+
     /// A pick that copies keeps its record as it stood (design 52 §10.2), whatever its fields read of
     /// it: children of different names in their order, the text between them, a comment, an
     /// instruction, CDATA as text, and every binding in scope where it stood, a child's own among them.

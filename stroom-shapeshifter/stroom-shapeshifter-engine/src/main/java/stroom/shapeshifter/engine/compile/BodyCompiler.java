@@ -118,6 +118,8 @@ final class BodyCompiler {
     private final Set<String> recordModes;
     /// The templates that copy their record, or call one that does, by name (design 52 §10.2).
     private final Set<String> copying;
+    /// The templates whose records keep their children's order, found once all have compiled.
+    private Set<Template> ordering = Set.of();
 
     /// What each dispatch reads, by the reader's events it selects (design 51 M16).
     private final Reads reads;
@@ -192,6 +194,7 @@ final class BodyCompiler {
             apply.link(candidates, otherText ? handedIn(candidates, run) : null, byReading, targets);
         }
         final Projections projections = new Projections(templates, fieldReads);
+        ordering = ordering(templates);
         for (final Map.Entry<CompiledOp.Apply, Reads.Read> apply : recordApplies.entrySet()) {
             apply.getKey().linkRecords(recordLevel(apply.getKey(), apply.getValue(), projections));
         }
@@ -306,6 +309,8 @@ final class BodyCompiler {
         final List<Map<String, Integer>> unions = new ArrayList<>();
         final List<Map<String, Projection>> built = new ArrayList<>();
         final List<Boolean> images = new ArrayList<>();
+        // Whether a template at each pick asks for children, its records then keeping their order
+        final List<Boolean> orders = new ArrayList<>();
         final List<Boolean> records = new ArrayList<>();
         final List<Boolean> copies = new ArrayList<>();
         // The template that first keeps each pick's records, which a template sharing it is told of
@@ -325,6 +330,7 @@ final class BodyCompiler {
                 unions.add(new LinkedHashMap<>());
                 built.add(new LinkedHashMap<>());
                 images.add(false);
+                orders.add(false);
                 records.add(false);
                 copies.add(false);
                 keepers.add(null);
@@ -343,6 +349,7 @@ final class BodyCompiler {
                 }
             }
             images.set(pick, images.get(pick) || record.image());
+            orders.set(pick, orders.get(pick) || ordering.contains(candidates[i].template()));
             records.set(pick, records.get(pick) || record.record());
             // Copying through, a record a template may leave untaken is written as it stood (design 52 §10.3)
             copies.set(pick, copies.get(pick) || keeps(candidates[i], passes));
@@ -386,6 +393,7 @@ final class BodyCompiler {
             unions.add(new LinkedHashMap<>());
             built.add(new LinkedHashMap<>());
             images.add(false);
+            orders.add(false);
             records.add(false);
             // Copying through, its reader is told no pick, and passes the whole of what it reads
             copies.add(false);
@@ -423,7 +431,7 @@ final class BodyCompiler {
             }
             // A dispatch that copies through keeps every record, to write one no template takes
             made.add(new Pick(picked.get(pick), Projection.record(fields, built.get(pick)), records.get(pick),
-                    images.get(pick), false, copies.get(pick)));
+                    images.get(pick), false, copies.get(pick), orders.get(pick)));
         }
         if (format != null && picked.size() > 1) {
             final String refused = format.checkRoutes(picked);
@@ -476,6 +484,74 @@ final class BodyCompiler {
             same &= indexes[group] == group;
         }
         return same ? RecordLevel.SAME : indexes;
+    }
+
+    /// The templates whose records keep the order their elements' children came in (design 52 G3):
+    /// each that asks for children, and each that calls a template that does, or dispatches into a
+    /// mode where one does, at any remove. A call runs against the caller's record, and a dispatch
+    /// may hand the record on, so either asks for what the template reached asks for.
+    private Set<Template> ordering(final CompiledTemplate[] templates) {
+        final Map<String, List<Template>> byName = new HashMap<>();
+        final Map<String, List<Template>> byMode = new HashMap<>();
+        final Map<Template, Set<String>> callees = new HashMap<>();
+        final Map<Template, Set<String>> modes = new HashMap<>();
+        final Set<Template> ordering = new HashSet<>();
+        for (final CompiledTemplate compiled : templates) {
+            final Template template = compiled.template();
+            byName.computeIfAbsent(template.name(), ignored -> new ArrayList<>()).add(template);
+            byMode.computeIfAbsent(template.mode(), ignored -> new ArrayList<>()).add(template);
+            final Set<String> called = new HashSet<>();
+            final Set<String> into = new HashSet<>();
+            reached(template.body(), called, into);
+            callees.put(template, called);
+            modes.put(template, into);
+            final FieldReads read = fieldReads.get(template);
+            if (read != null && read.asksChildren()) {
+                ordering.add(template);
+            }
+        }
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            for (final Map.Entry<Template, Set<String>> caller : callees.entrySet()) {
+                final Template template = caller.getKey();
+                if (!ordering.contains(template)
+                    && (asks(caller.getValue(), byName, ordering) || asks(modes.get(template), byMode, ordering))) {
+                    ordering.add(template);
+                    grew = true;
+                }
+            }
+        }
+        return ordering;
+    }
+
+    // Whether any template of the names or modes given is one that asks
+    private static boolean asks(final Set<String> keys,
+                                final Map<String, List<Template>> templates,
+                                final Set<Template> ordering) {
+        for (final String key : keys) {
+            for (final Template template : templates.getOrDefault(key, List.of())) {
+                if (ordering.contains(template)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // The templates a body calls and the modes it dispatches into, however deep
+    private static void reached(final List<OutputNode> body, final Set<String> called, final Set<String> into) {
+        for (final OutputNode node : body) {
+            if (node instanceof final OutputNode.CallTemplate call) {
+                called.add(call.name());
+            } else if (node instanceof final OutputNode.ApplyTemplates apply) {
+                into.add(apply.directive().mode());
+            } else if (node instanceof final OutputNode.Holder holder) {
+                for (final List<OutputNode> nested : holder.bodies()) {
+                    reached(nested, called, into);
+                }
+            }
+        }
     }
 
     /// The templates that copy their record, or call, at any depth, one that does: a call runs the

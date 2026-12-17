@@ -103,7 +103,7 @@ public record RefExpression(List<RefPart> parts) {
         /// `size`, `contains`, `last`, `head`, `keys`,
         /// `values`, `sum`, `avg`, `min`, `max`, `each`, `find`, the first entry whose member has a
         /// value (design 52 G2), and `children`, an element's children, each a map of one member, in the
-        /// order the reader kept (G3); and over bytes, held or over a source
+        /// order they came where its reader kept it (G3); and over bytes, held or over a source
         /// (design 50 S11, design 51 M5), `size` their length, `slice` a part of them and
         /// `bytes` the bytes themselves, read within a limit. Nothing here mutates; a mutation is a
         /// statement in a body.

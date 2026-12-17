@@ -1,0 +1,202 @@
+{
+ "name": "s17d_walked_items",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000017-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "call": {
+      "function": "xml",
+      "select": [
+       {
+        "parts": [
+         {
+          "capture": {
+           "group": 0
+          }
+         }
+        ]
+       }
+      ],
+      "name": "events"
+     }
+    },
+    {
+     "element": {
+      "name": "messages",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "for-each": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "as": "mail",
+         "body": [
+          {
+           "for-each": {
+            "select": {
+             "parts": [
+              {
+               "children": {
+                "of": {
+                 "parts": [
+                  {
+                   "capture": {
+                    "var_id": "mail",
+                    "group": 0
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             ]
+            },
+            "as": "cmail",
+            "body": [
+             {
+              "for-each": {
+               "select": {
+                "parts": [
+                 {
+                  "capture": {
+                   "var_id": "cmail",
+                   "group": 0
+                  }
+                 }
+                ]
+               },
+               "as": "vmail",
+               "as_key": "kmail",
+               "body": [
+                {
+                 "element": {
+                  "name": "message",
+                  "omit-if-empty": false,
+                  "body": [
+                   {
+                    "for-each": {
+                     "select": {
+                      "parts": [
+                       {
+                        "children": {
+                         "of": {
+                          "parts": [
+                           {
+                            "capture": {
+                             "var_id": "vmail",
+                             "group": 0
+                            }
+                           }
+                          ]
+                         }
+                        }
+                       }
+                      ]
+                     },
+                     "as": "cvmail",
+                     "body": [
+                      {
+                       "for-each": {
+                        "select": {
+                         "parts": [
+                          {
+                           "capture": {
+                            "var_id": "cvmail",
+                            "group": 0
+                           }
+                          }
+                         ]
+                        },
+                        "as": "vvmail",
+                        "as_key": "kvmail",
+                        "body": [
+                         {
+                          "element": {
+                           "name": "field",
+                           "omit-if-empty": false,
+                           "body": [
+                            {
+                             "attribute": {
+                              "name": "name",
+                              "omit-if-empty": false,
+                              "body": [
+                               {
+                                "value-of": {
+                                 "parts": [
+                                  {
+                                   "capture": {
+                                    "var_id": "kvmail",
+                                    "group": 0
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              ]
+                             }
+                            },
+                            {
+                             "attribute": {
+                              "name": "value",
+                              "omit-if-empty": false,
+                              "body": [
+                               {
+                                "value-of": {
+                                 "parts": [
+                                  {
+                                   "capture": {
+                                    "var_id": "vvmail",
+                                    "group": 0
+                                   }
+                                  }
+                                 ]
+                                }
+                               }
+                              ]
+                             }
+                            }
+                           ]
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                }
+               ]
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

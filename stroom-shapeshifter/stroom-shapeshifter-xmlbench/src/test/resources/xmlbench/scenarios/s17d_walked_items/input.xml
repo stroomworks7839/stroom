@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mail>
+  <message><to>alice</to><cc>bob</cc><to>carol</to></message>
+</mail>

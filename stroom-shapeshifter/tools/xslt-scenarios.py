@@ -190,6 +190,7 @@ def exists(ref): return {"exists": {"select": ref}}
 def eq(left, right): return {"eq": {"left": {"ref": left}, "right": {"ref": right}}}
 def ne(left, right): return {"ne": {"left": {"ref": left}, "right": {"ref": right}}}
 def each(ref): return {"each": {"of": ref}}
+def children(ref): return {"children": {"of": ref}}
 def call(name, params=()): return {"call-template": {"name": name, "with-param": list(params)}}
 
 # One child alone: X2 makes it the one value, not a list of one (design 42 X3).
@@ -566,19 +567,58 @@ INTERLEAVED = """
 
 @scenario
 def s17b_interleaved():
-    # S17's walk where a name repeats around another: each member is walked one or many (F4), and
-    # the map groups the two to's, so the cc that came between them is written after both (G3).
+    # S17's walk where a name repeats around another: children are in the order they came (G3), so
+    # the cc between the two to's is written between them; each child a map of one, walked by name.
     p = P("s17b_interleaved")
     p.source("messages", lambda a: [a])
-    p.t("message", {"path": "message[*]"}, [el("message", {"for-each": {"select": R(cur()), "as": "v",
-        "as_key": "k", "body": [{"for-each": {"select": R(each(R(var("v")))), "as": "each",
-            "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("each"))))]}}]}})], mode="top")
+    p.t("message", {"path": "message[*]"}, [el("message", {"for-each": {"select": R(children(R(cur()))),
+        "as": "c", "body": [{"for-each": {"select": R(var("c")), "as": "v", "as_key": "k",
+            "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("v"))))]}}]}})], mode="top")
     write(p.name, INTERLEAVED, """
   <xsl:template match="/mail">
     <messages><xsl:apply-templates select="message"/></messages>
   </xsl:template>
   <xsl:template match="message">
     <message><xsl:for-each select="*"><field name="{name()}" value="{.}"/></xsl:for-each></message>
+  </xsl:template>""", p)
+
+@scenario
+def s17c_handed_on():
+    # S17b's walk in a mode the message is handed into: the template asking for children is not at
+    # the pick, but is reached by a dispatch of its record, so the reader keeps their order (G3).
+    p = P("s17c_handed_on")
+    p.source("messages", lambda a: [a])
+    p.t("message", {"path": "message[*]"}, [apply(R(cur()), "fields")], mode="top")
+    p.t("fields", "path", [el("message", {"for-each": {"select": R(children(R(cur()))),
+        "as": "c", "body": [{"for-each": {"select": R(var("c")), "as": "v", "as_key": "k",
+            "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("v"))))]}}]}})], mode="fields")
+    write(p.name, INTERLEAVED, """
+  <xsl:template match="/mail">
+    <messages><xsl:apply-templates select="message"/></messages>
+  </xsl:template>
+  <xsl:template match="message">
+    <xsl:apply-templates select="." mode="fields"/>
+  </xsl:template>
+  <xsl:template match="message" mode="fields">
+    <message><xsl:for-each select="*"><field name="{name()}" value="{.}"/></xsl:for-each></message>
+  </xsl:template>""", p)
+
+@scenario
+def s17d_walked_items():
+    # S17b's walk over a reader's items, a for-each over its events with no template at its pick:
+    # an item keeps the order its elements' children came in (G3).
+    p = P("s17d_walked_items")
+    walk = lambda of, body: {"for-each": {"select": R(children(R(var(of)))), "as": "c" + of, "body": [
+        {"for-each": {"select": R(var("c" + of)), "as": "v" + of, "as_key": "k" + of, "body": body}}]}}
+    field = el("field", at("name", vo(var("kvmail"))), at("value", vo(var("vvmail"))))
+    p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+        el("messages", {"for-each": {"select": R(var("events")), "as": "mail", "body": [
+            walk("mail", [el("message", walk("vmail", [field]))])]}})])
+    write(p.name, INTERLEAVED, """
+  <xsl:template match="/mail">
+    <messages><xsl:for-each select="message">
+      <message><xsl:for-each select="*"><field name="{name()}" value="{.}"/></xsl:for-each></message>
+    </xsl:for-each></messages>
   </xsl:template>""", p)
 
 AUDIT = """
