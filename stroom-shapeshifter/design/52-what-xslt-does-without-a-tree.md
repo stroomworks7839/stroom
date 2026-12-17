@@ -538,7 +538,7 @@ What it found, each put right the same day, as ruled:
 
 *Proposed 2026-12-16, for X1, and ruled the same day (§10.6): C1 to C3 as proposed, and C4 not
 as proposed: JSON is copied now, in the `json-to-xml` form, and C5 in Stroom's namespace, as its
-`JSONParser` writes it. Nothing is built.*
+`JSONParser` writes it. Built 2026-12-16 and 2026-12-17, G1a to G1e (§10.7 to §10.11).*
 
 ### 10.1 What is there to build on
 
@@ -873,8 +873,8 @@ Each step gated, reviewed and committed apart, as design 51's were.
   is an attribute's by XML's convention (X2), which the XML module owns (`XmlRoutes`). The structure
   check applied that rule itself, before any format was known, to a copy by label and to a copy of
   a record from its route's last name. Over JSON, a member such as JSON-LD's `@id` is content, so
-  the compile refused `copy @id` after content, which it should not have, and let an attribute follow it,
-  which the sink then refused as the run's FATAL.
+  the compile refused `copy @id` after content, which it should not have, and let an attribute
+  follow it, which the sink then refused as the run's FATAL.
   - `RecordFormat.copiesAttribute(name)` says it: false by default, and XML's `@` names for XML.
   - The walk over the whole configuration leaves copies unjudged. The compile walks each template
     again for each dispatch that hands it a reader's events (`StructureCheck.copies`), judging its
@@ -884,6 +884,48 @@ Each step gated, reviewed and committed apart, as design 51's were.
     sink as it runs, as a copy of its record already was.
   - Tested over JSON by label and by route, and both ways round. Two mutants (the `@` rule put
     back as the default, and the per-dispatch walk dropped) were both caught.
+
+### 10.11 G1e, built 2026-12-17
+
+- **The `copy` card.** `copy` is a form kind, among the output instructions. Its one field is the
+  label it copies, written as it is named: an element's name, `@name` for an attribute, `#text`,
+  or a JSON member's name. Blank copies the record, group 0, and the field says so in its
+  placeholder. The card's summary is `the record, as it stood` or `@id, as it stood`. The form
+  says what a copy writes and that its reader keeps each record's events while it is matched. A
+  copy selecting anything else, which the compile refuses, is edited as its wire form, so it is
+  kept for the compile to say why.
+- **`on_no_match` on the apply card.** The card ticks *Copy through what no template takes*, and
+  its summary ends `, copying through` when it does. The wire form is no longer forced on such a
+  dispatch (§10.9), and OK keeps whichever is ticked.
+- **The cost note.** The compile says which record templates keep their records as they stood,
+  and why (`KeptRecord`, on `CompiledProject.keptRecords`): one that copies its record or calls a
+  template that does, and one a dispatch copying through may leave a record of, naming the
+  dispatching template. Each reason is said once, however many dispatches reach the template. The
+  editor is told them as notes of a kind of their own, `KEPT`, and the template's strip shows
+  them as *Kept as it stood*, beside *Built whole*: holding a record's events is a different cost
+  from building its nodes, and is never a call's.
+- **Stories.** `ShapeshifterCopyStories`: a copy by label and of the record shown, a label taken
+  with OK and then none, a new copy card, the dispatch's tick shown, ticked off and on again, and
+  read only. The notes stories' record template now copies its record and shows why it is kept.
+- **Tests.** The kept records are asserted where the XML copy and copy-through tests compile
+  (`TestXmlCopy`, `TestXmlCopyThrough`): one that copies, one that may be left, and a pick none
+  can leave keeping nothing. The client's `TestCostNotes`, `TestInstructions` and
+  `TestInstructionEditController` cover the note, the summaries and which copies the form shows.
+- **The review put right:**
+  - *What a copy selects was judged twice, differently.* The editor's reading of it threw on a
+    select with no parts and called a copy of `$1` a copy of the record. The rule is now
+    `OutputNode.Copy`'s own (`selectsTheRecordOrALabel`, `copiedLabel`), which the compile and the
+    editor both ask. A copy the compile will refuse is summed up as what it selects.
+  - *The field took any text as a label,* so `$0` or `$1`, as a reference is written anywhere else
+    in the editor, compiled as a label of that spelling and copied nothing. The field is now read
+    as a reference is: blank or `$0` is the record, `$name` the label `name`, and `$$` a dollar a
+    name begins with, as JSON Schema's `$schema` does. Any other group or reference is refused on
+    OK, saying why.
+  - *A template sharing a kept route was not told.* A reader keeps a route's records for every
+    template at it, so one that keeps them for no reason of its own is told which template's
+    reason it shares.
+  - Tests for the notes sent to the editor (`TestProjectNotes`), and for a reason said once however
+    many dispatches reach its template.
 
 ### 10.6 Questions
 

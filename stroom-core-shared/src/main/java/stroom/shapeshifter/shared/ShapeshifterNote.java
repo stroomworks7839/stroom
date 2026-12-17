@@ -25,7 +25,8 @@ import java.util.Objects;
 
 /// What the compile says a part of a template costs, where the author may not expect it (design 51
 /// step 5d): a reader's events read again or decoded whole, said on the call that binds them, and a
-/// node of a record built whole, said on the template. Not a fault: the project runs as written.
+/// node of a record built whole, or a record kept as it stood, said on the template. Not a fault:
+/// the project runs as written.
 @JsonInclude(Include.NON_NULL)
 public class ShapeshifterNote {
 
@@ -35,6 +36,9 @@ public class ShapeshifterNote {
     public static final String DECODED_WHOLE = "DECODED_WHOLE";
     /// A node of a record built whole (design 51 M15).
     public static final String BUILT_WHOLE = "BUILT_WHOLE";
+    /// A record template's records kept as they stood, their events held while each is matched, so
+    /// that it can be copied (design 52 §10.2, §10.3).
+    public static final String KEPT = "KEPT";
 
     @JsonProperty
     private final String template;
@@ -50,7 +54,7 @@ public class ShapeshifterNote {
     private final String templateId;
 
     /// @param template The template's name.
-    /// @param kind     Which cost: [#READ_AGAIN], [#DECODED_WHOLE] or [#BUILT_WHOLE].
+    /// @param kind     Which cost: [#READ_AGAIN], [#DECODED_WHOLE], [#BUILT_WHOLE] or [#KEPT].
     /// @param subject  What it is of: the name a reader's events are bound to, or a node's path,
     ///                 its field and members with `/` between them, empty for the record itself.
     /// @param said     The cost in a few words.

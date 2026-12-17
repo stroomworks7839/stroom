@@ -38,7 +38,9 @@ class TestCostNotes {
             whole("s", "", "it reads its image"),
             whole("s", "a/b", "read as a value"),
             whole("s", "c", "read as a value"),
-            whole("s2", "d", "read as a value"));
+            whole("s2", "d", "read as a value"),
+            kept("s", "it copies its record as it stood"),
+            kept("s", "a dispatch copies through"));
 
     /// A call's notes are its template's, joined on its card, each with why when pointed at.
     @Test
@@ -61,9 +63,25 @@ class TestCostNotes {
         assertThat(CostNotes.builtWhole(NOTES, "none")).isEmpty();
     }
 
+    /// Why a template's records are kept as they stood is a line for each reason, and is said on
+    /// the template, never on a call (design 52 G1e).
+    @Test
+    void theReasonsARecordIsKeptAreALineEachAndNotACallsNote() {
+        assertThat(CostNotes.kept(NOTES, "s")).containsExactly("it copies its record as it stood",
+                "a dispatch copies through");
+        assertThat(CostNotes.kept(NOTES, "s2")).isEmpty();
+        assertThat(CostNotes.onCalls(NOTES, "s")).containsOnlyKeys("rows");
+        assertThat(CostNotes.builtWhole(NOTES, "s")).hasSize(2);
+    }
+
     // A note on the reader's call `rows` in the template of the id given, both templates named source
     private static ShapeshifterNote reader(final String id, final String kind, final String said, final String why) {
         return new ShapeshifterNote("source", kind, "rows", said, why, id);
+    }
+
+    // The records of the template of the id given, kept as they stood
+    private static ShapeshifterNote kept(final String id, final String why) {
+        return new ShapeshifterNote("source", ShapeshifterNote.KEPT, "", "kept as it stood", why, id);
     }
 
     // A node of the template of the id given, built whole

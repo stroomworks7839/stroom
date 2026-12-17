@@ -27,7 +27,8 @@ import java.util.Objects;
 
 /// What the compile says a template's parts cost, where the author may not expect it (design 51
 /// step 5d), arranged for where the editor says it: a reader's events read again or decoded whole,
-/// on the card of the call that binds them; the nodes of a record built whole, on the template.
+/// on the card of the call that binds them; the nodes of a record built whole, and a record kept as
+/// it stood, on the template.
 public final class CostNotes {
 
     private CostNotes() {
@@ -44,7 +45,8 @@ public final class CostNotes {
         final Map<String, CostNote> calls = new HashMap<>();
         for (final ShapeshifterNote note : notes) {
             if (Objects.equals(note.getTemplateId(), templateId)
-                && !ShapeshifterNote.BUILT_WHOLE.equals(note.getKind())) {
+                && (ShapeshifterNote.READ_AGAIN.equals(note.getKind())
+                    || ShapeshifterNote.DECODED_WHOLE.equals(note.getKind()))) {
                 final String why = note.getSaid() + ": " + note.getWhy();
                 final CostNote before = calls.get(note.getSubject());
                 calls.put(note.getSubject(), before == null
@@ -73,6 +75,22 @@ public final class CostNotes {
         final List<String> lines = new ArrayList<>();
         for (final Map.Entry<String, List<String>> why : byWhy.entrySet()) {
             lines.add(String.join(", ", why.getValue()) + ": " + why.getKey());
+        }
+        return lines;
+    }
+
+    /// Why a template's records are kept as they stood (design 52 G1e), a line for each reason.
+    ///
+    /// @param notes      The project's notes, as the last validation or run gave them.
+    /// @param templateId The template's id.
+    /// @return The reasons, in the order they were given; empty where its records are not kept.
+    public static List<String> kept(final List<ShapeshifterNote> notes, final String templateId) {
+        final List<String> lines = new ArrayList<>();
+        for (final ShapeshifterNote note : notes) {
+            if (Objects.equals(note.getTemplateId(), templateId)
+                && ShapeshifterNote.KEPT.equals(note.getKind())) {
+                lines.add(note.getWhy());
+            }
         }
         return lines;
     }

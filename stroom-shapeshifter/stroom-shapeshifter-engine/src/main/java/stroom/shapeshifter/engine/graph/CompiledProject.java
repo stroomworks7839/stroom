@@ -53,6 +53,7 @@ public final class CompiledProject {
 
     /// The nodes the record templates build whole, and why (design 51 M15).
     private final List<WholeNode> wholeNodes;
+    private final List<KeptRecord> keptRecords;
 
     /// What the reader calls cost where the author may not expect it (design 51 M4, §5.4).
     private final List<ReaderNote> readerNotes;
@@ -80,6 +81,7 @@ public final class CompiledProject {
     /// @param names     every variable name the configuration uses, each with its slot
     /// @param rootPlan  how a run begins and ends
     /// @param wholeNodes the nodes the record templates build whole, and why
+    /// @param keptRecords the record templates whose records are kept as they stood, and why
     /// @param readerNotes what the reader calls cost where the author may not expect it
     public CompiledProject(final Project project,
                            final CompiledTemplate[] templates,
@@ -91,6 +93,7 @@ public final class CompiledProject {
                            final Names names,
                            final RootPlan rootPlan,
                            final List<WholeNode> wholeNodes,
+                           final List<KeptRecord> keptRecords,
                            final List<ReaderNote> readerNotes) {
         this.names = names;
         this.transcodeFrom = transcodeFrom;
@@ -102,6 +105,7 @@ public final class CompiledProject {
         this.structured = structured;
         this.rootPlan = rootPlan;
         this.wholeNodes = List.copyOf(wholeNodes);
+        this.keptRecords = List.copyOf(keptRecords);
         this.readerNotes = List.copyOf(readerNotes);
     }
 
@@ -176,6 +180,15 @@ public final class CompiledProject {
     /// @return the nodes, template by template in authored order and field by field in group order
     public List<WholeNode> wholeNodes() {
         return wholeNodes;
+    }
+
+    /// The record templates whose readers keep each record as it stood, and why (design 52 §10.2,
+    /// §10.3): a template that copies its record, or one a dispatch copying through may leave a
+    /// record of. The editor says where.
+    ///
+    /// @return the templates, each with each reason once, in the order the compile met them
+    public List<KeptRecord> keptRecords() {
+        return keptRecords;
     }
 
     /// What the reader calls cost where the author may not expect it (design 51 M4, §5.4): events

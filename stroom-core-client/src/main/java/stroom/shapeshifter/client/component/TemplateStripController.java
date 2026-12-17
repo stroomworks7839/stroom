@@ -354,6 +354,7 @@ public class TemplateStripController extends Controller {
         declarations.setTemplate(id);
         captures.setTemplate(id);
         view.setBuiltWhole(CostNotes.builtWhole(host.notes(), template.id()));
+        view.setKept(CostNotes.kept(host.notes(), template.id()));
         view.setDetailsVisible(true);
     }
 

@@ -33,7 +33,8 @@ import com.google.gwt.user.client.ui.Widget;
 /// What the compile says a project's parts cost, where the author may not expect it, said where
 /// each part is (design 51 step 5d): on a reader's call, its events read again (M4) or decoded
 /// whole (§5.4), and why when pointed at; on a template, the nodes of its records built whole
-/// (M15), a line for each reason. The notes are the compile's, from a validation or a run, so
+/// (M15), a line for each reason, and why its records are kept as they stood (design 52 G1e). The
+/// notes are the compile's, from a validation or a run, so
 /// they follow the project as it is edited.
 ///
 /// | Route | What it answers |
@@ -62,10 +63,11 @@ public final class ShapeshifterNotesStories {
                 {"for-each": {"select": "events", "as": "item", "body": []}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                "match": "path",
-               "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}""";
+               "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}},
+                        {"copy": {"select": {"parts": [{"capture": {"group": 0}}]}}}]}]}""";
 
     // What the server's compile says of the project (ProjectNotes): the events read twice and
-    // decoded whole, and the record built whole
+    // decoded whole, the record built whole, and kept as it stood for its copy
     private static final String READ_TWICE = """
             {"template": "source", "kind": "READ_AGAIN", "subject": "events", "said": "read twice",
              "why": "each dispatch or walk of it reads its bytes again, and nothing read is held between",
@@ -77,6 +79,10 @@ public final class ShapeshifterNotesStories {
     private static final String BUILT_WHOLE = """
             {"template": "record", "kind": "BUILT_WHOLE", "subject": "", "said": "built whole",
              "why": "it reads its record's image, group 0", "templateId": "00000000-0000-0000-0000-000000000002"}""";
+    private static final String KEPT = """
+            {"template": "record", "kind": "KEPT", "subject": "", "said": "kept as it stood",
+             "why": "it copies its record as it stood, or calls a template that does",
+             "templateId": "00000000-0000-0000-0000-000000000002"}""";
 
     // A run over the sample, which says the same of the project as a validation does
     private static final String TRACE = """
@@ -182,7 +188,8 @@ public final class ShapeshifterNotesStories {
                                  final boolean readOnly,
                                  final boolean sample,
                                  final boolean unread) {
-        final String run = TRACE.replace("NOTES", READ_TWICE + ", " + DECODED_WHOLE + ", " + BUILT_WHOLE);
+        final String run = TRACE.replace("NOTES", READ_TWICE + ", " + DECODED_WHOLE + ", " + BUILT_WHOLE + ", "
+                                                  + KEPT);
         final int[] runs = {0};
         return ShapeshifterEditorStories.renderOverriding(context, readOnly, RestFixtures.builder()
                 .get(DOC_ROUTE, RestReply.json(doc(sample)))
@@ -200,7 +207,7 @@ public final class ShapeshifterNotesStories {
         final int dispatches = body.split("apply-templates", -1).length - 1;
         return RestReply.json("{\"valid\": true, \"messages\": [], \"notes\": ["
                               + (dispatches > 1 ? READ_TWICE + ", " : "") + DECODED_WHOLE + ", " + BUILT_WHOLE
-                              + "]}");
+                              + ", " + KEPT + "]}");
     }
 
     private static String doc(final boolean sample) {
@@ -222,10 +229,14 @@ public final class ShapeshifterNotesStories {
         play.expect(cost(play)).toBeVisible();
     }
 
-    // The record template shown, saying it builds its record whole, and why
+    // The record template shown, saying it builds its record whole, and keeps it as it stood for
+    // its copy, and why
     private static void expectBuiltWhole(final Play play) {
         ShapeshifterEditorStories.selectTemplate(play, "record");
         play.waitFor(() -> play.expect(play.getByText("Built whole")).toBeVisible());
         play.expect(play.getByText("the record: it reads its record's image, group 0")).toBeVisible();
+        play.expect(play.getByText("Kept as it stood")).toBeVisible();
+        play.expect(play.getByText("it copies its record as it stood, or calls a template that does"))
+                .toBeVisible();
     }
 }

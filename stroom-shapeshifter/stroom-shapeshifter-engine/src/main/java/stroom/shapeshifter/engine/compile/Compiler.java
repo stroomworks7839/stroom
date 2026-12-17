@@ -275,7 +275,7 @@ public final class Compiler {
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
                 RootPlanner.plan(project, compiled, formats, documentReads, dispatchReads), bodies.wholeNodes(),
-                ReaderNotes.of(project.templates(), dispatchReads, formats));
+                bodies.keptRecords(), ReaderNotes.of(project.templates(), dispatchReads, formats));
     }
 
     /// A template's `conditions`, compiled (design 51 §6.3), or null where it has none: its `let`, which

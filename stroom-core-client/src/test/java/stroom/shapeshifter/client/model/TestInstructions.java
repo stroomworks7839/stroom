@@ -17,6 +17,8 @@
 
 package stroom.shapeshifter.client.model;
 
+import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.OnNoMatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.Text;
@@ -32,9 +34,11 @@ import java.util.List;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// What a `conditions`' `let` may hold (design 51 §6.4, step 5b): the transforms, each binding a name,
-/// and no call to an impure function or to a format.
+/// and no call to an impure function or to a format. And what a card says of a copy and of a
+/// dispatch copying through (design 52 G1e).
 class TestInstructions {
 
     private static final ShapeshifterFunctions FUNCTIONS = new ShapeshifterFunctions(List.of(
@@ -43,6 +47,71 @@ class TestInstructions {
 
     private static final ShapeshifterFormats FORMATS = new ShapeshifterFormats(List.of(
             new ShapeshifterFormats.Format("json", true, false, List.of())));
+
+    /// A copy's card says what it copies, the record or a label, as it stood; it is offered among the
+    /// output instructions, with a form of its own.
+    @Test
+    void aCopySaysWhatItCopiesAsItStood() {
+        final OutputNode.Copy record = new OutputNode.Copy(RefExpression.group(0));
+        final OutputNode.Copy label = new OutputNode.Copy(new RefExpression(List.of(
+                RefExpression.RefPart.Capture.label("@id"))));
+
+        assertThat(Instructions.describe(record)).isEqualTo("the record, as it stood");
+        assertThat(Instructions.describe(label)).isEqualTo("@id, as it stood");
+        assertThat(Instructions.category("copy")).isEqualTo(Instructions.Category.OUTPUT);
+        assertThat(Instructions.FORM_KINDS).contains("copy");
+        assertThat(Instructions.LET_KINDS).doesNotContain("copy");
+    }
+
+    /// A copy the compile will refuse is shown as what it selects, which its wire form keeps; one
+    /// that selects nothing at all is shown too, rather than failing the card list.
+    @Test
+    void aCopyTheCompileRefusesSaysWhatItSelects() {
+        assertThat(Instructions.describe(new OutputNode.Copy(RefExpression.group(1)))).isEqualTo("$1");
+        assertThat(Instructions.describe(new OutputNode.Copy(new RefExpression(List.of()))))
+                .isNotEqualTo("the record, as it stood");
+    }
+
+    /// A copy's field is read as the editor reads a reference anywhere: blank or `$0` the record,
+    /// `$name` a label, `$$` a dollar a name begins with, and anything else a label as named. A group
+    /// or reference other than these is refused, never copied as a label of its spelling.
+    @Test
+    void aCopysFieldIsReadAsAReferenceIsAndWrittenBackAsItWasRead() {
+        for (final String record : List.of("", "  ", "$0")) {
+            assertThat(Instructions.copyOf(record).copiedLabel()).as(record).isNull();
+            assertThat(Instructions.copyOf(record).selectsTheRecordOrALabel()).isTrue();
+        }
+        assertThat(Instructions.copyOf("$id").copiedLabel()).isEqualTo("id");
+        assertThat(Instructions.copyOf("@id").copiedLabel()).isEqualTo("@id");
+        assertThat(Instructions.copyOf("#text").copiedLabel()).isEqualTo("#text");
+        assertThat(Instructions.copyOf("$$schema").copiedLabel()).isEqualTo("$schema");
+        for (final String refused : List.of("$1", "$", "${name}")) {
+            assertThatThrownBy(() -> Instructions.copyOf(refused)).as(refused)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessageContaining("A copy takes the record, left blank, or a label of it");
+        }
+        // Each label's field, read again, is the same copy
+        for (final String label : List.of("id", "@id", "#text", "$schema")) {
+            final OutputNode.Copy copy = new OutputNode.Copy(new RefExpression(List.of(
+                    RefExpression.RefPart.Capture.label(label))));
+            assertThat(Instructions.copyOf(Instructions.copyField(copy))).as(label).isEqualTo(copy);
+        }
+        assertThat(Instructions.copyField(new OutputNode.Copy(RefExpression.group(0)))).isEmpty();
+    }
+
+    /// A dispatch's card says it copies through what no template takes, and says nothing where it
+    /// skips it, as is the default.
+    @Test
+    void aDispatchSaysItCopiesThrough() {
+        for (final OnNoMatch onNoMatch : OnNoMatch.values()) {
+            final OutputNode.ApplyTemplates apply = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                    RefExpression.group(0), "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
+                    onNoMatch));
+            assertThat(Instructions.describe(apply)).isEqualTo(onNoMatch == OnNoMatch.COPY
+                    ? "select $0 in mode m, copying through"
+                    : "select $0 in mode m");
+        }
+    }
 
     /// The kinds a let offers are the transforms, every one and nothing else: what binds a name
     /// without writing.

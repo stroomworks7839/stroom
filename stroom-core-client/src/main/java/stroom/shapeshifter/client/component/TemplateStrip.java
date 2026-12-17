@@ -114,6 +114,10 @@ public class TemplateStrip extends Component {
     @UiField
     FlowPanel builtWhole;
     @UiField
+    FlowPanel keptLine;
+    @UiField
+    FlowPanel kept;
+    @UiField
     FlowPanel roleLine;
     @UiField
     SelectionBox<MatchRole> role;
@@ -429,6 +433,7 @@ public class TemplateStrip extends Component {
         final boolean capturesShown = detailsShown && !captures.isEmpty();
         conditionsLine.setVisible(conditionsShown);
         builtWholeLine.setVisible(detailsShown && builtWhole.getWidgetCount() > 0);
+        keptLine.setVisible(detailsShown && kept.getWidgetCount() > 0);
         declarations.setVisible(declarationsShown);
         captures.setVisible(capturesShown);
         addConditions.setVisible(editable && matchShown && !conditionsSet);
@@ -692,11 +697,23 @@ public class TemplateStrip extends Component {
     ///
     /// @param reasons A line for each reason: the nodes, then why.
     public void setBuiltWhole(final List<String> reasons) {
-        builtWhole.clear();
+        reasons(builtWhole, reasons);
+    }
+
+    /// Why the template's records are kept as they stood (design 52 G1e), shown with its details
+    /// where there is something to say.
+    ///
+    /// @param reasons A line for each reason.
+    public void setKept(final List<String> reasons) {
+        reasons(kept, reasons);
+    }
+
+    private void reasons(final FlowPanel into, final List<String> reasons) {
+        into.clear();
         for (final String reason : reasons) {
             final Label line = new Label(reason);
             line.setStyleName("edit-form__description");
-            builtWhole.add(line);
+            into.add(line);
         }
         layoutSections();
     }

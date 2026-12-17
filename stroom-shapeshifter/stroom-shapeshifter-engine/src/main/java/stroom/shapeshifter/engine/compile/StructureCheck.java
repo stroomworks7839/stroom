@@ -149,7 +149,7 @@ final class StructureCheck {
                 case OutputNode.Copy value -> {
                     structured = true;
                     refuseInAttribute(within, name, "copy");
-                    final String label = BodyCompiler.copiedLabel(value);
+                    final String label = value.copiedLabel();
                     final String copied = label == null ? copiedRecord() : label;
                     if (attribute == null || copied == null) {
                         // No format known, or a named template's record, its caller's: the sink

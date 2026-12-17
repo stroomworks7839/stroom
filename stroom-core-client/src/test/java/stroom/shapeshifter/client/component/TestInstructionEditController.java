@@ -28,8 +28,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /// Which calls the call's form can show: one giving a format an encoding is edited as its wire
-/// form, which keeps it (design 51 M16, M24); and a dispatch copying through, until the apply
-/// form has a control for it (design 52 G1e).
+/// form, which keeps it (design 51 M16, M24). A dispatch copying through has a tick box on the
+/// apply form, and a copy of the record or a label of it a field (design 52 G1e).
 class TestInstructionEditController {
 
     @Test
@@ -59,13 +59,26 @@ class TestInstructionEditController {
     }
 
     @Test
-    void aDispatchCopyingThroughIsEditedAsItsWireFormWhichKeepsIt() {
+    void aDispatchCopyingThroughHasItsForm() {
         final RefExpression select = RefExpression.group(0);
-        assertThat(InstructionEditController.spellable(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                select, "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
-                OnNoMatch.COPY)))).isFalse();
-        assertThat(InstructionEditController.spellable(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                select, "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
-                OnNoMatch.SKIP)))).isTrue();
+        for (final OnNoMatch onNoMatch : OnNoMatch.values()) {
+            assertThat(InstructionEditController.spellable(new OutputNode.ApplyTemplates(
+                    new OutputNode.ApplyDirective(select, "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH,
+                            false, null, onNoMatch)))).as(onNoMatch.name()).isTrue();
+        }
+    }
+
+    @Test
+    void aCopyOfTheRecordOrALabelHasItsFormAndAnythingElseIsItsWireForm() {
+        // The compile refuses anything else; the wire form keeps it for the compile to say so
+        assertThat(InstructionEditController.spellable(new OutputNode.Copy(RefExpression.group(0)))).isTrue();
+        assertThat(InstructionEditController.spellable(new OutputNode.Copy(new RefExpression(List.of(
+                RefExpression.RefPart.Capture.label("@id")))))).isTrue();
+        assertThat(InstructionEditController.spellable(new OutputNode.Copy(RefExpression.group(1)))).isFalse();
+        assertThat(InstructionEditController.spellable(new OutputNode.Copy(new RefExpression(List.of(
+                new RefExpression.RefPart.Capture("read", 0, null)))))).isFalse();
+        assertThat(InstructionEditController.spellable(new OutputNode.Copy(RefExpression.text("x")))).isFalse();
+        assertThat(InstructionEditController.spellable(new OutputNode.Copy(new RefExpression(List.of()))))
+                .isFalse();
     }
 }

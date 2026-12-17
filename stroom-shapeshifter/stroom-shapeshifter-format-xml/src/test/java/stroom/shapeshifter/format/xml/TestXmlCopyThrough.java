@@ -27,6 +27,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.KeptRecord;
 import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
@@ -78,6 +79,10 @@ class TestXmlCopyThrough {
                 .isEqualTo("<!--top--><batch xmlns:x=\"urn:x\"><head>h</head><kept/><!--c--><?p d?>"
                            + "<record id=\"b\"><ip>2</ip></record>tail</batch>");
         assertThat(picks(compiled).getFirst().copy()).as("its conditions may leave a record").isTrue();
+        // The editor is told why, on the template (design 52 G1e)
+        assertThat(compiled.keptRecords()).containsExactly(new KeptRecord("record", "template 'source' copies"
+                + " through what no template takes, and this one's conditions or limits may leave a record untaken,"
+                + " which is then copied as it stood", "00000000-0000-0000-0000-000000000002"));
     }
 
     @Test
@@ -130,6 +135,28 @@ class TestXmlCopyThrough {
                 .endsWith("<batch><other k=\"v\"><x>t</x></other></batch>after");
     }
 
+    /// Why a template's records are kept is said once however many dispatches reach it, and a
+    /// template at a route another keeps is told so: a reader keeps a route's records for every
+    /// template at it (design 52 G1e).
+    @Test
+    void aRecordKeptIsSaidOnceAndOfEveryTemplateAtItsRoute() {
+        final String picky = template("2", "picky", "decorate", "\"path\": \"record[*]\", "
+                + "\"conditions\": {\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
+                + " \"pattern\": \"a\"}}}", "[" + element("kept", "") + "]");
+        final String plain = template("3", "plain", "decorate", "\"path\": \"record[*]\"", "[]");
+        // The source's dispatch, and a second the same after it
+        final String end = "\"on_no_match\": \"copy\"}}]},";
+        final String once = project(picky + ", " + plain);
+        assertThat(once).contains(end);
+        final CompiledProject compiled = compile(once.replace(end, "\"on_no_match\": \"copy\"}}, {\"apply-templates\":"
+                + " {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}, \"mode\": \"decorate\","
+                + " \"on_no_match\": \"copy\"}}]},"));
+
+        assertThat(compiled.keptRecords()).containsExactly(
+                new KeptRecord("picky", KeptRecord.passes("source"), "00000000-0000-0000-0000-000000000002"),
+                new KeptRecord("plain", KeptRecord.shares("picky"), "00000000-0000-0000-0000-000000000003"));
+    }
+
     @Test
     void aPickNoTemplateCanLeaveKeepsNothing() {
         // A template that takes every record at its path leaves none to copy, so none is kept
@@ -137,6 +164,7 @@ class TestXmlCopyThrough {
                 "\"path\": \"record[*]\"", "[]")));
 
         assertThat(picks(compiled).getFirst().copy()).isFalse();
+        assertThat(compiled.keptRecords()).isEmpty();
         assertThat(run(compiled, INPUT)).isEqualTo("<!--top--><batch xmlns:x=\"urn:x\"><head>h</head><!--c-->"
                                                    + "<?p d?>tail</batch>");
     }

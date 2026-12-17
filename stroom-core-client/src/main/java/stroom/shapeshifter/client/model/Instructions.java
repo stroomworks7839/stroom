@@ -25,6 +25,7 @@ import stroom.shapeshifter.config.OutputNode.Attribute;
 import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.OutputNode.CallTemplate;
 import stroom.shapeshifter.config.OutputNode.Choose;
+import stroom.shapeshifter.config.OutputNode.Copy;
 import stroom.shapeshifter.config.OutputNode.Element;
 import stroom.shapeshifter.config.OutputNode.EmitError;
 import stroom.shapeshifter.config.OutputNode.ForEach;
@@ -87,7 +88,7 @@ public final class Instructions {
 
     /// The kinds an author writes constantly, each with a form of its own in the card editor.
     public static final List<String> FORM_KINDS = List.of(
-            "text", "value-of", "element", "attribute", "namespace", "emit-error",
+            "text", "value-of", "copy", "element", "attribute", "namespace", "emit-error",
             "apply-templates", "call-template",
             "if", "choose", "switch", "variable", "for-each", "for-each-group",
             "append", "insert", "put", "remove", "clear",
@@ -199,6 +200,14 @@ public final class Instructions {
             return quote(t.value());
         } else if (node instanceof ValueOf v) {
             return ref(v.select());
+        } else if (node instanceof final Copy c) {
+            // A copy the compile will refuse says what it selects, as its wire form keeps it
+            if (!c.selectsTheRecordOrALabel()) {
+                return ref(c.select());
+            }
+            return c.copiedLabel() == null
+                    ? "the record, as it stood"
+                    : c.copiedLabel() + ", as it stood";
         } else if (node instanceof Element e) {
             return "<" + e.name() + ">" + (e.omitIfEmpty()
                     ? " (omit if empty)"
@@ -214,7 +223,10 @@ public final class Instructions {
         } else if (node instanceof EmitError e) {
             return e.severity().name().toLowerCase(Locale.ROOT) + ": " + ref(e.message());
         } else if (node instanceof ApplyTemplates a) {
-            return "select " + ref(a.directive().select()) + " in mode " + Modes.label(a.directive().mode());
+            return "select " + ref(a.directive().select()) + " in mode " + Modes.label(a.directive().mode())
+                   + (a.directive().copiesThrough()
+                    ? ", copying through"
+                    : "");
         } else if (node instanceof CallTemplate c) {
             return c.name();
         } else if (node instanceof If i) {
@@ -255,6 +267,51 @@ public final class Instructions {
         return wire.length() > 80
                 ? wire.substring(0, 77) + "…"
                 : wire;
+    }
+
+    /// What a `copy`'s field holds (design 52 §10.2): blank for the record, and a label as it is
+    /// named, an element's, `@name` an attribute's, `#text` or a JSON member's. A label beginning with
+    /// a dollar is written with two, as a line writes a dollar, since `$` introduces a reference.
+    ///
+    /// @param copy the copy, which selects the record or a label of it
+    /// @return what its field holds
+    public static String copyField(final Copy copy) {
+        final String label = copy.copiedLabel();
+        if (label == null) {
+            return "";
+        }
+        return label.startsWith("$")
+                ? "$" + label
+                : label;
+    }
+
+    /// The `copy` a field's text says, read as the editor reads a reference wherever one is typed:
+    /// blank or `$0` is the record, `$name` the label `name`, `$$` a dollar the label begins with, and
+    /// anything else the label as it is named. A group or reference other than these is refused, since
+    /// a copy takes the record or a label of it, and a value is not the node as it stood.
+    ///
+    /// @param text the field's text
+    /// @return the copy
+    /// @throws ConfigException where the text names a group or a reference a copy cannot take
+    public static Copy copyOf(final String text) {
+        final String written = text.trim();
+        if (written.isEmpty() || "$0".equals(written)) {
+            return new Copy(RefExpression.group(0));
+        }
+        final String label;
+        if (written.startsWith("$$")) {
+            label = written.substring(1);
+        } else if (written.startsWith("$")) {
+            label = written.substring(1);
+            if (label.isEmpty() || isDigits(label) || label.startsWith("{")) {
+                throw new ConfigException("A copy takes the record, left blank, or a label of it, so '" + written
+                                          + "' cannot be copied: a value is not the node as it stood. A label"
+                                          + " that begins with a dollar is written with two");
+            }
+        } else {
+            label = written;
+        }
+        return new Copy(new RefExpression(List.of(RefPart.Capture.label(label))));
     }
 
     /// A reference as a field spells it, or its wire form when it has no spelling.

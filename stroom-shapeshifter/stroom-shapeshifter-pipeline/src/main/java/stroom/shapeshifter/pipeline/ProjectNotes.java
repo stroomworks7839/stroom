@@ -17,6 +17,7 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.engine.graph.CompiledProject;
+import stroom.shapeshifter.engine.graph.KeptRecord;
 import stroom.shapeshifter.engine.graph.ReaderNote;
 import stroom.shapeshifter.engine.graph.WholeNode;
 import stroom.shapeshifter.shared.ShapeshifterNote;
@@ -25,7 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /// What a compiled project's parts cost where the author may not expect it, as the editor is told
-/// with a validation or a run (design 51 step 5d): each reader call's, then each node built whole.
+/// with a validation or a run (design 51 step 5d): each reader call's, then each node built whole,
+/// then each record template whose records are kept as they stood (design 52 G1e).
 final class ProjectNotes {
 
     private ProjectNotes() {
@@ -34,7 +36,8 @@ final class ProjectNotes {
     /// The notes on a compiled project.
     ///
     /// @param compiled the project, compiled
-    /// @return its notes, the reader calls' in template and body order, then the nodes built whole
+    /// @return its notes, the reader calls' in template and body order, then the nodes built whole,
+    ///         then the records kept
     static List<ShapeshifterNote> of(final CompiledProject compiled) {
         final List<ShapeshifterNote> notes = new ArrayList<>();
         for (final ReaderNote note : compiled.readerNotes()) {
@@ -45,6 +48,10 @@ final class ProjectNotes {
         for (final WholeNode node : compiled.wholeNodes()) {
             notes.add(new ShapeshifterNote(node.template(), ShapeshifterNote.BUILT_WHOLE, node.path(),
                     "built whole", node.why(), node.templateId()));
+        }
+        for (final KeptRecord kept : compiled.keptRecords()) {
+            notes.add(new ShapeshifterNote(kept.template(), ShapeshifterNote.KEPT, "", "kept as it stood",
+                    kept.why(), kept.templateId()));
         }
         return notes;
     }

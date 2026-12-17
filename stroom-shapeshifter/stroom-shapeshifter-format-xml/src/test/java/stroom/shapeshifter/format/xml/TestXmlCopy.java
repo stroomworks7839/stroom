@@ -26,6 +26,7 @@ import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.KeptRecord;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
 import org.junit.jupiter.api.Test;
@@ -106,6 +107,9 @@ class TestXmlCopy {
         assertThat(run(compiled, INPUT)).startsWith("<events><event><record ");
         assertThat(pathOf(compiled, "event").copy()).isTrue();
         assertThat(pathOf(compiled, "plain").copy()).as("it calls no template that copies").isFalse();
+        // The editor is told why the event's records are kept, on the template (design 52 G1e)
+        assertThat(compiled.keptRecords()).containsExactly(new KeptRecord("event", KeptRecord.COPIES,
+                "00000000-0000-0000-0000-000000000002"));
     }
 
     @Test

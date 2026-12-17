@@ -114,6 +114,28 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// @param select the record, group 0, or a label of it
     record Copy(RefExpression select) implements Leaf {
 
+        /// Whether it selects what a copy may: the record, group 0, or a label of it, and not a
+        /// variable, another group, a match by its index, text, or several parts. A value built or
+        /// handed on is not the node as it stood; compiling anything else is refused.
+        ///
+        /// @return whether it selects the record or a label of it
+        public boolean selectsTheRecordOrALabel() {
+            return select.parts().size() == 1
+                   && select.parts().get(0) instanceof final RefExpression.RefPart.Capture capture
+                   && capture.varId() == null
+                   && capture.matchIndex() == null
+                   && (capture.label() != null || capture.group() == 0);
+        }
+
+        /// The label it copies the children of, as written: an element's name, an attribute's with
+        /// `@`, `#text`, or a JSON member's name.
+        ///
+        /// @return the label, or null where it copies the record or selects what a copy may not
+        public String copiedLabel() {
+            return selectsTheRecordOrALabel()
+                    ? ((RefExpression.RefPart.Capture) select.parts().get(0)).label()
+                    : null;
+        }
     }
 
     /// Run a body if a condition holds. XSLT: `xsl:if`.

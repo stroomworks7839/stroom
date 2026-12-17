@@ -28,6 +28,7 @@ import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.OnNoMatch;
 import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.OutputNode.Append;
 import stroom.shapeshifter.config.OutputNode.ApplyDirective;
@@ -38,6 +39,7 @@ import stroom.shapeshifter.config.OutputNode.CallTemplate;
 import stroom.shapeshifter.config.OutputNode.Choose;
 import stroom.shapeshifter.config.OutputNode.Clear;
 import stroom.shapeshifter.config.OutputNode.Contains;
+import stroom.shapeshifter.config.OutputNode.Copy;
 import stroom.shapeshifter.config.OutputNode.Decode;
 import stroom.shapeshifter.config.OutputNode.Element;
 import stroom.shapeshifter.config.OutputNode.EmitError;
@@ -337,18 +339,18 @@ public class InstructionEditController extends Controller {
         return node instanceof final Call call && call.encoding() != null;
     }
 
-    /// Whether the form can show a node: every reference it would show has a field spelling, a call
-    /// gives no format an encoding, and a dispatch does not copy through what no template takes;
-    /// the form has no field for either yet (design 52 G1e).
+    /// Whether the form can show a node: every reference it would show has a field spelling, and a
+    /// copy selects the record or a label of it.
     public static boolean spellable(final OutputNode node) {
-        if (node instanceof ValueOf v) {
+        if (node instanceof final Copy copy) {
+            return copy.selectsTheRecordOrALabel();
+        } else if (node instanceof ValueOf v) {
             return Instructions.spell(v.select()) != null;
         } else if (node instanceof EmitError e) {
             return Instructions.spell(e.message()) != null;
         } else if (node instanceof ApplyTemplates a) {
             return Instructions.spell(a.directive().select()) != null
-                   && spellableParams(a.directive().withParam())
-                   && !a.directive().copiesThrough();
+                   && spellableParams(a.directive().withParam());
         } else if (node instanceof CallTemplate c) {
             return spellableParams(c.withParam());
         } else if (node instanceof StringJoin j) {
@@ -506,6 +508,15 @@ public class InstructionEditController extends Controller {
                                    + "or get(m, \"k\"), which may wear or \"-\" for a default or "
                                    + "as number for a cast; [i] or [matchCount()] after a name "
                                    + "says which match; several one after another are joined");
+                break;
+            case "copy":
+                field(0, "Label", "blank or $0 copies the record; a label copies each of its children of"
+                                  + " that name, in order: an element's name, @name for an attribute, #text for"
+                                  + " its text, or a JSON member's name, which $label says too; $$ is a"
+                                  + " dollar a name begins with");
+                v.setFieldPlaceholder(0, "the record");
+                v.setNote("Writes what it copies as it was read, as copy-of does: its markup, namespaces,"
+                          + " comments and order. Its reader keeps each record's events while it is matched.");
                 break;
             case "translate":
                 selectOfOne("what is translated: a name, $1 for a capture group, or a "
@@ -669,6 +680,7 @@ public class InstructionEditController extends Controller {
                 field(2, "Max depth", "how deep recursion goes before the engine calls it a runaway");
                 noteMode();
                 flag(0, "Ignore errors");
+                flag(1, "Copy through what no template takes");
                 v.setDispatchVisible(true);
                 v.setMultiVisible(true);
                 v.setMultiLabel("With params, one per line: name = value");
@@ -867,6 +879,8 @@ public class InstructionEditController extends Controller {
             v.setMulti(t.value());
         } else if (node instanceof ValueOf vo) {
             v.setField(0, Instructions.ref(vo.select()));
+        } else if (node instanceof final Copy copy) {
+            v.setField(0, Instructions.copyField(copy));
         } else if (SimpleTransforms.isSimple(node)) {
             final List<RefExpression> reads = SimpleTransforms.selectsOf(node);
             final String name = SimpleTransforms.nameOf(node) == null
@@ -987,6 +1001,7 @@ public class InstructionEditController extends Controller {
             v.setMode(d.mode());
             v.setField(2, String.valueOf(d.maxDepth()));
             v.setFlag(0, d.ignoreErrors());
+            v.setFlag(1, d.copiesThrough());
             v.setDispatch(d.dispatch());
             v.setMulti(paramLines(d.withParam()));
             // The mode is set after the kind showed its note, which said it of no mode
@@ -1295,6 +1310,8 @@ public class InstructionEditController extends Controller {
                 return new Text(v.getMulti());
             case "value-of":
                 return new ValueOf(ref(v.getField(0), "value-of needs a select"));
+            case "copy":
+                return Instructions.copyOf(v.getField(0));
             case "trim":
             case "lower-case":
             case "upper-case":
@@ -1397,7 +1414,8 @@ public class InstructionEditController extends Controller {
                 return new ApplyTemplates(new ApplyDirective(
                         refOrNull(v.getField(0)), blankToNull(v.getMode()),
                         params(v.getMulti()), integer(v.getField(2), ApplyDirective.DEFAULT_MAX_DEPTH,
-                                "max depth"), v.getFlag(0), v.getDispatch()));
+                                "max depth"), v.getFlag(0), v.getDispatch(),
+                        v.getFlag(1) ? OnNoMatch.COPY : OnNoMatch.SKIP));
             case "call-template":
                 return new CallTemplate(required(v.getField(0), "call-template needs a template name"),
                         params(v.getMulti()));

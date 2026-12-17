@@ -147,6 +147,7 @@ import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterCardStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterClassifyStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterConceptStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterConditionsStories;
+import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterCopyStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterEditorStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterJsonNativeStories;
 import stroom.gwt.workbench.client.app.shapeshifter.ShapeshifterLenRecordsStories;
@@ -439,6 +440,7 @@ public final class AppStories {
         ShapeshifterConceptStories.addTo(registry);
         ShapeshifterUndoStories.addTo(registry);
         ShapeshifterLongSampleStories.addTo(registry);
+        ShapeshifterCopyStories.addTo(registry);
         // App/Shapeshifter/ConditionsAndLimits
         ShapeshifterConditionsStories.addTo(registry);
         ShapeshifterNotesStories.addTo(registry);

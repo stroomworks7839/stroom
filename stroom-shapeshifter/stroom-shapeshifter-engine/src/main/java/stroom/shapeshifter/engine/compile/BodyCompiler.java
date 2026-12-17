@@ -43,6 +43,7 @@ import stroom.shapeshifter.engine.graph.CompiledMatch;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledRef;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
+import stroom.shapeshifter.engine.graph.KeptRecord;
 import stroom.shapeshifter.engine.graph.RecordLevel;
 import stroom.shapeshifter.engine.graph.Replacer;
 import stroom.shapeshifter.engine.graph.VarName;
@@ -65,6 +66,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -104,6 +106,10 @@ final class BodyCompiler {
 
     /// The nodes the record templates build whole, and why, said once [#link] has resolved them.
     private List<WholeNode> wholeNodes = List.of();
+
+    /// The record templates whose records are kept as they stood, and why, as the record levels are
+    /// made (design 52 §10.2, §10.3).
+    private final Set<KeptRecord> keptRecords = new LinkedHashSet<>();
 
     /// The formats a reader's call may name (design 50 S7).
     private final FormatRegistry formats;
@@ -302,6 +308,8 @@ final class BodyCompiler {
         final List<Boolean> images = new ArrayList<>();
         final List<Boolean> records = new ArrayList<>();
         final List<Boolean> copies = new ArrayList<>();
+        // The template that first keeps each pick's records, which a template sharing it is told of
+        final List<String> keepers = new ArrayList<>();
         final int[] at = new int[candidates.length];
         String readsAlone = null;
         int readers = 0;
@@ -319,6 +327,7 @@ final class BodyCompiler {
                 images.add(false);
                 records.add(false);
                 copies.add(false);
+                keepers.add(null);
             }
             at[i] = pick;
             final String[] groupNames = record.groupNames();
@@ -336,7 +345,17 @@ final class BodyCompiler {
             images.set(pick, images.get(pick) || record.image());
             records.set(pick, records.get(pick) || record.record());
             // Copying through, a record a template may leave untaken is written as it stood (design 52 §10.3)
-            copies.set(pick, copies.get(pick) || record.copy() || passes && mayLeave(candidates[i]));
+            copies.set(pick, copies.get(pick) || keeps(candidates[i], passes));
+            final String keeper = candidates[i].template().name();
+            final String keeperId = candidates[i].template().id();
+            if (record.copy()) {
+                keptRecords.add(new KeptRecord(keeper, KeptRecord.COPIES, keeperId));
+            } else if (passes && mayLeave(candidates[i])) {
+                keptRecords.add(new KeptRecord(keeper, KeptRecord.passes(apply.template()), keeperId));
+            }
+            if (copies.get(pick) && keepers.get(pick) == null) {
+                keepers.set(pick, keeper);
+            }
             if (record.copy() && format != null && !format.keepsRecords()) {
                 throw new ConfigException("Template '" + candidates[i].template().name() + "' copies its record, and"
                                           + " template '" + apply.template() + "' dispatches '" + read.events()
@@ -349,6 +368,14 @@ final class BodyCompiler {
             }
             readsAlone = candidates[i].template().name();
             readers++;
+        }
+        // A reader keeps a pick's records for every template at it: one that keeps them for no reason
+        // of its own is told whose they are
+        for (int i = 0; i < candidates.length; i++) {
+            if (at[i] != Routes.NONE && copies.get(at[i]) && !keeps(candidates[i], passes)) {
+                keptRecords.add(new KeptRecord(candidates[i].template().name(),
+                        KeptRecord.shares(keepers.get(at[i])), candidates[i].template().id()));
+            }
         }
         final List<Route> picked = new ArrayList<>(routes.keySet());
         if (picked.isEmpty()) {
@@ -427,6 +454,13 @@ final class BodyCompiler {
 
     /// Whether a template may leave a record at its path untaken: its conditions may fail, its limit
     /// be reached, or it take only the parent's matches it counts (design 51 M10).
+    // Whether a template keeps its records for a reason of its own: it copies them, or a dispatch
+    // copying through may leave one
+    private static boolean keeps(final CompiledTemplate template, final boolean passes) {
+        return template.match() instanceof final CompiledMatch.Path record && record.copy()
+               || passes && mayLeave(template);
+    }
+
     private static boolean mayLeave(final CompiledTemplate template) {
         return template.conditions() != null || template.maxMatch() >= 0 || template.parentOnly() != null;
     }
@@ -490,25 +524,10 @@ final class BodyCompiler {
         return copies;
     }
 
-    /// The label a copy copies the children of, or null where it copies the record, or where its
-    /// select is not a label at all, which compiling it refuses.
-    ///
-    /// @param copy the copy
-    /// @return the label, an attribute's with `@`
-    static String copiedLabel(final OutputNode.Copy copy) {
-        final List<RefPart> parts = copy.select().parts();
-        return parts.size() == 1 && parts.getFirst() instanceof final RefPart.Capture capture ? capture.label() : null;
-    }
-
     // A copy writes the template's record as it stood, or its children of a label: what a reader
     // kept of the record as it read it, which nothing built or handed on has (design 52 §10.2)
     private CompiledOp copy(final OutputNode.Copy copy) {
-        final List<RefPart> parts = copy.select().parts();
-        if (parts.size() != 1
-            || !(parts.getFirst() instanceof final RefPart.Capture capture)
-            || capture.varId() != null
-            || capture.matchIndex() != null
-            || capture.label() == null && capture.group() != 0) {
+        if (!copy.selectsTheRecordOrALabel()) {
             throw new ConfigException("Template '" + template + "' copies something other than its record: a copy "
                                       + "selects the record, group 0, or a label of it, since a value built or "
                                       + "handed on is not the node as it stood");
@@ -521,7 +540,7 @@ final class BodyCompiler {
                                               : "over bytes, the match written again is the copy"));
         }
         names.copied();
-        return new CompiledOp.Copy(capture.label());
+        return new CompiledOp.Copy(copy.copiedLabel());
     }
 
     /// The modes whose templates are records, from the model, so that an apply-templates is
@@ -806,6 +825,14 @@ final class BodyCompiler {
     /// @return the nodes, template by template in authored order
     List<WholeNode> wholeNodes() {
         return wholeNodes;
+    }
+
+    /// The record templates whose records are kept as they stood, and why (design 52 §10.2, §10.3),
+    /// once [#link] has run.
+    ///
+    /// @return the templates, each with each reason once, in the order the compile met them
+    List<KeptRecord> keptRecords() {
+        return List.copyOf(keptRecords);
     }
 
     /// A `conditions`' `let`, compiled for the template whose body was compiled last (design 51 §6.4):
