@@ -60,7 +60,8 @@ public interface Records extends AutoCloseable {
     /// [#next]'s answer for what the reader passed over between and around its records, where it
     /// was made to say so ([RecordFormat#passing], design 52 §10.3): [#verbatim] is what it passed,
     /// an element's start or end, a whole element on no route, text, a comment or an instruction,
-    /// to be written as it stood. Neither the groups nor [#start] and [#end] are read after it.
+    /// to be written as it stood, before [#next] is asked again, which may use the events again. Neither
+    /// the groups nor [#start] and [#end] are read after it.
     int PASSED = -3;
 
     /// [#start] and [#end] for a format with no bytes that are this record: a container's, a

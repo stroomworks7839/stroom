@@ -30,6 +30,14 @@ import java.util.Arrays;
 /// record stood, as XSLT's `copy-of` copies them; a sink writes only those its output does not
 /// already have in scope.
 ///
+/// **Keyed** events ([#keyed]) are JSON's, as Stroom's `JSONParser` writes it (design 52 §10.2): a
+/// member is an element whose `key` attribute is its name, so a label names the children of that
+/// key, not of that element name.
+///
+/// **Bounded** where a reader says ([#Verbatim(long)]): events past the most characters they may
+/// hold are refused with [TooLarge], so that a record kept from a stream read forward is
+/// unreadable where it would otherwise take the heap, as its image is.
+///
 /// Held as three parallel arrays, an event's kind and its two strings, rather than an object an
 /// event: a record copied whole is every event of it.
 public final class Verbatim {
@@ -43,11 +51,53 @@ public final class Verbatim {
     private static final byte END = 6;
     /// The label a record's text goes by, as the XML reader names it.
     private static final String XML_TEXT = "#text";
+    /// The attribute a keyed child is named by.
+    private static final String KEY = "key";
+
+    private final boolean keyed;
+    private final long limit;
+    /// What the events hold, as [#add] counts it against the limit.
+    private long weight;
 
     private byte[] kinds = new byte[16];
     private String[] firsts = new String[16];
     private String[] seconds = new String[16];
     private int count;
+
+    /// Events whose children are named by their element names, as XML's are, unbounded.
+    public Verbatim() {
+        this(false, Long.MAX_VALUE);
+    }
+
+    /// Events whose children are named by their element names, as XML's are, bounded.
+    ///
+    /// @param limit the most characters the events may hold, each event counting one besides its
+    ///              text, past which [TooLarge] is thrown
+    public Verbatim(final long limit) {
+        this(false, limit);
+    }
+
+    private Verbatim(final boolean keyed, final long limit) {
+        this.keyed = keyed;
+        this.limit = limit;
+    }
+
+    /// Events whose children are named by their `key` attribute, as JSON's members are in the form
+    /// Stroom's `JSONParser` writes, bounded.
+    ///
+    /// @param limit the most characters the events may hold, as [#Verbatim(long)] counts them
+    /// @return events, none yet
+    public static Verbatim keyed(final long limit) {
+        return new Verbatim(true, limit);
+    }
+
+    /// Every event let go of, so that the events are used again for others.
+    public void clear() {
+        Arrays.fill(firsts, 0, count, null);
+        Arrays.fill(seconds, 0, count, null);
+        count = 0;
+        weight = 0;
+    }
 
     /// An element starts.
     ///
@@ -146,6 +196,10 @@ public final class Verbatim {
             i++;
         }
         final int bindings = i;
+        if (keyed) {
+            writeKeyed(sink, label, bindings);
+            return;
+        }
         if (label.startsWith("@")) {
             final String local = label.substring(1);
             for (; i < count && kinds[i] == ATTRIBUTE; i++) {
@@ -188,6 +242,42 @@ public final class Verbatim {
             }
             i++;
         }
+    }
+
+    // The record's children whose key is the label, its bindings ending at an index: a JSON record's
+    // members of that name
+    private void writeKeyed(final OutputSink sink, final String label, final int bindings) {
+        int i = bindings;
+        while (i < count && kinds[i] == ATTRIBUTE) {
+            i++;
+        }
+        int depth = 1;
+        while (i < count && depth > 0) {
+            if (kinds[i] == START && depth == 1 && label.equals(keyOf(i))) {
+                i = writeElement(sink, i, bindings);
+                continue;
+            }
+            if (kinds[i] == START) {
+                depth++;
+            } else if (kinds[i] == END) {
+                depth--;
+            }
+            i++;
+        }
+    }
+
+    // The key of the element starting at an index, or null where it has none
+    private String keyOf(final int start) {
+        int i = start + 1;
+        while (i < count && kinds[i] == NAMESPACE) {
+            i++;
+        }
+        for (; i < count && kinds[i] == ATTRIBUTE; i++) {
+            if (KEY.equals(firsts[i])) {
+                return seconds[i];
+            }
+        }
+        return null;
     }
 
     // One child element through its end, with the record's bindings it does not declare itself
@@ -259,6 +349,10 @@ public final class Verbatim {
     }
 
     private void add(final byte kind, final String first, final String second) {
+        weight += 1 + (first == null ? 0 : first.length()) + (second == null ? 0 : second.length());
+        if (weight > limit) {
+            throw new TooLarge(limit);
+        }
         if (count == kinds.length) {
             kinds = Arrays.copyOf(kinds, count * 2);
             firsts = Arrays.copyOf(firsts, count * 2);
@@ -268,5 +362,17 @@ public final class Verbatim {
         firsts[count] = first;
         seconds[count] = second;
         count++;
+    }
+
+    /// Events past the most characters they may hold ([#Verbatim(long)]): a reader says the record
+    /// is unreadable where it lies.
+    public static final class TooLarge extends RuntimeException {
+
+        /// The refusal of events past a limit.
+        ///
+        /// @param limit the most characters they may hold
+        public TooLarge(final long limit) {
+            super("the record as it stood is more than " + limit + " characters, the most a record kept to copy holds");
+        }
     }
 }

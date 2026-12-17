@@ -113,12 +113,20 @@ final class XmlRoutes {
         return null;
     }
 
+    /// Whether a name is an attribute's.
+    ///
+    /// @param name the member's name
+    /// @return true where it is
+    static boolean attribute(final String name) {
+        return name.startsWith("@");
+    }
+
     /// Whether a name is text, an attribute or an element's `#text`, which holds no members.
     ///
     /// @param name the member's name
     /// @return true where it is
     static boolean text(final String name) {
-        return name.startsWith("@") || TEXT.equals(name);
+        return attribute(name) || TEXT.equals(name);
     }
 
     // Past the steps over one value from `at`, to the next that names a member or the route's end;

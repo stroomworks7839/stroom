@@ -103,6 +103,8 @@ final class XmlRecords implements Records {
     private static final TypedValue TEXT_KEY = TypedValue.of(TEXT);
     /// The namespace bindings of an element, or a scope, that has none: shared, as most do.
     private static final String[] NO_BINDINGS = new String[0];
+    /// An element's end, passed as it is: written, never changed.
+    private static final Verbatim END_TAG = endTag();
 
     // Woodstox's account of where a fault is, which the problem gives in bytes, not characters
     private static final Pattern PLACE = Pattern.compile("\\s*at \\[row,col[^\\]]*\\]: \\[\\d+,\\d+\\]$");
@@ -250,6 +252,13 @@ final class XmlRecords implements Records {
                 return UNREADABLE;
             }
             return pick;
+        } catch (final Verbatim.TooLarge e) {
+            // A record kept from a stream read forward, past what it may hold, as its image is
+            problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start)
+                      + "): " + e.getMessage();
+            end = start;
+            finish();
+            return UNREADABLE;
         } catch (final WstxEOFException e) {
             return ranOut(e);
         } catch (final XMLStreamException e) {
@@ -348,13 +357,13 @@ final class XmlRecords implements Records {
         reader = (XMLStreamReader2) factory.createXMLStreamReader(characters);
         if (passing) {
             // What is passed over whole is kept as it is read, to be copied through
-            recording = new RecordingReader(reader);
+            recording = new RecordingReader(reader, limit);
             reader = recording;
             return;
         }
         for (final boolean copy : copies) {
             if (copy) {
-                recording = new RecordingReader(reader);
+                recording = new RecordingReader(reader, limit);
                 reader = recording;
                 return;
             }
@@ -410,11 +419,11 @@ final class XmlRecords implements Records {
                     characters.release(startOf());
                     if (skipped > 0) {
                         skipped--;
-                        return passed(endTag());
+                        return passed(END_TAG);
                     }
                     entered--;
                     if (passing) {
-                        return passed(endTag());
+                        return passed(END_TAG);
                     }
                 }
                 case XMLStreamConstants.END_DOCUMENT -> rooted = false;
@@ -561,8 +570,10 @@ final class XmlRecords implements Records {
     // at its end.
     private void passContent(final int text) throws XMLStreamException {
         final boolean attributes = reader.getAttributeCount() > 0;
-        final Verbatim all = new Verbatim();
-        final Verbatim rest = new Verbatim();
+        // Held, so bounded as a record kept is, and placed at the element if it is too much
+        start = pendingStart;
+        final Verbatim all = new Verbatim(limit);
+        final Verbatim rest = new Verbatim(limit);
         final StringBuilder chars = new StringBuilder();
         boolean children = false;
         while (reader.next() != XMLStreamConstants.END_ELEMENT) {
@@ -628,7 +639,7 @@ final class XmlRecords implements Records {
         } else {
             return END;
         }
-        passed(endTag());
+        passed(END_TAG);
         return PASSED;
     }
 

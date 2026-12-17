@@ -66,6 +66,10 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     private final Routes routes;
     private final RecordFields[] fields;
     private final boolean[] images;
+    /// By pick, whether a record is kept as it stood, to be copied (design 52 §10.2).
+    private final boolean[] copies;
+    /// Whether its readings say what they pass over, to be copied through (design 52 §10.3).
+    private final boolean passing;
 
     /// A reader of one route.
     ///
@@ -95,15 +99,28 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     /// @param limit the most a value's text and a record's image may be, past which the record is
     ///              unreadable
     JsonReader(final List<Pick> picks, final int limit) {
+        this(picks, limit, false);
+    }
+
+    /// A reader of routes walked at once, as [#JsonReader(List, int)] makes, whose readings say what
+    /// they pass over where it is passing, to be copied through (design 52 §10.3).
+    ///
+    /// @param picks   as [#JsonReader(List, int)] is given them
+    /// @param limit   as [#JsonReader(List, int)] is given it
+    /// @param passing whether its readings say what they pass over
+    JsonReader(final List<Pick> picks, final int limit, final boolean passing) {
+        this.passing = passing;
         this.factory = limit == WholeStream.LIMIT ? FACTORY : factory(limit);
         this.limit = limit;
         final List<Route> routes = new ArrayList<>();
         this.fields = new RecordFields[picks.size()];
         this.images = new boolean[picks.size()];
+        this.copies = new boolean[picks.size()];
         for (int pick = 0; pick < picks.size(); pick++) {
             routes.add(picks.get(pick).route());
             fields[pick] = RecordFields.of(picks.get(pick));
             images[pick] = picks.get(pick).image();
+            copies[pick] = picks.get(pick).copy();
         }
         this.routes = Routes.of(routes);
     }
@@ -124,13 +141,13 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
             return Records.unreadable("the content cannot be read: " + e.getMessage());
         }
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), input),
-                input::problemAt, routes, fields, images, limit);
+                input::problemAt, routes, fields, images, copies, passing, limit);
     }
 
     @Override
     public Records open(final byte[] data, final int from, final int to) {
         return new JsonRecords(factory, made -> made.createParser(ObjectReadContext.empty(), data, from,
-                to - from), at -> null, routes, fields, images, limit);
+                to - from), at -> null, routes, fields, images, copies, passing, limit);
     }
 
     // Jackson's factory, its limits these

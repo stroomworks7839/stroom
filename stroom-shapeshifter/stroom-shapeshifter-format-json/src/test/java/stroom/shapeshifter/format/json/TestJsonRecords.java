@@ -697,6 +697,22 @@ class TestJsonRecords {
     }
 
     // Read in place and forward, a byte at a time, which must read the same: the reading in place
+    /// A record kept as it stood is bounded as its image is (design 52 §10.10): past the limit it is
+    /// unreadable where it lies, held or read forward, where it would otherwise take the heap.
+    @Test
+    void aRecordKeptPastTheLimitIsUnreadableWhereItLies() {
+        final JsonReader reader = new JsonReader(List.of(new Pick(Route.parse("rows[*]"),
+                Projection.whole(List.of("a")), false, false, false, true)), 400);
+
+        final List<Read> reads = readBoth(reader, "{\"rows\": [{\"a\": 1}, {\"a\": 1, \"b\": 2, \"c\": 3,"
+                                                  + " \"d\": 4, \"e\": 5, \"f\": 6, \"g\": 7, \"h\": 8}]}", 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD, Records.UNREADABLE);
+        assertThat(reads.get(1).problem()).isEqualTo("the JSON cannot be read at byte 20 of its content: the record"
+                                                     + " as it stood is more than 400 characters, the most a record"
+                                                     + " kept to copy holds");
+    }
+
     private static List<Read> readBoth(final JsonReader reader, final String json, final int groupCount) {
         final byte[] data = bytes(json);
         final List<Read> held = readAll(reader, data, 0, data.length, groupCount);

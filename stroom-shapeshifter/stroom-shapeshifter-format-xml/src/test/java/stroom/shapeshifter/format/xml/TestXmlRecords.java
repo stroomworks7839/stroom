@@ -1034,6 +1034,34 @@ class TestXmlRecords {
                 .toList();
     }
 
+    /// A record kept as it stood is bounded as its image is (design 52 §10.10): past the limit it is
+    /// unreadable where it lies, held or read forward, where it would otherwise take the heap.
+    @Test
+    void aRecordKeptPastTheLimitIsUnreadableWhereItLies() {
+        // No image, whose own bound a stream read forward would meet first
+        final XmlReader reader = new XmlReader(List.of(new Pick(Route.parse("r"), Projection.whole(List.of("a")),
+                false, false, false, true)), 30);
+        final byte[] xml = bytes("<b><r><a>1</a></r><r><a>1</a><c>2</c><d>3</d><e>4</e><f>5</f><g>6</g></r></b>");
+        final String refused = "the record as it stood is more than 30 characters, the most a record kept to copy"
+                               + " holds";
+
+        final List<Read> held = new ArrayList<>();
+        try (Records records = reader.open(xml, 0, xml.length)) {
+            int answer;
+            while ((answer = records.next(new TypedValue[2])) != Records.END) {
+                held.add(new Read(answer, null, null, null, records.start(), records.end(), records.problem()));
+            }
+        }
+        final List<Read> forward = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
+                new Trickle(new ByteArrayInputStream(xml)))), 2);
+
+        for (final List<Read> reads : List.of(held, forward)) {
+            assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD, Records.UNREADABLE);
+            assertThat(reads.get(1).start()).isEqualTo(18);
+            assertThat(reads.get(1).problem()).endsWith(refused);
+        }
+    }
+
     private static List<Read> readAll(final String xml, final Route route, final List<String> fields) {
         final byte[] data = bytes(xml);
         return readAll(new XmlReader(route, Projection.whole(fields), true), data, 0, data.length, fields.size() + 1);

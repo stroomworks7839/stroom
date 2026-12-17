@@ -84,6 +84,16 @@ public interface RecordFormat {
         return false;
     }
 
+    /// Whether a name, copied, writes an attribute: a template's label of its record, or the last
+    /// name of the route it matches. The compile judges by it where a copy may stand in an element
+    /// (design 52 §10.10), since which names are attributes' is the format's own convention.
+    ///
+    /// @param name the name, as a route or a label writes it
+    /// @return false by default: a format of no attributes copies content
+    default boolean copiesAttribute(final String name) {
+        return false;
+    }
+
     /// Why a route or options are no good for the format, said at compile time and in the editor.
     /// By default an option the format does not take, and a route where it takes none, are
     /// refused; a format that checks more says so and asks this too.

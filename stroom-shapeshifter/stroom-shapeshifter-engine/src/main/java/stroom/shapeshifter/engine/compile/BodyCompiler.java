@@ -343,6 +343,10 @@ final class BodyCompiler {
                                           + "', read as " + read.format() + ", which keeps no record as it stood"
                                           + " to copy");
             }
+            if (record.copy() && format != null) {
+                // Whether a copy writes an attribute is the format's to say, so judged here
+                StructureCheck.copies(candidates[i].template(), format::copiesAttribute);
+            }
             readsAlone = candidates[i].template().name();
             readers++;
         }

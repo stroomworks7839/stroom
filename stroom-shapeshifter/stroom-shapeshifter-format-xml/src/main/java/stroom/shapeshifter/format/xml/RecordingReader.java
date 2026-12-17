@@ -32,14 +32,18 @@ import javax.xml.stream.XMLStreamException;
 /// Only a reading with a pick that copies is wrapped, so a reading without one pays nothing.
 final class RecordingReader extends StreamReader2Delegate {
 
+    private final long limit;
     private Verbatim kept;
     private int depth;
 
     /// The parser, wrapped.
     ///
     /// @param parser the parser
-    RecordingReader(final XMLStreamReader2 parser) {
+    /// @param limit  the most characters a record kept may hold ([Verbatim#Verbatim(long)]), past
+    ///               which keeping it throws [Verbatim.TooLarge]
+    RecordingReader(final XMLStreamReader2 parser, final long limit) {
         super(parser);
+        this.limit = limit;
     }
 
     /// Keep the element the parser is at, from its start to its end.
@@ -47,7 +51,7 @@ final class RecordingReader extends StreamReader2Delegate {
     /// @param inherited the bindings in scope from the elements around it, as `prefix, uri` pairs,
     ///                  which it is copied with besides its own; those it declares again are its own
     void begin(final String[] inherited) {
-        kept = new Verbatim();
+        kept = new Verbatim(limit);
         depth = 0;
         start();
         for (int i = 0; i < inherited.length; i += 2) {

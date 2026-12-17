@@ -21,6 +21,7 @@ import stroom.shapeshifter.engine.format.RecordFields;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.format.Routes;
 import stroom.shapeshifter.engine.format.TextInput;
+import stroom.shapeshifter.engine.format.Verbatim;
 import stroom.shapeshifter.engine.format.WholeStream;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -67,6 +68,18 @@ import java.util.regex.Pattern;
 /// what a record's body hands on is not placed in the input; where the record lies is its byte
 /// offsets alone.
 ///
+/// **As it stood** (design 52 §10.2), a record whose pick copies is kept as the events Stroom's
+/// `JSONParser` would write it as, while it is read: an object a `map`, an array an `array`, and a
+/// string, number, boolean or null a `string`, `number`, `boolean` or `null` element holding its
+/// text, a number as it was written; each a member's element with its name as `key`, and all in
+/// `http://www.w3.org/2013/XSL/json`, which a sink declares wherever it is not in scope.
+///
+/// **Copying through** (design 52 §10.3), a reading made passing says what it passes over as
+/// [Records#PASSED], in the same form and in document order among its records, as it reads it,
+/// holding none of it: the start and end of each container a route goes into, and each value on no
+/// route, token by token. A reading that ends
+/// unreadable closes every element whose start it passed before it says [Records#END].
+///
 /// **What cannot be read** is [Records#UNREADABLE] once, with Jackson's reason and the byte and line
 /// it gave, and then [Records#END] (P3): Jackson cannot find its feet in a document it has lost,
 /// and guessing at where the next value starts would be the format's shape lost. Three cases are
@@ -84,13 +97,28 @@ final class JsonRecords implements Records {
     // beside the place the reading failed, which the problem gives.
     private static final Pattern START_MARKER = Pattern.compile(" \\(start marker at \\[Source: [^\\]]*\\]\\)");
 
+    /// The namespace Stroom's `JSONParser` writes JSON in, which a copy is written in (design 52 C5).
+    private static final String NAMESPACE = "http://www.w3.org/2013/XSL/json";
+    /// The attribute a member's element names it by.
+    private static final String KEY = "key";
+    /// An element's end, passed as it is: written, never changed.
+    private static final Verbatim END_TAG = endTag();
+
     private final JsonFactory factory;
     private final Function<JsonFactory, JsonParser> source;
     private final LongFunction<String> shortfall;
     private final Routes routes;
     private final RecordFields[] fields;
     private final boolean[] images;
+    /// By pick, whether a record is kept as it stood, to be copied (design 52 §10.2).
+    private final boolean[] copies;
+    /// Whether what is passed over is said, as [Records#PASSED], to be copied through.
+    private final boolean passing;
     private final Image compact;
+    /// The most characters a record kept as it stood may hold, past which it is unreadable.
+    private final int limit;
+    /// What a token passed over is, used again for each, since the level writes it at once.
+    private final Verbatim passedEvents = new Verbatim();
 
     /// Made at the first [#next], where what Jackson throws making it is an answer, not a throw.
     private JsonParser parser;
@@ -100,12 +128,17 @@ final class JsonRecords implements Records {
     private final int[] states;
     private final int[] elements;
     private int entered;
+    /// Passing, how deep the reading is in a container no route goes into, passed as it is read.
+    private int skipped;
+    /// The record being kept as it stood, while it is read; null where it is not kept.
+    private Verbatim keep;
 
     private boolean done;
     private long start = NOWHERE;
     private long end = NOWHERE;
     private String problem;
     private TypedValue image;
+    private Verbatim verbatim;
 
     /// A reading of a region, held or read forward: the parser is made from what is read, and
     /// every place it gives is a byte from the region's start, whichever it is.
@@ -124,6 +157,8 @@ final class JsonRecords implements Records {
     /// @param fields    by pick, the group of each field its templates name, and what is built of
     ///                  each (design 51 M15)
     /// @param images    by pick, whether each record's compact form is made, as its image
+    /// @param copies    by pick, whether each record is kept as it stood, to be copied
+    /// @param passing   whether what is passed over is said, to be copied through (design 52 §10.3)
     /// @param limit     the most bytes a record's compact form may be, past which it is unreadable
     JsonRecords(final JsonFactory factory,
                 final Function<JsonFactory, JsonParser> source,
@@ -131,6 +166,8 @@ final class JsonRecords implements Records {
                 final Routes routes,
                 final RecordFields[] fields,
                 final boolean[] images,
+                final boolean[] copies,
+                final boolean passing,
                 final int limit) {
         this.factory = factory;
         this.source = source;
@@ -138,6 +175,9 @@ final class JsonRecords implements Records {
         this.routes = routes;
         this.fields = fields;
         this.images = images;
+        this.copies = copies;
+        this.passing = passing;
+        this.limit = limit;
         boolean any = false;
         for (final boolean made : images) {
             any |= made;
@@ -150,8 +190,10 @@ final class JsonRecords implements Records {
     @Override
     public int next(final TypedValue[] groups) {
         image = null;
+        verbatim = null;
+        keep = null;
         if (done) {
-            return END;
+            return passing ? closed() : END;
         }
         try {
             if (parser == null && !opened()) {
@@ -161,9 +203,18 @@ final class JsonRecords implements Records {
             if (pick == Routes.NONE) {
                 return ended();
             }
+            if (pick == PASSED) {
+                return PASSED;
+            }
             read(groups, pick);
             problem = null;
             return pick;
+        } catch (final Verbatim.TooLarge e) {
+            // A record kept from a stream read forward, past what it may hold, as its image is
+            problem = "the JSON cannot be read at byte " + start + " of its content: " + e.getMessage();
+            end = start;
+            finish();
+            return UNREADABLE;
         } catch (final JacksonException e) {
             // Where Jackson had read to: the text's end, where the fault is what ended it; before
             // it, Jackson's own
@@ -193,6 +244,14 @@ final class JsonRecords implements Records {
         return image;
     }
 
+    /// The record last read as it stood, where its pick copies, or what was passed over.
+    ///
+    /// @return the events, or null where none were kept
+    @Override
+    public Verbatim verbatim() {
+        return verbatim;
+    }
+
     @Override
     public String problem() {
         return problem;
@@ -217,10 +276,17 @@ final class JsonRecords implements Records {
         return true;
     }
 
-    // Move to the first token of the next node a route reaches: the route's pick, or NONE at the
-    // end of the region.
+    // Move to the first token of the next node a route reaches: the route's pick, PASSED where
+    // passing passed something over, or NONE at the end of the region.
     private int seek() {
         while (true) {
+            if (skipped > 0) {
+                final int passed = passedToken();
+                if (passed != Routes.NONE) {
+                    return passed;
+                }
+                continue;
+            }
             if (entered == 0) {
                 if (parser.nextToken() == null) {
                     return Routes.NONE;
@@ -235,6 +301,9 @@ final class JsonRecords implements Records {
             final JsonToken token = parser.nextToken();
             if (token == JsonToken.END_OBJECT || token == JsonToken.END_ARRAY) {
                 entered = level;
+                if (passing) {
+                    return passed(END_TAG);
+                }
                 continue;
             }
             final int state;
@@ -245,6 +314,9 @@ final class JsonRecords implements Records {
                 state = routes.element(states[level], elements[level]++);
             }
             if (state == Routes.NONE) {
+                if (passing) {
+                    return passOver();
+                }
                 parser.skipChildren();
                 continue;
             }
@@ -268,10 +340,122 @@ final class JsonRecords implements Records {
             states[entered] = state;
             elements[entered] = 0;
             entered++;
+            if (passing) {
+                final Verbatim start = scratch();
+                open(start, token);
+                return passed(start);
+            }
+        } else if (passing) {
+            return passOver();
         } else {
             parser.skipChildren();
         }
         return Routes.NONE;
+    }
+
+    // Passing, the value the parser is at, on no route: a scalar passed whole, and a container's
+    // start, what it holds and its end then passed as they are read
+    private int passOver() {
+        final JsonToken token = parser.currentToken();
+        final Verbatim events = scratch();
+        open(events, token);
+        if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
+            skipped = 1;
+        } else {
+            scalar(events, token);
+            events.endElement();
+        }
+        return passed(events);
+    }
+
+    // Passing, inside a container on no route: the next token passed, or NONE for a member's name,
+    // which its value's element says as its key
+    private int passedToken() {
+        final JsonToken token = parser.nextToken();
+        if (token == JsonToken.END_OBJECT || token == JsonToken.END_ARRAY) {
+            skipped--;
+            return passed(END_TAG);
+        }
+        if (token == JsonToken.PROPERTY_NAME) {
+            return Routes.NONE;
+        }
+        final Verbatim events = scratch();
+        open(events, token);
+        if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
+            skipped++;
+        } else {
+            scalar(events, token);
+            events.endElement();
+        }
+        return passed(events);
+    }
+
+    // What was passed over, answered now
+    private int passed(final Verbatim events) {
+        verbatim = events;
+        return PASSED;
+    }
+
+    // The events a token passed over is, emptied of the last
+    private Verbatim scratch() {
+        passedEvents.clear();
+        return passedEvents;
+    }
+
+    private static Verbatim endTag() {
+        final Verbatim end = new Verbatim();
+        end.endElement();
+        return end;
+    }
+
+    // Passing, once the reading is done: the end of each element whose start was passed, innermost
+    // first, so that a reading ended unreadable leaves nothing open; then the end
+    private int closed() {
+        if (skipped > 0) {
+            skipped--;
+        } else if (entered > 0) {
+            entered--;
+        } else {
+            return END;
+        }
+        verbatim = END_TAG;
+        return PASSED;
+    }
+
+    // The element of the value the parser is at, as Stroom's JSONParser starts it: its kind's name, in
+    // JSON's namespace, and its key where it is a member
+    private void open(final Verbatim events, final JsonToken token) {
+        events.startElement(elementOf(token), NAMESPACE);
+        final String key = parser.currentName();
+        if (key != null) {
+            events.attribute(KEY, key);
+        }
+    }
+
+    // The text of the scalar the parser is at, as Stroom's JSONParser writes it: a string's, a
+    // number's as it was written, true or false, and nothing for null
+    private void scalar(final Verbatim events, final JsonToken token) {
+        switch (token) {
+            case VALUE_STRING -> events.text(utf8(parser.getString()));
+            case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT -> events.text(parser.getString());
+            case VALUE_TRUE -> events.text("true");
+            case VALUE_FALSE -> events.text("false");
+            default -> {
+                // null holds no text
+            }
+        }
+    }
+
+    // The name of the element Stroom's JSONParser writes a value as
+    private static String elementOf(final JsonToken token) {
+        return switch (token) {
+            case START_OBJECT -> "map";
+            case START_ARRAY -> "array";
+            case VALUE_STRING -> "string";
+            case VALUE_NUMBER_INT, VALUE_NUMBER_FLOAT -> "number";
+            case VALUE_TRUE, VALUE_FALSE -> "boolean";
+            default -> "null";
+        };
     }
 
     // Read the record the parser is at into the groups, as its pick reads it, and note where it lies.
@@ -280,6 +464,7 @@ final class JsonRecords implements Records {
         final JsonToken first = parser.currentToken();
         start = parser.currentTokenLocation().getByteOffset();
         final JsonGenerator out = images[pick] ? imageWriter() : null;
+        keep = copies[pick] ? Verbatim.keyed(limit) : null;
         final RecordFields read = fields[pick];
         if (read.item()) {
             // An item, built whole (design 51 M16): JSON's null is absent, as anywhere
@@ -291,6 +476,9 @@ final class JsonRecords implements Records {
         } else if (first == JsonToken.START_OBJECT && !read.isEmpty()) {
             if (out != null) {
                 out.writeStartObject();
+            }
+            if (keep != null) {
+                open(keep, first);
             }
             while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
                 final String name = parser.currentName();
@@ -308,10 +496,15 @@ final class JsonRecords implements Records {
             if (out != null) {
                 out.writeEndObject();
             }
+            if (keep != null) {
+                keep.endElement();
+            }
         } else {
             value(out, null);
         }
         end = end(first);
+        verbatim = keep;
+        keep = null;
         if (out != null) {
             out.close();
             image = TypedValue.utf8(compact.toByteArray());
@@ -324,10 +517,31 @@ final class JsonRecords implements Records {
     }
 
     // The value the parser is at, built as its projection says, written to `out` where there is
-    // one, and skipped by Jackson where it is not built and there is none (design 51 M15).
+    // one, kept as it stood where the record is, and skipped by Jackson where it is none of these
+    // (design 51 M15).
     private TypedValue value(final JsonGenerator out, final Projection projection) {
+        if (projection == null && out == null && keep == null) {
+            parser.skipChildren();
+            return null;
+        }
+        if (keep == null) {
+            return built(out, projection);
+        }
+        final JsonToken token = parser.currentToken();
+        open(keep, token);
+        if (token != JsonToken.START_OBJECT && token != JsonToken.START_ARRAY) {
+            scalar(keep, token);
+        }
+        final TypedValue made = built(out, projection);
+        keep.endElement();
+        return made;
+    }
+
+    // The value the parser is at, built as its projection says and written to `out` where there is
+    // one; a container's members kept as they stood through [#value]
+    private TypedValue built(final JsonGenerator out, final Projection projection) {
         final boolean build = projection != null;
-        if (!build && out == null) {
+        if (!build && out == null && keep == null) {
             parser.skipChildren();
             return null;
         }

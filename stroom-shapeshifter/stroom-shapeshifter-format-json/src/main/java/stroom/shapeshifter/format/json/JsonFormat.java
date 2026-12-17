@@ -59,8 +59,28 @@ public final class JsonFormat implements RecordFormat {
         return "value";
     }
 
+    /// The JSON reader keeps a record as Stroom's `JSONParser` writes it, where a pick copies
+    /// (design 52 §10.2).
+    ///
+    /// @return true
+    @Override
+    public boolean keepsRecords() {
+        return true;
+    }
+
     @Override
     public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
         return new JsonReader(picks, WholeStream.LIMIT);
+    }
+
+    /// The JSON reader says what it passes over, in the form a copy is written in (design 52
+    /// §10.3).
+    ///
+    /// @param picks   each route the mode's paths are at, and what they read of the records
+    /// @param options the options the read gives, by name
+    /// @return a reader whose readings say what they pass over
+    @Override
+    public RecordReader passing(final List<Pick> picks, final Map<String, String> options) {
+        return new JsonReader(picks, WholeStream.LIMIT, true);
     }
 }

@@ -43,6 +43,15 @@ public final class XmlFormat implements RecordFormat {
         return true;
     }
 
+    /// An XML name with `@` is an attribute's, and a copy of it writes the attribute.
+    ///
+    /// @param name the name, as a route or a label writes it
+    /// @return whether it names an attribute
+    @Override
+    public boolean copiesAttribute(final String name) {
+        return XmlRoutes.attribute(name);
+    }
+
     @Override
     public String name() {
         return "xml";

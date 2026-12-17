@@ -24,6 +24,7 @@ import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 /// The compile-time half of design 20 §4B's ordering rule. Within an element's body, as
 /// written, an attribute or namespace may not follow anything that produces content; within
@@ -34,6 +35,13 @@ import java.util.List;
 ///
 /// The same walk answers whether the template writes structure at all, which the graph
 /// carries as `structured`; one walk, one notion of what is structural.
+///
+/// Whether a copy writes an attribute or content is the format's to say, since a name is an
+/// attribute's by a format's own convention: XML's `@id` is an attribute, and JSON's is a member.
+/// So the walk over the whole configuration leaves copies unjudged, and the compile walks again,
+/// judging them, for each format a template's records are dispatched from ([#copies]). A
+/// template dispatched from two formats is judged by each. A named template's copy is its
+/// caller's record, of whatever format, and the sink judges it as it runs.
 final class StructureCheck {
 
     private enum Enclosing { NONE, ELEMENT, ATTRIBUTE }
@@ -43,15 +51,20 @@ final class StructureCheck {
     /// What the template matches, which says what a copy of its record writes.
     private final MatchExpression match;
 
+    /// Whether a name copied is an attribute's, as the dispatching format says; null where no
+    /// format is known, and copies are left unjudged.
+    private final Predicate<String> attribute;
+
     /// Whether the walk met an element, attribute or namespace anywhere, containers included.
     private boolean structured;
 
     /// Whether the walk met text or a value written anywhere but into a variable.
     private boolean wrote;
 
-    private StructureCheck(final Template template) {
+    private StructureCheck(final Template template, final Predicate<String> attribute) {
         this.templateName = template.name();
         this.match = template.match();
+        this.attribute = attribute;
     }
 
     /// Check one template's bodies.
@@ -60,9 +73,21 @@ final class StructureCheck {
     ///         anywhere in its body, which decides whether a configuration can run straight into
     ///         an event sink (design 20 §7, design 22)
     static boolean check(final Template template) {
-        final StructureCheck check = new StructureCheck(template);
+        final StructureCheck check = new StructureCheck(template, null);
         check.body(template.body(), Enclosing.NONE, null, false);
         return check.structured;
+    }
+
+    /// Judge a template's copies, as a format its records are dispatched from says what each
+    /// writes: an attribute, which may not follow content in an element, or content, which an
+    /// attribute may not follow.
+    ///
+    /// @param template  the template dispatched
+    /// @param attribute whether a name copied, a label or the last name of the template's route,
+    ///                  is an attribute's in the format
+    /// @throws ConfigException where a copy is out of its place
+    static void copies(final Template template, final Predicate<String> attribute) {
+        new StructureCheck(template, attribute).body(template.body(), Enclosing.NONE, null, false);
     }
 
     /// Whether a configuration writes text, without compiling it: the same walk, over every
@@ -75,7 +100,7 @@ final class StructureCheck {
     static boolean writesText(final Project project) {
         boolean wrote = false;
         for (final Template template : project.templates()) {
-            final StructureCheck check = new StructureCheck(template);
+            final StructureCheck check = new StructureCheck(template, null);
             try {
                 check.body(template.body(), Enclosing.NONE, null, false);
             } catch (final ConfigException e) {
@@ -126,11 +151,12 @@ final class StructureCheck {
                     refuseInAttribute(within, name, "copy");
                     final String label = BodyCompiler.copiedLabel(value);
                     final String copied = label == null ? copiedRecord() : label;
-                    if (copied == null) {
-                        // A named template's record is its caller's: the sink judges it as it runs
+                    if (attribute == null || copied == null) {
+                        // No format known, or a named template's record, its caller's: the sink
+                        // judges it as it runs
                         continue;
                     }
-                    if (copied.startsWith("@")) {
+                    if (attribute.test(copied)) {
                         refuseAfterContent(within, name, contentSeen, "copy of '" + copied + "'");
                     } else {
                         contentSeen = true;
@@ -186,8 +212,8 @@ final class StructureCheck {
         return contentSeen;
     }
 
-    // What a copy of the template's record is, as its route's last name says: an attribute's name,
-    // with `@`, or anything else for content; null where the template matches no route of its own
+    // What a copy of the template's record is, as its route's last name says, which the format
+    // judges; null where the template matches no route of its own
     private String copiedRecord() {
         if (!(match instanceof final MatchExpression.Path path)) {
             return null;

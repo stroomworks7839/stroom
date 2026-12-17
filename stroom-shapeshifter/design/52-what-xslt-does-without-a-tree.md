@@ -827,6 +827,64 @@ Each step gated, reviewed and committed apart, as design 51's were.
   - Two rulings are recorded above: `only_match`, and the untaken text record.
   - Two further mutants caught.
 
+### 10.10 G1d, built 2026-12-16
+
+- **A JSON record is kept as Stroom's `JSONParser` writes it**, while it is read, where its pick
+  copies.
+  - An object is a `map`, an array an `array`. A string, number, boolean or null is a `string`,
+    `number`, `boolean` or `null` element holding its text.
+  - A number is written as it was written: `1.50`, `1E+2`, a big integer.
+  - A member's element has its name as `key`. A record at a member keeps its own key, as `copy-of`
+    keeps the attribute.
+  - Every element is in `http://www.w3.org/2013/XSL/json`. The sinks declare it wherever it is not
+    in scope, so the events carry no declaration of their own.
+  - The record is kept in the same pass as its fields and its image.
+- **A label of a JSON record** copies its members of that name. `Verbatim.keyed` names a child by
+  its `key` attribute, not its element name. A member that is an array is copied as one `array`
+  element.
+- **Copying through** passes the start and end of each container a route goes into, and every value
+  on no route, token by token, so nothing is held. A reading that ends unreadable closes what it
+  opened, as the XML reader does. `JsonFormat` keeps records and has a passing reader. Parquet is
+  still refused, at compile and when a reader is made for events handed on.
+- **Proved against Stroom.** `TestJsonCopyParity`, in the pipeline module, runs Stroom's own
+  `JSONParser` on one document covering every kind of value: empty containers, deep nesting,
+  escapes, and numbers as written.
+  - Copying that document through, with no record taken, writes the parser's events exactly.
+  - A decoration written in Shapeshifter writes the same events as the same XSLT over the
+    parser's events. It replaces each person with its name copied and a member added.
+  - So does `copy-of` of each person.
+- **Proved** besides by `TestJsonCopy`. Eight mutants were run. Six were caught. The other two
+  showed that the declarations the events carried changed nothing, and they are deleted.
+- **The review put right:**
+  - *A record kept as it stood had no bound.* That predates JSON: XML's recording reader had the
+    same gap. `Verbatim` now takes a limit, counted in characters held. Past it, the record is
+    unreadable where it lies, held or read forward, as an image past its limit is. Both readers
+    bound what they keep, and the XML reader also bounds the element it holds for a `#text` record.
+  - *Copying through allocated objects for every token.* A container's end is now one shared event,
+    and JSON's passed tokens reuse one scratch `Verbatim`. `Records.PASSED` says that its events
+    are good only until `next` is asked again.
+  - The parity document now has an empty string, an empty member name, and a name that must be
+    escaped. Two docs gained their tags, and a parameter that always equalled another is gone.
+- **Ruled, from the review:** copying through writes every value, so a string no UTF-8 holds, even
+  one on no route, makes the reading unreadable at it, as a record holding it would (D38). With
+  `skip` the same string is passed over unread. A member's name holding one is refused by Jackson
+  itself, either way, so a key never reaches the output corrupted. Both are tested.
+- **Ruled: whether a copy writes an attribute is the format's to say.** A name starting with `@`
+  is an attribute's by XML's convention (X2), which the XML module owns (`XmlRoutes`). The structure
+  check applied that rule itself, before any format was known, to a copy by label and to a copy of
+  a record from its route's last name. Over JSON, a member such as JSON-LD's `@id` is content, so
+  the compile refused `copy @id` after content, which it should not have, and let an attribute follow it,
+  which the sink then refused as the run's FATAL.
+  - `RecordFormat.copiesAttribute(name)` says it: false by default, and XML's `@` names for XML.
+  - The walk over the whole configuration leaves copies unjudged. The compile walks each template
+    again for each dispatch that hands it a reader's events (`StructureCheck.copies`), judging its
+    copies by that dispatch's format. A template dispatched from XML and from JSON is judged by
+    each, and refused if either refuses, since that run would fail.
+  - A named template's copy, whose record is its caller's, of whatever format, is judged by the
+    sink as it runs, as a copy of its record already was.
+  - Tested over JSON by label and by route, and both ways round. Two mutants (the `@` rule put
+    back as the default, and the per-dispatch walk dropped) were both caught.
+
 ### 10.6 Questions
 
 | # | Question | Proposed |
