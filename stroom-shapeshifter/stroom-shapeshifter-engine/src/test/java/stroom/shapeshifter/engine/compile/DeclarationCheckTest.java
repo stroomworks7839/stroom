@@ -193,4 +193,42 @@ class DeclarationCheckTest {
         assertThatCode(() -> Shapeshifter.compile(byKey)).doesNotThrowAnyException();
     }
 
+    /// A find reads a list or a map, a map being one entry as each reads it, and its value is read
+    /// as any argument is: a name nothing declares is refused there (design 52 G2).
+    @Test
+    void aFindReadsAMapAndItsValueIsAReadLikeAnyOther() {
+        final RefExpression pairs = ref("pairs");
+        assertThatCode(() -> Shapeshifter.compile(mapLine(find(pairs, RefExpression.text("x")))))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> Shapeshifter.compile(mapLine(find(pairs, ref("nosuch")))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("reads 'nosuch'")
+                .hasMessageContaining("no declaration names");
+        assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(), List.of(scalar("seed")),
+                List.of(find(ref("seed"), RefExpression.text("x"))))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("find reads 'seed'");
+    }
+
+    // A value-of of the first entry of a collection whose member k has a value
+    private static OutputNode find(final RefExpression of, final RefExpression value) {
+        return new OutputNode.ValueOf(new RefExpression(List.of(RefExpression.RefPart.Accessor.find(
+                of, RefExpression.text("k"), value))));
+    }
+
+    // The project of a line binding the map pairs, key and value its first group, with this body
+    private static Project mapLine(final OutputNode body) {
+        final CaptureBinding pairs = new CaptureBinding("pairs", new CaptureBinding.CaptureSource.KeyValue(
+                new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 1, null))),
+                new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 1, null)))), null);
+        final Template line = new Template(
+                UUID.randomUUID().toString(), "line", "doc", false, List.of(),
+                List.of(new Declaration("pairs", Declaration.Type.MAP)),
+                new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
+                new Template.MatchLimits(0, -1, null),
+                List.of(pairs), List.of(body), null, false);
+        final Project base = project(List.of(), List.of(), List.of());
+        return new Project("t", 5, Project.SourceConfig.defaults(), List.of(base.templates().getFirst(), line), null);
+    }
+
 }

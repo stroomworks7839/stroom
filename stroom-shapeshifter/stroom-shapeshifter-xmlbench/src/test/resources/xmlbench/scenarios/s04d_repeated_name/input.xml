@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<records>
+  <record><data name="time" value="09:00"/><data name="user" value="alice"/><data name="time" value="09:01"/></record>
+  <record><data name="user" value="bob"/></record>
+</records>

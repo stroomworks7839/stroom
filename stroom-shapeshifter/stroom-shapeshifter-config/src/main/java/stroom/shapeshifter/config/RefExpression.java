@@ -101,31 +101,39 @@ public record RefExpression(List<RefPart> parts) {
         /// A function over a collection, in an expression (design 35 §5's accessors and folds,
         /// named after XPath 3.1's `array:` and `map:` libraries): `get`,
         /// `size`, `contains`, `last`, `head`, `keys`,
-        /// `values`, `sum`, `avg`, `min`, `max`; and over bytes, held or over a source
+        /// `values`, `sum`, `avg`, `min`, `max`, `each`, and `find`, the first entry whose member has a
+        /// value (design 52 G2); and over bytes, held or over a source
         /// (design 50 S11, design 51 M5), `size` their length, `slice` a part of them and
         /// `bytes` the bytes themselves, read within a limit. Nothing here mutates; a mutation is a
         /// statement in a body.
         ///
         /// @param of     the collection or bytes, as a reference — a declared name, or another
         ///               accessor, which is how nesting is read one level at a time
-        /// @param key    `get`'s position or key, `contains`'s value and `slice`'s
-        ///               start, else null
+        /// @param key    `get`'s position or key, `contains`'s value, `slice`'s start and `find`'s
+        ///               member, else null
         /// @param orElse `get`'s default when there is no such entry, or null
         /// @param as     `min` and `max`'s ordering cast, or null for string form
         /// @param length `slice`'s length, or null for the rest of the bytes
         /// @param limit  `bytes`' limit, the most bytes it reads (S10), else null
+        /// @param value  `find`'s value, which the member it names has in the entry it finds, else null
         record Accessor(Kind kind, RefExpression of, RefExpression key, RefExpression orElse, Cast as,
-                        RefExpression length, java.lang.Integer limit)
+                        RefExpression length, java.lang.Integer limit, RefExpression value)
                 implements RefPart {
 
             public Accessor {
                 if (kind == null || of == null || of.parts().isEmpty()) {
                     throw new ConfigException("An accessor needs a kind and a collection to read");
                 }
-                if ((kind == Kind.GET || kind == Kind.CONTAINS || kind == Kind.SLICE) == (key == null)) {
+                if ((kind == Kind.GET || kind == Kind.CONTAINS || kind == Kind.SLICE || kind == Kind.FIND)
+                    == (key == null)) {
                     throw new ConfigException(kind.spelling() + (key == null
                             ? kind == Kind.SLICE ? " needs a from" : " needs a key"
                             : " takes no key"));
+                }
+                if ((kind == Kind.FIND) == (value == null)) {
+                    throw new ConfigException(kind.spelling() + (value == null
+                            ? " needs the value its member has"
+                            : " takes no value"));
                 }
                 if (length != null && kind != Kind.SLICE) {
                     throw new ConfigException(kind.spelling() + " takes no length");
@@ -144,6 +152,33 @@ public record RefExpression(List<RefPart> parts) {
                 }
             }
 
+            /// An accessor, with no value to find.
+            ///
+            /// @param kind   what it asks
+            /// @param of     the collection or bytes
+            /// @param key    `get`'s position or key, `contains`'s value and `slice`'s start, else null
+            /// @param orElse `get`'s default, or null
+            /// @param as     `min` and `max`'s ordering cast, or null
+            /// @param length `slice`'s length, or null
+            /// @param limit  `bytes`' limit, else null
+            public Accessor(final Kind kind, final RefExpression of, final RefExpression key,
+                            final RefExpression orElse, final Cast as, final RefExpression length,
+                            final java.lang.Integer limit) {
+                this(kind, of, key, orElse, as, length, limit, null);
+            }
+
+            /// The first entry of a list whose member has a value (design 52 G2): XPath's
+            /// `data[@name = 'X']`, as `find(data, "@name", "X")`.
+            ///
+            /// @param of     the list, or a value that is a list of one
+            /// @param member the member's name
+            /// @param value  the value it has
+            /// @return the accessor
+            public static Accessor find(final RefExpression of, final RefExpression member,
+                                        final RefExpression value) {
+                return new Accessor(Kind.FIND, of, member, null, null, null, null, value);
+            }
+
             /// An accessor of a collection, with nothing of bytes'.
             ///
             /// @param kind   what it asks
@@ -158,9 +193,9 @@ public record RefExpression(List<RefPart> parts) {
 
             /// The accessors and folds, each with the spelling a configuration uses. `each` reads
             /// a value as its entries, XPath's one or many: a list is itself, any other value a
-            /// list of one, and nothing is nothing (design 52 F4).
+            /// list of one, and nothing is nothing (design 52 F4). `find` reads its entries so too.
             public enum Kind {
-                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, EACH, SUM, AVG, MIN, MAX, SLICE, BYTES;
+                GET, SIZE, CONTAINS, LAST, HEAD, KEYS, VALUES, EACH, SUM, AVG, MIN, MAX, SLICE, BYTES, FIND;
 
                 public String spelling() {
                     return name().toLowerCase(java.util.Locale.ROOT);

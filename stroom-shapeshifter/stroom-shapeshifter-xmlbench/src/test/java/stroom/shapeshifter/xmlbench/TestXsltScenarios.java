@@ -73,6 +73,7 @@ class TestXsltScenarios {
             "s04_child_by_name",
             "s04b_single_child",
             "s04c_for_each_single",
+            "s04d_repeated_name",
             "s05_read_ahead",
             "s06_child_by_place",
             "s07_earlier_sibling",

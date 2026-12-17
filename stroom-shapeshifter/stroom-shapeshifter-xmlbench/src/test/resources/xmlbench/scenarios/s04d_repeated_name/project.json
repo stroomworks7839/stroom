@@ -1,0 +1,152 @@
+{
+ "name": "s04d_repeated_name",
+ "version": 5,
+ "source": {
+  "buffer_size": 20000,
+  "ignore_errors": false,
+  "encoding": "utf-8"
+ },
+ "templates": [
+  {
+   "id": "52000004-0000-0000-0000-000000000001",
+   "name": "document",
+   "match": "source",
+   "body": [
+    {
+     "element": {
+      "name": "events",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "call": {
+         "function": "xml",
+         "select": [
+          {
+           "parts": [
+            {
+             "capture": {
+              "group": 0
+             }
+            }
+           ]
+          }
+         ],
+         "name": "events"
+        }
+       },
+       {
+        "apply-templates": {
+         "select": {
+          "parts": [
+           {
+            "capture": {
+             "var_id": "events",
+             "group": 0
+            }
+           }
+          ]
+         },
+         "mode": "top"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "52000004-0000-0000-0000-000000000002",
+   "name": "record",
+   "mode": "top",
+   "match": {
+    "path": "record[*]"
+   },
+   "body": [
+    {
+     "element": {
+      "name": "event",
+      "omit-if-empty": false,
+      "body": [
+       {
+        "attribute": {
+         "name": "time",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "get": {
+               "of": {
+                "parts": [
+                 {
+                  "find": {
+                   "of": {
+                    "parts": [
+                     {
+                      "capture": {
+                       "label": "data"
+                      }
+                     }
+                    ]
+                   },
+                   "key": "@name",
+                   "value": "time"
+                  }
+                 }
+                ]
+               },
+               "key": "@value"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       },
+       {
+        "attribute": {
+         "name": "user",
+         "omit-if-empty": false,
+         "body": [
+          {
+           "value-of": {
+            "parts": [
+             {
+              "get": {
+               "of": {
+                "parts": [
+                 {
+                  "find": {
+                   "of": {
+                    "parts": [
+                     {
+                      "capture": {
+                       "label": "data"
+                      }
+                     }
+                    ]
+                   },
+                   "key": "@name",
+                   "value": "user"
+                  }
+                 }
+                ]
+               },
+               "key": "@value"
+              }
+             }
+            ]
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

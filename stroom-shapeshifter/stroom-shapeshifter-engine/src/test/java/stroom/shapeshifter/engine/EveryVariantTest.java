@@ -342,6 +342,8 @@ class EveryVariantTest {
                         new Accessor(Accessor.Kind.AVG, name("seq"), null, null, null),
                         new Accessor(Accessor.Kind.MIN, name("seq"), null, null, Cast.NUMBER),
                         new Accessor(Accessor.Kind.MAX, name("seq"), null, null, null),
+                        // The first entry whose member has a value (design 52 G2)
+                        Accessor.find(name("seq"), RefExpression.text("@name"), ref()),
                         // A stream's (design 50 S11): a slice with a length and to its end, its bytes
                         new Accessor(Accessor.Kind.SIZE, name("payload"), null, null, null),
                         new Accessor(Accessor.Kind.SLICE, name("payload"), RefExpression.text("4"), null, null,

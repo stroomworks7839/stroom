@@ -149,7 +149,7 @@ a price in authoring; *gap* that it cannot. Every row is to be proved by a test 
 | S1 | An ancestor's value on each record: a header's field stamped on every event | theory; the feed functions in 45 files | yes, climbing | a capture or variable in the ancestor's template, in scope below | none | has |
 | S2 | The depth, `count(ancestor::*)` | 1 file | yes | a parameter incremented at each nested dispatch | none | has, since F1's fix (§7.3) |
 | S3 | The parent's name, `../name()` | 1 file | yes | the dispatching template knows its route; pass it down | none | has, since F1's fix (§7.3) |
-| S4 | A child by its name attribute, `data[@name='X']/@value` | **67 files, 340 uses** | only after `copy-of` | a mode over the children that puts each into a map, then `get` (design 42's `win_sec_xml_native`) | the picked record, which is small | **verbose** (G2) |
+| S4 | A child by its name attribute, `data[@name='X']/@value` | **67 files, 340 uses** | only after `copy-of` | `get(find(data, "@name", "X"), "@value")`, one reference (G2, §11) | the picked record, which is small; only `data/@name` and `data/@value` built | has, since G2 (§11) |
 | S5 | A child's value in the parent's start tag: read ahead | theory; `attribute` is in 43 files, though how many read ahead is not counted | only after `copy-of` | the parent picked whole, then `get` | the parent's size | has |
 | S6 | A child by place, `data[3]` | 6 files | after `copy-of` | `get` by place on the list, 1-based | the parent's size | has |
 | S7 | An earlier sibling: deltas, a running state, sessions | theory | yes, `iterate` | a variable written as each record passes | what is kept | has |
@@ -281,7 +281,7 @@ that it is promoted.
 | Case | Scenario | Result | How it is spelt |
 |---|---|---|---|
 | `s01_ancestor_value` | S1 | **passes** | one mode with two routes, `@host` and `record[*]`: the attribute comes before the children, so its template writes a variable the source declares, and every record reads it. Nothing of the root is built; this is climbing, streamed |
-| `s04_child_by_name` | S4 | **passes** | the record declares a map; its `data` are dispatched to a mode whose one template's capture puts `@name` → `@value`; then `get` |
+| `s04_child_by_name` | S4 | **passes** | `get(find(data, "@name", "X"), "@value")` since G2 (§11); a mode putting each `data`'s `@name` → `@value` in a map, then `get`, until then |
 | `s05_read_ahead` | S5 | **passes** | the record is built before its body runs, so the last child is read for the start tag |
 | `s06_child_by_place` | S6 | **passes** | `get(get(data, 2), "@value")`: `get` on a list is 1-based, as XPath is |
 | `s07_earlier_sibling` | S7 | **passes** | a variable the source declares, written at the end of each record's body |
@@ -295,7 +295,7 @@ that it is promoted.
 | `s04b_single_child` | S4 | **passes** since F2's fix; a fault until then | S4's spelling over a record with one `data` child |
 | `s15_copy_of` | S15 | **passes** since G1b (§10.8); a wall until then | `copy` of group 0 inside a new element |
 | `s15b_copy_children` | S15 | **passes** since G1b | records in namespaces: `copy` of an attribute, of children by label inside new elements, and of the record with its comment, processing instruction and prefixed child |
-| `s16_identity_override` | S16 | **passes** since G1c (§10.9); a wall until then | the events dispatched with `on_no_match: "copy"`; the `Device` replaced by a template that copies its `IPAddress` and reads its `FileNo` as S4 does |
+| `s16_identity_override` | S16 | **passes** since G1c (§10.9); a wall until then | the events dispatched with `on_no_match: "copy"`; the `Device` replaced by a template that copies its `IPAddress` and finds its `FileNo` as S4 does |
 | `s16b_decorate_namespaced` | S16 | **passes** since G1c | a log in a default and a prefixed namespace, a comment before it, mixed content, a comment and an instruction in its entries, all copied through; an `@id` replaced where its conditions hold and copied as it stood where they do not |
 
 Not yet cased: S10 (`lookup` needs Stroom's reference data, and belongs with the pipeline's
@@ -447,6 +447,7 @@ F4's fix, and one is a fault for the gap it names.
 | `s19_parse_and_walk` | S19 | **passes** | `call` the XML reader on the field's value, then dispatch its events to a mode whose templates capture `file` and `size`. The two are in either order in the payload |
 | `s20_string_functions` | S20 | **passes** | `parse-date` and `format-date`, `tokenize` and `last`, `replace` with a regex, `substring-before` and `-after`, `upper-case`, `translate`, `substring` (1-based from version 5) |
 | `s04c_for_each_single` | S4, F4 | **passes** since F4's fix; a fault until then | `for-each` over `each` of a record's `data`, where it has one |
+| `s04d_repeated_name` | S4 | **passes** since G2 (§11) | `find` over a record naming `time` twice, against the stylesheet's `data[@name='time'][1]` |
 
 `numeric-ip` and `hash` are Stroom's functions, not Saxon's, and are not cased here; they go with
 S10 in the pipeline's tests.
@@ -936,3 +937,32 @@ Each step gated, reviewed and committed apart, as design 51's were.
 | C3 | Are comments and processing instructions copied? | **Ruled as proposed: yes**, as XSLT copies them: the sinks gain both (§10.4). |
 | C4 | JSON, Parquet and byte modes? | Proposed: refused for now. **Ruled: JSON is copied now, as `json-to-xml` writes it** (§10.2); Parquet and byte modes refused. |
 | C5 | In which namespace is a JSON copy written? | **Ruled as proposed: Stroom's, `http://www.w3.org/2013/XSL/json`**, which its `JSONParser` writes and every Stroom stylesheet after it matches; not XPath 3.1's, which no Stroom pipeline has seen. |
+
+## 11. G2, built 2026-12-17: `find`
+
+Ruled X2: a child picked by a member's value is an accessor, `find`, pure, beside `get`.
+
+- **What it is.** `find(of, key, value)` is the first entry of `of` that is a map whose member
+  `key` equals `value`; nothing found is nothing. Its entries are read as `each` reads them, so a
+  lone child is a list of one (X2 of design 42 makes one child a value, two a list), and an entry
+  that is not a map is passed over. Equality is `contains`'s: text never equals a number. On the
+  wire it is `{"find": {"of": …, "key": …, "value": …}}`, both `key` and `value` required; no
+  other accessor takes a `value`. The editor spells it `find(data, "@name", "X")`, and S4 is
+  `get(find(data, "@name", "X"), "@value")`.
+- **Checked.** It reads a list or a map (a scalar has no members to find by); its key and value
+  are read as any argument is.
+- **M15 holds.** A `find` of a constant member is a step on a field path that names no member: what
+  is read of what it finds is read of the entries it finds among, and the member it compares is
+  read too. S4 builds `data/@name` and `data/@value` and nothing else of the record. A member that
+  is not a constant ends the path, and what it finds among is built whole.
+- **Scenarios.** S4, S4b (one child) and S16 (`Data[@Name='FileNo']/@Value`) now use `find`, the
+  mode, declaration and dispatch of each gone; all 25 scenarios still match Saxon, 26 with `s04d_repeated_name`.
+- **The first, not all.** `find` is `data[@name = 'X'][1]`. XSLT 2.0 writes every match of
+  `data[@name = 'X']/@value` in an attribute, space-separated, so a record naming one field twice
+  would differ, where Stroom's data splitter writes each name once. `s04d_repeated_name` pins the difference against the stylesheet that says `[1]`.
+- **Review, 2026-12-17.** A lone child is tested as itself, with no list of one made for it, since
+  S4's path runs per record; a `get` with a `value`, which is a find written as a get, is refused on
+  the wire, not dropped, and a `contains` with a `key` likewise; the test that text is no number
+  now compares text and a number of the same string form.
+- **Not done.** A predicate in the route (design 51 §6.4's line holds), `any`/`every` conditions,
+  and a find by more than one member, which no S4 use needs.

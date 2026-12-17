@@ -175,9 +175,16 @@ final class ReferenceJson {
                 JsonFields.checkFields(body, tagged.name(), "of", "key", "value", "default", "as");
                 final RefPart.Accessor.Kind kind = JsonFields.lowercase(RefPart.Accessor.Kind.class, tagged.name(),
                         "accessor");
-                // get takes its position or key as "key"; contains takes what it looks for as "value"
-                final JsonValue key = JsonFields.optional(body, kind == RefPart.Accessor.Kind.CONTAINS ? "value"
-                        : "key");
+                // get takes its position or key as "key"; contains takes what it looks for as "value",
+                // and the other is refused rather than dropped: a get with a value is a find written
+                // as a get (design 52 G2)
+                final boolean contains = kind == RefPart.Accessor.Kind.CONTAINS;
+                final String other = contains ? "key" : "value";
+                if (body.has(other)) {
+                    throw new ConfigException(tagged.name() + " takes no '" + other + "'" + (contains ? ""
+                            : "; the first entry whose member has a value is find's"));
+                }
+                final JsonValue key = JsonFields.optional(body, contains ? "value" : "key");
                 final JsonValue orElse = JsonFields.optional(body, "default");
                 yield new RefPart.Accessor(kind,
                         readRefOrName(JsonFields.required(body, "of", tagged.name())),
@@ -191,6 +198,13 @@ final class ReferenceJson {
                 yield new RefPart.Counter(
                         function(JsonFields.text(body, "name", "function")),
                         matchIndex == null ? null : readMatchIndex(matchIndex));
+            }
+            case "find" -> {
+                // The first entry whose member has a value (design 52 G2)
+                JsonFields.checkFields(body, "find", "of", "key", "value");
+                yield RefPart.Accessor.find(readRefOrName(JsonFields.required(body, "of", "find")),
+                        readRefOrText(JsonFields.required(body, "key", "find")),
+                        readRefOrText(JsonFields.required(body, "value", "find")));
             }
             case "slice" -> {
                 // A stream's window (design 50 S11): from where, and how long, or to its end
@@ -236,6 +250,9 @@ final class ReferenceJson {
                     case SLICE -> "from";
                     default -> "key";
                 }, writeRefOrText(accessor.key()));
+            }
+            if (accessor.value() != null) {
+                body.put("value", writeRefOrText(accessor.value()));
             }
             if (accessor.length() != null) {
                 body.put("length", writeRefOrText(accessor.length()));

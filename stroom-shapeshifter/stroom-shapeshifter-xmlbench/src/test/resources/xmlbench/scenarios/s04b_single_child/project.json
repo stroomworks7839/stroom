@@ -58,30 +58,10 @@
    "id": "52000004-0000-0000-0000-000000000002",
    "name": "record",
    "mode": "top",
-   "declarations": [
-    {
-     "name": "fields",
-     "type": "map"
-    }
-   ],
    "match": {
     "path": "record[*]"
    },
    "body": [
-    {
-     "apply-templates": {
-      "select": {
-       "parts": [
-        {
-         "capture": {
-          "label": "data"
-         }
-        }
-       ]
-      },
-      "mode": "data"
-     }
-    },
     {
      "element": {
       "name": "event",
@@ -97,8 +77,26 @@
             "parts": [
              {
               "get": {
-               "of": "fields",
-               "key": "time"
+               "of": {
+                "parts": [
+                 {
+                  "find": {
+                   "of": {
+                    "parts": [
+                     {
+                      "capture": {
+                       "label": "data"
+                      }
+                     }
+                    ]
+                   },
+                   "key": "@name",
+                   "value": "time"
+                  }
+                 }
+                ]
+               },
+               "key": "@value"
               }
              }
             ]
@@ -117,8 +115,26 @@
             "parts": [
              {
               "get": {
-               "of": "fields",
-               "key": "user"
+               "of": {
+                "parts": [
+                 {
+                  "find": {
+                   "of": {
+                    "parts": [
+                     {
+                      "capture": {
+                       "label": "data"
+                      }
+                     }
+                    ]
+                   },
+                   "key": "@name",
+                   "value": "user"
+                  }
+                 }
+                ]
+               },
+               "key": "@value"
               }
              }
             ]
@@ -131,42 +147,6 @@
      }
     }
    ]
-  },
-  {
-   "id": "52000004-0000-0000-0000-000000000003",
-   "name": "data",
-   "mode": "data",
-   "match": {
-    "path": "[*]"
-   },
-   "captures": [
-    {
-     "name": "fields",
-     "select": {
-      "key-value": {
-       "key_ref": {
-        "parts": [
-         {
-          "capture": {
-           "label": "@name"
-          }
-         }
-        ]
-       },
-       "value_ref": {
-        "parts": [
-         {
-          "capture": {
-           "label": "@value"
-          }
-         }
-        ]
-       }
-      }
-     }
-    }
-   ],
-   "body": []
   }
  ]
 }

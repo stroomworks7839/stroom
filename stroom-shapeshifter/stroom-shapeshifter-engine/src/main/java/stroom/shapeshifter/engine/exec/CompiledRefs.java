@@ -312,6 +312,10 @@ final class CompiledRefs {
         if (accessor.kind() == RefExpression.RefPart.Accessor.Kind.EACH) {
             return each(of);
         }
+        if (accessor.kind() == RefExpression.RefPart.Accessor.Kind.FIND) {
+            return find(of, resolveValue(accessor.key(), match, matchCount, vars),
+                    resolveValue(accessor.value(), match, matchCount, vars));
+        }
         if (of instanceof final TypedValue.Stream stream) {
             return stream(accessor, stream, match, matchCount, vars);
         }
@@ -367,7 +371,8 @@ final class CompiledRefs {
             case SUM, AVG, MIN, MAX -> Folds.fold(accessor.kind(), members(collection), accessor.as());
             // A stream's: a collection has neither
             case SLICE, BYTES -> null;
-            case EACH -> throw new IllegalStateException("each is answered before a collection is asked");
+            case EACH, FIND -> throw new IllegalStateException(accessor.kind().spelling()
+                                                               + " is answered before a collection is asked");
         };
     }
 
@@ -382,6 +387,33 @@ final class CompiledRefs {
         final TypedValue.List one = new TypedValue.List();
         one.append(of);
         return one;
+    }
+
+    /// The first entry whose member has a value (design 52 G2), XPath's `data[@name = 'X'][1]`: its
+    /// entries read as `each` reads them, so that one child is a list of one, and the member
+    /// compared as `contains` compares, text with text and numbers by value. An entry that is no
+    /// map has no members; nothing found is nothing.
+    private static TypedValue find(final TypedValue entries, final TypedValue member, final TypedValue value) {
+        if (entries == null || member == null || value == null) {
+            return null;
+        }
+        // One child is tested as itself, rather than as a list of one made for the purpose: S4's
+        // records are read many to a stream, each find of one child would make one
+        if (!(entries instanceof final TypedValue.List list)) {
+            return has(entries, member, value) ? entries : null;
+        }
+        for (int i = 0; i < list.size(); i++) {
+            final TypedValue entry = list.get(i);
+            if (has(entry, member, value)) {
+                return entry;
+            }
+        }
+        return null;
+    }
+
+    // Whether an entry is a map whose member has the value
+    private static boolean has(final TypedValue entry, final TypedValue member, final TypedValue value) {
+        return entry instanceof final TypedValue.Map map && value.equals(map.get(member));
     }
 
     /// What a configuration asks of a stream (design 50 S11): its length, a window onto part of

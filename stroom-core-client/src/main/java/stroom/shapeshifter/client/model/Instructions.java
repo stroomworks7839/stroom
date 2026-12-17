@@ -426,9 +426,18 @@ public final class Instructions {
             if (accessor.length() != null && length == null) {
                 return null;
             }
+            // A find's value is its third argument, after its member (design 52 G2)
+            final String value = accessor.value() == null
+                    ? null
+                    : spell(accessor.value());
+            if (accessor.value() != null && value == null) {
+                return null;
+            }
             final String call = accessor.kind().spelling() + "(" + of + (key == null
                     ? ""
-                    : ", " + key) + (length == null
+                    : ", " + key) + (value == null
+                    ? ""
+                    : ", " + value) + (length == null
                     ? ""
                     : ", " + length) + (accessor.limit() == null
                     ? ""
@@ -996,8 +1005,8 @@ public final class Instructions {
             return null;
         }
         final List<String> args = arguments(token.substring(open + 1, token.length() - 1));
-        // A slice alone takes a third argument, its length
-        final int most = kind == RefPart.Accessor.Kind.SLICE
+        // A slice takes a third argument, its length, and a find its value
+        final int most = kind == RefPart.Accessor.Kind.SLICE || kind == RefPart.Accessor.Kind.FIND
                 ? 3
                 : 2;
         if (args == null || args.isEmpty() || args.size() > most || args.contains("")) {
@@ -1018,11 +1027,13 @@ public final class Instructions {
         final RefExpression key = args.size() > 1
                 ? read(args.get(1))
                 : null;
-        final RefExpression length = args.size() > 2
+        final RefExpression third = args.size() > 2
                 ? read(args.get(2))
                 : null;
         try {
-            return new RefPart.Accessor(kind, of, key, null, null, length, null);
+            return kind == RefPart.Accessor.Kind.FIND
+                    ? RefPart.Accessor.find(of, key, third)
+                    : new RefPart.Accessor(kind, of, key, null, null, third, null);
         } catch (final RuntimeException e) {
             // get and contains need a key and the rest take none; a spelling that disagrees is
             // not an accessor, and the wire form says so rather than the form inventing one.

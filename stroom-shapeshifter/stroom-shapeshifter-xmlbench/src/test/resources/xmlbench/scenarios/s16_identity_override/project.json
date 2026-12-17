@@ -51,30 +51,10 @@
    "id": "52000016-0000-0000-0000-000000000002",
    "name": "device",
    "mode": "top",
-   "declarations": [
-    {
-     "name": "fields",
-     "type": "map"
-    }
-   ],
    "match": {
     "path": "Event[*].Device"
    },
    "body": [
-    {
-     "apply-templates": {
-      "select": {
-       "parts": [
-        {
-         "capture": {
-          "label": "Data"
-         }
-        }
-       ]
-      },
-      "mode": "data"
-     }
-    },
     {
      "element": {
       "name": "Device",
@@ -101,8 +81,26 @@
             "parts": [
              {
               "get": {
-               "of": "fields",
-               "key": "FileNo"
+               "of": {
+                "parts": [
+                 {
+                  "find": {
+                   "of": {
+                    "parts": [
+                     {
+                      "capture": {
+                       "label": "Data"
+                      }
+                     }
+                    ]
+                   },
+                   "key": "@Name",
+                   "value": "FileNo"
+                  }
+                 }
+                ]
+               },
+               "key": "@Value"
               }
              }
             ]
@@ -123,8 +121,26 @@
                 },
                 {
                  "get": {
-                  "of": "fields",
-                  "key": "FileNo"
+                  "of": {
+                   "parts": [
+                    {
+                     "find": {
+                      "of": {
+                       "parts": [
+                        {
+                         "capture": {
+                          "label": "Data"
+                         }
+                        }
+                       ]
+                      },
+                      "key": "@Name",
+                      "value": "FileNo"
+                     }
+                    }
+                   ]
+                  },
+                  "key": "@Value"
                  }
                 }
                ]
@@ -140,42 +156,6 @@
      }
     }
    ]
-  },
-  {
-   "id": "52000016-0000-0000-0000-000000000003",
-   "name": "data",
-   "mode": "data",
-   "match": {
-    "path": "[*]"
-   },
-   "captures": [
-    {
-     "name": "fields",
-     "select": {
-      "key-value": {
-       "key_ref": {
-        "parts": [
-         {
-          "capture": {
-           "label": "@Name"
-          }
-         }
-        ]
-       },
-       "value_ref": {
-        "parts": [
-         {
-          "capture": {
-           "label": "@Value"
-          }
-         }
-        ]
-       }
-      }
-     }
-    }
-   ],
-   "body": []
   }
  ]
 }

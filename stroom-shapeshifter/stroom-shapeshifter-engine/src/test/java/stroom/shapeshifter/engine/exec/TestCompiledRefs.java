@@ -50,7 +50,7 @@ class TestCompiledRefs {
             }
         })));
         final CompiledRef bytes = new CompiledRef.Accessor(RefExpression.RefPart.Accessor.Kind.BYTES,
-                new CompiledRef.RemoteVar(PAYLOAD, null), null, null, null, null, 10, true);
+                new CompiledRef.RemoteVar(PAYLOAD, null), null, null, null, null, 10, true, null);
 
         assertThatThrownBy(() -> CompiledRefs.resolveValue(bytes, null, 1, vars))
                 .isInstanceOf(StreamRefused.class)

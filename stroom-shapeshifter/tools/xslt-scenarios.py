@@ -27,6 +27,9 @@ def get(of, key, default=None):
     g = {"of": of, "key": key}
     if default is not None: g["default"] = default
     return {"get": g}
+def find(of, key, value): return {"find": {"of": of, "key": key, "value": value}}
+# data[@name='X']/@value, as find spells it (design 52 G2)
+def named(of, name, member, by="@name"): return get(R(find(of, by, name)), member)
 def el(name, *body): return {"element": {"name": name, "omit-if-empty": False, "body": list(body)}}
 def at(name, *body): return {"attribute": {"name": name, "omit-if-empty": False, "body": list(body)}}
 def vo(*parts): return {"value-of": R(*parts)}
@@ -166,16 +169,12 @@ def s03_parent_name():
 
 @scenario
 def s04_child_by_name():
-    # data[@name='X']/@value: each data put in a map by its name, then get (design 42's win_sec_xml_native).
+    # data[@name='X']/@value: the first data whose @name is X, then its @value (design 52 G2).
     p = P("s04_child_by_name")
     p.source("events", lambda a: [a])
-    field = lambda n: at(n, vo(get("fields", n)))
-    p.t("record", {"path": "record[*]"}, [
-        apply(R(lab("data")), "data"),
-        el("event", field("time"), field("user"), field("action"))],
-        mode="top", declarations=[decl("fields", "map")])
-    p.t("data", {"path": "[*]"}, [], mode="data", captures=[
-        {"name": "fields", "select": {"key-value": {"key_ref": R(lab("@name")), "value_ref": R(lab("@value"))}}}])
+    field = lambda n: at(n, vo(named(R(lab("data")), n, "@value")))
+    p.t("record", {"path": "record[*]"}, [el("event", field("time"), field("user"), field("action"))],
+        mode="top")
     write(p.name, DATA, '''
   <xsl:template match="/records">
     <events><xsl:apply-templates select="record"/></events>
@@ -202,22 +201,39 @@ DATA_ONE = """
 
 @scenario
 def s04b_single_child():
-    # S4's spelling over a record with one data child: [*] over a dispatched single value (F2).
+    # S4's spelling over a record with one data child: find reads one child as a list of one (G2, F4).
     p = P("s04b_single_child")
     p.source("events", lambda a: [a])
-    field = lambda n: at(n, vo(get("fields", n)))
-    p.t("record", {"path": "record[*]"}, [
-        apply(R(lab("data")), "data"),
-        el("event", field("time"), field("user"))],
-        mode="top", declarations=[decl("fields", "map")])
-    p.t("data", {"path": "[*]"}, [], mode="data", captures=[
-        {"name": "fields", "select": {"key-value": {"key_ref": R(lab("@name")), "value_ref": R(lab("@value"))}}}])
+    field = lambda n: at(n, vo(named(R(lab("data")), n, "@value")))
+    p.t("record", {"path": "record[*]"}, [el("event", field("time"), field("user"))], mode="top")
     write(p.name, DATA_ONE, """
   <xsl:template match="/records">
     <events><xsl:apply-templates select="record"/></events>
   </xsl:template>
   <xsl:template match="record">
     <event time="{data[@name='time']/@value}" user="{data[@name='user']/@value}"/>
+  </xsl:template>""", p)
+
+# A record naming one field twice: find is the first, as [1] is (design 52 §11).
+DATA_REPEATED = """
+<records>
+  <record><data name="time" value="09:00"/><data name="user" value="alice"/><data name="time" value="09:01"/></record>
+  <record><data name="user" value="bob"/></record>
+</records>"""
+
+@scenario
+def s04d_repeated_name():
+    # find is data[@name='X'][1]: the first of two data of one name, none for a name not there.
+    p = P("s04d_repeated_name")
+    p.source("events", lambda a: [a])
+    field = lambda n: at(n, vo(named(R(lab("data")), n, "@value")))
+    p.t("record", {"path": "record[*]"}, [el("event", field("time"), field("user"))], mode="top")
+    write(p.name, DATA_REPEATED, """
+  <xsl:template match="/records">
+    <events><xsl:apply-templates select="record"/></events>
+  </xsl:template>
+  <xsl:template match="record">
+    <event time="{data[@name='time'][1]/@value}" user="{data[@name='user'][1]/@value}"/>
   </xsl:template>""", p)
 
 @scenario
@@ -477,17 +493,15 @@ def through(sel, mode): return {"apply-templates": {"select": sel, "mode": mode,
 @scenario
 def s16_identity_override():
     # Decoration: everything copied through, one element rewritten (G1c). The events dispatched with
-    # on_no_match copy, as on-no-match="shallow-copy" is; the Device's FileNo read as S4 reads data.
+    # on_no_match copy, as on-no-match="shallow-copy" is; the Device's FileNo found as S4 finds data.
     p = P("s16_identity_override")
     p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
                                through(R(var("events")), "top")])
+    file_no = named(R(lab("Data")), "FileNo", "@Value", by="@Name")
     p.t("device", {"path": "Event[*].Device"}, [
-        apply(R(lab("Data")), "data"),
         el("Device", cp(R(lab("IPAddress"))),
-           iff(exists(R(get("fields", "FileNo"))), el("Location", vo(T("room-"), get("fields", "FileNo")))))],
-        mode="top", declarations=[decl("fields", "map")])
-    p.t("data", {"path": "[*]"}, [], mode="data", captures=[
-        {"name": "fields", "select": {"key-value": {"key_ref": R(lab("@Name")), "value_ref": R(lab("@Value"))}}}])
+           iff(exists(R(file_no)), el("Location", vo(T("room-"), file_no))))],
+        mode="top")
     write(p.name, DECORATE, """
   <xsl:template match="node() | @*">
     <xsl:copy><xsl:apply-templates select="node() | @*"/></xsl:copy>

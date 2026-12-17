@@ -61,6 +61,62 @@ class TestProjections {
         assertThat(run(compiled, "{\"b\": {\"c\": {\"d\": \"1\", \"e\": \"2\"}, \"f\": [3]}}\n")).isEqualTo("1;\n");
     }
 
+    /// A find of a constant member is a step on the path (design 52 G2): what is read of what it
+    /// finds is read of the entries it finds among, and the member it compares is read of them too.
+    @Test
+    void aFindReadsTheMemberItComparesBesideWhatIsReadOfWhatItFinds() {
+        final Compiled compiled = compile(record("t", null,
+                valueOf(get(find(get(label("b"), "c"), "n", "x"), "v"))));
+
+        assertThat(compiled.told()).containsExactly(List.of("b/c/v", "b/c/n"));
+        assertThat(run(compiled, "{\"b\": {\"c\": [{\"n\": \"y\", \"v\": \"1\", \"w\": \"9\"},"
+                                 + " {\"n\": \"x\", \"v\": \"2\"}, {\"n\": \"x\", \"v\": \"3\"}]}}\n"))
+                .as("the first it finds").isEqualTo("2;\n");
+    }
+
+    /// One entry is a list of one, as each reads it, and nothing found, or an entry that is no map,
+    /// is nothing.
+    @Test
+    void aFindReadsOneEntryAsAListOfOneAndFindsNothingWhereNoneHasTheValue() {
+        final Compiled compiled = compile(record("t", null, valueOf(get(find(label("b"), "n", "x"), "v"))));
+
+        assertThat(run(compiled, "{\"b\": {\"n\": \"x\", \"v\": \"1\"}}\n")).isEqualTo("1;\n");
+        assertThat(run(compiled, "{\"b\": [{\"n\": \"y\", \"v\": \"1\"}, \"x\", 7]}\n")).isEqualTo(";\n");
+        assertThat(run(compiled, "{\"c\": 1}\n")).isEqualTo(";\n");
+    }
+
+    /// Compared as contains compares: the text 1 is not the number 1, whose string form it is.
+    @Test
+    void aFindOfTextFindsNoNumber() {
+        final Compiled compiled = compile(record("t", null, valueOf(get(find(label("b"), "n", "1"), "v"))));
+
+        assertThat(run(compiled, "{\"b\": [{\"n\": 1, \"v\": \"a\"}]}\n")).isEqualTo(";\n");
+        assertThat(run(compiled, "{\"b\": [{\"n\": 1, \"v\": \"a\"}, {\"n\": \"1\", \"v\": \"b\"}]}\n"))
+                .isEqualTo("b;\n");
+    }
+
+    /// What is dispatched on a find is followed as a get's is, and the member it compares read.
+    @Test
+    void aFindDispatchedIsFollowedOnItsPath() {
+        final Compiled compiled = compile(record("t", null, dispatch(find(label("b"), "n", "x"), "inner"))
+                                          + ",\n" + record("u", "inner", null, valueOf(label("v"))));
+
+        // The member compared is read as the template compiles, the mode's reads once it has
+        assertThat(compiled.told()).containsExactly(List.of("b/n", "b/v"));
+        assertThat(run(compiled, "{\"b\": [{\"n\": \"y\", \"v\": \"1\"}, {\"n\": \"x\", \"v\": \"2\"}]}\n"))
+                .isEqualTo("2;\n");
+    }
+
+    /// A member compared that is not a constant is no path: what the find reads is read whole.
+    @Test
+    void aFindOfAMemberNotConstantReadsWhatItFindsAmongWhole() {
+        final Compiled compiled = compile(record("t", null, valueOf(get("{\"parts\": [{\"find\": {\"of\": "
+                + label("b") + ", \"key\": " + label("k") + ", \"value\": \"x\"}}]}", "v"))));
+
+        assertThat(compiled.told()).containsExactly(List.of("b", "k"));
+        assertThat(run(compiled, "{\"k\": \"n\", \"b\": [{\"n\": \"x\", \"v\": \"2\"}]}\n")).isEqualTo("2;\n");
+    }
+
     @Test
     void aFieldReadAsAValueIsBuiltWholeAndSaysWhichInstructionReadsIt() {
         final Compiled compiled = compile(record("t", null, valueOf(label("b"))));
@@ -351,6 +407,11 @@ class TestProjections {
 
     private static String get(final String of, final String key) {
         return "{\"parts\": [{\"get\": {\"of\": " + of + ", \"key\": \"" + key + "\"}}]}";
+    }
+
+    private static String find(final String of, final String member, final String value) {
+        return "{\"parts\": [{\"find\": {\"of\": " + of + ", \"key\": \"" + member + "\", \"value\": \"" + value
+               + "\"}}]}";
     }
 
     private static String kindIs(final String kind) {

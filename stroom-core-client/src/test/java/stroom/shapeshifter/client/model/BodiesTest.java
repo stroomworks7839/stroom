@@ -325,6 +325,26 @@ class BodiesTest {
                 .isEqualTo(ProjectJson.readRefOrName("size(xs, 2)"));
     }
 
+    /// A find is spelt with its member and its value after what it finds among (design 52 G2),
+    /// reads back from its spelling, and nested in a get as data[@name='X']/@value is; half-written,
+    /// it is no accessor.
+    @Test
+    void aFindIsSpeltAndReadBack() {
+        final RefExpression find = new RefExpression(List.of(RefPart.Accessor.find(ProjectJson.readRefOrName("data"),
+                RefExpression.text("@name"), RefExpression.text("time"))));
+        assertThat(Instructions.spell(find)).isEqualTo("find(data, \"@name\", \"time\")");
+        assertThat(Instructions.read(Instructions.spell(find))).isEqualTo(find);
+
+        final RefExpression value = new RefExpression(List.of(new RefPart.Accessor(Kind.GET, find,
+                RefExpression.text("@value"), null, null)));
+        assertThat(Instructions.spell(value)).isEqualTo("get(find(data, \"@name\", \"time\"), \"@value\")");
+        assertThat(Instructions.read(Instructions.spell(value))).isEqualTo(value);
+
+        assertThat(Instructions.read("find(data, \"@name\")")).isNotEqualTo(find);
+        assertThat(Instructions.read("find(data, \"@name\")").parts().get(0))
+                .isNotInstanceOf(RefPart.Accessor.class);
+    }
+
     @Test
     void aSlicesLengthAndBytesLimitAreSpeltAndReadBack() {
         // Design 50 0b's review: both were left off, so a slice read back as one to the end and

@@ -782,6 +782,8 @@ final class ReferenceCheck {
             case EACH -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP,
                     Declaration.Type.SCALAR};
             case SUM, AVG, MIN, MAX -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.SET};
+            // Entries as each reads them, and a scalar has no members to find by (design 52 G2)
+            case FIND -> new Declaration.Type[]{Declaration.Type.LIST, Declaration.Type.MAP};
         };
     }
 
@@ -935,6 +937,9 @@ final class ReferenceCheck {
                 }
                 if (accessor.length() != null) {
                     read(accessor.length());
+                }
+                if (accessor.value() != null) {
+                    read(accessor.value());
                 }
             }
         }

@@ -84,6 +84,8 @@ public sealed interface CompiledRef {
     /// @param bytes  whether it is `size`, `slice` or `bytes` of what the compiler knows is bytes,
     ///               which held are answered as a stream is (design 51 M5); a scalar's text is
     ///               not, and is answered as before
+    /// @param value  `find`'s value, which the member its key names has in the entry it finds, or
+    ///               null for an accessor that has none (design 52 G2)
     record Accessor(RefExpression.RefPart.Accessor.Kind kind,
                     CompiledRef of,
                     CompiledRef key,
@@ -91,7 +93,8 @@ public sealed interface CompiledRef {
                     Cast as,
                     CompiledRef length,
                     int limit,
-                    boolean bytes) implements CompiledRef {
+                    boolean bytes,
+                    CompiledRef value) implements CompiledRef {
 
     }
 
