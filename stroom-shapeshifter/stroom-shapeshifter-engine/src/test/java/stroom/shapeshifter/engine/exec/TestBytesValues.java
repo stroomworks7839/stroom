@@ -244,7 +244,7 @@ class TestBytesValues {
         assertThat(refusal("""
                 [{"call-template": {"name": "show", "with-param": [["x", @file]]}}]"""))
                 .isEqualTo("Template 'source' hands bytes to 'x', which template 'show' declares no parameter of:"
-                           + " bytes go only to a parameter, which reads them as bytes (design 51 M5).");
+                           + " bytes go only to a parameter, which reads them as bytes.");
     }
 
     @Test

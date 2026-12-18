@@ -498,7 +498,7 @@ class TestShapeshifterFormats {
     }
 
     /// The editor's validate compiles an xml template, with nothing to say about it, and its Run
-    /// reads the sample's records, each a frame placed where it lies, since its group 0 is its own
+    /// reads the sample's records, each a frame placed where it lies, since its image is its own
     /// bytes (X5).
     @Test
     void anXmlTemplateValidatesAndRunsInTheEditor() {

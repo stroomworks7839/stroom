@@ -142,7 +142,7 @@ final class ReferenceCheck {
                                              + " apply-templates or to a format's call, compared with eq or ne,"
                                              + " passed to a called template's parameter, measured with size, cut"
                                              + " with slice, or read with bytes and a limit, which reads them as text"
-                                             + " (design 51 M5).";
+                                             + ".";
 
     /// Whether the reference being read must produce text — a collection there is refused.
     private boolean asText = true;
@@ -198,7 +198,7 @@ final class ReferenceCheck {
     private void bind(final String name) {
         if (dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' binds '" + name + "' again, the name it"
-                    + " binds a reader's events to: a reader's events have a name of their own (design 51 M16).");
+                    + " binds a reader's events to: a reader's events have a name of their own.");
         }
         writable.add(name);
         binds.add(new NamedUse(templateName, name));
@@ -219,7 +219,7 @@ final class ReferenceCheck {
                     throw new ConfigException("Template '" + templateName + "' reads '" + name + "', a"
                             + " reader's events, other than whole: they are dispatched by an apply-templates"
                             + " that selects them, walked by a for-each that selects them, or handed on by name"
-                            + " alone, as a parameter or a value put, appended or inserted (design 51 M16)");
+                            + " alone, as a parameter or a value put, appended or inserted");
                 }
                 elsewhere(name);
             }
@@ -239,7 +239,7 @@ final class ReferenceCheck {
     private void bindImplicit(final String name) {
         if (dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' binds '" + name + "' in place, the name it"
-                    + " binds a reader's events to: a reader's events have a name of their own (design 51 M16).");
+                    + " binds a reader's events to: a reader's events have a name of their own.");
         }
         writable.add(name);
         implicit.add(new NamedUse(templateName, name));
@@ -396,7 +396,7 @@ final class ReferenceCheck {
                         throw new ConfigException("Template '" + templateName + "' hands '" + name + "', a reader's"
                                 + " events, to an apply-templates as its parameter '" + param.name() + "', where"
                                 + " the compile does not follow what the templates it reaches read of them: hand"
-                                + " them to a call-template (design 51 step 3c)");
+                                + " them to a call-template");
                     }
                     read(param.value());
                 }
@@ -411,7 +411,7 @@ final class ReferenceCheck {
                         && !bytesParams.declares(value.name(), param.name())) {
                         throw new ConfigException("Template '" + templateName + "' hands bytes to '" + param.name()
                                 + "', which template '" + value.name() + "' declares no parameter of: bytes go"
-                                + " only to a parameter, which reads them as bytes (design 51 M5).");
+                                + " only to a parameter, which reads them as bytes.");
                     }
                     bytesOk = true;
                     handed(param.value());
@@ -540,7 +540,7 @@ final class ReferenceCheck {
         if (!value.sort().isEmpty()) {
             throw new ConfigException("Template '" + templateName + "' sorts its walk of '" + name + "', a reader's"
                     + " events, whose items are read one at a time as they stream: append them to a declared list"
-                    + " and sort a walk of that (design 51 step 4f).");
+                    + " and sort a walk of that.");
         }
     }
 
@@ -559,8 +559,7 @@ final class ReferenceCheck {
         final Signature signature = definition == null ? null : definition.signature();
         if (signature != null && signature.result() == Kind.EVENTS) {
             throw new ConfigException("Template '" + templateName + "' calls function '" + value.function()
-                    + "', which says it returns a reader's events: only a format's call returns them (design 51"
-                    + " M20).");
+                    + "', which says it returns a reader's events: only a format's call returns them.");
         }
         for (int i = 0; i < value.select().size(); i++) {
             final RefExpression argument = value.select().get(i);
@@ -575,7 +574,7 @@ final class ReferenceCheck {
                             + "' as argument " + (i + 1) + ", which takes " + kind.name().toLowerCase(Locale.ROOT)
                             + ": bytes go only where a function takes bytes; " + (kind == Kind.SEQUENCE
                             ? "a sequence takes a name declared a list or a set"
-                            : "read them with bytes and a limit to hand it text") + " (design 51 M5).");
+                            : "read them with bytes and a limit to hand it text") + ".");
                 }
                 value(argument);
             }
@@ -593,7 +592,7 @@ final class ReferenceCheck {
             }
         } else if (bytes) {
             throw new ConfigException("Template '" + templateName + "' writes what '" + value.function()
-                    + "' returns, which is bytes, not text: bind it to a name declared bytes (design 51 M5).");
+                    + "' returns, which is bytes, not text: bind it to a name declared bytes.");
         }
     }
 
@@ -613,12 +612,12 @@ final class ReferenceCheck {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
                     + " and hands its events, '" + value.name() + "', on: where they are dispatched or"
                     + " walked, a reader is made for them as the run goes, rather than when the project"
-                    + " compiles (design 51 step 3c)."));
+                    + " compiles."));
         } else if (!Reads.dispatched(template.body(), value.name())
                    && !Reads.iterated(template.body(), value.name())) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
                     + " and binds its events to '" + value.name() + "', which no apply-templates in it dispatches"
-                    + " and no for-each in it walks: the reader is never read (design 51 M16)."));
+                    + " and no for-each in it walks: the reader is never read."));
         }
     }
 
@@ -655,7 +654,7 @@ final class ReferenceCheck {
         if (name != null && dispatchReads.reader(template, name) != null) {
             throw new ConfigException("Template '" + templateName + "' " + verb + " '" + name + "', a reader's"
                     + " events, which are dispatched with apply-templates or walked with for-each, and are no"
-                    + " collection (design 51 M16)");
+                    + " collection");
         }
         if (name != null) {
             // A bare name is judged as a typed use, not read: the operation is the writer.
@@ -672,13 +671,12 @@ final class ReferenceCheck {
             throw new ConfigException("Template '" + templateName + "' reads its parameter '" + name + "' in its"
                     + " conditions, but its parameters are bound only once the conditions have taken the match,"
                     + " so it would read the caller's: test the parameter in the body, as an XSLT match pattern"
-                    + " cannot read a template's parameter either (design 52 F1)");
+                    + " cannot read a template's parameter either");
         }
         if (unboundInConditions != null && name != null && unboundInConditions.contains(name)) {
             throw new ConfigException("Template '" + templateName + "' reads '" + name + "' in its conditions,"
                     + " but its captures and declarations are bound only once the conditions have taken the"
-                    + " match, so it would read the last match's: read the group or the field itself"
-                    + " (design 51 §6.3)");
+                    + " match, so it would read the last match's: read the group or the field itself");
         }
         if (unboundInConditions != null && name != null) {
             conditionsReads.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(name);
@@ -998,7 +996,7 @@ final class ReferenceCheck {
     private void function(final EngineVars function) {
         if (function == EngineVars.IMAGE && inDocumentTemplate) {
             throw new ConfigException("Template '" + templateName + "' reads image() in the document, whose input"
-                    + " is no match's text but group 0, read as the input is: read group 0 (design 52 F3)");
+                    + " is no match's text but group 0, read as the input is: read group 0");
         }
         if (inSortKey) {
             sortKeyPositional(function);
@@ -1086,7 +1084,7 @@ final class ReferenceCheck {
                     // Bytes are kept as they are, which a cast would make a value of another kind
                     throw new ConfigException("Template '" + cast.templateName() + "' casts its capture into '"
                             + cast.name() + "', which is declared as bytes: bytes are kept as they are, with"
-                            + " nothing for a cast to convert (design 51 M5).");
+                            + " nothing for a cast to convert.");
                 }
             }
             for (final Compared comparison : compared) {
@@ -1110,7 +1108,7 @@ final class ReferenceCheck {
                     if (bytesBinds.contains(use)) {
                         throw new ConfigException("Template '" + use.templateName() + "' " + use.verb() + " '"
                                 + use.name() + "', a parameter or a loop's name: bytes are bound only to a name"
-                                + " declared bytes (design 51 M5).");
+                                + " declared bytes.");
                     }
                     continue;
                 }

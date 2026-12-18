@@ -77,7 +77,7 @@ class TestStreamRoot {
              "body": [{"value-of": {"parts": [{"capture": {"label": "v"}}, {"text": ";"}]}}]}""";
 
     @Test
-    void aReadOnTheDocumentsDispatchReadsTheInput() {
+    void aCallOnTheInputInTheDocumentReadsTheInput() {
         final String document = """
                 "body": [{"text": "["}, {"call": {"function": "json",
                                                   "select": [{"parts": [{"capture": {"group": 0}}]}],

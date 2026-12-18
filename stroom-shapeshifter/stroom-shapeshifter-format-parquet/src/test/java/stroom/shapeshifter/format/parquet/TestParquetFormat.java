@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// Parquet as a format (design 50 §5): what it says of itself, and its reader opened on a
 /// stream, whole, a slice of one, or one read in order. One that seeks is [TestParquetStream]'s.
@@ -70,15 +71,25 @@ class TestParquetFormat {
         assertThat(parquet.check(Route.ROOT, Map.of("x", "1"))).isEqualTo("The parquet format takes no option 'x'");
     }
 
+    /// parquet-java comes without what its POMs ask for, each jar it needs named in the build
+    /// (design 42 §9d): commons-pool, which parquet-hadoop's POM would bring and nothing else
+    /// here does, is not on the classpath.
+    @Test
+    void parquetJavaBringsNothingItsPomsWouldAdd() {
+        assertThatThrownBy(() -> Class.forName("org.apache.commons.pool.ObjectPool"))
+                .isInstanceOf(ClassNotFoundException.class);
+    }
+
     @Test
     void itsReaderReadsAStreamNeverMakingAnImage() throws IOException {
         final byte[] data = Files.readAllBytes(CITIES);
         final TypedValue[] groups = new TypedValue[2];
 
-        // Group 0 asked for, and still never made: no bytes are a row's own
+        // An image asked for, and still never made: no bytes are a row's own
         try (Records records = reader().open(TypedValue.Stream.of(data, 0, data.length))) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
             assertThat(groups).containsExactly(null, TypedValue.of("London"));
+            assertThat(records.image()).isNull();
             assertThat(records.start()).isEqualTo(Records.NOWHERE);
         }
     }

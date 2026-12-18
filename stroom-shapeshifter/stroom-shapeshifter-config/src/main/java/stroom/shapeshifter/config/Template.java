@@ -75,11 +75,11 @@ public record Template(String id,
         matchLimits = matchLimits == null ? MatchLimits.unlimited() : matchLimits;
         if (match == null && conditions != null) {
             throw new ConfigException("Template '" + name + "' has conditions, but no match for them to test: it is"
-                                      + " called by name (design 51 §6.3)");
+                                      + " called by name");
         }
         if (match == null && matchLimits.ofParent()) {
             throw new ConfigException("Template '" + name + "' counts its parent's matches, but no apply-templates"
-                                      + " offers it any: it is called by name (design 51 M10)");
+                                      + " offers it any: it is called by name");
         }
     }
 
@@ -135,7 +135,7 @@ public record Template(String id,
             }
             if (ofParent && (onlyMatch == null || onlyMatch.isEmpty())) {
                 throw new ConfigException("Match limits of the parent's count say which of its matches the"
-                                          + " template takes, and need an only (design 51 M10)");
+                                          + " template takes, and need an only");
             }
         }
 

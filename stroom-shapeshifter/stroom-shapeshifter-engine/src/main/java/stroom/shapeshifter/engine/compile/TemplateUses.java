@@ -219,7 +219,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                             + ", which template '" + sibling.name() + "' writes, in " + modeName(reader.mode())
                             + ", dispatched with any: any tries its templates in list order, each over what"
                             + " the ones before it left, so the conditions read the last value written anywhere in"
-                            + " the content, not the one before its match in the data (design 51 M13)."));
+                            + " the content, not the one before its match in the data."));
                 }
             }
         }
@@ -310,8 +310,7 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
             if (template.match() instanceof MatchExpression.Value && Objects.equals(template.mode(), rootMode)) {
                 throw new ConfigException("Template '" + template.name() + "' matches plain values in "
                                           + modeName(rootMode) + ", which the document dispatches its input into:"
-                                          + " the input is bytes, and a value template is handed a value"
-                                          + " (design 51 M19)");
+                                          + " the input is bytes, and a value template is handed a value");
             }
         }
         if (recordModes.contains(rootMode)) {
@@ -354,12 +353,12 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                                           + modeName(picksInner.mode()) + ", inside " + shown(outer)
                                           + ", which template '" + picksOuter.name() + "' picks: a mode's record"
                                           + " is its outermost pick, and what lies inside it is reached by"
-                                          + " dispatching the record to a mode of its own (design 51 M14)");
+                                          + " dispatching the record to a mode of its own");
             }
             throw new ConfigException("Templates '" + picksOuter.name() + "' and '" + picksInner.name() + "' pick "
                                       + shown(outer) + " and " + shown(inner) + " in "
                                       + modeName(picksInner.mode()) + ", which reach a record together: a record"
-                                      + " is at one route of its mode, offered to the paths at it (design 51 M14)");
+                                      + " is at one route of its mode, offered to the paths at it");
         }
     }
 

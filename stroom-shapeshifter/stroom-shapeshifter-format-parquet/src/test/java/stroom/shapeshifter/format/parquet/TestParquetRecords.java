@@ -26,6 +26,7 @@ import stroom.shapeshifter.format.parquet.ParquetFiles.Read;
 
 import org.apache.parquet.example.data.Group;
 import org.apache.parquet.hadoop.ParquetFileReader;
+import org.apache.parquet.hadoop.metadata.BlockMetaData;
 import org.apache.parquet.hadoop.metadata.ColumnChunkMetaData;
 import org.apache.parquet.hadoop.metadata.CompressionCodecName;
 import org.apache.parquet.schema.MessageType;
@@ -396,6 +397,39 @@ class TestParquetRecords {
         assertThat(records).extracting(groups -> groups.get(1)).startsWith(integer(0), integer(1))
                 .endsWith(integer(4999));
         assertThat(blocks(file)).as("the file has several row groups").isGreaterThan(1);
+    }
+
+    /// A bad page ends the reading after the rows before it (PQ3): the row groups before the one it
+    /// is in are read whole, and then the reading is unreadable, once.
+    @Test
+    void aBadPageInALaterRowGroupComesAfterTheRowsBeforeIt() throws IOException {
+        final MessageType numbers = ParquetFiles.schema("message n { required int64 n; }");
+        @SuppressWarnings("unchecked")
+        final Consumer<Group>[] rows = new Consumer[5000];
+        for (int i = 0; i < rows.length; i++) {
+            final long n = i;
+            rows[i] = row -> row.append("n", n);
+        }
+        final byte[] file = ParquetFiles.write(numbers, CompressionCodecName.UNCOMPRESSED, 4096, rows);
+        final long before;
+        final ColumnChunkMetaData last;
+        try (ParquetFileReader reader = new ParquetBuffer(file, 0, file.length).open()) {
+            final List<BlockMetaData> blocks = reader.getFooter().getBlocks();
+            assertThat(blocks).as("the file has several row groups").hasSizeGreaterThan(1);
+            before = blocks.subList(0, blocks.size() - 1).stream().mapToLong(BlockMetaData::getRowCount).sum();
+            last = blocks.getLast().getColumns().getFirst();
+        }
+        for (int i = 0; i < 4; i++) {
+            file[(int) last.getStartingPos() + i] = (byte) 0xFF;
+        }
+
+        final List<Read> reads = ParquetFiles.read(file, "", "n");
+
+        assertThat(reads).hasSize((int) before + 2);
+        assertThat(reads.subList(0, (int) before)).extracting(Read::answer).containsOnly(Records.RECORD);
+        assertThat(reads.get((int) before - 1).groups()[1]).isEqualTo(integer(before - 1));
+        assertThat(reads.subList((int) before, reads.size())).extracting(Read::answer)
+                .containsExactly(Records.UNREADABLE, Records.END);
     }
 
     @ParameterizedTest

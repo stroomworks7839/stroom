@@ -42,7 +42,6 @@ class TestMatchExpression {
         assertThatThrownBy(() -> new Template("00000000-0000-0000-0000-000000000001", "called", null, false,
                 null, null, null, conditions, null, null, null, null, false))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'called' has conditions, but no match for them to test: it is called by name"
-                            + " (design 51 §6.3)");
+                .hasMessage("Template 'called' has conditions, but no match for them to test: it is called by name");
     }
 }

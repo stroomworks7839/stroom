@@ -60,7 +60,7 @@ class TestReferenceCheck {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(json)))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'document' reads image() in the document, whose input is no match's text"
-                            + " but group 0, read as the input is: read group 0 (design 52 F3)");
+                            + " but group 0, read as the input is: read group 0");
     }
 
     @Test

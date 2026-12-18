@@ -165,7 +165,7 @@ class TestStroomFormats {
                 InstalledFormats.REGISTRY))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'root' calls parquet with an encoding, and parquet is binary: it reads its"
-                            + " bytes as they are, its text as its specification says (design 51 M24)");
+                            + " bytes as they are, its text as its specification says");
     }
 
     private static void compile(final StroomFormats formats) {

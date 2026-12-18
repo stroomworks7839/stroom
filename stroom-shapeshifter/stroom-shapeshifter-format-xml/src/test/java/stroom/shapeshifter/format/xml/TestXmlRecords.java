@@ -65,7 +65,7 @@ class TestXmlRecords {
     }
 
     @Test
-    void groupZeroIsTheRecordsOwnBytesWhereItLies() {
+    void anImageIsTheRecordsOwnBytesWhereItLies() {
         // X5: a slice of the array the reader was opened on, so what a body hands on is placed
         final byte[] data = bytes("xx<r><e id=\"1\">é</e><e id=\"2\"/></r>yy");
         final TypedValue[] groups = new TypedValue[1];
@@ -970,6 +970,58 @@ class TestXmlRecords {
 
         assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
         assertThat(reads.getFirst().problem()).contains("64");
+    }
+
+    /// Woodstox bounds a text, joined across comments; an element's text beside its children is
+    /// any number of texts, and is bounded too, as a record's #text and as a field's.
+    @Test
+    void aTextOfManyEventsLongerThanTheLimitIsUnreadable() {
+        final String text = "x".repeat(40) + "<i/>" + "x".repeat(40);
+        final byte[] asText = bytes("<r><e>" + text + "</e></r>");
+        final byte[] asValue = bytes("<r><b>" + text + "</b></r>");
+        final Projection textOfB = Projection.record(List.of("b"), Map.of("b", Projection.members(Map.of(
+                "#text", Projection.WHOLE))));
+
+        final List<Read> ofText = readAll(new XmlReader(Route.parse("e[*]"), fields("#text"), false, 64),
+                asText, 0, asText.length, 2);
+        final List<Read> ofValue = readAll(new XmlReader(Route.ROOT, textOfB, false, 64),
+                asValue, 0, asValue.length, 2);
+
+        assertThat(ofText).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(ofText.getFirst().problem()).contains("an element's text is more than 64 characters");
+        assertThat(ofValue).extracting(Read::answer).containsExactly(Records.UNREADABLE);
+        assertThat(ofValue.getFirst().problem()).contains("an element's text is more than 64 characters");
+    }
+
+    /// A text record too long is unreadable where its element lies, not where the record before it
+    /// did.
+    @Test
+    void aTextRecordLongerThanTheLimitIsPlacedAtItsElement() {
+        final String input = "<r><x/><p>" + "x".repeat(40) + "<i/>" + "x".repeat(40) + "</p></r>";
+        final XmlReader reader = new XmlReader(List.of(
+                new Pick(Route.parse("p[*].#text"), Projection.whole(List.of()), false)), 64);
+
+        final List<Read> reads = readAll(reader, bytes(input), 0, input.length(), 1);
+
+        assertThat(reads).extracting(Read::answer, Read::start)
+                .containsExactly(tuple(Records.UNREADABLE, (long) "<r><x/>".length()));
+        assertThat(reads.getFirst().problem()).contains("an element's text is more than 64 characters");
+    }
+
+    /// Text beside an element's children that nothing reads is passed over, not gathered, so it is
+    /// not held, and however long it is the record is read (design 51 M15).
+    @Test
+    void aTextNothingReadsBesideChildrenIsNotHeld() {
+        final Projection fields = Projection.record(List.of("b"), Map.of("b", Projection.members(Map.of(
+                "c", Projection.WHOLE))));
+        final String text = "x".repeat(40) + "<i/>" + "x".repeat(40);
+        final byte[] data = bytes("<r><b><c>1</c>" + text + "</b></r>");
+
+        final List<Read> reads = readStream(new XmlReader(Route.ROOT, fields, false, 64), forward(data), 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD);
+        assertThat(((TypedValue.Map) reads.getFirst().groups()[1]).get(TypedValue.of("c")))
+                .isEqualTo(TypedValue.of("1"));
     }
 
     @Test

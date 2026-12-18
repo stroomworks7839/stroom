@@ -76,17 +76,17 @@ class TestParquetRead {
             .replace("SELECT", "{\"parts\": [{\"capture\": {\"group\": 0}}]}");
 
     @Test
-    void aReadOfWhatWasCapturedWritesTheArmsGolden() throws IOException {
+    void aCallOverWhatWasCapturedWritesTheGolden() throws IOException {
         assertGolden(PROJECT.replace("SELECT", "{\"parts\": [{\"capture\": {\"group\": 0}}]}"));
     }
 
     @Test
-    void aReadOfAStreamWritesTheArmsGolden() throws IOException {
+    void aCallOverAStreamWritesTheGolden() throws IOException {
         assertGolden(PROJECT.replace("SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}"));
     }
 
     @Test
-    void aReadOnTheDocumentsDispatchWritesTheArmsGolden() throws IOException {
+    void aCallOnTheInputInTheDocumentWritesTheGolden() throws IOException {
         // The document reads the input itself, a stream root: no template between it and the rows
         assertGolden(ROOT);
     }
@@ -94,7 +94,7 @@ class TestParquetRead {
     /// E9 (design 50 phase 3): Parquet read by the document over a streamed run of a file, which
     /// seeks, reads it where it lies and writes the golden, with nothing to say.
     @Test
-    void aReadOnTheDocumentsDispatchOfAFileReadsItWhereItLiesAndWritesTheArmsGolden() throws IOException {
+    void aCallOnTheInputInTheDocumentOfAFileReadsItWhereItLiesAndWritesTheGolden() throws IOException {
         final Path input = CITIES.resolve("input.bin");
 
         final Streamed streamed = stream(ROOT, new StreamSource.File(input, Files.size(input)));

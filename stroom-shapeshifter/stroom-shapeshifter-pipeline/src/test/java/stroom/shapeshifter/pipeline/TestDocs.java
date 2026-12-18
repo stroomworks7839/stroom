@@ -18,6 +18,7 @@ package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.DefaultLocationFactory;
 import stroom.pipeline.errorhandler.ErrorHandlerAdaptor;
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.Shapeshifter;
@@ -67,7 +68,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// An example is an HTML comment naming it, `<!-- example: name -->`, followed by fenced blocks
 /// whose info strings say what each is: `json project`, `text input`, `xml output` (or `text
 /// output` for a project that writes text) and, where the run says anything, `text messages`, one
-/// message a line: its severity, its line and column where it has them, and its text. An input
+/// message a line: its severity, its line and column where it has them, and its text; or, for a
+/// project its compile refuses, `text refused`, the refusal, and no output. An input
 /// block may say `encoding=` to be written in a charset other than UTF-8, or `hex` to be written as
 /// bytes.
 ///
@@ -96,7 +98,7 @@ class TestDocs {
         assertThat(examples()).allSatisfy(example -> {
             assertThat(example.blocks()).as(example.name()).containsKeys("project", "input");
             assertThat(example.blocks().keySet()).as(example.name()).allMatch(key -> key.matches(
-                    "project|input|(output|messages)(@stream|@part)?"));
+                    "project|input|refused|(output|messages)(@stream|@part)?"));
         });
     }
 
@@ -136,6 +138,20 @@ class TestDocs {
 
     private static void runs(final Example example) throws IOException, SAXException {
         final byte[] input = example.blocks().get("input").bytes();
+        if (example.blocks().containsKey("refused")) {
+            // A project its compile refuses runs over nothing, and says why once, as the editor
+            // and Stroom's parser element say it
+            // nor shows anything a run would, which no run checks
+            assertThat(example.blocks().keySet()).as(example.name() + ", refused, shows only why")
+                    .isSubsetOf("project", "input", "refused");
+            assertThat(example.options()).as(example.name() + ", refused, runs nothing").doesNotContainKey("run");
+            assertThatThrownBy(() -> parse(example.blocks().get("project").text(),
+                    new PreviewInputStream(new ByteArrayInputStream(input))))
+                    .as(example.name() + ", refused")
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage(withoutFinalNewline(example.blocks().get("refused").text()));
+            return;
+        }
         final String only = example.options().get("run");
         assertThat(only).as(example.name() + ", run=").isIn(null, "stream", "part");
         for (final String run : List.of("stream", "part")) {

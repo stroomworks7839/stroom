@@ -141,8 +141,7 @@ class TestTemplateUses {
         assertThatThrownBy(() -> compileWithJson(projectOf(template("2", "line", "records", "\"value\"", ""))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' matches plain values in mode 'records', which the document dispatches"
-                            + " its input into: the input is bytes, and a value template is handed a value"
-                            + " (design 51 M19)");
+                            + " its input into: the input is bytes, and a value template is handed a value");
     }
 
     @Test
@@ -216,8 +215,7 @@ class TestTemplateUses {
     void aPathInsideAnotherOfItsModeIsRefusedWhicheverIsListedFirst() {
         final String message = "Template 'deeper' picks 'items[*].parts[*]' in mode 'inner', inside 'items[*]',"
                                + " which template 'outer' picks: a mode's record is its outermost pick, and what"
-                               + " lies inside it is reached by dispatching the record to a mode of its own"
-                               + " (design 51 M14)";
+                               + " lies inside it is reached by dispatching the record to a mode of its own";
         assertThatThrownBy(() -> compileWithJson(routed("items[*]", "items[*].parts[*]")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage(message);
@@ -232,12 +230,14 @@ class TestTemplateUses {
         // Either way the records of one may lie in the other's, so it is refused for good
         assertThatThrownBy(() -> compileWithJson(routed("items[*]", "items[0].sku")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("(design 51 M14)");
+                .hasMessage("Template 'deeper' picks 'items[0].sku' in mode 'inner', inside 'items[*]', which"
+                            + " template 'outer' picks: a mode's record is its outermost pick, and what lies inside"
+                            + " it is reached by dispatching the record to a mode of its own");
         assertThatThrownBy(() -> compileWithJson(routed("items[0]", "items[*].sku")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'deeper' picks 'items[*].sku' in mode 'inner', inside 'items[0]', which"
                             + " template 'outer' picks: a mode's record is its outermost pick, and what lies inside"
-                            + " it is reached by dispatching the record to a mode of its own (design 51 M14)");
+                            + " it is reached by dispatching the record to a mode of its own");
     }
 
     @Test
@@ -253,7 +253,7 @@ class TestTemplateUses {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Templates 'outer' and 'deeper' pick 'items[*]' and 'items[0]' in mode 'inner', which"
                             + " reach a record together: a record is at one route of its mode, offered to the paths"
-                            + " at it (design 51 M14)");
+                            + " at it");
     }
 
     @Test

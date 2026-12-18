@@ -349,9 +349,7 @@ public final class Routes {
                 final int step = (int) item;
                 final List<Route.Step> steps = routes.get(route).steps();
                 if (step == steps.size()) {
-                    if (ended != NONE) {
-                        return pair(routes, ended, route);
-                    }
+                    // A route ending here beside anything else, another ending or going on, clashes
                     ended = route;
                     continue;
                 }

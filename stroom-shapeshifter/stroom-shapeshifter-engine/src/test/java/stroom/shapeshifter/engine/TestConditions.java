@@ -355,7 +355,7 @@ class TestConditions {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'kv' reads 'key' in its conditions, but its captures and declarations are bound"
                             + " only once the conditions have taken the match, so it would read the last match's: read"
-                            + " the group or the field itself (design 51 §6.3)");
+                            + " the group or the field itself");
         final String declared = tokens("strict", reads.replace("NAME", "seen")).replace(
                 "\"name\": \"kv\", \"mode\": \"m\",",
                 "\"name\": \"kv\", \"mode\": \"m\", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],");
@@ -379,7 +379,7 @@ class TestConditions {
                 .hasMessage("Template 'kv' reads its parameter 'depth' in its conditions, but its parameters are"
                             + " bound only once the conditions have taken the match, so it would read the caller's:"
                             + " test the parameter in the body, as an XSLT match pattern cannot read a template's"
-                            + " parameter either (design 52 F1)");
+                            + " parameter either");
     }
 
     @Test
@@ -388,8 +388,7 @@ class TestConditions {
                                                           + KEEP.substring(9))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'kv' lets text in its conditions, which is no function: conditions can neither"
-                            + " write nor change anything, and their let binds names with pure functions"
-                            + " (design 51 §6.4)");
+                            + " write nor change anything, and their let binds names with pure functions");
         assertThatThrownBy(() -> compile(tokens("strict", "{\"let\": [{\"upper-case\": {\"select\": ["
                                                           + group(1) + "]}}], \"test\": " + KEEP.substring(9))))
                 .isInstanceOf(ConfigException.class)
@@ -562,13 +561,12 @@ class TestConditions {
         assertThatThrownBy(() -> compile(document))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' has conditions, but it is the document's template, matched once, and has"
-                            + " no match for conditions to test (design 51 §6.3)");
+                            + " no match for conditions to test");
         final String named = tokens("strict", KEEP).replace("\"match\": {\"regex\": {\"pattern\": \"([^;]*);\"}}",
                 "\"match\": {\"conditions\": " + KEEP + "}");
         assertThatThrownBy(() -> compile(named))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'other' has conditions, but no match for them to test: it is called by name"
-                            + " (design 51 §6.3)");
+                .hasMessage("Template 'other' has conditions, but no match for them to test: it is called by name");
     }
 
     private static byte[] concat(final byte[] a, final byte[] b) {

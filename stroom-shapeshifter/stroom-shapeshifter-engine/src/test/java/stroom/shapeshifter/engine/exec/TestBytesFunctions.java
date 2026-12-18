@@ -175,7 +175,7 @@ class TestBytesFunctions {
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' hands bytes to 'upper' as argument 1, which takes string: bytes go only"
                             + " where a function takes bytes; read them with bytes and a limit to hand it text"
-                            + " (design 51 M5).");
+                            + ".");
     }
 
     @Test
@@ -184,7 +184,7 @@ class TestBytesFunctions {
 
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' writes what 'letters' returns, which is bytes, not text: bind it to a"
-                            + " name declared bytes (design 51 M5).");
+                            + " name declared bytes.");
     }
 
     @Test
@@ -213,7 +213,7 @@ class TestBytesFunctions {
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' hands bytes to 'anything' as argument 1, which takes any: bytes go only"
                             + " where a function takes bytes; read them with bytes and a limit to hand it text"
-                            + " (design 51 M5).");
+                            + ".");
     }
 
     @Test
@@ -223,7 +223,7 @@ class TestBytesFunctions {
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' hands bytes to 'counted' as argument 1, which takes sequence: bytes go"
                             + " only where a function takes bytes; a sequence takes a name declared a list or a set"
-                            + " (design 51 M5).");
+                            + ".");
     }
 
     @Test
@@ -234,7 +234,7 @@ class TestBytesFunctions {
 
         assertThatThrownBy(() -> compile("[]", show)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'show' binds the bytes 'letters' returns to 'p', a parameter or a loop's name:"
-                            + " bytes are bound only to a name declared bytes (design 51 M5).");
+                            + " bytes are bound only to a name declared bytes.");
     }
 
     @Test
@@ -246,7 +246,7 @@ class TestBytesFunctions {
 
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' binds the bytes 'letters' returns to 'w', a parameter or a loop's name:"
-                            + " bytes are bound only to a name declared bytes (design 51 M5).");
+                            + " bytes are bound only to a name declared bytes.");
     }
 
     @Test
@@ -263,14 +263,14 @@ class TestBytesFunctions {
 
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' calls function 'read', which says it returns a reader's events: only a"
-                            + " format's call returns them (design 51 M20).");
+                            + " format's call returns them.");
     }
 
     @Test
     void noSignatureTakesEvents() {
         assertThatThrownBy(() -> Signature.of(Kind.STRING, Kind.EVENTS))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("A signature returns a reader's events and takes none (design 51 M16)");
+                .hasMessage("A signature returns a reader's events and takes none");
     }
 
     private static String kindOf(final TypedValue value) {

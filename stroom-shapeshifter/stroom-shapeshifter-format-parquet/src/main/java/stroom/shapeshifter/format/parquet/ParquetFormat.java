@@ -29,8 +29,7 @@ import java.util.Map;
 /// anything outside it can name, the other its Guice module, [ParquetFormatModule]. The reader is
 /// parquet-java's, and it and everything it does are the package's own (ruling 3). It seeks,
 /// reading its footer first, in a stream that seeks ([ParquetStream]); a stream read once in order
-/// it holds whole, as JSON and XML do, which a run never hands it: the engine refuses a run that
-/// would (design 51 M1).
+/// it holds whole, which a run never hands it: the engine refuses a run that would (design 51 M1).
 public final class ParquetFormat implements RecordFormat {
 
     /// The format, as Stroom's Guice or a test's registry makes it: it holds nothing, so one serves
@@ -81,7 +80,8 @@ public final class ParquetFormat implements RecordFormat {
 
     @Override
     public RecordReader reader(final List<Pick> picks, final Map<String, String> options) {
-        // Group 0 is never made, so whether a template reads it does not matter (ruling 2)
+        // No image is made, a row having no bytes of its own (ruling 2), so whether a template reads
+        // one does not matter; group 0, the row, is made where a pick reads it (design 52 F3)
         return new ParquetReader(picks);
     }
 }

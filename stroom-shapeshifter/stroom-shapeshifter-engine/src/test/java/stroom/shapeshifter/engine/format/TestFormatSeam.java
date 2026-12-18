@@ -135,6 +135,21 @@ class TestFormatSeam {
                 .isEqualTo("stroom/shapeshifter/format/keyvalue/");
     }
 
+    /// The worked example of writing a reader (`docs/writing-a-reader.md`), a format in the engine's
+    /// tests, keeps to the seam a format module is held to, so that it is a model to copy.
+    @Test
+    void theWorkedExampleKeepsToTheSeam() {
+        final String example = "stroom/shapeshifter/engine/fixture/keyvalue/";
+        final List<ClassModel> models = Stream.of("KeyValueFormat", "KeyValueReader", "KeyValueRecords")
+                .map(name -> testClass(example + name))
+                .toList();
+
+        assertThat(models).allSatisfy(model -> assertThat(outsideTheSeam(model, example))
+                .as(model.thisClass().asInternalName()).isEmpty());
+        assertThat(kinds(models).get(Kind.FORMAT)).containsExactly(example + "KeyValueFormat");
+        assertThat(kinds(models).get(Kind.OTHER)).isEmpty();
+    }
+
     @Test
     void theSeamTheModulesPackageTheNamedFewAndTheirNestedTypesPassAndCommentsAndTextAreNoReference() {
         assertThat(outsideTheSeam(fixture("StaysInside"), FIXTURES)).isEmpty();
@@ -364,8 +379,13 @@ class TestFormatSeam {
     }
 
     private static ClassModel fixture(final String name) {
-        try (InputStream in = TestFormatSeam.class.getResourceAsStream("/" + FIXTURES + name + ".class")) {
-            assertThat(in).as("the fixture class %s", name).isNotNull();
+        return testClass(FIXTURES + name);
+    }
+
+    // A class of the engine's tests, by its internal name
+    private static ClassModel testClass(final String name) {
+        try (InputStream in = TestFormatSeam.class.getResourceAsStream("/" + name + ".class")) {
+            assertThat(in).as("the test class %s", name).isNotNull();
             return ClassFile.of().parse(in.readAllBytes());
         } catch (final IOException e) {
             throw new UncheckedIOException(e);

@@ -358,3 +358,91 @@ that fails without the fix:
 
 The fifth point needs no code change: `stroom-shapeshifter/docs/` and the new test files are
 untracked, and the pipeline module's tests need them, so they go into the commit with the rest.
+
+## 9. Slice 2, native readers: what it found
+
+*Done, 2026-12-18.* The author's chapter is [docs/02-native-readers.md](../docs/02-native-readers.md),
+ten examples; the developer's is [docs/writing-a-reader.md](../docs/writing-a-reader.md). `TestDocs` now
+also takes `text refused`, for a project its compile refuses, as many of the readers' rules are.
+
+The developer's chapter has a worked example, `kv` (a line of `key=value` pairs a value), in the
+engine's tests (`fixture/keyvalue`): three classes built from the chapter, tested through compiled
+projects by `TestKeyValueFormat`, and held to the format seam by `TestFormatSeam`, which a
+reference into the engine past the seam fails. Writing it found nothing the seam lacks for a
+text format; registering a format is five lines outside its module (settings, `stroom-app`'s
+build and two Guice modules, the pipeline's test registry), which is wiring and not a hole. No
+shipped format takes an option, so Avro's or protobuf's schema will be the first.
+
+The 78 rows were checked by three agents reading each ruling, its code and its test; an
+independent reviewer read the three readers against the chapter. 73 rows' code agrees with the
+ruling, 1 partly (51/§5.5-a: a format's purity is documented, and nothing yet depends on it), 4
+have none to agree; 3 statuses were corrected (42/R4 is amended by 50/S8 and 53/R5; 42/§3-b by
+50 §14 1a, a failing source throws; 51/§11.3-3b-b is replaced by 4f). 69 rows have a proving test
+with a mutation proposed for it (§9.5).
+
+### 9.1 Found while writing
+
+*All fixed but S2-5 and S2-6, which are held as they are (§9.4).*
+
+| # | What | Where |
+|---|---|---|
+| S2-1 | **35 author-facing messages end with a design reference**, "(design 51 M14)" and the like, mostly the compile's refusals and warnings (`ReferenceCheck` 18, `TemplateUses`, `BodyCompiler`, `Compiler`, `Template`, `Signature`, `Comparisons`). An author cannot use one. | engine and config main |
+| S2-2 | Group 0 described as the image, though design 52 F3 made it the record and `image()` separate: `ParquetFormat` ("Group 0 is never made"), `TestParquetFormat` ("Group 0 asked for, and still never made", where the helper asks for an image), `TestJsonRecords.groupZeroIsTheCompactFormOnlyWhereTheTemplateReadsIt` and `TestXmlRecords.groupZeroIsTheRecordsOwnBytesWhereItLies` (both assert `image()`), `TestShapeshifterFormats`' "its group 0 is its own bytes (X5)". Designs 42 (X5, ruling 2), 50 and 51 §6.7 say the same, unamended. | format modules, designs |
+| S2-3 | `JsonFormat`, `XmlFormat` and `ParquetFormat` javadoc say JSON and XML hold a stream whole "until phase 3"; they read forward. | format modules |
+| S2-4 | `Route`'s refusal of an empty route says "leave select out"; a path match has no select, and the root is `"match": "path"`. | config `Route.java` |
+| S2-5 | 51/M24 says bytes are read "by the format's own reckoning (a byte order mark, then UTF-8)"; JSON refuses bytes that look like UTF-16 or UTF-32 rather than reading by their mark, and no test reads a JSON input that opens with a UTF-8 mark. | JSON reader |
+| S2-6 | The JSON reader's unreadable message counts "byte N of the line", the XML reader's "character N of the line". | readers |
+
+### 9.2 Faults
+
+| # | Fault | Fix |
+|---|---|---|
+| S2-7 | **XML gathered an element's text without bound, and where nothing read it.** A value's text, its `#text`, and an element's own text were built of every text event, past Woodstox's limit, which bounds one event, not an element's many (text between children); and an element with children whose `#text` no template reads still gathered it all, against the chapter's "builds only what templates read". | Text is gathered only while it may be the value, or where `#text` is read, and is bounded by the reader's limit: past it the record is unreadable where it lies. `TestXmlRecords#aTextOfManyEventsLongerThanTheLimitIsUnreadable`, `#aTextNothingReadsBesideChildrenIsNotHeld`; each half's mutant caught. |
+| S2-8 | **The chapter overstated three things**: an XML image is the input's bytes only where the input is UTF-8 (else those bytes decoded, as UTF-8); a JSON fraction is a double, as near as one holds it, the text kept only where a number overflows a long or a double; and the 256 MiB bound is JSON's and XML's, a Parquet row group being what its writer made it. | Chapter corrected. |
+| S2-9 | **An encoding over text reached at run time is not refused**, as `BodyCompiler`'s comment said it was: text from a variable or a template's parameter is UTF-8 bytes by then, and is read as the encoding the call gives. The compile refuses the cases it can see (a literal, text joined, a record's field). | Comment and chapter say what happens. A run-time refusal would need a tag on bytes saying they were text, which one bytes type (51 M5) has not got; not added. The review proposed one, refusing a value that is not bytes: tried, it never fires, since text a parameter holds is the same `Utf8Bytes` a capture is. |
+
+### 9.3 Tests missing (from the rows), added
+
+42/R2 (Parquet makes no `image()`: `TestParquetFormat#itsReaderReadsAStreamNeverMakingAnImage`
+now asks for it), 42/PQ3 (a bad page in a later row group comes after the rows before it:
+`TestParquetRecords#aBadPageInALaterRowGroupComesAfterTheRowsBeforeIt`), 42/§9d-a (parquet-java
+without its POMs' dependencies: `TestParquetFormat#parquetJavaBringsNothingItsPomsWouldAdd`, on
+commons-pool, which turning parquet-hadoop transitive brings), and S2-5's UTF-8 mark
+(`TestJsonRecords#aUtf8ByteOrderMarkIsPassedOver`).
+
+### 9.4 Wording, and what is kept
+
+- **S2-1**: the design references are gone from 35 messages in engine and config main code, and
+  from the tests that quote them; the chapter's refused example with them.
+- **S2-2, S2-3, S2-4**: fixed as the table says; the test names renamed
+  (`anImageIsTheCompactFormOnlyWhereTheTemplateReadsIt`, `anImageIsTheRecordsOwnBytesWhereItLies`),
+  and the empty route now says the root is `"match": "path"`.
+- **50/S1's names**: `TestStreamRoot#aCallOnTheInputInTheDocumentReadsTheInput`, and
+  `TestParquetRead`'s four "...ArmsGolden" tests renamed for the call; `fixtures/status.txt`'s three
+  "match a json/xml arm" notes say the input is read by a call into path templates.
+- **The declaration form's help** says `bytes`, not `stream`.
+- **S2-5, kept**: JSON's own reckoning, as M24 has it, is RFC 8259's: JSON exchanged is UTF-8, a
+  UTF-8 mark is passed over, and bytes that open as UTF-16 or UTF-32 are refused. An author with
+  such bytes names their encoding on the call. M24's "a byte order mark" is read so.
+- **S2-6, kept**: Jackson places a fault by byte and Woodstox by character, and each message says
+  which it counts. Both are tested as they are.
+- **Kept**: JSON's image buffer and XML's kept bytes keep their peak capacity for the rest of a
+  reading; both are bounded by the limit.
+
+### 9.5 The review
+
+A review of the slice's changes found two faults, both fixed with a test that fails without the
+fix: a `#text` record past the limit was placed where the record before it lay (or nowhere), not
+at its element (`TestXmlRecords#aTextRecordLongerThanTheLimitIsPlacedAtItsElement`); and the `kv`
+example, which the developer's chapter says to copy, held a line without bound, against the
+chapter's own rule (`TestKeyValueFormat#aLineLongerThanTheLimitIsUnreadableAndTheNextIsRead`). It
+also found an assertion the S2-1 strip had emptied (restored in full), refused doc examples whose
+other blocks went unchecked (`TestDocs` now refuses them), and an undocumented constructor. It
+re-raised S2-9, which stays as it is.
+
+### 9.6 Mutations
+
+The 69 proposed mutations, run one at a time against the tests each row names and then the
+module: 68 caught (50/S7's by the module's other tests). 51/§11.4-4b2-1's survived, and was
+equivalent: two routes ending at one state returned early as a clash, which the check after the
+loop finds anyway, a route ending beside anything else. The early return is deleted.

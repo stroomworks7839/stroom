@@ -138,7 +138,7 @@ class TestStreamReferences {
                            + "bytes are captured into bytes, handed to a byte mode by apply-templates or to a "
                            + "format's call, compared with eq or ne, passed to a called template's parameter, "
                            + "measured with size, cut with slice, or read with bytes and a limit, which reads them as "
-                           + "text (design 51 M5).");
+                           + "text.");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"slice\": {\"of\": \"payload\", \"from\": 1}}]}}]"))
                 .startsWith("Template 'line' slices bytes where text is wanted");
         assertThat(refusal(PAYLOAD, "[{\"append\": {\"name\": \"seen\", \"select\": {\"parts\": "
@@ -162,7 +162,7 @@ class TestStreamReferences {
         // A cast has nothing to convert
         assertThat(refusal("[{\"name\": \"payload\", \"select\": {\"group\": 1}, \"as\": \"number\"}]", "[]"))
                 .isEqualTo("Template 'line' casts its capture into 'payload', which is declared as bytes: bytes "
-                           + "are kept as they are, with nothing for a cast to convert (design 51 M5).");
+                           + "are kept as they are, with nothing for a cast to convert.");
     }
 
     @Test

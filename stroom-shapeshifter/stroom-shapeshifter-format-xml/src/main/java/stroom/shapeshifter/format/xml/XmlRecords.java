@@ -260,8 +260,9 @@ final class XmlRecords implements Records {
                 return UNREADABLE;
             }
             return pick;
-        } catch (final Verbatim.TooLarge e) {
-            // A record kept from a stream read forward, past what it may hold, as its image is
+        } catch (final Verbatim.TooLarge | TextTooLarge e) {
+            // A record kept from a stream read forward, past what it may hold, as its image is; or
+            // an element's text, gathered from many, past what a text may be
             problem = "the XML cannot be read at byte " + start + " of its content (" + characters.place(start)
                       + "): " + e.getMessage();
             end = start;
@@ -536,6 +537,8 @@ final class XmlRecords implements Records {
             } else if (passing) {
                 passContent(text);
             } else if (text != Routes.NONE) {
+                // Placed at the element, should its text be too much to read
+                start = pendingStart;
                 final TypedValue own = ownText();
                 pend(text, own, own != null && copies(text) ? asText(own) : null);
             } else {
@@ -819,7 +822,7 @@ final class XmlRecords implements Records {
                     }
                     case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> {
                         if (text != null) {
-                            text.append(reader.getText());
+                            gather(text);
                         }
                     }
                     default -> {
@@ -890,7 +893,7 @@ final class XmlRecords implements Records {
                     children = true;
                     reader.skipElement();
                 }
-                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> text.append(reader.getText());
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> gather(text);
                 default -> {
                     // Comments and instructions are nothing
                 }
@@ -948,6 +951,10 @@ final class XmlRecords implements Records {
                     children = true;
                     if (map == null) {
                         map = new TypedValue.Map();
+                        if (projection.member(TEXT) == null) {
+                            // A map now, whose #text nothing reads: what was gathered is let go
+                            text.setLength(0);
+                        }
                     }
                     final Projection child = projection.member(reader.getLocalName());
                     if (child == null) {
@@ -960,7 +967,13 @@ final class XmlRecords implements Records {
                         }
                     }
                 }
-                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> text.append(reader.getText());
+                case XMLStreamConstants.CHARACTERS, XMLStreamConstants.SPACE -> {
+                    // Text is the element's value while it has no attributes or children, and its
+                    // #text beside them only where that is read: else it is passed over unheld
+                    if (map == null || projection.member(TEXT) != null) {
+                        gather(text);
+                    }
+                }
                 default -> {
                     // Comments and instructions are nothing
                 }
@@ -974,6 +987,17 @@ final class XmlRecords implements Records {
         }
         map.markElement();
         return map;
+    }
+
+    // The text event the parser is at, added to an element's text, which may be no longer than the
+    // limit: Woodstox bounds a text, joined across comments, and an element's text is any number of
+    // them, one between each of its children
+    private void gather(final StringBuilder text) {
+        final String more = reader.getText();
+        if ((long) text.length() + more.length() > limit) {
+            throw new TextTooLarge(limit);
+        }
+        text.append(more);
     }
 
     // A child's value beside those of its name already read: the one value, or a list of them
@@ -1069,6 +1093,14 @@ final class XmlRecords implements Records {
         } catch (final XMLStreamException | IOException e) {
             // Nothing is held: a region held is the caller's, and a stream's source has been
             // let go of as far as it can be, a failure of it the input's, which is unchecked
+        }
+    }
+
+    // An element's text, gathered, past the most a text may be: the record is unreadable where it lies
+    private static final class TextTooLarge extends RuntimeException {
+
+        private TextTooLarge(final int limit) {
+            super("an element's text is more than " + limit + " characters, the most a text read holds");
         }
     }
 }

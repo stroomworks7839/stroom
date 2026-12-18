@@ -34,8 +34,7 @@ public record Signature(int minArgs, int maxArgs, List<Kind> argKinds, Kind resu
         }
         argKinds = List.copyOf(argKinds);
         if (argKinds.contains(Kind.EVENTS)) {
-            throw new IllegalArgumentException("A signature returns a reader's events and takes none (design 51"
-                                               + " M16)");
+            throw new IllegalArgumentException("A signature returns a reader's events and takes none");
         }
     }
 

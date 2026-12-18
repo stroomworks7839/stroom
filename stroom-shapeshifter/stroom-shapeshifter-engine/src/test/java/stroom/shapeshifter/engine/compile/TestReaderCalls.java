@@ -78,13 +78,11 @@ class TestReaderCalls {
     private static final String READ_WHOLE = "Template 'source' reads 'read', a reader's events, other than"
                                              + " whole: they are dispatched by an apply-templates that selects"
                                              + " them, walked by a for-each that selects them, or handed on by"
-                                             + " name alone, as a parameter or a value put, appended or inserted"
-                                             + " (design 51 M16)";
+                                             + " name alone, as a parameter or a value put, appended or inserted";
 
     private static final String HANDED_ON = "Template 'source' calls lines and hands its events, 'read', on:"
                                             + " where they are dispatched or walked, a reader is made for them as"
-                                            + " the run goes, rather than when the project compiles (design 51"
-                                            + " step 3c).";
+                                            + " the run goes, rather than when the project compiles.";
 
     private static final FunctionRegistry FUNCTIONS = FunctionRegistry.of(
             FunctionDefinition.of("upper", Signature.of(Kind.STRING, Kind.STRING), Purity.PURE,
@@ -150,7 +148,7 @@ class TestReaderCalls {
             assertThatThrownBy(() -> compile(body))
                     .isInstanceOf(ConfigException.class)
                     .hasMessage("Template 'source' binds 'read' again, the name it binds a reader's events to: a"
-                                + " reader's events have a name of their own (design 51 M16).");
+                                + " reader's events have a name of their own.");
         }
     }
 
@@ -172,7 +170,7 @@ class TestReaderCalls {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' hands 'read', a reader's events, to an apply-templates as its"
                             + " parameter 'rows', where the compile does not follow what the templates it reaches"
-                            + " read of them: hand them to a call-template (design 51 step 3c)");
+                            + " read of them: hand them to a call-template");
     }
 
     @Test
@@ -216,7 +214,7 @@ class TestReaderCalls {
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' sorts its walk of 'read', a reader's events, whose items are read one"
                             + " at a time as they stream: append them to a declared list and sort a walk of that"
-                            + " (design 51 step 4f).");
+                            + ".");
     }
 
     /// A reader's events are no collection to change.
@@ -228,7 +226,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' clears 'read', a reader's events, which are dispatched with"
-                            + " apply-templates or walked with for-each, and are no collection (design 51 M16)");
+                            + " apply-templates or walked with for-each, and are no collection");
     }
 
     @Test
@@ -303,7 +301,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(body, "[{\"name\": \"items\", \"type\": \"list\"}]"))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' binds 'read' in place, the name it binds a reader's events to: a"
-                            + " reader's events have a name of their own (design 51 M16).");
+                            + " reader's events have a name of their own.");
     }
 
     @Test
@@ -312,7 +310,7 @@ class TestReaderCalls {
                 .extracting(Message::text)
                 .containsExactly("Template 'line' calls lines and binds its events to 'read', which no"
                                  + " apply-templates in it dispatches and no for-each in it walks: the reader is"
-                                 + " never read (design 51 M16).");
+                                 + " never read.");
         assertThat(compileWith("[]", Map.of("LINE_BODY", then(call("lines", DOCUMENT, null, null), DISPATCH)))
                 .warnings()).isEmpty();
     }
@@ -364,8 +362,7 @@ class TestReaderCalls {
     void optionsOnAFunctionAreRefused() {
         assertThatThrownBy(() -> compile(call("upper", DOCUMENT, "{\"separator\": \";\"}", null)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' gives function 'upper' options, which only a format's call takes"
-                            + " (design 51 M16, M24)");
+                .hasMessage("Template 'source' gives function 'upper' options, which only a format's call takes");
     }
 
     @Test
@@ -373,7 +370,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(call("upper", DOCUMENT, "{\"separator\": \";\"}", "utf-8")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' gives function 'upper' options and an encoding, which only a"
-                            + " format's call takes (design 51 M16, M24)");
+                            + " format's call takes");
     }
 
     @Test
@@ -388,8 +385,7 @@ class TestReaderCalls {
     void anEncodingOnAFunctionIsRefused() {
         assertThatThrownBy(() -> compile(call("upper", DOCUMENT, null, "utf-8")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' gives function 'upper' an encoding, which only a format's call takes"
-                            + " (design 51 M16, M24)");
+                .hasMessage("Template 'source' gives function 'upper' an encoding, which only a format's call takes");
     }
 
     @Test
@@ -411,7 +407,7 @@ class TestReaderCalls {
         assertThatThrownBy(() -> compile(call("columns", DOCUMENT, null, "utf-8")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' calls columns with an encoding, and columns is binary: it reads its"
-                            + " bytes as they are, its text as its specification says (design 51 M24)");
+                            + " bytes as they are, its text as its specification says");
     }
 
     /// An encoding says what bytes are in: over text, characters already, it is refused where the
@@ -420,7 +416,7 @@ class TestReaderCalls {
     void anEncodingOverTextIsRefused() {
         final String refused = "Template 'source' calls lines with utf-16le over text, which is characters"
                                + " already: an encoding says what bytes are in, so give it over bytes, or leave"
-                               + " it out (design 51 M24)";
+                               + " it out";
         assertThatThrownBy(() -> compile(call("lines", "{\"parts\": [{\"text\": \"a;b\"}]}", null, "utf-16le")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage(refused);

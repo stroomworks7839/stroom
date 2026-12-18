@@ -939,7 +939,7 @@ final class BodyCompiler {
             if (refused != null) {
                 throw new ConfigException("Template '" + template + "' lets " + spelling(node) + " in its conditions, "
                                           + refused + ": conditions can neither write nor change anything, and their"
-                                          + " let binds names with pure functions (design 51 §6.4)");
+                                          + " let binds names with pure functions");
             }
         }
         return compile(let);
@@ -1015,7 +1015,7 @@ final class BodyCompiler {
         if (!given.isEmpty()) {
             throw new ConfigException("Template '" + template + "' gives function '" + value.function() + "' "
                                       + String.join(" and ", given)
-                                      + ", which only a format's call takes (design 51 M16, M24)");
+                                      + ", which only a format's call takes");
         }
         final Signature signature = definition.signature();
         arity("Function", value, signature);
@@ -1067,15 +1067,16 @@ final class BodyCompiler {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
                                       + encoding.label() + " over text, which is characters already: an"
                                       + " encoding says what bytes are in, so give it over bytes, or leave"
-                                      + " it out (design 51 M24)");
+                                      + " it out");
         }
         return new CompiledOp.CallReader(RefCompiler.compile(value.select().getFirst(), names), encoding,
                 names.intern(value.name()), format, value.options());
     }
 
     // Whether what a reader's call reads is text however the run goes: a literal, text joined to
-    // anything, or a record's field, which its reader decoded. Anything else may be bytes, and the
-    // run refuses text it is handed with an encoding
+    // anything, or a record's field, which its reader decoded. Anything else may be bytes, and is
+    // taken to be: at run time text and bytes are one kind of value, and the call's encoding says
+    // what they are in
     private boolean isText(final RefExpression select) {
         if (select.parts().size() > 1) {
             return true;
@@ -1093,7 +1094,7 @@ final class BodyCompiler {
         if (format.binary()) {
             throw new ConfigException("Template '" + template + "' calls " + format.name() + " with an encoding,"
                                       + " and " + format.name() + " is binary: it reads its bytes as they are,"
-                                      + " its text as its specification says (design 51 M24)");
+                                      + " its text as its specification says");
         }
         final Encoding encoding = Encoding.fromLabel(value.encoding());
         if (encoding == null || encoding == Encoding.AUTO) {

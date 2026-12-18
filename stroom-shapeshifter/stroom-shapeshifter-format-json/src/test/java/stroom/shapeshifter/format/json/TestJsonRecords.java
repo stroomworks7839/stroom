@@ -269,7 +269,7 @@ class TestJsonRecords {
     }
 
     @Test
-    void groupZeroIsTheCompactFormOnlyWhereTheTemplateReadsIt() {
+    void anImageIsTheCompactFormOnlyWhereTheTemplateReadsIt() {
         final String json = "{ \"a\" : 1.50,\n  \"b\": [ true , null ],\"c\":\"x\\/y\\u0041\", "
                             + "\"d\": 18446744073709551615 }";
 
@@ -329,6 +329,24 @@ class TestJsonRecords {
         // The x is the line's ninth character, and eleven bytes precede it.
         assertThat(reads).extracting(Read::problem).singleElement().asString()
                 .startsWith("the JSON cannot be read at byte 11 of its content (line 1, byte 11 of the line): ");
+    }
+
+    /// JSON is UTF-8 (RFC 8259 §8.1), and a UTF-8 byte order mark before it is passed over: the
+    /// record is read, and placed by the bytes after the mark.
+    @Test
+    void aUtf8ByteOrderMarkIsPassedOver() {
+        final byte[] json = "{\"a\": 1}".getBytes(StandardCharsets.UTF_8);
+        final byte[] data = new byte[json.length + 3];
+        data[0] = (byte) 0xEF;
+        data[1] = (byte) 0xBB;
+        data[2] = (byte) 0xBF;
+        System.arraycopy(json, 0, data, 3, json.length);
+
+        final List<Read> reads = readAll(reader(Route.ROOT, List.of("a"), false), data, 0, data.length, 2);
+
+        assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD);
+        assertThat(reads.getFirst().groups()[1]).isEqualTo(integer(1));
+        assertThat(reads.getFirst().start()).isEqualTo(3L);
     }
 
     @Test

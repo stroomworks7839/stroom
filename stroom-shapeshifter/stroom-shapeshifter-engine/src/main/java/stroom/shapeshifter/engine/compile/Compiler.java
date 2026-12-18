@@ -147,7 +147,7 @@ public final class Compiler {
         if (source == Encoding.AUTO) {
             throw new ConfigException("A configuration is compiled for a reading, and 'auto' is "
                                       + "an instruction rather than one: settle the encoding "
-                                      + "against the input before compiling (design 32)");
+                                      + "against the input before compiling");
         }
         // A call names a function or a format, which no name may be both (design 51 M20); said as
         // a compile's refusals are, where the editor shows them
@@ -294,8 +294,7 @@ public final class Compiler {
         // A template with no match is refused one by the model
         if (template.match() instanceof MatchExpression.Source) {
             throw new ConfigException("Template '" + template.name() + "' has conditions, but it is the document's"
-                                      + " template, matched once, and has no match for conditions to test (design 51"
-                                      + " §6.3)");
+                                      + " template, matched once, and has no match for conditions to test");
         }
         final int groups = names.groupReads();
         names.instruction("conditions");
@@ -455,7 +454,7 @@ public final class Compiler {
         }
         if (template.match() instanceof MatchExpression.Source) {
             throw new ConfigException("Template '" + template.name() + "' counts its parent's matches, but it is"
-                                      + " the document's template, matched once, with no parent (design 51 M10)");
+                                      + " the document's template, matched once, with no parent");
         }
         return limits.onlyMatch().stream().mapToInt(Integer::intValue).sorted().toArray();
     }

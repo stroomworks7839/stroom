@@ -52,8 +52,7 @@ class TestParquetFormatCalled {
 
     private static final String HANDED_ON = "Warning\tTemplate 'source' calls parquet and hands its events,"
                                             + " 'rows', on: where they are dispatched or walked, a reader is made"
-                                            + " for them as the run goes, rather than when the project compiles"
-                                            + " (design 51 step 3c).";
+                                            + " for them as the run goes, rather than when the project compiles.";
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder().register(new ParquetFormat()).build();
 

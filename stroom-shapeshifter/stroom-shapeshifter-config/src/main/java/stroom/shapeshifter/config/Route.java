@@ -56,7 +56,8 @@ public record Route(List<Step> steps) {
     public static Route parse(final String text) {
         if (text == null || text.isEmpty()) {
             throw new ConfigException(
-                    "An empty route is no route: leave select out to read the value a route starts at");
+                    "An empty route is no route: a path match with none, \"match\": \"path\", reads the value"
+                    + " a route starts at");
         }
         if (text.charAt(0) == '$') {
             throw refused(text, 0, "a route has no '$': it starts at the value it is read from, so '"

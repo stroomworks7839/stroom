@@ -255,8 +255,7 @@ class TestStreamDispatch {
                             + "which reads records: call a format on the bytes and dispatch its events: bytes are "
                             + "captured into bytes, handed to a byte mode by apply-templates or to a format's call, "
                             + "compared with eq or ne, passed to a called template's parameter, measured with size, "
-                            + "cut with slice, or read with bytes and a limit, which reads them as text (design 51 "
-                            + "M5).");
+                            + "cut with slice, or read with bytes and a limit, which reads them as text.");
     }
 
     @Test
