@@ -1330,6 +1330,10 @@ gives an apply its own scope and which the xmlbench challengers use. Whether a p
 from a mode name should remain the rule, or a field should say it, is a question of its own,
 not this ruling's.
 
+*Amended 2026-09-14, by commit a25afd3c65 rather than a ruling:* the `__rec_` prefix went too. It
+had been dead since design 35 phase 3 removed the recursive push; a template applying its own
+mode recurses, and `max_depth` cuts it.
+
 **Consequences:** no golden moved; the DS3 migration and every fixture read as before. The
 design 28 audit's two accepted notes on the form — the conditional reserved-mode refusal and
 first-wins dispatch on a shared name — go with it.

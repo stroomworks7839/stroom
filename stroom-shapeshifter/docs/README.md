@@ -12,10 +12,11 @@ Shapeshifter does.
 |---|---|
 | [Input and streaming](01-input-and-streaming.md) | How a project reads its input: the window, what happens to content nothing matches, reading the input more than once, encodings, and how output leaves |
 | [Native readers](02-native-readers.md) | Reading JSON, XML and Parquet with a reader: calling one, picking records by route, a record's values, walking a reader's items, and what a reader holds |
+| [Matches and conditions](03-matches-and-conditions.md) | How templates are chosen: the kinds of match, how a mode's templates are tried, how many times a template matches, and the conditions it tests |
 | [Writing a reader](writing-a-reader.md) | *For developers:* the contract a format meets to be called as a reader, with a worked example |
 
-More chapters follow as the review in design 53 reaches them: matches and conditions, what a
-template's body can do, and output and the editor.
+More chapters follow as the review in design 53 reaches them: what a template's body can do, and
+output and the editor.
 
 ## Reading an example
 

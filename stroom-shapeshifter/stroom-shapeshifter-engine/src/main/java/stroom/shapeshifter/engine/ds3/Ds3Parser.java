@@ -215,7 +215,7 @@ public final class Ds3Parser {
             }
             if ("matchOrder".equals(name)) {
                 throw new ConfigException("<" + owner + "> attribute 'matchOrder' is not imported; "
-                                          + "the engine's dispatch attribute owns this — see E18/E20");
+                                          + "the engine's dispatch attribute owns this");
             }
             throw new ConfigException("Unknown attribute '" + name + "' on <" + owner + ">");
         }

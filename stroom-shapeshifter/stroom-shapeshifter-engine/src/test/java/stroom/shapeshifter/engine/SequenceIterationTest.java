@@ -224,43 +224,6 @@ class SequenceIterationTest {
     }
 
     @Test
-    void accumulatingUnderAChunkedRootStopsTheRun() {
-        // A classify root is read in pieces whose counters restart, so an accumulation there
-        // would summarise the last piece while presenting itself as a summary of the input.
-        final String json = withSource(
-                "\"dispatch\": \"classify\", \"buffer_size\": 8", "{\"text\": \"\"}");
-        assertThat(messagesFrom(json, "aaaa\nbbbb\ncccc\ndddd\n"))
-                .anyMatch(m -> m.severity() == Severity.FATAL
-                               && m.text().contains("classify or any root"));
-    }
-
-    @Test
-    void perRecordListIsFineUnderAChunkedRoot() {
-        // It crosses no record boundary, so it cannot be summarised wrongly — and was being
-        // refused fatally for a hazard it does not have (phase 6 audit).
-        final String json = """
-                {"name": "t", "version": 5,
-                 "source": {"dispatch": "classify", "buffer_size": 8},
-                 "templates": [
-                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
-                   "match": "source",
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                             "mode": "doc"}}]},
-                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "doc",
-                   "declarations": [{"name": "f", "type": "scalar"}, {"name": "parts", "type": "list"}],
-                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
-                   "captures": [{"name": "f", "select": {"group": 1}}],
-                   "body": [
-                     {"tokenize": {"select": [{"parts": [{"capture": {"var_id": "f",
-                        "group": 0}}]}], "delimiter": ",", "name": "parts"}},
-                     {"for-each": {"select": "parts", "as": "p", "body": [
-                        {"value-of": {"parts": [{"capture": {"var_id": "p", "group": 0}}]}},
-                        {"text": "."}]}}]}]}
-                """;
-        assertThat(messagesFrom(json, "a,b\n")).noneMatch(m -> m.severity() == Severity.FATAL);
-    }
-
-    @Test
     void orderedRootAccumulatesNormally() {
         final String json = withSource("\"buffer_size\": 8",
                 "{\"value-of\": {\"parts\": [{\"size\": {\"of\": \"items\"}}]}}");

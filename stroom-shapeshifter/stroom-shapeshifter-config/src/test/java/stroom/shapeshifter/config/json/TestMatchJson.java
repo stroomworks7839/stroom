@@ -113,6 +113,21 @@ class TestMatchJson {
         assertThat(MatchJson.readConditions(JsonText.parse("\"all\""))).isNull();
     }
 
+    /// The comparisons are the six operators and no other spelling: the string-equality trio and the
+    /// numeric aliases are gone, and read as any unknown condition does.
+    @Test
+    void theRetiredComparisonSpellingsAreRefused() {
+        for (final String spelling : List.of("equals", "not-equals", "ref-equals", "greater-than", "less-than")) {
+            final String operands = "{\"left\": {\"value\": \"a\"}, \"right\": {\"value\": \"a\"}}";
+            final JsonValue node = JsonText.parse("{\"all\": {}, \"conditions\": {\"test\": {\"" + spelling
+                                                  + "\": " + operands + "}}}");
+            assertThatThrownBy(() -> MatchJson.readConditions(node))
+                    .as(spelling)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage("Unknown condition: " + spelling);
+        }
+    }
+
     @Test
     void conditionsWithoutATestOrWithAFieldTheyDoNotKnowAreRefused() {
         assertThatThrownBy(() -> MatchJson.readConditions(

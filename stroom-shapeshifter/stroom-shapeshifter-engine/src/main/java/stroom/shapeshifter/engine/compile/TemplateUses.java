@@ -138,12 +138,19 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
 
     /// D36's dispatch lint: a line-anchored pattern in a strict or lexer level draws a warning —
     /// the anchored question means it matches at the cursor only, and a line anchor does not
-    /// make it search line starts. It reads the compiled matches, so it runs after them.
+    /// make it search line starts. It reads the compiled matches, so it runs after them. The
+    /// default mode the input goes to when no document template dispatches it is one such level
+    /// where the source's dispatch is.
     static void lintDispatch(final Project project,
+                             final Reads reads,
                              final List<CompiledTemplate> templates,
                              final List<TemplateUses> uses,
                              final List<Message> warnings) {
         final Set<String> strictModes = new HashSet<>();
+        final Dispatch atTheRoot = Dispatch.effective(null, project);
+        if (defaultModeFromTheRoot(project, reads) && (atTheRoot == Dispatch.STRICT || atTheRoot == Dispatch.LEXER)) {
+            strictModes.add(null);
+        }
         for (final TemplateUses use : uses) {
             for (final OutputNode.ApplyDirective directive : use.applies()) {
                 final Dispatch effective = Dispatch.effective(directive.dispatch(), project);
@@ -158,8 +165,8 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                 && regex.pattern().leadingAnchor() == LeadingAnchor.LINE) {
                 warnings.add(new Message(Severity.WARNING, "Template '"
                         + compiledTemplate.template().name()
-                        + "' uses a line-anchored pattern in a strict level: it matches at the"
-                        + " cursor only, and the line anchor does not make it search line"
+                        + "' uses a line-anchored pattern in a mode dispatched strict or lexer: it matches at"
+                        + " the cursor only, and the line anchor does not make it search line"
                         + " starts. If line iteration is intended, add a line eater."));
             }
         }
@@ -176,12 +183,10 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
     /// once, before any level.
     ///
     /// @param project    the configuration
-    /// @param reads      what each dispatch reads, which says whether the document is a stream root
     /// @param conditionsReads the names each template's conditions read, by template name, its own left out
     /// @param writes     the names each template writes, by template name, its own left out
     /// @param warnings   where the warnings go
     static void lintAnyConditions(final Project project,
-                              final Reads reads,
                               final Map<String, Set<String>> conditionsReads,
                               final Map<String, Set<String>> writes,
                               final List<Message> warnings) {
@@ -197,9 +202,8 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
                 }
             }
         }
-        if (defaultModeFromTheRoot(project, reads) && Dispatch.effective(null, project) == Dispatch.ANY) {
-            anyModes.add(null);
-        }
+        // The input itself is never dispatched with any, which the root refuses: only an apply-templates
+        // puts a mode under any
         final Map<Template, Set<String>> within = new HashMap<>();
         for (final Template reader : project.templates()) {
             final Set<String> read = conditionsReads.get(reader.name());

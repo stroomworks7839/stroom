@@ -257,7 +257,7 @@ public final class Compiler {
         final List<TemplateUses> uses = TemplateUses.of(project);
         TemplateUses.resolveNames(project, uses);
         TemplateUses.refuseReservedMode(uses);
-        TemplateUses.lintDispatch(project, templates, uses, warnings);
+        TemplateUses.lintDispatch(project, dispatchReads, templates, uses, warnings);
         // A reader's refusals first: a mode its events reach is refused for what the reader finds
         // there, before the mode's kinds are compared
         TemplateUses.refuseReads(project, uses, dispatchReads);
@@ -346,6 +346,15 @@ public final class Compiler {
             throw new ConfigException("Template '" + template.name()
                                       + "' is marked consume but declares captures: an eater's"
                                       + " matches do not count, so there is no index to bind them at");
+        }
+        // Nor limits, which count matches: an eater's would count nothing
+        final Template.MatchLimits limits = template.matchLimits();
+        if (template.consume() && limits != null && (limits.minMatch() > 0
+                || limits.maxMatch() != Template.MatchLimits.UNLIMITED || limits.onlyMatch() != null
+                || limits.ofParent())) {
+            throw new ConfigException("Template '" + template.name()
+                                      + "' is marked consume but has match limits: an eater's matches"
+                                      + " do not count, so there is nothing for them to limit");
         }
     }
 

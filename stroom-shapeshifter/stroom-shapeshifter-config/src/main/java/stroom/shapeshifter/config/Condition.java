@@ -33,12 +33,9 @@ public sealed interface Condition {
     /// `ge`, XPath 2.0's value-comparison operators (design/17 §8). Same kind compares
     /// natively (`Int`↔`Real` promoting within the numeric kind), a cross-kind
     /// comparison is **false**, and the cast is explicit on the operand — there is no
-    /// coercion. The legacy spellings `greater-than` and `less-than` read as aliases
-    /// carrying the cast their semantics always implied, `as: "number"` on the left. The
-    /// string-equality trio — `equals`, `not-equals`, `ref-equals` — was
-    /// retired by design 35 phase 1: a string comparison is written as `eq` with
-    /// `as: "string"` on both sides, so that the comparison is said rather than implied
-    /// by a spelling.
+    /// coercion. There are no other spellings: a string comparison is written as `eq` with
+    /// `as: "string"` on both sides, and a numeric one with `as: "number"`, so that the
+    /// comparison is said rather than implied by a spelling.
     record Compare(Op op, Operand left, Operand right) implements Condition {
 
         public Compare {

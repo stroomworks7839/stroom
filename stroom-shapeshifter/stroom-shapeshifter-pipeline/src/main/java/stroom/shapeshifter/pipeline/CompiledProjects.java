@@ -44,10 +44,10 @@ import java.util.concurrent.ConcurrentHashMap;
 /// ## One run at a time, and this does not enforce it
 ///
 /// **A compiled model is not safe for two runs at once**, and that is easy to miss because
-/// nothing about it looks stateful. It is: `CompiledMatch.Regex`, `CompiledStep.Regex`
-/// and `Replacer` each hold a `ByteMatcher` as a field — design 10's change 1, a
-/// matcher made once instead of per attempt — and a matcher carries the positions and groups of
-/// the match it is running. Two runs sharing one would overwrite each other's.
+/// nothing about it looks stateful. It is: `CompiledMatch.Regex` and `Replacer` each hold a
+/// `ByteMatcher` as a field — design 10's change 1, a matcher made once instead of per attempt —
+/// and a matcher carries the positions and groups of the match it is running. Two runs sharing
+/// one would overwrite each other's.
 ///
 /// `Replacer`'s javadoc calls that "the graph's one-run-at-a-time contract". **What
 /// enforces it is a lease, and the lease is not here.** Stroom's `AbstractDocPool` hands a

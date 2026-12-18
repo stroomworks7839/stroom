@@ -22,8 +22,10 @@ import java.util.List;
 /// `conditions` fail is no match, and the next template is tried. It is an `if` test that runs before
 /// the template takes the item, and can neither write nor change anything (M9): `let` binds the
 /// names its `test` needs with pure functions, which the compiler checks, and they are the
-/// `conditions`' own, unset again once they are decided. It reads the item, the match's groups or a
-/// record's fields, and the variables and parameters in scope.
+/// `conditions`' own, unset again once they are decided, and the body cannot read them. It reads the
+/// item, the match's groups or a record's fields, and the variables in scope, but not the template's
+/// own captures, declarations or parameters, which are bound only once the conditions have taken
+/// the match.
 ///
 /// @param let  the function instructions the test needs, each binding a name; empty for none
 /// @param test the condition, as an `if` takes

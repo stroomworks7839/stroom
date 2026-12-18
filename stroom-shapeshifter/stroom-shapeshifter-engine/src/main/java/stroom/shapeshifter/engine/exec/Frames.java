@@ -73,8 +73,9 @@ public final class Frames {
     /// Count a match, which is what `matchCount()` and `matchIndex()` both read.
     ///
     /// One field for two names: the index is the count less one, so there is nothing to keep
-    /// consistent. The match frame is **not** a stack, which is the behaviour it replaces —
-    /// a nested level overwrites its parent's count and does not restore it on the way out.
+    /// consistent. The match frame is **not** a stack: a nested level overwrites its parent's
+    /// count, and the level puts it back as it leaves, with [#savedMatch()] and
+    /// [#restoreMatch(long)].
     public void match(final long count) {
         matched = true;
         matchCount = count;

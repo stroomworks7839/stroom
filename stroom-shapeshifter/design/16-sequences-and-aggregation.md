@@ -426,6 +426,11 @@ an accumulation there would silently summarise the last chunk. Proposal: a run-t
 the first `append` or sequence iteration under a chunked root, saying exactly that. Cheap to
 detect, impossible to notice otherwise. (Decision 7.)
 
+*Superseded 2026-12-18 by design 53 W11:* the buffer bounds memory and decides nothing, so a root
+that restarted its counters per chunk was the fault, not the accumulation. `CLASSIFY` and `ANY`
+are refused as the input's dispatch; every root keeps its counters for the whole input, and the
+refusal of Decision 7 is deleted with the chunked root.
+
 ## 11. What this does not solve
 
 Named so the matrix can be updated honestly when it lands:
@@ -902,6 +907,7 @@ above are rewritten to the rulings.
    draft recommended deferral.
 7. **A chunked root (`CLASSIFY`/`ANY`, not whole-buffer) refuses accumulation at run time**,
    fatally, rather than silently summarising the last chunk. **Ruled: yes**, as recommended.
+   *Superseded by design 53 W11 (2026-12-18): there is no chunked root to refuse it under.*
 8. **17 lands first.** `sum`'s promotion and `sort`'s ordering are defined there; building
    them here would define them twice. 16's phase 1 depends on neither and can start alongside.
    **Ruled: yes**, as recommended.

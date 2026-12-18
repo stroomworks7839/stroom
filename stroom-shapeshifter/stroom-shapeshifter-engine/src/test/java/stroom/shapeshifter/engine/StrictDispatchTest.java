@@ -49,8 +49,18 @@ class StrictDispatchTest {
         return new Run(output.toString(StandardCharsets.UTF_8), messages);
     }
 
-    /// A version-4 project: one source template applying mode "row", plus the given rows.
+    /// A version-4 project: one source template applying mode "row", plus the given rows. Any and
+    /// classify work over a content whole, which the input is not: under them the input is taken
+    /// whole by a strict template first, which hands its match to mode "row".
     private static String project(final int version, final String dispatch, final String rows) {
+        if ("any".equals(dispatch) || "classify".equals(dispatch)) {
+            return project(version, null, """
+                    {"id": "00000000-0000-0000-0000-0000000000aa", "name": "whole", "mode": "row",
+                     "match": {"all": {}},
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                   "mode": "item", "dispatch": "DISPATCH"}}]},
+                    """.replace("DISPATCH", dispatch) + rows.replace("\"mode\": \"row\"", "\"mode\": \"item\""));
+        }
         return """
                 {
                   "name": "dispatch", "version": VERSION,
@@ -100,6 +110,169 @@ class StrictDispatchTest {
                 m.text().contains("failed to match from the start"));
     }
 
+    /// What an eater searches past under lax was not eaten, and is reported as any skip is (design 53
+    /// W9): only its own match is the authored skip.
+    @Test
+    void laxReportsWhatAnEaterSkips() {
+        final Run result = run(project(4, "lax",
+                row("02", "comment", "#[a-z]+;", ", \"consume\": true", emit("C"))
+                + ",\n" + row("03", "field", "x=([0-9]);", "", emit("X"))), "junk#c;x=1;");
+        assertThat(result.output()).isEqualTo("[C:][X:1]");
+        assertThat(result.messages()).extracting(Message::text)
+                .containsExactly("Expression 'comment' failed to match from the start of the content. Skipped: [junk]");
+        // And a level nested in a match, as the input's own is not
+        final String nested = project(4, null, """
+                {"id": "00000000-0000-0000-0000-000000000009", "name": "line", "mode": "row",
+                 "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "in",
+                                               "dispatch": "lax"}}]},
+                """ + row("02", "comment", "#[a-z]+;", ", \"consume\": true", emit("C")).replace("\"row\"", "\"in\"")
+                + ",\n" + row("03", "field", "x=([0-9]);", "", emit("X")).replace("\"row\"", "\"in\""));
+        final Run inner = run(nested, "junk#c;x=1;\n");
+        assertThat(inner.output()).isEqualTo("[C:][X:1]");
+        assertThat(inner.messages()).extracting(Message::text)
+                .containsExactly("Expression 'comment' failed to match from the start of the content. Skipped: [junk]");
+    }
+
+    /// Under any, an eater's match is cut out and its body runs, as under every other dispatch.
+    @Test
+    void underAnyAnEatersBodyRuns() {
+        final Run result = run(project(4, "any",
+                row("02", "comment", "(#[a-z]+);", ", \"consume\": true",
+                        "{\"value-of\": {\"parts\": [{\"text\": \"<\"}, {\"capture\": {\"group\": 1}},"
+                        + " {\"text\": \">\"}]}}")
+                + ",\n" + row("03", "field", "x=([0-9]);", "", emit("X"))), "x=1;#c;x=2;");
+        assertThat(result.output()).isEqualTo("<#c>[X:1][X:2]");
+        assertThat(result.messages()).isEmpty();
+    }
+
+    // A project of the given buffer and dispatch whose templates are the rows given, in mode "row"
+    private static String windowed(final int bufferSize, final String dispatch, final String rows) {
+        return project(4, dispatch, rows).replace("\"buffer_size\": 2000", "\"buffer_size\": " + bufferSize);
+    }
+
+    // The same input run whole, and streamed through the window, which must make no difference
+    private static void sameWholeAndStreamed(final String json, final String input, final String expected) {
+        final ByteArrayOutputStream whole = new ByteArrayOutputStream();
+        final List<Message> wholeMessages = Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read(json)),
+                input.getBytes(StandardCharsets.UTF_8), new XmlByteSink(whole));
+        final Run streamed = run(json, input);
+        assertThat(whole.toString(StandardCharsets.UTF_8)).isEqualTo(expected);
+        assertThat(streamed.output()).isEqualTo(expected);
+        assertThat(streamed.messages()).isEqualTo(wholeMessages);
+    }
+
+    /// The buffer bounds memory and decides nothing: a record up to half of it is matched whole
+    /// wherever the window falls, as DS3's half-full refill has it (design 53 W12). A record that
+    /// may run on over continuation lines is not cut where the window ends.
+    @Test
+    void aRecordUpToHalfTheBufferIsMatchedWholeWhereverTheWindowFalls() {
+        final String json = windowed(4096, null,
+                row("02", "rec", "[a-z]=([^\\n]*)\\n(?:\\t[^\\n]*\\n)*", "", emit("R")));
+        sameWholeAndStreamed(json, "x=1\n\tcont\n".repeat(1000), "[R:1]".repeat(1000));
+    }
+
+    /// Nor does the window's edge decide which template wins: the first template is not passed over
+    /// for want of bytes it would have had whole, under strict, lax or lexer.
+    @Test
+    void theWindowsEdgeDecidesNoTemplatesTurn() {
+        for (final String dispatch : List.of("strict", "lax", "lexer")) {
+            final String json = windowed(20, dispatch,
+                    row("02", "rec", "(a+b)\\n", "", emit("R")) + ",\n" + row("03", "a", "(a)", "", emit("A")));
+            sameWholeAndStreamed(json, "aaaaaaab\n".repeat(4), "[R:aaaaaaab]".repeat(4));
+        }
+    }
+
+    /// Under classify a template that matches runs as its first match (design 53 W8), so the lists its
+    /// captures fill restart there, as E19 restarts them at a first match under any dispatch: a second
+    /// template capturing into the same list leaves only its own.
+    @Test
+    void classifyRestartsAMatchingTemplatesListsAsAFirstMatchDoes() {
+        final String json = """
+                {"name": "lists", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+                   "declarations": [{"name": "tags", "type": "list"}],
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "tag",
+                                                 "dispatch": "classify"}},
+                            {"value-of": {"parts": [{"size": {"of": "tags"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "a", "mode": "tag",
+                   "match": {"regex": {"pattern": "a"}}, "captures": [{"name": "tags", "select": {"group": 0}}],
+                   "body": []},
+                  {"id": "00000000-0000-0000-0000-000000000004", "name": "b", "mode": "tag",
+                   "match": {"regex": {"pattern": "b"}}, "captures": [{"name": "tags", "select": {"group": 0}}],
+                   "body": []}]}
+                """;
+        assertThat(run(json, "ab\na\n").output()).isEqualTo("11");
+    }
+
+    /// Any and classify work over a content whole, which the input, read a buffer at a time, is not:
+    /// the input dispatched with either is refused, said on the document's apply-templates or
+    /// inherited from the source's dispatch, with a document template or without (design 53 W11).
+    @Test
+    void anyAndClassifyAreRefusedAsTheInputsDispatch() {
+        final String document = """
+                {"name": "dispatch", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"SOURCE},
+                 "templates": [DOCUMENT
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "field", "mode": "row",
+                   "match": {"regex": {"pattern": "x"}}, "body": []}]}
+                """;
+        final String apply = """
+                {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                               "mode": "row"DISPATCH}}]},""";
+        for (final String dispatch : List.of("any", "classify")) {
+            final String said = "The input is dispatched with " + dispatch + ", which works over its content whole,"
+                                + " but the input is read a buffer at a time and has no whole to give it. Dispatch"
+                                + " the input strict, lax or lexer into its records, and say " + dispatch + " on the"
+                                + " apply-templates that dispatches a record's content.";
+            final String inherited = "The input is dispatched with " + dispatch + ", the source's dispatch, which"
+                                     + " works over its content whole, but the input is read a buffer at a time and"
+                                     + " has no whole to give it. Dispatch the input (the source's dispatch) strict,"
+                                     + " lax or lexer into its records, and say " + dispatch + " on the"
+                                     + " apply-templates that dispatches a record's content.";
+            final String onTheApply = document.replace("SOURCE", "").replace("DOCUMENT",
+                    apply.replace("DISPATCH", ", \"dispatch\": \"" + dispatch + "\""));
+            final String fromTheSource = document.replace("SOURCE", ", \"dispatch\": \"" + dispatch + "\"")
+                    .replace("DOCUMENT", apply.replace("DISPATCH", ""));
+            final String noDocument = document.replace("SOURCE", ", \"dispatch\": \"" + dispatch + "\"")
+                    .replace("DOCUMENT", "").replace("\"mode\": \"row\",", "");
+            assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(onTheApply))).as(dispatch)
+                    .isInstanceOf(ConfigException.class).hasMessage(said);
+            assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(fromTheSource))).as(dispatch)
+                    .isInstanceOf(ConfigException.class).hasMessage(inherited);
+            assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(noDocument))).as(dispatch)
+                    .isInstanceOf(ConfigException.class).hasMessage(inherited);
+            // Said on the document's apply, strict, the source's any or classify is every nested one's
+            assertThat(Shapeshifter.compile(ProjectReader.read(document
+                    .replace("SOURCE", ", \"dispatch\": \"" + dispatch + "\"")
+                    .replace("DOCUMENT", apply.replace("DISPATCH", ", \"dispatch\": \"strict\""))))
+                    .templates()).hasSize(2);
+        }
+    }
+
+    /// Classify applies a template's limits as a mode of records does (design 53 W8): max_match 0
+    /// and an only_match its one match is not run no body, and a min_match it falls short of is
+    /// said; the template that runs, runs as its first match.
+    @Test
+    void classifyAppliesMatchLimits() {
+        final Run result = run(project(4, "classify",
+                row("02", "never", "(a)", ", \"match_limits\": {\"max_match\": 0}", emit("N"))
+                + ",\n" + row("03", "second", "(a)", ", \"match_limits\": {\"only_match\": [2]}", emit("S"))
+                + ",\n" + row("04", "needed", "(z)", ", \"match_limits\": {\"min_match\": 1}", emit("Z"))
+                + ",\n" + row("05", "first", "(a)", "",
+                        "{\"value-of\": {\"parts\": [{\"text\": \"[F:\"}, {\"function\": {\"name\":"
+                        + " \"matchCount\"}}, {\"text\": \"]\"}]}}")), "abc");
+        assertThat(result.output()).isEqualTo("[F:1]");
+        assertThat(result.messages()).extracting(Message::text)
+                .containsExactly("Expression 'needed' did not match the required number of times (match count: 0)");
+    }
+
     @Test
     void strictIsTheDefaultAndTheCursorNeverMovesImplicitly() {
         // The same configuration saying nothing: nothing matches at the cursor, nothing moves,
@@ -144,14 +317,23 @@ class StrictDispatchTest {
     }
 
     @Test
-    void eatersAreExemptFromMatchLimits() {
-        // An eater's matches do not count, so a match limit cannot exhaust it: three junk
-        // fields fall to one eater declared with max_match 1.
-        final Run result = run(project(4, null,
-                row("02", "eat", "x;", ", \"match_limits\": {\"max_match\": 1}, \"consume\": true", "")),
-                "x;x;x;");
-        assertThat(result.output()).isEmpty();
-        assertThat(result.messages()).noneMatch(m -> m.severity() == Severity.ERROR);
+    void eatersTakeNoMatchLimits() {
+        // An eater's matches do not count, so a limit would limit nothing, and an eater is never
+        // pruned (11/R3): any limit on one is refused, each kind alone
+        for (final String limits : List.of("{\"max_match\": 1}", "{\"min_match\": 1}", "{\"only_match\": [1]}",
+                "{\"only_match\": [1], \"of\": \"parent\"}")) {
+            final String json = project(4, null,
+                    row("02", "eat", "x;", ", \"match_limits\": " + limits + ", \"consume\": true", ""));
+            assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(json)))
+                    .as(limits)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage("Template 'eat' is marked consume but has match limits: an eater's matches do not"
+                                + " count, so there is nothing for them to limit");
+        }
+        // Unlimited, as a template with none is written, is no limit
+        assertThat(run(project(4, null, row("02", "eat", "x;",
+                ", \"match_limits\": {\"min_match\": 0, \"max_match\": -1}, \"consume\": true", "")),
+                "x;x;x;").output()).isEmpty();
     }
 
     @Test
@@ -161,7 +343,7 @@ class StrictDispatchTest {
                 row("02", "empty", "x*", "", emit("X"))), "yyy");
         assertThat(result.output()).isEmpty();
         assertThat(result.messages()).anyMatch(m ->
-                m.severity() == Severity.ERROR && m.text().contains("matched without advancing"));
+                m.severity() == Severity.ERROR && m.text().contains("matched but took nothing"));
     }
 
     // -----------------------------------------------------------------------------------
@@ -259,7 +441,7 @@ class StrictDispatchTest {
         final Run result = run(project(4, "any",
                 row("02", "empty", "x*", "", emit("X"))), "yyy");
         assertThat(result.output()).isEmpty();
-        assertThat(result.messages()).anyMatch(m -> m.text().contains("matched without advancing"));
+        assertThat(result.messages()).anyMatch(m -> m.text().contains("matched but took nothing"));
     }
 
     /// A match that cannot move a full window is the template's fault, said so, and not the
@@ -270,7 +452,7 @@ class StrictDispatchTest {
                 .replace("\"buffer_size\": 2000", "\"buffer_size\": 16"), "y".repeat(40));
 
         assertThat(result.messages()).extracting(Message::text)
-                .anyMatch(text -> text.contains("matched without advancing"))
+                .anyMatch(text -> text.contains("matched but took nothing"))
                 .anyMatch(text -> text.startsWith("Expressions failed to match all of the content."))
                 .noneMatch(text -> text.contains("buffer_size"));
     }
@@ -284,5 +466,24 @@ class StrictDispatchTest {
         assertThat(result.output()).isEqualTo("[A:1]");
         assertThat(result.messages()).anyMatch(m ->
                 m.severity() == Severity.WARNING && m.text().contains("line-anchored"));
+    }
+
+    /// With no document template, the input goes to the default mode under the source's dispatch,
+    /// strict unless it says otherwise, and its templates are linted as any strict mode's are.
+    @Test
+    void lineAnchoredPatternsInTheDefaultModeAtTheRootDrawAWarning() {
+        final String json = """
+                {"name": "rootless", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"DISPATCH},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "field",
+                   "match": {"regex": {"pattern": "(?m)^a=([0-9])\\n"}},
+                   "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}]}
+                """;
+        assertThat(run(json.replace("DISPATCH", ""), "a=1\n").messages()).extracting(Message::text)
+                .containsExactly("Template 'field' uses a line-anchored pattern in a mode dispatched strict or lexer:"
+                                 + " it matches at the cursor only, and the line anchor does not make it search"
+                                 + " line starts. If line iteration is intended, add a line eater.");
+        assertThat(run(json.replace("DISPATCH", ", \"dispatch\": \"lax\""), "a=1\n").messages()).isEmpty();
     }
 }

@@ -16,6 +16,7 @@
 
 package stroom.shapeshifter.config.json;
 
+import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.Length;
@@ -68,5 +69,27 @@ class TestPatternJson {
                 .hasMessageStartingWith("A take length is a number, {\"label\": name} or {\"var\": name}");
         assertThatThrownBy(() -> read("{\"parts\": [{\"take\": {\"label\": \"len\", \"minus\": 2, \"plus\": 1}}]}"))
                 .isInstanceOf(ConfigException.class);
+    }
+
+    /// A match sequence frames, and its four verbs are all it has: a choice or a repeat is a pattern's,
+    /// inside a pattern part (design 39, D56).
+    @Test
+    void aMatchPartIsOneOfFour() {
+        for (final String part : List.of("choice", "repeat", "skip")) {
+            assertThatThrownBy(() -> read("{\"parts\": [{\"" + part + "\": []}]}"))
+                    .as(part)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessageStartingWith("Unknown match part '" + part + "'");
+        }
+    }
+
+    /// A read says what it reads as: a label alone is no cast.
+    @Test
+    void aReadNeedsItsCast() {
+        assertThatThrownBy(() -> read("{\"parts\": [{\"read\": {\"label\": \"n\"}}]}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Missing 'as' in read");
+        assertThat(read("{\"parts\": [{\"read\": {\"as\": \"uint8\", \"label\": \"n\"}}]}"))
+                .isEqualTo(new MatchExpression.Parts(List.of(new MatchPart.Read(BinaryCast.UINT8, "n"))));
     }
 }

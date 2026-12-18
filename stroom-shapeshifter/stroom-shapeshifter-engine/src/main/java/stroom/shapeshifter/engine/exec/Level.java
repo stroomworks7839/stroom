@@ -148,11 +148,16 @@ final class Level {
                   final ByteSource source,
                   final TypedValue value) {
         final long outer = vars.frames().enterLevel();
+        // The parent's match, which the level's matches count over, put back as it leaves: what
+        // the parent's body reads after it, conditions of a later dispatch among them, is the
+        // parent's count, not this level's last
+        final long parentMatch = vars.frames().savedMatch();
         try {
             dispatchLevel(templates, data, from, to, out, inputBase, ignoreErrors, depth, dispatch, encoding, source,
                     value);
         } finally {
             vars.frames().leaveLevel(outer);
+            vars.frames().restoreMatch(parentMatch);
         }
     }
 
@@ -240,13 +245,15 @@ final class Level {
             final Template template = candidate.template();
 
             if (match.advance() == 0) {
-                noProgress(template, "content", cursor - from + match.matchStart());
+                noProgress(template, locate(inputBase, cursor - from + match.matchStart()));
                 break;
             }
 
-            // An eater: advance, don't count (D36). No counters move, no lists restart,
-            // no skip report — the eater is the authored skip.
+            // An eater: advance, don't count (D36). No counters move and no lists restart. Its
+            // own match is the authored skip; what it searched past to reach it is reported
+            // (design 53 W9).
             if (candidate.consume()) {
+                skipped(template, match, data, cursor, locate(inputBase, cursor - from), ignoreErrors);
                 processEater(candidate, match, out, locate(inputBase, cursor - from), ignoreErrors, depth);
                 cursor += match.advance();
                 continue;
@@ -259,7 +266,8 @@ final class Level {
             // The choice re-opens from the first template.
         }
 
-        report(templates, counts, ignoreErrors, data, cursor, to, locate(inputBase, cursor - from));
+        report(templates, counts, allowed, ignoreErrors, data, cursor, to, locate(inputBase, 0),
+                locate(inputBase, cursor - from));
     }
 
     /// Process a counting winner: the first-match restart of its captures' lists (E19), the skip report, the
@@ -293,11 +301,8 @@ final class Level {
                 vars.clear(name);
             }
         }
-        if (reportSkips && match.matchStart() > 0 && !ignoreErrors && !template.ignoreErrors()) {
-            messages.add(new Message(Severity.ERROR,
-                    "Expression '" + template.name()
-                    + "' failed to match from the start of the content. Skipped: ["
-                    + preview(data, cursor, cursor + match.matchStart()) + "]"), locate(locateBase, 0));
+        if (reportSkips) {
+            skipped(template, match, data, cursor, locateBase, ignoreErrors);
         }
         vars.frames().match(matchCount);
         vars.frames().place();
@@ -315,6 +320,23 @@ final class Level {
         }
         if (wanted) {
             runBody(candidate, match, matchCount, out, locateBase, ignoreErrors, depth);
+        }
+    }
+
+    /// What a match searched past to reach its match, reported, never silent (D34): a counted
+    /// match's skip, and an eater's too, since what lay before its match was not eaten (design 53
+    /// W9).
+    private void skipped(final Template template,
+                         final MatchResult match,
+                         final byte[] data,
+                         final int cursor,
+                         final long locateBase,
+                         final boolean ignoreErrors) {
+        if (match.matchStart() > 0 && !ignoreErrors && !template.ignoreErrors()) {
+            messages.add(new Message(Severity.ERROR,
+                    "Expression '" + template.name()
+                    + "' failed to match from the start of the content. Skipped: ["
+                    + preview(data, cursor, cursor + match.matchStart()) + "]"), locate(locateBase, 0));
         }
     }
 
@@ -382,10 +404,15 @@ final class Level {
                 final int depth,
                 final boolean placed) {
         final long outer = vars.frames().enterLevel();
+        // The parent's match, which the level's matches count over, put back as it leaves: what
+        // the parent's body reads after it, conditions of a later dispatch among them, is the
+        // parent's count, not this level's last
+        final long parentMatch = vars.frames().savedMatch();
         try {
             streamLevel(templates, window, out, ignoreErrors, dispatch, encoding, depth, placed);
         } finally {
             vars.frames().leaveLevel(outer);
+            vars.frames().restoreMatch(parentMatch);
         }
     }
 
@@ -404,12 +431,21 @@ final class Level {
         final int[] counts = new int[templates.length];
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
-        enterLevel(depth, placed ? window.consumed() : Instrument.UNLOCATABLE);
+        final long begun = placed ? window.consumed() : Instrument.UNLOCATABLE;
+        enterLevel(depth, begun);
         // The window's size when nothing matched its front and it could grow no further, with
         // input still unread: a record longer than the window can be (design 53 §8.2)
         int fullWindow = NOT_FULL;
 
-        while (!window.isEmpty()) {
+        while (!window.isEmpty() || window.belowHalf()) {
+            if (window.belowHalf()) {
+                // DS3's refill: never a pass over less than half a window while input remains, so
+                // that no record up to half the buffer is cut by where the buffer fell (design 53 W12)
+                window.refill();
+                if (window.isEmpty()) {
+                    break;
+                }
+            }
             final int start = window.start();
             final int filled = window.filled();
             int winner = -1;
@@ -487,7 +523,7 @@ final class Level {
             final Template template = candidate.template();
 
             if (match.advance() == 0) {
-                noProgress(template, placed ? "input" : "stream", window.offsetOf(start + match.matchStart()));
+                noProgress(template, placed ? window.offsetOf(start + match.matchStart()) : Instrument.UNLOCATABLE);
                 break;
             }
 
@@ -515,6 +551,8 @@ final class Level {
             }
 
             if (candidate.consume()) {
+                skipped(template, match, window.bytes(), start, placed ? window.consumed() : Instrument.UNLOCATABLE,
+                        ignoreErrors);
                 processEater(candidate, match, out, placed ? window.consumed() : Instrument.UNLOCATABLE,
                         ignoreErrors, depth);
                 window.consume(match.advance());
@@ -527,7 +565,7 @@ final class Level {
             window.consume(match.advance());
         }
 
-        report(templates, counts, ignoreErrors, window.bytes(), window.start(), window.filled(),
+        report(templates, counts, allowed, ignoreErrors, window.bytes(), window.start(), window.filled(), begun,
                 placed ? window.consumed() : Instrument.UNLOCATABLE, fullWindow);
     }
 
@@ -602,11 +640,14 @@ final class Level {
                     // Break, not return: the level can say nothing more, but the minimum-match
                     // and unmatched-content reporting below still has its say — exactly as the
                     // equivalent break in the ordered modes reaches it.
-                    noProgress(candidate.template(), "content", start);
+                    // Said at the content's start: after an excision, nothing within it is placed
+                    noProgress(candidate.template(), locate(base, 0));
                     break;
                 }
 
-                if (!candidate.consume()) {
+                if (candidate.consume()) {
+                    processEater(candidate, match, out, base, ignoreErrors, depth);
+                } else {
                     counts[i]++;
                     processMatch(candidate, match, counts[i], work, 0, base, out,
                             ignoreErrors, depth, false);
@@ -622,15 +663,17 @@ final class Level {
             }
         }
 
-        report(templates, counts, ignoreErrors, work, 0, length, base);
+        report(templates, counts, allowed, ignoreErrors, work, 0, length, base, base);
     }
 
-    /// A classify level: one pass, every matching template runs, nothing consumes (D36).
+    /// A classify level: one pass, every matching template runs, and the cursor never moves (D36).
     ///
     /// Each template searches the whole region — classification asks "is this in there",
-    /// not "is this here" — and a match binds its captures and runs its body exactly once, at
-    /// match number 1. The cursor never moves and nothing is reported: a mode that consumes
-    /// nothing cannot leave anything unmatched.
+    /// not "is this here" — and a match runs as the template's first, at most once: its limits
+    /// apply as a mode of records applies them (design 53 W8), so `max_match` 0 or an
+    /// `only_match` without 1 runs no body, and a `min_match` it falls short of is reported. A
+    /// consuming template runs its body uncounted. Nothing is left unmatched, since nothing is
+    /// taken.
     private void classify(final CompiledTemplate[] templates,
                          final byte[] data,
                          final int from,
@@ -645,11 +688,15 @@ final class Level {
         // match, it would be that sibling's (design 51 M10).
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
+        final int[] counts = new int[templates.length];
         for (int i = 0; i < templates.length; i++) {
             if (allowed != null && !allowed[i]) {
                 continue;
             }
             final CompiledTemplate candidate = templates[i];
+            if (!candidate.consume() && candidate.maxMatch() == 0) {
+                continue;
+            }
             final Template template = candidate.template();
             final CompiledConditions conditions = candidate.conditions();
             if (conditions != null && conditions.early()
@@ -666,15 +713,17 @@ final class Level {
             if (match == null) {
                 continue;
             }
-            // A record is a top-level match, here as in processMatch: counted before the
-            // content check, so that what a record's functions see is the same either way.
-            if (depth == 0) {
-                functions.countRecord();
+            // An eater runs uncounted; any other match is the template's first, and its only
+            // one here, which its only_match may keep its body from (design 53 W8)
+            if (candidate.consume()) {
+                processEater(candidate, match, out, inputBase, ignoreErrors, depth);
+            } else {
+                counts[i]++;
+                processMatch(candidate, match, counts[i], data, from, inputBase, out, ignoreErrors, depth, false);
             }
-            vars.frames().match(1);
-            vars.frames().place();
-            runBody(candidate, match, 1, out, inputBase, ignoreErrors, depth);
         }
+        // Nothing is taken, so nothing is left unmatched: only the minimums are judged
+        report(templates, counts, allowed, ignoreErrors, data, to, to, locate(inputBase, 0), Instrument.UNLOCATABLE);
     }
 
     /// A level of records (design 50 §15): one reading for the dispatch, a format's over what was
@@ -716,11 +765,16 @@ final class Level {
                final Encoding encoding,
                final String mode) {
         final long outer = vars.frames().enterLevel();
+        // The parent's match, which the level's matches count over, put back as it leaves: what
+        // the parent's body reads after it, conditions of a later dispatch among them, is the
+        // parent's count, not this level's last
+        final long parentMatch = vars.frames().savedMatch();
         try {
             offerLevel(templates, level, records, data, from, out, inputBase, ignoreErrors, depth, dispatch, encoding,
                     mode);
         } finally {
             vars.frames().leaveLevel(outer);
+            vars.frames().restoreMatch(parentMatch);
         }
     }
 
@@ -798,8 +852,8 @@ final class Level {
             if (pick < 0) {
                 if (start != Records.NOWHERE && start == stuckAt) {
                     messages.add(new Message(Severity.ERROR, Body.modeName(mode, true)
-                                                             + " could not read past content offset "
-                                                             + start + "; the level cannot make progress."));
+                            + " could not read past a record that cannot be read: its reader stays where it"
+                            + " is, so no more is read."), inputOffset);
                     break;
                 }
                 unreadable(templates, level, records, inputBase, ignoreErrors, mode);
@@ -814,7 +868,9 @@ final class Level {
                 }
                 final CompiledTemplate candidate = templates[i];
                 final int maxMatch = candidate.maxMatch();
-                if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch) {
+                // Past its maximum, or not at its parent's place, it is no candidate: not tried, not traced
+                if (!candidate.consume() && maxMatch >= 0 && counts[i] >= maxMatch
+                    || !atParentMatch(candidate, parentPlace)) {
                     continue;
                 }
                 final long timing = instrument.startTiming();
@@ -823,10 +879,8 @@ final class Level {
                 // Group 0 is the record (design 52 F3); its text is the reader's to say
                 match.image(records.image());
                 match.verbatim(records.verbatim());
-                final boolean takes = atParentMatch(candidate, parentPlace)
-                                      && (candidate.conditions() == null
-                                          || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out,
-                                                   depth));
+                final boolean takes = candidate.conditions() == null
+                                      || holds(candidate.conditions(), match, counts[i] + 1, parentMatch, out, depth);
                 attempted(depth, candidate.template().id(), timing, takes, inputOffset, index);
                 if (!takes) {
                     continue;
@@ -859,7 +913,11 @@ final class Level {
                 firstUntaken = ordinal;
             }
         }
-        reportRecords(templates, counts, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0, firstUntaken,
+        final boolean[] allowed = new boolean[templates.length];
+        for (int i = 0; i < templates.length; i++) {
+            allowed[i] = atParentMatch(templates[i], parentPlace);
+        }
+        reportRecords(templates, counts, allowed, ignoreErrors, dispatch == Dispatch.STRICT ? untaken : 0, firstUntaken,
                 mode);
     }
 
@@ -963,15 +1021,17 @@ final class Level {
     /// @param firstUntaken the first such record, counted from 1
     private void reportRecords(final CompiledTemplate[] templates,
                                final int[] counts,
+                               final boolean[] allowed,
                                final boolean ignoreErrors,
                                final int untaken,
                                final int firstUntaken,
                                final String mode) {
-        report(templates, counts, ignoreErrors, NO_BYTES, 0, 0, Instrument.UNLOCATABLE);
+        report(templates, counts, allowed, ignoreErrors, NO_BYTES, 0, 0, Instrument.UNLOCATABLE,
+                Instrument.UNLOCATABLE);
         boolean minMatchFailed = false;
         for (int i = 0; i < templates.length; i++) {
             final int minMatch = templates[i].template().matchLimits().minMatch();
-            minMatchFailed |= minMatch > 0 && counts[i] < minMatch;
+            minMatchFailed |= minMatch > 0 && counts[i] < minMatch && allowed[i];
         }
         if (!minMatchFailed && !ignoreErrors && untaken > 0) {
             messages.add(new Message(Severity.ERROR, untaken == 1
@@ -1162,27 +1222,30 @@ final class Level {
     /// body does not run — output from a match that cannot move the level would be output
     /// from a mistake.
     ///
-    /// @param where "content" for an offset within the region, "input" for an absolute one
-    private void noProgress(final Template template, final String where, final long offset) {
-        messages.add(new Message(Severity.ERROR,
-                "Template '" + template.name() + "' matched without advancing at "
-                + where + " offset " + offset + "; the level cannot make progress."));
+    /// @param at where in the input the match was, or [Instrument#UNLOCATABLE]
+    private void noProgress(final Template template, final long at) {
+        messages.add(new Message(Severity.ERROR, "Template '" + template.name() + "' matched but took nothing,"
+                + " so it would match there for ever: no more of this content is read."), at);
     }
 
     /// What a level says at its end: every template short of its minimum match count, and then
     /// content no pass could match, reported once for the level — unless a minimum-match error
     /// already explained the same failure. Stroom's own record fixes both halves of this rule:
     /// 005's fully-unmatched line is reported even though nothing matched, and 014's is not,
-    /// because its three minMatch errors already said what was wrong. The unmatched content is said
-    /// to be where it begins, `at` in the input (design 53 W3).
+    /// because its three minMatch errors already said what was wrong. A template the parent's count
+    /// kept from being tried, `allowed` false, has no minimum to fall short of. A template short of its
+    /// minimum is said to be where the content it was handed begins, `begun`, and the unmatched
+    /// content where it begins, `at`, in the input (design 53 W3).
     private void report(final CompiledTemplate[] templates,
                         final int[] counts,
+                        final boolean[] allowed,
                         final boolean ignoreErrors,
                         final byte[] data,
                         final int from,
                         final int to,
+                        final long begun,
                         final long at) {
-        report(templates, counts, ignoreErrors, data, from, to, at, NOT_FULL);
+        report(templates, counts, allowed, ignoreErrors, data, from, to, begun, at, NOT_FULL);
     }
 
     /// As above, where the content left may fill a window of `fullWindow` bytes with input still
@@ -1190,22 +1253,24 @@ final class Level {
     /// likeliest cause.
     private void report(final CompiledTemplate[] templates,
                         final int[] counts,
+                        final boolean[] allowed,
                         final boolean ignoreErrors,
                         final byte[] data,
                         final int from,
                         final int to,
+                        final long begun,
                         final long at,
                         final int fullWindow) {
         boolean minMatchFailed = false;
         for (int i = 0; i < templates.length; i++) {
             final Template template = templates[i].template();
             final int minMatch = template.matchLimits().minMatch();
-            if (minMatch > 0 && counts[i] < minMatch) {
+            if (minMatch > 0 && counts[i] < minMatch && (allowed == null || allowed[i])) {
                 minMatchFailed = true;
                 messages.add(new Message(Severity.ERROR,
                         "Expression '" + template.name()
                         + "' did not match the required number of times (match count: "
-                        + counts[i] + ")"));
+                        + counts[i] + ")"), begun);
             }
         }
         if (!minMatchFailed && !ignoreErrors && hasContent(data, from, to)) {

@@ -682,6 +682,10 @@ class InstrumentTest {
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                              "match": "source",
                              "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                           "mode": "whole"}}]},
+                            {"id": "00000000-0000-0000-0000-000000000004", "name": "whole", "mode": "whole",
+                             "match": {"all": {}},
+                             "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                            "mode": "bits", "dispatch": "any"}}]},
                             {"id": "00000000-0000-0000-0000-000000000002", "name": "digits", "mode": "bits",
                              "match": {"regex": {"pattern": "[0-9]+"}},
@@ -697,10 +701,10 @@ class InstrumentTest {
         // The working buffer compacts as templates eat, so nothing in it is a slice of the
         // document: every frame carries its bytes, and the bytes are what matched - "abcd" for
         // the letters, which never sat together in the input until the digits were eaten (D36).
-        assertThat(recorder.frames).isNotEmpty();
-        assertThat(recorder.frames).extracting(Frame::contentOffset).containsOnly(Instrument.NOT_A_SLICE);
-        assertThat(recorder.contentFrames).containsExactlyElementsOf(
-                recorder.frames.stream().map(Frame::id).toList());
+        final List<Frame> anyFrames = recorder.frames.stream().filter(frame -> !"whole".equals(frame.name())).toList();
+        assertThat(anyFrames).hasSize(2);
+        assertThat(anyFrames).extracting(Frame::contentOffset).containsOnly(Instrument.NOT_A_SLICE);
+        assertThat(recorder.contentFrames).containsExactlyElementsOf(anyFrames.stream().map(Frame::id).toList());
         assertThat(recorder.unlocatable.stream().map(b -> new String(b, StandardCharsets.UTF_8)).toList())
                 .containsExactlyInAnyOrder("12", "abcd");
     }

@@ -52,6 +52,10 @@ class TestConditions {
     /// The template id of `kv`, whose attempts the licence test counts.
     private static final String KV = "00000000-0000-0000-0000-000000000010";
 
+    // The document dispatching the input strict, as the input must be, into the default mode
+    private static final String STRICT_DOCUMENT = """
+            "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "dispatch": "strict"}}]""";
+
     /// Conditions taking only keys of `keep`.
     private static final String KEEP = "{\"test\": {\"eq\": {\"left\": {\"ref\": " + group(1) + "},"
                                        + " \"right\": {\"value\": \"keep\"}}}}";
@@ -184,10 +188,27 @@ class TestConditions {
                 {"let": [{"substring": {"select": [GROUP1], "start": 1, "length": 2, "name": "prefix"}}],
                  "test": {"eq": {"left": {"ref": PREFIX}, "right": {"value": "ke"}}}}
                 """.replace("GROUP1", group(1)).replace("PREFIX", variable("prefix"));
-        // The body reads the name the let bound, and finds it unset: it is the conditions' alone
-        final String config = tokens("strict", conditions).replace("{\"text\": \"K\"}",
+        assertThat(run(tokens("strict", conditions), "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
+        // The body cannot read the name the let bound, which is unset by then: it is the conditions' alone
+        final String reads = tokens("strict", conditions).replace("{\"text\": \"K\"}",
                 "{\"text\": \"K\"}, {\"value-of\": " + variable("prefix") + "}");
-        assertThat(run(config, "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
+        assertThatThrownBy(() -> compile(reads)).isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'kv' reads 'prefix' in its body, which only its conditions' let binds: the"
+                            + " let's names are the conditions' own, unset once they are decided, so the body would"
+                            + " read nothing. Bind it in the body before reading it there");
+        // Bound in the body first, it is the body's own
+        final String binds = tokens("strict", conditions).replace("{\"text\": \"K\"}",
+                "{\"text\": \"K\"}, {\"substring\": {\"select\": [" + group(2) + "], \"start\": 1, \"length\": 1,"
+                + " \"name\": \"prefix\"}}, {\"value-of\": " + variable("prefix") + "}");
+        assertThat(run(binds, "keep=1;drop=2;kept=3;\n")).isEqualTo("K11#1;Odrop=2;K33#2;\n");
+        // A name another template declares is that variable, which the let hid only while it lasted
+        final String outer = reads.replace("\"name\": \"line\", \"mode\": \"lines\",",
+                "\"name\": \"line\", \"mode\": \"lines\", \"declarations\": [{\"name\": \"prefix\","
+                + " \"type\": \"scalar\"}],").replace("\"body\": [{\"apply-templates\": {\"select\": " + group(1) + ",",
+                "\"body\": [{\"variable\": {\"name\": \"prefix\", \"body\": [{\"text\": \"L\"}]}},"
+                + " {\"apply-templates\": {\"select\": " + group(1) + ",");
+        assertThat(outer).contains("\"declarations\"", "\"text\": \"L\"");
+        assertThat(run(outer, "keep=1;drop=2;kept=3;\n")).isEqualTo("KL1#1;Odrop=2;KL3#2;\n");
     }
 
     @Test
@@ -199,9 +220,30 @@ class TestConditions {
                 .isEqualTo("K1#1;K2#2;K3#3;\nOkeep=5;\n");
     }
 
+    /// The parent's count is the parent's still after its body has dispatched elsewhere: a level put
+    /// its parent's match frame back as it left, so a later dispatch's conditions do not read the
+    /// last count of an earlier one.
+    @Test
+    void conditionsReadTheParentsCountAfterItsBodyHasDispatchedElsewhere() {
+        final String config = project("""
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                 "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                 "body": [{"apply-templates": {"select": GROUP1, "mode": "field"}},
+                          {"apply-templates": {"select": GROUP1, "mode": "flag"}},
+                          {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}]},
+                {"id": "00000000-0000-0000-0000-000000000003", "name": "field", "mode": "field",
+                 "match": {"delimiter": {"delimiter": ","}}, "body": [{"text": "f"}]},
+                {"id": "00000000-0000-0000-0000-000000000004", "name": "flag", "mode": "flag",
+                 "match": {"all": {}, "conditions": {"test": {"eq": {"left": {"ref": {"parts": [{"function":
+                   {"name": "matchCount"}}]}}, "right": {"value": 1}}}}},
+                 "body": [{"text": "F"}]}
+                """);
+        assertThat(run(config, "a,b,c\n")).isEqualTo("fffF1");
+    }
+
     @Test
     void conditionsThatReadNoGroupAreDecidedBeforeThePatternIsTried() {
-        // Each line's flag, captured before its tokens are dispatched, is all kv's where reads
+        // Each line's flag, captured before its tokens are dispatched, is all kv's conditions read
         final String config = project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                  "declarations": [{"name": "flag", "type": "scalar"}],
@@ -414,11 +456,13 @@ class TestConditions {
                 + KEEP.substring(9))), IMPURE).templates()).isNotEmpty();
     }
 
-    // Each line's tokens dispatched into mode `m` by the strategy given: `kv`'s where compares its
+    // Each line's tokens dispatched into mode `m` by the strategy given: `kv`'s conditions compare its
     // key with `last`, which the line declares and `kv` itself writes, and `other` writes it too,
     // itself or through the named template it calls, or dispatches its token back into `m`, where
-    // `kv` writes it; or `kv`'s where compares its key with the last of `seen`, and `other` appends
-    // to it; or `kv`'s where reads how many keys `by_key` holds, and `other` appends to a list in it
+    // `kv` writes it; or `kv`'s conditions compare its key with the last of `seen`, and `other` appends
+    // to it; or `kv`'s conditions read how many keys `by_key` holds, and `other` appends to a list in it;
+    // or `kv`'s conditions read both `last` and `seen`, and `other` writes both; or `other` writes a
+    // `last` of its own, its loop's or its parameter
     private static List<Message> written(final String dispatch, final String how) {
         final String write = "{\"variable\": {\"name\": \"last\", \"body\": [{\"value-of\": GROUP1}]}}";
         final String writes = switch (how) {
@@ -427,6 +471,8 @@ class TestConditions {
             case "nested" -> "{\"apply-templates\": {\"select\": GROUP1, \"mode\": \"m\", \"dispatch\": \"DISPATCH\"}}";
             case "through" -> "{\"append\": {\"target\": {\"parts\": [{\"get\": {\"of\": \"by_key\","
                               + " \"key\": GROUP1}}]}, \"select\": GROUP1}}";
+            case "both" -> write + ", {\"append\": {\"name\": \"seen\", \"select\": GROUP1}}";
+            case "loop" -> "{\"for-each\": {\"select\": \"seen\", \"as\": \"last\", \"body\": [" + write + "]}}";
             default -> "{\"append\": {\"name\": \"seen\", \"select\": GROUP1}}";
         };
         final String read = switch (how) {
@@ -434,8 +480,10 @@ class TestConditions {
             case "through" -> "{\"parts\": [{\"size\": {\"of\": \"by_key\"}}]}";
             default -> "LAST";
         };
-        final String conditions = "{\"test\": {\"eq\": {\"left\": {\"ref\": GROUP1}, \"right\": {\"ref\": READ}}}}"
-                .replace("READ", read);
+        final String compare = "{\"eq\": {\"left\": {\"ref\": GROUP1}, \"right\": {\"ref\": READ}}}";
+        final String conditions = "{\"test\": " + ("both".equals(how)
+                ? "{\"and\": [" + compare.replace("READ", "LAST") + ", " + compare.replace("READ", "SEEN") + "]}"
+                : compare.replace("READ", read)) + "}";
         return compile(project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                  "declarations": [{"name": "last", "type": "scalar"}, {"name": "seen", "type": "list"},
@@ -445,12 +493,13 @@ class TestConditions {
                 {"id": "KV", "name": "kv", "mode": "m",
                  "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "conditions": CONDITIONS},
                  "body": [WRITE, {"value-of": GROUP2}]},
-                {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
+                {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",PARAM
                  "match": {"regex": {"pattern": "([^;]*);"}},
                  "body": [WRITES]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "remember", "body": [WRITE]}
                 """.replace("CONDITIONS", conditions)
-                .replace("WRITES", writes)
+                .replace("PARAM", "param".equals(how) ? " \"param\": [{\"name\": \"last\", \"default\": \"\"}]," : "")
+                .replace("WRITES", "param".equals(how) ? write : writes)
                 .replace("WRITE", write)
                 .replace("DISPATCH", dispatch)
                 .replace("LAST", variable("last"))
@@ -469,6 +518,29 @@ class TestConditions {
             assertThat(message.text()).startsWith("The conditions of template 'kv' read '" + name + "', which template"
                                                   + " 'other' writes, in mode 'm', dispatched with any:");
         });
+    }
+
+    /// One warning for each sibling, naming every variable it writes that the conditions read.
+    @Test
+    void underAnyASiblingWritingSeveralNamesIsOneWarningNamingThemAll() {
+        assertThat(written("any", "both")).singleElement().satisfies(message -> assertThat(message.text())
+                .startsWith("The conditions of template 'kv' read 'last', 'seen', which template 'other' writes,"));
+    }
+
+    /// A name the sibling declares in place, its loop's `as` or its parameter, is its own, and what it
+    /// writes there is no variable the conditions read (design 51 §11.4 4d-5).
+    @ParameterizedTest
+    @CsvSource({"loop", "param"})
+    void underAnyWhatASiblingWritesToItsOwnNamesIsNotWarnedOf(final String how) {
+        assertThat(written("any", how)).isEmpty();
+    }
+
+    /// Classify runs every template on the one content, in list order by design, and is not warned.
+    @Test
+    void underClassifyConditionsReadingWhatASiblingWritesAreNotWarnedOf() {
+        for (final String how : List.of("itself", "called", "appended", "through", "nested")) {
+            assertThat(written("classify", how)).as(how).isEmpty();
+        }
     }
 
     /// The conditions' let binds names of its own, so two siblings under `any` that each bind one of the
@@ -496,8 +568,8 @@ class TestConditions {
         }
     }
 
-    // The input dispatched by the document, at the source's `any`, into the default mode, where
-    // `kv`'s where compares its key with `last` and `other` takes any token
+    // The document as given, at the source's `any`, over the default mode, where
+    // `kv`'s conditions compare its key with `last` and `other` takes any token
     private static List<Message> fromTheDocument(final String document, final String other) {
         return compile("""
                 {"name": "conditions", "version": 5,
@@ -523,16 +595,29 @@ class TestConditions {
     }
 
     /// The document template runs once, before any level, so it is no template's sibling: setting a
-    /// variable there before dispatching, and a sibling's dispatching back into the document's mode,
-    /// are not warned of.
+    /// variable there before dispatching, and a sibling's dispatching back into the document's mode
+    /// with any, are not warned of.
     @Test
     void underAnyTheDocumentTemplateIsNoSiblingToWarnOf() {
         final String document = """
                 "body": [{"variable": {"name": "last", "body": [{"text": "none"}]}},
-                         {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}}}]""";
+                         {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                              "dispatch": "strict"}}]""";
 
         assertThat(fromTheDocument(document, "{\"apply-templates\": {\"select\": " + group(1) + "}}"))
                 .isEmpty();
+    }
+
+    /// Any need not be said where it is meant: a dispatch that says nothing inherits the source's.
+    /// The input itself is dispatched strict, as it must be; `other` writes `last` and dispatches its
+    /// token back into the default mode, saying nothing, so with any.
+    @Test
+    void underAnyInheritedFromTheSourceConditionsAreWarnedOf() {
+        final String writesAndDispatches = "{\"variable\": {\"name\": \"last\", \"body\": [{\"value-of\": "
+                                           + group(1) + "}]}}, {\"apply-templates\": {\"select\": " + group(1) + "}}";
+        assertThat(fromTheDocument(STRICT_DOCUMENT, writesAndDispatches)).singleElement()
+                .satisfies(message -> assertThat(message.text())
+                        .startsWith("The conditions of template 'kv' read 'last', which template 'other' writes"));
     }
 
     /// A stream root sends nothing to the default mode at the source's dispatch: what reaches it is

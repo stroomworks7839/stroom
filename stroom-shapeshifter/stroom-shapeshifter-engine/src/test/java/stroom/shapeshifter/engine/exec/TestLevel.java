@@ -195,7 +195,7 @@ class TestLevel {
                 record(0, 1, null, utf8("a"), null),
                 record(1, 2, null, utf8("b"), null));
         final Ran ran = runWhole(config(template("people", ROW,
-                        ", \"consume\": true, \"match_limits\": {\"max_match\": 1}")),
+                        ", \"consume\": true")),
                 Map.of("people", reader), "ab");
 
         assertThat(ran.output()).isEqualTo("[a:][b:]");
@@ -244,6 +244,40 @@ class TestLevel {
                         tuple(Instrument.UNLOCATABLE, Instrument.NOT_A_SLICE));
     }
 
+    /// A record template that counts its parent's matches and is not at this one is no candidate: it is
+    /// not tried, so no attempt of it is traced, as none is of a byte template the parent's count keeps
+    /// out (design 51 §11.4 4c-1).
+    @Test
+    void aTemplateNotAtItsParentsPlaceIsNotTraced() {
+        final Reader reader = new Reader(
+                record(0, 1, null, utf8("a"), null),
+                record(1, 2, null, utf8("b"), null));
+        final TraceRecorder trace = new TraceRecorder();
+        final CompiledProject compiled = compile(config(
+                template("elsewhere", ROW, ", \"match_limits\": {\"only_match\": [2], \"of\": \"parent\"}"),
+                template("people", ROW, "")), Map.of("people", reader));
+        Shapeshifter.runWhole(compiled, "ab".getBytes(StandardCharsets.UTF_8),
+                new XmlByteSink(new ByteArrayOutputStream()), trace);
+
+        assertThat(trace.attempts()).extracting(TraceRecorder.Attempt::templateId)
+                .containsExactly(id("people"), id("people"));
+    }
+
+    /// Nor is its minimum judged there: a template the parent's count keeps out has no minimum to fall
+    /// short of, in a mode of records as in one of bytes; and the record no template took is reported.
+    @Test
+    void aTemplateNotAtItsParentsPlaceHasNoMinimumThere() {
+        final Reader reader = new Reader(
+                record(0, 1, null, utf8("a"), null),
+                record(1, 2, null, utf8("b"), null));
+        final Ran ran = runWhole(config(template("elsewhere", ROW,
+                ", \"match_limits\": {\"min_match\": 1, \"only_match\": [2], \"of\": \"parent\"}")),
+                Map.of("people", reader), "ab");
+
+        assertThat(ran.messages()).extracting(Message::text)
+                .containsExactly("No template in mode 'records' took 2 records, the first of them record 1");
+    }
+
     @Test
     void aRecordPastTwoGibibytesIsPlacedThere() {
         // A stream read forward may pass 2 GiB (design 50 step 3a): its records are placed where
@@ -268,8 +302,8 @@ class TestLevel {
                         TraceRecorder.Attempt::contentOffset)
                 .contains(tuple(far, Instrument.NOT_A_SLICE));
         assertThat(messages).last().isEqualTo(new Message(Severity.ERROR,
-                "Mode 'records' could not read past content offset " + (far + 10)
-                + "; the level cannot make progress."));
+                "Mode 'records' could not read past a record that cannot be read: its reader stays where it is,"
+                + " so no more is read."));
     }
 
     @Test
@@ -366,7 +400,8 @@ class TestLevel {
         assertThat(ran.messages()).containsExactly(
                 new Message(Severity.ERROR, "Template 'people' could not read a record: a broken record"),
                 new Message(Severity.ERROR,
-                        "Mode 'records' could not read past content offset 0; the level cannot make progress."));
+                        "Mode 'records' could not read past a record that cannot be read: its reader stays where"
+                        + " it is, so no more is read."));
         assertThat(reader.asked).isEqualTo(2);
     }
 

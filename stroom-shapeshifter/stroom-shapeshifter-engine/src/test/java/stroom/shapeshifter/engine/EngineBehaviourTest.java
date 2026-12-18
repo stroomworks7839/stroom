@@ -102,9 +102,8 @@ class EngineBehaviourTest {
         }
     }
 
-    /// The recursive form is a mode spelt with the `__rec_` prefix (design 16 §1; D48): a
-    /// template applying that mode to part of its match hands it back to itself, and
-    /// `max_depth` cuts the recursion.
+    /// A template applying its own mode to part of its match hands it back to itself, and
+    /// `max_depth` cuts the recursion: no prefix marks the mode as recursive (D48, amended).
     @Test
     void recursiveModeHandsTheMatchBackToItselfUntilMaxDepth() {
         assertThat(run(recursion(64), "abc\n").output()).isEqualTo("<a><b><c>;");

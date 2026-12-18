@@ -131,6 +131,6 @@ class CompilerWalksTest {
                    {"apply-templates": {"select": {"parts": [{"last": {"of": "s"}}]},
                                         "mode": "lines", "dispatch": "strict"}}]}}""");
         assertThat(compiled.warnings()).anySatisfy(warning ->
-                assertThat(warning.text()).contains("line-anchored pattern in a strict level"));
+                assertThat(warning.text()).contains("line-anchored pattern in a mode dispatched strict or lexer"));
     }
 }

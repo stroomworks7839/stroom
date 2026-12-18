@@ -73,7 +73,7 @@ abcdefghijklm=n
 The last record is exactly 16 bytes, the whole window, and is read, because it is the last: the
 run looks one byte further, finds the input has ended, and knows the record is whole.
 
-**Make `buffer_size` bigger than the largest record, with room to spare.** A match that fills the
+**Make `buffer_size` at least twice the largest record.** A match that fills the
 whole window with more input after it is refused, as Stroom's data splitter refuses it, even where
 the record happens to be complete: the run cannot tell a match that ended at the window's edge from
 one the edge cut short.
@@ -103,12 +103,14 @@ FATAL 1:1 Template 'pair' consumed the entire buffer (16 bytes) with input still
 <pairs>
 ```
 
-The room to spare matters for patterns that look ahead. A pattern with an optional or repeated
-part at its end stops where the window ends if the next bytes are not yet in it, and the match is
-taken as it stands. Here a record is a line and any tab-indented lines after it; with a 16-byte
-window the second record's continuation is still outside the window when it is matched, so the
-record is cut short and its continuation is left unmatched. Nothing can warn of this; a window
-comfortably larger than any record avoids it.
+The window refills, as DS3's does, whenever less than half of it is left to read, so every record
+up to half `buffer_size` is matched against the whole of itself, wherever it falls in the input:
+the buffer decides how much is held in memory, not what matches. A record longer than half the
+window may not be. A pattern with an optional or repeated part at its end stops where the window
+ends if the next bytes are not yet in it, and the match is taken as it stands. Here a record is a
+line and any tab-indented lines after it; the second record is 15 bytes and the window 16, so its
+continuation is still outside the window when it is matched, and is left unmatched. Nothing can
+warn of this: set `buffer_size` to at least twice the largest record.
 
 <!-- example: a-match-the-window-cuts-short -->
 ```json project
@@ -133,6 +135,33 @@ ERROR 3:1 Expressions failed to match all of the content. Unmatched: [	continued
 ```text output
 [x=1
 ][a=1
+]
+```
+
+The same project with a 32-byte window, twice the largest record, matches each record whole:
+
+<!-- example: a-window-twice-the-largest-record -->
+```json project
+{"name": "continued", "version": 5,
+ "source": {"buffer_size": 32},
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rec"}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "rec",
+   "match": {"regex": {"pattern": "(\\w+)=([^\\n]*)\\n(?:\\t[^\\n]*\\n)*"}},
+   "body": [{"text": "["}, {"value-of": {"parts": [{"capture": {"group": 0}}]}}, {"text": "]"}]}]}
+```
+```text input
+x=1
+a=1
+	continued
+b=2
+```
+```text output
+[x=1
+][a=1
+	continued
+][b=2
 ]
 ```
 

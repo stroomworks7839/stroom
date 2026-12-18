@@ -33,9 +33,9 @@ so when a phase of the port makes one work the build breaks until the line is pr
 
   Three beside those, `text_007_regex_dotall_exact`, `text_021_trimmed_values_exact` and
   `text_022_empty_input_exact`, prove the other direction: a text configuration *can* reach
-  Stroom's golden byte for byte, given the instructions — `trim` and a `not-equals` test for
+  Stroom's golden byte for byte, given the instructions — `trim` and an `ne` test for
   the dropped attribute, `translate` for the entities, `string-length` + `add` +
-  `greater-than 80` for Saxon's wrap (the sum counts the attribute names: `name` + value +
+  a `gt 80` test for Saxon's wrap (the sum counts the attribute names: `name` + value +
   25 for a `<data>`), and a `sequence` counted from the record template so the root can
   choose `/>` over `>` after the loop. Read them beside the structured natives for the cost
   D40 moved into the sink.

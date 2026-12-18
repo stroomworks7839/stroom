@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.CaptureBinding;
+import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
@@ -36,6 +37,7 @@ import stroom.shapeshifter.engine.value.StreamSource;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
@@ -55,6 +57,18 @@ final class RootPlanner {
     private static final CompiledOp[][] NO_BODIES = new CompiledOp[0][];
 
     private RootPlanner() {
+    }
+
+    // Any and classify work over the content whole, and at the root the only whole is the input,
+    // which is read a buffer at a time: the buffer bounds memory and decides nothing (design 53
+    // W11), so the root reads its records in order and hands each to them.
+    private static void refuseWholeContentAtTheRoot(final Dispatch dispatch, final boolean said) {
+        final String name = dispatch.name().toLowerCase(Locale.ROOT);
+        throw new ConfigException("The input is dispatched with " + name + (said ? "" : ", the source's dispatch")
+                + ", which works over its content whole, but the input is read a buffer at a time and has no"
+                + " whole to give it. Dispatch the input " + (said ? "" : "(the source's dispatch) ")
+                + "strict, lax or lexer into its records, and say " + name + " on the apply-templates that"
+                + " dispatches a record's content.");
     }
 
     /// Settle the plan for a compiled configuration.
@@ -91,6 +105,10 @@ final class RootPlanner {
         final boolean ignoreErrors = project.source().ignoreErrors()
                                      || (directive != null && directive.ignoreErrors());
 
+        if ((dispatch == Dispatch.ANY || dispatch == Dispatch.CLASSIFY)
+            && (source == null || !streamRoot(source.template(), reads))) {
+            refuseWholeContentAtTheRoot(dispatch, directive != null && directive.dispatch() != null);
+        }
         // Any read in the project, at any depth, that names a binary format makes its input bytes
         // no encoding describes (design 50 Q-S5)
         final boolean binary = readsBinary(project, formats, reads);

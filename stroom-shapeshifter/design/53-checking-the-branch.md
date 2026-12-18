@@ -221,7 +221,7 @@ declaration form's help (`stream`, now `bytes`; slice 2).
 
 | # | Question | Ruling |
 |---|---|---|
-| W1 | S1-1 and S1-2: how is a match the window cut short dealt with? | **By the window's size, as DS3 does; the regex library is not changed.** A match must be smaller than the window: one that fills it with input after it is an error, as now, though the record be whole (S1-1 is the rule, not a fault). A pattern stopped by the window's edge (S1-2) is the author's to avoid by a `buffer_size` well above the largest record; the docs say so, and show it. |
+| W1 | S1-1 and S1-2: how is a match the window cut short dealt with? | **By the window's size, as DS3 does; the regex library is not changed.** A match must be smaller than the window: one that fills it with input after it is an error, as now, though the record be whole (S1-1 is the rule, not a fault). A pattern stopped by the window's edge (S1-2) is the author's to avoid by a `buffer_size` well above the largest record; the docs say so, and show it. *Amended 2026-12-18 by W12:* the advice did not hold, since the window refilled only when a match reached its edge; it now refills below half full, as DS3's does, so a record up to half the buffer is matched whole wherever it falls. |
 | W2 | S1-8: `auto` over input that is not UTF-8? | **Warn once**: where the sniff falls back to UTF-8 over bytes that are not UTF-8, one WARNING names the first such offset and says to declare the encoding. The output is unchanged. |
 | W3 | S1-7 and S1-9: unlocated messages, and a FATAL's unfinished document? | **Fix both.** Each engine message carries the input position it was raised at, shown in Stroom as a line and column (D10). After a FATAL the parser element closes what is open and ends the document; the FATAL still says the run stopped. |
 | W4 | S1-3: every Stroom run is watched? | **Fixed in slice 1**: an instrument that needs only positions (Stroom's line tracking) is told apart from one that needs slices (the editor's trace), so a run in Stroom copies its groups as the benchmarks' runs do. *Amended after review, 2026-12-17:* positions need slices where a project hands on a group of a match, so only such projects keep the sliced window in Stroom; trace-only work stays off for every Stroom run. |
@@ -446,3 +446,121 @@ The 69 proposed mutations, run one at a time against the tests each row names an
 module: 68 caught (50/S7's by the module's other tests). 51/§11.4-4b2-1's survived, and was
 equivalent: two routes ending at one state returned early as a clash, which the check after the
 loop finds anyway, a route ending beside anything else. The early return is deleted.
+
+## 10. Slice 3, matches and conditions: what it found
+
+*Done, 2026-12-18.* The chapter is [docs/03-matches-and-conditions.md](../docs/03-matches-and-conditions.md),
+seventeen examples: each kind of byte match, each dispatch, a consuming template, match limits and
+the parent's count, conditions with a let, the warning under `any`, value templates, and the
+refusal of conditions on the document's template. Fifteen of them ran as written first time; the
+two that did not were the author's mistakes (`only_match` takes a list, and an input that met its
+`min_match`), not Shapeshifter's.
+
+The 119 rows were checked by four agents reading each ruling, its code and its test; an
+independent reviewer read the level's dispatch and the condition check against the chapter. 114
+rows' code agrees with the ruling and 5 partly: three where only the documentation disagreed
+(17/R3, 30/R10, 51/M9, §10.4), and two where the code fell short (51/§11.4-4c-4 and 00/D36-e,
+§10.2). 4 statuses were corrected (§10.5). 106 rows have a proving test with a mutation proposed
+for it (§10.7).
+
+### 10.1 Found while writing
+
+| # | What | Fix |
+|---|---|---|
+| S3-1 | **Three messages of a level that cannot go on were unplaced**, against W3: a match that took nothing ("matched without advancing at input offset 2; the level cannot make progress"), a template short of its `min_match`, and a reader that does not move. The first and third gave an offset in their text instead, in the level's own terms. | Each is placed: the match where it was, a short template where the content it was handed begins, a reader where its record lay. The first and third reworded in the author's terms. The chapter's examples show the first two at their line and column. |
+| S3-2 | **The chapter's dispatch table said every template searches under lax and any.** Only a regex and a pattern tree search; a delimiter and a match sequence match at the cursor under every dispatch. | Chapter corrected. |
+
+### 10.2 Faults
+
+| # | Fault | Fix |
+|---|---|---|
+| S3-3 | **A condition reading `matchCount` after its parent's body had dispatched read the last count of that dispatch, not the parent's.** A level counts in the one match frame and left its own last count there. | Each level, of bytes, of a stream and of records, puts its parent's match frame back as it leaves. `TestConditions#conditionsReadTheParentsCountAfterItsBodyHasDispatchedElsewhere`; mutant caught. |
+| S3-4 | **Classify ignored a template's match limits** over bytes, which a mode of records applies. | W8: applied as records do. `StrictDispatchTest#classifyAppliesMatchLimits`; each of max, only and min's mutant caught. |
+| S3-5 | **Under lax, what a consuming template searched past was dropped without a word**, though the chapter (and D34) say a skip is reported. | W9: reported as any skip is, under the same `ignore_errors`. `StrictDispatchTest#laxReportsWhatAnEaterSkips`, at the input's level and one nested in a match; both mutants caught. |
+| S3-6 | **Under any, a consuming template's body never ran**: its match was cut out, and nothing more. | It runs, as under every other dispatch. `StrictDispatchTest#underAnyAnEatersBodyRuns`; mutant caught. |
+| S3-7 | **A template counting its parent's place was reported short of its `min_match` at a parent's match where it was no candidate.** | The minimum is judged only where the template was tried. `OnlyMatchTest#ofTheParentsCountItsMinimumIsJudgedOnlyWhereItWasTried`; mutant caught. |
+| S3-8 | **Match limits on a consuming template were taken and ignored**, and a `min_match` there always failed: an eater's matches do not count. | Refused at compile, any limit but the unlimited default. `StrictDispatchTest#eatersTakeNoMatchLimits` replaces `eatersAreExemptFromMatchLimits`, which pinned the old acceptance; `TestLevel#anEaterRunsItsBodyAndCountsNothing` drops its limit. |
+| S3-9 | **A body's read of a name only the conditions' `let` binds compiled, and read nothing at every match.** | Refused at compile, unless the body binds the name itself. `TestConditions#aLetBindsNamesItsTestReadsWhichAreItsOwn` now asserts the refusal where it asserted the empty read. |
+| S3-10 | **The strict-dispatch lint missed the default mode at the root** (00/D36-e): with no document dispatch, the input goes to the default mode at the source's dispatch, which the lint did not count, as the `any` lint does. | Counted. The warning now says "a mode dispatched strict or lexer". `StrictDispatchTest#lineAnchoredPatternsInTheDefaultModeAtTheRootDrawAWarning`. |
+| S3-11 | **A record template not at its parent's place was traced as a failed attempt at every record** (51/§11.4-4c-4); a byte level neither tries nor traces it, as 4c-1 rules. | Not tried, not traced. `TestLevel#aTemplateNotAtItsParentsPlaceIsNotTraced`; mutant caught. |
+
+### 10.3 Rulings
+
+| # | Question | Ruling |
+|---|---|---|
+| W8 | S3-4: classify over bytes and match limits? | **Applied, as a mode of records applies them.** `max_match` and `only_match` decide whether a template runs; `min_match` is judged when the content is done; a consuming template runs uncounted. A template that runs runs as its first match. |
+| W9 | S3-5: what a consuming template searches past under lax? | **Reported, like any skip**, under the same `ignore_errors`. Only the eater's own match is the authored skip. |
+| W10 | The chapter said `matches` matches the whole value; the code searches. | **It searches, as XPath's `matches` does**; `^` and `$` anchor it. The chapter is corrected; the code is not changed. |
+| W11 | §10.8: a root dispatched `any` or `classify` was read a buffer at a time, each piece its own content. | **The buffer bounds memory and decides nothing**: it limits how much input is held, and so how much one regex is handed. Counts, limits, names and output are scoped by the parent's match, never by a buffer, and a root match that fills a buffer with input unread is an error, as in DS3. `any` and `classify` work over a content whole, which the input is not, so they are **refused as the input's dispatch**, said or inherited, and said on the apply-templates over a record's content instead. W8's "runs as its first match" keeps E19: a classify template's lists restart where it matches. |
+| W12 | §10.8: a sliding-window root's matches depended on where the window fell. | **DS3's refill**: before each pass, a window under half full with input unread refills, so a record up to half the buffer is matched whole wherever it falls. W1's advice is corrected to say so. Its cost in the hot loop is for the benchmark to say. |
+
+### 10.4 Tests missing (from the rows), added, and wording
+
+Tests: 35/EqualsRetired and 17/R3 (`TestMatchJson#theRetiredComparisonSpellingsAreRefused`, the
+string-equality trio and the numeric aliases), 39/D56-b (`TestPatternJson#aMatchPartIsOneOfFour`),
+39/§3 (`TestPatternJson#aReadNeedsItsCast`), 41/§6-a (`PatternTreeTest#aBareTagCompilesToALiteral`),
+50/S16 (`PatternTreeTest#aLengthTakenBelowNothingFailsTheMatch`), 51/§11.4-4c-3's eater half
+(`OnlyMatchTest#ofTheParentsCountAnEatersMatchIsNoPlace`), 4d-1 (`TestConditions#underAnyInheritedFromTheSourceConditionsAreWarnedOf`,
+a document dispatch that inherits any, and the default mode at the root), 4d-5
+(`#underAnyWhatASiblingWritesToItsOwnNamesIsNotWarnedOf`, a loop's `as` and a parameter), 4d-6
+(`#underAnyASiblingWritingSeveralNamesIsOneWarningNamingThemAll`) and 4d-7
+(`#underClassifyConditionsReadingWhatASiblingWritesAreNotWarnedOf`). Each row's named mutant is
+caught. 4c-3's other half, a chunked root's place restarting with each chunk, is not tested: a
+test would pin where the buffer boundary falls, not the rule.
+
+Wording: `Condition.Compare`'s javadoc no longer names the retired spellings as aliases (17/R3);
+`CompiledRefs` and the exec package's javadoc no longer name the deleted `Refs` (30/R10);
+`Conditions`' javadoc says the template's own captures, declarations and parameters are not
+read, and the `let`'s names not by the body (51/M9); `CompiledProjects` no longer names the
+deleted `CompiledStep.Regex`; the fixtures README says `ne` and `gt`; a DS3 import message drops
+its "see E18/E20"; `EngineBehaviourTest`'s recursion test no longer names the `__rec_` prefix; and
+`TestConditions`' comments say conditions, not where.
+
+### 10.5 Status corrections
+
+- **51/§11.4-4c-4**: the "not traced" half concerned the guard's verdict, and went with the guards
+  (step 4e); what is left is S3-11.
+- **51/M7**: amended the same day it was ruled; the note sits in M7's own row.
+- **00/D48**: amended by commit a25afd3c65 (2026-09-14), which removed the `__rec_` prefix, and not
+  by a ruling. D48 now carries the amendment note.
+- **11/R7**: amended within design 11 (errors in strict became warnings), as 00/D36-e has it.
+
+### 10.6 The review
+
+Eleven findings, all acted on: S3-3 to S3-9 are seven of them; the any level's zero-advance offset
+into its closed-up working copy went with S3-1 (it is now placed at the content's start); and three
+were the chapter's (W10's `matches`; `ne` across kinds, which is false, as every comparison of two
+kinds is; S3-2's searching).
+
+### 10.7 Mutations
+
+The 106 proposed mutations, run one at a time against the tests each row names and then the
+module: all 106 caught (00/D36-b's, 11/R2's and 11/R3's by the module's other tests). Five were
+written against code this slice moved (the record level's candidate check, classify's body, the
+skip report, the conditions' frame restore) and were rewritten against it before they ran. Each
+fix in §10.2 has its own mutant as well, all caught.
+
+### 10.8 The second review, and the buffer
+
+`/code-review` of the slice found four faults and four slips, all fixed:
+- **S3-12:** the refusal of S3-9 refused a body that bound the name first, or read a variable another template declares, which the let hid only while it lasted. Both are accepted now (the read is judged once every declaration is known), each half pinned in `TestConditions#aLetBindsNamesItsTestReadsWhichAreItsOwn` with its mutant caught.
+- **S3-13:** S3-7 covered byte levels only: a record template the parent's count kept out was still judged short of its minimum. `TestLevel#aTemplateNotAtItsParentsPlaceHasNoMinimumThere`; mutant caught.
+- **E19 under classify**, raised by the review, is kept (W11's last sentence): `StrictDispatchTest#classifyRestartsAMatchingTemplatesListsAsAFirstMatchDoes`.
+- **A classify root's minimums judged per chunk**, raised by the review, led to W11.
+- Stale comments in `Frames` and `Level`, and a test's javadoc moved onto its neighbour, corrected. A loop's `as` reusing a `let` name lifts the refusal for the rest of the body, not only within the loop: kept, since the names have no scopes for the check to follow.
+
+The review's per-chunk finding was put to an independent review of the whole input path against W11's contract. It confirmed that a root dispatched `any` or `classify` broke every clause, by design 16 §10 rather than by accident: counts, `max_match`, `only_match`, `min_match` and `of: parent` restarted per chunk, bodies ran once per chunk, a record or a character was split where a chunk ended, and a match filling the buffer was not refused. DS3 has no counterpart: its root is always in sequence, and `any` is a group's. Nested levels, a stream handed on, and levels of records keep their counts. It also found W12's fault, which W1 had ruled the author's to avoid: the window refilled only when a winner reached its edge, so the last record of every window was matched against a cut view. Ten-byte records with continuation lines stopped after 409 of 1000 with a buffer of 4096, saying to increase it; and a shorter template won where the longer lacked only bytes, under strict, lax and lexer alike.
+
+| # | Fault | Fix |
+|---|---|---|
+| S3-14 | A root dispatched `any` or `classify` made results depend on the buffer. | W11: refused at compile (`RootPlanner`), said or inherited, with or without a document template; whole-buffer runs too, so a project means one thing however it runs. The chunk loop, `Body`'s chunked-root flag and its accumulation guard (design 16 Decision 7), the `any` lint's root case and the two tests of the guard are deleted. The `classify_alerts` fixture's root takes the input whole with a strict template and dispatches classify over it, its input and output unchanged. `StrictDispatchTest#anyAndClassifyAreRefusedAsTheInputsDispatch`; the chapter shows the refusal. |
+| S3-15 | A sliding window's matches depended on where it fell. | W12: `InputWindow#belowHalf`, and the stream level refills before a pass below it. `StrictDispatchTest#aRecordUpToHalfTheBufferIsMatchedWholeWhereverTheWindowFalls` and `#theWindowsEdgeDecidesNoTemplatesTurn` run each input streamed and whole and require the same; each fails without the refill. |
+
+A second independent review, after W11 and W12, confirmed both and found what is left: a record
+between half and all of the buffer, a record larger than the buffer whose match stops short of
+the edge, look-ahead, and lax's search horizon, all because a matcher does not say whether it read
+past the bytes it was given. [Design 54](54-the-buffer-decides-nothing.md) designs that out, with
+a `hitEnd()` from the regex library, and tracks every finding of all three reviews (its §8).
+
+Left for slice 5: the editor's classify walkthrough (`ShapeshifterClassifyStories`, design 46 §6.2) builds `classify_alerts` in its old shape, which the compile now refuses; its stories stub the engine and still pass. The walkthrough, and whether the editor offers `any` and `classify` on the document's apply at all, are slice 5's.
+

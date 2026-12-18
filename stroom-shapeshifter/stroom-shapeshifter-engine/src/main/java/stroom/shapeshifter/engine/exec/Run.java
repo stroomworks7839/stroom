@@ -343,9 +343,9 @@ public final class Run {
         final int bufferSize = wholeBuffer
                 ? Integer.MAX_VALUE
                 : Math.max(1, compiled.project().source().bufferSize());
-        final boolean chunked = rootDispatch == Dispatch.CLASSIFY || rootDispatch == Dispatch.ANY;
-        body.chunkedRoot(!wholeBuffer && chunked);
-        if (wholeBuffer || chunked) {
+        // Any and classify are refused as the root's dispatch: the input is read a buffer at a time,
+        // and the buffer bounds memory, deciding nothing (design 53 W11)
+        if (wholeBuffer) {
             boolean first = true;
             long read = 0;
             for (byte[] chunk = InputWindow.read(input, bufferSize);

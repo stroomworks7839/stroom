@@ -32,9 +32,13 @@ import java.util.Arrays;
 /// size, and a single match must fit the window's capacity or it cannot be made. What slides
 /// is the window, not the contract — the unconsumed tail is kept, the window refills behind
 /// it, and a record is never failed for merely straddling where a read happened to end.
-/// Failures depend on record size, never on stream position. The refill is lazy where DS3's
-/// is eager, because eager compaction would copy the whole window per match: consumption
-/// advances an offset, and the window compacts and refills only when the level asks.
+/// Failures depend on record size, never on stream position.
+///
+/// The refill is DS3's: before each pass, a window less than half full with input unread
+/// refills ([#belowHalf()]), so a record up to half the capacity is always matched whole, wherever
+/// it falls; the buffer decides nothing about it (design 53 W12). Consumption advances an offset,
+/// and a refill copies the live region, under half the window, to the front once for every half
+/// window consumed, not once per match.
 ///
 /// The window knows bytes, not templates. It says where the live region is, how much of
 /// the input has been consumed so far in absolute terms, whether the input can still grow
@@ -158,6 +162,13 @@ final class InputWindow {
     void consume(final int length) {
         start += length;
         consumedTotal += length;
+    }
+
+    /// Whether the window is less than half full with input still unread, and so refills before
+    /// the level's next pass, as DS3's does: every record up to half the capacity is then matched
+    /// against the whole of itself.
+    boolean belowHalf() {
+        return !eof && filled - start < window.length / 2;
     }
 
     /// Whether a refill could bring more: the input has not ended and there is room, either

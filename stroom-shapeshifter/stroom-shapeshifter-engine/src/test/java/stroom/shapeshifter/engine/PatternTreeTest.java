@@ -18,6 +18,8 @@ package stroom.shapeshifter.engine;
 
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.graph.CompiledMatch;
+import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
 import org.junit.jupiter.api.Test;
@@ -44,7 +46,15 @@ class PatternTreeTest {
             body.append(", ").append(part);
         }
         body.append(", {\"text\": \"]\"}]");
-        final String json = """
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read(project(match, encoding, body.toString()))),
+                input, new XmlByteSink(out));
+        return out.toString(StandardCharsets.UTF_8).replace("\n", "");
+    }
+
+    // The document dispatching its input strictly to one template of the given match and body
+    private static String project(final String match, final String encoding, final String body) {
+        return """
                 {
                   "name": "tree", "version": 3,
                   "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "ENC"},
@@ -60,9 +70,6 @@ class PatternTreeTest {
                   ]
                 }
                 """.replace("ENC", encoding).replace("MATCH", match).replace("PARTS", body);
-        final ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Shapeshifter.runWhole(Shapeshifter.compile(ProjectReader.read(json)), input, new XmlByteSink(out));
-        return out.toString(StandardCharsets.UTF_8).replace("\n", "");
     }
 
     private static String run(final String match, final String input, final String... parts) {
@@ -212,6 +219,21 @@ class PatternTreeTest {
                 .isEqualTo("[abc]");
     }
 
+    /// What the behaviour above cannot tell: a bare tag, labelled or not, is compared as bytes, and only
+    /// a tag that is more than a tag goes to the pattern machinery.
+    @Test
+    void aBareTagCompilesToALiteral() {
+        final CompiledProject compiled = Shapeshifter.compile(ProjectReader.read(project("""
+                {"parts": [{"pattern": {"tag": "ab"}}, {"pattern": {"tag": "c", "label": "t"}},
+                           {"pattern": {"sequence": [{"tag": "d"}], "label": "s"}}]}""", "utf-8", "[]")));
+        final CompiledMatch.CompiledPart[] parts = ((CompiledMatch.Parts) compiled.templates()[1].match()).parts();
+        assertThat(parts).hasSize(3);
+        assertThat(parts[0]).isInstanceOfSatisfying(CompiledMatch.CompiledPart.Literal.class,
+                literal -> assertThat(literal.bytes()).isEqualTo("ab".getBytes(StandardCharsets.UTF_8)));
+        assertThat(parts[1]).isInstanceOf(CompiledMatch.CompiledPart.Literal.class);
+        assertThat(parts[2]).isInstanceOf(CompiledMatch.CompiledPart.Pattern.class);
+    }
+
     @Test
     void truncatedReadFailsTheMatch() {
         assertThat(raw("""
@@ -249,6 +271,18 @@ class PatternTreeTest {
                 {"parts": [{"pattern": {"take": 1, "label": "len", "as": "uint8"}},
                            {"take": {"length": {"label": "len"}, "label": "body"}}]}""";
         assertThat(raw(match, "0561", label("body"))).as("nothing matched, nothing written").isEqualTo("");
+    }
+
+    /// A length its minus takes below nothing is no length, and fails the match rather than taking
+    /// nothing.
+    @Test
+    void aLengthTakenBelowNothingFailsTheMatch() {
+        final String match = """
+                {"parts": [{"read": {"as": "uint8", "label": "len"}},
+                           {"take": {"length": {"label": "len", "minus": 2}, "label": "body"}}]}""";
+        assertThat(raw(match, "03" + "61", label("body"))).as("one byte, three less two").isEqualTo("[a]");
+        assertThat(raw(match, "02", label("body"))).as("nothing, two less two").isEqualTo("[]");
+        assertThat(raw(match, "01", label("body"))).as("one less two").isEqualTo("");
     }
 
     @Test

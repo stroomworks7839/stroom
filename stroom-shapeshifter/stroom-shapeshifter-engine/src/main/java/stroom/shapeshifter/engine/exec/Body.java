@@ -88,17 +88,6 @@ final class Body {
     private final Set<CompiledOp.Transform> warnedNumeric =
             Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /// Whether the root reads the input in pieces whose counters restart (design/16 §10).
-    ///
-    /// A `classify` or `any` root is dispatched chunk-at-a-time by repeated
-    /// `Level.dispatch` calls, so template counters reset and a root template's declared
-    /// names restore **per chunk**. An accumulation there would summarise the last chunk while
-    /// presenting itself as a summary of the input — a wrong answer wearing the shape of a right
-    /// one, the
-    /// failure design/16 §10 refuses. A whole-buffer run takes the same code path with exactly
-    /// one chunk, and is therefore fine.
-    private boolean chunkedRoot;
-
     /// A stream root's input's source (design 50 §15): held whole, read once in order, or one that
     /// seeks, which the caller made so (design 51 M1). A stream over it, or a slice of one, lies in
     /// the input where it starts, and what is read or dispatched from it is placed there. Null for a
@@ -176,11 +165,6 @@ final class Body {
         return stream.source() instanceof final StreamSource.Memory memory
                 ? memory.from() + stream.start()
                 : stream.start();
-    }
-
-    /// Whether the root reads its input in pieces whose counters restart; set by the run before the loop.
-    void chunkedRoot(final boolean chunkedRoot) {
-        this.chunkedRoot = chunkedRoot;
     }
 
     /// Enter the source template's execution, which spans the run (design 35 §4): what it
@@ -373,7 +357,6 @@ final class Body {
                 if (appended != null) {
                     final TypedValue.List list = listTarget(value.target(), match, matchCount, "append");
                     if (list != null) {
-                        guardAccumulation(value.target());
                         final TypedValue stored = TypedValue.Collection.stored(appended);
                         list.append(stored);
                         vars.grew(1 + TypedValue.Collection.elementsOf(stored));
@@ -690,29 +673,6 @@ final class Body {
                   + ", and a variable body that writes text binds one value: append to it, or declare it a scalar");
         }
         vars.set(name, value);
-    }
-
-    /// Design/16 §10's chunked-root refusal, on the **write** rather than on every read.
-    ///
-    /// `append` is the only instruction whose purpose is to make a value outlive the
-    /// record that produced it, so it is the accumulation, and refusing it refuses every
-    /// configuration that deliberately accumulates under a root that reads in pieces. Reads are
-    /// not guarded: a sequence bound and walked inside one record's body — a `tokenize`
-    /// and a walk over its pieces — crosses no record boundary and cannot be summarised wrongly.
-    ///
-    /// What this deliberately does not cover: a list declared on a **root** template under
-    /// such a root, which lives for the chunk rather than the run (design 35 §4's sharp edge),
-    /// so a grouping over it presents a per-chunk answer. The declaration makes it visible to
-    /// the compiler, which could warn; nothing does yet, and it is named here rather than left
-    /// for someone to find.
-    private void guardAccumulation(final CompiledRef target) {
-        if (chunkedRoot) {
-            messages.add(new Message(Severity.FATAL, "Appends to '" + describe(target) + "' under "
-                    + "a classify or any root: the input is read in pieces whose counters "
-                    + "restart, so the accumulation would summarise only the last piece. Use "
-                    + "an ordered root dispatch, or read the input whole."));
-            throw new AbortRun();
-        }
     }
 
     /// The elements every collection in the run holds may not exceed `max_sequence_entries`

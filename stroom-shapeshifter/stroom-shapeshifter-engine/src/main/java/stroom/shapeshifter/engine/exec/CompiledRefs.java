@@ -29,21 +29,13 @@ import java.io.ByteArrayOutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
-/// Resolving compiled references — [Refs] with the interpretation already done.
+/// Resolving compiled references: the engine's one reference resolver, which bodies, capture
+/// bindings and conditions all use, by **slot** (design 30 phase 6).
 ///
 /// Two ways in: [#write] streams parts through the seam, [#resolve] builds the
-/// value; and **empty is absent**, as it is for [Refs]. The difference is what no longer happens per
-/// call: literal text is a value made at compile time, written as its own array by a UTF-8
-/// sink (design 25), and the shape of the expression is a dispatch, not a walk.
-///
-/// Two resolvers stay, and after design 30 phase 5 the second one is the design's last loose
-/// end rather than a deferred optimisation. Bodies and capture bindings resolve compiled
-/// references here, by **slot**; `ConditionEvaluator` still resolves the authored expression
-/// through `Refs`, by **name**. That was deferred on a measurement — design 10 §2's open
-/// performance row, at 0.4% to 0.7% (design 27 §2.7, E39) — and the measurement still holds. What
-/// changed is that it is now the only run-time name lookup left whose key the compiler knew:
-/// 19,440 per operation on `apache_httpd`, 8,792 on `log_sessions`. Design 30 §6
-/// phase 6 is the proposal, and its argument is the count rather than the clock.
+/// value; and **empty is absent**. Nothing is interpreted per call: literal text is a value made
+/// at compile time, written as its own array by a UTF-8 sink (design 25), and the shape of the
+/// expression is a dispatch, not a walk.
 final class CompiledRefs {
 
     /// "The last value there is", which a list answers from its own contents and a scalar

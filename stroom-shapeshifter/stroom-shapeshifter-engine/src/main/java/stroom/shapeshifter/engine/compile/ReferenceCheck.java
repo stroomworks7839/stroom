@@ -114,6 +114,12 @@ final class ReferenceCheck {
     // The template's own parameters while its conditions are checked: bound on entry, which is
     // after the conditions have taken the match (design 52 F1)
     private Set<String> paramsInConditions;
+    /// The names the template's conditions' let binds and nothing else in the template does, which
+    /// its body cannot read: they are unset once the conditions are decided (design 51 §11.4 4a).
+    private final Set<String> conditionsOnly = new HashSet<>();
+    /// The body reads of such a name, judged at [#report()] once every declaration is known: a
+    /// name another template declares is that variable, which the let only hid while it lasted.
+    private final List<NamedUse> letOnlyReads = new ArrayList<>();
     /// This template's captures that declare a kind (design 25 §9), by name.
     private final Map<String, Cast> ownCasts = new HashMap<>();
     private final List<String> documentTemplates = new ArrayList<>();
@@ -202,6 +208,10 @@ final class ReferenceCheck {
         }
         writable.add(name);
         binds.add(new NamedUse(templateName, name));
+        if (unboundInConditions == null) {
+            // Bound in the body: the body's own from here
+            conditionsOnly.remove(name);
+        }
         writes.computeIfAbsent(templateName, ignored -> new HashSet<>()).add(name);
     }
 
@@ -243,6 +253,10 @@ final class ReferenceCheck {
         }
         writable.add(name);
         implicit.add(new NamedUse(templateName, name));
+        if (unboundInConditions == null) {
+            // Bound again in the body, a loop's as say: the body's own from here
+            conditionsOnly.remove(name);
+        }
     }
 
     /// Whether the template declares the name in place — see [#bindImplicit].
@@ -276,6 +290,7 @@ final class ReferenceCheck {
             declarations.put(declaration.name(), declaration);
         }
         ownCaptures.clear();
+        conditionsOnly.clear();
         ownCasts.clear();
         for (final CaptureBinding capture : template.captures()) {
             ownCaptures.add(capture.name());
@@ -305,6 +320,18 @@ final class ReferenceCheck {
             condition(template.conditions().test());
             unboundInConditions = null;
             paramsInConditions = null;
+            for (final OutputNode node : template.conditions().let()) {
+                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+                    conditionsOnly.add(binding.name());
+                }
+            }
+            for (final Declaration declaration : template.declarations()) {
+                conditionsOnly.remove(declaration.name());
+            }
+            for (final Template.ParamDecl param : template.param()) {
+                conditionsOnly.remove(param.name());
+            }
+            conditionsOnly.removeAll(ownCaptures);
         }
         for (final CaptureBinding capture : template.captures()) {
             bind(capture.name());
@@ -667,6 +694,9 @@ final class ReferenceCheck {
     // Conditions are decided before their template's captures and declarations are bound, so a read of
     // one there would be the previous match's value (design 51 §6.3)
     private void boundBeforeConditions(final String name) {
+        if (unboundInConditions == null && name != null && conditionsOnly.contains(name)) {
+            letOnlyReads.add(new NamedUse(templateName, name));
+        }
         if (paramsInConditions != null && name != null && paramsInConditions.contains(name)) {
             throw new ConfigException("Template '" + templateName + "' reads its parameter '" + name + "' in its"
                     + " conditions, but its parameters are bound only once the conditions have taken the match,"
@@ -1045,6 +1075,14 @@ final class ReferenceCheck {
     /// a contract, because it decides which error a doubly faulty configuration reports:
     /// the refusals first, the substring warning last.
     void report() {
+        for (final NamedUse read : letOnlyReads) {
+            if (!declarations.containsKey(read.name())) {
+                throw new ConfigException("Template '" + read.templateName() + "' reads '" + read.name() + "' in its"
+                        + " body, which only its conditions' let binds: the let's names are the conditions' own,"
+                        + " unset once they are decided, so the body would read nothing. Bind it in the body"
+                        + " before reading it there");
+            }
+        }
         // A reader's events are read in the template that binds them alone: the run's slot for a
         // name is every template's, so another reading it would be handed them (design 51 M16).
         // Said before the name is found undeclared, which it is, being the binder's own.
@@ -1135,7 +1173,7 @@ final class ReferenceCheck {
                     + " start as 0-based; version 5 reads it as 1-based. Add 1 to each start"
                     + " when bumping the version."));
         }
-        TemplateUses.lintAnyConditions(project, dispatchReads, ownless(conditionsReads), ownless(writes), warnings);
+        TemplateUses.lintAnyConditions(project, ownless(conditionsReads), ownless(writes), warnings);
     }
 
     // The names given less those each template declares in place, a parameter, a loop's `as` or a

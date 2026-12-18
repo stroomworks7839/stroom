@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
@@ -25,6 +26,8 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -95,6 +98,12 @@ class OnlyMatchTest {
     // Lines, each a match of the line template, whose words are dispatched into a mode where the
     // first template counts its parent's matches, the line's, and the second takes any word
     private static String runOfParent(final String limits, final String input) {
+        return ranOfParent(limits, input, "").getFirst().text();
+    }
+
+    // The output first, as a message's text, and then the run's messages; the line mode's templates
+    // led by any given
+    private static List<Message> ranOfParent(final String limits, final String input, final String before) {
         final String json = """
                 {
                   "name": "parent", "version": 5,
@@ -104,7 +113,7 @@ class OnlyMatchTest {
                      "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "line"}}]},
-                    {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+                    BEFORE{"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
                      "match": {"regex": {"pattern": "[^\\n]*\\n"}},
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "word"}}]},
@@ -116,12 +125,15 @@ class OnlyMatchTest {
                      "body": [{"value-of": {"parts": [{"text": "("}, {"capture": {"group": 0}}, {"text": ")"}]}}]}
                   ]
                 }
-                """.replace("LIMITS", limits);
+                """.replace("LIMITS", limits).replace("BEFORE", before);
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
-        Shapeshifter.run(Shapeshifter.compile(ProjectReader.read(json)),
+        final List<Message> messages = Shapeshifter.run(Shapeshifter.compile(ProjectReader.read(json)),
                 new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
                 new XmlByteSink(output));
-        return output.toString(StandardCharsets.UTF_8);
+        final List<Message> ran = new ArrayList<>();
+        ran.add(new Message(Severity.INFO, output.toString(StandardCharsets.UTF_8)));
+        ran.addAll(messages);
+        return ran;
     }
 
     /// Of the parent's count, a template is no candidate at the parent's other matches: the next
@@ -134,6 +146,29 @@ class OnlyMatchTest {
         // Its own count, the second match of each line, which has one: taken in silence
         assertThat(runOfParent("{\"only_match\": [2]}", "aa\nbb\ncc\n"))
                 .doesNotContain("aa", "bb", "cc");
+    }
+
+    /// A template the parent's count kept from being tried has no minimum to fall short of: its
+    /// min_match is judged only where it was a candidate.
+    @Test
+    void ofTheParentsCountItsMinimumIsJudgedOnlyWhereItWasTried() {
+        final List<Message> ran = ranOfParent("{\"min_match\": 1, \"only_match\": [1], \"of\": \"parent\"}",
+                "ab\ncd\n", "");
+        assertThat(ran.getFirst().text()).contains("[ab]", "(cd)");
+        assertThat(ran.subList(1, ran.size())).extracting(Message::text)
+                .noneMatch(text -> text.contains("did not match the required number of times"));
+    }
+
+    /// An eater's match is not counted, in its own level's place either: after a comment the eater
+    /// took, the second line is the parent's second match, not its third.
+    @Test
+    void ofTheParentsCountAnEatersMatchIsNoPlace() {
+        final String eater = """
+                {"id": "00000000-0000-0000-0000-000000000009", "name": "comment", "mode": "line", "consume": true,
+                 "match": {"regex": {"pattern": "#[^\\n]*\\n"}}, "body": []},
+                """;
+        assertThat(ranOfParent("{\"only_match\": [2], \"of\": \"parent\"}", "#c\naa\nbb\ncc\n", eater)
+                .getFirst().text()).contains("(aa)", "[bb]", "(cc)").doesNotContain("[aa]", "(bb)", "[cc]");
     }
 
     /// Its maximum still counts its own matches, here those of the parent's second, the line.
