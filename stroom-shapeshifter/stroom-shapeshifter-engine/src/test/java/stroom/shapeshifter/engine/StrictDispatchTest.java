@@ -262,6 +262,19 @@ class StrictDispatchTest {
         assertThat(result.messages()).anyMatch(m -> m.text().contains("matched without advancing"));
     }
 
+    /// A match that cannot move a full window is the template's fault, said so, and not the
+    /// window's: what is left is reported without telling the author to grow the buffer.
+    @Test
+    void aZeroAdvanceInAFullWindowDoesNotBlameTheBuffer() {
+        final Run result = run(project(5, null, row("02", "empty", "x*", "", emit("X")))
+                .replace("\"buffer_size\": 2000", "\"buffer_size\": 16"), "y".repeat(40));
+
+        assertThat(result.messages()).extracting(Message::text)
+                .anyMatch(text -> text.contains("matched without advancing"))
+                .anyMatch(text -> text.startsWith("Expressions failed to match all of the content."))
+                .noneMatch(text -> text.contains("buffer_size"));
+    }
+
     @Test
     void lineAnchoredPatternsInStrictLevelsDrawAWarning() {
         final Run result = run(project(4, null,

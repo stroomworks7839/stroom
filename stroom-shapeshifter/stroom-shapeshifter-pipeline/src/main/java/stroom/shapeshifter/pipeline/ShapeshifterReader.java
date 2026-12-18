@@ -123,6 +123,7 @@ public class ShapeshifterReader extends AbstractParser {
         final Chosen chosen = input.getByteStream() != null
                 ? choose(stream, input.getEncoding())
                 : chooseUtf8(stream);
+        reportAll(chosen.said(), null);
         if (!chosen.project().readsBytes()) {
             checkEncoding(input, chosen.project().encoding());
         } else if (input.getByteStream() == null) {
@@ -175,7 +176,9 @@ public class ShapeshifterReader extends AbstractParser {
     ///
     /// @param project the configuration compiled for the reading the input turned out to be in
     /// @param stream  the same input, buffered so that sniffing it consumed nothing
-    record Chosen(CompiledProject project, InputStream stream) {
+    /// @param said    what the choice has to say: that `auto` fell back to UTF-8 over bytes that
+    ///                are not, or nothing
+    record Chosen(CompiledProject project, InputStream stream, List<Message> said) {
 
     }
 
@@ -201,7 +204,8 @@ public class ShapeshifterReader extends AbstractParser {
                 : new BufferedInputStream(input, EncodingSniffer.WINDOW + 1);
         buffered.mark(EncodingSniffer.WINDOW + 1);
         try {
-            return new Chosen(compiled.forEncoding(reading(buffered, feed)), buffered);
+            final List<Message> said = new ArrayList<>();
+            return new Chosen(compiled.forEncoding(reading(buffered, feed, said)), buffered, List.copyOf(said));
         } finally {
             buffered.reset();
         }
@@ -215,7 +219,7 @@ public class ShapeshifterReader extends AbstractParser {
     /// @param input the UTF-8
     /// @return the model compiled for UTF-8, and the stream as it is
     Chosen chooseUtf8(final InputStream input) {
-        return new Chosen(compiled.forEncoding(Encoding.UTF_8), input);
+        return new Chosen(compiled.forEncoding(Encoding.UTF_8), input, List.of());
     }
 
     /// The reading this stream should be compiled for, taking as little of it as will answer.
@@ -234,8 +238,11 @@ public class ShapeshifterReader extends AbstractParser {
     ///       UTF-8 is no answer, because Stroom declares it for every feed that declares nothing.
     /// - **Only an undeclared, unmarked stream** costs a window, because only it has a
     ///       question left. Even then it is one read of what is readily there rather than a block
-    ///       until the window fills, which a slow producer — the filter's pipe — would feel.
-    private Encoding reading(final InputStream buffered, final String feed) throws IOException {
+    ///       until the window fills, which a slow producer — the filter's pipe — would feel. Where
+    ///       the window is not UTF-8 and nothing tells which single-byte encoding it is, it is read
+    ///       as UTF-8 all the same, and that is said, once (design 53 W2).
+    private Encoding reading(final InputStream buffered, final String feed, final List<Message> said)
+            throws IOException {
         final byte[] head = new byte[4];
         final int got = Math.max(0, buffered.readNBytes(head, 0, head.length));
         final Encoding.ByteOrderMark mark = Encoding.detectByteOrderMark(head);
@@ -271,7 +278,16 @@ public class ShapeshifterReader extends AbstractParser {
         final int more = got < window.length
                 ? Math.max(0, buffered.read(window, got, window.length - got))
                 : 0;
-        return EncodingSniffer.sniff(window, got + more, Encoding.UTF_8).encoding();
+        final Encoding sniffed = EncodingSniffer.sniff(window, got + more, Encoding.UTF_8).encoding();
+        final int invalid = sniffed == Encoding.UTF_8 ? EncodingSniffer.firstInvalidUtf8(window, got + more) : -1;
+        if (invalid >= 0) {
+            said.add(new Message(stroom.shapeshifter.config.Severity.WARNING, String.format(
+                    "The input is not UTF-8 (byte 0x%02X at offset %d is not) and nothing "
+                    + "says what it is, so it is read as UTF-8: what is not UTF-8 in it does not read as the "
+                    + "characters it was written as. Declare the input's encoding in source.encoding.",
+                    window[invalid] & 0xFF, invalid)));
+        }
+        return sniffed;
     }
 
     /// The configuration runs straight into a sink that delivers as it goes: the event sink for a
@@ -289,7 +305,7 @@ public class ShapeshifterReader extends AbstractParser {
         final LineIndex lines = LineIndex.of(chosen.project());
         locations.bound(lines);
         reportAll(runInto(chosen.project(), stored.orElseGet(() -> StreamSource.forward(chosen.stream())), lines,
-                locations, new LiveLocatingHandler(target, locations, lines)));
+                locations, new LiveLocatingHandler(target, locations, lines)), locations);
     }
 
     /// Run the configuration over the window, delivering to the handler as it goes — the sink by
@@ -361,13 +377,23 @@ public class ShapeshifterReader extends AbstractParser {
         // the events (design 26 phase 3).
         final RunLocations runLocations = new RunLocations(lines);
         final Services run = type -> type == RunLocations.class ? runLocations : services.lookup(type);
+        // Each sink is told when the run is over, however it ended: a text run has no root to end
+        // its document, and a structured run stopped by a FATAL left its elements open, which the
+        // sink closes so that what follows is handed a whole document (design 53 W3)
         if (compiled.structured()) {
-            return Shapeshifter.run(compiled, input, new SaxEventSink(handler), locations, mode, run);
+            final SaxEventSink sink = new SaxEventSink(handler);
+            return ended(Shapeshifter.run(compiled, input, sink, locations, mode, run), sink::end);
         }
         final CharacterSink sink = new CharacterSink(handler);
-        List<Message> messages = Shapeshifter.run(compiled, input, sink, locations, mode, run);
+        return ended(Shapeshifter.run(compiled, input, sink, locations, mode, run), sink::end);
+    }
+
+    // The run's messages, its sink ended after it; a structure the sink cannot end is the run's
+    // last message
+    private static List<Message> ended(final List<Message> said, final Runnable end) {
+        List<Message> messages = said;
         try {
-            sink.end();
+            end.run();
         } catch (final OutputSink.StructureException e) {
             messages = new ArrayList<>(messages);
             messages.add(new Message(stroom.shapeshifter.config.Severity.FATAL,
@@ -408,9 +434,14 @@ public class ShapeshifterReader extends AbstractParser {
         }
     }
 
-    void reportAll(final List<Message> messages) throws SAXException {
+    /// Say what the engine said, each message at the place in the input it is about where the run
+    /// placed it (design 53 W3).
+    ///
+    /// @param messages  what the run said
+    /// @param locations where it placed them, or null where it placed none
+    void reportAll(final List<Message> messages, final InputLocations locations) throws SAXException {
         for (final Message message : messages) {
-            report(message);
+            report(message, locations == null ? InputLocations.Position.NONE : locations.positionOf(message));
         }
     }
 
@@ -610,16 +641,21 @@ public class ShapeshifterReader extends AbstractParser {
     // -----------------------------------------------------------------------------------
 
     private void report(final Message message) throws SAXException {
+        report(message, InputLocations.Position.NONE);
+    }
+
+    private void report(final Message message, final InputLocations.Position position) throws SAXException {
         final ErrorHandler handler = getErrorHandler();
         if (handler == null) {
             return;
         }
         if (handler instanceof final ErrorHandlerAdaptor adaptor) {
             // The pipeline's handler can take a severity directly, as DS3 relies on.
-            adaptor.log(severity(message.severity()), UNLOCATED, message.text(), null);
+            adaptor.log(severity(message.severity()), located(position), message.text(), null);
             return;
         }
-        final SAXParseException exception = new SAXParseException(message.text(), null, null, -1, -1);
+        final SAXParseException exception = new SAXParseException(message.text(), null, null,
+                position.line(), position.column());
         switch (message.severity()) {
             case INFO, WARNING -> handler.warning(exception);
             case ERROR -> handler.error(exception);
@@ -722,6 +758,17 @@ public class ShapeshifterReader extends AbstractParser {
         public void close() throws IOException {
             reader.close();
         }
+    }
+
+    // A message's place as a locator, or the unlocated one where it has none
+    private static Locator located(final InputLocations.Position position) {
+        if (position.line() < 0) {
+            return UNLOCATED;
+        }
+        final LocatorImpl locator = new LocatorImpl();
+        locator.setLineNumber(position.line());
+        locator.setColumnNumber(position.column());
+        return locator;
     }
 
     private static Locator unlocated() {

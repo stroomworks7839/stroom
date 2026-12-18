@@ -31,6 +31,7 @@ final class SaxEvents {
     }
 
     private long count;
+    private boolean refused;
 
     /// Make the call and count it.
     void make(final Call call) {
@@ -38,8 +39,14 @@ final class SaxEvents {
             call.run();
             count++;
         } catch (final SAXException e) {
+            refused = true;
             throw new StructureException("The event handler refused an event: " + e.getMessage());
         }
+    }
+
+    /// Whether the handler has refused an event: one that has is not asked again.
+    boolean refused() {
+        return refused;
     }
 
     /// How many events have been made.

@@ -75,7 +75,9 @@ public record Project(String name,
     ///                     the window, so it is the largest one match the configuration can make
     /// @param ignoreErrors suppress the root level's skip and unmatched-content reports — DS3's
     ///                     `ignoreErrors` on the `dataSplitter` element itself
-    /// @param encoding     the input encoding, or `auto` to detect it from a byte-order mark
+    /// @param encoding     the input encoding, or `auto` for the parser element to settle it: from a
+    ///                     byte-order mark, the feed's encoding or the input's first window, else
+    ///                     UTF-8 (design 32)
     /// @param dispatch     the default dispatch mode for every level (D36), or null for strict.
     ///                     A migrated DS3 configuration says `lax` here, written by
     ///                     `Ds3Migration` (design/11 §10)

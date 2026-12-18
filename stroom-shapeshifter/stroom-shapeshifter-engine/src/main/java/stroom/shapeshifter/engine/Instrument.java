@@ -42,6 +42,18 @@ public interface Instrument {
 
     };
 
+    /// Whether this instrument traces what a run holds, as the editor's trace does: each match's
+    /// groups and content, each capture placed in it, and what each instruction wrote. A traced run
+    /// keeps its window's arrays so that what it reports can be placed in them, and pays for it in
+    /// memory and in work; an instrument that asks only where matches and output lie, as Stroom's
+    /// line tracking does, is told that and nothing more, and its run copies its groups as an
+    /// unwatched run does (design 53 W4).
+    ///
+    /// @return whether the run is to be traced
+    default boolean traces() {
+        return false;
+    }
+
     /// The offset reported when content did not come from the input.
     ///
     /// Content handed to a template by a variable has no position in the original bytes. Any
@@ -162,8 +174,16 @@ public interface Instrument {
     /// whose body was running, [#ROOT_FRAME] at the root level and before any match. The
     /// message itself is unchanged - the goldens pin its shape - so a watched run attributes it
     /// here instead (design 18 §5.8: a message marked in the owning frame, and its severity on
-    /// the owning template's row).
-    default void onMessage(final long frameId, final Message message) {
+    /// the owning template's row). Where the engine knows the place in the input a message is about -
+    /// content no template matched, or skipped, or a match too large for the window - it says so;
+    /// elsewhere the message is about the innermost running match, which the instrument knows
+    /// already (design 53 W3).
+    ///
+    /// @param frameId     the frame open when it was said
+    /// @param message     what was said
+    /// @param inputOffset where in the input it is about, or [#UNLOCATABLE] where that is the
+    ///                    innermost running match, or nowhere
+    default void onMessage(final long frameId, final Message message, final long inputOffset) {
     }
 
     /// A frame's content, when it is not a slice of its parent's: it came from a variable rather

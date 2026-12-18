@@ -27,7 +27,8 @@ import java.util.List;
 /// which is design 32's whole point, because a compiled model is compiled *for* a reading and
 /// cannot follow the input to another one.
 ///
-/// **Nothing uses this yet.** Phase 1 is the answer and its tests; the wiring is phase 3.
+/// The parser element asks it (`ShapeshifterReader`) for an input whose encoding nothing else
+/// settled: no byte-order mark, no declaration, no feed encoding, and no binary format read.
 ///
 /// ## It says how sure it is, and that is the point
 ///
@@ -42,9 +43,9 @@ import java.util.List;
 /// It does not try to tell one **single-byte** encoding from another. Windows-1252, Latin-1
 /// and the ISO-8859 family agree on every byte below 0x80 and differ only above it, and choosing
 /// between them from bytes alone is frequency analysis on text in an unknown language. It reports
-/// that it cannot tell, and the caller's fallback decides — design 32 §6 is the ruling on what
-/// that should be, and it is open. **The trap named there is why this asks rather than picks**:
-/// a single-byte encoding never fails, so a wrong answer here could not be detected downstream.
+/// that it cannot tell, and the caller's fallback decides — design 32 §6 ruled it UTF-8. **The
+/// trap named there is why this asks rather than picks**: a single-byte encoding never fails, so a
+/// wrong answer here could not be detected downstream.
 ///
 /// ## Multi-byte encodings, and an ordered list
 ///
@@ -236,6 +237,60 @@ public final class EncodingSniffer {
         return false;
     }
 
+    /// Where a window's bytes stop being UTF-8: the offset of the first byte that begins no
+    /// character, or whose character is cut short by a byte that does not continue it. A sequence
+    /// the window's edge cuts short is not invalid, as [#sniff] does not count it: the rest of the
+    /// input would settle it. The caller that falls back to UTF-8 over a window that is not says
+    /// where it stopped being so (design 53 W2).
+    ///
+    /// @param window the first bytes of the input
+    /// @param length how many of them are filled
+    /// @return the offset of the first byte that is not UTF-8, or `-1` where the window is UTF-8
+    public static int firstInvalidUtf8(final byte[] window, final int length) {
+        final int limit = Math.min(length, WINDOW);
+        int i = 0;
+        while (i < limit) {
+            final int b = window[i] & 0xFF;
+            if (b < 0x80) {
+                i++;
+                continue;
+            }
+            final int follow = b >= 0xF0 ? 3 : b >= 0xE0 ? 2 : b >= 0xC2 ? 1 : -1;
+            if (follow < 0 || b > 0xF4) {
+                return i;
+            }
+            // Four leads narrow the byte after them (RFC 3629): E0 and F0 would otherwise spell a
+            // character longer than it need be, ED a surrogate, F4 one past U+10FFFF
+            if (i + 1 < limit && !secondFits(b, window[i + 1] & 0xFF)) {
+                return i;
+            }
+            // The bytes there are must continue it, whether or not the window's edge cuts it
+            // short: a lead byte followed by one that is no continuation is not a character the
+            // edge cut, as Latin-1's "é" and the newline after it are not
+            for (int j = 1; j <= follow && i + j < limit; j++) {
+                if ((window[i + j] & 0xC0) != 0x80) {
+                    return i;
+                }
+            }
+            if (i + follow >= limit) {
+                return -1;
+            }
+            i += follow + 1;
+        }
+        return -1;
+    }
+
+    // Whether the byte after a lead is in the range RFC 3629 allows it
+    private static boolean secondFits(final int lead, final int second) {
+        return switch (lead) {
+            case 0xE0 -> second >= 0xA0 && second <= 0xBF;
+            case 0xED -> second >= 0x80 && second <= 0x9F;
+            case 0xF0 -> second >= 0x90 && second <= 0xBF;
+            case 0xF4 -> second >= 0x80 && second <= 0x8F;
+            default -> true;
+        };
+    }
+
     /// What a window's bytes are as UTF-8.
     private enum Utf8 { ASCII, MULTI_BYTE, TRUNCATED, INVALID }
 
@@ -243,8 +298,12 @@ public final class EncodingSniffer {
     ///
     /// A truncated sequence at the very end is not invalid — the window is a prefix of the
     /// input and a character may straddle its edge, so the read stops there rather than
-    /// condemning the whole stream for where the buffer happened to end.
+    /// condemning the whole stream for where the buffer happened to end. Whether it is valid at all
+    /// is [#firstInvalidUtf8]'s question; what is left here is what kind of valid it is.
     private static Utf8 readUtf8(final byte[] window, final int length) {
+        if (firstInvalidUtf8(window, length) >= 0) {
+            return Utf8.INVALID;
+        }
         boolean multiByte = false;
         int i = 0;
         while (i < length) {
@@ -253,22 +312,12 @@ public final class EncodingSniffer {
                 i++;
                 continue;
             }
-            final int follow = b >= 0xF0 ? 3 : b >= 0xE0 ? 2 : b >= 0xC2 ? 1 : -1;
-            if (follow < 0 || b > 0xF4) {
-                // A continuation byte with nothing to continue, or an over-long or out-of-range
-                // lead. Both say this is not UTF-8.
-                return Utf8.INVALID;
-            }
+            final int follow = b >= 0xF0 ? 3 : b >= 0xE0 ? 2 : 1;
             if (i + follow >= length) {
                 // Straddles the window's edge; the rest of the input would settle it. Said as
                 // its own answer rather than folded into ASCII, because a byte above 0x7F is
                 // present and a reason claiming otherwise would be a lie.
                 return multiByte ? Utf8.MULTI_BYTE : Utf8.TRUNCATED;
-            }
-            for (int j = 1; j <= follow; j++) {
-                if ((window[i + j] & 0xC0) != 0x80) {
-                    return Utf8.INVALID;
-                }
             }
             multiByte = true;
             i += follow + 1;

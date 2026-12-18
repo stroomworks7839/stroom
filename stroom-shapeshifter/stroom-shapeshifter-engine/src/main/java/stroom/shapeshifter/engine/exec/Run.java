@@ -69,8 +69,8 @@ public final class Run {
     /// (design 32). A byte-order mark naming a transcode-family encoding refuses the run, and one
     /// naming anything else the graph was not compiled for is warned about ([#applyMark]).
     private final Encoding encoding;
-    /// Whether the run is watched: a watched root slices its groups so the trace can place captures,
-    /// a whole buffer's and a window's alike.
+    /// Whether the run is traced ([Instrument#traces()]): a traced root slices its groups so the
+    /// trace can place captures, a whole buffer's and a window's alike.
     private final boolean watched;
 
     private Run(final CompiledProject compiled,
@@ -86,7 +86,7 @@ public final class Run {
         this.functions = new FunctionRuntime(compiled.functions(), mode, services, messages);
         this.body = new Body(compiled, instrument, messages, functions, encoding);
         this.level = body.level();
-        this.watched = instrument != Instrument.NONE;
+        this.watched = keepsWindow(instrument, compiled);
         this.messages.frames(level::currentFrame);
     }
 
@@ -146,6 +146,19 @@ public final class Run {
                                       final RunMode mode,
                                       final Services services) {
         return new Run(compiled, sink, instrument, mode, services).run(StreamSource.forward(input), true);
+    }
+
+    /// Whether a run watched by an instrument keeps its window's arrays, its groups slices of them:
+    /// where the instrument traces what the run holds, and where it wants only positions but the
+    /// project hands on a group of a match, whose level is placed by the group's offset in the match
+    /// (design 53 W4 and its review). Otherwise a run in Stroom copies its groups and holds no window
+    /// but its own, as an unwatched run does.
+    ///
+    /// @param instrument what watches the run
+    /// @param compiled   the project run
+    /// @return whether the run keeps its window's arrays
+    static boolean keepsWindow(final Instrument instrument, final CompiledProject compiled) {
+        return instrument.traces() || instrument != Instrument.NONE && compiled.handsOnGroups();
     }
 
     /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design

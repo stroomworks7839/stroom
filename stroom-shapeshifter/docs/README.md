@@ -1,0 +1,23 @@
+# Shapeshifter: the author's reference
+
+Shapeshifter is a Stroom parser. It reads an input of any shape (lines of text, JSON, XML,
+Parquet, binary records) and writes Stroom's XML, or text, directly, in one step, using a
+*project*: a configuration of templates that match the input and say what to write for it.
+
+This reference describes what a project can do, chapter by chapter. Every example in it is run
+by a test (`TestDocs`) exactly as Stroom's parser element runs it, so what an example shows is what
+Shapeshifter does.
+
+| Chapter | What it covers |
+|---|---|
+| [Input and streaming](01-input-and-streaming.md) | How a project reads its input: the window, what happens to content nothing matches, reading the input more than once, encodings, and how output leaves |
+
+More chapters follow as the review in design 53 reaches them: native readers, matches and
+conditions, what a template's body can do, and output and the editor.
+
+## Reading an example
+
+Each example is a project, an input and what Stroom produces from them: the output, and any
+messages, one a line, each its severity, the line and column in the input it is about where it
+has one, and its text. A project is shown as the JSON the editor's
+Source tab holds. Every template needs an `id`, a UUID; the examples number theirs from one.

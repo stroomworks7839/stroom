@@ -222,6 +222,45 @@ class CompiledProjectsTest {
         assertThat(counting.taken).isLessThanOrEqualTo(4);
     }
 
+    /// The sniff takes what is readily there and does not wait for a window to fill (design 32
+    /// phase 3): a slow producer, which has handed over a little and has no more yet, is not read
+    /// again, and the little it gave is enough to answer.
+    @Test
+    void theSniffDoesNotWaitForMoreThanIsThere() throws Exception {
+        final byte[] first = "2026-09-10 GET /index.html 200\n".getBytes(StandardCharsets.UTF_8);
+        final InputStream slow = new InputStream() {
+            private boolean given;
+
+            @Override
+            public int read() {
+                throw new AssertionError("read a byte at a time");
+            }
+
+            @Override
+            public int read(final byte[] b, final int off, final int len) {
+                if (given) {
+                    throw new AssertionError("waited for more than the producer had");
+                }
+                given = true;
+                final int n = Math.min(len, first.length);
+                System.arraycopy(first, 0, b, off, n);
+                return n;
+            }
+
+            @Override
+            public int available() {
+                return 0;
+            }
+        };
+        final ShapeshifterReader reader =
+                (ShapeshifterReader) new ShapeshifterParserFactory(project("auto")).getParser();
+
+        final ShapeshifterReader.Chosen chosen = reader.choose(slow, null);
+
+        assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
+        assertThat(chosen.stream().readNBytes(first.length)).isEqualTo(first);
+    }
+
     /// A stream that says how much was taken from it.
     private static final class Counting extends ByteArrayInputStream {
 

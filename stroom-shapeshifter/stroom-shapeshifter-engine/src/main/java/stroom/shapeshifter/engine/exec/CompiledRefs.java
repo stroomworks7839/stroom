@@ -508,6 +508,11 @@ final class CompiledRefs {
                 final long count = accessor.length() == null
                         ? StreamSource.UNKNOWN
                         : whole(accessor.length(), "has a length of", match, matchCount, vars);
+                // Said in the author's terms, as the length is, not the stream's own refusal (design 50 S18)
+                if (from < 0) {
+                    throw new StreamRefused("slice starts at byte " + from + ", and a slice starts at byte 0 or "
+                                            + "after it");
+                }
                 if (accessor.length() != null && count < 0) {
                     throw new StreamRefused("slice has a length of " + count + ", and a length is a whole number "
                                             + "of bytes, none fewer than 0");

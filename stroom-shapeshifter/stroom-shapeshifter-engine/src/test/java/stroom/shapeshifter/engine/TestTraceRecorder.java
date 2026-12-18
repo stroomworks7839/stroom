@@ -157,9 +157,9 @@ class TestTraceRecorder {
         match(recorder, 1, Instrument.ROOT_FRAME, 0);
         match(recorder, 2, Instrument.ROOT_FRAME, 20);
 
-        recorder.onMessage(1, new Message(Severity.WARNING, "kept"));
-        recorder.onMessage(2, new Message(Severity.WARNING, "unkept"));
-        recorder.onMessage(1, new Message(Severity.WARNING, "past the cap"));
+        recorder.onMessage(1, new Message(Severity.WARNING, "kept"), Instrument.UNLOCATABLE);
+        recorder.onMessage(2, new Message(Severity.WARNING, "unkept"), Instrument.UNLOCATABLE);
+        recorder.onMessage(1, new Message(Severity.WARNING, "past the cap"), Instrument.UNLOCATABLE);
 
         assertThat(recorder.said()).extracting(TraceRecorder.Said::frameId, said -> said.message().text())
                 .containsExactly(tuple(1L, "kept"),
@@ -174,7 +174,7 @@ class TestTraceRecorder {
             match(recorder, id, Instrument.ROOT_FRAME, Instrument.UNLOCATABLE);
         }
         for (int i = 0; i <= TraceRecorder.SAID_CAP; i++) {
-            recorder.onMessage(Instrument.ROOT_FRAME, new Message(Severity.INFO, "m"));
+            recorder.onMessage(Instrument.ROOT_FRAME, new Message(Severity.INFO, "m"), Instrument.UNLOCATABLE);
         }
 
         assertThat(recorder.frames()).hasSize(TraceRecorder.FRAME_CAP);

@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.pipeline;
 
-import stroom.data.store.api.SegmentInputStream;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
@@ -171,7 +170,7 @@ class TestShapeshifterReader {
     /// copy to, needs none.
     @Test
     void aBinaryReadOfAStoredPartReadsItWhereItLies() throws IOException, SAXException {
-        final Part part = new Part(Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin")), true);
+        final StoredPart part = new StoredPart(Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin")), true);
 
         final Parsed parsed = parse(TestParquetRead.ROOT, previewed(part));
 
@@ -184,7 +183,7 @@ class TestShapeshifterReader {
     /// A binary read that writes events reads the part where it lies as one that writes text does.
     @Test
     void aBinaryReadWritingEventsOfAStoredPartReadsItWhereItLies() throws IOException, SAXException {
-        final Part part = new Part(Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin")), true);
+        final StoredPart part = new StoredPart(Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin")), true);
 
         final Parsed parsed = parse(ELEMENTS, previewed(part));
 
@@ -203,7 +202,7 @@ class TestShapeshifterReader {
         final byte[] bytes = Files.readAllBytes(TestParquetRead.CITIES.resolve("input.bin"));
 
         final Parsed overStream = parse(TestParquetRead.ROOT, previewed(new ByteArrayInputStream(bytes)));
-        final Parsed overPartInOrder = parse(TestParquetRead.ROOT, previewed(new Part(bytes, false)));
+        final Parsed overPartInOrder = parse(TestParquetRead.ROOT, previewed(new StoredPart(bytes, false)));
 
         for (final Parsed parsed : List.of(overStream, overPartInOrder)) {
             assertThat(parsed.output()).isEmpty();
@@ -276,7 +275,7 @@ class TestShapeshifterReader {
     @Test
     void aTextRunOfAStoredPartReadsItInOrderOnce() throws IOException, SAXException {
         final String text = "a run read in order, a byte at a time";
-        final Part part = new Part(text.getBytes(StandardCharsets.UTF_8), true);
+        final StoredPart part = new StoredPart(text.getBytes(StandardCharsets.UTF_8), true);
 
         final Parsed parsed = parse(CHARACTERS, previewed(part));
 
@@ -291,7 +290,7 @@ class TestShapeshifterReader {
     /// design 51 step 1e).
     @Test
     void aTextRootWithABinaryReadBelowItKeepsItsLines() throws IOException, SAXException {
-        final Part part = new Part("first\nsecond\nthird\n".getBytes(StandardCharsets.UTF_8), true);
+        final StoredPart part = new StoredPart("first\nsecond\nthird\n".getBytes(StandardCharsets.UTF_8), true);
         final List<Integer> lines = new ArrayList<>();
 
         final ShapeshifterReader reader = reader(LINES);
@@ -320,7 +319,7 @@ class TestShapeshifterReader {
     /// A part whose length the store cannot say is read in order, as before 5b.
     @Test
     void aPartWhoseLengthCannotBeReadIsReadInOrder() {
-        final Part part = new Part("bytes".getBytes(StandardCharsets.UTF_8), true);
+        final StoredPart part = new StoredPart("bytes".getBytes(StandardCharsets.UTF_8), true);
         part.sizeFails = true;
 
         assertThat(ShapeshifterReader.storedPart(new PreviewInputStream(part))).isEmpty();
@@ -332,11 +331,11 @@ class TestShapeshifterReader {
         final byte[] bytes = "bytes".getBytes(StandardCharsets.UTF_8);
 
         assertThat(ShapeshifterReader.storedPart(null)).isEmpty();
-        assertThat(ShapeshifterReader.storedPart(new Part(bytes, true))).isEmpty();
+        assertThat(ShapeshifterReader.storedPart(new StoredPart(bytes, true))).isEmpty();
         assertThat(ShapeshifterReader.storedPart(new PreviewInputStream(new ByteArrayInputStream(bytes))))
                 .isEmpty();
-        assertThat(ShapeshifterReader.storedPart(new PreviewInputStream(new Part(bytes, false)))).isEmpty();
-        assertThat(ShapeshifterReader.storedPart(new PreviewInputStream(new Part(bytes, true))))
+        assertThat(ShapeshifterReader.storedPart(new PreviewInputStream(new StoredPart(bytes, false)))).isEmpty();
+        assertThat(ShapeshifterReader.storedPart(new PreviewInputStream(new StoredPart(bytes, true))))
                 .hasValueSatisfying(source -> assertThat(source.length()).isEqualTo(bytes.length));
     }
 
@@ -453,6 +452,88 @@ class TestShapeshifterReader {
         assertThat(once).containsExactly("1 -1:-1", "2 -1:-1", "3 -1:-1");
     }
 
+    /// A match nested in a group of its parent's is located where the group lies in the input, not
+    /// at the parent's start: each word of a line's second field is at its own column (design 53
+    /// step 1b's review: an untraced run copies its groups, and must still place them).
+    @Test
+    void aMatchWithinAGroupIsLocatedWhereTheGroupLies() throws IOException, SAXException {
+        final String fields = """
+                {"name": "fields", "version": 5,
+                 "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
+                     "select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+                   "match": {"regex": {"pattern": "(\\\\w+),([^\\n]*)\\n"}},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 2}}]}, "mode": "word"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "word", "mode": "word",
+                   "match": {"regex": {"pattern": "[^ ]+"}},
+                   "body": [{"element": {"name": "w", "body": [
+                     {"value-of": {"parts": [{"capture": {"group": 0}}]}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000004", "name": "gap", "mode": "word",
+                   "match": {"regex": {"pattern": " "}}, "body": []}]}
+                """;
+
+        final List<String> located = located(fields,
+                new InputSource(new ByteArrayInputStream("a,bc de\nfgh,i\n".getBytes(StandardCharsets.UTF_8))),
+                null);
+
+        assertThat(located).containsExactly("bc 1:3", "de 1:6", "i 2:5");
+    }
+
+    /// The encoding is sniffed from as much of the input as the sniffer looks at, not from what one
+    /// read returns: Stroom's processor hands the parser a stream it has previewed, whose first read
+    /// returns the preview alone (design 53 S1-6). The parser buffers a stream that cannot be marked,
+    /// and the buffer reads on while more is available, so a Latin-1 byte past the preview is seen.
+    @Test
+    void theSniffSeesPastStroomsPreview() throws IOException, SAXException {
+        final byte[] input = ("ab ".repeat(100) + "caf" + (char) 0xE9 + "\n").getBytes(StandardCharsets.ISO_8859_1);
+        final List<String> messages = new ArrayList<>();
+
+        located(WORDS.replace("ENCODING", "auto"), new InputSource(previewed(new ByteArrayInputStream(input))),
+                null, messages);
+
+        assertThat(messages).singleElement().asString().startsWith("Warning -1:-1\tThe input is not UTF-8")
+                .contains("offset 303");
+    }
+
+    /// A message said in a match's body is reported at the line and column the match began, as its
+    /// events are (design 53 W3): the engine says its messages after the events, by which time the
+    /// match has long closed, so the reader places each as it is said.
+    @Test
+    void aMessageSaidInABodyIsReportedWhereItsMatchBegan() throws IOException, SAXException {
+        final String warns = WORDS.replace("ENCODING", "utf-8").replace("""
+                "body": [{"element": {"name": "w", "body": [""", """
+                "body": [{"emit-error": {"severity": "warning", "message": {"parts": [{"text": "a word"}]}}},
+                         {"element": {"name": "w", "body": [""");
+        final List<String> messages = new ArrayList<>();
+
+        final List<String> located = located(warns,
+                new InputSource(new ByteArrayInputStream("ab cd\nef".getBytes(StandardCharsets.UTF_8))), null,
+                messages);
+
+        assertThat(located).containsExactly("ab 1:1", "cd 1:4", "ef 2:1");
+        assertThat(messages).containsExactly("Warning 1:1\ta word", "Warning 1:4\ta word", "Warning 2:1\ta word");
+    }
+
+    /// An eater opens no frame, so what its body says is placed where the eater matched, not where
+    /// the match it lies within began.
+    @Test
+    void aMessageSaidInAnEatersBodyIsReportedWhereTheEaterMatched() throws IOException, SAXException {
+        final String eats = WORDS.replace("ENCODING", "utf-8").replace("""
+                "match": {"regex": {"pattern": "[ \\n]"}}, "body": []}]}""", """
+                "match": {"regex": {"pattern": "[ \\n]"}}, "consume": true,
+                 "body": [{"emit-error": {"severity": "warning", "message": {"parts": [{"text": "a gap"}]}}}]}]}""");
+        assertThat(eats).contains("\"consume\": true");
+        final List<String> messages = new ArrayList<>();
+
+        located(eats, new InputSource(new ByteArrayInputStream("ab cd\nef".getBytes(StandardCharsets.UTF_8))), null,
+                messages);
+
+        assertThat(messages).containsExactly("Warning 1:3\ta gap", "Warning 1:6\ta gap");
+    }
+
     /// A byte order mark opening the input is no column: the first word after it, which the engine
     /// matches without the mark, is at the first.
     @Test
@@ -516,17 +597,20 @@ class TestShapeshifterReader {
         reader.setErrorHandler(new DefaultHandler() {
             @Override
             public void warning(final SAXParseException exception) {
-                messages.add("Warning\t" + exception.getMessage());
+                messages.add("Warning " + exception.getLineNumber() + ":" + exception.getColumnNumber() + "\t"
+                        + exception.getMessage());
             }
 
             @Override
             public void error(final SAXParseException exception) {
-                messages.add("Error\t" + exception.getMessage());
+                messages.add("Error " + exception.getLineNumber() + ":" + exception.getColumnNumber() + "\t"
+                        + exception.getMessage());
             }
 
             @Override
             public void fatalError(final SAXParseException exception) {
-                messages.add("Fatal\t" + exception.getMessage());
+                messages.add("Fatal " + exception.getLineNumber() + ":" + exception.getColumnNumber() + "\t"
+                        + exception.getMessage());
             }
         });
         reader.parse(input);
@@ -642,97 +726,5 @@ class TestShapeshifterReader {
     /// What a parse wrote, and what it said.
     private record Parsed(String output, List<String> messages) {
 
-    }
-
-    /// A segment stream over bytes held, which counts how often it is sought.
-    private static final class Part extends SegmentInputStream {
-
-        private final byte[] bytes;
-        private final boolean seekable;
-        private int at;
-        private int seeks;
-        // Bytes read, and of them those read before the first seek
-        private int read;
-        private int readBeforeSeek;
-        private boolean sizeFails;
-
-        private Part(final byte[] bytes, final boolean seekable) {
-            this.bytes = bytes;
-            this.seekable = seekable;
-        }
-
-        @Override
-        public boolean canSeek() {
-            return seekable;
-        }
-
-        @Override
-        public long includedSize() throws IOException {
-            if (sizeFails) {
-                throw new IOException("The segment index cannot be read");
-            }
-            return bytes.length;
-        }
-
-        @Override
-        public void seek(final long position) {
-            if (seeks == 0) {
-                readBeforeSeek = read;
-            }
-            seeks++;
-            at = (int) position;
-        }
-
-        @Override
-        public int read() {
-            if (at >= bytes.length) {
-                return -1;
-            }
-            read++;
-            return bytes[at++] & 0xff;
-        }
-
-        @Override
-        public int read(final byte[] into, final int offset, final int length) {
-            if (length == 0) {
-                return 0;
-            }
-            if (at >= bytes.length) {
-                return -1;
-            }
-            final int n = Math.min(length, bytes.length - at);
-            System.arraycopy(bytes, at, into, offset, n);
-            at += n;
-            read += n;
-            return n;
-        }
-
-        @Override
-        public long size() {
-            return bytes.length;
-        }
-
-        @Override
-        public long count() {
-            return 1;
-        }
-
-        @Override
-        public void include(final long segment) {
-        }
-
-        @Override
-        public void includeAll() {
-        }
-
-        @SuppressWarnings("deprecation")
-        @Override
-        public void exclude(final long segment) {
-        }
-
-        @SuppressWarnings("deprecation")
-        @Override
-        public void excludeAll() {
-        }
     }
 }

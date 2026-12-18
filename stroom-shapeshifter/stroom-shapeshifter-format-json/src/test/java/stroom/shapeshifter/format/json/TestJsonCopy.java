@@ -172,6 +172,24 @@ class TestJsonCopy {
         }
     }
 
+    /// Passed over, as under skip, a value no UTF-8 holds is never made into a string, so it is not
+    /// refused: the records either side of it are read, and nothing is said (design 52 §10.10).
+    @Test
+    void aValueNoUtf8HoldsIsPassedOverWhereNothingIsCopied() {
+        final String person = template("2", "person", "people", "people[*]", "",
+                "{\"value-of\": {\"parts\": [{\"capture\": {\"label\": \"name\"}}]}}");
+        final String input = "{\"meta\": \"\\ud800\", \"people\": [{\"name\": \"Ann\"}], \"more\": \"\\udc00\"}";
+
+        for (final String dispatch : List.of("", ", \"on_no_match\": \"skip\"")) {
+            final ByteArrayOutputStream out = new ByteArrayOutputStream();
+            final List<Message> messages = Shapeshifter.runWhole(compile(project(null, dispatch, person)),
+                    input.getBytes(StandardCharsets.UTF_8), new XmlByteSink(out));
+
+            assertThat(messages).as(dispatch).isEmpty();
+            assertThat(out.toString(StandardCharsets.UTF_8)).as(dispatch).endsWith("Ann");
+        }
+    }
+
     // The source reads the input as JSON and dispatches it into 'people', inside an element where
     // one is named; the dispatch's further fields and the templates are given
     private static String project(final String root, final String dispatch, final String templates) {

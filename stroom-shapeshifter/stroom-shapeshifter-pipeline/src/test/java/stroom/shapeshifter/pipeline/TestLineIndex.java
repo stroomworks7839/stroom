@@ -17,10 +17,16 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.engine.Instrument;
+import stroom.shapeshifter.engine.Message;
+import stroom.shapeshifter.engine.ProjectReader;
+import stroom.shapeshifter.engine.function.FunctionRegistry;
 import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.xml.sax.Attributes;
+import org.xml.sax.SAXException;
+import org.xml.sax.helpers.DefaultHandler;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -29,6 +35,7 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -138,7 +145,8 @@ class TestLineIndex {
 
     /// A source that seeks is read by the index itself: an offset ahead of anything read, one
     /// behind, and one between, each placed from its checkpoint, no more held than
-    /// [LineIndex#HELD_BEHIND] and a spacing.
+    /// [LineIndex#HELD_BEHIND] and a spacing. Its checkpoints are kept, one a spacing, for the whole
+    /// input (design 53 S1-5).
     @Test
     void aSourceThatSeeksIsReadByTheIndexAheadAndBehind(@TempDir final Path directory) throws IOException {
         final byte[] line = ascii("short\n");
@@ -554,4 +562,71 @@ class TestLineIndex {
             };
         }
     }
+
+    /// The index's memory is bounded in a real run over an input read once (design 23 phase 1,
+    /// its lines; design 53 S1-4): sampled at every event, it holds the window and a checkpoint's
+    /// spacing, not the input, for a text root that dispatches its lines and for a stream root
+    /// that reads its input as JSON.
+    @Test
+    void aRunOverAnInputReadOnceHoldsNoMoreThanAWindowAndASpacing() throws IOException, SAXException {
+        final StringBuilder lines = new StringBuilder();
+        final StringBuilder records = new StringBuilder();
+        for (int i = 0; lines.length() < 4 << 20; i++) {
+            lines.append("line ").append(i).append('\n');
+            records.append("{\"n\":").append(i).append("}\n");
+        }
+        final String text = """
+                {"name": "lines", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
+                     "select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "body": [{"element": {"name": "line", "body": [
+                     {"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]}]}
+                """;
+        final String stream = """
+                {"name": "records", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "records", "body": [
+                     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                       "name": "events"}},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                       "mode": "records"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
+                   "match": "path", "body": [{"element": {"name": "r", "body": [
+                     {"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}}]}]}
+                """;
+
+        assertThat(mostHeld(text, lines.toString())).isLessThan(2L * LineIndex.SPACING);
+        assertThat(mostHeld(stream, records.toString())).isLessThan(2L * LineIndex.SPACING);
+    }
+
+    // The most the index held at any event of a run of the project over the input, read once
+    private static long mostHeld(final String json, final String input) throws IOException, SAXException {
+        final ShapeshifterReader reader = new ShapeshifterReader(new CompiledProjects(
+                ProjectReader.read(json), FunctionRegistry.EMPTY, InstalledFormats.REGISTRY));
+        final ShapeshifterReader.Chosen chosen = reader.chooseUtf8(
+                new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)));
+        final LineIndex index = LineIndex.of(chosen.project());
+        final InputLocations locations = new InputLocations();
+        locations.bound(index);
+        final long[] most = new long[1];
+        final List<Message> messages = reader.runInto(chosen.project(), chosen.stream(), index, locations,
+                new DefaultHandler() {
+                    @Override
+                    public void startElement(final String uri, final String local, final String name,
+                                             final Attributes attributes) {
+                        most[0] = Math.max(most[0], index.heldBytes());
+                    }
+                });
+        assertThat(messages).isEmpty();
+        assertThat(most[0]).isPositive();
+        return most[0];
+    }
+
 }

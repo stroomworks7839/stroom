@@ -58,7 +58,9 @@ import java.util.Arrays;
 ///   is asked ahead of that, the index reads the source itself, as far as the offset and no
 ///   further. Nothing is read twice where the run reads in order, as a text root does (design 51
 ///   step 1e). An offset behind what is held is counted again from its checkpoint, read from the
-///   source, so the checkpoints are kept, a few for every megabyte.
+///   source, so the checkpoints are kept for the whole input: one every [#SPACING], 24 bytes each,
+///   about 100 KB for every gigabyte. That is bounded by the input rather than the window, and is
+///   accepted (design 53 S1-5): a stored part of a few gigabytes costs a few hundred kilobytes.
 ///
 /// What is held always starts at a checkpoint, so an offset in it is counted from the checkpoint
 /// before it without reading anything again.

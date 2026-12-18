@@ -233,6 +233,22 @@ class EncodedInputTest {
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[a][b]");
     }
 
+    /// Under `raw` too a delimiter is encoded as the input is, a character to a byte, and not as
+    /// UTF-8 (design 19 phase 0): "¶" is the byte B6, which the input holds, not C2 B6.
+    @Test
+    void aRawTemplatesDelimiterIsEncodedAsItsInputIs() {
+        final String withPilcrow = config("raw").replace("\"delimiter\": \",\"", "\"delimiter\": \"\\u00b6\"");
+        assertThat(withPilcrow).contains("\\u00b6");
+        final byte[] input = {'a', (byte) 0xB6, 'b'};
+
+        final ByteArrayOutputStream output = new ByteArrayOutputStream();
+        Shapeshifter.run(
+                Shapeshifter.compile(ProjectReader.read(withPilcrow)),
+                new ByteArrayInputStream(input),
+                new XmlByteSink(output));
+        assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[a][b]");
+    }
+
     @Test
     void refusesAnEncodingItDoesNotKnow() {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config("klingon"))))
@@ -568,6 +584,11 @@ class EncodedInputTest {
     private static final class CaptureRecorder implements Instrument {
 
         private final List<TypedValue> bound = new ArrayList<>();
+
+        @Override
+        public boolean traces() {
+            return true;
+        }
 
         @Override
         public void onCapture(final long frameId, final String templateId, final String name,

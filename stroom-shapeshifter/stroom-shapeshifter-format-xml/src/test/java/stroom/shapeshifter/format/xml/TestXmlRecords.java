@@ -648,6 +648,40 @@ class TestXmlRecords {
         assertThat(reads.get(1).groups()).containsExactly(null, null, TypedValue.of("3"));
     }
 
+    /// A reading that copies through says what it passes over as it reads it, holding none of it
+    /// (design 52 §10.9): deep inside an element on no route, a thousand events in, it has read a
+    /// small part of the element, not the element whole.
+    @Test
+    void aPassingReadingHoldsNothingItPassesOver() {
+        final String big = "<x>y</x>".repeat(100_000);
+        final byte[] data = bytes("<root><big>" + big + "</big><rec>r</rec></root>");
+        final long[] read = new long[1];
+        final InputStream counting = new ByteArrayInputStream(data) {
+            @Override
+            public synchronized int read(final byte[] into, final int from, final int length) {
+                final int n = super.read(into, from, length);
+                read[0] += Math.max(0, n);
+                return n;
+            }
+        };
+        final XmlReader reader = new XmlReader(List.of(Pick.items(Route.parse("rec"))), WholeStream.LIMIT, true);
+        final TypedValue[] groups = new TypedValue[2];
+
+        try (Records records = reader.open(TypedValue.Stream.over(StreamSource.forward(counting)))) {
+            for (int i = 0; i < 1000; i++) {
+                assertThat(records.next(groups)).isEqualTo(Records.PASSED);
+            }
+            assertThat(read[0]).isLessThan(data.length / 8);
+            int answer;
+            int passed = 1000;
+            while ((answer = records.next(groups)) == Records.PASSED) {
+                passed++;
+            }
+            assertThat(answer).isEqualTo(Records.RECORD);
+            assertThat(passed).isGreaterThan(300_000);
+        }
+    }
+
     @Test
     void eachOpenIsAReadingOfItsOwn() {
         final XmlReader reader = new XmlReader(Route.parse("u[*]"), fields("@n"), true);

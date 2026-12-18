@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// `find`, the first entry of a list whose member has a value (design 52 G2): read and written as
 /// `{"find": {"of": …, "key": …, "value": …}}`, its member and its value both required, and no
-/// other accessor taking a value.
+/// other accessor taking a value. And `bytes`, whose limit is required (design 50 S10).
 class TestReferenceJson {
 
     private static final String FIND = "{\"parts\":[{\"find\":{\"of\":\"data\",\"key\":\"@name\","
@@ -65,6 +65,18 @@ class TestReferenceJson {
         assertThatThrownBy(() -> Accessor.find(data, null, RefExpression.text("time")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("find needs a key");
+    }
+
+    /// A read of bytes says how many it may read at most: one without a limit is refused, rather
+    /// than reading a stream of any length whole (design 50 S10).
+    @Test
+    void bytesAreReadOnlyWithALimit() {
+        final String bytes = "{\"parts\":[{\"bytes\":{\"of\":\"payload\",\"limit\":10}}]}";
+
+        assertThat(((Accessor) ReferenceJson.readRef(JsonText.parse(bytes)).parts().get(0)).limit()).isEqualTo(10);
+        assertThatThrownBy(() -> ReferenceJson.readRef(JsonText.parse(bytes.replace(",\"limit\":10", ""))))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Missing 'limit' in bytes");
     }
 
     /// Children are of a map alone: a key, a default or a cast with them is refused, not dropped

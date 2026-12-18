@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// a guess.
 class EncodingSnifferTest {
 
-    /// The fallback a caller supplies; design 32 §6 has not ruled what it should be.
+    /// The fallback a caller supplies, the one design 32 §6 ruled the parser element's.
     private static final Encoding FALLBACK = Encoding.UTF_8;
 
     private static Sniff sniff(final byte... bytes) {
@@ -125,15 +125,73 @@ class EncodingSnifferTest {
 
     @Test
     void latin1TextIsReportedAsUntellable() {
-        // "café x" in Latin-1. E9 is a three-byte lead in UTF-8, so it takes two more bytes to
-        // prove it is not one — with fewer, the window genuinely ends mid-character and the
-        // honest answer is the one below. Here there are enough: neither follower is a
-        // continuation byte, so this cannot be UTF-8. Nothing can then say whether it is
-        // Latin-1, Windows-1252 or ISO-8859-15, which differ only above 0x7F.
+        // "café x" in Latin-1. E9 is a three-byte lead in UTF-8, and the byte after it is no
+        // continuation, so this cannot be UTF-8. Nothing can then say whether it is Latin-1,
+        // Windows-1252 or ISO-8859-15, which differ only above 0x7F.
         final Sniff sniff = sniff(bytes('c', 'a', 'f', 0xE9, ' ', 'x'));
         assertThat(sniff.encoding()).isEqualTo(FALLBACK);
         assertThat(sniff.certainty()).isEqualTo(Certainty.ASSUMED);
         assertThat(sniff.because()).contains("single-byte");
+    }
+
+    /// A lead byte whose follower is no continuation is not UTF-8, though the window ends before
+    /// the character would have: the edge cuts a character short only where every byte there is
+    /// continues it (design 53 W2). Found writing the author's reference: Latin-1's "café" and the
+    /// newline ending it were read as a character the edge had cut.
+    @Test
+    void aLeadByteNotContinuedIsNotUtf8ThoughTheWindowEndsBeforeItsCharacter() {
+        final Sniff sniff = sniff(bytes('c', 'a', 'f', 0xE9, '\n'));
+        assertThat(sniff.certainty()).isEqualTo(Certainty.ASSUMED);
+        assertThat(sniff.because()).contains("not valid UTF-8");
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('c', 'a', 'f', 0xE9, '\n'), 5)).isEqualTo(3);
+    }
+
+    /// Where a window stops being UTF-8: the first byte beginning no character, or the lead of
+    /// one a byte that does not continue it cuts short; nowhere for UTF-8, or for a character the
+    /// window's edge cuts with every byte there continuing it.
+    @Test
+    void theFirstByteThatIsNotUtf8IsFound() {
+        final byte[] snowman = "☃".getBytes(StandardCharsets.UTF_8);
+
+        assertThat(EncodingSniffer.firstInvalidUtf8("ab ☃ cd".getBytes(StandardCharsets.UTF_8), 9)).isEqualTo(-1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0x80, 'b'), 3)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 'b', 0xE9, 'x', 'y'), 5)).isEqualTo(2);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0xF8, 0x80, 0x80, 0x80), 5)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(
+                bytes('h', snowman[0] & 0xFF, snowman[1] & 0xFF), 3)).isEqualTo(-1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0x80, 'b'), 1)).isEqualTo(-1);
+    }
+
+    /// The search looks at the sniff's one window, as the sniff does: a byte past it that is not
+    /// UTF-8 is not found, however much it is handed.
+    @Test
+    void theFirstByteThatIsNotUtf8IsLookedForInTheWindowOnly() {
+        final byte[] huge = new byte[EncodingSniffer.WINDOW * 2];
+        java.util.Arrays.fill(huge, (byte) 'a');
+        huge[EncodingSniffer.WINDOW + 10] = (byte) 0xE9;
+
+        assertThat(EncodingSniffer.firstInvalidUtf8(huge, huge.length)).isEqualTo(-1);
+        huge[EncodingSniffer.WINDOW - 1] = (byte) 0x80;
+        assertThat(EncodingSniffer.firstInvalidUtf8(huge, huge.length)).isEqualTo(EncodingSniffer.WINDOW - 1);
+    }
+
+    /// Bytes that are UTF-8's shape but no character in it are not UTF-8 (RFC 3629): an
+    /// over-long form, a surrogate, a code point past U+10FFFF. Windows-1252's "à€™" is
+    /// E0 80 99, which only the first rule tells from a three-byte character (design 53 step 1e's
+    /// review).
+    @Test
+    void overLongFormsSurrogatesAndCodePointsPastTheLastAreNotUtf8() {
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0xE0, 0x80, 0x99), 4)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0xED, 0xA0, 0x80), 4)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0xF0, 0x80, 0x80, 0x80), 5)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0xF4, 0x90, 0x80, 0x80), 5)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(bytes('a', 0xE0, 0x80), 3)).isEqualTo(1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(new String(new int[]{0x800, 0xD7FF, 0xE000}, 0, 3)
+                .getBytes(StandardCharsets.UTF_8), 9))
+                .isEqualTo(-1);
+        assertThat(EncodingSniffer.firstInvalidUtf8(new String(Character.toChars(0x10FFFF))
+                .getBytes(StandardCharsets.UTF_8), 4)).isEqualTo(-1);
+        assertThat(sniff(bytes('a', 0xE0, 0x80, 0x99)).because()).contains("not valid UTF-8");
     }
 
     @Test
@@ -151,7 +209,7 @@ class EncodingSnifferTest {
 
     @Test
     void theFallbackIsTheCallersToChoose() {
-        // Design 32 §6 is unruled, so the sniffer must not have a favourite of its own.
+        // Design 32 §6 ruled the parser element's fallback, not the sniffer's: it has no favourite of its own.
         assertThat(EncodingSniffer.sniff(bytes('c', 'a', 'f', 0xE9, ' ', 'x'), 6,
                 Encoding.WINDOWS_1252).encoding()).isEqualTo(Encoding.WINDOWS_1252);
         assertThat(EncodingSniffer.sniff(bytes('h', 'i'), 2, Encoding.LATIN_1)

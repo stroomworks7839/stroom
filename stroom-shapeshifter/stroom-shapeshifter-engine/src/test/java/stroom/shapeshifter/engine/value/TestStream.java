@@ -73,6 +73,10 @@ class TestStream {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("20 bytes have no slice of the rest from byte 21");
         assertThatThrownBy(() -> stream.slice(-1, 2)).isInstanceOf(IllegalArgumentException.class);
+        // A stream further into its source has bytes before it, which a slice must not reach back to
+        assertThatThrownBy(() -> TypedValue.Stream.of(TEXT, 5, 10).slice(-1, 2))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A slice starts at a place and has a length or none: -1, 2");
     }
 
     @Test

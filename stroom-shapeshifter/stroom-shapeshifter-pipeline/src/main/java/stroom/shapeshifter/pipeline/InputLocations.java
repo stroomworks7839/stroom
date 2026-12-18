@@ -17,29 +17,31 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.shapeshifter.engine.Instrument;
+import stroom.shapeshifter.engine.Message;
 import stroom.shapeshifter.engine.OutputSink;
 
 import org.xml.sax.Locator;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.Map;
 
-/// Where in the *input* each part of the output came from — the locator work D10 owed and
-/// design 21 phase 1b left open.
+/// Where in the *input* each part of the output came from, and each message is about — the
+/// locator work D10 owed.
 ///
-/// Recorded as an [Instrument] while the configuration runs: every match's input offset
-/// ([#onMatch]) paired with its output byte span ([#onOutput], in bytes because the
-/// reader runs the byte sink). Then, while the output is parsed and forwarded, the parser's
-/// position — a line and column in the generated text — is turned into an output byte offset,
-/// the innermost span holding that offset names the match, and the match's input offset becomes
-/// a line and column in the input. That pair is what the [Locator] handed to the pipeline
-/// reports, so stepping and error indicators point at the record that produced an event rather
-/// than at text the user never sees.
+/// Recorded as an [Instrument] while the configuration runs, live: every match opens at its input
+/// offset ([#onMatch]) and closes with its output ([#onOutput]), so the innermost running match is
+/// always known, and each event the reader forwards is placed at it, a line and column in the
+/// input ([#currentPosition]). Stepping and error indicators then point at the record that
+/// produced an event rather than at text the user never sees. A message is placed as it is said
+/// ([#onMessage]): at the place in the input the engine says it is about, or else at the innermost
+/// running match, and the reader reports it there (design 53 W3).
 ///
-/// Spans nest, so "innermost" is the shortest span containing the offset. Content that came
-/// from a variable has no input position ([Instrument#UNLOCATABLE]) and reports none. Both the
-/// parser's column and the input's count characters, the input's in the run's encoding
-/// ([LineIndex], design 51 M22).
+/// Content that came from a variable has no input position ([Instrument#UNLOCATABLE]) and reports
+/// none. The input's column counts characters in the run's encoding ([LineIndex], design 51 M22).
+/// The instrument asks for no trace ([Instrument#traces()]), so the run it watches copies its
+/// groups as an unwatched run does (design 53 W4).
 final class InputLocations implements Instrument {
 
 
@@ -49,6 +51,9 @@ final class InputLocations implements Instrument {
     /// with each parent match, which is why a key would not have worked. An eater reports a match
     /// and no output; its entry is discarded when the enclosing match closes.
     private final Deque<Open> open = new ArrayDeque<>();
+    /// Where each message the run said is about, by the message itself: placed as it is said, as
+    /// the line index forgets what is behind the matches still open.
+    private final Map<Message, Position> said = new IdentityHashMap<>();
     /// The live path's line index, told what it may forget, and which places the open matches;
     /// null on the byte path.
     private LineIndex lines;
@@ -108,6 +113,15 @@ final class InputLocations implements Instrument {
         }
     }
 
+    @Override
+    public void onMessage(final long frameId, final Message message, final long inputOffset) {
+        if (lines != null) {
+            said.put(message, inputOffset < Instrument.UNLOCATABLE
+                    ? lines.locate(inputOffset)
+                    : currentPosition(lines));
+        }
+    }
+
     // -----------------------------------------------------------------------------------
     // Locating, live
     // -----------------------------------------------------------------------------------
@@ -128,6 +142,15 @@ final class InputLocations implements Instrument {
             innermost.position = lines.locate(innermost.inputOffset);
         }
         return innermost.position;
+    }
+
+    /// Where a message the run said is about, or [Position#NONE] for one it did not say while
+    /// running: the compile's warnings, or Stroom's own.
+    ///
+    /// @param message the message
+    /// @return where it is about
+    Position positionOf(final Message message) {
+        return said.getOrDefault(message, Position.NONE);
     }
 
     /// A line and column, one-based; `-1` when there is none.

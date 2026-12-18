@@ -34,8 +34,8 @@ import java.util.List;
 /// deferred start fires as `startElement` at the first content or child, content is
 /// `characters()`, and the document begins with the root element and ends with it. Bytes at
 /// document level have nowhere to go: whitespace and an XML declaration are dropped, anything else
-/// is a [StructureException] — a configuration that writes markup as text belongs to the
-/// parse-and-forward path (design 20 S7), not here.
+/// is a [StructureException]. A configuration that writes its markup as text is a text
+/// configuration, whose characters the character sink delivers as they are (design 24), not here.
 ///
 /// Unlike the byte sink this one must know every URI, so a prefix that is not bound in scope
 /// is refused when the element or attribute using it is emitted. [#position()] counts
@@ -286,6 +286,47 @@ public final class SaxEventSink implements OutputSink {
         }
     }
 
+    /// End what a run left open (design 53 W3): each element still open whose start the handler
+    /// was given, innermost first, and the document, started first where nothing was written. A run
+    /// stopped by a FATAL leaves them open, and what follows the parser must not be handed half a
+    /// document, nor none; a run that ended its document leaves nothing to do. An open attribute and
+    /// an element whose start never went out, its name refused say, are dropped: the handler is
+    /// given no end without its start, and so are the bytes of a character the run stopped part
+    /// way through, which would otherwise be a replacement character at the end of what it wrote.
+    /// A handler that has refused an event is not asked again, and its refusal was the run's FATAL
+    /// already.
+    public void end() {
+        if (events.refused()) {
+            return;
+        }
+        carry.flush();
+        attributeQName = null;
+        while (innermost != null) {
+            final Element element = innermost;
+            if (element.delivered) {
+                events.make(() -> handler.endElement(element.uri, element.localName, element.qName));
+                for (int i = element.declarationCount - 2; i >= 0; i -= 2) {
+                    final String prefix = element.declarations[i];
+                    events.make(() -> handler.endPrefixMapping(prefix));
+                }
+            }
+            innermost = element.parent;
+            recycle(element);
+        }
+        if (!documentStarted) {
+            events.make(handler::startDocument);
+            documentStarted = true;
+            for (final SaxEvents.Call held : beforeRoot) {
+                events.make(held);
+            }
+            beforeRoot.clear();
+        }
+        if (!documentEnded) {
+            events.make(handler::endDocument);
+            documentEnded = true;
+        }
+    }
+
     private void flushCarry() {
         final String rest = carry.flush();
         if (rest != null) {
@@ -312,13 +353,10 @@ public final class SaxEventSink implements OutputSink {
             }
             beforeRoot.clear();
         }
-        for (int i = 0; i < element.declarationCount; i += 2) {
-            final String prefix = element.declarations[i];
-            final String uri = element.declarations[i + 1];
-            events.make(() -> handler.startPrefixMapping(prefix, uri));
-        }
-        // The name is split once, here, rather than twice — prefixOf and localOf each scanned
-        // for the colon, for the element and again for every attribute.
+        // Every name is resolved before anything of the element is made, so a name that will not
+        // resolve sends the handler nothing of it (design 53 step 1c's review). Each is split
+        // once, here, rather than twice — prefixOf and localOf each scanned for the colon, for the
+        // element and again for every attribute.
         final int elementColon = element.qName.indexOf(':');
         element.uri = resolve(element, QNames.prefixOf(element.qName, elementColon),
                 "element", element.qName);
@@ -335,8 +373,14 @@ public final class SaxEventSink implements OutputSink {
             attributes.addAttribute(uri, QNames.localOf(qName, colon), qName, "CDATA",
                     element.attributes[i + 1]);
         }
+        for (int i = 0; i < element.declarationCount; i += 2) {
+            final String prefix = element.declarations[i];
+            final String uri = element.declarations[i + 1];
+            events.make(() -> handler.startPrefixMapping(prefix, uri));
+        }
         events.make(() ->
                 handler.startElement(element.uri, element.localName, element.qName, attributes));
+        element.delivered = true;
     }
 
     // The subject travels in two pieces for the same reason the guards' does: this runs per
@@ -435,6 +479,9 @@ public final class SaxEventSink implements OutputSink {
         /// The namespace the element was given, or null where it is written as told.
         private String namespace;
         private boolean started;
+        /// Whether the handler was given its start: [#started] is set before the start is made,
+        /// which a refused name never is.
+        private boolean delivered;
         private String uri;
         private String localName;
 
@@ -447,6 +494,7 @@ public final class SaxEventSink implements OutputSink {
             attributeCount = 0;
             namespace = null;
             started = false;
+            delivered = false;
             uri = null;
             localName = null;
         }

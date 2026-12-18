@@ -96,6 +96,20 @@ final class BodyCompiler {
     private final List<CompiledOp.Apply> applies = new ArrayList<>();
     private final List<CompiledOp.CallTemplate> calls = new ArrayList<>();
 
+    /// Whether an apply hands on a group of its match that is not the whole of it: the level it
+    /// opens is placed by where the group lies in the match, which only a group sliced from the
+    /// match's own bytes can say (design 53 step 1b's review).
+    ///
+    /// @return whether any compiled apply hands on such a group
+    boolean handsOnGroups() {
+        for (final CompiledOp.Apply apply : applies) {
+            if (apply.locatable() && !apply.wholeParentContent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /// The applies into a mode of records, each with what it reads or null for one handed values,
     /// in the order they were built: [#link] gives each its level (design 50 §15).
     private final Map<CompiledOp.Apply, Reads.Read> recordApplies = new LinkedHashMap<>();

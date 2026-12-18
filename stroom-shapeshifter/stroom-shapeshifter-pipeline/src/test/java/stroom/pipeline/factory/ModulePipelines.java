@@ -21,6 +21,7 @@ import stroom.data.store.api.DataService;
 import stroom.data.store.api.Store;
 import stroom.dictionary.api.WordListProvider;
 import stroom.docref.DocRef;
+import stroom.docstore.api.DocFinder;
 import stroom.feed.api.FeedProperties;
 import stroom.pipeline.LocationFactoryProxy;
 import stroom.pipeline.cache.PoolItem;
@@ -142,6 +143,8 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         }
     };
     private final ShapeshifterStore store = Mockito.mock(ShapeshifterStore.class);
+    /// Finds the documents given here by name, for an element's name pattern.
+    private final DocFinder docFinder = Mockito.mock(DocFinder.class);
     private final ShapeshifterParserFactoryPool pool = new ShapeshifterParserFactoryPool() {
         @Override
         public PoolItem<StoredParserFactory> borrowObject(final ShapeshifterDoc doc, final boolean usePool) {
@@ -163,6 +166,12 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
         this.paths = new SimplePathCreator(() -> tempDir, () -> tempDir);
         Mockito.when(store.readDocument(Mockito.any()))
                 .thenAnswer(invocation -> docs.get(((DocRef) invocation.getArgument(0)).getUuid()));
+        Mockito.when(docFinder.findByName(Mockito.anyString(), Mockito.anyString(), Mockito.anyBoolean()))
+                .thenAnswer(invocation -> docs.values().stream()
+                        .filter(doc -> doc.getName().equals(invocation.getArgument(1)))
+                        .map(doc -> new DocRef(ShapeshifterDoc.TYPE, doc.getUuid(), doc.getName()))
+                        .toList());
+        Mockito.when(docFinder.decorate(Mockito.any())).thenAnswer(invocation -> invocation.getArgument(0));
         // The schema cache is Stroom's own, over a store that knows the schemas given here and a
         // security context that runs whatever it is asked to.
         final XmlSchemaStore schemaStore = Mockito.mock(XmlSchemaStore.class);
@@ -232,11 +241,12 @@ public final class ModulePipelines implements ElementRegistryFactory, ElementFac
     @Override
     public <T extends Element> T getElementInstance(final Class<T> elementClass) {
         if (elementClass.equals(ShapeshifterParser.class)) {
-            return (T) new ShapeshifterParser(errors, new LocationFactoryProxy(), pool, store, paths, null, null, null,
-                    shapeshifterServices);
+            return (T) new ShapeshifterParser(errors, new LocationFactoryProxy(), pool, store, paths,
+                    () -> feedHolder, () -> pipelineHolder, docFinder, shapeshifterServices);
         }
         if (elementClass.equals(ShapeshifterFilter.class)) {
-            return (T) new ShapeshifterFilter(errors, pool, store, paths, null, null, null, shapeshifterServices);
+            return (T) new ShapeshifterFilter(errors, pool, store, paths, () -> feedHolder, () -> pipelineHolder,
+                    docFinder, shapeshifterServices);
         }
         if (elementClass.equals(XMLParser.class)) {
             return (T) new XMLParser(errors, new LocationFactoryProxy());

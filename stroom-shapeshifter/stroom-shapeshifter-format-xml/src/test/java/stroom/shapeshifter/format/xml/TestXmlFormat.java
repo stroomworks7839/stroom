@@ -87,8 +87,10 @@ class TestXmlFormat {
         }
     }
 
+    /// A stream read once, in order, is read as it comes, its records taken as they are found
+    /// (design 23), not read whole into memory first.
     @Test
-    void aStreamNotOverMemoryIsReadWhole() {
+    void aStreamReadOnceInOrderIsReadAsItComes() {
         final TypedValue.Stream stream = TypedValue.Stream.over(StreamSource.forward(
                 new ByteArrayInputStream(USERS.getBytes(StandardCharsets.UTF_8))));
         final TypedValue[] groups = new TypedValue[2];

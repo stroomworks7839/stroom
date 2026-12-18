@@ -33,6 +33,7 @@ import org.xml.sax.ContentHandler;
 import org.xml.sax.ErrorHandler;
 import org.xml.sax.InputSource;
 import org.xml.sax.Locator;
+import org.xml.sax.SAXParseException;
 import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.AttributesImpl;
 import org.xml.sax.helpers.DefaultHandler;
@@ -174,6 +175,46 @@ class FilterRunTest {
         // newline that ends the line before <data name="who"> — the record's line plus one.
         assertThat(expected).hasSize(6);
         assertThat(reported).containsExactlyElementsOf(expected.stream().map(line -> line + 1).toList());
+    }
+
+    /// A message said in a match's body is reported at the line in the image the match began, as
+    /// the events it makes are (design 53 W3): the filter's worker places each as it is said, and
+    /// its messages are reported once the run is over.
+    @Test
+    void aMessageIsReportedWhereItsMatchBeganInTheImage() throws Exception {
+        final String warns = USERS.replace("""
+                "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]},""", """
+                "body": [{"emit-error": {"severity": "warning", "message": {"parts": [{"text": "who"}]}}},
+                         {"value-of": {"parts": [{"capture": {"group": 1}}]}}]},""");
+        assertThat(warns).contains("emit-error");
+        final List<Integer> reported = new ArrayList<>();
+        final List<Integer> warned = new ArrayList<>();
+        final FilterRun run = new FilterRun(reader(warns), ShapeshifterFilter.PIPE_CAPACITY, new DefaultHandler() {
+            private Locator locator;
+
+            @Override
+            public void setDocumentLocator(final Locator locator) {
+                this.locator = locator;
+            }
+
+            @Override
+            public void startElement(final String uri, final String local, final String qName, final Attributes atts) {
+                if (local.equals("user")) {
+                    reported.add(locator.getLineNumber());
+                }
+            }
+        }, new DefaultHandler() {
+            @Override
+            public void warning(final SAXParseException exception) {
+                warned.add(exception.getLineNumber());
+            }
+        });
+        ds3("001_csv_with_header", run.input());
+        run.finish();
+
+        // The who-field's match both starts each <user> and says the warning, so they share a line
+        assertThat(reported).hasSize(6);
+        assertThat(warned).containsExactlyElementsOf(reported);
     }
 
     @Test

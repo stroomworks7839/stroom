@@ -30,6 +30,9 @@ final class MessageLog extends ArrayList<Message> {
 
     private final Instrument instrument;
     private LongSupplier frame = () -> Instrument.ROOT_FRAME;
+    /// Where in the input a message said without a place is about, [Instrument#UNLOCATABLE] for
+    /// the frame open to say.
+    private long about = Instrument.UNLOCATABLE;
 
     MessageLog(final Instrument instrument) {
         this.instrument = instrument;
@@ -40,10 +43,30 @@ final class MessageLog extends ArrayList<Message> {
         this.frame = frame;
     }
 
+    /// Where the messages said from here on without a place are about, until it is set again:
+    /// what an eater's body says, which no frame places (design 53 W3).
+    ///
+    /// @param inputOffset the place in the input, or [Instrument#UNLOCATABLE] for the open frame's
+    /// @return the place it replaces, for the caller to restore
+    long about(final long inputOffset) {
+        final long was = about;
+        about = inputOffset;
+        return was;
+    }
+
     @Override
     public boolean add(final Message message) {
+        return add(message, about);
+    }
+
+    /// Say something about a place in the input (design 53 W3).
+    ///
+    /// @param message     what is said
+    /// @param inputOffset where in the input it is about, or [Instrument#UNLOCATABLE]
+    /// @return true, as a list's add is
+    boolean add(final Message message, final long inputOffset) {
         if (instrument != Instrument.NONE) {
-            instrument.onMessage(frame.getAsLong(), message);
+            instrument.onMessage(frame.getAsLong(), message, inputOffset);
         }
         return super.add(message);
     }

@@ -90,6 +90,23 @@ class InstrumentTest {
         private final List<Attempt> tried = new ArrayList<>();
         private int attempts;
 
+        // Whether it traces what the run holds, as an editor does, or asks only where matches and
+        // output lie, as Stroom's line tracking does
+        private final boolean tracing;
+
+        private Recorder() {
+            this(true);
+        }
+
+        private Recorder(final boolean tracing) {
+            this.tracing = tracing;
+        }
+
+        @Override
+        public boolean traces() {
+            return tracing;
+        }
+
         @Override
         public void onMatch(final long frameId, final long parentFrameId, final String templateId,
                             final String templateName, final long inputOffset, final int inputLength,
@@ -123,7 +140,7 @@ class InstrumentTest {
         }
 
         @Override
-        public void onMessage(final long frameId, final Message message) {
+        public void onMessage(final long frameId, final Message message, final long inputOffset) {
             said.add(new SaidIn(frameId, message.text()));
         }
 
@@ -182,7 +199,10 @@ class InstrumentTest {
             """;
 
     private static Recorder watch(final String input) {
-        final Recorder recorder = new Recorder();
+        return watch(input, new Recorder());
+    }
+
+    private static Recorder watch(final String input, final Recorder recorder) {
         Shapeshifter.run(
                 Shapeshifter.compile(ProjectReader.read(CONFIG)),
                 new ByteArrayInputStream(input.getBytes(StandardCharsets.UTF_8)),
@@ -205,6 +225,22 @@ class InstrumentTest {
         assertThat(input.substring(0, recorder.matches.getFirst().length())).isEqualTo("alpha\n");
         assertThat(recorder.matches.get(1).offset()).isEqualTo(6);
         assertThat(recorder.matches.get(2).offset()).isEqualTo(11);
+    }
+
+    /// An instrument that does not trace, as Stroom's line tracking does not, is told where each
+    /// match and its output lie and nothing the trace alone needs (design 53 W4): its run neither
+    /// reports groups, captures, content or instructions nor keeps its window's arrays for them.
+    @Test
+    void anInstrumentThatDoesNotTraceIsToldOnlyWhereMatchesAndOutputLie() {
+        final Recorder recorder = watch("alpha\nbeta\n", new Recorder(false));
+
+        assertThat(recorder.matches).extracting(Match::offset).containsExactly(0L, 6L);
+        assertThat(recorder.outputs).hasSize(2);
+        assertThat(recorder.captures).isEmpty();
+        assertThat(recorder.placed).isEmpty();
+        assertThat(recorder.groups).isEmpty();
+        assertThat(recorder.wrote).isEmpty();
+        assertThat(recorder.contentFrames).isEmpty();
     }
 
     @Test

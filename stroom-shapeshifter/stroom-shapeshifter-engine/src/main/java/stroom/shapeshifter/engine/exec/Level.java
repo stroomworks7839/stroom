@@ -77,7 +77,12 @@ final class Level {
     private static final int ABOVE_THE_ROOT = -1;
 
     private final Instrument instrument;
-    private final List<Message> messages;
+    // Whether the instrument traces what the run holds (design 53 W4): only then are groups,
+    // content, captures and instructions reported
+    private final boolean traced;
+    /// What [#report] is told where the content left is no full window.
+    private static final int NOT_FULL = -1;
+    private final MessageLog messages;
     private final VarRegistry vars;
     private final FunctionRuntime functions;
     private final Body body;
@@ -95,11 +100,12 @@ final class Level {
     private boolean[] levelLocatable = new boolean[16];
 
     Level(final Instrument instrument,
-          final List<Message> messages,
+          final MessageLog messages,
           final VarRegistry vars,
           final FunctionRuntime functions,
           final Body body) {
         this.instrument = instrument;
+        this.traced = instrument.traces();
         this.messages = messages;
         this.vars = vars;
         this.functions = functions;
@@ -253,7 +259,7 @@ final class Level {
             // The choice re-opens from the first template.
         }
 
-        report(templates, counts, ignoreErrors, data, cursor, to);
+        report(templates, counts, ignoreErrors, data, cursor, to, locate(inputBase, cursor - from));
     }
 
     /// Process a counting winner: the first-match restart of its captures' lists (E19), the skip report, the
@@ -291,7 +297,7 @@ final class Level {
             messages.add(new Message(Severity.ERROR,
                     "Expression '" + template.name()
                     + "' failed to match from the start of the content. Skipped: ["
-                    + preview(data, cursor, cursor + match.matchStart()) + "]"));
+                    + preview(data, cursor, cursor + match.matchStart()) + "]"), locate(locateBase, 0));
         }
         vars.frames().match(matchCount);
         vars.frames().place();
@@ -312,7 +318,8 @@ final class Level {
         }
     }
 
-    /// An eater's win: the body runs — often to say what was swallowed — and nothing counts.
+    /// An eater's win: the body runs — often to say what was swallowed — and nothing counts. An
+    /// eater opens no frame, so what its body says is placed where it matched (design 53 W3).
     private void processEater(final CompiledTemplate candidate,
                               final MatchResult match,
                               final Output out,
@@ -321,10 +328,12 @@ final class Level {
                               final int depth) {
         final TypedValue swallowed = content(candidate, match);
         if (swallowed != null && !swallowed.isEmpty()) {
+            final long outerPlace = messages.about(locate(locateBase, match.matchStart()));
             enter(candidate);
             body.body(candidate.body(), match, 1, swallowed, out,
                     locateBase, ignoreErrors, depth);
             exit(candidate);
+            messages.about(outerPlace);
         }
     }
 
@@ -396,6 +405,9 @@ final class Level {
         final boolean[] allowed = candidates(templates);
         final long parentMatch = vars.frames().savedMatch();
         enterLevel(depth, placed ? window.consumed() : Instrument.UNLOCATABLE);
+        // The window's size when nothing matched its front and it could grow no further, with
+        // input still unread: a record longer than the window can be (design 53 §8.2)
+        int fullWindow = NOT_FULL;
 
         while (!window.isEmpty()) {
             final int start = window.start();
@@ -457,6 +469,9 @@ final class Level {
                 if (window.canGrow() && window.refill()) {
                     continue;
                 }
+                if (!window.canGrow() && !window.probeExhausted()) {
+                    fullWindow = window.capacity();
+                }
                 break;
             }
 
@@ -494,7 +509,7 @@ final class Level {
                                     ? "input"
                                     : "the stream handed to it") + " still unread: the record is "
                             + "larger than source buffer_size (currently " + window.capacity()
-                            + "). Increase buffer_size."));
+                            + "). Increase buffer_size."), placed ? window.consumed() : Instrument.UNLOCATABLE);
                     throw new AbortRun();
                 }
             }
@@ -512,7 +527,8 @@ final class Level {
             window.consume(match.advance());
         }
 
-        report(templates, counts, ignoreErrors, window.bytes(), window.start(), window.filled());
+        report(templates, counts, ignoreErrors, window.bytes(), window.start(), window.filled(),
+                placed ? window.consumed() : Instrument.UNLOCATABLE, fullWindow);
     }
 
     /// An `any` level — DS3's `matchOrder="any"` (E18): templates search
@@ -606,7 +622,7 @@ final class Level {
             }
         }
 
-        report(templates, counts, ignoreErrors, work, 0, length);
+        report(templates, counts, ignoreErrors, work, 0, length, base);
     }
 
     /// A classify level: one pass, every matching template runs, nothing consumes (D36).
@@ -951,7 +967,7 @@ final class Level {
                                final int untaken,
                                final int firstUntaken,
                                final String mode) {
-        report(templates, counts, ignoreErrors, NO_BYTES, 0, 0);
+        report(templates, counts, ignoreErrors, NO_BYTES, 0, 0, Instrument.UNLOCATABLE);
         boolean minMatchFailed = false;
         for (int i = 0; i < templates.length; i++) {
             final int minMatch = templates[i].template().matchLimits().minMatch();
@@ -1058,7 +1074,7 @@ final class Level {
                 : (int) Math.min(Integer.MAX_VALUE, records.end() - records.start());
         instrument.onMatch(frameId, parentFrame(depth), template.id(), template.name(), inputOffset,
                 length, contentOffset, contentLength(content), matchCount, depth);
-        if (instrument != Instrument.NONE) {
+        if (traced) {
             if (contentOffset == Instrument.NOT_A_SLICE) {
                 instrument.onMatchContent(frameId, contentBytes(content));
             }
@@ -1072,10 +1088,18 @@ final class Level {
                     locateBase, ignoreErrors, depth);
         } else {
             final long outer = currentFrame;
+            // Its body's messages are placed by its frame, not by an eater it runs within
+            final long outerPlace = messages.about(Instrument.UNLOCATABLE);
             currentFrame = frameId;
-            body.watchedBody(candidate.body(), match, matchCount, content, out,
-                    locateBase, ignoreErrors, depth, frameId);
+            if (traced) {
+                body.watchedBody(candidate.body(), match, matchCount, content, out,
+                        locateBase, ignoreErrors, depth, frameId);
+            } else {
+                body.body(candidate.body(), match, matchCount, content, out,
+                        locateBase, ignoreErrors, depth);
+            }
             currentFrame = outer;
+            messages.about(outerPlace);
         }
         exit(candidate);
         instrument.onOutput(frameId, template.id(), matchCount, before, out.sink().position() - before,
@@ -1149,13 +1173,29 @@ final class Level {
     /// content no pass could match, reported once for the level — unless a minimum-match error
     /// already explained the same failure. Stroom's own record fixes both halves of this rule:
     /// 005's fully-unmatched line is reported even though nothing matched, and 014's is not,
-    /// because its three minMatch errors already said what was wrong.
+    /// because its three minMatch errors already said what was wrong. The unmatched content is said
+    /// to be where it begins, `at` in the input (design 53 W3).
     private void report(final CompiledTemplate[] templates,
                         final int[] counts,
                         final boolean ignoreErrors,
                         final byte[] data,
                         final int from,
-                        final int to) {
+                        final int to,
+                        final long at) {
+        report(templates, counts, ignoreErrors, data, from, to, at, NOT_FULL);
+    }
+
+    /// As above, where the content left may fill a window of `fullWindow` bytes with input still
+    /// unread, [#NOT_FULL] where it does not: then the message says the window's size is the
+    /// likeliest cause.
+    private void report(final CompiledTemplate[] templates,
+                        final int[] counts,
+                        final boolean ignoreErrors,
+                        final byte[] data,
+                        final int from,
+                        final int to,
+                        final long at,
+                        final int fullWindow) {
         boolean minMatchFailed = false;
         for (int i = 0; i < templates.length; i++) {
             final Template template = templates[i].template();
@@ -1171,7 +1211,10 @@ final class Level {
         if (!minMatchFailed && !ignoreErrors && hasContent(data, from, to)) {
             messages.add(new Message(Severity.ERROR,
                     "Expressions failed to match all of the content. Unmatched: ["
-                    + preview(data, from, to) + "]"));
+                    + preview(data, from, to) + "]" + (fullWindow == NOT_FULL
+                            ? ""
+                            : ". It fills the buffer (" + fullWindow + " bytes) with input still unread: a record "
+                              + "larger than source buffer_size cannot match. Increase buffer_size.")), at);
         }
     }
 
@@ -1203,7 +1246,7 @@ final class Level {
         final int contentOffset = contentOffset(depth, content, inputOffset);
         instrument.onMatch(frameId, parentFrame(depth), template.id(), template.name(), inputOffset,
                 match.advance() - match.matchStart(), contentOffset, contentLength(content), matchCount, depth);
-        if (instrument != Instrument.NONE) {
+        if (traced) {
             if (contentOffset == Instrument.NOT_A_SLICE) {
                 instrument.onMatchContent(frameId, contentBytes(content));
             }
@@ -1219,10 +1262,18 @@ final class Level {
                     locateBase, ignoreErrors, depth);
         } else {
             final long outer = currentFrame;
+            // Its body's messages are placed by its frame, not by an eater it runs within
+            final long outerPlace = messages.about(Instrument.UNLOCATABLE);
             currentFrame = frameId;
-            body.watchedBody(candidate.body(), match, matchCount, content, out,
-                    locateBase, ignoreErrors, depth, frameId);
+            if (traced) {
+                body.watchedBody(candidate.body(), match, matchCount, content, out,
+                        locateBase, ignoreErrors, depth, frameId);
+            } else {
+                body.body(candidate.body(), match, matchCount, content, out,
+                        locateBase, ignoreErrors, depth);
+            }
             currentFrame = outer;
+            messages.about(outerPlace);
         }
         exit(candidate);
         instrument.onOutput(frameId, template.id(), matchCount, before, out.sink().position() - before,
@@ -1655,7 +1706,7 @@ final class Level {
             final TypedValue value = capture.target() == Declaration.Type.BYTES
                     ? bytes(read)
                     : cast(read, capture.as());
-            if (value != null && instrument != Instrument.NONE) {
+            if (value != null && traced) {
                 // Placed when the group and the content are ranges of one array - a slice's
                 // array is the level's, a copy's is its own - and the group lies within the
                 // content (a delimiter's group 0 holds the delimiter its field does not).

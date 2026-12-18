@@ -155,3 +155,206 @@ before relying on them, and the counts below are leads:
 Each agent recorded what it could not cover at the ledger's end; designs 16, 17, 18, 27, 29, 30,
 35, 37, 44 and the regex module's notes were scanned for ruling words rather than read line by line,
 so a prose ruling without one may be missing. Each slice reads its own designs in full.
+
+## 8. Slice 1, streaming: what it found
+
+*In progress, 2026-12-17.* The chapter is [docs/01-input-and-streaming.md](../docs/01-input-and-streaming.md).
+`TestDocs` (pipeline module) runs each example through Stroom's parser element twice, over an
+input read in order (given a temporary directory to copy into) and over a stored part that seeks,
+its messages taken through Stroom's own `ErrorHandlerAdaptor`, so an example shows what an author
+sees in Stroom. Running the engine directly was tried first and was wrong: it skips the parser
+element's encoding settlement and its copy for a project that seeks. An example marked `fault=`
+shows what should happen and must fail until it does.
+
+The 101 rows were checked by three agents reading each ruling, its code and its test; an
+independent reviewer read the streaming code against the chapter. 93 rows' code agrees with the
+ruling, 2 partly, 6 have no code to agree; 6 statuses were corrected (23/Ph2-parity and
+37/§5-compaction are open questions, not unclear; 15/§closing-b is amended by 23 §5.1; 00/D33-c,
+50/Q-T2 and 22/Ph3 hold). 81 rows have a proving test with a mutation proposed for it, not yet run.
+
+### 8.1 Faults
+
+| # | Fault | Found by |
+|---|---|---|
+| S1-1 | *Ruled the rule, not a fault (W1).* **A record exactly `buffer_size` long is FATAL when more input follows**, though complete. The match ends at the edge of a full window, and the run cannot tell a match that ended there from one the edge cut short, so it probes, finds more input, and refuses. | review; example `a-record-that-fills-the-window-then-more` |
+| S1-2 | *Ruled the author's to avoid by the window's size (W1), and documented.* **A match short of the window's edge is accepted where the pattern stopped only because the window ended**: an optional, repeated or alternative part the next bytes would continue. Whether a record parses then depends on where the window falls, against E13 and 51 step 4a's "output does not depend on buffer size", which also holds only partly (a refused match filling a full window is not judged again). S1-1 and S1-2 have one cause: the matchers do not say whether they looked past the last byte they were given (Java's `hitEnd`). | review, 51/§11.4-4a-7's row; example `a-match-the-window-cuts-short` |
+| S1-3 | **Every run in Stroom is a watched run.** `ShapeshifterReader` hands the run `InputLocations` as its instrument, and a run with any instrument opens the watched window, which allocates a new array at every refill and makes groups slices of it: a value kept in a collection holds a whole window. Memory is then bounded by `max_sequence_entries` × `buffer_size`, not by either alone; and the benchmarks, which run unwatched, measure a path Stroom does not take. Joins 37/§5-compaction, open since design 37. | review; code read |
+| S1-4 | *Not reproduced (1f).* **Over an input read in order, the line index holds every byte from the outermost open match on**: a stream root whose one match spans the input makes it hold the input whole. Sampled at every event of a real run over 4 MiB, a text root and a JSON stream root each hold under two spacings: the document's own match is not held open. `TestLineIndex.aRunOverAnInputReadOnceHoldsNoMoreThanAWindowAndASpacing` pins it. | review |
+| S1-5 | *Accepted and documented (W5).* **Over a stored part, the line index keeps a checkpoint every 256 KiB for the whole input**: 24 bytes each, about 100 MB for a terabyte. Bounded per input, not by the window. | review |
+| S1-6 | *Not reproduced (1f).* **The encoding sniff sees what one read returns**, about 100 bytes under Stroom's processor (its preview), not the 8 KiB window the sniffer is built for. The preview stream cannot be marked, so the parser buffers it, and `BufferedInputStream` reads on while the stream under it has bytes available: a byte at offset 303 is seen. A producer with nothing available is not waited for, as 32/Ph3-a ruled. `TestShapeshifterReader.theSniffSeesPastStroomsPreview` and `CompiledProjectsTest.theSniffDoesNotWaitForMoreThanIsThere` pin both. | review |
+| S1-7 | **Engine messages reach Stroom with no line or column.** D10 required them; design 21 said unlocated messages stop being acceptable at its phase 3. Events are located; messages are not, and come after all the events. The ledger's "holds" was wrong. | chapter; 00/D10-b's row |
+| S1-8 | **Under `auto`, input that is not UTF-8 is read as UTF-8 without a word, and its bytes reach the output as U+FFFD.** 32 §6 ruled the UTF-8 fallback; the sniffer reports that it guessed and the parser element ignores it; D38's licensed deviation lets a scan match the bytes, and the output replaces them. D38 says bytes treated as characters they are not must only ever be an explicit, logged step. | chapter |
+| S1-9 | **After a FATAL the parser element leaves the document unfinished**: no `endDocument`, open elements unclosed. Stroom's error receivers record a FATAL and carry on, so the next element is handed half a document. | chapter |
+
+### 8.2 Questions for a ruling
+
+*The first two ruled in §8.9 (W6, W7); the third is slice 5's.*
+
+- 23/Ph2-parity: under strict dispatch, content no template matches stops the run's reading, and
+  under `ignore_errors` the rest of the input is dropped without a word. DS3 does the same; it was
+  never ruled, and nothing tests the full-window case.
+- The unmatched-content message for a full window does not mention `buffer_size`, the likeliest
+  cause.
+- A project written by hand needs a UUID for every template (slice 5).
+
+### 8.3 Tests missing (from the rows)
+
+*Added in 1f, all but 15/Dec1 (§8.9).*
+
+50/S10 (a read with no limit is refused), 50/S18 (a negative `from`), 52/§10.9-c (copying through
+holds nothing passed over), 52/§10.10-a (a string no UTF-8 holds, passed over under skip), 22/I5
+(the filter shares the parser's pool and name pattern), 22/§3-doc (several documents through the
+filter), 23/§5.3 (the element's choice of byte stream or reader), 19/Ph0-b (a raw template's
+non-ASCII delimiter), 23/Ph1-lines (the line index bounded in a real run), 32/Ph3-a (the sniff
+does not block), 23/Ph2-parity, and 15/Dec1 (an encoding the runtime lacks, which needs a seam).
+
+### 8.4 Wording that outlived its ruling
+
+Fixed: `EncodingSniffer`'s javadoc ("nothing uses this yet", §6 "open"), `SourceConfig`'s
+`encoding`, the editor's help for *Max sequence entries* (per declaration; it is run-wide), the
+pipeline module's README (run to a buffer and parse it). Still to fix: `InputLocations`' javadoc
+(the post-run resolver), `SaxEventSink`'s parse-and-forward comment, `StreamedInputTest`'s held
+output comment, `TestJsonFormat`/`TestXmlFormat`'s `aStreamNotOverMemoryIsReadWhole`, and the
+declaration form's help (`stream`, now `bytes`; slice 2).
+
+### 8.5 Rulings, 2026-12-17
+
+| # | Question | Ruling |
+|---|---|---|
+| W1 | S1-1 and S1-2: how is a match the window cut short dealt with? | **By the window's size, as DS3 does; the regex library is not changed.** A match must be smaller than the window: one that fills it with input after it is an error, as now, though the record be whole (S1-1 is the rule, not a fault). A pattern stopped by the window's edge (S1-2) is the author's to avoid by a `buffer_size` well above the largest record; the docs say so, and show it. |
+| W2 | S1-8: `auto` over input that is not UTF-8? | **Warn once**: where the sniff falls back to UTF-8 over bytes that are not UTF-8, one WARNING names the first such offset and says to declare the encoding. The output is unchanged. |
+| W3 | S1-7 and S1-9: unlocated messages, and a FATAL's unfinished document? | **Fix both.** Each engine message carries the input position it was raised at, shown in Stroom as a line and column (D10). After a FATAL the parser element closes what is open and ends the document; the FATAL still says the run stopped. |
+| W4 | S1-3: every Stroom run is watched? | **Fixed in slice 1**: an instrument that needs only positions (Stroom's line tracking) is told apart from one that needs slices (the editor's trace), so a run in Stroom copies its groups as the benchmarks' runs do. *Amended after review, 2026-12-17:* positions need slices where a project hands on a group of a match, so only such projects keep the sliced window in Stroom; trace-only work stays off for every Stroom run. |
+
+### 8.6 Slice 1's steps
+
+| Step | What | Gate |
+|---|---|---|
+| 1a | `TestDocs`, `StoredPart`, the chapter, and the wording fixed so far (§8.4) | the chapter's examples over both inputs; the module gates |
+| 1b | W4: a run in Stroom is not watched; S1-3's retention pinned by a test | a set of captured values over many windows holds no window arrays; the docs unchanged |
+| 1c | W3, the document ended after a FATAL | the chapter's full-window example ends its document |
+| 1d | W3, messages located | the chapter's messages carry line and column |
+| 1e | W2, the warning under `auto` | an example of Latin-1 under `auto` |
+| 1f | S1-4 to S1-6 reproduced and ruled on or fixed; §8.2's questions; §8.3's tests; §8.4's remaining wording; the 81 mutations run | the full gate, stories, mutations |
+
+### 8.7 Steps 1b to 1e, as built
+
+- **1b, W4.** `Instrument.traces()` says whether an instrument traces what a run holds; only
+  `TraceRecorder` does. `Run.keepsWindow` and `Level`'s `traced` ask it rather than whether the run
+  is watched at all, so `InputLocations`, which wants only where matches lie, no longer makes a run
+  in Stroom keep window slices, report groups or place captures. Pinned by `TestRun`'s
+  `onlyATracedRunKeepsItsWindow` and `InstrumentTest`'s untraced recorder; a mutant counting any
+  instrument as tracing (the old rule) is caught.
+- **1c, W3.** `SaxEventSink.end()` closes an open attribute and each open element, starts the
+  document where nothing was written, and ends it; `ShapeshifterReader` ends either sink after the
+  run however it ended. The chapter's full-window example now closes `</lines>`.
+- **1d, W3.** `Instrument.onMessage` carries the input offset a message is about:
+  unmatched content where it begins, skipped content and a full-window FATAL at their record, and
+  otherwise the innermost running match. `InputLocations` places each message as it is said,
+  before the line index forgets the line, and the reader and the filter report it there. The
+  chapter's messages now carry a line and column; `TestShapeshifterReader` and `FilterRunTest` pin
+  a body's message at its match.
+- **1e, W2.** Where `auto` sniffs and falls back to UTF-8 over a window that is not, the reader
+  says so once, naming the first such byte and its offset (`EncodingSniffer.firstInvalidUtf8`,
+  which `readUtf8` now asks rather than repeating the scan). The chapter's `latin-1-read-as-auto`
+  shows it, and that "é" is written as U+FFFD.
+- **Found writing 1e's example (S1-10, fixed).** The sniffer took a lead byte near the window's
+  end for a character the edge cut, without looking at the bytes that were there: Latin-1's
+  "café\n" was valid UTF-8 to it, its 0xE9 "continued" by a newline. A sequence is now cut by the
+  edge only where every byte present continues it. `EncodingSnifferTest` pins it; its comments
+  saying design 32 §6 was unruled are corrected.
+- The gate: eight modules green, 2,895 tests; Checkstyle clean but for `Body.java`'s length,
+  2,086 lines at the last commit too. Stories: 347 of 351 at load 14, the four failures timeouts
+  mid-play in `ShapeshifterSplit` TS14–17; rerun at load 4, all 18 split stories pass.
+
+### 8.8 The review of steps 1b to 1e
+
+- **W4 broke nested positions (fixed; W4 amended).** A level opened on a group of a match is
+  placed by the group's offset in the match, which `Body.childBase` reads from the two sharing one
+  array; copied groups share none, so in Stroom every nested match was at -1:-1. The premise of
+  W4, that positions need no slices, was wrong. Ruled: slice only where needed. The compile
+  records whether any apply hands on a part of its match (`CompiledProject.handsOnGroups`), and a
+  run watched for positions keeps its window's arrays only then (`Run.keepsWindow`). S1-3's
+  retention returns for those projects alone; the trace-only work stays off for all.
+  `TestShapeshifterReader.aMatchWithinAGroupIsLocatedWhereTheGroupLies` pins it, and fails under
+  1b as first built.
+- **`SaxEventSink.end()` after a refusal (fixed).** An element was marked started before its
+  names resolved and its start went out, so `end()` could send an end without a start; and a
+  handler that had refused was asked again, a second FATAL. Names now resolve before anything of
+  the element is sent, an element is `delivered` once its start is, `end()` closes only those,
+  and a sink whose handler refused asks nothing more (`SaxEvents.refused`).
+- **RFC 3629's second-byte ranges (pre-existing, fixed).** Over-long forms, surrogates and code
+  points past U+10FFFF passed for UTF-8, so Windows-1252's "à€™" (E0 80 99) drew no W2 warning.
+- **Nits (fixed).** Two doc comments merged by insertion in `Run` and `TestRun`; `TestDocs` now
+  removes its temporary files whatever happens and reports the example's own failure, and reads
+  any fence's lines as its own, not as markdown.
+
+### 8.9 Step 1f
+
+**Rulings, 2026-12-17.**
+
+| # | Question | Ruling |
+|---|---|---|
+| W5 | S1-5: a stored part's checkpoints, kept for the whole part? | **Accepted, and documented**: about 100 KB a gigabyte; the chapter and `LineIndex` say so. |
+| W6 | 23/Ph2-parity: strict dispatch stops reading at unmatched content, and `ignore_errors` drops the rest without a word? | **DS3's behaviour, kept.** `ignore_errors` is silence; a skip is lax dispatch or a catch-all. The chapter shows it, the full-window case too (`ignore-errors-past-a-full-window`). |
+| W7 | The unmatched-content message where the content fills the window? | **It names `buffer_size`**, only there: "... It fills the buffer (N bytes) with input still unread: a record larger than source buffer_size cannot match. Increase buffer_size." No DS3 golden changes. |
+
+**Tests added for §8.3's rows.** 50/S10 (`TestReferenceJson.bytesAreReadOnlyWithALimit`); 50/S18 on
+both paths (`TestBytesValues`, held bytes and the input; the stream's refusal now said in the
+author's terms, as its length's is); 52/§10.9-c (`TestXmlRecords.aPassingReadingHoldsNothingItPassesOver`,
+by the bytes read a thousand events into an element on no route); 52/§10.10-a
+(`TestJsonCopy.aValueNoUtf8HoldsIsPassedOverWhereNothingIsCopied`); 22/I5 and 22/§3-doc (a new
+`TestShapeshifterFilter`: a configuration found by `${feed}`, and a document left open abandoned
+with its warning, both ways; `ModulePipelines` now finds documents by name and hands the
+elements the holders; the golden filter test already sends two documents, its split being 100 of
+200); 23/§5.3 (`FullPipelineTest.theParserElementHandsTheEngineTheFeedsBytesAsStored`); 19/Ph0-b
+(`EncodedInputTest.aRawTemplatesDelimiterIsEncodedAsItsInputIs`); 23/Ph1-lines and 32/Ph3-a (under
+S1-4 and S1-6 above); 23/Ph2-parity (W6). Each was mutated and caught.
+
+**Not tested: 15/Dec1**, an encoding this runtime has no charset for. On a full JDK every
+encoding's charset resolves, so the refusals are reachable only on a runtime without
+`jdk.charsets`, which a jlinked image may be. A test needs a child JVM started with
+`--limit-modules`; a seam in the production code for it was not added.
+
+**Wording (§8.4), fixed**: `InputLocations` (rewritten in 1d), `SaxEventSink`'s note on markup
+written as text (the character sink, design 24), `StreamedInputTest`'s held-output comment, and
+`TestJsonFormat`/`TestXmlFormat`'s test renamed `aStreamReadOnceInOrderIsReadAsItComes` (a stream
+not over memory is read forward, `TextInput`, not held whole). The declaration form's `stream`
+help is slice 2's. The chapter also now says what Stroom keeps besides the window: the line
+index, and the window a project that applies templates to a group keeps (W4 amended).
+
+
+**The ledger's mutations, run.** All 81 of §8's proposed mutations were run one at a time
+against the tests their rows name, then against the mutated file's module. 77 were caught as
+proposed. The other four:
+- **22/Ph3** "survived" only because its test, `EventImageTest`, is in the pipeline module and the
+  first run tried the engine module alone; run where the test lives, it is caught.
+- **32/§6 and 32/§5** no longer applied as written, because the code had moved. Rewritten against
+  today's code, both are caught. 32/§5's window bound now appears twice (step 1d's
+  `firstInvalidUtf8` has its own), and that copy was unpinned: nothing in the pipeline hands it
+  more than a window. `EncodingSnifferTest.theFirstByteThatIsNotUtf8IsLookedForInTheWindowOnly`
+  now pins it.
+- **50/S18 in `TypedValue.Stream.slice`** survived because `TestStream`'s `slice(-1, 2)` is on a
+  stream at byte 0, where the constructor refuses the same thing. The check matters for a stream
+  further into its source, where a slice from -1 would reach back before the stream. `TestStream`
+  now slices one at byte 5 and expects the check's message, and the mutant is caught.
+
+**The review (1f).** No blocking bugs; four of its five minor points were fixed, each with a test
+that fails without the fix:
+- **An eater's messages were placed at the enclosing match.** An eater opens no frame, so what its
+  body said was placed where the match around it began, or nowhere at the root. `MessageLog`
+  now carries the place unplaced messages are about: an eater sets its own for its body, and a
+  match clears it for its own body (`TestShapeshifterReader.aMessageSaidInAnEatersBodyIsReportedWhereTheEaterMatched`).
+- **The full-window hint could blame the buffer for a template's fault.** The hint was chosen from
+  the window's state, so a template that matched without advancing in a full window was followed
+  by "Increase buffer_size". The hint is now set only where nothing matched the front of a full
+  window (`StrictDispatchTest.aZeroAdvanceInAFullWindowDoesNotBlameTheBuffer`; the docs example
+  keeps the positive case).
+- **`SaxEventSink.end()` and a half-written character.** It is now dropped deliberately and said so:
+  flushing it could start an element the handler never saw, or write into an attribute `end()`
+  drops.
+- **TestDocs' cleanup could hide an example's failure.** It now lists what is left at any depth and
+  removes it recursively, and neither step throws.
+
+The fifth point needs no code change: `stroom-shapeshifter/docs/` and the new test files are
+untracked, and the pipeline module's tests need them, so they go into the commit with the rest.

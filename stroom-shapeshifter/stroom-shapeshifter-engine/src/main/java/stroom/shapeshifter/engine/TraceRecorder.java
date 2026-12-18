@@ -168,6 +168,12 @@ public final class TraceRecorder implements Instrument {
         }
     }
 
+    /// The editor's trace places what a run holds, so its run is traced.
+    @Override
+    public boolean traces() {
+        return true;
+    }
+
     @Override
     public void onMatch(final long frameId, final long parentFrameId, final String templateId,
                         final String templateName, final long inputOffset, final int inputLength,
@@ -235,7 +241,7 @@ public final class TraceRecorder implements Instrument {
     }
 
     @Override
-    public void onMessage(final long frameId, final Message message) {
+    public void onMessage(final long frameId, final Message message, final long inputOffset) {
         saidSeen++;
         if (said.size() < saidCap) {
             // Said in a frame not kept, it is the document's to show

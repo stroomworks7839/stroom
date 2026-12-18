@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
 import org.xml.sax.Locator;
+import org.xml.sax.SAXException;
 import org.xml.sax.ext.LexicalHandler;
 import org.xml.sax.helpers.DefaultHandler;
 
@@ -133,6 +134,91 @@ class SaxEventSinkTest {
         assertThatThrownBy(sink::endElement)
                 .isInstanceOf(OutputSink.StructureException.class)
                 .hasMessageContaining("prefix 'p'");
+    }
+
+    /// A run stopped part way is ended (design 53 W3): each element whose start went out is
+    /// closed, innermost first, an open attribute is dropped, and the document is ended.
+    @Test
+    void endClosesWhatARunLeftOpenAndEndsTheDocument() {
+        sink.startElement("a");
+        sink.startElement("b");
+        sink.write("x");
+        sink.startElement("c");
+        sink.startAttribute("n");
+        sink.write("half");
+
+        sink.end();
+
+        assertThat(events).containsExactly(
+                "startDocument",
+                "startElement {}a a []",
+                "startElement {}b b []",
+                "characters \"x\"",
+                "endElement {}b",
+                "endElement {}a",
+                "endDocument");
+    }
+
+    /// A run that wrote nothing is given a document all the same, and one that ended its own is
+    /// given nothing more.
+    @Test
+    void endGivesAnEmptyRunADocumentAndAnEndedOneNothing() {
+        sink.end();
+        assertThat(events).containsExactly("startDocument", "endDocument");
+
+        final List<String> ended = new ArrayList<>();
+        final SaxEventSink whole = new SaxEventSink(new Recorder(ended));
+        whole.startElement("a");
+        whole.endElement();
+        whole.end();
+        assertThat(ended).containsExactly("startDocument", "startElement {}a a []", "endElement {}a", "endDocument");
+    }
+
+    /// An element whose name would not resolve was refused before anything of it went out, so its
+    /// end is not sent either: the handler is never given an end without its start, nor a prefix
+    /// mapping for an element it never saw (design 53 step 1c's review).
+    @Test
+    void endSendsNoEndForAnElementWhoseStartWasRefused() {
+        sink.startElement("a");
+        sink.write("x");
+        sink.startElement("p:b");
+        sink.namespace("q", "urn:q");
+        assertThatThrownBy(sink::endElement).isInstanceOf(OutputSink.StructureException.class);
+
+        sink.end();
+
+        assertThat(events).containsExactly(
+                "startDocument", "startElement {}a a []", "characters \"x\"", "endElement {}a", "endDocument");
+    }
+
+    /// A handler that has refused an event is not asked again: its refusal was the run's FATAL,
+    /// and asking again would say it twice.
+    @Test
+    void endAsksNothingOfAHandlerThatRefused() {
+        final List<String> asked = new ArrayList<>();
+        final SaxEventSink refusing = new SaxEventSink(new DefaultHandler() {
+            @Override
+            public void startElement(final String uri, final String localName, final String qName,
+                                     final Attributes atts) throws SAXException {
+                throw new SAXException("no");
+            }
+
+            @Override
+            public void endElement(final String uri, final String localName, final String qName) {
+                asked.add("endElement " + qName);
+            }
+
+            @Override
+            public void endDocument() {
+                asked.add("endDocument");
+            }
+        });
+        refusing.startElement("a");
+        assertThatThrownBy(() -> refusing.write("x")).isInstanceOf(OutputSink.StructureException.class);
+
+        refusing.end();
+
+        assertThat(asked).isEmpty();
     }
 
     @Test

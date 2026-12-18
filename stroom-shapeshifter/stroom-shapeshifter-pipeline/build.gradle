@@ -88,6 +88,10 @@ tasks.withType(Test).configureEach {
     final File fixtures = project(':stroom-shapeshifter:stroom-shapeshifter-engine').file('src/test/resources/fixtures')
     systemProperty 'stroom.shapeshifter.fixtures', fixtures.absolutePath
     inputs.dir(fixtures).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('fixtures')
+    // The author's reference, whose every example TestDocs runs (design 53 §4)
+    final File docs = rootProject.file('stroom-shapeshifter/docs')
+    systemProperty 'stroom.shapeshifter.docs', docs.absolutePath
+    inputs.dir(docs).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('docs')
 }
 
 // The DS3 head-to-head. Same discipline as the engine's jmh task (D21): every run writes its

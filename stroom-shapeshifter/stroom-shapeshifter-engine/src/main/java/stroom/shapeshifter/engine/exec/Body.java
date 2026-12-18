@@ -78,7 +78,7 @@ final class Body {
 
     private final CompiledProject compiled;
     private final Instrument instrument;
-    private final List<Message> messages;
+    private final MessageLog messages;
     private final FunctionRuntime functions;
     private final VarRegistry vars;
 
@@ -137,7 +137,7 @@ final class Body {
 
     Body(final CompiledProject compiled,
          final Instrument instrument,
-         final List<Message> messages,
+         final MessageLog messages,
          final FunctionRuntime functions,
          final Encoding encoding) {
         this.compiled = compiled;

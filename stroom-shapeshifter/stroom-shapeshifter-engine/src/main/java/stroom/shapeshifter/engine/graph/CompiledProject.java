@@ -47,6 +47,8 @@ public final class CompiledProject {
     private final List<Message> warnings;
     /// Whether any body carries an element, attribute or namespace instruction (design 22 phase 2).
     private final boolean structured;
+    /// Whether an apply hands on a group of its match that is not the whole of it (design 53).
+    private final boolean handsOnGroups;
 
     /// How a run begins and ends, settled here rather than per run (design 29 §3.5).
     private final RootPlan rootPlan;
@@ -94,7 +96,9 @@ public final class CompiledProject {
                            final RootPlan rootPlan,
                            final List<WholeNode> wholeNodes,
                            final List<KeptRecord> keptRecords,
-                           final List<ReaderNote> readerNotes) {
+                           final List<ReaderNote> readerNotes,
+                           final boolean handsOnGroups) {
+        this.handsOnGroups = handsOnGroups;
         this.names = names;
         this.transcodeFrom = transcodeFrom;
         this.functions = List.copyOf(functions);
@@ -107,6 +111,16 @@ public final class CompiledProject {
         this.wholeNodes = List.copyOf(wholeNodes);
         this.keptRecords = List.copyOf(keptRecords);
         this.readerNotes = List.copyOf(readerNotes);
+    }
+
+    /// Whether an apply hands on a group of its match that is not the whole of it. The level it
+    /// opens is placed by the group's offset in the match, so a run whose positions are wanted
+    /// keeps its window's arrays and slices its groups from them where this holds, and copies them
+    /// where it does not (design 53 step 1b's review).
+    ///
+    /// @return whether any apply hands on a part of its match
+    public boolean handsOnGroups() {
+        return handsOnGroups;
     }
 
     /// Whether the configuration writes structure. A structured configuration can be run straight

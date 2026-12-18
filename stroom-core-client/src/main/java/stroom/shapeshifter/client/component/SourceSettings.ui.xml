@@ -44,7 +44,7 @@
                     <l:SelectionBox ui:field="dispatch"/>
                 </form:FormGroup>
                 <form:FormGroup identity="shapeshifterMaxSequenceEntries" label="Max sequence entries"
-                                helpText="The most entries a list, map or set declaration holds.">
+                                helpText="The most entries the run's lists, maps and sets may hold between them; past it the run stops.">
                     <form:TextBox ui:field="maxSequenceEntries"/>
                 </form:FormGroup>
                 <form:FormGroup identity="shapeshifterStrictValues" label="Strict values"

@@ -61,6 +61,8 @@ final class FilterRun {
     private final ShapeshifterReader.LiveLocator locator = new ShapeshifterReader.LiveLocator();
     private final Thread worker;
     private volatile List<Message> messages;
+    /// Where the worker's run placed its messages, reported with them once it has finished.
+    private volatile InputLocations located;
     private volatile Throwable failure;
     private volatile boolean abandoned;
     private boolean downstreamLocated;
@@ -101,6 +103,7 @@ final class FilterRun {
             final InputLocations locations = new InputLocations();
             final LineIndex lines = LineIndex.of(chosen.project());
             locations.bound(lines);
+            located = locations;
             if (chosen.project().readsBytes()) {
                 messages = refuseBinary(new Enqueuer(locations, lines));
                 return;
@@ -159,7 +162,7 @@ final class FilterRun {
         }
         reader.setContentHandler(downstream);
         reader.setErrorHandler(errors);
-        reader.reportAll(messages);
+        reader.reportAll(messages, located);
     }
 
     /// Abandon the document: fail the pipe so the worker's read ends, and mark the run so a

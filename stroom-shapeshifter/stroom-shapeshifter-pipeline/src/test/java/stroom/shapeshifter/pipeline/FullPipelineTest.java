@@ -150,6 +150,54 @@ class FullPipelineTest {
         assertThat(lines.getFirst()).isEqualTo("2013-04-09T00:00:50.000Z 2071690107 5d9c68c6c50ed3d02a2fcf54f63993b6");
     }
 
+    /// The parser element hands the engine the feed's bytes as stored, not decoded by the feed's
+    /// declared encoding (design 23 §5.3): a configuration that declares UTF-8 reads UTF-8 bytes as
+    /// UTF-8 though the feed says ISO-8859-1, and says so with a warning. Decoded upstream, "é" would
+    /// have been read as the two characters its bytes are in ISO-8859-1.
+    @Test
+    void theParserElementHandsTheEngineTheFeedsBytesAsStored() throws Exception {
+        final String configuration = """
+                {"name": "bytes", "version": 5,
+                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}, {"text": "\\n"}]}
+                 ]}
+                """;
+        final String pipelineJson = """
+                {"elements": {"add": [
+                   {"id": "shapeshifterParser", "type": "ShapeshifterParser"},
+                   {"id": "textWriter", "type": "TextWriter"},
+                   {"id": "fileAppender", "type": "FileAppender"}]},
+                 "properties": {"add": [
+                   {"element": "fileAppender", "name": "outputPaths",
+                    "value": {"string": "${stroom.temp}/TestFileAppender_Bytes.tmp"}}]},
+                 "links": {"add": [
+                   {"from": "shapeshifterParser", "to": "textWriter"},
+                   {"from": "textWriter", "to": "fileAppender"}]}}
+                """;
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final ModulePipelines pipelines = new ModulePipelines(new ErrorReceiverProxy(receiver), temp);
+        final DocRef doc = pipelines.shapeshifterDoc("bytes", configuration);
+        final PipelineData data = new PipelineDataBuilder(ModulePipelines.pipelineData(pipelineJson))
+                .addProperty(PipelineDataUtil.createProperty("shapeshifterParser", "shapeshifter", doc))
+                .build();
+        final Pipeline pipeline = pipelines.create(data);
+        pipeline.startProcessing();
+        pipeline.process(new ByteArrayInputStream("café\n".getBytes(StandardCharsets.UTF_8)),
+                StandardCharsets.ISO_8859_1.name());
+        pipeline.endProcessing();
+
+        assertThat(receiver.getTotal(Severity.ERROR) + receiver.getTotal(Severity.FATAL_ERROR))
+                .as(receiver.getMessage()).isZero();
+        assertThat(receiver.getTotal(Severity.WARNING)).as(receiver.getMessage()).isEqualTo(1);
+        assertThat(Files.readAllLines(temp.resolve("TestFileAppender_Bytes.tmp"), StandardCharsets.UTF_8))
+                .containsExactly("café");
+    }
+
     /// Design 26 phase 3: the context functions through a real pipeline — the stream's identity
     /// and feed from the element's holders, the record's number and line from the engine's own
     /// offsets, and a value put by one record and read by the next.

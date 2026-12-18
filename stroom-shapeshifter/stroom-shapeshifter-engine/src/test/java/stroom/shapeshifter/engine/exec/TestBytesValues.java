@@ -92,6 +92,38 @@ class TestBytesValues {
         assertThat(text(outcome)).isEqualTo("7|afé\n");
     }
 
+    /// A slice of held bytes from before their first is refused, as a slice of a stream is
+    /// (design 50 S18): the run ends saying so, rather than reading what is not there.
+    @Test
+    void aSliceOfHeldBytesFromBeforeTheirFirstEndsTheRunSayingSo() {
+        final String body = """
+                [{"value-of": {"parts": [
+                  {"bytes": {"of": {"parts": [{"slice": {"of": "payload", "from": -1, "length": 2}}]}, "limit": 10}},
+                  {"text": ";"}]}}]""";
+
+        final EngineHarness.Outcome outcome = run(LINES, "utf-8", body, NONE, "<p>abcd</p>\n");
+
+        assertThat(text(outcome)).isEmpty();
+        assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
+                "Fatal\tReading bytes: 4 bytes have no slice of 2 bytes from byte -1");
+    }
+
+    /// A slice of the input from before its first byte is refused (design 50 S18): the run ends
+    /// saying so.
+    @Test
+    void aSliceOfTheInputFromBeforeItsStartEndsTheRunSayingSo() {
+        final String body = """
+                [{"value-of": {"parts": [
+                  {"bytes": {"of": {"parts": [{"slice": {"of": "file", "from": -1, "length": 2}}]},
+                             "limit": 10}}]}}]""";
+
+        final EngineHarness.Outcome outcome = run(ROOT, "utf-8", body, NONE, "PK..PK");
+
+        assertThat(text(outcome)).isEmpty();
+        assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
+                "Fatal\tReading bytes: slice starts at byte -1, and a slice starts at byte 0 or after it");
+    }
+
     @Test
     void heldBytesAreReadToTheirLimitAndRefusedOnePast() {
         final String body = """

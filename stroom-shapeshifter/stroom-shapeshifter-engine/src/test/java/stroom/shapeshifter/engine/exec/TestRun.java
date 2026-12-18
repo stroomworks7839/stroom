@@ -135,8 +135,43 @@ class TestRun {
             {"call-template": {"name": "dispatch", "with-param": [["rows", {"parts": [{"capture":
                  {"var_id": "events"}}]}]]}}"""));
 
+    /// Lines whose group `GROUP` is handed to a mode of words: group 0 is the whole match, 2 a part of it.
+    private static final String FIELDS = """
+            {"name": "fields", "version": 5,
+             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+               "match": {"regex": {"pattern": "(\\\\w+),([^\\n]*)\\n"}},
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": GROUP}}]}, "mode": "word"}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "word", "mode": "word",
+               "match": {"regex": {"pattern": "[^ ]+"}},
+               "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
+            """;
+
     /// Five records, thirty-five bytes.
     private static final String RECORDS = "{\"n\":1}{\"n\":2}{\"n\":3}{\"n\":4}{\"n\":5}";
+
+    /// A run keeps its window's arrays where its instrument traces what it holds, and where an
+    /// instrument wanting only positions watches a project that hands on a group of a match, whose
+    /// level is placed by the group's offset in the match (design 53 W4 and its review). Otherwise
+    /// it copies its groups as an unwatched run does, so what it keeps holds no window.
+    @Test
+    void aRunKeepsItsWindowOnlyWhereItIsTracedOrPlacesAGroup() {
+        final Instrument positionsOnly = new Instrument() {
+        };
+        final CompiledProject whole = compile(FIELDS.replace("GROUP", "0"));
+        final CompiledProject group = compile(FIELDS.replace("GROUP", "2"));
+
+        assertThat(whole.handsOnGroups()).isFalse();
+        assertThat(group.handsOnGroups()).isTrue();
+        assertThat(Run.keepsWindow(Instrument.NONE, whole)).isFalse();
+        assertThat(Run.keepsWindow(Instrument.NONE, group)).isFalse();
+        assertThat(Run.keepsWindow(positionsOnly, whole)).isFalse();
+        assertThat(Run.keepsWindow(positionsOnly, group)).isTrue();
+        assertThat(Run.keepsWindow(new TraceRecorder(), whole)).isTrue();
+    }
 
     /// A document that reads its input once is handed it read once in order (design 50 Q-S1):
     /// nothing is held, and nothing is refused, however it is handed over.

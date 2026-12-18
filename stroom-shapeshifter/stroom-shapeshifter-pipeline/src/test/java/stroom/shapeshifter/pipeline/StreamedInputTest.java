@@ -119,8 +119,8 @@ class StreamedInputTest {
 
     @Test
     void textConfigurationStreamsItsInputToo() throws Exception {
-        // The text path still holds its output for the parse (the output round's concern), but
-        // the input goes through the window like everything else.
+        // A text configuration's output is characters, delivered as they are made (design 24), and
+        // its input goes through the window like everything else.
         final String text = """
                 {"name": "text", "version": 5,
                  "source": {"buffer_size": 64, "ignore_errors": true, "encoding": "utf-8"},
