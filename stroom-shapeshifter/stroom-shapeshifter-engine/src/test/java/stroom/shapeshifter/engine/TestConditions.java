@@ -633,10 +633,17 @@ class TestConditions {
         final String write = "{\"variable\": {\"name\": \"last\", \"body\": [{\"value-of\": " + group(1) + "}]}}";
 
         assertThat(fromTheDocument(document, write)).isEmpty();
-        // Dispatched with any, the same templates are warned of
-        assertThat(fromTheDocument(document.replace("strict", "any"), write)).singleElement()
+        // Dispatched with any, held in memory, the same templates are warned of
+        final String held = document.replace("strict", "any")
+                .replace(variable("file"), "{\"parts\": [{\"bytes\": {\"of\": \"file\", \"limit\": 1000}}]}");
+        assertThat(fromTheDocument(held, write)).singleElement()
                 .satisfies(message -> assertThat(message.text())
                         .startsWith("The conditions of template 'kv' read 'last', which template 'other' writes"));
+        // Any is refused the input not held, however deep its apply-templates sits (design 54 R2-5)
+        assertThatThrownBy(() -> fromTheDocument(document.replace("strict", "any"), write))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageStartingWith("Template 'source' dispatches the input with any, which works over its "
+                                        + "content whole");
     }
 
     @Test

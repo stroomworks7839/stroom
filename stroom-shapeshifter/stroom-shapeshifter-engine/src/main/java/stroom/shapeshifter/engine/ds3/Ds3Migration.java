@@ -113,8 +113,11 @@ public final class Ds3Migration {
         // Lax, said out loud: DS3's search-and-skip is what this configuration was written
         // against, and a migrated configuration states its own dispatch rather than inheriting
         // one from its version number (design/11 §10).
+        // A buffer below the smallest is raised to it: the buffer bounds memory and decides nothing
+        // else, and DS3 accepted any positive size, so the migration keeps what the config did
         final SourceConfig source = root instanceof Ds3Config.Root document
-                ? new SourceConfig(document.bufferSize(), document.ignoreErrors(), SourceConfig.AUTO,
+                ? new SourceConfig(Math.max(document.bufferSize(), SourceConfig.MIN_BUFFER_SIZE),
+                        document.ignoreErrors(), SourceConfig.AUTO,
                         Dispatch.LAX, false, SourceConfig.DEFAULT_MAX_SEQUENCE_ENTRIES)
                 : new SourceConfig(SourceConfig.DEFAULT_BUFFER_SIZE, false, SourceConfig.AUTO,
                         Dispatch.LAX, false, SourceConfig.DEFAULT_MAX_SEQUENCE_ENTRIES);

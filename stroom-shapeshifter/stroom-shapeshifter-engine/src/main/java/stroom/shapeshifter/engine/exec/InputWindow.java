@@ -274,25 +274,13 @@ final class InputWindow {
         }
     }
 
-    /// Read one buffer of up to `size` bytes, or the whole input for
-    /// [Integer#MAX_VALUE]; null at the end of the input. The other way of reading: the
-    /// whole-buffer and chunk-at-a-time roots address their input in pieces that never slide.
-    static byte[] read(final InputStream input, final int size) {
+    /// The whole of an input, read at once, for a run over it held whole.
+    ///
+    /// @param input the input, opened
+    /// @return its bytes, empty where it has none
+    static byte[] readAll(final InputStream input) {
         try {
-            if (size == Integer.MAX_VALUE) {
-                final byte[] all = input.readAllBytes();
-                return all.length == 0 ? null : all;
-            }
-            final byte[] buffer = new byte[size];
-            int total = 0;
-            while (total < size) {
-                final int read = input.read(buffer, total, size - total);
-                if (read < 0) {
-                    break;
-                }
-                total += read;
-            }
-            return total == 0 ? null : (total == size ? buffer : Arrays.copyOf(buffer, total));
+            return input.readAllBytes();
         } catch (final IOException e) {
             throw new UncheckedIOException(e);
         }

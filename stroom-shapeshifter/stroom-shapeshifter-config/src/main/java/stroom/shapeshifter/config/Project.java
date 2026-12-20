@@ -99,6 +99,12 @@ public record Project(String name,
         /// The buffer size a configuration gets if it does not ask for one.
         public static final int DEFAULT_BUFFER_SIZE = 20_000;
 
+        /// The smallest buffer size: the longest byte-order mark there is, UTF-32's, so the window
+        /// holds whole any mark it reads (the engine reads UTF-8's three bytes and UTF-16's two).
+        /// The buffer bounds memory and decides nothing else, so a buffer this small costs only
+        /// speed (design 54 Q3).
+        public static final int MIN_BUFFER_SIZE = 4;
+
         /// How many elements the run's collections may hold between them before the run stops (design 35 §11).
         public static final int DEFAULT_MAX_SEQUENCE_ENTRIES = 100_000;
 
@@ -107,8 +113,9 @@ public record Project(String name,
 
         public SourceConfig {
             encoding = encoding == null ? AUTO : encoding;
-            if (bufferSize <= 0) {
-                throw new ConfigException("A buffer size must be positive: " + bufferSize);
+            if (bufferSize < MIN_BUFFER_SIZE) {
+                throw new ConfigException("The source's buffer_size is " + bufferSize + ", but must be at least "
+                                          + MIN_BUFFER_SIZE + " bytes, to hold the longest byte-order mark");
             }
             if (maxSequenceEntries <= 0) {
                 throw new ConfigException(

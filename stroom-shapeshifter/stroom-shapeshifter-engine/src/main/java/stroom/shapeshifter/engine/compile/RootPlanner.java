@@ -105,8 +105,9 @@ final class RootPlanner {
         final boolean ignoreErrors = project.source().ignoreErrors()
                                      || (directive != null && directive.ignoreErrors());
 
-        if ((dispatch == Dispatch.ANY || dispatch == Dispatch.CLASSIFY)
-            && (source == null || !streamRoot(source.template(), reads))) {
+        if (source != null && streamRoot(source.template(), reads)) {
+            InputStreams.refuseWholeContent(project, source.template());
+        } else if (dispatch == Dispatch.ANY || dispatch == Dispatch.CLASSIFY) {
             refuseWholeContentAtTheRoot(dispatch, directive != null && directive.dispatch() != null);
         }
         // Any read in the project, at any depth, that names a binary format makes its input bytes

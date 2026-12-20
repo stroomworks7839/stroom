@@ -117,9 +117,6 @@ public final class ByteMatcher {
         final Engine pinned = pattern.forced();
         final boolean fancyProgram = plan == null && pattern.nfa() != null
                                      && pattern.nfa().fancy();
-        this.tree = pattern.tree() != null && (pinned == null || pinned == Engine.TREE)
-                ? new NodeTree.Machine(pattern.tree())
-                : null;
         final boolean needsFancy = plan == null && pattern.nfa() != null
                                    && (fancyProgram || pinned == Engine.FANCY)
                                    && pinned != Engine.TREE;
@@ -132,6 +129,11 @@ public final class ByteMatcher {
         // be unreachable beside it; slot sizing reads the NFA directly, not the VM.
         this.vm = needsLinear && pinned != Engine.BACKTRACK
                 ? new PikeVm(pattern.nfa())
+                : null;
+        // Where the simulation stands behind the tree, the tree's search keeps one flat budget:
+        // giving up early costs only the rerun.
+        this.tree = pattern.tree() != null && (pinned == null || pinned == Engine.TREE)
+                ? new NodeTree.Machine(pattern.tree(), vm != null)
                 : null;
         // The bounded backtracker retired from the default path (D32): every corpus pattern
         // measured faster on the tree engine once bounded class repeats compiled to one node.

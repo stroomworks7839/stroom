@@ -58,11 +58,6 @@ import java.util.Arrays;
 /// negative lookaround — the parent unwinds to the logged point at once.
 public final class FancyBacktracker {
 
-    /// Instructions dispatched per search before [MatchLimitException]. fancy-regex ships
-    /// the same idea at the same order of magnitude. At the ~50 ns per step this engine measures,
-    /// the budget caps a pathological search somewhere around ten milliseconds.
-    private static final long STEP_BUDGET = 1_000_000;
-
     /// State one search shares across the root engine and every nested one.
     private static final class Context {
 
@@ -169,7 +164,6 @@ public final class FancyBacktracker {
                       final int to,
                       final boolean anchored,
                       final int[] slots) {
-        context.steps = STEP_BUDGET;
         // A bounded search is one begun at the region's start: `\G` holds there (see limitStarts)
         context.searchStart = startLimit == Integer.MAX_VALUE
                 ? start
@@ -188,6 +182,7 @@ public final class FancyBacktracker {
         if (startAnchor == Nfa.ANCHOR_INPUT) {
             lastStart = Math.min(lastStart, regionFrom);
         }
+        long left = StepBudget.forSearch(start, to, false);
         for (int at = start; at <= lastStart; at++) {
             // The anchor gate first, because it is the cheapest test and, for the patterns it
             // applies to, the most selective: a line-anchored pattern over record data skips
@@ -217,10 +212,13 @@ public final class FancyBacktracker {
                 continue;
             }
             Arrays.fill(slots, -1);
+            final long allotted = StepBudget.forAttempt(left);
+            context.steps = allotted;
             final int end = attempt(data, regionFrom, at, to, -1, slots);
             if (end >= 0) {
                 return end;
             }
+            left -= allotted - context.steps;
             if (anchored) {
                 break;
             }
@@ -256,7 +254,7 @@ public final class FancyBacktracker {
 
         for (;;) {
             // The budget is charged where work is provably done — bytes consumed, choice
-            // points pushed or resumed, sub-matches entered — rather than at every dispatch:
+            // points pushed or resumed — rather than at every dispatch:
             // every loop in a program either consumes or pushes, so the count still bounds
             // the work, and the shared field stays off the hottest path.
             switch (op[pc]) {
@@ -424,7 +422,7 @@ public final class FancyBacktracker {
                 }
                 stackSize--;
                 if (--context.steps < 0) {
-                    throw limitExceeded();
+                    throw StepBudget.exceeded();
                 }
                 unwind(stackUndo[stackSize], slots);
                 final int frame = stackPc[stackSize];
@@ -552,14 +550,6 @@ public final class FancyBacktracker {
         return consumed;
     }
 
-    /// The step budget ran out; one message, wherever the budget happened to be charged.
-    private static MatchLimitException limitExceeded() {
-        return new MatchLimitException(
-                "the search took more than " + STEP_BUDGET + " steps, which only a "
-                + "pathological combination of pattern and input does; the pattern "
-                + "backtracks catastrophically and needs restructuring");
-    }
-
     /// Logs every capture slot, so a nested match's writes can be undone as one unit.
     private void logSlots(final int[] slots) {
         for (int i = 0; i < slots.length; i++) {
@@ -569,7 +559,7 @@ public final class FancyBacktracker {
 
     private void push(final int pc, final int pos) {
         if (--context.steps < 0) {
-            throw limitExceeded();
+            throw StepBudget.exceeded();
         }
         if (stackSize == stackPc.length) {
             stackPc = Arrays.copyOf(stackPc, stackSize * 2);

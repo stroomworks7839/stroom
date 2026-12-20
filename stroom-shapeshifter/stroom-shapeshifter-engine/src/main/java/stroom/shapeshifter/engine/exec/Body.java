@@ -1659,7 +1659,7 @@ final class Body {
         }
         try (reader) {
             final InputWindow window = InputWindow.handed(reader,
-                    Math.max(1, compiled.project().source().bufferSize()));
+                    compiled.project().source().bufferSize());
             // Placed where the window's offsets are the input's: the stream root's input whole
             final boolean root = placed(op.locatable(), stream) == 0;
             level.stream(candidates(op, stream), window, out, ignoreErrors, op.dispatch(), encoding, depth, root);

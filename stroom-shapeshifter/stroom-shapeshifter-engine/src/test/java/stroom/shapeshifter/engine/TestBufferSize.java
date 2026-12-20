@@ -26,6 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
 
@@ -64,6 +65,24 @@ class TestBufferSize {
         }
         final String rows = row("02", "rec", "[a-z]=([^\\\\n]*)\\\\n(?:\\\\t[^\\\\n]*\\\\n)*", "", emit("R"));
         sameAtEveryBufferSize(rows, "strict", input.toString(), longest + 1);
+    }
+
+    /// A byte-order mark is seen at the smallest buffer allowed, which is the longest mark's length,
+    /// and is no record's (design 54 R2-6).
+    @Test
+    void aByteOrderMarkIsSeenAtTheSmallestBuffer() {
+        final byte[] mark = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
+        final byte[] lines = "a\nbb\nc\n".getBytes(StandardCharsets.UTF_8);
+        final byte[] input = new byte[mark.length + lines.length];
+        System.arraycopy(mark, 0, input, 0, mark.length);
+        System.arraycopy(lines, 0, input, mark.length, lines.length);
+        final String rows = row("02", "line", "([^\\\\n]*)\\\\n", "", emit("L"));
+
+        final Run whole = saidTheSameAtEveryBufferSize(rows, "strict", input, 4);
+
+        assertThat(whole.messages()).isEmpty();
+        assertThat(whole.output()).isEqualTo(runWhole(project(4096, "strict", rows),
+                Arrays.copyOfRange(input, mark.length, input.length)).output());
     }
 
     /// The first template is not passed over for want of bytes it would have had whole, which
@@ -448,7 +467,7 @@ class TestBufferSize {
                 "lax", "xxxabcdxx", 6);
         assertThat(past.messages()).extracting(Message::text).noneMatch(text -> text.contains("took nothing"));
         final Run beyond = saidTheSameAtEveryBufferSize(advancing + ",\n" + row("03", "b", "(b)", "", emit("B")),
-                "lax", "abcd", 3);
+                "lax", "-abcd", 4);
         assertThat(beyond.output()).isEqualTo("[B:b]");
         // One before the winner's start could have won, and is said of where it lay
         final String before = """
@@ -475,8 +494,8 @@ class TestBufferSize {
         // shortest match, refused by its first byte, under strict as under lax
         for (final String loser : List.of("(?<=q)(abcdefghijklmnop)", "(a|ab)(cdefghijklmnopq)")) {
             final String rows = row("02", "loser", loser, "", emit("L")) + ",\n" + z;
-            saidTheSameAtEveryBufferSize(rows, "lax", "z".repeat(60), 2);
-            saidTheSameAtEveryBufferSize(rows, "strict", "z".repeat(60), 2);
+            saidTheSameAtEveryBufferSize(rows, "lax", "z".repeat(60), 4);
+            saidTheSameAtEveryBufferSize(rows, "strict", "z".repeat(60), 4);
         }
     }
 

@@ -217,9 +217,9 @@ design), *slice 5*, or *ruled*.
 | R2-2 | A record larger than the buffer is refused only if its match ends at the edge; `(ab)+` split silently at odd buffers; conditions on a full window let the next template take it apart | fixed (§12) |
 | R2-3 | Lax searching reaches only as far as the window, undocumented | here, §5.3, §6 |
 | R2-4 | Look-ahead past a match's end is not covered | fixed: phase 1's flag, phase 3's tests (§12) |
-| R2-5 | `any`/`classify` over a stream root's input compiles, runs whole, and is FATAL streamed | here: refused at compile, as at the root (W11) |
-| R2-6 | A byte-order mark is not recognised when `buffer_size` is under its length | here: `buffer_size` has a minimum (Q3) |
-| R2-7 | `docs/01` lines 44-46 untrue; stale comments in `Run.java:319-321`, `InputWindow.java:282-284`, `Level.java:380-384`; `Run`'s whole-buffer loop now runs once | `docs/01`'s window section, `Level` and `InputWindow` fixed (§12); `Run`'s comment and loop phase 5 |
+| R2-5 | `any`/`classify` over a stream root's input compiles, runs whole, and is FATAL streamed | fixed (§15): refused at compile, as at the root (W11), wherever the apply-templates sits in the document's body |
+| R2-6 | A byte-order mark is not recognised when `buffer_size` is under its length | fixed (§15): `buffer_size` is at least 4, the longest mark (Q3 as amended) |
+| R2-7 | `docs/01` lines 44-46 untrue; stale comments in `Run.java:319-321`, `InputWindow.java:282-284`, `Level.java:380-384`; `Run`'s whole-buffer loop now runs once | `docs/01`'s window section, `Level` and `InputWindow` fixed (§12); `Run`'s comment and loop fixed in phase 5 (§15) |
 | R2-n1 | DS3's half refill not verified by R2 | verified, `DS3Reader.fillBuffer` |
 | R2-n2 | Levels of records with a real reader not run | fixed: `TestShapeshifterFormats.aReadersLevelsAreTheSameAtEveryBufferSize` (§12) |
 | R2-n3 | The refill's cost not benchmarked | phase 7, when the owner says so |
@@ -305,9 +305,24 @@ design), *slice 5*, or *ruled*.
 | P4-47 | The last check: P4-45 sound by reading and over some 60,000 streamed-versus-whole cases, lax-heavy with advance groups; only negative cases pinned a search's note | fixed: a case said before the winner, at every buffer size |
 | B3 | The benchmark after phase 4 (§14.10): engine rows 2–9% below HEAD, `csv_header` worst | each row's cause probed (§14.10); one fix to the lax pass built, a second dropped (B5); `csv_header` is ruling P4-6's cost; `apache_httpd`'s remaining 5% ruled 2026-12-20 the known cost of the earliest-match pass |
 | B4 | The component analysis (design 55 C1): a pattern that ran out of its step budget threw `MatchLimitException` out of the run, uncaught, losing its messages | fixed 2026-12-20 on the owner's word: the level whose pattern it was ends the run with a FATAL naming its mode, `Run` with one for a pattern outside any level |
-| B5 | The check of B3 and B4: the single searcher's one search to the content's end is not neutral, as the step budget is per search: a fancy pattern that found nothing over a large content in rounds could run out of steps in one search, and now end the run | fixed: the change dropped (it measured about a point); the per-search budget itself is design 55's open question |
+| B5 | The check of B3 and B4: the single searcher's one search to the content's end is not neutral, as the step budget is per search: a fancy pattern that found nothing over a large content in rounds could run out of steps in one search, and now end the run | fixed: the change dropped (it measured about a point); the budget is now per start and per search scaled to the region (§15, design 55 Q2) |
 | B6 | The same check: the default mode named as `'null'`; a pattern run in a record level named the mode around it | fixed: `Body.modeName`'s wording; `Level.offer` catches as `dispatch` and `stream` do |
 | B7 | The same check (low): the instrument would have seen one attempt per pass from a single searcher | moot with B5 |
+| P5-1 | Phase 5's Fable review: R2-5's check walked only the document's body and knew only group 0 and a name captured from it, so the input sliced, captured again by `select`, applied in a template the document calls, or handed to one as a parameter still compiled, ran whole and was FATAL streamed | fixed: `InputStreams` follows the input through captures, slices, calls and parameters to every apply-templates in the project; a test per route, each rule's mutant caught |
+| P5-2 | The review (risk): a streamed run over a source held in memory dispatched the input by `any` and now compiles no more | intended: what compiles may not depend on how the input is handed over, and the buffer decides nothing |
+| P5-3 | The review (risk): DS3 accepts any positive `bufferSize`, and one below 4 now failed migration with a message naming a JSON field | fixed: the migration raises it to 4, as the buffer decides nothing (`Ds3ImportTest`) |
+| P5-4 | The review (test): P4-45's `abcd` sweep, started at 4, met no window edge | fixed: `-abcd`, so a window of 4 ends before the `d` |
+| P5-5 | The review (test): `TestConditions` lost the warning `any` gives a stream root's nested dispatch | fixed: pinned again over the input held by `bytes`, beside the refusal |
+| P5-6 | The review (nit): the refusal named no remedy for a stream root, and for an inherited dispatch pointed at the source's | fixed: its own message, naming the template, saying where the dispatch came from and offering `bytes` with a limit |
+| P5-7 | The review (nit): no test of a held input dispatched by `any`, nor of `classify` inherited over the input | fixed: both pinned |
+| P5-8 | The review (nit): no test of a 4-byte mark at buffer 4 | not needed: the engine reads UTF-8's and UTF-16's marks, three and two bytes, both pinned at 4 by the UTF-8 case and the minimum; the javadoc said UTF-32's was read, and is corrected |
+| SB-1 | The step budget's review: the larger search budget delayed the simulation's answer for an ambiguous pattern, the tree spending up to 256 steps a byte before handing over (about 68M steps on `RunLoopTest`'s 256 KiB) | fixed: a tree with the simulation behind it keeps one flat million for the search (`StepBudget.forSearch`'s `fallsBack`), as before |
+| SB-2 | The review: a lookbehind's window starts are charged nothing (fancy) or one step (tree), so `(?<=x.{0,5000})y` does some 5000 child attempts a start nearly free | open, older than the change: a constant a pattern, not quadratic in the region, since an unbounded lookbehind is refused; fix by a step a window start |
+| SB-3 | The review: the fancy engine charges a backreference a step a byte compared and the tree one step, unchecked at the charge | open, older than the change: the overshoot is one reference's length an attempt, and the next checked step throws |
+| SB-4 | The review: the search's budget grows with the region, not the starts tried, so a bounded search, each lax round and the fancy engine after a tree bailout each get a whole region's allowance | accepted: each is still bounded, at most a few times one search's |
+| SB-5 | The review: one message for both limits, and hard to read | fixed: reworded; which limit fired is not said |
+| SB-6 | The review: tests miss the per-byte constant (16 would have passed) and `StepBudget` itself | fixed: lines of 180 bytes under a lookahead to the line's end (16 a byte fails three tests), and the budget's three rules tested directly |
+| SB-7 | The review: stale statements (design 55 §9 and C1, a `FancyBacktracker` comment claiming sub-matches are charged, `MatchLimitException` promising the record unmatched) and the new files' copyright line | fixed |
 
 ## 9. Questions for the owner
 
@@ -315,7 +330,7 @@ design), *slice 5*, or *ruled*.
 |---|---|---|
 | Q1 | Amend W1 to allow a reporting-only `hitEnd()` in the regex library? | **Yes**: matching is unchanged; the flag says what it read. |
 | Q2 | Lax's horizon (§5.3): (a) the buffer, loudly; (b) earliest match wins; (c) the buffer, silently? | **(b)**: the earliest match wins, ties to list order, so a record that fits the buffer decides it. The DS3 fixtures are run first: if any differs, (a). |
-| Q3 | A minimum `buffer_size`? | **64 bytes**: above a byte-order mark's 4 and any useful record, refused below it at compile. |
+| Q3 | A minimum `buffer_size`? | **64 bytes**: above a byte-order mark's 4 and any useful record, refused below it at compile. *Amended 2026-12-20 to **4 bytes**, the longest mark: the window's tests sweep buffers from a few bytes, and a buffer that decides nothing costs only speed when small (§15).* |
 | Q4 | Keep W12's half-full refill once correctness no longer depends on it? | **Yes**, for speed: it keeps a provisional pass, and so a retry, rare. |
 | Q5 | A record larger than the buffer where no template wins: ERROR silenced by `ignore_errors` (W6), or FATAL? | **Always FATAL**, as a winner that fills the buffer is; W6 is amended for this case only. |
 | Q6 | Design 54 before slices 4 and 5? | **Yes**: the remaining slices check the engine as it will be. |
@@ -1065,3 +1080,67 @@ the record level uncaught; all three are fixed as above. The gate: config 67,
 engine 1903, format-json 58, format-parquet 90, format-xml 117, pipeline 453, regex 386, xmlbench
 74, all passing; Checkstyle clean but for the old warnings and the file lengths (P4-7).
 
+## 15. Phase 5, built (2026-12-20)
+
+**R2-5.** A stream root's input is refused `any` and `classify` at compile, as a root that is
+not a stream root is (W11), wherever the project hands it to an apply-templates
+(`InputStreams`): the document's group 0, in the document and the templates it calls, whose match
+is the document's; a name captured from it by group or by `select`; a slice of it; a parameter a
+call hands one; inside any element or branch. A value `bytes` holds is in memory and goes free,
+and a reader's events are records, never the input's bytes. The refusal names the template, says
+where the dispatch came from, and offers `bytes` with a limit. `TestStreamRoot` pins each route,
+the source's `any` and `classify` over group 0, strict, lax and lexer still allowed, the input
+held by `bytes` dispatched by `any`, and a reader's events still dispatched by the source's
+`classify`; the first refusals failed before the change, and a mutant of each rule (slice,
+capture by select, calls, parameters, nesting) is caught. `TestConditions`' stream-root test
+keeps its warning over the held input and pins the refusal beside it. The first build checked
+the document's own body only; the review found the rest (P5-1).
+
+**R2-6.** `buffer_size` below 4, the longest byte-order mark (UTF-32's; the engine reads UTF-8's
+three bytes and UTF-16's two), is refused where the source is read (`SourceConfig.MIN_BUFFER_SIZE`),
+so the window always holds a mark whole; the
+clamps to 1 in `Run` and `Body` are gone. Q3 ruled 64; building it found the window's tests sweep
+buffers from 2, and the owner amended it to 4. Three tests below 4 now start at 4: `TestLevel`'s
+fixture, and two sweeps in `TestBufferSize` (P4-23's losers, which failed from 4, and P4-45's
+`abcd` case, whose buffer 3 can no longer be asked). `TestProject` pins the refusal, and
+`TestBufferSize` a UTF-8 mark seen at buffer 4 and up, streamed as whole. A DS3 `bufferSize`
+below 4 is raised to it by the migration (P5-3). P4-45's sweep now reads `-abcd`, so a window of 4
+still ends before the `d` (P5-4).
+
+**R2-7.** `Run`'s whole-input read is one read and one dispatch (`InputWindow.readAll`), its
+loop and the chunked reader that had no other caller deleted, and its javadoc no longer speaks
+of chunked roots. A stream root's input, read whole for a run over it held whole, now has its
+reader closed, as the input's is; it was left open.
+
+**Q2 of design 55, the test it asked for first.** Searched once over ordinary text with no match
+(`the quick brown fox...` lines), the tree engine ran out of its million steps at 256 KiB for
+`\w+(?=:)` and `[a-z]+(?=\d{3}!)`, at 1 MiB for `\b(\w+) \1\b`, at 4 MiB for `(\w)\1x`, and at
+the default buffer's 20 KB for `(?=.*\|)`; `(?<=,)\d+;`, `(?<!\\)\|`, `foo(?=bar)` and
+`(?<=\s)ERROR\b` did not at 4 MiB. Ordinary patterns, linear in the region, run out on regions a
+whole run, a record's content or a condition hands them. The probe was a throwaway test and is
+deleted.
+
+**Ruled 2026-12-20: a budget per start position, and one for the search that grows with the
+region.** A budget per start alone was proposed first, and dropped before it was built: a search
+whose every start reads to the region's end, `(?=.*\|)` over a long line or `RunLoopTest`'s
+pinned tree, costs the square of the region and would have run for hours where it is now refused.
+Both engines take their budget from `StepBudget`: each attempt a million steps, so one
+catastrophic attempt stops in milliseconds; the search a million plus 256 a byte searched, so a
+pattern costing a few steps a byte never runs out and a quadratic one stops in seconds over a
+MiB. `TestStepBudget` pins each half on both engines: the lookahead over 1 MiB and the
+backreference over 2 MiB run to the end, `(?=.*\|)` over 64 KiB is refused, and `(a+)+b\1`
+before 1 MiB of other bytes is refused by its attempt's budget. Each of the three rules,
+broken in turn, fails a test (per search only: 4; no cap for the search: 2; no cap per start: 2). A tree with the simulation behind it, an ambiguous pattern's, keeps one flat million for the
+search, as before: the simulation answers what it gives up on, so giving up early costs only the
+rerun (SB-1). The review's other findings are SB-2 to SB-7; SB-2 and SB-3 are open and older than
+the change.
+
+The Fable review (P5-1 to P5-8) found R2-5's first check incomplete, the DS3 migration
+refusing small buffers, and three gaps in the tests; all are fixed as above. The gate: config 72,
+engine 1914, format-json 58, format-parquet 90, format-xml 117, pipeline 453, regex 386, xmlbench
+74, all passing; Checkstyle clean but for the old warnings and the file lengths (P4-7).
+
+
+The step budget (design 55 Q2) and its review's fixes (SB-1 to SB-7) gate: config 72, engine
+1914, format-json 58, format-parquet 90, format-xml 117, pipeline 453, regex 399, xmlbench 74,
+all passing; Checkstyle clean but for the old warnings.

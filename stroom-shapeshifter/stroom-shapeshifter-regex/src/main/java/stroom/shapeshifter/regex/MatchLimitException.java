@@ -26,8 +26,12 @@ package stroom.shapeshifter.regex;
 /// engine also reports its recursion-depth limit this way. Patterns without fancy constructs
 /// never surface it unpinned: their searches fall back to the linear simulation instead.
 ///
-/// Raised per search, so a caller may catch it and treat the record as unmatched; the matcher
-/// remains usable afterwards.
+/// The budget is a million steps for each start position's attempt and, for the search in all,
+/// a million plus 256 for each byte searched: an ordinary pattern does not run out on a large
+/// region, and one that costs more at every start is still stopped in bounded time.
+///
+/// Raised per search; the matcher remains usable afterwards. The engine's levels end the run
+/// with a fatal message naming the mode whose pattern it was.
 public final class MatchLimitException extends RuntimeException {
 
     public MatchLimitException(final String message) {

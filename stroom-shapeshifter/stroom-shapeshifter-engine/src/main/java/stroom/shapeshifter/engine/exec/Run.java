@@ -308,9 +308,14 @@ public final class Run {
         final Encoding stored = compiled.transcodeFrom() != null ? compiled.transcodeFrom() : encoding;
         final TypedValue.Stream input;
         if (wholeBuffer) {
-            final byte[] all = InputWindow.read(stream.open(), Integer.MAX_VALUE);
-            final byte[] bytes = all == null ? new byte[0] : all;
-            input = TypedValue.Stream.of(bytes, 0, bytes.length);
+            // A reader of a source that holds a resource, a file's channel, is closed once read
+            final byte[] all;
+            try (InputStream opened = stream.open()) {
+                all = InputWindow.readAll(opened);
+            } catch (final IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            input = TypedValue.Stream.of(all, 0, all.length);
         } else {
             input = stream;
         }
@@ -322,10 +327,8 @@ public final class Run {
         level.document(document, match, out, rootIgnoreErrors);
     }
 
-    /// Hand the input to the root level: whole-buffer inputs are addressed in one piece, and the
-    /// roots that do not slide — classify, which consumes nothing, and any, which excises from a
-    /// working copy — work chunk at a time.
-    /// Everything else streams through the window (E13, design 23). The byte-order mark is read
+    /// Hand the input to the root level: a run over the input held whole addresses it in one piece,
+    /// and any other streams it through the window (E13, design 23). The byte-order mark is read
     /// once at the front, whichever way, and counts toward every absolute offset.
     private void dispatchInput(final CompiledTemplate[] roots,
                                final Dispatch rootDispatch,
@@ -340,50 +343,35 @@ public final class Run {
         }
     }
 
-    // The loop over the input, opened
+    // The input, opened, handed to the root level. Any and classify are refused as the root's
+    // dispatch: the input is read a buffer at a time, and the buffer bounds memory, deciding nothing
+    // (design 53 W11)
     private void dispatchInput(final CompiledTemplate[] roots,
                                final Dispatch rootDispatch,
                                final boolean rootIgnoreErrors,
                                final InputStream input,
                                final boolean wholeBuffer) {
-        final int bufferSize = wholeBuffer
-                ? Integer.MAX_VALUE
-                : Math.max(1, compiled.project().source().bufferSize());
-        // Any and classify are refused as the root's dispatch: the input is read a buffer at a time,
-        // and the buffer bounds memory, deciding nothing (design 53 W11)
         if (wholeBuffer) {
-            boolean first = true;
-            long read = 0;
-            for (byte[] chunk = InputWindow.read(input, bufferSize);
-                 chunk != null;
-                 chunk = InputWindow.read(input, bufferSize)) {
-                int from = 0;
-                if (first) {
-                    first = false;
-                    final Encoding.ByteOrderMark mark = InputWindow.byteOrderMark(chunk, chunk.length);
-                    if (mark != null) {
-                        applyMark(mark);
-                        from = mark.length();
-                        // The mark is part of the input: absolute offsets count its bytes.
-                        read = from;
-                    }
-                }
-                if (from >= chunk.length) {
-                    continue;
-                }
-                // A chunk is read once and never reused, but it is the root: the root copies
-                // (design 37 §5), and whether it need not is phase 3d's question. A watched run
-                // slices: the trace places a capture by its group's offset in the content's
-                // array (design 18 §5.3), which a copy has not got, and the chunk permits it.
-                level.dispatch(roots, chunk, from, chunk.length, out, read,
+            final byte[] all = InputWindow.readAll(input);
+            final Encoding.ByteOrderMark mark = InputWindow.byteOrderMark(all, all.length);
+            if (mark != null) {
+                applyMark(mark);
+            }
+            // The mark is part of the input: absolute offsets count its bytes
+            final int from = mark == null ? 0 : mark.length();
+            if (from < all.length) {
+                // Read once and never reused, but it is the root: the root copies (design 37 §5).
+                // A watched run slices: the trace places a capture by its group's offset in the
+                // content's array (design 18 §5.3), which a copy has not got
+                level.dispatch(roots, all, from, all.length, out, from,
                         rootIgnoreErrors, 0, rootDispatch, encoding, watched
-                                ? new ByteSource.Slicing(chunk)
-                                : new ByteSource.Copying(chunk), null);
-                read += chunk.length - from;
+                                ? new ByteSource.Slicing(all)
+                                : new ByteSource.Copying(all), null);
             }
         } else {
             // A watched run's window keeps what it held, so the trace can place the root's groups
             // as it does a whole buffer's (design 50 5c)
+            final int bufferSize = compiled.project().source().bufferSize();
             final InputWindow window = watched
                     ? InputWindow.watched(input, bufferSize)
                     : InputWindow.open(input, bufferSize);

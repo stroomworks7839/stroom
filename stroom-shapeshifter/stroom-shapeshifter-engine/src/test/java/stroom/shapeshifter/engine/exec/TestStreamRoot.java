@@ -453,6 +453,161 @@ class TestStreamRoot {
                                         + "template has no match");
     }
 
+    // A byte mode writing each letter it is handed
+    private static final String LETTER = """
+            {"id": "00000000-0000-0000-0000-000000000003", "name": "letter", "mode": "letters",
+             "match": {"regex": {"pattern": "[a-z]"}},
+             "body": [{"value-of": {"parts": [{"capture": {"group": 0}}, {"text": ";"}]}}]}""";
+
+    // A document handing its input, held as `file`, to the letters by DISPATCH
+    private static final String LETTERS_OF_FILE = """
+            "declarations": [{"name": "file", "type": "bytes"}],
+            "captures": [{"name": "file", "select": {"group": 0}}],
+            "body": [{"element": {"name": "letters", "body": [
+              {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "file"}}]},
+                                   "mode": "letters", "dispatch": "DISPATCH"}}]}}]""";
+
+    @Test
+    void aStreamRootHandsItsInputToAByteModeStrictLaxOrLexer() {
+        for (final String dispatch : List.of("strict", "lax", "lexer")) {
+            final Outcome outcome = run(project("utf-8", LETTERS_OF_FILE.replace("DISPATCH", dispatch), LETTER),
+                    utf8("abc"));
+
+            assertThat(outcome.messages()).as(dispatch).isEmpty();
+            assertThat(outcome.output()).as(dispatch).isEqualTo("<letters>a;b;c;</letters>\n");
+        }
+    }
+
+    @Test
+    void aStreamRootRefusesAnyOrClassifyOverItsInputHeldAsAVariable() {
+        // The input is read a buffer at a time, as at a root that is no stream root: a run whole
+        // ran it, and a run streamed was refused it
+        for (final String dispatch : List.of("any", "classify")) {
+            assertThatThrownBy(() -> compile(project("utf-8", LETTERS_OF_FILE.replace("DISPATCH", dispatch),
+                    LETTER)))
+                    .as(dispatch)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage(refusal("source", dispatch + ","));
+        }
+    }
+
+    @Test
+    void aStreamRootRefusesTheSourcesDispatchOverItsGroupZero() {
+        final String document = """
+                "captures": [{"name": "file", "select": {"group": 0}}],
+                "declarations": [{"name": "file", "type": "bytes"}],
+                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                              "mode": "letters"}}]""";
+
+        for (final String dispatch : List.of("any", "classify")) {
+            assertThatThrownBy(() -> compile(project("utf-8", document, LETTER)
+                    .replace("\"encoding\": \"utf-8\"", "\"encoding\": \"utf-8\", \"dispatch\": \"" + dispatch
+                                                       + "\"")))
+                    .as(dispatch)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage(refusal("source", dispatch + ", the source's dispatch,"));
+        }
+    }
+
+    @Test
+    void aStreamRootRefusesAnyOverASliceOfItsInput() {
+        final String document = LETTERS_OF_FILE.replace("DISPATCH", "any").replace(
+                "{\"capture\": {\"var_id\": \"file\"}}", "{\"slice\": {\"of\": \"file\", \"from\": 1}}");
+
+        assertThatThrownBy(() -> compile(project("utf-8", document, LETTER)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(refusal("source", "any,"));
+    }
+
+    @Test
+    void aStreamRootRefusesAnyOverItsInputCapturedAgainBySelect() {
+        final String document = LETTERS_OF_FILE.replace("DISPATCH", "any")
+                .replace("{\"capture\": {\"var_id\": \"file\"}}", "{\"capture\": {\"var_id\": \"copy\"}}")
+                .replace("[{\"name\": \"file\", \"type\": \"bytes\"}]",
+                        "[{\"name\": \"file\", \"type\": \"bytes\"}, {\"name\": \"copy\", \"type\": \"bytes\"}]")
+                .replace("[{\"name\": \"file\", \"select\": {\"group\": 0}}]",
+                        "[{\"name\": \"file\", \"select\": {\"group\": 0}}, {\"name\": \"copy\", \"select\": "
+                        + "{\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"file\"}}]}}}]");
+        assertThat(document).contains("\"var_id\": \"copy\"}}]}");
+
+        assertThatThrownBy(() -> compile(project("utf-8", document, LETTER)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(refusal("source", "any,"));
+    }
+
+    @Test
+    void aStreamRootRefusesAnyInATemplateItCalls() {
+        // The called template runs over the document's match, its group 0 the input, and reads
+        // the document's names as any template does
+        final String document = """
+                "declarations": [{"name": "file", "type": "bytes"}],
+                "captures": [{"name": "file", "select": {"group": 0}}],
+                "body": [{"call-template": {"name": "helper"}}]""";
+        for (final String select : List.of("{\"group\": 0}", "{\"var_id\": \"file\"}")) {
+            final String helper = """
+                    {"id": "00000000-0000-0000-0000-000000000004", "name": "helper",
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": SELECT}]},
+                                                   "mode": "letters", "dispatch": "classify"}}]}"""
+                    .replace("SELECT", select);
+
+            assertThatThrownBy(() -> compile(project("utf-8", document, LETTER + ",\n" + helper)))
+                    .as(select)
+                    .isInstanceOf(ConfigException.class)
+                    .hasMessage(refusal("helper", "classify,"));
+        }
+    }
+
+    @Test
+    void aStreamRootRefusesAnyOverItsInputHandedOnAsAParameter() {
+        // By a call: an apply-templates hands bytes to no parameter, which the compile refuses
+        final String byCall = """
+                "declarations": [{"name": "file", "type": "bytes"}],
+                "captures": [{"name": "file", "select": {"group": 0}}],
+                "body": [{"call-template": {"name": "helper", "with-param": [
+                  ["p", {"parts": [{"capture": {"var_id": "file"}}]}]]}}]""";
+        final String helper = """
+                {"id": "00000000-0000-0000-0000-000000000004", "name": "helper", "param": [{"name": "p"}],
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "p"}}]},
+                                               "mode": "letters", "dispatch": "any"}}]}""";
+        assertThatThrownBy(() -> compile(project("utf-8", byCall, LETTER + ",\n" + helper)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage(refusal("helper", "any,"));
+    }
+
+    @Test
+    void aStreamRootDispatchesItsInputByAnyOnceHeld() {
+        // Held by bytes, it is in memory and read whole, streamed or not
+        final String document = LETTERS_OF_FILE.replace("DISPATCH", "any").replace(
+                "{\"capture\": {\"var_id\": \"file\"}}",
+                "{\"bytes\": {\"of\": \"file\", \"limit\": 1000}}");
+
+        final Outcome outcome = run(project("utf-8", document, LETTER), utf8("abc"));
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("<letters>a;b;c;</letters>\n");
+    }
+
+    // The refusal of the input dispatched whole by a template, its dispatch said as given
+    private static String refusal(final String template, final String dispatch) {
+        final String name = dispatch.substring(0, dispatch.indexOf(','));
+        return "Template '" + template + "' dispatches the input with " + dispatch + " which works over its content "
+               + "whole, but the input is read a buffer at a time and has no whole to give it. Dispatch it strict, "
+               + "lax or lexer into its records and say " + name + " where a record's content is dispatched, or "
+               + "hold it with bytes and a limit.";
+    }
+
+    @Test
+    void aStreamRootsReadersEventsAreStillDispatchedByTheSourcesClassify() {
+        // Not the input's bytes: records, held one at a time, which classify takes as it takes any
+        final String project = project("utf-8", READ_ITEMS.replace("FORMAT", "json"), ITEM)
+                .replace("\"encoding\": \"utf-8\"", "\"encoding\": \"utf-8\", \"dispatch\": \"classify\"");
+
+        final Outcome outcome = run(project, utf8("{\"items\": [{\"v\": \"1\"}, {\"v\": \"2\"}]}"));
+
+        assertThat(outcome.messages()).isEmpty();
+        assertThat(outcome.output()).isEqualTo("1;2;");
+    }
+
     private static String project(final String encoding, final String document, final String templates) {
         return PROJECT.replace("ENCODING", encoding).replace("DOCUMENT", document)
                 .replace(",\n  TEMPLATES", templates.isEmpty() ? "" : ",\n  " + templates)

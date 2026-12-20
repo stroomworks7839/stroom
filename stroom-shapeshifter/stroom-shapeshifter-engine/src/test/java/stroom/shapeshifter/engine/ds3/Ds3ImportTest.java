@@ -329,6 +329,21 @@ class Ds3ImportTest {
     }
 
     @Test
+    void raisesABufferBelowTheSmallestToIt() {
+        // DS3 took any positive size; the buffer decides nothing, so the smallest serves as well
+        for (final int bufferSize : new int[]{1, 3}) {
+            assertThat(Ds3Migration.importXml("""
+                    <dataSplitter bufferSize="SIZE">
+                      <split delimiter=",">
+                        <data name="x" value="$1"/>
+                      </split>
+                    </dataSplitter>
+                    """.replace("SIZE", String.valueOf(bufferSize))).source().bufferSize())
+                    .as("bufferSize %d", bufferSize).isEqualTo(4);
+        }
+    }
+
+    @Test
     void refusesANonPositiveBufferSize() {
         assertThatThrownBy(() -> Ds3Migration.importXml("""
                 <dataSplitter bufferSize="0">

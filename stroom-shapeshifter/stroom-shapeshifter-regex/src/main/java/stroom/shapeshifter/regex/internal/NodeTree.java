@@ -45,8 +45,6 @@ import java.util.List;
 /// ([MatchLimitException]) as the flat unbounded backtracker.
 public final class NodeTree {
 
-    private static final long STEP_BUDGET = 1_000_000;
-
     /// Loop iterations a single attempt may stack before the engine gives up structurally.
     /// Every iteration of a stateful loop adds the body's frames to the call stack — the price
     /// of recursion-as-undo-log — so a long record under `(?:ab)+` would eventually meet
@@ -129,10 +127,7 @@ public final class NodeTree {
 
         void budget() {
             if (--steps < 0) {
-                throw new MatchLimitException(
-                        "the search took more than " + STEP_BUDGET + " steps, which only a "
-                        + "pathological combination of pattern and input does; the pattern "
-                        + "backtracks catastrophically and needs restructuring");
+                throw StepBudget.exceeded();
             }
         }
     }
@@ -164,12 +159,19 @@ public final class NodeTree {
 
         private final Compiled compiled;
         private final Ctx ctx = new Ctx();
+        private final boolean fallsBack;
 
         /// The last start a search may try; see [#limitStarts].
         private int startLimit = Integer.MAX_VALUE;
 
-        public Machine(final Compiled compiled) {
+        /// A machine for one matcher.
+        ///
+        /// @param compiled  the compiled tree.
+        /// @param fallsBack whether the simulation answers what this machine gives up on, which
+        ///                  keeps its search to one flat budget ([StepBudget]).
+        public Machine(final Compiled compiled, final boolean fallsBack) {
             this.compiled = compiled;
+            this.fallsBack = fallsBack;
             ctx.form = compiled.form();
             ctx.reach = ctx.form.reach();
             ctx.groupStart = new int[compiled.groupCount() + 1];
@@ -205,7 +207,6 @@ public final class NodeTree {
             ctx.regionFrom = regionFrom;
             ctx.to = to;
             ctx.slots = slots;
-            ctx.steps = STEP_BUDGET;
             // A bounded search is one begun at the region's start: `\G` holds there (see limitStarts)
             ctx.searchStart = startLimit == Integer.MAX_VALUE
                     ? start
@@ -228,6 +229,7 @@ public final class NodeTree {
                 lastStart = Math.min(lastStart, regionFrom);
             }
 
+            long left = StepBudget.forSearch(start, to, fallsBack);
             for (int at = start; at <= lastStart; at++) {
                 if (cannotStartAt(data, regionFrom, to, at, anchor, firstBytes)) {
                     // Anchored searches stop at the first position no match can begin at.
@@ -238,6 +240,8 @@ public final class NodeTree {
                 }
                 Arrays.fill(slots, -1);
                 ctx.loopDepth = 0;
+                final long allotted = StepBudget.forAttempt(left);
+                ctx.steps = allotted;
                 final boolean matchedHere;
                 try {
                     matchedHere = compiled.root().match(ctx, at);
@@ -253,6 +257,7 @@ public final class NodeTree {
                     slots[1] = ctx.end;
                     return ctx.end;
                 }
+                left -= allotted - ctx.steps;
                 if (anchored) {
                     break;
                 }

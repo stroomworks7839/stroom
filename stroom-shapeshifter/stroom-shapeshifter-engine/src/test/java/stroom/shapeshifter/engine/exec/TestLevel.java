@@ -889,7 +889,7 @@ class TestLevel {
     private static String document(final String declarations, final String apply, final String... templates) {
         return """
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 2, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "declarations": [%s],
