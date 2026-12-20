@@ -35,7 +35,9 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -459,6 +461,95 @@ class TestLineIndex {
         assertThat(index.locate(Instrument.UNLOCATABLE)).isEqualTo(InputLocations.Position.NONE);
         assertThat(index.locate(-1)).isEqualTo(InputLocations.Position.NONE);
         assertThat(index.locate(4)).isEqualTo(InputLocations.Position.NONE);
+    }
+
+    /// Counted a span at a time between checkpoints, an input is placed as counting a byte at a time
+    /// places it: seeded inputs of short lines and lines longer than a checkpoint's spacing, of
+    /// one-byte and longer characters, some opening with a byte-order mark, read once in order in
+    /// reads of random sizes, or from a source that seeks, read a third of the way by the run and
+    /// the rest by the index itself, and placed in order, out of order and again.
+    @Test
+    void anInputCountedASpanAtATimeIsPlacedAsAByteAtATime() throws IOException {
+        for (long seed = 1; seed <= 8; seed++) {
+            final Random random = new Random(seed);
+            final boolean marked = seed % 4 == 3;
+            final byte[] bytes = mixed(random, LineIndex.SPACING * 2 + random.nextInt(4096), marked);
+            final boolean utf8 = seed % 2 == 1;
+            final LineIndex fresh = utf8 ? LineIndex.utf8() : LineIndex.bytes();
+            final LineIndex index = seed % 4 < 2
+                    ? readInReads(bytes, fresh, random)
+                    : readAThird(bytes, fresh, random);
+            final long[] offsets = new long[400];
+            for (int i = 0; i < offsets.length; i++) {
+                offsets[i] = random.nextInt(bytes.length + 1);
+            }
+            final long[] sorted = offsets.clone();
+            Arrays.sort(sorted);
+            for (final long[] order : List.of(sorted, offsets, sorted)) {
+                for (final long offset : order) {
+                    assertThat(index.locate(offset)).as("seed %d, offset %d", seed, offset)
+                            .isEqualTo(placedByHand(bytes, (int) offset, utf8, marked && utf8));
+                }
+            }
+        }
+    }
+
+    // Lines of every length, some longer than the spacing, of ASCII and of two-, three- and
+    // four-byte characters, opening with no mark
+    private static byte[] mixed(final Random random, final int length, final boolean marked) {
+        final String[] pieces = {"a", "b", "=", " ", "é", "日", "😀", "\n", "\n\n"};
+        final StringBuilder text = new StringBuilder(marked ? (char) 0xFEFF + "x" : "x");
+        while (text.length() < length) {
+            if (random.nextInt(50) == 0) {
+                text.append("y".repeat(random.nextInt(LineIndex.SPACING + 1000)));
+            }
+            text.append(pieces[random.nextInt(pieces.length)]);
+        }
+        return text.toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    // Read once in order through the index, in reads of random sizes
+    private static LineIndex readInReads(final byte[] bytes, final LineIndex index, final Random random)
+            throws IOException {
+        try (InputStream in = index.reading(StreamSource.forward(new ByteArrayInputStream(bytes))).open(0)) {
+            final byte[] buffer = new byte[70_000];
+            while (in.read(buffer, 0, 1 + random.nextInt(buffer.length)) >= 0) {
+                // read for the counting
+            }
+        }
+        return index;
+    }
+
+    // A source that seeks, read through the index by the run in reads of random sizes a third of the
+    // way, the index left to read the rest itself
+    private static LineIndex readAThird(final byte[] bytes, final LineIndex index, final Random random)
+            throws IOException {
+        try (InputStream in = index.reading(new Opened(bytes)).open(0)) {
+            final byte[] buffer = new byte[70_000];
+            int read = 0;
+            while (read < bytes.length / 3) {
+                read += Math.max(0, in.read(buffer, 0, 1 + random.nextInt(buffer.length)));
+            }
+        }
+        return index;
+    }
+
+    // The line and column of an offset counted by hand: a line after each newline, a column a
+    // character, a UTF-8 character a byte that does not continue one, and a mark opening the
+    // input no column
+    private static InputLocations.Position placedByHand(final byte[] bytes, final int offset, final boolean utf8,
+                                                        final boolean marked) {
+        int line = 1;
+        int column = 1;
+        for (int i = 0; i < offset; i++) {
+            if (bytes[i] == '\n') {
+                line++;
+                column = 1;
+            } else if (!utf8 || (bytes[i] & 0xC0) != 0x80) {
+                column++;
+            }
+        }
+        return new InputLocations.Position(line, marked && line == 1 && offset >= 3 ? column - 1 : column);
     }
 
     // An index over the bytes, read once in order to their end

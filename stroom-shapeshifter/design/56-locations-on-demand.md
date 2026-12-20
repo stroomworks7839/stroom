@@ -115,11 +115,13 @@ Each is independent, and each is proposed only where the probe shows its item co
   valid during the call that hands it on, when that match is still open and its bytes still
   held, so the answer is the one placed eagerly now. Item 4: a run whose events nobody locates
   places nothing.
-- **L3. Lines counted by newline, columns when asked.** The index counts lines with a scan for
-  the newline byte over each read, rather than a character step per byte, and works out a column
-  only when a position is asked, from the line's start, which is held. Where the run's offsets
-  are in UTF-8 or a single-byte encoding, a newline is one byte and nothing else; the index's
-  existing character steps remain for the encodings where it is not. Item 3, for every run.
+- **L3. Lines counted by newline, a span at a time.** The index counts lines with a scan for
+  the newline byte over each span it is given, rather than a character step per byte, and counts
+  a column only over what follows a span's last newline. Where the run's offsets are in UTF-8 or
+  a single-byte encoding, a newline is one byte and nothing else; the index's existing character
+  steps remain for the encodings where it is not. Item 3, for every run. (Proposed first as
+  columns worked out only when asked, from the line's start; built eagerly over the tail instead,
+  since a line's start is not always held: see §9.)
 - **L4, not proposed after the probe (above). Nothing counted over a source that seeks until asked.** A stored part, which is what
   Stroom usually hands a parser, can be read again. The index already reads such a source itself
   for an offset ahead of the run; it could count nothing as the run reads, and read and count
@@ -219,3 +221,58 @@ and `parseLive` javadoc and a comment in `InputLocations` still said every event
 made; this section's first paragraph and design 55's `pipeline.locate` row named the deleted
 handler. `theLocatorAnswersNothingOnceTheParseIsOver` now pins the locator handed on before each
 `startDocument`. The gate: pipeline suite passing; Checkstyle clean but for the old warnings.
+
+## 9. L3, built (2026-12-20)
+
+`LineIndex` counts a span at a time. `Characters` has a `span`, a byte at a time by default, which
+`Utf8` and `Bytes` override: one pass counting the newlines, then the characters of what follows
+the last of them, the only ones that move a column. The run's reads are counted a span at a time
+between checkpoints (`firstRead`): a byte at a time over the input's first four bytes, where a mark
+is looked for, and from each checkpoint's step to the first place a count can start, where one is
+made. `locate`'s counting on from a checkpoint or the last place counts a span too. `Decoded`,
+for a stream root over a charset of more than one byte a character, keeps the byte at a time.
+
+A column is still counted as the input is read, over each span's tail, not worked out from the
+line's start when asked, as §6 first proposed: a line's start is not always held. An input with no
+newline (one line of JSON, say) is therefore passed over twice in a span, once for newlines and
+once for characters.
+
+**Rerun** (`benchmarks/2026-12-20-1921-67260d5641-located-l3.json`, 5 forks, load under 0.7),
+against unwatched in the same run, after L2 (§8's last run) and now:
+
+| Row | counted | asked | reader |
+|---|---|---|---|
+| regex_lines | −16.5% → −8.5% | −21.9% → −15.4% | −20.6% → −16.9% |
+| ausearch_dispatch | −17.1% → −11.7% | −16.1% → −16.5% | −14.9% → −14.0% |
+| apache_httpd | −11.1% → −3.9% | −9.7% → −5.7% | −9.2% → −5.5% |
+| win_sec (bimodal) | −12.5% → +1.9% | −12.2% → −7.0% | −12.5% → −6.4% |
+| win_sec_xml | −4.0% → −2.4% | −4.6% → −2.2% | −2.9% → −4.4% |
+| log_sessions | −3.8% → −1.0% | −6.4% → −5.0% | −3.4% → −2.5% |
+| element_storm | −3.7% → −2.9% | −11.8% → −7.4% | −11.2% → −8.0% |
+
+Counting halved on the text rows (regex_lines 16.5 to 8.5 points, apache_httpd 11.1 to 3.9). The
+parser's run as production makes it, asked at every record, is now 17 points below unwatched on
+regex_lines (32 before L2), 14 on ausearch_dispatch (19), 5.5 on apache_httpd (14), 8 on
+element_storm (12). What is left on ausearch_dispatch is mostly the instrument (L1, L5); on
+regex_lines, about 7 points are the asking itself, a `synchronized` `locate`, a `Position` and a
+count from the last place for each record, worth looking at with L1.
+
+Proved by `TestLineIndex.anInputCountedASpanAtATimeIsPlacedAsAByteAtATime`: eight seeded inputs
+longer than two checkpoint spacings, of short lines and lines longer than a spacing, of one- to
+four-byte characters, some opening with a mark, read once in order in reads of random sizes or
+from a source that seeks, read a third of the way by the run and the rest by the index, placed in
+order, out of order and again, against a count by hand. Breaking UTF-8's column, the single-byte
+column or the line count fails it (5, 2 and 17 of the class's tests).
+
+The Fable review found the counting equivalent on every path (the mark, checkpoints, `Decoded`'s
+state, the transcoded and seeking paths, the cursor) and these:
+
+| Id | Finding | Outcome |
+|---|---|---|
+| L3-1 | A test comment left above the new test, away from its helper | fixed |
+| L3-2 | The random test covered only a forward source, no mark | fixed: a source that seeks and inputs opening with a mark; the transcoded and decoded paths stay covered by their fixed tests |
+| L3-3 | The mark is now looked for only over the first four bytes, an unstated limit a longer mark would break silently | fixed: the index refuses a mark longer than it looks at |
+| L3-4 | §6 said columns are worked out when asked; they are counted over each span's tail | fixed: §6 and above |
+| L3-5 | Two `step`s, one moving the offset and one not | fixed: a comment where it matters |
+
+The gate: pipeline suite passing; Checkstyle clean but for the old warnings.

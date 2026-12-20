@@ -136,6 +136,11 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         this.mark = space != null && space.newEncoder().canEncode('\uFEFF')
                 ? "\uFEFF".getBytes(space)
                 : null;
+        // The mark is looked for a byte at a time over the input's head and no further
+        if (mark != null && mark.length > head.length) {
+            throw new IllegalArgumentException("A byte-order mark of " + mark.length + " bytes is longer than the "
+                                               + head.length + " the index looks at");
+        }
         this.counted = new Count(0, 0, 0, characters.fresh());
         addCheckpoint(0, 0, 0);
         nextCheckpoint = SPACING;
@@ -352,11 +357,7 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     // seeks, reads again; false where it cannot reach them
     private boolean countOn(final Count count, final long offset) {
         if (count.offset >= heldFrom) {
-            final int from = (int) (count.offset - heldFrom);
-            final int to = (int) (offset - heldFrom);
-            for (int i = from; i < to; i++) {
-                step(count, held[i]);
-            }
+            count.characters.span(count, held, (int) (count.offset - heldFrom), (int) (offset - heldFrom));
             return true;
         }
         if (source == null) {
@@ -369,9 +370,7 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
                 if (read < 0) {
                     return false;
                 }
-                for (int i = 0; i < read; i++) {
-                    step(count, buffer[i]);
-                }
+                count.characters.span(count, buffer, 0, read);
             }
             return true;
         } catch (final IOException | UncheckedIOException e) {
@@ -439,9 +438,7 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
     // checkpoint, whatever an open match can reach, since it can be read again.
     private void fed(final byte[] bytes, final int from, final int length) {
         hold(bytes, from, length);
-        for (int i = from; i < from + length; i++) {
-            first(bytes[i]);
-        }
+        firstRead(bytes, from, from + length);
         if (source != null) {
             final int at = checkpointAtOrBefore(counted.offset - HELD_BEHIND);
             if (at >= 0) {
@@ -477,9 +474,7 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         final byte[] utf = new String(chars.array(), 0, chars.position())
                 .getBytes(StandardCharsets.UTF_8);
         hold(utf, 0, utf.length);
-        for (final byte b : utf) {
-            first(b);
-        }
+        firstRead(utf, 0, utf.length);
     }
 
     // Keep bytes the reading has reached, letting go of what is before `keepFrom` where there is
@@ -498,6 +493,22 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         }
         System.arraycopy(bytes, from, held, heldCount, length);
         heldCount += length;
+    }
+
+    // Bytes counted as the input is first read: a byte at a time at the input's front, where a
+    // mark is looked for, and from each checkpoint's step to the first place a count can start
+    // from, where one is made; between them, a span at a time (design 56 L3)
+    private void firstRead(final byte[] bytes, final int from, final int to) {
+        int i = from;
+        while (i < to) {
+            if (counted.offset < head.length || counted.offset >= nextCheckpoint) {
+                first(bytes[i++]);
+            } else {
+                final int stop = (int) Math.min(to, i + (nextCheckpoint - counted.offset));
+                counted.characters.span(counted, bytes, i, stop);
+                i = stop;
+            }
+        }
     }
 
     // A byte counted as the input is first read, a checkpoint made at the first place a count can
@@ -543,6 +554,22 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         }
     }
 
+    // The newlines among the bytes added to the count's line, and where the last is, or one before
+    // `from` where there is none. A newline is one byte, and no other byte is one, in the
+    // encodings that count a span at a time.
+    private static int newlines(final Count count, final byte[] bytes, final int from, final int to) {
+        int lastNewline = from - 1;
+        int newlines = 0;
+        for (int i = from; i < to; i++) {
+            if (bytes[i] == '\n') {
+                newlines++;
+                lastNewline = i;
+            }
+        }
+        count.line += newlines;
+        return lastNewline;
+    }
+
     /// Where a counting has got: an offset, the zero-based line and column it is at, and how its
     /// bytes make characters.
     private static final class Count {
@@ -568,6 +595,20 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
 
         /// One byte counted: a newline ends the line, a character finished moves the column.
         void step(Count count, byte b);
+
+        /// Bytes counted, the count's offset moved past them.
+        ///
+        /// @param count what is counted on
+        /// @param bytes the bytes
+        /// @param from  the first
+        /// @param to    past the last
+        default void span(final Count count, final byte[] bytes, final int from, final int to) {
+            for (int i = from; i < to; i++) {
+                // This step, the characters', moves no offset; the index's own moves it as well
+                step(count, bytes[i]);
+                count.offset++;
+            }
+        }
 
         /// The characters for a count starting where none has been counted yet.
         Characters fresh();
@@ -595,6 +636,23 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
             } else if ((b & 0xC0) != 0x80) {
                 count.column++;
             }
+        }
+
+        // The newlines first, in one pass with nothing else in it, then the characters of the
+        // last line's tail: a column is moved only by what follows the last newline
+        @Override
+        public void span(final Count count, final byte[] bytes, final int from, final int to) {
+            final int lastNewline = newlines(count, bytes, from, to);
+            int characters = 0;
+            for (int i = lastNewline + 1; i < to; i++) {
+                if ((bytes[i] & 0xC0) != 0x80) {
+                    characters++;
+                }
+            }
+            count.column = lastNewline >= from
+                    ? characters
+                    : count.column + characters;
+            count.offset += to - from;
         }
 
         @Override
@@ -625,6 +683,15 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
             } else {
                 count.column++;
             }
+        }
+
+        @Override
+        public void span(final Count count, final byte[] bytes, final int from, final int to) {
+            final int lastNewline = newlines(count, bytes, from, to);
+            count.column = lastNewline >= from
+                    ? to - lastNewline - 1
+                    : count.column + to - from;
+            count.offset += to - from;
         }
 
         @Override
