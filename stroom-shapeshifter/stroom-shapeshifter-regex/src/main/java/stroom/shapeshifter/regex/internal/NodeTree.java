@@ -93,6 +93,12 @@ public final class NodeTree {
         int requireEnd;
         int end;
         ByteForm form;
+        /// The form's [ByteForm#reach()].
+        int reach;
+        /// Whether the search examined the region's end; see [Machine#hitEnd()]. Every node
+        /// that finds itself at the end, or a character's length from it, sets it, lookaround
+        /// and atomic bodies included, since they share this context.
+        boolean hitEnd;
 
         /// A depth-indexed pool of slot snapshots for lookaround and atomic groups, which break
         /// the recursion spine and so cannot rely on unwinding to restore captures. Pooled and
@@ -159,11 +165,33 @@ public final class NodeTree {
         private final Compiled compiled;
         private final Ctx ctx = new Ctx();
 
+        /// The last start a search may try; see [#limitStarts].
+        private int startLimit = Integer.MAX_VALUE;
+
         public Machine(final Compiled compiled) {
             this.compiled = compiled;
             ctx.form = compiled.form();
+            ctx.reach = ctx.form.reach();
             ctx.groupStart = new int[compiled.groupCount() + 1];
             ctx.locals = new int[compiled.localCount()];
+        }
+
+        /// Bounds the starts a search tries: none past `lastStart`, until bounded again.
+        /// [Integer#MAX_VALUE], the default, bounds nothing. `ByteMatcher`'s bounded search sets it
+        /// and puts it back. A bounded search is one begun at the region's start, so `\G` holds
+        /// there, not where the starts tried begin.
+        ///
+        /// @param lastStart the last start a search may try.
+        public void limitStarts(final int lastStart) {
+            this.startLimit = lastStart;
+        }
+
+        /// Whether the last [#search] examined the region's end, with the same contract as
+        /// [PikeVm#hitEnd()].
+        ///
+        /// @return true if the outcome may depend on what lies past the region.
+        public boolean hitEnd() {
+            return ctx.hitEnd;
         }
 
         /// @return the match end offset, or [PlanRunner#NO_MATCH].
@@ -178,12 +206,22 @@ public final class NodeTree {
             ctx.to = to;
             ctx.slots = slots;
             ctx.steps = STEP_BUDGET;
-            ctx.searchStart = start;
+            // A bounded search is one begun at the region's start: `\G` holds there (see limitStarts)
+            ctx.searchStart = startLimit == Integer.MAX_VALUE
+                    ? start
+                    : regionFrom;
             ctx.requireEnd = -1;
+            ctx.hitEnd = false;
 
             final byte[] firstBytes = compiled.firstBytes();
             final int anchor = compiled.startAnchor();
-            int lastStart = to - compiled.minLength();
+            // An unbounded search tries no start too near the end for the shortest match: it misses
+            // there, and a miss hit the end (ByteMatcher's rule). A bounded search, or an anchored
+            // attempt, tries those starts as well, up to the end's own for a nullable pattern: an
+            // attempt there that dies says whether it read the end.
+            int lastStart = startLimit == Integer.MAX_VALUE && !anchored
+                    ? to - compiled.minLength()
+                    : Math.min(startLimit, to - Math.min(compiled.minLength(), 1));
             // An input-anchored pattern cannot start past the region start, so the walk ends
             // there. Decided once, out here, so the line-anchored walk pays nothing for it.
             if (anchor == Nfa.ANCHOR_INPUT) {
@@ -469,6 +507,7 @@ public final class NodeTree {
                 }
             }
             if (value.length > available) {
+                ctx.hitEnd = true; // the bytes matched so far run on past the region
                 return false;
             }
             return next.match(ctx, pos + value.length);
@@ -517,6 +556,7 @@ public final class NodeTree {
         /// How many bytes the character at `pos` occupies if the class accepts it.
         int accept(final Ctx ctx, final int pos) {
             if (pos >= ctx.to) {
+                ctx.hitEnd = true;
                 return 0;
             }
             final int lead = ctx.data[pos] & 0xFF;
@@ -533,9 +573,13 @@ public final class NodeTree {
                         : 0;
             }
             final int matched = form.matchAt(ctx.data, pos, ctx.to);
-            return matched < 0
-                    ? 0
-                    : matched;
+            if (matched < 0) {
+                if (ctx.reach > 1 && Utf8.reachesEnd(ctx.data, pos, ctx.to)) {
+                    ctx.hitEnd = true; // the character is cut by the region's end
+                }
+                return 0;
+            }
+            return matched;
         }
     }
 
@@ -829,7 +873,11 @@ public final class NodeTree {
                         end += advanced;
                     }
                 }
-                if (end >= to || (data[end] & 0xFF) != terminator) {
+                if (end >= to) {
+                    ctx.hitEnd = true; // the run, or its terminator, may lie past the region
+                    return false;
+                }
+                if ((data[end] & 0xFF) != terminator) {
                     return false;
                 }
                 ctx.steps -= end + 1 - at;
@@ -908,6 +956,7 @@ public final class NodeTree {
                     at += advanced;
                 }
             }
+            // Run out at the end, the next node reads its leading byte there and says so.
             return at;
         }
 
@@ -937,6 +986,7 @@ public final class NodeTree {
                     end += advanced;
                 }
             }
+            ctx.hitEnd = true; // nothing stopped the run inside the region
             return end;
         }
 
@@ -1050,6 +1100,9 @@ public final class NodeTree {
 
         @Override
         boolean match(final Ctx ctx, final int pos) {
+            if (Words.examinesEnd(kind, ctx.data, pos, ctx.to, ctx.reach)) {
+                ctx.hitEnd = true;
+            }
             final boolean holds = kind == Hir.Kind.PREVIOUS_MATCH_END
                     ? pos == ctx.searchStart
                     : Words.assertionHolds(kind, ctx.data, ctx.regionFrom, ctx.to, pos,
@@ -1082,6 +1135,7 @@ public final class NodeTree {
             final int consumed = Backrefs.compare(ctx.form, ctx.data, pos, ctx.to, from, until,
                     fold, unicode);
             if (consumed == Backrefs.TRUNCATED) {
+                ctx.hitEnd = true; // the reference may continue past the region
                 return false;
             }
             return consumed >= 0 && next.match(ctx, pos + consumed);

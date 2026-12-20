@@ -45,6 +45,7 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 import java.util.function.Function;
 
@@ -930,6 +931,68 @@ class TestShapeshifterFormats {
 
         assertThat(chosen.project().encoding()).isEqualTo(Encoding.UTF_8);
         assertThat(chosen.project().transcodeFrom()).isNull();
+    }
+
+    /// The buffer decides nothing for the levels a reader reads from a record either: lines of JSON
+    /// and of XML, each read by its reader and dispatched by path, write the same at every buffer
+    /// size their lines fit as they do whole.
+    ///
+    /// @throws Exception when a run cannot be made
+    @Test
+    void aReadersLevelsAreTheSameAtEveryBufferSize() throws Exception {
+        final Random random = new Random(54_312L);
+        final StringBuilder json = new StringBuilder();
+        final StringBuilder xml = new StringBuilder();
+        int longestJson = 0;
+        int longestXml = 0;
+        for (int r = 0; r < 40; r++) {
+            final String name = "n".repeat(1 + random.nextInt(12));
+            final String jsonLine = "{\"people\": [{\"name\": \"" + name + "\"}, {\"name\": \"" + r + "\"}]}\n";
+            final String xmlLine = "<Events><Event id=\"" + r + "\"><User>" + name + "</User></Event></Events>\n";
+            longestJson = Math.max(longestJson, jsonLine.length());
+            longestXml = Math.max(longestXml, xmlLine.length());
+            json.append(jsonLine);
+            xml.append(xmlLine);
+        }
+        // Each line read by a reader, and what it reads dispatched by path
+        final String lines = """
+                {"name": "lines", "version": 5,
+                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
+                   "body": [{"element": {"name": "out", "body": [
+                     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "body": [{"call": {"function": "READER", "select": [{"parts": [{"capture": {"group": 1}}]}],
+                             "name": "read"}},
+                    {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "read"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000003", "name": "item", "mode": "read",
+                   "match": {"path": "PATH"},
+                   "body": [{"value-of": {"parts": [{"capture": {"label": "FIRST"}}, {"text": ":"},
+                                                   {"capture": {"label": "SECOND"}}, {"text": ";"}]}}]}
+                 ]}
+                """;
+        assertSameAtEveryBufferSize(lines.replace("READER", "json").replace("PATH", "people[*]")
+                .replace("FIRST", "name").replace("SECOND", "name"), json.toString(), longestJson, "39:39;");
+        assertSameAtEveryBufferSize(lines.replace("READER", "xml").replace("PATH", "Event[*]")
+                .replace("FIRST", "@id").replace("SECOND", "User"), xml.toString(), longestXml, "39:n");
+    }
+
+    // The input run with the project's own large buffer, and at every buffer size from the
+    // smallest its lines fit to several times that: the same events and messages, every time
+    private static void assertSameAtEveryBufferSize(final String project,
+                                                    final String input,
+                                                    final int longest,
+                                                    final String lastRead) throws Exception {
+        final byte[] bytes = input.getBytes(StandardCharsets.UTF_8);
+        final List<String> whole = run(project, bytes);
+        assertThat(whole.getFirst()).as("what the whole run writes").contains(lastRead);
+        assertThat(whole.get(1)).as("what the whole run says").isEqualTo("[]");
+        for (int bufferSize = longest + 1; bufferSize <= 3 * longest; bufferSize++) {
+            assertThat(run(project.replace("\"buffer_size\": 20000", "\"buffer_size\": " + bufferSize), bytes))
+                    .as("buffer_size %d", bufferSize).isEqualTo(whole);
+        }
     }
 
     // What a pipeline's parser over a configuration writes from an input, and what it says

@@ -276,6 +276,11 @@ public final class Nfa {
         return slotCount;
     }
 
+    /// The fewest bytes any match spans.
+    public int minLength() {
+        return minLength;
+    }
+
     public String explain() {
         final StringBuilder sb = new StringBuilder();
         for (int pc = 0; pc < op.length; pc++) {

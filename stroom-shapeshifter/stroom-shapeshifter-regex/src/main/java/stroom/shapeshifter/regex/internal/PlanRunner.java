@@ -23,7 +23,8 @@ package stroom.shapeshifter.regex.internal;
 /// be a loop over flat arrays rather than a thread list.
 public final class PlanRunner {
 
-    /// No match.
+    /// No match: what the automaton engines return, which say whether they reached the region's
+    /// end through their own flag. The plan says it through the value it returns, [#missAt].
     public static final int NO_MATCH = -1;
 
     private PlanRunner() {
@@ -37,7 +38,13 @@ public final class PlanRunner {
     ///                   would match at any offset.
     /// @param start      the offset this attempt begins at.
     /// @param slots      capture slots, which the caller must fill with -1 before each attempt.
-    /// @return the end offset of the match, or [#NO_MATCH].
+    /// @return the end offset of the match; or, when there is none, a negative value from which
+    ///         [#furthestExamined] recovers how far the attempt looked. Every op examines its
+    ///         cursor and at most a character's bytes after it, and the cursor only advances, so
+    ///         a match's end, or a miss's furthest position, plus the longest character in the
+    ///         plan's form, bounds every byte the attempt examined. That is how the caller knows
+    ///         whether the outcome depended on the region's end (`ByteMatcher#hitEnd()`) at no
+    ///         cost to an attempt that ends inside it.
     public static int run(final Plan plan,
                           final byte[] data,
                           final int regionFrom,
@@ -55,11 +62,8 @@ public final class PlanRunner {
         while (true) {
             switch (op[pc]) {
                 case Plan.MATCH_BYTE -> {
-                    if (cursor >= to) {
-                        return NO_MATCH;
-                    }
-                    if ((data[cursor] & 0xFF) != a[pc]) {
-                        return NO_MATCH;
+                    if (cursor >= to || (data[cursor] & 0xFF) != a[pc]) {
+                        return missAt(cursor);
                     }
                     cursor++;
                     pc++;
@@ -70,22 +74,19 @@ public final class PlanRunner {
                     final int available = Math.min(literal.length, to - cursor);
                     for (int i = 0; i < available; i++) {
                         if (data[cursor + i] != literal[i]) {
-                            return NO_MATCH; // a real mismatch
+                            return missAt(cursor); // a real mismatch; no byte is decoded
                         }
                     }
                     if (available < literal.length) {
-                        return NO_MATCH; // ran out part way through
+                        return missAt(to); // ran out part way through
                     }
                     cursor += literal.length;
                     pc++;
                 }
 
                 case Plan.MATCH_CLASS -> {
-                    if (cursor >= to) {
-                        return NO_MATCH;
-                    }
-                    if (plan.classes[a[pc]][data[cursor] & 0xFF] == 0) {
-                        return NO_MATCH;
+                    if (cursor >= to || plan.classes[a[pc]][data[cursor] & 0xFF] == 0) {
+                        return missAt(cursor);
                     }
                     cursor++;
                     pc++;
@@ -100,7 +101,7 @@ public final class PlanRunner {
                         count++;
                     }
                     if (count < b[pc]) {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                     pc++;
                 }
@@ -114,7 +115,7 @@ public final class PlanRunner {
                         count++;
                     }
                     if (count < b[pc]) {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                     pc++;
                 }
@@ -128,7 +129,7 @@ public final class PlanRunner {
                         count++;
                     }
                     if (count < b[pc]) {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                     pc++;
                 }
@@ -136,7 +137,7 @@ public final class PlanRunner {
                 case Plan.MATCH_CHAR -> {
                     final int length = plan.charClasses[a[pc]].matchAt(data, cursor, to);
                     if (length < 0) {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                     cursor += length;
                     pc++;
@@ -155,7 +156,7 @@ public final class PlanRunner {
                         count++;
                     }
                     if (count < b[pc]) {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                     pc++;
                 }
@@ -175,7 +176,7 @@ public final class PlanRunner {
                     } else if (table[Plan.BRANCH_DEFAULT] != Plan.NO_TARGET) {
                         pc = table[Plan.BRANCH_DEFAULT];
                     } else {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                 }
 
@@ -186,7 +187,7 @@ public final class PlanRunner {
                     // \G makes a pattern fancy, and a fancy pattern is never one-pass, so the
                     // shared evaluation's \G refusal is unreachable from here.
                     if (!Words.assertionHolds(kind, data, regionFrom, to, cursor, plan.form)) {
-                        return NO_MATCH;
+                        return missAt(cursor);
                     }
                     pc++;
                 }
@@ -198,5 +199,19 @@ public final class PlanRunner {
                 default -> throw new IllegalStateException("Unknown opcode " + op[pc]);
             }
         }
+    }
+
+    /// The furthest position a missed attempt examined, from what [#run] returned for it.
+    ///
+    /// @param miss a negative value [#run] returned.
+    /// @return the position, which the attempt may have looked past by up to a character.
+    public static int furthestExamined(final int miss) {
+        return ~miss;
+    }
+
+    // Every position, zero included, encodes to a negative value, so a miss can never read as
+    // an end offset.
+    private static int missAt(final int furthest) {
+        return ~furthest;
     }
 }

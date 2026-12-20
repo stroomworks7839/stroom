@@ -81,82 +81,67 @@
       },
       "body": [
         {
-          "apply-templates": {
-            "select": {
-              "parts": [
-                {
-                  "capture": {
-                    "var_id": null,
-                    "group": 0,
-                    "match_index": null
-                  }
-                }
-              ]
-            },
-            "mode": "record_fields",
-            "max_depth": 64
-          }
-        },
-        {
-          "value-of": {
-            "parts": [
-              {
-                "text": "<Event><EventTime><TimeCreated>"
-              },
-              {
-                "capture": {
-                  "var_id": "audit_record_1",
-                  "group": 0,
-                  "match_index": null
-                }
-              },
-              {
-                "text": "</TimeCreated></EventTime><EventSource><System><Name>AuditD</Name></System><User><Id>"
-              },
-              {
-                "get": {
-                  "of": "fields",
-                  "key": "auid"
-                }
-              },
-              {
-                "text": "</Id></User></EventSource><EventDetail>"
-              }
-            ]
-          }
-        },
-        {
           "choose": {
             "when": [
               {
                 "test": {
-                  "eq": {
-                    "left": {
-                      "ref": {
+                  "matches": {
+                    "select": {
+                      "parts": [
+                        {
+                          "capture": {
+                            "var_id": null,
+                            "group": 1,
+                            "match_index": null
+                          }
+                        }
+                      ]
+                    },
+                    "pattern": "[\\s\\S]"
+                  }
+                },
+                "body": [
+                  {
+                    "apply-templates": {
+                      "select": {
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "audit_record_2",
+                              "var_id": null,
                               "group": 0,
                               "match_index": null
                             }
                           }
                         ]
                       },
-                      "as": "string"
-                    },
-                    "right": {
-                      "value": "SYSCALL",
-                      "as": "string"
+                      "mode": "record_fields",
+                      "max_depth": 64
                     }
-                  }
-                },
-                "body": [
+                  },
                   {
                     "value-of": {
                       "parts": [
                         {
-                          "text": "<TypeId>SYSCALL</TypeId>"
+                          "text": "<Event><EventTime><TimeCreated>"
+                        },
+                        {
+                          "capture": {
+                            "var_id": "audit_record_1",
+                            "group": 0,
+                            "match_index": null
+                          }
+                        },
+                        {
+                          "text": "</TimeCreated></EventTime><EventSource><System><Name>AuditD</Name></System><User><Id>"
+                        },
+                        {
+                          "get": {
+                            "of": "fields",
+                            "key": "auid"
+                          }
+                        },
+                        {
+                          "text": "</Id></User></EventSource><EventDetail>"
                         }
                       ]
                     }
@@ -171,9 +156,10 @@
                                 "ref": {
                                   "parts": [
                                     {
-                                      "get": {
-                                        "of": "fields",
-                                        "key": "key"
+                                      "capture": {
+                                        "var_id": "audit_record_2",
+                                        "group": 0,
+                                        "match_index": null
                                       }
                                     }
                                   ]
@@ -181,7 +167,7 @@
                                 "as": "string"
                               },
                               "right": {
-                                "value": "user_modification",
+                                "value": "SYSCALL",
                                 "as": "string"
                               }
                             }
@@ -191,16 +177,273 @@
                               "value-of": {
                                 "parts": [
                                   {
-                                    "text": "<Create><Outcome><Success>"
+                                    "text": "<TypeId>SYSCALL</TypeId>"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "choose": {
+                                "when": [
+                                  {
+                                    "test": {
+                                      "eq": {
+                                        "left": {
+                                          "ref": {
+                                            "parts": [
+                                              {
+                                                "get": {
+                                                  "of": "fields",
+                                                  "key": "key"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "as": "string"
+                                        },
+                                        "right": {
+                                          "value": "user_modification",
+                                          "as": "string"
+                                        }
+                                      }
+                                    },
+                                    "body": [
+                                      {
+                                        "value-of": {
+                                          "parts": [
+                                            {
+                                              "text": "<Create><Outcome><Success>"
+                                            },
+                                            {
+                                              "get": {
+                                                "of": "fields",
+                                                "key": "success"
+                                              }
+                                            },
+                                            {
+                                              "text": "</Success></Outcome></Create>"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
                                   },
                                   {
-                                    "get": {
-                                      "of": "fields",
-                                      "key": "success"
+                                    "test": {
+                                      "or": [
+                                        {
+                                          "eq": {
+                                            "left": {
+                                              "ref": {
+                                                "parts": [
+                                                  {
+                                                    "get": {
+                                                      "of": "fields",
+                                                      "key": "key"
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              "as": "string"
+                                            },
+                                            "right": {
+                                              "value": "password_change",
+                                              "as": "string"
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "eq": {
+                                            "left": {
+                                              "ref": {
+                                                "parts": [
+                                                  {
+                                                    "get": {
+                                                      "of": "fields",
+                                                      "key": "key"
+                                                    }
+                                                  }
+                                                ]
+                                              },
+                                              "as": "string"
+                                            },
+                                            "right": {
+                                              "value": "permission_change",
+                                              "as": "string"
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "body": [
+                                      {
+                                        "value-of": {
+                                          "parts": [
+                                            {
+                                              "text": "<Update><Outcome><Success>"
+                                            },
+                                            {
+                                              "get": {
+                                                "of": "fields",
+                                                "key": "success"
+                                              }
+                                            },
+                                            {
+                                              "text": "</Success></Outcome></Update>"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "test": {
+                                      "eq": {
+                                        "left": {
+                                          "ref": {
+                                            "parts": [
+                                              {
+                                                "get": {
+                                                  "of": "fields",
+                                                  "key": "key"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "as": "string"
+                                        },
+                                        "right": {
+                                          "value": "file_deletion",
+                                          "as": "string"
+                                        }
+                                      }
+                                    },
+                                    "body": [
+                                      {
+                                        "value-of": {
+                                          "parts": [
+                                            {
+                                              "text": "<Delete><Outcome><Success>"
+                                            },
+                                            {
+                                              "get": {
+                                                "of": "fields",
+                                                "key": "success"
+                                              }
+                                            },
+                                            {
+                                              "text": "</Success></Outcome></Delete>"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "test": {
+                                      "eq": {
+                                        "left": {
+                                          "ref": {
+                                            "parts": [
+                                              {
+                                                "get": {
+                                                  "of": "fields",
+                                                  "key": "key"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "as": "string"
+                                        },
+                                        "right": {
+                                          "value": "privilege_escalation",
+                                          "as": "string"
+                                        }
+                                      }
+                                    },
+                                    "body": [
+                                      {
+                                        "value-of": {
+                                          "parts": [
+                                            {
+                                              "text": "<Authorise><Action>Request</Action><Outcome><Success>"
+                                            },
+                                            {
+                                              "get": {
+                                                "of": "fields",
+                                                "key": "success"
+                                              }
+                                            },
+                                            {
+                                              "text": "</Success></Outcome></Authorise>"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "test": {
+                                      "eq": {
+                                        "left": {
+                                          "ref": {
+                                            "parts": [
+                                              {
+                                                "get": {
+                                                  "of": "fields",
+                                                  "key": "key"
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          "as": "string"
+                                        },
+                                        "right": {
+                                          "value": "network_connection",
+                                          "as": "string"
+                                        }
+                                      }
+                                    },
+                                    "body": [
+                                      {
+                                        "value-of": {
+                                          "parts": [
+                                            {
+                                              "text": "<Network><Outcome><Success>"
+                                            },
+                                            {
+                                              "get": {
+                                                "of": "fields",
+                                                "key": "success"
+                                              }
+                                            },
+                                            {
+                                              "text": "</Success></Outcome></Network>"
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ]
+                                  }
+                                ],
+                                "otherwise": [
+                                  {
+                                    "value-of": {
+                                      "parts": [
+                                        {
+                                          "text": "<Process><Outcome><Success>"
+                                        },
+                                        {
+                                          "get": {
+                                            "of": "fields",
+                                            "key": "success"
+                                          }
+                                        },
+                                        {
+                                          "text": "</Success></Outcome></Process>"
+                                        }
+                                      ]
                                     }
-                                  },
-                                  {
-                                    "text": "</Success></Outcome></Create>"
                                   }
                                 ]
                               }
@@ -216,9 +459,10 @@
                                     "ref": {
                                       "parts": [
                                         {
-                                          "get": {
-                                            "of": "fields",
-                                            "key": "key"
+                                          "capture": {
+                                            "var_id": "audit_record_2",
+                                            "group": 0,
+                                            "match_index": null
                                           }
                                         }
                                       ]
@@ -226,7 +470,7 @@
                                     "as": "string"
                                   },
                                   "right": {
-                                    "value": "password_change",
+                                    "value": "USER_LOGIN",
                                     "as": "string"
                                   }
                                 }
@@ -237,9 +481,10 @@
                                     "ref": {
                                       "parts": [
                                         {
-                                          "get": {
-                                            "of": "fields",
-                                            "key": "key"
+                                          "capture": {
+                                            "var_id": "audit_record_2",
+                                            "group": 0,
+                                            "match_index": null
                                           }
                                         }
                                       ]
@@ -247,7 +492,29 @@
                                     "as": "string"
                                   },
                                   "right": {
-                                    "value": "permission_change",
+                                    "value": "USER_START",
+                                    "as": "string"
+                                  }
+                                }
+                              },
+                              {
+                                "eq": {
+                                  "left": {
+                                    "ref": {
+                                      "parts": [
+                                        {
+                                          "capture": {
+                                            "var_id": "audit_record_2",
+                                            "group": 0,
+                                            "match_index": null
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "as": "string"
+                                  },
+                                  "right": {
+                                    "value": "USER_AUTH",
                                     "as": "string"
                                   }
                                 }
@@ -259,16 +526,26 @@
                               "value-of": {
                                 "parts": [
                                   {
-                                    "text": "<Update><Outcome><Success>"
+                                    "text": "<TypeId>"
+                                  },
+                                  {
+                                    "capture": {
+                                      "var_id": "audit_record_2",
+                                      "group": 0,
+                                      "match_index": null
+                                    }
+                                  },
+                                  {
+                                    "text": "</TypeId><Authenticate><Action>Logon</Action><Outcome><Success>"
                                   },
                                   {
                                     "get": {
                                       "of": "fields",
-                                      "key": "success"
+                                      "key": "res"
                                     }
                                   },
                                   {
-                                    "text": "</Success></Outcome></Update>"
+                                    "text": "</Success></Outcome></Authenticate>"
                                   }
                                 ]
                               }
@@ -282,9 +559,10 @@
                                 "ref": {
                                   "parts": [
                                     {
-                                      "get": {
-                                        "of": "fields",
-                                        "key": "key"
+                                      "capture": {
+                                        "var_id": "audit_record_2",
+                                        "group": 0,
+                                        "match_index": null
                                       }
                                     }
                                   ]
@@ -292,7 +570,7 @@
                                 "as": "string"
                               },
                               "right": {
-                                "value": "file_deletion",
+                                "value": "USER_ACCT",
                                 "as": "string"
                               }
                             }
@@ -302,55 +580,12 @@
                               "value-of": {
                                 "parts": [
                                   {
-                                    "text": "<Delete><Outcome><Success>"
+                                    "text": "<TypeId>USER_ACCT</TypeId><Authorise><Action>Request</Action><Outcome><Success>"
                                   },
                                   {
                                     "get": {
                                       "of": "fields",
-                                      "key": "success"
-                                    }
-                                  },
-                                  {
-                                    "text": "</Success></Outcome></Delete>"
-                                  }
-                                ]
-                              }
-                            }
-                          ]
-                        },
-                        {
-                          "test": {
-                            "eq": {
-                              "left": {
-                                "ref": {
-                                  "parts": [
-                                    {
-                                      "get": {
-                                        "of": "fields",
-                                        "key": "key"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "as": "string"
-                              },
-                              "right": {
-                                "value": "privilege_escalation",
-                                "as": "string"
-                              }
-                            }
-                          },
-                          "body": [
-                            {
-                              "value-of": {
-                                "parts": [
-                                  {
-                                    "text": "<Authorise><Action>Request</Action><Outcome><Success>"
-                                  },
-                                  {
-                                    "get": {
-                                      "of": "fields",
-                                      "key": "success"
+                                      "key": "res"
                                     }
                                   },
                                   {
@@ -363,41 +598,78 @@
                         },
                         {
                           "test": {
-                            "eq": {
-                              "left": {
-                                "ref": {
-                                  "parts": [
-                                    {
-                                      "get": {
-                                        "of": "fields",
-                                        "key": "key"
-                                      }
-                                    }
-                                  ]
-                                },
-                                "as": "string"
+                            "or": [
+                              {
+                                "eq": {
+                                  "left": {
+                                    "ref": {
+                                      "parts": [
+                                        {
+                                          "capture": {
+                                            "var_id": "audit_record_2",
+                                            "group": 0,
+                                            "match_index": null
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "as": "string"
+                                  },
+                                  "right": {
+                                    "value": "USER_END",
+                                    "as": "string"
+                                  }
+                                }
                               },
-                              "right": {
-                                "value": "network_connection",
-                                "as": "string"
+                              {
+                                "eq": {
+                                  "left": {
+                                    "ref": {
+                                      "parts": [
+                                        {
+                                          "capture": {
+                                            "var_id": "audit_record_2",
+                                            "group": 0,
+                                            "match_index": null
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    "as": "string"
+                                  },
+                                  "right": {
+                                    "value": "USER_LOGOUT",
+                                    "as": "string"
+                                  }
+                                }
                               }
-                            }
+                            ]
                           },
                           "body": [
                             {
                               "value-of": {
                                 "parts": [
                                   {
-                                    "text": "<Network><Outcome><Success>"
+                                    "text": "<TypeId>"
+                                  },
+                                  {
+                                    "capture": {
+                                      "var_id": "audit_record_2",
+                                      "group": 0,
+                                      "match_index": null
+                                    }
+                                  },
+                                  {
+                                    "text": "</TypeId><Authenticate><Action>Logoff</Action><Outcome><Success>"
                                   },
                                   {
                                     "get": {
                                       "of": "fields",
-                                      "key": "success"
+                                      "key": "res"
                                     }
                                   },
                                   {
-                                    "text": "</Success></Outcome></Network>"
+                                    "text": "</Success></Outcome></Authenticate>"
                                   }
                                 ]
                               }
@@ -410,280 +682,34 @@
                           "value-of": {
                             "parts": [
                               {
-                                "text": "<Process><Outcome><Success>"
+                                "text": "<TypeId>"
                               },
                               {
-                                "get": {
-                                  "of": "fields",
-                                  "key": "success"
+                                "capture": {
+                                  "var_id": "audit_record_2",
+                                  "group": 0,
+                                  "match_index": null
                                 }
                               },
                               {
-                                "text": "</Success></Outcome></Process>"
+                                "text": "</TypeId>"
                               }
                             ]
                           }
                         }
                       ]
                     }
-                  }
-                ]
-              },
-              {
-                "test": {
-                  "or": [
-                    {
-                      "eq": {
-                        "left": {
-                          "ref": {
-                            "parts": [
-                              {
-                                "capture": {
-                                  "var_id": "audit_record_2",
-                                  "group": 0,
-                                  "match_index": null
-                                }
-                              }
-                            ]
-                          },
-                          "as": "string"
-                        },
-                        "right": {
-                          "value": "USER_LOGIN",
-                          "as": "string"
-                        }
-                      }
-                    },
-                    {
-                      "eq": {
-                        "left": {
-                          "ref": {
-                            "parts": [
-                              {
-                                "capture": {
-                                  "var_id": "audit_record_2",
-                                  "group": 0,
-                                  "match_index": null
-                                }
-                              }
-                            ]
-                          },
-                          "as": "string"
-                        },
-                        "right": {
-                          "value": "USER_START",
-                          "as": "string"
-                        }
-                      }
-                    },
-                    {
-                      "eq": {
-                        "left": {
-                          "ref": {
-                            "parts": [
-                              {
-                                "capture": {
-                                  "var_id": "audit_record_2",
-                                  "group": 0,
-                                  "match_index": null
-                                }
-                              }
-                            ]
-                          },
-                          "as": "string"
-                        },
-                        "right": {
-                          "value": "USER_AUTH",
-                          "as": "string"
-                        }
-                      }
-                    }
-                  ]
-                },
-                "body": [
+                  },
                   {
                     "value-of": {
                       "parts": [
                         {
-                          "text": "<TypeId>"
-                        },
-                        {
-                          "capture": {
-                            "var_id": "audit_record_2",
-                            "group": 0,
-                            "match_index": null
-                          }
-                        },
-                        {
-                          "text": "</TypeId><Authenticate><Action>Logon</Action><Outcome><Success>"
-                        },
-                        {
-                          "get": {
-                            "of": "fields",
-                            "key": "res"
-                          }
-                        },
-                        {
-                          "text": "</Success></Outcome></Authenticate>"
+                          "text": "</EventDetail></Event>\n"
                         }
                       ]
                     }
                   }
                 ]
-              },
-              {
-                "test": {
-                  "eq": {
-                    "left": {
-                      "ref": {
-                        "parts": [
-                          {
-                            "capture": {
-                              "var_id": "audit_record_2",
-                              "group": 0,
-                              "match_index": null
-                            }
-                          }
-                        ]
-                      },
-                      "as": "string"
-                    },
-                    "right": {
-                      "value": "USER_ACCT",
-                      "as": "string"
-                    }
-                  }
-                },
-                "body": [
-                  {
-                    "value-of": {
-                      "parts": [
-                        {
-                          "text": "<TypeId>USER_ACCT</TypeId><Authorise><Action>Request</Action><Outcome><Success>"
-                        },
-                        {
-                          "get": {
-                            "of": "fields",
-                            "key": "res"
-                          }
-                        },
-                        {
-                          "text": "</Success></Outcome></Authorise>"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "test": {
-                  "or": [
-                    {
-                      "eq": {
-                        "left": {
-                          "ref": {
-                            "parts": [
-                              {
-                                "capture": {
-                                  "var_id": "audit_record_2",
-                                  "group": 0,
-                                  "match_index": null
-                                }
-                              }
-                            ]
-                          },
-                          "as": "string"
-                        },
-                        "right": {
-                          "value": "USER_END",
-                          "as": "string"
-                        }
-                      }
-                    },
-                    {
-                      "eq": {
-                        "left": {
-                          "ref": {
-                            "parts": [
-                              {
-                                "capture": {
-                                  "var_id": "audit_record_2",
-                                  "group": 0,
-                                  "match_index": null
-                                }
-                              }
-                            ]
-                          },
-                          "as": "string"
-                        },
-                        "right": {
-                          "value": "USER_LOGOUT",
-                          "as": "string"
-                        }
-                      }
-                    }
-                  ]
-                },
-                "body": [
-                  {
-                    "value-of": {
-                      "parts": [
-                        {
-                          "text": "<TypeId>"
-                        },
-                        {
-                          "capture": {
-                            "var_id": "audit_record_2",
-                            "group": 0,
-                            "match_index": null
-                          }
-                        },
-                        {
-                          "text": "</TypeId><Authenticate><Action>Logoff</Action><Outcome><Success>"
-                        },
-                        {
-                          "get": {
-                            "of": "fields",
-                            "key": "res"
-                          }
-                        },
-                        {
-                          "text": "</Success></Outcome></Authenticate>"
-                        }
-                      ]
-                    }
-                  }
-                ]
-              }
-            ],
-            "otherwise": [
-              {
-                "value-of": {
-                  "parts": [
-                    {
-                      "text": "<TypeId>"
-                    },
-                    {
-                      "capture": {
-                        "var_id": "audit_record_2",
-                        "group": 0,
-                        "match_index": null
-                      }
-                    },
-                    {
-                      "text": "</TypeId>"
-                    }
-                  ]
-                }
-              }
-            ]
-          }
-        },
-        {
-          "value-of": {
-            "parts": [
-              {
-                "text": "</EventDetail></Event>\n"
               }
             ]
           }

@@ -226,7 +226,8 @@ class TestStreamDispatch {
         final Outcome outcome = run(project(10, body, runs), "<p></p>\n");
 
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
-                "Template 'run' consumed the entire buffer (10 bytes) with the stream handed to it still unread: the "
+                "Template 'run' needs more than the buffer holds to decide its match, with the stream handed to it "
+                + "still unread: the "
                 + "record is larger than source buffer_size (currently 10). Increase buffer_size.");
     }
 

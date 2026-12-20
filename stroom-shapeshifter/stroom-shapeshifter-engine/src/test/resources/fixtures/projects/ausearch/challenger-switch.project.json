@@ -93,83 +93,68 @@
    },
    "body": [
     {
-     "apply-templates": {
-      "select": {
-       "parts": [
-        {
-         "capture": {
-          "var_id": null,
-          "group": 0,
-          "match_index": null
-         }
-        }
-       ]
-      },
-      "mode": "record_fields",
-      "max_depth": 64
-     }
-    },
-    {
-     "value-of": {
-      "parts": [
-       {
-        "text": "<Event><EventTime><TimeCreated>"
-       },
-       {
-        "capture": {
-         "var_id": "audit_record_1",
-         "group": 0,
-         "match_index": null
-        }
-       },
-       {
-        "text": "</TimeCreated></EventTime><EventSource><System><Name>AuditD</Name></System><User><Id>"
-       },
-       {
-        "capture": {
-         "var_id": "auid",
-         "group": 0,
-         "match_index": null
-        }
-       },
-       {
-        "text": "</Id></User></EventSource><EventDetail>"
-       }
-      ]
-     }
-    },
-    {
      "choose": {
       "when": [
        {
         "test": {
-         "eq": {
-          "left": {
-           "ref": {
+         "matches": {
+          "select": {
+           "parts": [
+            {
+             "capture": {
+              "var_id": null,
+              "group": 1,
+              "match_index": null
+             }
+            }
+           ]
+          },
+          "pattern": "[\\s\\S]"
+         }
+        },
+        "body": [
+         {
+          "apply-templates": {
+           "select": {
             "parts": [
              {
               "capture": {
-               "var_id": "audit_record_2",
+               "var_id": null,
                "group": 0,
                "match_index": null
               }
              }
             ]
            },
-           "as": "string"
-          },
-          "right": {
-           "value": "SYSCALL",
-           "as": "string"
+           "mode": "record_fields",
+           "max_depth": 64
           }
-         }
-        },
-        "body": [
+         },
          {
           "value-of": {
            "parts": [
             {
-             "text": "<TypeId>SYSCALL</TypeId>"
+             "text": "<Event><EventTime><TimeCreated>"
+            },
+            {
+             "capture": {
+              "var_id": "audit_record_1",
+              "group": 0,
+              "match_index": null
+             }
+            },
+            {
+             "text": "</TimeCreated></EventTime><EventSource><System><Name>AuditD</Name></System><User><Id>"
+            },
+            {
+             "capture": {
+              "var_id": "auid",
+              "group": 0,
+              "match_index": null
+             }
+            },
+            {
+             "text": "</Id></User></EventSource><EventDetail>"
             }
            ]
           }
@@ -185,7 +170,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "key",
+                    "var_id": "audit_record_2",
                     "group": 0,
                     "match_index": null
                    }
@@ -195,7 +180,7 @@
                 "as": "string"
                },
                "right": {
-                "value": "user_modification",
+                "value": "SYSCALL",
                 "as": "string"
                }
               }
@@ -205,17 +190,285 @@
                "value-of": {
                 "parts": [
                  {
-                  "text": "<Create><Outcome><Success>"
+                  "text": "<TypeId>SYSCALL</TypeId>"
+                 }
+                ]
+               }
+              },
+              {
+               "choose": {
+                "when": [
+                 {
+                  "test": {
+                   "eq": {
+                    "left": {
+                     "ref": {
+                      "parts": [
+                       {
+                        "capture": {
+                         "var_id": "key",
+                         "group": 0,
+                         "match_index": null
+                        }
+                       }
+                      ]
+                     },
+                     "as": "string"
+                    },
+                    "right": {
+                     "value": "user_modification",
+                     "as": "string"
+                    }
+                   }
+                  },
+                  "body": [
+                   {
+                    "value-of": {
+                     "parts": [
+                      {
+                       "text": "<Create><Outcome><Success>"
+                      },
+                      {
+                       "capture": {
+                        "var_id": "success",
+                        "group": 0,
+                        "match_index": null
+                       }
+                      },
+                      {
+                       "text": "</Success></Outcome></Create>"
+                      }
+                     ]
+                    }
+                   }
+                  ]
                  },
                  {
-                  "capture": {
-                   "var_id": "success",
-                   "group": 0,
-                   "match_index": null
+                  "test": {
+                   "or": [
+                    {
+                     "eq": {
+                      "left": {
+                       "ref": {
+                        "parts": [
+                         {
+                          "capture": {
+                           "var_id": "key",
+                           "group": 0,
+                           "match_index": null
+                          }
+                         }
+                        ]
+                       },
+                       "as": "string"
+                      },
+                      "right": {
+                       "value": "password_change",
+                       "as": "string"
+                      }
+                     }
+                    },
+                    {
+                     "eq": {
+                      "left": {
+                       "ref": {
+                        "parts": [
+                         {
+                          "capture": {
+                           "var_id": "key",
+                           "group": 0,
+                           "match_index": null
+                          }
+                         }
+                        ]
+                       },
+                       "as": "string"
+                      },
+                      "right": {
+                       "value": "permission_change",
+                       "as": "string"
+                      }
+                     }
+                    }
+                   ]
+                  },
+                  "body": [
+                   {
+                    "value-of": {
+                     "parts": [
+                      {
+                       "text": "<Update><Outcome><Success>"
+                      },
+                      {
+                       "capture": {
+                        "var_id": "success",
+                        "group": 0,
+                        "match_index": null
+                       }
+                      },
+                      {
+                       "text": "</Success></Outcome></Update>"
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "test": {
+                   "eq": {
+                    "left": {
+                     "ref": {
+                      "parts": [
+                       {
+                        "capture": {
+                         "var_id": "key",
+                         "group": 0,
+                         "match_index": null
+                        }
+                       }
+                      ]
+                     },
+                     "as": "string"
+                    },
+                    "right": {
+                     "value": "file_deletion",
+                     "as": "string"
+                    }
+                   }
+                  },
+                  "body": [
+                   {
+                    "value-of": {
+                     "parts": [
+                      {
+                       "text": "<Delete><Outcome><Success>"
+                      },
+                      {
+                       "capture": {
+                        "var_id": "success",
+                        "group": 0,
+                        "match_index": null
+                       }
+                      },
+                      {
+                       "text": "</Success></Outcome></Delete>"
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "test": {
+                   "eq": {
+                    "left": {
+                     "ref": {
+                      "parts": [
+                       {
+                        "capture": {
+                         "var_id": "key",
+                         "group": 0,
+                         "match_index": null
+                        }
+                       }
+                      ]
+                     },
+                     "as": "string"
+                    },
+                    "right": {
+                     "value": "privilege_escalation",
+                     "as": "string"
+                    }
+                   }
+                  },
+                  "body": [
+                   {
+                    "value-of": {
+                     "parts": [
+                      {
+                       "text": "<Authorise><Action>Request</Action><Outcome><Success>"
+                      },
+                      {
+                       "capture": {
+                        "var_id": "success",
+                        "group": 0,
+                        "match_index": null
+                       }
+                      },
+                      {
+                       "text": "</Success></Outcome></Authorise>"
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 },
+                 {
+                  "test": {
+                   "eq": {
+                    "left": {
+                     "ref": {
+                      "parts": [
+                       {
+                        "capture": {
+                         "var_id": "key",
+                         "group": 0,
+                         "match_index": null
+                        }
+                       }
+                      ]
+                     },
+                     "as": "string"
+                    },
+                    "right": {
+                     "value": "network_connection",
+                     "as": "string"
+                    }
+                   }
+                  },
+                  "body": [
+                   {
+                    "value-of": {
+                     "parts": [
+                      {
+                       "text": "<Network><Outcome><Success>"
+                      },
+                      {
+                       "capture": {
+                        "var_id": "success",
+                        "group": 0,
+                        "match_index": null
+                       }
+                      },
+                      {
+                       "text": "</Success></Outcome></Network>"
+                      }
+                     ]
+                    }
+                   }
+                  ]
+                 }
+                ],
+                "otherwise": [
+                 {
+                  "value-of": {
+                   "parts": [
+                    {
+                     "text": "<Process><Outcome><Success>"
+                    },
+                    {
+                     "capture": {
+                      "var_id": "success",
+                      "group": 0,
+                      "match_index": null
+                     }
+                    },
+                    {
+                     "text": "</Success></Outcome></Process>"
+                    }
+                   ]
                   }
-                 },
-                 {
-                  "text": "</Success></Outcome></Create>"
                  }
                 ]
                }
@@ -232,7 +485,7 @@
                    "parts": [
                     {
                      "capture": {
-                      "var_id": "key",
+                      "var_id": "audit_record_2",
                       "group": 0,
                       "match_index": null
                      }
@@ -242,7 +495,7 @@
                   "as": "string"
                  },
                  "right": {
-                  "value": "password_change",
+                  "value": "USER_LOGIN",
                   "as": "string"
                  }
                 }
@@ -254,7 +507,7 @@
                    "parts": [
                     {
                      "capture": {
-                      "var_id": "key",
+                      "var_id": "audit_record_2",
                       "group": 0,
                       "match_index": null
                      }
@@ -264,7 +517,29 @@
                   "as": "string"
                  },
                  "right": {
-                  "value": "permission_change",
+                  "value": "USER_START",
+                  "as": "string"
+                 }
+                }
+               },
+               {
+                "eq": {
+                 "left": {
+                  "ref": {
+                   "parts": [
+                    {
+                     "capture": {
+                      "var_id": "audit_record_2",
+                      "group": 0,
+                      "match_index": null
+                     }
+                    }
+                   ]
+                  },
+                  "as": "string"
+                 },
+                 "right": {
+                  "value": "USER_AUTH",
                   "as": "string"
                  }
                 }
@@ -276,17 +551,27 @@
                "value-of": {
                 "parts": [
                  {
-                  "text": "<Update><Outcome><Success>"
+                  "text": "<TypeId>"
                  },
                  {
                   "capture": {
-                   "var_id": "success",
+                   "var_id": "audit_record_2",
                    "group": 0,
                    "match_index": null
                   }
                  },
                  {
-                  "text": "</Success></Outcome></Update>"
+                  "text": "</TypeId><Authenticate><Action>Logon</Action><Outcome><Success>"
+                 },
+                 {
+                  "capture": {
+                   "var_id": "res",
+                   "group": 0,
+                   "match_index": null
+                  }
+                 },
+                 {
+                  "text": "</Success></Outcome></Authenticate>"
                  }
                 ]
                }
@@ -301,7 +586,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "key",
+                    "var_id": "audit_record_2",
                     "group": 0,
                     "match_index": null
                    }
@@ -311,7 +596,7 @@
                 "as": "string"
                },
                "right": {
-                "value": "file_deletion",
+                "value": "USER_ACCT",
                 "as": "string"
                }
               }
@@ -321,56 +606,11 @@
                "value-of": {
                 "parts": [
                  {
-                  "text": "<Delete><Outcome><Success>"
+                  "text": "<TypeId>USER_ACCT</TypeId><Authorise><Action>Request</Action><Outcome><Success>"
                  },
                  {
                   "capture": {
-                   "var_id": "success",
-                   "group": 0,
-                   "match_index": null
-                  }
-                 },
-                 {
-                  "text": "</Success></Outcome></Delete>"
-                 }
-                ]
-               }
-              }
-             ]
-            },
-            {
-             "test": {
-              "eq": {
-               "left": {
-                "ref": {
-                 "parts": [
-                  {
-                   "capture": {
-                    "var_id": "key",
-                    "group": 0,
-                    "match_index": null
-                   }
-                  }
-                 ]
-                },
-                "as": "string"
-               },
-               "right": {
-                "value": "privilege_escalation",
-                "as": "string"
-               }
-              }
-             },
-             "body": [
-              {
-               "value-of": {
-                "parts": [
-                 {
-                  "text": "<Authorise><Action>Request</Action><Outcome><Success>"
-                 },
-                 {
-                  "capture": {
-                   "var_id": "success",
+                   "var_id": "res",
                    "group": 0,
                    "match_index": null
                   }
@@ -385,43 +625,79 @@
             },
             {
              "test": {
-              "eq": {
-               "left": {
-                "ref": {
-                 "parts": [
-                  {
-                   "capture": {
-                    "var_id": "key",
-                    "group": 0,
-                    "match_index": null
-                   }
-                  }
-                 ]
-                },
-                "as": "string"
+              "or": [
+               {
+                "eq": {
+                 "left": {
+                  "ref": {
+                   "parts": [
+                    {
+                     "capture": {
+                      "var_id": "audit_record_2",
+                      "group": 0,
+                      "match_index": null
+                     }
+                    }
+                   ]
+                  },
+                  "as": "string"
+                 },
+                 "right": {
+                  "value": "USER_END",
+                  "as": "string"
+                 }
+                }
                },
-               "right": {
-                "value": "network_connection",
-                "as": "string"
+               {
+                "eq": {
+                 "left": {
+                  "ref": {
+                   "parts": [
+                    {
+                     "capture": {
+                      "var_id": "audit_record_2",
+                      "group": 0,
+                      "match_index": null
+                     }
+                    }
+                   ]
+                  },
+                  "as": "string"
+                 },
+                 "right": {
+                  "value": "USER_LOGOUT",
+                  "as": "string"
+                 }
+                }
                }
-              }
+              ]
              },
              "body": [
               {
                "value-of": {
                 "parts": [
                  {
-                  "text": "<Network><Outcome><Success>"
+                  "text": "<TypeId>"
                  },
                  {
                   "capture": {
-                   "var_id": "success",
+                   "var_id": "audit_record_2",
                    "group": 0,
                    "match_index": null
                   }
                  },
                  {
-                  "text": "</Success></Outcome></Network>"
+                  "text": "</TypeId><Authenticate><Action>Logoff</Action><Outcome><Success>"
+                 },
+                 {
+                  "capture": {
+                   "var_id": "res",
+                   "group": 0,
+                   "match_index": null
+                  }
+                 },
+                 {
+                  "text": "</Success></Outcome></Authenticate>"
                  }
                 ]
                }
@@ -434,284 +710,34 @@
              "value-of": {
               "parts": [
                {
-                "text": "<Process><Outcome><Success>"
+                "text": "<TypeId>"
                },
                {
                 "capture": {
-                 "var_id": "success",
+                 "var_id": "audit_record_2",
                  "group": 0,
                  "match_index": null
                 }
                },
                {
-                "text": "</Success></Outcome></Process>"
+                "text": "</TypeId>"
                }
               ]
              }
             }
            ]
           }
-         }
-        ]
-       },
-       {
-        "test": {
-         "or": [
-          {
-           "eq": {
-            "left": {
-             "ref": {
-              "parts": [
-               {
-                "capture": {
-                 "var_id": "audit_record_2",
-                 "group": 0,
-                 "match_index": null
-                }
-               }
-              ]
-             },
-             "as": "string"
-            },
-            "right": {
-             "value": "USER_LOGIN",
-             "as": "string"
-            }
-           }
-          },
-          {
-           "eq": {
-            "left": {
-             "ref": {
-              "parts": [
-               {
-                "capture": {
-                 "var_id": "audit_record_2",
-                 "group": 0,
-                 "match_index": null
-                }
-               }
-              ]
-             },
-             "as": "string"
-            },
-            "right": {
-             "value": "USER_START",
-             "as": "string"
-            }
-           }
-          },
-          {
-           "eq": {
-            "left": {
-             "ref": {
-              "parts": [
-               {
-                "capture": {
-                 "var_id": "audit_record_2",
-                 "group": 0,
-                 "match_index": null
-                }
-               }
-              ]
-             },
-             "as": "string"
-            },
-            "right": {
-             "value": "USER_AUTH",
-             "as": "string"
-            }
-           }
-          }
-         ]
-        },
-        "body": [
+         },
          {
           "value-of": {
            "parts": [
             {
-             "text": "<TypeId>"
-            },
-            {
-             "capture": {
-              "var_id": "audit_record_2",
-              "group": 0,
-              "match_index": null
-             }
-            },
-            {
-             "text": "</TypeId><Authenticate><Action>Logon</Action><Outcome><Success>"
-            },
-            {
-             "capture": {
-              "var_id": "res",
-              "group": 0,
-              "match_index": null
-             }
-            },
-            {
-             "text": "</Success></Outcome></Authenticate>"
+             "text": "</EventDetail></Event>\n"
             }
            ]
           }
          }
         ]
-       },
-       {
-        "test": {
-         "eq": {
-          "left": {
-           "ref": {
-            "parts": [
-             {
-              "capture": {
-               "var_id": "audit_record_2",
-               "group": 0,
-               "match_index": null
-              }
-             }
-            ]
-           },
-           "as": "string"
-          },
-          "right": {
-           "value": "USER_ACCT",
-           "as": "string"
-          }
-         }
-        },
-        "body": [
-         {
-          "value-of": {
-           "parts": [
-            {
-             "text": "<TypeId>USER_ACCT</TypeId><Authorise><Action>Request</Action><Outcome><Success>"
-            },
-            {
-             "capture": {
-              "var_id": "res",
-              "group": 0,
-              "match_index": null
-             }
-            },
-            {
-             "text": "</Success></Outcome></Authorise>"
-            }
-           ]
-          }
-         }
-        ]
-       },
-       {
-        "test": {
-         "or": [
-          {
-           "eq": {
-            "left": {
-             "ref": {
-              "parts": [
-               {
-                "capture": {
-                 "var_id": "audit_record_2",
-                 "group": 0,
-                 "match_index": null
-                }
-               }
-              ]
-             },
-             "as": "string"
-            },
-            "right": {
-             "value": "USER_END",
-             "as": "string"
-            }
-           }
-          },
-          {
-           "eq": {
-            "left": {
-             "ref": {
-              "parts": [
-               {
-                "capture": {
-                 "var_id": "audit_record_2",
-                 "group": 0,
-                 "match_index": null
-                }
-               }
-              ]
-             },
-             "as": "string"
-            },
-            "right": {
-             "value": "USER_LOGOUT",
-             "as": "string"
-            }
-           }
-          }
-         ]
-        },
-        "body": [
-         {
-          "value-of": {
-           "parts": [
-            {
-             "text": "<TypeId>"
-            },
-            {
-             "capture": {
-              "var_id": "audit_record_2",
-              "group": 0,
-              "match_index": null
-             }
-            },
-            {
-             "text": "</TypeId><Authenticate><Action>Logoff</Action><Outcome><Success>"
-            },
-            {
-             "capture": {
-              "var_id": "res",
-              "group": 0,
-              "match_index": null
-             }
-            },
-            {
-             "text": "</Success></Outcome></Authenticate>"
-            }
-           ]
-          }
-         }
-        ]
-       }
-      ],
-      "otherwise": [
-       {
-        "value-of": {
-         "parts": [
-          {
-           "text": "<TypeId>"
-          },
-          {
-           "capture": {
-            "var_id": "audit_record_2",
-            "group": 0,
-            "match_index": null
-           }
-          },
-          {
-           "text": "</TypeId>"
-          }
-         ]
-        }
-       }
-      ]
-     }
-    },
-    {
-     "value-of": {
-      "parts": [
-       {
-        "text": "</EventDetail></Event>\n"
        }
       ]
      }

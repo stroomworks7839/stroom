@@ -77,6 +77,22 @@ class TestRun {
                "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
             """;
 
+    /// Lines, each offered first to a pattern that backtracks without end on a run of `a`s, which takes
+    /// nothing else, then to a line, written out.
+    private static final String RUNAWAY = """
+            {"name": "runaway", "version": 5,
+             "source": {"buffer_size": 200, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "row"}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "runaway", "mode": "row",
+               "match": {"regex": {"pattern": "(a+)+b\\\\1"}},
+               "body": [{"value-of": {"parts": [{"text": "!"}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000003", "name": "line", "mode": "row",
+               "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+               "body": [{"value-of": {"parts": [{"text": "["}, {"capture": {"group": 1}}, {"text": "]"}]}}]}]}
+            """;
+
     /// The document reading its input as JSON twice.
     private static final String TWICE = READ.replace(
             "\"mode\": \"records\"}}]},",
@@ -452,6 +468,120 @@ class TestRun {
 
         assertThat(messages).isEmpty();
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("7");
+    }
+
+    /// A pattern that backtracks without end on a run of `a`s runs out of its step budget in the root
+    /// level: the run ends with one fatal message naming the mode, after what it wrote before it, and
+    /// nothing is thrown at its caller.
+    @Test
+    void aPatternOutOfStepsInTheRootLevelEndsTheRunWithAFatalNamingTheMode() {
+        final Ran ran = stream(RUNAWAY, "ok\n" + "a".repeat(40) + "\nnever\n");
+
+        assertThat(ran.output()).isEqualTo("[ok]");
+        assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
+        assertThat(ran.messages().getFirst().text())
+                .startsWith("A pattern in mode 'row' ran out of steps, and the run stopped: the search took more than");
+    }
+
+    /// The same in a level nested in a match: the innermost level says it, and the levels around it
+    /// add nothing.
+    @Test
+    void aPatternOutOfStepsInANestedLevelEndsTheRunWithOneFatal() {
+        final String nested = RUNAWAY
+                .replace("\"name\": \"runaway\", \"mode\": \"row\"",
+                        "\"name\": \"runaway\", \"mode\": \"in\"")
+                .replace("""
+                        {"text": "]"}]}}]}]}""", """
+                        {"text": "]"}]}},
+                                 {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
+                                                      "mode": "in"}}]}]}""");
+        assertThat(nested).contains("\"mode\": \"in\"}}");
+
+        final Ran ran = stream(nested, "ok\n" + "a".repeat(40) + "\nnever\n");
+
+        assertThat(ran.output()).isEqualTo("[ok][" + "a".repeat(40) + "]");
+        // The first line's nested level, which nothing in it matches, said so before
+        assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.ERROR, Severity.FATAL);
+        assertThat(ran.messages().getLast().text())
+                .startsWith("A pattern in mode 'in' ran out of steps, and the run stopped: the search took more than");
+    }
+
+    /// The default mode is named as such, and the run ends though errors are ignored: running out of
+    /// steps is not an error in the input.
+    @Test
+    void aPatternOutOfStepsInTheDefaultModeEndsTheRunUnderIgnoreErrors() {
+        final String project = RUNAWAY.replace(", \"mode\": \"row\"", "")
+                .replace("\"ignore_errors\": false", "\"ignore_errors\": true");
+        assertThat(project).doesNotContain("\"row\"").contains("\"ignore_errors\": true");
+
+        final Ran ran = stream(project, "ok\n" + "a".repeat(40) + "\nnever\n");
+
+        assertThat(ran.output()).isEqualTo("[ok]");
+        assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
+        assertThat(ran.messages().getFirst().text())
+                .startsWith("A pattern in the default mode ran out of steps, and the run stopped: ");
+    }
+
+    /// Under lax, a pattern can run out of steps searching past the cursor as well as asked at it.
+    @Test
+    void aPatternOutOfStepsSearchingUnderLaxEndsTheRun() {
+        final String project = RUNAWAY.replace("\"mode\": \"row\"}}",
+                "\"mode\": \"row\", \"dispatch\": \"lax\"}}");
+        // The line template dropped, so nothing wins at the cursor and the runaway searches
+        final String line = ",\n  {\"id\": \"00000000-0000-0000-0000-000000000003\"";
+        final String alone = project.substring(0, project.indexOf(line)) + "]}";
+        assertThat(alone).contains("\"dispatch\": \"lax\"").doesNotContain("\"line\"");
+
+        final Ran ran = stream(alone, "-" + "a".repeat(40) + "\n");
+
+        assertThat(ran.output()).isEmpty();
+        assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
+        assertThat(ran.messages().getFirst().text())
+                .startsWith("A pattern in mode 'row' ran out of steps, and the run stopped: ");
+    }
+
+    /// A pattern a record's template runs is said of the records' mode, not of the level that
+    /// handed the records on.
+    @Test
+    void aPatternOutOfStepsInARecordLevelNamesTheRecordsMode() {
+        final String project = READ.replace("""
+                "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}}]}]}""", """
+                "body": [{"value-of": {"parts": [{"capture": {"label": "n"}}]}},
+                         {"if": {"test": {"matches": {"select": {"parts": [{"text": "AS"}]},
+                                                      "pattern": "(a+)+b\\\\1"}},
+                                 "then": [{"value-of": {"parts": [{"text": "!"}]}}]}}]}]}"""
+                .replace("AS", "a".repeat(40)));
+        assertThat(project).contains("matches");
+
+        final Ran ran = stream(project, RECORDS);
+
+        assertThat(ran.output()).isEqualTo("1");
+        assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
+        assertThat(ran.messages().getFirst().text())
+                .startsWith("A pattern in mode 'records' ran out of steps, and the run stopped: ");
+    }
+
+    /// A pattern run outside any level, by a condition in the document's own body, ends the run the
+    /// same way, with no mode to name.
+    @Test
+    void aPatternOutOfStepsOutsideALevelEndsTheRunWithAFatal() {
+        final String project = """
+                {"name": "runaway", "version": 5,
+                 "source": {"buffer_size": 200, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"value-of": {"parts": [{"text": "before"}]}},
+                            {"if": {"test": {"matches": {"select": {"parts": [{"text": "AS"}]},
+                                                         "pattern": "(a+)+b\\\\1"}},
+                                    "then": [{"value-of": {"parts": [{"text": "!"}]}}]}}]}]}
+                """.replace("AS", "a".repeat(40));
+
+        final Ran ran = stream(project, "x");
+
+        assertThat(ran.output()).isEqualTo("before");
+        assertThat(ran.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
+        assertThat(ran.messages().getFirst().text())
+                .startsWith("A pattern ran out of steps, and the run stopped: the search took more than");
     }
 
     private static Ran stream(final String project, final String input) {

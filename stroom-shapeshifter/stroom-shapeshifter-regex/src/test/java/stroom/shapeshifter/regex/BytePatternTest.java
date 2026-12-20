@@ -43,6 +43,53 @@ class BytePatternTest {
         assertThat(matcher.end()).isEqualTo(9);
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', quoteCharacter = '"', value = {
+            // A line start after an optional item, which may take nothing
+            "(?m)a?^|a",
+            "(?m).?^|;",
+            "\"(?m)[^a]*^\"|b",
+            // An input start after an optional item
+            "[a1]?\\A|1",
+            // A line end after a run that may take a newline
+            "(?m)\\n{0,2}$|\"\n\nb\"",
+            "(?m)[^,]*$|\"ab\ncd,\"",
+            // A line start after a run that may take a newline
+            "\"(?m)[a\\n]*^a\"|\"\na\"",
+    })
+    void aRepetitionBeforeAnAnchorThatMayHoldShortOfItsRunMatchesAsTheJdkDoes(final String pattern,
+                                                                             final String text) {
+        final BytePattern compiled = BytePattern.compile(pattern);
+        assertThat(compiled.engine()).isNotEqualTo(Engine.SCAN_PLAN);
+        final java.util.regex.Matcher expected = JdkOracle.compile(pattern).matcher(text);
+        assertThat(expected.find()).isTrue();
+        final ByteMatcher matcher = compiled.matcher();
+        assertThat(matcher.find(bytes(text))).isTrue();
+        assertThat(new int[] {matcher.start(), matcher.end()})
+                .containsExactly(expected.start(), expected.end());
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"(?m)(^)?a|a", "(\\A)?\\w|a", "(\\b)?a|a", "()?a|a"})
+    void anOptionalCaptureThatMayMatchEmptyIsSetAsTheJdkSetsIt(final String pattern, final String text) {
+        final BytePattern compiled = BytePattern.compile(pattern);
+        assertThat(compiled.engine()).isNotEqualTo(Engine.SCAN_PLAN);
+        final java.util.regex.Matcher expected = JdkOracle.compile(pattern).matcher(text);
+        assertThat(expected.find()).isTrue();
+        final ByteMatcher matcher = compiled.matcher();
+        assertThat(matcher.find(bytes(text))).isTrue();
+        assertThat(new int[] {matcher.start(1), matcher.end(1)})
+                .containsExactly(expected.start(1), expected.end(1));
+    }
+
+    @Test
+    void aRepetitionBeforeAnAnchorThatHoldsOnlyWhereItsRunStopsIsOnePass() {
+        assertThat(BytePattern.compile("[^,]*$").engine()).isEqualTo(Engine.SCAN_PLAN);
+        assertThat(BytePattern.compile("(?m)^[a-z]*$").engine()).isEqualTo(Engine.SCAN_PLAN);
+        assertThat(BytePattern.compile("(?m)\\d+^").engine()).isEqualTo(Engine.SCAN_PLAN);
+        assertThat(BytePattern.compile("a+\\A").engine()).isEqualTo(Engine.SCAN_PLAN);
+    }
+
     @Test
     void capturesGroups() {
         final ByteMatcher matcher = BytePattern.compile("^([^,]+),(\\d+)$").matcher();

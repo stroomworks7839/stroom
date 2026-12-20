@@ -19,6 +19,7 @@ package stroom.shapeshifter.regex;
 import org.junit.jupiter.api.Test;
 
 import java.util.EnumSet;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,6 +39,44 @@ class LeadingAnchorTest {
         assertThat(of("(?s)^a.")).isEqualTo(LeadingAnchor.INPUT);
         assertThat(of("(?m)^a")).isEqualTo(LeadingAnchor.LINE);
         assertThat(of("a")).isEqualTo(LeadingAnchor.NONE);
+    }
+
+    @Test
+    void aSearchStartAnchorLeadsOnlyWhereEveryMatchBeginsWithIt() {
+        assertThat(of("\\Gab")).isEqualTo(LeadingAnchor.SEARCH_START);
+        assertThat(of("(?:\\G)+ab")).isEqualTo(LeadingAnchor.SEARCH_START);
+        assertThat(of("\\Gab|\\Gc")).isEqualTo(LeadingAnchor.SEARCH_START);
+        assertThat(of("(?<=\\G)ab")).isEqualTo(LeadingAnchor.NONE);
+        // A comma may begin a match anywhere, a negated \G anywhere but there, an optional one
+        // anywhere at all
+        assertThat(of("(?:\\G|,)b")).isEqualTo(LeadingAnchor.NONE);
+        assertThat(of("(?!\\G)ab")).isEqualTo(LeadingAnchor.NONE);
+        assertThat(of("(?:\\G;)?ab")).isEqualTo(LeadingAnchor.NONE);
+        // Past the search's start no path meets \G, so what an optional item or a look before it
+        // may take, no match takes
+        assertThat(of("a?\\Gb")).isEqualTo(LeadingAnchor.SEARCH_START);
+        assertThat(of("(?=a)\\Gb")).isEqualTo(LeadingAnchor.SEARCH_START);
+        // Every way a pattern is compiled carries the fact
+        for (final Engine engine : List.of(Engine.FANCY, Engine.TREE)) {
+            assertThat(BytePattern.compileForcing(engine, "\\Gab", EnumSet.noneOf(Flag.class)).leadingAnchor())
+                    .as("%s", engine).isEqualTo(LeadingAnchor.SEARCH_START);
+        }
+    }
+
+    @Test
+    void aLineStartAfterAnOptionalItemThatMayConsumeIsNoAnchor() {
+        // On the tree engine, whose analysis this is; the others reach NONE their own way
+        assertThat(onTheTree("(?m)\\n?^b")).isEqualTo(LeadingAnchor.NONE);
+        assertThat(onTheTree("(?m)\\n?^b(?=c)")).isEqualTo(LeadingAnchor.NONE);
+        assertThat(onTheTree("(?m)(?=a)^b")).isEqualTo(LeadingAnchor.LINE);
+        // An anchor that holds at one place still fixes where the match began: an optional item
+        // before it took nothing on any path that matches
+        assertThat(onTheTree("a?\\Ab")).isEqualTo(LeadingAnchor.INPUT);
+        assertThat(onTheTree("a?\\Gb")).isEqualTo(LeadingAnchor.SEARCH_START);
+    }
+
+    private static LeadingAnchor onTheTree(final String pattern) {
+        return BytePattern.compileForcing(Engine.TREE, pattern, EnumSet.noneOf(Flag.class)).leadingAnchor();
     }
 
     @Test

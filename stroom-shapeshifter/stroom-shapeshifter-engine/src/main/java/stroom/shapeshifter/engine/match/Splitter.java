@@ -59,6 +59,39 @@ public final class Splitter {
                                     final byte[] containerEnd,
                                     final Encoding encoding,
                                     final ByteSource source) {
+        return split(data, from, to, delimiter, escape, containerStart, containerEnd, encoding, source, null);
+    }
+
+    /// Find the next field, and say whether the end of the content may have decided it: whether
+    /// a token the scan tested, an escape, a container's opening or closing or the delimiter, ran
+    /// past the end with every byte before it agreeing, so more bytes could have made it the
+    /// token. The field found is the same either way; over a window onto longer input, one the
+    /// end may have decided is provisional (design 54 §5.1).
+    ///
+    /// @param data           the buffer
+    /// @param from           where to start
+    /// @param to             where the searchable region ends
+    /// @param delimiter      the separator
+    /// @param escape         makes the next character literal, or null
+    /// @param containerStart opens a region where the delimiter is literal, or null
+    /// @param containerEnd   closes that region, or null
+    /// @param encoding       what the bytes are in: the tag on every group
+    /// @param cutShort       set to whether a token tested was cut short by the end, in its first
+    ///                       element; or null, where nobody asks
+    /// @return the field, or null if there is nothing left to read
+    public static MatchResult split(final byte[] data,
+                                    final int from,
+                                    final int to,
+                                    final byte[] delimiter,
+                                    final byte[] escape,
+                                    final byte[] containerStart,
+                                    final byte[] containerEnd,
+                                    final Encoding encoding,
+                                    final ByteSource source,
+                                    final boolean[] cutShort) {
+        if (cutShort != null) {
+            cutShort[0] = false;
+        }
         if (from >= to || delimiter.length == 0) {
             return null;
         }
@@ -73,7 +106,7 @@ public final class Splitter {
         boolean hasStartContainer = false;
         int scan = from;
 
-        if (containerStart != null && matchesAt(data, from, to, containerStart)) {
+        if (containerStart != null && tested(data, from, to, containerStart, cutShort)) {
             hasStartContainer = true;
             inContainer = true;
             scan = from + containerStart.length;
@@ -88,7 +121,7 @@ public final class Splitter {
         int lastContainerEnd = -1;
 
         while (scan < to) {
-            if (escape != null && !escaped && matchesAt(data, scan, to, escape)) {
+            if (escape != null && !escaped && tested(data, scan, to, escape, cutShort)) {
                 if (escapes == null) {
                     escapes = new int[4];
                 } else if (escapeCount == escapes.length) {
@@ -104,18 +137,18 @@ public final class Splitter {
                 scan++;
                 continue;
             }
-            if (inContainer && containerEnd != null && matchesAt(data, scan, to, containerEnd)) {
+            if (inContainer && containerEnd != null && tested(data, scan, to, containerEnd, cutShort)) {
                 inContainer = false;
                 lastContainerEnd = scan;
                 scan += containerEnd.length;
                 continue;
             }
-            if (!inContainer && containerStart != null && matchesAt(data, scan, to, containerStart)) {
+            if (!inContainer && containerStart != null && tested(data, scan, to, containerStart, cutShort)) {
                 inContainer = true;
                 scan += containerStart.length;
                 continue;
             }
-            if (!inContainer && matchesAt(data, scan, to, delimiter)) {
+            if (!inContainer && tested(data, scan, to, delimiter, cutShort)) {
                 return build(data, from, scan, delimiter.length, hasStartContainer,
                         containerStart, containerEnd, escape, escapes, escapeCount, false,
                         lastContainerEnd, encoding, source);
@@ -219,6 +252,28 @@ public final class Splitter {
             }
         }
         return Arrays.copyOf(result, written);
+    }
+
+    // Whether a token is at a position; where it runs past the end with every byte before the end
+    // agreeing, the end decided that it is not, which is said in cutShort
+    private static boolean tested(final byte[] data,
+                                  final int pos,
+                                  final int to,
+                                  final byte[] token,
+                                  final boolean[] cutShort) {
+        if (cutShort != null && pos + token.length > to && !cutShort[0]) {
+            cutShort[0] = agreesToTheEnd(data, pos, to, token);
+        }
+        return matchesAt(data, pos, to, token);
+    }
+
+    private static boolean agreesToTheEnd(final byte[] data, final int pos, final int to, final byte[] token) {
+        for (int i = pos; i < to; i++) {
+            if (data[i] != token[i - pos]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean matchesAt(final byte[] data, final int pos, final int to, final byte[] pattern) {

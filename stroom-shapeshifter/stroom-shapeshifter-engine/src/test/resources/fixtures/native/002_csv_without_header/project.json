@@ -57,33 +57,59 @@
       },
       "body": [
         {
-          "value-of": {
-            "parts": [
+          "choose": {
+            "when": [
               {
-                "text": "\n   <record>"
-              }
-            ]
-          }
-        },
-        {
-          "apply-templates": {
-            "select": {
-              "parts": [
-                {
-                  "capture": {
-                    "group": 1
+                "test": {
+                  "matches": {
+                    "select": {
+                      "parts": [
+                        {
+                          "capture": {
+                            "var_id": null,
+                            "group": 1,
+                            "match_index": null
+                          }
+                        }
+                      ]
+                    },
+                    "pattern": "[\\s\\S]"
                   }
-                }
-              ]
-            },
-            "mode": "columns"
-          }
-        },
-        {
-          "value-of": {
-            "parts": [
-              {
-                "text": "\n   </record>"
+                },
+                "body": [
+                  {
+                    "value-of": {
+                      "parts": [
+                        {
+                          "text": "\n   <record>"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "apply-templates": {
+                      "select": {
+                        "parts": [
+                          {
+                            "capture": {
+                              "group": 1
+                            }
+                          }
+                        ]
+                      },
+                      "mode": "columns"
+                    }
+                  },
+                  {
+                    "value-of": {
+                      "parts": [
+                        {
+                          "text": "\n   </record>"
+                        }
+                      ]
+                    }
+                  }
+                ]
               }
             ]
           }

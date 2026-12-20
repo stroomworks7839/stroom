@@ -76,6 +76,17 @@ public sealed interface ByteForm {
     /// One byte is one character: offsets are character positions, counts are byte counts.
     boolean singleByte();
 
+    /// The most bytes examining one character at a position can read from it: one in a
+    /// single-byte form, four (the longest UTF-8 sequence) otherwise. An engine that looked at a
+    /// position this close to its region's end may have depended on what lies past it.
+    ///
+    /// @return the bytes one character can span.
+    default int reach() {
+        return singleByte()
+                ? 1
+                : 4;
+    }
+
     /// RAW: bytes are not text, so the parser forces `u` off and refuses `\p`
     /// (01 §4.4). Lowering-wise indistinguishable from the identity table.
     boolean raw();

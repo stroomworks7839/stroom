@@ -18,7 +18,11 @@ package stroom.shapeshifter.regex.internal;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
+import java.util.function.IntUnaryOperator;
+import java.util.function.ToIntFunction;
 
 /// First/follow analysis and the one-pass predicate.
 ///
@@ -57,7 +61,7 @@ public final class Analysis {
     public static List<Violation> onePassViolations(final Hir root) {
         final List<Violation> violations = new ArrayList<>();
         // A match need not consume all input, so at the top level the pattern can always end.
-        check(root, new BitSet(256), true, false, violations);
+        check(root, new BitSet(256), true, EnumSet.noneOf(Hir.Kind.class), violations);
         return violations;
     }
 
@@ -111,7 +115,7 @@ public final class Analysis {
     private static void check(final Hir node,
                               final BitSet follow,
                               final boolean canEnd,
-                              final boolean boundaryFollows,
+                              final Set<Hir.Kind> assertionsFollow,
                               final List<Violation> out) {
         switch (node) {
             case Hir.Empty ignored -> {
@@ -130,9 +134,9 @@ public final class Analysis {
             case Hir.Atomic atomic -> {
                 out.add(new Violation("atomic group", "backtracking control, and a scan plan "
                         + "does not backtrack"));
-                check(atomic.body(), follow, canEnd, boundaryFollows, out);
+                check(atomic.body(), follow, canEnd, assertionsFollow, out);
             }
-            case Hir.Group group -> check(group.body(), follow, canEnd, boundaryFollows, out);
+            case Hir.Group group -> check(group.body(), follow, canEnd, assertionsFollow, out);
 
             case Hir.Concat concat -> {
                 final List<Hir> items = concat.items();
@@ -140,8 +144,7 @@ public final class Analysis {
                     check(items.get(i),
                             followWithin(items, i + 1, follow),
                             allNullable(items, i + 1) && canEnd,
-                            boundaryWithin(items, i + 1)
-                            || (allNullable(items, i + 1) && boundaryFollows),
+                            assertionsFollowing(items, i + 1, assertionsFollow),
                             out);
                 }
             }
@@ -185,7 +188,7 @@ public final class Analysis {
                         break;
                     }
                 }
-                branches.forEach(branch -> check(branch, follow, canEnd, boundaryFollows, out));
+                branches.forEach(branch -> check(branch, follow, canEnd, assertionsFollow, out));
             }
 
             case Hir.Repeat repeat -> {
@@ -201,6 +204,14 @@ public final class Analysis {
                 }
                 if (nullable(repeat.body()) && repeat.max() > 1) {
                     out.add(new Violation("repetition", "the repeated part can match empty"));
+                } else if (nullable(repeat.body()) && repeat.min() != repeat.max()
+                        && capturesWithin(repeat.body())) {
+                    // A scan enters an optional part only on a byte it begins with, so one that
+                    // can match empty is never entered empty, and a group in it is left unset
+                    // where a backtracker enters it and sets the group to the empty match.
+                    out.add(new Violation("repetition",
+                            "an optional part that can match empty captures, and whether it "
+                            + "was entered is not decided by the next byte"));
                 }
                 if (repeat.min() != repeat.max() && canEnd && !singleElement(repeat.body())) {
                     // Stopping is always available here, so entering another iteration is a
@@ -211,15 +222,13 @@ public final class Analysis {
                             "the repeated part is more than one element and the match could end "
                             + "here, so entering another repetition cannot be undone if it fails"));
                 }
-                if (repeat.min() != repeat.max() && boundaryFollows) {
-                    // Where a repetition ends is settled by where the boundary falls, and the
-                    // boundary can hold at several of the positions the repetition could stop
-                    // at — including ones short of where a greedy scan would run to. Unlike an
-                    // end-of-input or end-of-line anchor, which can only hold at the one place a
-                    // scan would stop anyway, this needs the ability to give some input back.
+                if (repeat.min() != repeat.max() && givesBack(repeat, bodyFirst, assertionsFollow)) {
+                    // Where a repetition ends is settled by where the assertion after it holds,
+                    // and it can hold at a position short of where a greedy scan would run to,
+                    // which needs the ability to give some input back.
                     out.add(new Violation("repetition",
-                            "a repetition followed by a word boundary ends where the boundary "
-                            + "falls, which a forward-only scan cannot find"));
+                            "a repetition followed by a word boundary or an anchor can end where "
+                            + "the assertion holds short of where a forward-only scan stops"));
                 }
                 if (!repeat.greedy() && repeat.min() != repeat.max() && canEnd && !bodyFirst.isEmpty()) {
                     // A lazy repetition prefers to stop, and if the pattern can end here then
@@ -230,7 +239,7 @@ public final class Analysis {
                 }
                 final BitSet bodyFollow = (BitSet) follow.clone();
                 bodyFollow.or(bodyFirst);
-                check(repeat.body(), bodyFollow, canEnd, boundaryFollows, out);
+                check(repeat.body(), bodyFollow, canEnd, assertionsFollow, out);
             }
         }
     }
@@ -246,33 +255,96 @@ public final class Analysis {
         };
     }
 
-    /// True if a word-boundary assertion can be reached from `from` without consuming
-    /// anything — which is what makes the preceding construct's end position a matter of where
-    /// the boundary falls rather than of the next byte.
-    private static boolean boundaryWithin(final List<Hir> items, final int from) {
-        for (int i = from; i < items.size(); i++) {
-            if (isBoundary(items.get(i))) {
+    /// Whether an assertion that follows a repetition may hold where the repetition stops short
+    /// of the longest run a forward-only scan takes. Such a stop is the start of an iteration the
+    /// scan took, so the byte after it is one the body begins with, and the byte before it one the
+    /// body ends with, or, with no iteration, whatever preceded the repetition.
+    ///
+    /// A word boundary may hold at any of those stops. A line end holds before a newline, so
+    /// only where the body may begin with one; a line start after a newline, or at the region's
+    /// start, so where the body may take a newline or take nothing; the input's start only where
+    /// the body may take nothing; the input's end never short of it.
+    private static boolean givesBack(final Hir.Repeat repeat,
+                                     final BitSet bodyFirst,
+                                     final Set<Hir.Kind> assertionsFollow) {
+        final boolean mayTakeNothing = repeat.min() == 0 || nullable(repeat.body());
+        for (final Hir.Kind kind : assertionsFollow) {
+            final boolean holdsShort = switch (kind) {
+                case WORD_BOUNDARY, NOT_WORD_BOUNDARY, WORD_BOUNDARY_ASCII, NOT_WORD_BOUNDARY_ASCII -> true;
+                case END_LINE -> bodyFirst.get('\n');
+                case START_LINE -> mayTakeNothing || consumable(repeat.body()).get('\n');
+                case START_INPUT, PREVIOUS_MATCH_END -> mayTakeNothing;
+                case END_INPUT -> false;
+            };
+            if (holdsShort) {
                 return true;
-            }
-            if (!nullable(items.get(i))) {
-                return false;
             }
         }
         return false;
     }
 
-    private static boolean isBoundary(final Hir node) {
+    /// The assertions reached from `from` without consuming anything, and those that follow the
+    /// concatenation when every item from there can match empty.
+    private static Set<Hir.Kind> assertionsFollowing(final List<Hir> items,
+                                                     final int from,
+                                                     final Set<Hir.Kind> outer) {
+        final Set<Hir.Kind> kinds = assertionsWithin(items, from);
+        if (allNullable(items, from)) {
+            kinds.addAll(outer);
+        }
+        return kinds;
+    }
+
+    /// The assertions reached from `from` without consuming anything: those of each item up to
+    /// and including the first that cannot match empty.
+    private static Set<Hir.Kind> assertionsWithin(final List<Hir> items, final int from) {
+        final Set<Hir.Kind> kinds = EnumSet.noneOf(Hir.Kind.class);
+        for (int i = from; i < items.size(); i++) {
+            kinds.addAll(leadingAssertions(items.get(i)));
+            if (!nullable(items.get(i))) {
+                break;
+            }
+        }
+        return kinds;
+    }
+
+    // The assertions a node may meet before it consumes anything.
+    private static Set<Hir.Kind> leadingAssertions(final Hir node) {
         return switch (node) {
-            case Hir.Assertion assertion -> switch (assertion.kind()) {
-                case WORD_BOUNDARY, NOT_WORD_BOUNDARY, WORD_BOUNDARY_ASCII, NOT_WORD_BOUNDARY_ASCII ->
-                    true;
-                default -> false;
-            };
-            case Hir.Group group -> isBoundary(group.body());
-            case Hir.Concat concat -> boundaryWithin(concat.items(), 0);
-            case Hir.Alt alt -> alt.branches().stream().anyMatch(Analysis::isBoundary);
-            default -> false;
+            case Hir.Assertion assertion -> EnumSet.of(assertion.kind());
+            case Hir.Group group -> leadingAssertions(group.body());
+            case Hir.Concat concat -> assertionsWithin(concat.items(), 0);
+            case Hir.Alt alt -> {
+                final Set<Hir.Kind> kinds = EnumSet.noneOf(Hir.Kind.class);
+                alt.branches().forEach(branch -> kinds.addAll(leadingAssertions(branch)));
+                yield kinds;
+            }
+            // Including a repetition: an optional one may be skipped, one whose body can match
+            // empty and repeats is refused, and any other consumes before what follows it.
+            default -> EnumSet.noneOf(Hir.Kind.class);
         };
+    }
+
+    // Every byte a node may consume, wherever in its match.
+    private static BitSet consumable(final Hir node) {
+        final BitSet bytes = new BitSet(256);
+        switch (node) {
+            case Hir.Bytes literal -> {
+                for (final byte b : literal.value()) {
+                    bytes.set(b & 0xFF);
+                }
+            }
+            case Hir.CharClass ignored -> bytes.or(first(node));
+            case Hir.Group group -> bytes.or(consumable(group.body()));
+            case Hir.Atomic atomic -> bytes.or(consumable(atomic.body()));
+            case Hir.Repeat repeat -> bytes.or(consumable(repeat.body()));
+            case Hir.Concat concat -> concat.items().forEach(item -> bytes.or(consumable(item)));
+            case Hir.Alt alt -> alt.branches().forEach(branch -> bytes.or(consumable(branch)));
+            case Hir.Backref ignored -> bytes.set(0, 256);
+            default -> {
+            }
+        }
+        return bytes;
     }
 
     /// True if every item from `from` onwards can match empty.
@@ -370,33 +442,60 @@ public final class Analysis {
     /// `Nfa` entry-closure analysis, for engines that execute the tree rather than the
     /// program.
     public static int startAnchor(final Hir node) {
+        // A line start met after an optional item that may have consumed a newline is no anchor
+        // on where the match began: `(?m)\n?^b` matches from the newline
+        return leading(node, kind -> switch (kind) {
+            case START_INPUT -> 2;
+            case START_LINE -> 1;
+            default -> 0;
+        }, 2, anchor -> anchor == 1 ? 0 : anchor);
+    }
+
+    /// True when every match begins where the search began: every path through the pattern
+    /// meets `\G` before it consumes a byte. Such a pattern asked unanchored gives what it gives
+    /// anchored, as one led by `\A` does; one that merely contains `\G` need not.
+    public static boolean leadsWithSearchStart(final Hir node) {
+        // Once past the search's start no path meets `\G`, so an optional item before it consumed
+        // nothing on any path that matches
+        return leading(node, kind -> kind == Hir.Kind.PREVIOUS_MATCH_END ? 1 : 0, 1, anchor -> anchor) > 0;
+    }
+
+    // The strongest rank of an assertion every match meets before it consumes a byte, by `rank`
+    // (0 for none, up to `strongest`): the walk startAnchor() and leadsWithSearchStart() share.
+    // An assertion met after an optional item that may consume is ranked again by
+    // `afterConsuming`: an anchor to one position still fixes where the match began, as it held
+    // only where nothing was consumed, but an anchor that holds at many may hold after them.
+    private static int leading(final Hir node,
+                               final ToIntFunction<Hir.Kind> rank,
+                               final int strongest,
+                               final IntUnaryOperator afterConsuming) {
         return switch (node) {
-            case Hir.Assertion assertion -> switch (assertion.kind()) {
-                case START_INPUT -> 2;
-                case START_LINE -> 1;
-                default -> 0;
-            };
-            case Hir.Group group -> startAnchor(group.body());
-            case Hir.Atomic atomic -> startAnchor(atomic.body());
+            case Hir.Assertion assertion -> rank.applyAsInt(assertion.kind());
+            case Hir.Group group -> leading(group.body(), rank, strongest, afterConsuming);
+            case Hir.Atomic atomic -> leading(atomic.body(), rank, strongest, afterConsuming);
             case Hir.Repeat repeat -> repeat.min() >= 1
-                    ? startAnchor(repeat.body())
+                    ? leading(repeat.body(), rank, strongest, afterConsuming)
                     : 0;
             case Hir.Alt alt -> {
-                int weakest = 2;
+                int weakest = strongest;
                 for (final Hir branch : alt.branches()) {
-                    weakest = Math.min(weakest, startAnchor(branch));
+                    weakest = Math.min(weakest, leading(branch, rank, strongest, afterConsuming));
                 }
                 yield weakest;
             }
             case Hir.Concat concat -> {
+                boolean consumed = false;
                 for (final Hir item : concat.items()) {
-                    final int anchor = startAnchor(item);
+                    final int anchor = leading(item, rank, strongest, afterConsuming);
                     if (anchor > 0) {
-                        yield anchor;
+                        yield consumed
+                                ? afterConsuming.applyAsInt(anchor)
+                                : anchor;
                     }
                     if (!nullable(item)) {
                         yield 0;
                     }
+                    consumed |= byteLength(item)[1] > 0;
                 }
                 yield 0;
             }

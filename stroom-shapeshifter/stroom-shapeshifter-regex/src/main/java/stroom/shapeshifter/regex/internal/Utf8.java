@@ -124,6 +124,16 @@ public final class Utf8 {
         return at < end && isContinuation(data[at]);
     }
 
+    /// Whether the character at `pos` runs to `to` or past it: `pos` is at or past `to`, or
+    /// the sequence its lead byte announces does not fit before `to`. Decoding it would read,
+    /// or be refused for want of, bytes past `to`; a byte that announces no sequence is read
+    /// alone and does not.
+    ///
+    /// @return true if examining the character at `pos` depends on what lies past `to`.
+    public static boolean reachesEnd(final byte[] data, final int pos, final int to) {
+        return pos >= to || pos + sequenceLength(data[pos] & 0xFF) > to;
+    }
+
     /// The length in bytes of the UTF-8 sequence a lead byte starts, or 0 if it cannot start one.
     public static int sequenceLength(final int leadByte) {
         if (leadByte < 0x80) {

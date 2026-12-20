@@ -22,6 +22,9 @@ import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.output.XmlByteSink;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -30,6 +33,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /// D36's dispatch modes, behaviourally: the cursor moves only by matching at it, skipping is
 /// authored, and the modes are named points in the unbundled control-flow space
@@ -336,14 +340,84 @@ class StrictDispatchTest {
                 "x;x;x;").output()).isEmpty();
     }
 
-    @Test
-    void zeroAdvanceIsAnErrorNotASilentStop() {
-        // A pattern that matches empty cannot move the level: a grammar bug, said loudly.
-        final Run result = run(project(3, null,
-                row("02", "empty", "x*", "", emit("X"))), "yyy");
+    @ParameterizedTest
+    @ValueSource(strings = {"strict", "lexer", "lax", "any"})
+    void aMatchThatTakesNothingIsNoMatchAndTheNextTemplateIsTried(final String dispatch) {
+        // Taken, it could not move the level; as DS3 has it, it is no match there. The author is
+        // warned once, however often it is asked.
+        final Run result = run(project(5, dispatch,
+                row("02", "empty", "x*", "", emit("X")) + ",\n" + row("03", "y", "(y)", "", emit("Y"))), "yyy");
+        assertThat(result.output()).isEqualTo("[Y:y][Y:y][Y:y]");
+        assertThat(result.messages()).extracting(Message::severity, Message::text).containsExactly(tuple(
+                Severity.WARNING,
+                "Template 'empty' matched but took nothing, which is no match: the next template is tried there."));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"strict", "lexer", "lax", "any"})
+    void aMatchThatTakesNothingIsNoMatchInALevelNestedInAMatch(final String dispatch) {
+        final String nested = project(5, null, """
+                {"id": "00000000-0000-0000-0000-000000000009", "name": "line", "mode": "row",
+                 "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                 "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "in",
+                                               "dispatch": "DISPATCH"}}]},
+                """.replace("DISPATCH", dispatch)
+                + row("02", "empty", "x*", "", emit("X")).replace("\"row\"", "\"in\"")
+                + ",\n" + row("03", "y", "(y)", "", emit("Y")).replace("\"row\"", "\"in\""));
+        final Run result = run(nested, "yy\ny\n");
+        assertThat(result.output()).isEqualTo("[Y:y][Y:y][Y:y]");
+        // Once for each content the level is handed
+        assertThat(result.messages()).extracting(Message::severity).containsExactly(Severity.WARNING, Severity.WARNING);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"strict", "lexer", "lax", "any"})
+    void aMatchThatTakesNothingAndNothingElseLeavesTheContentUnmatched(final String dispatch) {
+        final Run result = run(project(5, dispatch, row("02", "empty", "x*", "", emit("X"))), "yyy");
         assertThat(result.output()).isEmpty();
-        assertThat(result.messages()).anyMatch(m ->
-                m.severity() == Severity.ERROR && m.text().contains("matched but took nothing"));
+        assertThat(result.messages()).extracting(Message::text)
+                .containsExactly(
+                        "Template 'empty' matched but took nothing, which is no match: the next template is"
+                        + " tried there.",
+                        "Expressions failed to match all of the content. Unmatched: [yyy]");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"strict", "lexer", "lax"})
+    void aMatchWithEmptyContentRunsItsBody(final String dispatch) {
+        final Run result = run(project(5, dispatch, row("02", "field", "([a-z]*);", "", emit("F"))), "a;;b;");
+        assertThat(result.output()).isEqualTo("[F:a][F:][F:b]");
+        assertThat(result.messages()).isEmpty();
+    }
+
+    @Test
+    @Timeout(30)
+    void aLaxMatchPastTheCursorWhoseAdvanceEndsAtItTakesNothing() {
+        // Found by a search, it would leave the cursor where it was, for ever
+        final String rows = """
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "c", "mode": "row",
+                 "match": {"regex": {"pattern": "(?<=^(q?)ab)(c)", "advance": 1}},
+                 "body": [{"value-of": {"parts": [{"text": "[C]"}]}}]}""";
+        final Run result = run(project(5, "lax", rows), "abcabc");
+        assertThat(result.output()).isEmpty();
+        assertThat(result.messages()).extracting(Message::text).containsExactly(
+                "Template 'c' matched but took nothing, which is no match: the next template is tried there.",
+                "Expressions failed to match all of the content. Unmatched: [abcabc]");
+    }
+
+    @Test
+    void anEaterWithEmptyContentRunsItsBody() {
+        final Run result = run(project(5, "lax",
+                row("02", "eat", "((?=b))", ", \"consume\": true", emit("E")) + ",\n"
+                + row("03", "b", "(b)", "", emit("B"))), "cab");
+        assertThat(result.output()).isEqualTo("[E:][B:b]");
+    }
+
+    @Test
+    void aLaxMatchThatTakesNothingPastTheCursorRunsItsBody() {
+        final Run result = run(project(5, "lax",
+                row("02", "z", "((?=b))", "", emit("Z")) + ",\n" + row("03", "b", "(b)", "", emit("B"))), "cab");
+        assertThat(result.output()).isEqualTo("[Z:][B:b]");
     }
 
     // -----------------------------------------------------------------------------------
@@ -434,14 +508,6 @@ class StrictDispatchTest {
         assertThat(result.output()).isEqualTo("[A:2][B:1]");
         assertThat(result.messages()).anyMatch(m ->
                 m.severity() == Severity.ERROR && m.text().contains("Unmatched: [x]"));
-    }
-
-    @Test
-    void anyModeZeroAdvanceIsAnError() {
-        final Run result = run(project(4, "any",
-                row("02", "empty", "x*", "", emit("X"))), "yyy");
-        assertThat(result.output()).isEmpty();
-        assertThat(result.messages()).anyMatch(m -> m.text().contains("matched but took nothing"));
     }
 
     /// A match that cannot move a full window is the template's fault, said so, and not the

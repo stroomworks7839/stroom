@@ -41,9 +41,11 @@ The input is read through a window of `buffer_size` bytes, set on the project's 
 (default 20,000). A match is made within the window; what it consumed slides out, and the window
 refills behind what is left. Memory is the window, however long the input.
 
-**A single match must fit in the window.** That is the only limit the window sets. A record is
-never failed because it straddles the place where one read of the input happened to end: the
-window refills and the match is tried again.
+**A single match must fit in the window.** That is the only limit the window sets, and the
+window decides nothing else: a record that fits is matched exactly as it would be with the whole
+input in memory, wherever it falls. A record is never failed, or matched differently, because it
+straddles the place where one read of the input happened to end: where the answer could change
+with more input, the window refills and the match is tried again.
 
 Here the window is 16 bytes and the input is 33; each record fits, and all are read.
 
@@ -73,10 +75,10 @@ abcdefghijklm=n
 The last record is exactly 16 bytes, the whole window, and is read, because it is the last: the
 run looks one byte further, finds the input has ended, and knows the record is whole.
 
-**Make `buffer_size` at least twice the largest record.** A match that fills the
-whole window with more input after it is refused, as Stroom's data splitter refuses it, even where
-the record happens to be complete: the run cannot tell a match that ended at the window's edge from
-one the edge cut short.
+A match that fills the whole window with more input after it is refused, as Stroom's data splitter
+refuses it, even where the record happens to be complete: the record, with whatever the template
+reads after it to know it has ended, must fit with room to spare. The refusal is FATAL, names the
+template and the buffer size, and the run stops.
 
 <!-- example: a-record-that-fills-the-window-then-more -->
 ```json project
@@ -97,53 +99,22 @@ abcdefghijklm=n
 b=2
 ```
 ```text messages
-FATAL 1:1 Template 'pair' consumed the entire buffer (16 bytes) with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+FATAL 1:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
 ```
 ```xml output
 <pairs>
 ```
 
-The window refills, as DS3's does, whenever less than half of it is left to read, so every record
-up to half `buffer_size` is matched against the whole of itself, wherever it falls in the input:
-the buffer decides how much is held in memory, not what matches. A record longer than half the
-window may not be. A pattern with an optional or repeated part at its end stops where the window
-ends if the next bytes are not yet in it, and the match is taken as it stands. Here a record is a
-line and any tab-indented lines after it; the second record is 15 bytes and the window 16, so its
-continuation is still outside the window when it is matched, and is left unmatched. Nothing can
-warn of this: set `buffer_size` to at least twice the largest record.
+A pattern with an optional or repeated part at its end reads the bytes after its match to know it
+has ended. Where those bytes are not yet in the window, the match is not taken as it stands: the
+window refills, and the pattern reads them. Here a record is a line and any tab-indented lines
+after it; the second record is 15 bytes and the window 16, so its continuation, and the line after
+that says it has no more, fit, and every record is matched whole.
 
-<!-- example: a-match-the-window-cuts-short -->
+<!-- example: a-match-the-window-would-cut-short -->
 ```json project
 {"name": "continued", "version": 5,
  "source": {"buffer_size": 16},
- "templates": [
-  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rec"}}]},
-  {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "rec",
-   "match": {"regex": {"pattern": "(\\w+)=([^\\n]*)\\n(?:\\t[^\\n]*\\n)*"}},
-   "body": [{"text": "["}, {"value-of": {"parts": [{"capture": {"group": 0}}]}}, {"text": "]"}]}]}
-```
-```text input
-x=1
-a=1
-	continued
-b=2
-```
-```text messages
-ERROR 3:1 Expressions failed to match all of the content. Unmatched: [	continued\nb=2\n]
-```
-```text output
-[x=1
-][a=1
-]
-```
-
-The same project with a 32-byte window, twice the largest record, matches each record whole:
-
-<!-- example: a-window-twice-the-largest-record -->
-```json project
-{"name": "continued", "version": 5,
- "source": {"buffer_size": 32},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rec"}}]},
@@ -165,9 +136,9 @@ b=2
 ]
 ```
 
-A record longer than the window cannot be matched. What the run says depends on why the match
-fails. Where the pattern cannot match the part it can see, the content is reported as content no
-template matched (the next section), and the rest of the input is not read:
+A record longer than the window cannot be matched, whether the pattern could match the part of it
+the window holds or not: either way more input might decide otherwise. The run says so with the
+same FATAL, and stops:
 
 <!-- example: a-record-larger-than-the-window -->
 ```json project
@@ -189,15 +160,13 @@ thiskeyismuchlongerthansixteen=x
 b=2
 ```
 ```text messages
-ERROR 2:1 Expressions failed to match all of the content. Unmatched: [thiskeyismuchlon]. It fills the buffer (16 bytes) with input still unread: a record larger than source buffer_size cannot match. Increase buffer_size.
+FATAL 2:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
 ```
 ```xml output
-<pairs><pair key="a">1</pair></pairs>
+<pairs><pair key="a">1</pair>
 ```
 
-Where the pattern could match more than the window holds, a match that fills the whole window
-with input still unread is refused with a FATAL naming the template and the buffer size, and the
-run stops:
+Where the pattern could match more than the window holds, it is the same:
 
 <!-- example: a-match-that-fills-the-window -->
 ```json project
@@ -217,7 +186,7 @@ this line is longer than sixteen bytes
 ok
 ```
 ```text messages
-FATAL 2:1 Template 'line' consumed the entire buffer (16 bytes) with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+FATAL 2:1 Template 'line' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
 ```
 ```xml output
 <lines><line>short
@@ -261,7 +230,9 @@ ERROR 2:1 Expressions failed to match all of the content. Unmatched: [???\nb=2\n
 ```
 
 **Lax dispatch**, `"dispatch": "lax"`, skips what no template matches up to where one does, reports
-what it skipped, and reads on.
+what it skipped, and reads on. What it skips is in the window while the match after it is decided,
+so the two must fit in the window together; content nothing matches that fills the window, with
+input unread, is refused as a record larger than the buffer.
 
 <!-- example: lax-dispatch-skips -->
 ```json project
@@ -315,9 +286,9 @@ b=2
 <pairs><pair key="a">1</pair></pairs>
 ```
 
-This is so for a record larger than the window too: it is silently the end of what is read. A
-window too small for its records loses everything after the first that does not fit, and nothing
-says so, so size the window before turning errors off.
+A record larger than the window is not content no template matches, and `ignore_errors` does not
+silence it: the window is too small for the input, which is a fault in the project, not the data.
+The run stops with the FATAL whatever `ignore_errors` says.
 
 <!-- example: ignore-errors-past-a-full-window -->
 ```json project
@@ -338,8 +309,11 @@ a=1
 thiskeyismuchlonger=2
 b=3
 ```
+```text messages
+FATAL 2:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+```
 ```xml output
-<pairs><pair key="a">1</pair></pairs>
+<pairs><pair key="a">1</pair>
 ```
 
 To read past content nothing else matches and say so in the output, give the mode a last template

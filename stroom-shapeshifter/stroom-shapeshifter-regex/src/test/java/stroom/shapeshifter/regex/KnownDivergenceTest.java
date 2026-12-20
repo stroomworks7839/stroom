@@ -51,6 +51,26 @@ class KnownDivergenceTest {
         return text.getBytes(StandardCharsets.UTF_8);
     }
 
+    /// **A divergence kept — a group set by an attempt that failed at an earlier start.**
+    ///
+    /// The JDK keeps a group captured while trying a start that then failed, and reports it with
+    /// the match found from a later start, outside that match. Asked from the match's own start
+    /// with a fresh matcher, the JDK leaves the group unset, as every engine here does: a group
+    /// belongs to the match that set it. A differential check must ask the JDK afresh per start.
+    @Test
+    void aGroupSetByAFailedEarlierAttemptIsUnset() {
+        final ByteMatcher matcher = BytePattern.compile("(?:,(;))*b").matcher();
+        assertThat(matcher.find(bytes(",;;b"))).isTrue();
+        assertThat(new int[] {matcher.start(), matcher.end(), matcher.start(1)}).containsExactly(3, 4, -1);
+
+        final Matcher jdk = JdkOracle.compile("(?:,(;))*b").matcher(",;;b");
+        assertThat(jdk.find()).isTrue();
+        assertThat(new int[] {jdk.start(), jdk.end(), jdk.start(1)}).containsExactly(3, 4, 1);
+        jdk.region(3, 4);
+        assertThat(jdk.lookingAt()).isTrue();
+        assertThat(jdk.start(1)).isEqualTo(-1);
+    }
+
     /// **Was a defect, now fixed — a repetition whose body can match empty.**
     ///
     /// An iteration that consumes nothing ends the loop, in this engine as in both references. The

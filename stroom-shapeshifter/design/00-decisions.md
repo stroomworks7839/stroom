@@ -885,6 +885,10 @@ What was decided alongside the port and still holds:
 
 ## D34 — Dispatch follows DS3: iterated ordered choice, with skipping reported
 
+*Superseded in part by [design 54](54-the-buffer-decides-nothing.md) Q2, 2026-12-19: under lax,
+where templates search, the match that starts earliest wins each pass and list order breaks a tie,
+so that a record that fits the buffer decides the pass. Strict and lexer are unchanged.*
+
 *2026-08-20.* E16's investigation led to reading Java Stroom's own DS3 dispatch loop, which
 settled a question the port had unknowingly carried: real DS3 dispatches a level's expressions
 as `(A|B|C)*` — first match wins each pass, restarting from the first expression — while the prototype
@@ -972,6 +976,9 @@ The consequences, each decided with the design rather than discovered later:
   `classify`, the progressive `Peek` step, and composition available, it has no innocent
   reading left. No compile-time empty-match gate — `*`-quantified patterns legitimately
   smell empty; the run-time rule carries the weight.
+  *Superseded 2026-12-19 (design 54 §14.2):* such a match is **no match**, as DS3 has it: the
+  next template is tried there, and a warning names the template once per level run. Every
+  match, its content empty or not, runs its body.
 - The library's published `leadingAnchor()` becomes a validator in strict groups (the
   anchored question carries the anchoring) and keeps its performance role wherever lax
   dispatch survives. Lints are **warnings** at every strictness until one can *prove*

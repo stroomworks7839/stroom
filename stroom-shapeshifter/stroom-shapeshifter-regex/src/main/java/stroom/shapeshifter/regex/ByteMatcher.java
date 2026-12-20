@@ -51,6 +51,8 @@ public final class ByteMatcher {
     /// `pattern.form().singleByte()`, hoisted out of the search loop — see
     /// [#splitsCharacter].
     private final boolean singleByteForm;
+    /// `pattern.form().reach()`: how far past a position examining a character there may read.
+    private final int reach;
     /// The array's end, bound once per [#match] for the search loops' gate. D39 deleted the
     /// engines' copies of this bound and this one with them; the overnight chain showed this one
     /// is load-bearing for the JIT (see `Utf8#splitsCharacter(byte[], int, int)`), so it
@@ -73,6 +75,13 @@ public final class ByteMatcher {
     private final int groupCount;
     private final int[] slots;
 
+    /// How few bytes before the region's end a start of the scan plan's lies that it skips for
+    /// being too near the end for the shortest match: a bounded search tries those too.
+    private final int planNear;
+
+    /// The last start a search may try: [Integer#MAX_VALUE] but during [#search].
+    private int startLimit = Integer.MAX_VALUE;
+
     /// The tail-window span: for an END_INPUT-anchored pattern of finite maximum length,
     /// the most bytes a match can span — so no unanchored candidate start exists before
     /// `regionTo - tailSpan` (`Analysis.byteLength`'s theorem, the same one that
@@ -94,10 +103,13 @@ public final class ByteMatcher {
     /// One past the last byte that may be consulted as context — the array's end, bound
     /// into the engine before each search.
     private boolean matched;
+    /// Whether the last match examined the region's end; see [#hitEnd()].
+    private boolean hitEnd;
 
     ByteMatcher(final BytePattern pattern) {
         this.pattern = pattern;
         this.singleByteForm = pattern.form().singleByte();
+        this.reach = pattern.form().reach();
         this.plan = pattern.plan();
         // Which machines this matcher may need (D31). A pinned engine builds only itself;
         // otherwise a fancy pattern carries the tree plus its flat fallback, and an ambiguous
@@ -144,6 +156,9 @@ public final class ByteMatcher {
                 ? new ReverseScanner(pattern.reverseNfa())
                 : null;
         this.endgame = tailSpan >= 0 || reverse != null;
+        this.planNear = plan != null
+                ? Math.min(plan.minLength(), 1)
+                : 0;
     }
 
     /// The pattern this matcher was created from.
@@ -184,6 +199,7 @@ public final class ByteMatcher {
         this.regionTo = to;
         this.contextEnd = data.length;
         this.matched = false;
+        this.hitEnd = false;
         return endgame && anchoring != Anchoring.ANCHORED
                 ? endgameSearch(from, anchoring)
                 : run(from, anchoring);
@@ -219,9 +235,92 @@ public final class ByteMatcher {
         this.regionTo = to;
         this.contextEnd = data.length;
         this.matched = false;
+        this.hitEnd = false;
         return endgame && anchoring != Anchoring.ANCHORED
                 ? endgameSearch(from, anchoring)
                 : run(from, anchoring);
+    }
+
+    /// Searches `[regionFrom, to)` for the leftmost match that begins from `from` to `lastStart`: a
+    /// search begun at `regionFrom` and asked only of those starts, so look-behind and anchors see
+    /// the bytes before `from`, and `\G` holds at `regionFrom`, not at `from`. A caller that has
+    /// already asked of the starts before `from` asks on where it left off, with the answer a search
+    /// from `regionFrom` would give. Its cost is the starts it tries and what their attempts read,
+    /// with no scan of the region past them, so a caller that wants only a match beginning before
+    /// some other can stop looking there.
+    ///
+    /// [#hitEnd()] answers for this search: false means a longer region gives the same outcome to
+    /// the same bounded search, which a match beginning past `lastStart` cannot change.
+    ///
+    /// @param data       the bytes, holding the caller's data up to the array's end, as for
+    ///                   [#match(byte[], int, int, Anchoring)].
+    /// @param regionFrom where the region, and the search, begin.
+    /// @param from       the first start tried, from `regionFrom` up.
+    /// @param lastStart  the last start tried, from `from` up.
+    /// @param to         where the region ends.
+    /// @return true if a match was found; group accessors are then valid until the next call.
+    /// @throws IllegalArgumentException if `lastStart` is before `from`.
+    /// @throws IndexOutOfBoundsException if the region or `from` lies outside the array.
+    public boolean search(final byte[] data,
+                          final int regionFrom,
+                          final int from,
+                          final int lastStart,
+                          final int to) {
+        if (lastStart < from) {
+            throw new IllegalArgumentException("last start " + lastStart + " before search start " + from);
+        }
+        // Clamped to the region's end, past which no start lies, so a bound is never the value
+        // that means none
+        limitStarts(Math.min(lastStart, to));
+        try {
+            return match(data, regionFrom, from, to, Anchoring.UNANCHORED);
+        } finally {
+            limitStarts(Integer.MAX_VALUE);
+        }
+    }
+
+    // Bounds the starts this matcher's searches try, and its engines'.
+    private void limitStarts(final int lastStart) {
+        startLimit = lastStart;
+        if (vm != null) {
+            vm.limitStarts(lastStart);
+        }
+        if (backtracker != null) {
+            backtracker.limitStarts(lastStart);
+        }
+        if (fancy != null) {
+            fancy.limitStarts(lastStart);
+        }
+        if (tree != null) {
+            tree.limitStarts(lastStart);
+        }
+    }
+
+    /// Whether the last [#match] or [#search] examined the end of its region: read a byte at `to` or past
+    /// it, or tested whether `to` is the end. Matched or not, this says whether the answer could
+    /// have been different had the region gone on, with the same bytes and more after them.
+    ///
+    /// It is sound one way, as [java.util.regex.Matcher#hitEnd()] is: false means a longer
+    /// region gives the same outcome and the same groups; true promises nothing, and may be
+    /// reported where a closer reading would not need it. Only a caller whose region is a window
+    /// onto longer input needs to ask, to know when an answer is provisional until the window
+    /// grows. Matching itself is unchanged by it.
+    ///
+    /// Besides what each engine reports, a search that fails hit the end, since a match could
+    /// begin in what lies past it, unless bounded short of the end itself; so does a match or
+    /// anchored attempt beginning at the end, which reads the byte after it to know a character
+    /// does not continue there.
+    ///
+    /// After a match that threw, [MatchLimitException] among them, there is no outcome and this
+    /// says nothing.
+    ///
+    /// @return true if the outcome may depend on what lies past the region.
+    public boolean hitEnd() {
+        // The rules this adds to the engines' reports are applied where each search ends, by
+        // the path that ran it, and not around the search in match(): wrapping it there grew
+        // the match() -> run() -> searchPlan() chain past the cliff run() describes, and cost
+        // CSV a third of its speed (design 54 B1).
+        return hitEnd;
     }
 
     /// The end-anchored accelerations (§6 Phases 2 and 4), one site ahead of the dispatcher
@@ -240,13 +339,26 @@ public final class ByteMatcher {
     /// the scan-plan rows paid up to -46% to the documented cliff.
     private boolean endgameSearch(final int from, final Anchoring anchoring) {
         if (tailSpan >= 0) {
-            return run(regionTo - from > tailSpan
+            final int jump = regionTo - from > tailSpan
                     ? regionTo - tailSpan
-                    : from, anchoring);
+                    : from;
+            if (jump > startLimit) {
+                // A bounded search none of whose starts can reach the end: nor could they a longer
+                // region's, so the miss is final.
+                matched = false;
+                return false;
+            }
+            return run(jump, anchoring);
+        }
+        if (startLimit != Integer.MAX_VALUE) {
+            // A bounded search: the finder reads the whole region, and its miss says nothing of
+            // where the bounded starts read, so the bounded scan answers for them alone.
+            return run(from, anchoring);
         }
         final int start = reverse.findStart(data, regionFrom, from, regionTo);
         if (start < 0) {
             matched = false;
+            hitEnd = true; // a search that fails always hit the end
             return false;
         }
         if (run(start, Anchoring.ANCHORED)) {
@@ -273,9 +385,22 @@ public final class ByteMatcher {
             return runLinear(from, anchored);
         }
         if (anchored) {
-            return !splitsCharacter(from) && attempt(from) >= 0;
+            return attemptPlan(from);
         }
         return searchPlan(from);
+    }
+
+    /// The scan plan's anchored attempt at `from`. The attempt reports reading the end itself,
+    /// which an attempt beginning there always does; one refused for splitting a character
+    /// there never ran, so says it here.
+    private boolean attemptPlan(final int from) {
+        if (splitsCharacter(from)) {
+            if (from >= regionTo) {
+                hitEnd = true;
+            }
+            return false;
+        }
+        return attempt(from) >= 0;
     }
 
     /// Pinned to the tree engine: a structural bailout is contained, not fallen from.
@@ -285,7 +410,8 @@ public final class ByteMatcher {
             final int end = tree.search(data, regionFrom, from, regionTo,
                     anchored, slots);
             matched = end >= 0;
-            return matched;
+            hitEnd = tree.hitEnd();
+            return settled(from, anchored);
         } catch (final NodeTree.Bailout e) {
             throw new MatchLimitException(
                     "the tree engine was pinned but the input stacks more loop iterations "
@@ -303,7 +429,8 @@ public final class ByteMatcher {
                 final int end = tree.search(data, regionFrom, from, regionTo,
                         anchored, slots);
                 matched = end >= 0;
-                return matched;
+                hitEnd = tree.hitEnd();
+                return settled(from, anchored);
             } catch (final NodeTree.Bailout e) {
                 Arrays.fill(slots, -1); // a clean rerun, not a resume
             }
@@ -311,7 +438,8 @@ public final class ByteMatcher {
         final int end = fancy.search(data, regionFrom, from, regionTo,
                 anchored, slots);
         matched = end >= 0;
-        return matched;
+        hitEnd = fancy.hitEnd();
+        return settled(from, anchored);
     }
 
     /// An ambiguous pattern. The tree engine first at every region size — it measured faster
@@ -330,14 +458,16 @@ public final class ByteMatcher {
             final int end = backtracker.search(
                     data, regionFrom, from, regionTo, anchored, slots);
             matched = end >= 0;
-            return matched;
+            hitEnd = backtracker.hitEnd();
+            return settled(from, anchored);
         }
         if (tree != null) {
             try {
                 final int end = tree.search(data, regionFrom, from, regionTo,
                         anchored, slots);
                 matched = end >= 0;
-                return matched;
+                hitEnd = tree.hitEnd();
+                return settled(from, anchored);
             } catch (final NodeTree.Bailout | MatchLimitException e) {
                 Arrays.fill(slots, -1); // the linear engine answers instead
             }
@@ -347,6 +477,21 @@ public final class ByteMatcher {
         final int end = vm.search(data, regionFrom, from, regionTo,
                 anchored, slots);
         matched = end >= 0;
+        hitEnd = vm.hitEnd();
+        return settled(from, anchored);
+    }
+
+    // The rules [#hitEnd()] adds to an automaton engine's report: a search that fails hit the
+    // end, since a match could begin past it, unless bounded short of the end itself; and so
+    // does an anchored attempt or a match beginning at the end, which reads the byte after it to
+    // know a character does not continue there. The scan plan's paths apply them where its
+    // searches end.
+    private boolean settled(final int from, final boolean anchored) {
+        if (matched
+                ? slots[0] >= regionTo
+                : !anchored && startLimit >= regionTo || from >= regionTo) {
+            hitEnd = true;
+        }
         return matched;
     }
 
@@ -358,7 +503,11 @@ public final class ByteMatcher {
         // datetime fell 43% the day it was removed on buffer-CSV evidence alone, a lesson in
         // guarding both suites — and since the dispatcher split it no longer costs CSV its
         // inlining cliff.
-        int lastStart = regionTo - plan.minLength();
+        // A bounded search tries the starts too near the end for the shortest match as well: an
+        // attempt there that dies says whether it read the end.
+        int lastStart = startLimit == Integer.MAX_VALUE
+                ? regionTo - plan.minLength()
+                : Math.min(startLimit, regionTo - planNear);
         // An input-anchored pattern cannot start past the region start, so the scan ends
         // there. Decided once, out here, so the line-anchored scan pays nothing for it.
         if (leadingAnchor != null && leadingAnchor != Hir.Kind.START_LINE) {
@@ -385,6 +534,11 @@ public final class ByteMatcher {
             if (attempt(start) >= 0) {
                 return true;
             }
+        }
+        // A search that fails hit the end, a match could begin past it, unless bounded short of
+        // the end itself.
+        if (startLimit >= regionTo) {
+            hitEnd = true;
         }
         return false;
     }
@@ -424,6 +578,15 @@ public final class ByteMatcher {
     private int attempt(final int start) {
         Arrays.fill(slots, -1);
         final int end = PlanRunner.run(plan, data, regionFrom, start, regionTo, slots);
+        // A failed attempt on the way to a later one's match counts as much as the match: given
+        // more bytes it might have matched first. Only an attempt that got within a character
+        // of the end can have examined it, and only that one leaves the search loop to find out.
+        final int last = end < 0
+                ? PlanRunner.furthestExamined(end)
+                : end;
+        if (last + reach > regionTo) {
+            notePlanReachedEnd(start, last);
+        }
         if (end < 0) {
             return end;
         }
@@ -431,6 +594,22 @@ public final class ByteMatcher {
         slots[1] = end;
         matched = true;
         return end;
+    }
+
+    // Notes whether a plan's attempt from `start`, whose cursor got no further than `last`,
+    // examined the region's end; the caller has seen `last` within a character of it. The
+    // cursor only advances, and each op examines the character at its cursor, so only a cursor
+    // at the end, or on a character the end cuts, can have; a cut character lies within a
+    // character's length of the end, so few positions need looking at. Kept out of the search
+    // loop, which carries no more for it than the one comparison its caller makes (design 54
+    // B1).
+    private void notePlanReachedEnd(final int start, final int last) {
+        for (int at = Math.max(start, regionTo - reach + 1); at <= last; at++) {
+            if (Utf8.reachesEnd(data, at, regionTo)) {
+                hitEnd = true;
+                return;
+            }
+        }
     }
 
     // -----------------------------------------------------------------------------------

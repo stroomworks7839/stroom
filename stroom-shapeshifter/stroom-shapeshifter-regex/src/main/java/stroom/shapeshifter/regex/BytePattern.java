@@ -89,6 +89,10 @@ public final class BytePattern {
     /// the one anchor the tail-window jump would move; the jump is refused for it.
     private final boolean anchorsToSearchStart;
 
+    /// Whether every match begins where the search began (`\G` leading every path): published
+    /// as [LeadingAnchor#SEARCH_START].
+    private final boolean ledBySearchStart;
+
     /// The reverse start-finding program (§6 Phase 4) — non-null only for an unbounded
     /// END_INPUT-anchored, cleanly-reversible pattern that is not input-anchored at the
     /// front; see [stroom.shapeshifter.regex.internal.Reverse]. Compiled once, here,
@@ -127,6 +131,7 @@ public final class BytePattern {
                         final TrailingAnchor trailingAnchor,
                         final int maxLength,
                         final boolean anchorsToSearchStart,
+                        final boolean ledBySearchStart,
                         final Plan plan,
                         final Nfa nfa,
                         final List<Analysis.Violation> ambiguities,
@@ -145,6 +150,7 @@ public final class BytePattern {
         this.trailingAnchor = trailingAnchor;
         this.maxLength = maxLength;
         this.anchorsToSearchStart = anchorsToSearchStart;
+        this.ledBySearchStart = ledBySearchStart;
         this.plan = plan;
         this.nfa = nfa;
         this.ambiguities = ambiguities;
@@ -226,7 +232,7 @@ public final class BytePattern {
             // The tree engine is the primary for fancy patterns (D31); the flat engine stays
             // as the structural fallback when recursion depth gives out.
             return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
-                    Analysis.anchorsToSearchStart(root), null, nfa,
+                    Analysis.anchorsToSearchStart(root), Analysis.leadsWithSearchStart(root), null, nfa,
                     List.of(), merged(parseWarnings, root), groupNames, null, null,
                     NodeTree.compile(
                             root, groupCount, description, encoding));
@@ -242,7 +248,7 @@ public final class BytePattern {
             // \G forces the fancy path above (Analysis.fancy owns that classification),
             // so the search-start fact is false here by construction — the walk is skipped.
             return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
-                    false, plan, null,
+                    false, false, plan, null,
                     violations, warnings, groupNames,
                     reverseProgram(root, trailingAnchor, maxLength,
                             plan.leadingAnchor() == Hir.Kind.START_INPUT, false,
@@ -253,7 +259,7 @@ public final class BytePattern {
         // Ambiguous patterns carry the tree too: it takes the searches the bounded
         // backtracker's budget refuses, with the simulation as the linear-time fallback (D31).
         return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
-                false, null, nfa,
+                false, false, null, nfa,
                 violations, warnings, groupNames,
                 reverseProgram(root, trailingAnchor, maxLength,
                         nfa.startAnchor() == Nfa.ANCHOR_INPUT, false,
@@ -316,7 +322,7 @@ public final class BytePattern {
             final int maxLength = Analysis.byteLength(root)[1];
             final boolean movesWithSearchStart = Analysis.anchorsToSearchStart(root);
             return new BytePattern(pattern, copyFlags(flags), Encoding.UTF_8, trailingAnchor,
-                    maxLength, movesWithSearchStart, null, null,
+                    maxLength, movesWithSearchStart, Analysis.leadsWithSearchStart(root), null, null,
                     List.of(), merged(parsed.warnings(), root), parsed.groupNames(),
                     reverseProgram(root, trailingAnchor, maxLength,
                             tree.startAnchor() == Nfa.ANCHOR_INPUT, movesWithSearchStart,
@@ -331,7 +337,7 @@ public final class BytePattern {
         }
         return new BytePattern(compiled.pattern, compiled.flags, compiled.encoding,
                 compiled.trailingAnchor,
-                compiled.maxLength, compiled.anchorsToSearchStart, null, compiled.nfa,
+                compiled.maxLength, compiled.anchorsToSearchStart, compiled.ledBySearchStart, null, compiled.nfa,
                 compiled.ambiguities, compiled.warnings, compiled.groupNames,
                 compiled.reverse, engine, null);
     }
@@ -363,6 +369,7 @@ public final class BytePattern {
                 trailingAnchor,
                 maxLength,
                 movesWithSearchStart,
+                movesWithSearchStart && Analysis.leadsWithSearchStart(root),
                 null,
                 nfa,
                 Analysis.onePassViolations(root),
@@ -413,11 +420,15 @@ public final class BytePattern {
     /// The leading anchor the parser found — the same fact the search loops use to skip
     /// non-viable positions and stop early (`design/06-performance-plan.md` §1).
     ///
-    /// For an [LeadingAnchor#INPUT] pattern the anchored and unanchored questions
-    /// always agree, so a caller making many calls may ask the cheaper
-    /// [Anchoring#ANCHORED] one. Every compiled artifact carries the same conclusion,
-    /// because all of them read it from the parse.
+    /// For an [LeadingAnchor#INPUT] or [LeadingAnchor#SEARCH_START] pattern the anchored and
+    /// unanchored questions always agree, so a caller making many calls may ask the cheaper
+    /// [Anchoring#ANCHORED] one. Each compiled artifact reaches its answer by its own sound
+    /// analysis, so the answer is never wrong but may be weaker on one than another: `a?\Ab`
+    /// is [LeadingAnchor#INPUT] forced onto the tree engine and [LeadingAnchor#NONE] elsewhere.
     public LeadingAnchor leadingAnchor() {
+        if (ledBySearchStart) {
+            return LeadingAnchor.SEARCH_START;
+        }
         final int anchor;
         if (nfa != null) {
             anchor = nfa.startAnchor();

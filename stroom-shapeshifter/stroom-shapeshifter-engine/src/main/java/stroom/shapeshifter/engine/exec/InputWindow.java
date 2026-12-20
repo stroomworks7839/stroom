@@ -29,10 +29,11 @@ import java.util.Arrays;
 /// whole of it.
 ///
 /// The contract is DS3's and is deliberate: memory is bounded by the configured buffer
-/// size, and a single match must fit the window's capacity or it cannot be made. What slides
-/// is the window, not the contract — the unconsumed tail is kept, the window refills behind
-/// it, and a record is never failed for merely straddling where a read happened to end.
-/// Failures depend on record size, never on stream position.
+/// size, and a single match, with all it reads to decide it, must fit the window's capacity or
+/// it cannot be made. What slides is the window, not the contract — the unconsumed tail is
+/// kept, the window refills behind it, and a record is never failed or matched otherwise for
+/// merely straddling where a read happened to end (design 54). Failures depend on record size,
+/// never on stream position.
 ///
 /// The refill is DS3's: before each pass, a window less than half full with input unread
 /// refills ([#belowHalf()]), so a record up to half the capacity is always matched whole, wherever
@@ -171,25 +172,16 @@ final class InputWindow {
         return !eof && filled - start < window.length / 2;
     }
 
+    /// Whether the input's end has been read, so that the live region is all the input has left.
+    /// False promises nothing: a window can hold the end before a read has found it.
+    boolean ended() {
+        return eof;
+    }
+
     /// Whether a refill could bring more: the input has not ended and there is room, either
     /// consumed bytes to compact away or capacity never filled.
     boolean canGrow() {
         return !eof && (start > 0 || filled < window.length);
-    }
-
-    /// Whether a match ending at `end` ran into the window's edge with input possibly
-    /// unread — it may have matched a truncated view — where a refill is the answer rather
-    /// than a refusal. A match that fills a whole window from its start is the other case:
-    /// nothing could be compacted away to make room, so it is judged, not refilled.
-    boolean edgeCanRecede(final int end) {
-        return end == filled && !eof && !(start == 0 && filled == window.length);
-    }
-
-    /// Whether a match ending at `end` reached the window's edge with the end of input not
-    /// yet seen. Asked after [#edgeCanRecede] has said no, so a yes is the full-window case:
-    /// nothing can be compacted away, and the level decides with a probe.
-    boolean reachesEdge(final int end) {
-        return end == filled && !eof;
     }
 
     /// Compact the live region to the front and read behind it.
@@ -216,9 +208,12 @@ final class InputWindow {
 
     /// Whether the input is exhausted, learned by one probe byte — pushed back if it exists.
     /// May block on a live source, which is why the level reserves it for the one decision
-    /// that needs the certainty: a match reaching the edge of a full window is either the
-    /// record ending where the input did, or a record larger than the window.
+    /// that needs the certainty: a pass the window's end decided, in a window that cannot grow,
+    /// is either the record ending where the input did, or a record larger than the window.
     boolean probeExhausted() {
+        if (eof) {
+            return true; // already seen, with no read to make
+        }
         try {
             final int probe = source.read();
             if (probe < 0) {

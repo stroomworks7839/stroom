@@ -65,6 +65,14 @@ public final class PikeVm {
     private final int[] matched;
     private boolean hasMatch;
 
+    /// The form's [ByteForm#reach()], for [#hitEnd].
+    private final int reach;
+    /// Whether the last search examined the region's end; see [#hitEnd()].
+    private boolean hitEnd;
+
+    /// The last start a search may try; see [#limitStarts].
+    private int startLimit = Integer.MAX_VALUE;
+
     public PikeVm(final Nfa nfa) {
         this.nfa = nfa;
         this.closures = nfa.closures();
@@ -75,6 +83,24 @@ public final class PikeVm {
         this.seed = new int[nfa.slotCount()];
         this.matched = new int[nfa.slotCount()];
         Arrays.fill(seed, -1);
+        this.reach = nfa.form.reach();
+    }
+
+    /// Bounds the starts a search tries: none past `lastStart`, until bounded again.
+    /// [Integer#MAX_VALUE], the default, bounds nothing. `ByteMatcher`'s bounded search sets it and
+    /// puts it back.
+    ///
+    /// @param lastStart the last start a search may try.
+    public void limitStarts(final int lastStart) {
+        this.startLimit = lastStart;
+    }
+
+    /// Whether the last [#search] examined the region's end: a thread was still live there, or
+    /// an assertion looked at it. False means a longer region would have given the same answer.
+    ///
+    /// @return true if the outcome may depend on what lies past the region.
+    public boolean hitEnd() {
+        return hitEnd;
     }
 
     /// Searches for a match. The region-edge answer reads the array's own end, so the array
@@ -95,10 +121,16 @@ public final class PikeVm {
         current.clear();
         next.clear();
         hasMatch = false;
+        hitEnd = false;
 
-        // No thread seeds where fewer bytes remain than the shortest match spans, so seeding —
-        // and the loop, once nothing is live — stops there.
-        int lastSeed = to - nfa.minLength;
+        // Seeding, and the loop once nothing is live, stop at the last start. An unbounded search
+        // tries no start too near the end for the shortest match: it misses
+        // there, and a miss hit the end (ByteMatcher's rule). A bounded search, or an anchored
+        // attempt, tries those starts as well, up to the end's own for a nullable pattern: an
+        // attempt there that dies says whether it read the end.
+        int lastSeed = startLimit == Integer.MAX_VALUE && !anchored
+                ? to - nfa.minLength
+                : Math.min(startLimit, to - Math.min(nfa.minLength, 1));
         // An input-anchored pattern cannot start past the region start, so the seeding ends
         // there. Decided once, out here, so the line-anchored scan pays nothing for it.
         if (startAnchor == Nfa.ANCHOR_INPUT) {
@@ -120,9 +152,14 @@ public final class PikeVm {
             }
 
             next.clear();
-            final int value = pos < to
-                    ? data[pos] & 0xFF
-                    : -1;
+            final int value;
+            if (pos < to) {
+                value = data[pos] & 0xFF;
+            } else {
+                // A thread live at the end wanted a byte the region does not have.
+                value = -1;
+                hitEnd = true;
+            }
 
             for (int i = 0; i < current.size; i++) {
                 final int pc = current.pcs[i];
@@ -234,6 +271,9 @@ public final class PikeVm {
             final int[] pathAsserts = closures.asserts(pc, i);
             boolean holds = true;
             for (final int kind : pathAsserts) {
+                if (Words.examinesEnd(Hir.Kind.VALUES[kind], data, pos, to, reach)) {
+                    hitEnd = true;
+                }
                 if (!Words.assertionHolds(Hir.Kind.VALUES[kind], data, regionFrom, to, pos, nfa.form)) {
                     holds = false;
                     break;

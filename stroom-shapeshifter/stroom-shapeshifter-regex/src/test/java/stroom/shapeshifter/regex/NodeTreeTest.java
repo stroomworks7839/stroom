@@ -56,6 +56,18 @@ class NodeTreeTest {
     }
 
     @Test
+    void aLineStartAfterAnOptionalNewlineDoesNotFixWhereTheMatchBegins() {
+        // The optional newline may be the match's first byte, so a start not after a newline
+        // is tried as well; the JDK finds each from the newline
+        final ByteMatcher look = matcher("(?m)\\n?^b(?=c)");
+        assertThat(look.find(bytes("x\nbc"))).isTrue();
+        assertThat(look.start()).isEqualTo(1);
+        final ByteMatcher atomic = matcher("(?m)(?:\\n)?^(?>b)");
+        assertThat(atomic.find(bytes("x\nb"))).isTrue();
+        assertThat(atomic.start()).isEqualTo(1);
+    }
+
+    @Test
     void capturesRestoreThroughRecursion() {
         final ByteMatcher matcher = matcher("(?:(a)|b)\\1|bb");
         // The first alternative binds group 1 then fails on \1; the overall match must come

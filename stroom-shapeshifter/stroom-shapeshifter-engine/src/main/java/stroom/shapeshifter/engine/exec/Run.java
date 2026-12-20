@@ -35,6 +35,7 @@ import stroom.shapeshifter.engine.value.ByteSource;
 import stroom.shapeshifter.engine.value.EventsRefused;
 import stroom.shapeshifter.engine.value.StreamSource;
 import stroom.shapeshifter.engine.value.TypedValue;
+import stroom.shapeshifter.regex.MatchLimitException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -213,6 +214,11 @@ public final class Run {
             // A reader's events read as what they are not, which a collection hid from the compile
             // (design 51 step 3c): the run's last word, as a refused stream's is
             messages.add(new Message(Severity.FATAL, "Reading a reader's events: " + e.getMessage()));
+        } catch (final MatchLimitException e) {
+            // A pattern run outside any level, a condition's in the document's body among them, that ran
+            // out of its step budget; one in a level is said by the level, which knows its mode
+            messages.add(new Message(Severity.FATAL, "A pattern ran out of steps, and the run stopped: "
+                                                     + e.getMessage()));
         }
         return List.copyOf(messages);
     }

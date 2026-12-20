@@ -42,7 +42,8 @@ Dispatch is in stages: the **mode** decides whether a template is a candidate at
 match is tried, and the **conditions** beside it decide whether what it matched is taken; conditions
 that read nothing the match found are decided before it is tried. The templates of a mode are dispatched as iterated ordered choice — `(A|B|C)*`, DS3's own
 model ([D34](../design/00-decisions.md)): each pass the first template that matches wins one
-match, and the choice re-opens. Content a match skips, and content nothing can match, is
+match, and the choice re-opens. Under lax, where templates search, the match that starts first
+wins and list order breaks a tie ([design 54](../design/54-the-buffer-decides-nothing.md) Q2). Content a match skips, and content nothing can match, is
 reported rather than lost, gated by the dispatching container's `ignore_errors`.
 
 ```

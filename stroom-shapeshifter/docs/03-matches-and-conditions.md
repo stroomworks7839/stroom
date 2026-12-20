@@ -148,7 +148,7 @@ that does not say, on the source.
 | Dispatch | How the templates are tried |
 |---|---|
 | `strict` | at the cursor, in list order: the first to match takes the content; content none matches is an error, and nothing after it is read ([Input and streaming](01-input-and-streaming.md#content-no-template-matches)) |
-| `lax` | each searches on from the cursor, and the first in list order to match anywhere takes it; what it skipped is reported, a consuming template's skip too, and the reading goes on after the match |
+| `lax` | each searches on from the cursor, and the match that starts first takes it, a tie to the first in list order; what it skipped is reported, a consuming template's skip too, and the reading goes on after the match |
 | `lexer` | every template is tried at the cursor, and the longest match takes it; a tie goes to the first in list order |
 | `classify` | every template is tried against the whole content, once, and every one that matches runs, as its first match, so that its limits apply; nothing is taken from the content |
 | `any` | each searches the content, the first in list order to match anywhere takes its match out of it, and the pieces either side close up before the next try, until none matches |
@@ -187,8 +187,10 @@ b=2
 <pairs><pair n="1">a</pair><pair n="2">b</pair></pairs>
 ```
 
-A match that takes nothing, under a dispatch that takes content, would match again where it stood
-for ever: it is an error, and the mode reads no more of that content.
+A match that takes nothing where it was asked, under a dispatch that takes content, could not move
+it: it is no match there, and the next template is tried, as DS3 tries it. A warning names the
+template, once for the content. A match that takes nothing further on, as a search can find, does
+move it, and runs its body as any match does, its content empty or not.
 
 <!-- example: a-match-that-takes-nothing -->
 ```json project
@@ -205,7 +207,7 @@ for ever: it is an error, and the mode reads no more of that content.
 12x
 ```
 ```text messages
-ERROR 1:3 Template 'digits' matched but took nothing, so it would match there for ever: no more of this content is read.
+WARNING 1:3 Template 'digits' matched but took nothing, which is no match: the next template is tried there.
 ERROR 1:3 Expressions failed to match all of the content. Unmatched: [x\n]
 ```
 ```xml output
@@ -240,6 +242,35 @@ ERROR 1:3 Expressions failed to match all of the content. Unmatched: [x\n]
 
 Under strict dispatch the first template, `<`, would take the `<` of `<=`, and the `=` after it
 would match nothing.
+
+### The earliest match: lax
+
+Under lax the match that starts first in the content wins, whichever template it is; list order
+only breaks a tie between two that start at the same place. The same templates and content as the
+next example, under `any`, give the letters the other way round.
+
+<!-- example: lax-takes-the-earliest -->
+```json project
+{"name": "letters", "version": 5,
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "body": [{"element": {"name": "out", "body": [
+     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000004", "name": "line", "mode": "line",
+   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "m",
+                                 "dispatch": "lax"}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "b", "mode": "m",
+   "match": {"regex": {"pattern": "b"}}, "body": [{"element": {"name": "b"}}]},
+  {"id": "00000000-0000-0000-0000-000000000003", "name": "a", "mode": "m",
+   "match": {"regex": {"pattern": "a"}}, "body": [{"element": {"name": "a"}}]}]}
+```
+```text input
+ab
+```
+```xml output
+<out><a/><b/></out>
+```
 
 ### List order before data order: any
 

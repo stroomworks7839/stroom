@@ -31,8 +31,10 @@ public enum Dispatch {
     /// question; skipping is authored (a `consume`-marked template) or an error.
     STRICT,
 
-    /// DS3's search-and-skip: templates search the remaining region, the first in list order
-    /// that matches anywhere wins, and the skipped prefix is consumed with a report.
+    /// DS3's search-and-skip: templates search the remaining region, the match that starts
+    /// earliest wins, a tie to list order, and the skipped prefix is consumed with a report.
+    /// DS3 took the first template in list order to match anywhere; the earliest start is what
+    /// lets a record that fits the buffer decide the pass (design 54 Q2).
     LAX,
 
     /// DS3's `matchOrder="any"`: templates search a working copy of the content, and each

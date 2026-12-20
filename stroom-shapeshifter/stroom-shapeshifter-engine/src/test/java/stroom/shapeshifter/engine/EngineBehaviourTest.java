@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -254,7 +255,7 @@ class EngineBehaviourTest {
         assertThat(result.messages()).isNotEmpty();
         assertThat(result.messages().getFirst().severity()).isEqualTo(Severity.FATAL);
         assertThat(result.messages().getFirst().text())
-                .contains("consumed the entire buffer")
+                .contains("needs more than the buffer holds to decide its match")
                 .contains("larger than source buffer_size");
     }
 
@@ -745,10 +746,10 @@ class EngineBehaviourTest {
     }
 
     @Test
-    void passIsWonByListOrderAndTheSkipIsReported() {
-        // The sharp edge D34 keeps, said out loud instead of silently: an earlier-listed
-        // unanchored template matching later still beats a later-listed one matching earlier,
-        // and the content it jumped over is consumed — with a report naming it.
+    void passIsWonByTheEarliestMatchNotByListOrder() {
+        // Lax's winner is the match that starts first in the data (design 54 Q2): 'late' is listed
+        // first but matches later, so 'early' takes the head it was named for, and 'late' the rest.
+        // Under list order 'late' won and the head was skipped.
         final Run result = run("""
                 {
                   "name": "skip", "version": 3,
@@ -767,39 +768,56 @@ class EngineBehaviourTest {
                 }
                 """, "headZZ");
 
-        // 'late' is listed first and wins by list order, so 'early' never sees the head it was
-        // named for — and the skip says exactly what was lost.
-        assertThat(result.output()).isEqualTo("[late]");
-        assertThat(result.messages()).anyMatch(message ->
-                message.severity() == Severity.ERROR
-                && message.text().contains("failed to match from the start of the content")
-                && message.text().contains("[head]"));
+        assertThat(result.output()).isEqualTo("[early][late]");
+        assertThat(result.messages()).isEmpty();
     }
 
     @Test
-    void theOriginalWinSecConfigurationStrandsLoudlyNow() throws Exception {
+    void aTieIsWonByListOrderAndTheSkipIsReported() {
+        // Two templates whose matches start at the same place: the one listed first wins, whatever
+        // either takes, and what both searched past is consumed with a report naming it.
+        final Run result = run("""
+                {
+                  "name": "tie", "version": 3,
+                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "templates": [
+                    {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                     "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                                                   "mode": "row"}}]},
+                    {"id": "00000000-0000-0000-0000-000000000002", "name": "short", "mode": "row",
+                     "match": {"regex": {"pattern": "Z"}},
+                     "body": [{"text": "[short]"}]},
+                    {"id": "00000000-0000-0000-0000-000000000003", "name": "long", "mode": "row",
+                     "match": {"regex": {"pattern": "ZZ"}},
+                     "body": [{"text": "[long]"}]}
+                  ]
+                }
+                """, "headZZ");
+
+        assertThat(result.output()).isEqualTo("[short][short]");
+        assertThat(result.messages()).singleElement().satisfies(message -> {
+            assertThat(message.severity()).isEqualTo(Severity.ERROR);
+            assertThat(message.text()).contains("'short' failed to match from the start of the content")
+                    .contains("[head]");
+        });
+    }
+
+    @Test
+    void theOriginalWinSecConfigurationNoLongerStrandsTheObjectBlock() throws Exception {
         // The configuration E6 and E16 fixed, exactly as it was before the fixes (git,
-        // 6907ad310c^). Under D34's dispatch it still strands the Object block — a pass is won
-        // by list order, not buffer position — but the loss is now reported with the stranded
-        // content in it. This is the fixture that would have made the original defect
-        // impossible to miss, run as the acceptance test for the reports that make it so.
+        // 6907ad310c^). Under list order a field template listed before the Object block's, and
+        // matching after it, won the pass and stranded the block, which the skip report named.
+        // The earliest match now wins (design 54 Q2), so the block is read in the data's order,
+        // as the fixed configuration reads it.
         final String config;
-        try (var in = EngineBehaviourTest.class.getResourceAsStream("/e17/win_sec-original.project.json")) {
+        try (InputStream in = EngineBehaviourTest.class.getResourceAsStream("/e17/win_sec-original.project.json")) {
             config = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         }
-        // A finding of its own: the original configuration set ignore_errors at the source, a
-        // flag the engine never enforced — the author asked for silence and got it by accident
-        // instead. Under D34 the flag works and would gate these reports, so the test opens the
-        // gate to see them.
-        final String gated = config.replace("\"ignore_errors\": true", "\"ignore_errors\": false");
-        final Run result = run(gated, new String(
+        final Run result = run(config, new String(
                 stroom.shapeshifter.engine.fixture.FixtureLedger.bytes("projects/win_sec/input.txt"),
                 StandardCharsets.UTF_8));
 
-        assertThat(result.messages()).anyMatch(message ->
-                message.severity() == Severity.ERROR
-                && message.text().contains("failed to match from the start of the content")
-                && message.text().contains("Object"));
+        assertThat(result.output().split("<Data Name=\"ObjectServer\" Value=\"Security\"/>", -1)).hasSize(3);
     }
 
     @Test

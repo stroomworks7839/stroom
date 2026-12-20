@@ -437,7 +437,7 @@
         <Outcome>
           <Success>true</Success>
         </Outcome>
-        <Data Name="AuthMethod" Value=""/>
+        <Data Name="AuthMethod" Value="SQL Server authentication"/>
         <Data Name="ClientAddress" Value="192.168.1.25"/>
         <Data Name="RecordNumber" Value="98010"/>
       </Authenticate>

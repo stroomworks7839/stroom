@@ -164,11 +164,13 @@ public sealed interface CompiledMatch {
         public Regex(final BytePattern pattern, final int advance) {
             this.pattern = pattern;
             this.advance = advance;
-            // The library publishes its parser's conclusion, and for an input-anchored
-            // pattern the anchored and unanchored questions provably agree — so this node
-            // asks the cheaper one. No pattern text is inspected on this side of the seam:
+            // The library publishes its parser's conclusion, and for a pattern anchored to the
+            // input's or the search's start the anchored and unanchored questions provably
+            // agree — so this node asks the cheaper one, and under lax such a pattern does not
+            // search past the cursor. No pattern text is inspected on this side of the seam:
             // the fact has one source, and it is the parser's.
-            this.anchoring = pattern.leadingAnchor() == LeadingAnchor.INPUT
+            final LeadingAnchor leading = pattern.leadingAnchor();
+            this.anchoring = leading == LeadingAnchor.INPUT || leading == LeadingAnchor.SEARCH_START
                     ? Anchoring.ANCHORED
                     : Anchoring.UNANCHORED;
             this.matcher = pattern.matcher();

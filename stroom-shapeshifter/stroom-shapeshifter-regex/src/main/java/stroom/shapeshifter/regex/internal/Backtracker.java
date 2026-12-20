@@ -88,6 +88,14 @@ public final class Backtracker {
     private int[] undoValue = new int[64];
     private int undoSize;
 
+    /// The form's [ByteForm#reach()], for [#hitEnd].
+    private final int reach;
+    /// Whether the last search examined the region's end; see [#hitEnd()].
+    private boolean hitEnd;
+
+    /// The last start a search may try; see [#limitStarts].
+    private int startLimit = Integer.MAX_VALUE;
+
     public Backtracker(final Nfa nfa) {
         this.nfa = nfa;
         this.firstBytes = nfa.firstBytes();
@@ -100,6 +108,24 @@ public final class Backtracker {
             }
         }
         this.supported = !guards;
+        this.reach = nfa.form.reach();
+    }
+
+    /// Bounds the starts a search tries: none past `lastStart`, until bounded again.
+    /// [Integer#MAX_VALUE], the default, bounds nothing. `ByteMatcher`'s bounded search sets it and
+    /// puts it back.
+    ///
+    /// @param lastStart the last start a search may try.
+    public void limitStarts(final int lastStart) {
+        this.startLimit = lastStart;
+    }
+
+    /// Whether the last [#search] examined the region's end, with the same contract as
+    /// [PikeVm#hitEnd()].
+    ///
+    /// @return true if the outcome may depend on what lies past the region.
+    public boolean hitEnd() {
+        return hitEnd;
     }
 
     /// Whether this engine can run the program at all, and within the caller's memory budget.
@@ -117,9 +143,16 @@ public final class Backtracker {
                       final boolean anchored,
                       final int[] slots) {
         prepare(regionFrom, to);
+        hitEnd = false;
 
         // Attempting stops once fewer bytes remain than the shortest match spans.
-        int lastStart = to - nfa.minLength;
+        // An unbounded search tries no start too near the end for the shortest match: it misses
+        // there, and a miss hit the end (ByteMatcher's rule). A bounded search, or an anchored
+        // attempt, tries those starts as well, up to the end's own for a nullable pattern: an
+        // attempt there that dies says whether it read the end.
+        int lastStart = startLimit == Integer.MAX_VALUE && !anchored
+                ? to - nfa.minLength
+                : Math.min(startLimit, to - Math.min(nfa.minLength, 1));
         // An input-anchored pattern cannot start past the region start, so the walk ends
         // there. Decided once, out here, so the line-anchored walk pays nothing for it.
         if (startAnchor == Nfa.ANCHOR_INPUT) {
@@ -219,6 +252,9 @@ public final class Backtracker {
                         continue;
                     }
                     case Nfa.ASSERT -> {
+                        if (Words.examinesEnd(Hir.Kind.VALUES[nfa.a[pc]], data, pos, to, reach)) {
+                            hitEnd = true;
+                        }
                         if (Words.assertionHolds(Hir.Kind.VALUES[nfa.a[pc]],
                                 data, regionFrom, to, pos, nfa.form)) {
                             pc++;
@@ -237,7 +273,12 @@ public final class Backtracker {
                 }
             }
 
-            // This path is done. Resume the most recent choice point, undoing what it wrote.
+            // This path is done. One that died at the end wanted a byte the region does not
+            // have, or tested for the end, so the outcome may depend on what lies past it.
+            if (pos >= to) {
+                hitEnd = true;
+            }
+            // Resume the most recent choice point, undoing what it wrote.
             if (stackSize == 0) {
                 return false;
             }

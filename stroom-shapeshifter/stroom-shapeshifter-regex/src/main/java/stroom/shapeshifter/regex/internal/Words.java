@@ -145,6 +145,27 @@ public final class Words {
         return form.decode(data, start, cursor);
     }
 
+    /// Whether evaluating `kind` at `pos` examines the region's end, so that its answer could
+    /// differ were the region longer: an end assertion at the end, or a word boundary whose
+    /// following character the end cuts. The start assertions look backwards and never do.
+    ///
+    /// @param reach the form's [ByteForm#reach()].
+    /// @return true if the answer may depend on what lies past `to`.
+    static boolean examinesEnd(final Hir.Kind kind,
+                               final byte[] data,
+                               final int pos,
+                               final int to,
+                               final int reach) {
+        return switch (kind) {
+            case START_INPUT, START_LINE, PREVIOUS_MATCH_END -> false;
+            case END_INPUT, END_LINE -> pos >= to;
+            // A word boundary reads the character after it.
+            case WORD_BOUNDARY, NOT_WORD_BOUNDARY, WORD_BOUNDARY_ASCII, NOT_WORD_BOUNDARY_ASCII -> reach == 1
+                    ? pos >= to
+                    : Utf8.reachesEnd(data, pos, to);
+        };
+    }
+
     /// Whether `kind` holds at `pos`. Shared by every engine — an assertion depends
     /// only on the data and the position, so one implementation serves them all — except
     /// `\G`, which depends on the search and is evaluated by the engines that support it

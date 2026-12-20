@@ -70,6 +70,10 @@ public final class FancyBacktracker {
 
         /// Where this search started, which is what `\G` asserts against.
         private int searchStart;
+
+        /// Whether the search, or any lookaround or atomic group within it, examined the
+        /// region's end; see [#hitEnd()].
+        private boolean hitEnd;
     }
 
     private final Nfa nfa;
@@ -77,6 +81,11 @@ public final class FancyBacktracker {
     private final int startAnchor;
     private final Context context;
     private final FancyBacktracker[] children;
+    /// The form's [ByteForm#reach()], for [#hitEnd].
+    private final int reach;
+
+    /// The last start a search may try; see [#limitStarts].
+    private int startLimit = Integer.MAX_VALUE;
 
     /// Whether each sub-program contains a SAVE at all. Most lookaround and atomic bodies
     /// capture nothing, and journalling the slot array around a nested match that cannot write
@@ -110,6 +119,7 @@ public final class FancyBacktracker {
         this.firstBytes = nfa.firstBytes();
         this.startAnchor = nfa.startAnchor();
         this.context = context;
+        this.reach = nfa.form.reach();
         this.children = new FancyBacktracker[nfa.subs.length];
         this.childWritesCaptures = new boolean[nfa.subs.length];
         for (int i = 0; i < nfa.subs.length; i++) {
@@ -130,6 +140,25 @@ public final class FancyBacktracker {
         this.markPos = new int[marks];
     }
 
+    /// Bounds the starts a search tries: none past `lastStart`, until bounded again.
+    /// [Integer#MAX_VALUE], the default, bounds nothing. `ByteMatcher`'s bounded search sets it and
+    /// puts it back. A bounded search is one begun at the region's start, so `\G` holds there, not
+    /// where the starts tried begin.
+    ///
+    /// @param lastStart the last start a search may try.
+    public void limitStarts(final int lastStart) {
+        this.startLimit = lastStart;
+    }
+
+    /// Whether the last [#search] examined the region's end, with the same contract as
+    /// [PikeVm#hitEnd()]. A lookahead's or atomic group's body counts: what it read decided the
+    /// outcome as much as the main path did.
+    ///
+    /// @return true if the outcome may depend on what lies past the region.
+    public boolean hitEnd() {
+        return context.hitEnd;
+    }
+
     /// Searches for a match, with the same contract as [PikeVm#search].
     ///
     /// @return the match end offset, or [PlanRunner#NO_MATCH].
@@ -141,9 +170,19 @@ public final class FancyBacktracker {
                       final boolean anchored,
                       final int[] slots) {
         context.steps = STEP_BUDGET;
-        context.searchStart = start;
+        // A bounded search is one begun at the region's start: `\G` holds there (see limitStarts)
+        context.searchStart = startLimit == Integer.MAX_VALUE
+                ? start
+                : regionFrom;
+        context.hitEnd = false;
 
-        int lastStart = to - nfa.minLength;
+        // An unbounded search tries no start too near the end for the shortest match: it misses
+        // there, and a miss hit the end (ByteMatcher's rule). A bounded search, or an anchored
+        // attempt, tries those starts as well, up to the end's own for a nullable pattern: an
+        // attempt there that dies says whether it read the end.
+        int lastStart = startLimit == Integer.MAX_VALUE && !anchored
+                ? to - nfa.minLength
+                : Math.min(startLimit, to - Math.min(nfa.minLength, 1));
         // An input-anchored pattern cannot start past the region start, so the walk ends
         // there. Decided once, out here, so the line-anchored walk pays nothing for it.
         if (startAnchor == Nfa.ANCHOR_INPUT) {
@@ -276,6 +315,9 @@ public final class FancyBacktracker {
                 }
                 case Nfa.ASSERT -> {
                     final Hir.Kind kind = Hir.Kind.VALUES[a[pc]];
+                    if (Words.examinesEnd(kind, data, pos, to, reach)) {
+                        context.hitEnd = true;
+                    }
                     final boolean holds = kind == Hir.Kind.PREVIOUS_MATCH_END
                             ? pos == context.searchStart
                             : Words.assertionHolds(kind, data, regionFrom, to, pos, nfa.form);
@@ -323,6 +365,10 @@ public final class FancyBacktracker {
                         while (end < to && table[data[end] & 0xFF] != 0) {
                             end++;
                         }
+                        if (end == to) {
+                            // The run stopped for want of bytes, not at one outside the class.
+                            context.hitEnd = true;
+                        }
                         context.steps -= end - pos;
                         if (end > pos) {
                             pushStar(pc, end, pos);
@@ -363,7 +409,12 @@ public final class FancyBacktracker {
                 default -> throw new IllegalStateException("unexpected instruction " + op[pc]);
             }
 
-            // This path is done. Resume the most recent choice point, undoing what it wrote.
+            // This path is done. One that died at the end wanted a byte the region does not
+            // have, or tested for the end, so the outcome may depend on what lies past it.
+            if (pos >= to) {
+                context.hitEnd = true;
+            }
+            // Resume the most recent choice point, undoing what it wrote.
             // A CLASS_STAR frame may itself be exhausted, so resuming is a loop.
             resume:
             for (;;) {
@@ -401,6 +452,7 @@ public final class FancyBacktracker {
                 // Lazy extension: one whole character longer, if the class allows it.
                 final int cur = stackPos[stackSize];
                 if (cur >= to) {
+                    // The continuation was tried at the end and died there, which said so.
                     continue resume;
                 }
                 if (table[data[cur] & 0xFF] == 0) {
@@ -409,6 +461,10 @@ public final class FancyBacktracker {
                 int grown = cur + 1;
                 while (grown < to && nfa.form.continuation(data[grown])) {
                     grown++;
+                }
+                if (grown == to) {
+                    // The character may continue past the region.
+                    context.hitEnd = true;
                 }
                 // Refuse only a character truncated by the region edge; on malformed input,
                 // byte granularity matches what the greedy scan does. A whole character ends
@@ -487,6 +543,7 @@ public final class FancyBacktracker {
                 (nfa.b[pc] & Nfa.BACKREF_FOLD) != 0,
                 (nfa.b[pc] & Nfa.BACKREF_UNICODE) != 0);
         if (consumed == Backrefs.TRUNCATED) {
+            context.hitEnd = true; // the reference may continue past the region
             return -1;
         }
         if (consumed >= 0) {

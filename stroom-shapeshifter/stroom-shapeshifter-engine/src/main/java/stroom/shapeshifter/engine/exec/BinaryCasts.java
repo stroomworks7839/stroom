@@ -28,6 +28,10 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// rather than a wrong number when a pattern bound it, and fails the match when a read did.
 final class BinaryCasts {
 
+    /// What a part of a match sequence returns in place of a cursor when the content ends before
+    /// it does: a miss that more bytes might have mended, so one the level's end decided.
+    static final int TRUNCATED = -2;
+
     private BinaryCasts() {
     }
 
@@ -58,8 +62,9 @@ final class BinaryCasts {
 
     /// A read at the cursor (design 39, D56): the cast's width measured from the bytes where
     /// they lie — a varint's by its high bits, the rest fixed — and its value made from them
-    /// into `into[group]`. Returns the cursor after it, or −1 when the bytes do not reach:
-    /// a truncated record, which fails the match as a short take does.
+    /// into `into[group]`. Returns the cursor after it; [#TRUNCATED] when the content ends
+    /// before the value does, a truncated record, which fails the match as a short take does;
+    /// or −1 for a varint that runs past ten bytes, which no more bytes would mend.
     static int read(final BinaryCast cast, final byte[] a, final int cursor, final int from, final int to,
                     final TypedValue[] into, final int group) {
         final int width;
@@ -74,14 +79,17 @@ final class BinaryCasts {
             while (i < to && i - cursor < 10 && (a[i] & 0x80) != 0) {
                 i++;
             }
-            if (i >= to || i - cursor >= 10) {
+            if (i - cursor >= 10) {
                 return -1;
+            }
+            if (i >= to) {
+                return TRUNCATED;
             }
             width = i - cursor + 1;
         } else {
             width = cast.width();
             if (cursor + width > to) {
-                return -1;
+                return TRUNCATED;
             }
         }
         into[group] = apply(cast, a, cursor, width);
