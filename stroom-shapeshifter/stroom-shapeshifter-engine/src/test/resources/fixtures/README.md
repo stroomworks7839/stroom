@@ -22,7 +22,7 @@ so when a phase of the port makes one work the build breaks until the line is pr
   configurations; four (003, 007, 009, 019) are structured — element, attribute, namespace —
   because a text configuration cannot trim as DS3 does or wrap as Saxon does, and those four
   are the migration's output, which this family's bodies always were.
-- **`projects/`** — 43 end-to-end fixtures with their own inputs and expected output. Three
+- **`projects/`** — 46 end-to-end fixtures with their own inputs and expected output. Four
   read Parquet and are marked `ELSEWHERE`: the pipeline module's `TestParquetFixtures` runs
   them, since it has Parquet's reader and the engine's tests are kept free of Hadoop (design 42
   PQ4). It reads this ledger for them, so one marked to run elsewhere is not forgotten.
@@ -79,7 +79,9 @@ so when a phase of the port makes one work the build breaks until the line is pr
   `parquet_nested`, a struct column and a list of structs, each dispatched to a `record` mode, a
   row with no list and one with an empty list among them, Snappy-compressed; and
   `parquet_logical_types`, each annotation design 42's PQ2 spells, a row of ordinary values and
-  a row of edges, zstd-compressed. The two new inputs are written by the Parquet module's
+  a row of edges, zstd-compressed. A fourth came with design 51 step 4f: `parquet_cities_walked`,
+  `parquet_cities` with its events walked by `for-each`, each row an item read whole by `get`.
+  The inputs of `parquet_nested` and `parquet_logical_types` are written by the Parquet module's
   `TestParquetFixtureInputs`, which checks that each reads as its generator writes it; their
   goldens were checked by hand.
 

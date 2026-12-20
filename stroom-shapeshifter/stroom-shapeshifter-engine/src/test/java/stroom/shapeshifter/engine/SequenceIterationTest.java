@@ -145,6 +145,30 @@ class SequenceIterationTest {
     }
 
     @Test
+    void anAbsentValueInsertsNothing() {
+        // As an append: the value was not there, so there is nothing to put in the list, which
+        // stays empty (a hole would count)
+        final String json = """
+                {"name": "t", "version": 5,
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
+                   "declarations": [{"name": "items", "type": "list"}],
+                   "match": "source",
+                   "body": [
+                     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                       "mode": "doc"}},
+                     {"value-of": {"parts": [{"size": {"of": "items"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "doc",
+                   "declarations": [{"name": "never", "type": "scalar"}],
+                   "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+                   "captures": [{"name": "never", "select": {"group": 2}}],
+                   "body": [{"insert": {"name": "items", "position": 1, "select": {"parts": [
+                      {"capture": {"var_id": "never", "group": 0}}]}}}]}]}
+                """;
+        assertThat(run(json, "a\nb\n")).isEqualTo("0");
+    }
+
+    @Test
     void anAbsentValueAppendsNothingRatherThanAHole() {
         // The optional capture never matches, so the list stays empty and the iteration has
         // nothing to walk: the value was not there, so there was nothing to add. (A capture

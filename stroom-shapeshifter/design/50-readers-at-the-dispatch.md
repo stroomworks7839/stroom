@@ -1053,6 +1053,8 @@ templates the read reaches, are among what it refuses, named for the template. T
 nothing more of the server while it is open; a route or option the format refuses is said when
 the document is validated, as a pattern that cannot compile is.
 
+*Amended by design 58 (2026-12-20, K14): step 4c's "a mode reads one kind, records or bytes, its first template's" is not the rule. The kind is no template's by position: a mode that holds a path template holds only paths, beside named templates and the document's, whichever is listed first (`TemplateUses.refuseMixedModes`); a mode with no path may mix byte and value templates (design 51 §6.1 and §11.4 step 4b1).*
+
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 4a | **The formats told** (Q-E1). `ShapeshifterFormats` shared, its `Format`s, `Option`s and `OptionType`; `GET /formats` from Stroom's registry, in the order of their names. | stroom-core-shared; pipeline `ShapeshifterResourceImpl` | pipeline `check`: the three formats listed, a test format's options with them |

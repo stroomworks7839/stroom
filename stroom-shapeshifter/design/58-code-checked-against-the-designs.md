@@ -1,7 +1,8 @@
 # Design 58 — The code checked against the designs
 
 Status: check done 2026-12-20 (design 57 pass 2); §5.1 ruled 2026-12-20, every question as
-proposed (§5.2). No code or design has been changed yet.
+proposed (§5.2). Step 1 is built (§5.3, 2026-12-20); the code fixes of steps 2 to 5 are
+not.
 
 ## 1. Why, and how
 
@@ -152,7 +153,38 @@ behaviour changes (57 §6 item 4).
 
 1. Design corrections (the §5 list, and the answers of §3 into 51 §6.1, 14's tunnel row, 16's
    "per sequence", 55 §8's D35 note) and the pins: one step, reviewed.
+   *The design corrections are applied, 2026-12-20, each as a mark citing this design: K14 and K20
+   (51 §6.1 and §11.4 step 4b1, 50 §18 step 4c, 57 §5.1 and §6.1), K15 (11 §8), K16, K17, K18 and
+   K27 (38 §3, §3a, §3b, §5, §6; 00-decisions D53), K10's "child stores" and quoted line (18 §5.2,
+   §5.5, §5.7, §8; the parameters and declarations half marked open), K7 (18 §5.12.4 and Q16), K12
+   (47 §7.11), K21 (docs/02-native-readers.md), K22 (20 §5 and §10 S3), K23 (21 Appendix A), K24
+   (29 §8 phase 5; 33), K25 (30), K26 (27 §2.1), 14's tunnel row, 16's "per sequence" and 55's two
+   D35 notes; and in `53-rulings-ledger` the rows 20/S3, 21/AppA, 57/Q5, 18/Q16, 18/§5.12.4,
+   18/§5.7-a and 00/D53, the new rows 58/Q1 to 58/Q12, and the index at its head. The pins, and
+   the stale comments and test names in the code, are not part of this.*
 2. The engine fixes: K1, K5, K3, K4, K9, the K8 lint with 57/Q11, K15, K6.
 3. The filter's processing instructions (K11).
 4. The editor: K2, K7's retirement, K12's tooltip.
 5. docs/03's pattern tree (K13).
+
+### 5.3 Step 1, built (2026-12-20)
+
+The design corrections are as the line under step 1 records. The rest of step 1:
+
+- **Pins**, each new and passing: `TestProject#aSourceThatSaysNothingHasTwentyThousandBytes`;
+  `TestTraceRecorder#noMoreAttemptsAreKeptThanTheCap` (20,000 kept, every one counted);
+  `SequenceIterationTest#anAbsentValueInsertsNothing` (the list's size stays 0; letting an absent
+  value through fails it); `StrictDispatchTest#underLaxAOnePartSequenceMatchesOnlyAtTheCursor`
+  (K17: the same pattern searches as a tree and does not as a sequence's one part);
+  `TestWholeStream#theLimitIsTwoHundredAndFiftySixMebibytes`;
+  `Ds3ImportTest#aMigratedConfigurationIsVersionThreeAndDispatchesLax`.
+- **Stale comments**: `InputWindow` and `Level` no longer say a record up to half the buffer is
+  always matched whole (design 53 W12): the refill only bounds copying, and whether a record fits
+  is the pass's rule (design 54 §12). `EngineVars` says design 16 brought `is-first`/`is-last`
+  back; `Kind` and `Arguments` speak of a collection, not a store; `TestParquetRecords`' comment
+  says why a row has no group 0; the fixtures README counts 46 projects and four Parquet ones.
+- **Test names** that kept "Store": `newMatchSequenceClearsTheCapturesList`,
+  `templateThatNeverMatchesLeavesItsVariableUntouched`,
+  `sequenceArgumentReceivesEveryEntryOfTheNamedList`, and the ledger rows that cited the last.
+- **Not pinned:** `Ds3Parser`'s silent clamp of a `bufferSize` above 100,000,000, which no design
+  states; left for the owner.

@@ -394,7 +394,9 @@ else is passed over as it is read, not built. A record is built whole only where
 it whole: its group 0, its image, a walk's items, and events handed on to where the compile cannot
 see what reads them.
 
-What one JSON or XML record holds is bounded: a value's text, a record's image, or a record kept to
-be copied, of more than 256 MiB makes the record unreadable. A Parquet file is read by seeking, one
+What one JSON or XML record holds is bounded, and past a bound the record is unreadable. A record's
+image is bounded at 256 MiB, counted in bytes. A value's text and a record kept to be copied are
+bounded at the same number, 268,435,456, counted in characters, a kept record counting one more for
+each event it holds. A Parquet file is read by seeking, one
 row group at a time, and of it the column chunks of the columns read: what that holds is set by how
 the file was written, its row groups' size, and is not bounded by Shapeshifter.

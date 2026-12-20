@@ -114,6 +114,23 @@ class StrictDispatchTest {
                 m.text().contains("failed to match from the start"));
     }
 
+    /// Under lax a pattern tree searches past the cursor, but the same pattern as the one part of a
+    /// match sequence frames a record at the cursor and never searches: a sequence is not the
+    /// one-part case of a single pattern.
+    @Test
+    void underLaxAOnePartSequenceMatchesOnlyAtTheCursor() {
+        final String single = """
+                {"id": "00000000-0000-0000-0000-000000000002", "name": "field", "mode": "row",
+                 "match": {"pattern": {"regex": "x=[0-9]"}},
+                 "body": [{"text": "[S]"}]}""";
+        final String sequence = single.replace("{\"pattern\": {\"regex\": \"x=[0-9]\"}}",
+                "{\"parts\": [{\"pattern\": {\"regex\": \"x=[0-9]\"}}]}");
+
+        assertThat(run(project(4, "lax", single), "junk x=1").output()).isEqualTo("[S]");
+        assertThat(run(project(4, "lax", sequence), "junk x=1").output()).isEmpty();
+        assertThat(run(project(4, "lax", sequence), "x=1").output()).isEqualTo("[S]");
+    }
+
     /// What an eater searches past under lax was not eaten, and is reported as any skip is (design 53
     /// W9): only its own match is the authored skip.
     @Test

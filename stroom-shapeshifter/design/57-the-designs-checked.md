@@ -218,6 +218,9 @@ Every question as proposed above, with these words:
   every node, near to the third layer D35 forbids. Not measured: an editor run and a production
   run sharing a JVM, where the timing sites see two receivers. 55 Q1 closed by this.
 - **Q5** to what the code does, found in pass 2.
+  *Closed by design 58 §3 (2026-12-20, K14 and K20): a mode that holds a path template holds only
+  paths, beside named templates and the document's; a mode with no path may mix byte and value
+  templates; a value template is refused in the mode a looping document dispatches its input into.*
 - **Q6** `substring` 1-based outright; the DS3 migration rewrites a version-3 configuration's calls;
   `version` changes nothing.
 - **Q7** the `log` function at FATAL stops the run, as `emit-error` at FATAL does.
@@ -275,6 +278,9 @@ Left for later, by the agents' reports:
   these corrections; they are a dated count and are left.
 - 31 §5 (a compiled switch on bytes) stays "unclear": never built and never ruled.
 - 57/Q5 (mixed-kind modes) waits for pass 2; 55/Q7's key spelling is still to be put to the owner.
+  *Amended by design 58 §3 (2026-12-20): 57/Q5 no longer waits; pass 2 found the rule, and 51 §6.1
+  and the ledger's row carry it.*
 - One observation for the owner, not acted on: under design 35's dynamic resolution a declared
   variable is seen by descendant executions, which may meet XSLT's tunnel parameters, scored a
   gap in 14 (L15).
+  *Answered by design 58 §3 (2026-12-20): yes by mechanism, within three limits; 14's row is marked.*

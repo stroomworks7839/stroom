@@ -483,8 +483,8 @@ final class Level {
 
         while (!window.isEmpty() || window.belowHalf()) {
             if (window.belowHalf()) {
-                // DS3's refill: never a pass over less than half a window while input remains, so
-                // that no record up to half the buffer is cut by where the buffer fell (design 53 W12)
+                // DS3's refill: never a pass over less than half a window while input remains. What
+                // a record cut by the window's end gets is the pass's rule below, not this (design 54 §12)
                 window.refill();
                 if (window.isEmpty()) {
                     break;

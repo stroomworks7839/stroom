@@ -3,7 +3,8 @@
 Status (design 57, 2026-12-20): built (decided 2026-08-21 in full, [D36](00-decisions.md); E20),
 partly superseded. Current: the five modes with strict the default whatever the version (§10.3),
 eaters and the `consume` marker (§3; Rulings 2, 3, 8), a fatal `emit-error` stopping the run (Ruling
-4), lints as warnings (§8). Not current: zero-advance as error-and-exit (§7, Ruling 6) is no match
+4), lints as warnings (§8; only the line-anchor lint is built, for a regex template, and the `.*`
+lint never was: design 58 K15, with Q11 ruled, not built). Not current: zero-advance as error-and-exit (§7, Ruling 6) is no match
 and a warning (design 54 §14.2); lax's first-in-list winner (§5, §7, §10.1) is the earliest-starting
 match (design 54 Q2); an `any` or `classify` root (§8b) is refused (53/W11); guards (§6, §7) went
 with design 51 M3 and the `Peek` step with design 38 phase 4; `substring`'s version gate (§10.3) is
@@ -190,6 +191,10 @@ pattern or restructuring as classify-then-consume — both of which say what the
 
 In strict groups, `leadingAnchor()` stops buying speed — the anchored *question* carries the
 anchoring, whatever the pattern says. It becomes a **validator**:
+
+*Amended by design 58 (2026-12-20, K15): the `.*` lint of the first bullet below was not built. The one lint is the line-anchor lint: a regex template whose pattern is LINE-anchored, in a mode dispatched strict or lexer, draws a warning (`TemplateUses.lintDispatch`). It does not look inside a pattern tree.*
+
+*Ruled 2026-12-20 (design 58 Q11), not yet built: a pattern tree whose leading node is a line-anchored regex draws the same warning as a regex template.*
 
 - A strict-group pattern that opens `.*` or is LINE-anchored (`(?m)^`) probably expects to
   search; warn with the template's name: *in a strict group this matches at the cursor only —

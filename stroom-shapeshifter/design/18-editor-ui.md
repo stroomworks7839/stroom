@@ -6,7 +6,10 @@ variable model of §5.1 to §5.4, read with §5.11 to §5.13 (ruled 2026-11-16 a
 restate the panes' marks. Not current: §5.6's step builder, library, dialogs and guard (design 44
 §1, §3, §4, §5p; design 47 §3 B, D, E; design 51 M3); §5.5's quadrant and twelve-hue ring (design
 47 §3 E; §5.13.7); §4's callback signatures (§7's answered notes); §10's library and native-records
-rows (design 44 §3a; design 51 §5, §6.1). §5.10 keeps the first framing, the privileged source
+rows (design 44 §3a; design 51 §5, §6.1); the "child stores" of §5.2, §5.5 and §8's wireframe
+(design 35: no stores; design 58 K10); the Ctrl/Cmd-click jump to the deepest match of §5.4,
+§5.11.3, §5.12.4 and Q16 (retired, design 58 Q6). Open: whether the variables pane shows parameters
+and declarations (design 58 K10). §5.10 keeps the first framing, the privileged source
 pane, as a record of why it failed.
 
 Written 2026-08-25 from three surveys: the the prototype Leptos editor as it actually shipped,
@@ -215,6 +218,10 @@ dispatch this template"; the match tree answers "what did". Both are views; neit
 new artifact — the model stays `Project`, the executable stays `CompiledProject`.
 
 ### 5.2 A match is a frame
+
+*Amended by design 58 (2026-12-20, K10): the stores of this section ("the store is the sequence type"; a child level's captures accumulating in stores the parent sees as sequences; "what its children stored") are superseded by design 35: there are no stores, and a child's bindings do not outlive it.*
+
+*Open (design 58 K10): the pane shows captures only; whether it shows parameters and declarations is for the owner.*
 
 The editor's world is **variables, not an input**. A template never sees "the input" — it
 is handed a value by the dispatching apply-templates and matches against that. At the
@@ -444,6 +451,8 @@ consumed *and* the output it wrote. That third link is what makes the removal a
 simplification rather than a loss; the information did not go away, it stopped being drawn
 all the time.
 
+*Amended by design 58 Q6 (ruled 2026-12-20, K7): the Ctrl/Cmd-click jump to the deepest match is retired, never built; a click descends one level and the keys reach the rest.*
+
 **A point and a click are about the match at *this* level** (2026-08-28, the owner). The box you
 see is the **immediate child template's**, in that template's own colour, however deep the
 pointer happens to be inside it; clicking steps into that child, one level at a time. The
@@ -580,6 +589,10 @@ already does context-windowed fetching around a highlight; same idea, client-sid
 replaced, the template at full height on the left and input, variables and output one under another
 on the right; the note of 2026-11-18 below is the arrangement that stands, and the rest of the
 section stands.*
+
+*Amended by design 58 (2026-12-20, K10): the "child stores" item of the pane's list below is superseded by design 35 (no stores; a child's bindings do not outlive it). As built, the pane has one section per frame on the cursor's path, "This match" and then "Outer scope · <frame>" for each ancestor, each listing that frame's captures.*
+
+*Open (design 58 K10): the pane shows captures only; whether it shows parameters and declarations is for the owner.*
 
 **Four quadrants** (revised 2026-08-28), all centred on the frame:
 
@@ -1112,7 +1125,7 @@ Because nothing works without data, the empty states are designed, not accidenta
   frame on the path bound anything the lines stack, and two levels of nothing in a column read
   as a pane that has failed rather than as a frame that genuinely binds nothing. So where every
   section is empty the pane drops the sections and says "No name is in scope at the selected
-  frame." in the line it already keeps for having nothing to show — the same line it shows
+  match." in the line it already keeps for having nothing to show — the same line it shows
   before a run. The sections come back whole the moment any frame on the path binds one, so
   this fires only in the case that misreads. The general form is §5.12.1's, applied to prose
   instead of to a channel: one thing to say, said once.
@@ -1341,6 +1354,8 @@ of yours* — which is exactly what a reader at a frame wants to know, and what 
 of rule were failing to say.
 
 #### 5.11.3 Navigation — one level per click
+
+*Amended by design 58 Q6 (ruled 2026-12-20, K7): the Ctrl/Cmd-click jump to the deepest match is retired, never built; a click descends one level and the keys reach the rest.*
 
 Unchanged from §5.4 and restated for completeness: a click descends **one level at a
 time** into the match under the pointer, and Ctrl/⌘-click still jumps to the deepest.
@@ -1646,6 +1661,8 @@ Two implementation notes that are really design constraints:
   anything and the class follows that.
 
 #### 5.12.4 Navigation: one level per click, and the pane picks the instance
+
+*Amended by design 58 Q6 (ruled 2026-12-20, K7): the Ctrl/Cmd-click jump to the deepest match is retired; it was never built. A click descends one level and the keys reach the rest. The same holds where §5.4 and §5.11.3 say Ctrl-click "still jumps to the deepest".*
 
 A click descends one level into the thing under the pointer; Ctrl/⌘-click jumps to the
 deepest. The click also moves the template selection, so the strip shows the template that
@@ -2063,6 +2080,10 @@ capture and the stepping mount will place all but the root's until the window is
 arrows at the crumb's head) and design 44 §1 and §5p (the workbench: a kind picker, no tabs and
 no step builder).*
 
+*Amended by design 58 (2026-12-20, K10): the wireframe's "child stores" rows are superseded by design 35 (no stores); as built the pane's sections are "This match" and one "Outer scope" for each ancestor frame.*
+
+*Open (design 58 K10): the pane shows captures only; whether it shows parameters and declarations (the wireframe's "params" row) is for the owner.*
+
 Main editor (Phase B "Design" tab). The interactive version of this — cursor, breadcrumb
 steppers, both variable panes, content-variable highlighting, capture hover-linking and
 output attribution actually working — is
@@ -2143,7 +2164,7 @@ mechanics:
 | Q12 | How should a card editor commit or cancel? | **Live commit everywhere, Escape reverts** (§5.6) — the ✓/✕ pair goes, and the snapshot covers structural edits as well as text. **Amended 2026-11-23: a card is a draft**, taken with Enter or OK and dropped with Escape or Cancel (design 47 D); the ✓/✕ pair stays gone. |
 | Q13 | How far should dragging an instruction go? | **Within a list, and into or out of a branch** — the move you want when something should become conditional. Keyboard equivalents are mandatory, not optional (§5.6). *Amended by design 47 §3 E (2026-11-18): the keyboard's moves are the body toolbar's buttons, not Alt and an arrow.* |
 | Q14 | What should Back/Forward restore? | **Frame + selected template** (§5.3), so a nav-panel click is undoable. |
-| Q16 | Should a point and a click in the content pane mean the deepest match, or the one at this level? | **This level**, in the immediate child template's colour, so the structure is discovered by descending it (§5.4). Ctrl-click keeps the deep jump. |
+| Q16 | Should a point and a click in the content pane mean the deepest match, or the one at this level? | **This level**, in the immediate child template's colour, so the structure is discovered by descending it (§5.4). Ctrl-click keeps the deep jump. *Amended by design 58 Q6 (ruled 2026-12-20, K7): the Ctrl/Cmd-click deep jump is retired; it was never built.* |
 | Q15 | What should the content pane draw permanently — it had four channels answering two questions? | **The capture tint, and nothing else** (§5.4): a faint dotted rule in the same colour covers whitespace captures, match extents are revealed by pointing at them or at their template, and nothing fills. The owner's scheme; my own proposal had kept depth-graded match lines, which was still two channels for one question. *Amended by §5.11 (ruled 2026-11-16) and §5.12.3 (2026-11-17): a rule under the current level's captures, and no dotted rule.* |
 
 **Third round, ruled 2026-11-11** — from a pass over the content pane's marks and the

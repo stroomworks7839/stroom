@@ -7,7 +7,11 @@ match (D52) and the explode (D53). Not current: a match of parts is spelt `{"par
 (§3); the framing verbs are three with `read` (design 39, D56); the project's `patterns` library is
 built (design 44 §3a) and the printer is in the engine (design 43 §8 Q2); Parquet is read by a
 native reader (design 42 §9d). "The match sequence" here is the match's parts, and `sequence` is
-also a pattern node (§2). The match kinds as they stand are design 51 §6.1.
+also a pattern node (§2). The match kinds as they stand are design 51 §6.1. Also not current
+(design 58, 2026-12-20): an unsigned 64-bit cast and the `boolean` spelling of the byte boolean
+(§3: none, and `bool8`); "the tree is canonical" as what is stored (§3a: a regex is a stored kind,
+design 44 §1); a one-part sequence as a single-pattern match (§3b, §5: it is anchored at the cursor
+and never searches). §6's budget counted matching vocabulary; `groupSpans` is outside it (58/Q9).
 
 *Proposed 2026-09-16 as design 37 phase 9's output, on the owner's reading of what the step
 layer was for and what has changed since it was built.*
@@ -121,6 +125,8 @@ that nothing wants. So the count is a verb in the template, and the library stay
 additions. The in-match count instruction is kept in reserve for a case that needs a length
 *inside* a choice or a repeat, which no fixture and no corpus does.
 
+*Amended by design 58 (2026-12-20, K16): there is no unsigned 64-bit cast, because an integer value is a signed long (`TypedValue.Integer`) and could not hold one; the `ReadNumeric` row's "`int8/16/32/64`, signed or not" above holds for 8, 16 and 32 bits only. The byte boolean is spelt `bool8`, not the `boolean` of the fixtures described in "What phase 1 read". The built names, as a configuration spells them (`BinaryCast`): `uint8`, `int8`; `uint16le`, `uint16be`, `int16le`, `int16be`; `uint32le`, `uint32be`, `int32le`, `int32be`; `int64le`, `int64be`; `float32le`, `float32be`, `float64le`, `float64be`; `varint`; `zigzag`; `bool8`; `position`.*
+
 **The binary casts.** A capture today can be cast `as` string, number, integer, double or
 boolean. Binary values are the same idea over bytes: the bytes a label matched, read as a
 signed 32-bit little-endian integer, or a varint. They live where `as` lives — on the capture,
@@ -200,7 +206,11 @@ view, never the store.
 
 **Fidelity, and the oracle.** Explode then render preserves *meaning* exactly — both sides
 compile to the same plan, which is the identical-plan pin `CombinatorTest` already holds — and
-does not preserve text: `[a-z]+` and `[a-z]{1,}` are one plan. **The tree is canonical**: it is
+does not preserve text: `[a-z]+` and `[a-z]{1,}` are one plan.
+
+*Amended by design 44 §1 (built 2026-09-21; marked by design 58, 2026-12-20, K27): a regex is a stored kind of match (`MatchExpression.Regex`) and stays one; it is exploded only when the author chooses the pattern-tree kind, and only the current kind is in the document.*
+
+**The tree is canonical**: it is
 what the configuration stores; a regex typed in is exploded on import, with names arriving
 through named groups; the regex shown is a rendering, and an edit to it re-explodes, through
 which labels survive as named groups and `ref`s do not unless the tree is kept. The gate is a
@@ -288,7 +298,11 @@ last. Nothing backtracks across parts, which is right for a format; everything i
 is the regex engine. Lengths come from labels in earlier parts or from variables, through the
 engine's casts, so the library never sees a number. Fewer bytes than a take asks for fails
 the match, which is what a truncated record should do, and the window refills or reports as
-for any failed root match. A single-pattern `match` is the one-part case, so the common
+for any failed root match.
+
+*Amended by design 58 (2026-12-20, K17): a one-part sequence is not a single-pattern match. It runs its pattern anchored at the cursor and never searches, under every dispatch; only a regex and a pattern tree search (author documentation, `docs/03-matches-and-conditions.md`, "Dispatch").*
+
+A single-pattern `match` is the one-part case, so the common
 configuration does not change shape. The level's driver for this is three kinds and a loop,
 against the twenty-four kinds and six combinators of the interpreter it replaces.
 
@@ -356,6 +370,8 @@ independent writer rather than by one we wrote ourselves.
 as the standard library. Amended by design 39 §4 (D56, 2026-09-17): the level's loop has a third
 verb's arm, `read`.*
 
+*Amended by design 58 (2026-12-20, K17): "a one-part sequence is the regex arm alone" below holds for the pattern's compilation only. A sequence's pattern is matched anchored where the last part ended (`Level.partsMatch`), so a one-part sequence runs its pattern anchored at the cursor and never searches, unlike a single-pattern match (`docs/03-matches-and-conditions.md`, "Dispatch").*
+
 A match sequence compiles part by part: each `pattern` → the library's `Matcher` tree (a
 direct mapping, node for node, references resolved against the standard library) →
 `Lowering.lower` → the plan →
@@ -373,6 +389,8 @@ boxed integer per read, the list, the span copy — goes with it; a match produc
 slices of the span, as every regex match does since design 37 phase 3.
 
 ## 6. What the regex library gains, and no more
+
+*Amended by design 58 (2026-12-20, K18; ruled Q9): the budget of three counted matching vocabulary for this design. `BytePattern.groupSpans` and its `GroupSpan`, where each capturing group sits in a pattern's text, is a reporting API for the editor and outside the budget (00-decisions D53). `hitEnd()` and the bounded search are design 54's ruled additions.*
 
 1. `Matcher.Peek(body)` and `Matcher.Not(body)`, lowering to `Hir.Look(body, behind=false,
    negated)` — the HIR node exists; the combinators are two records, two factory methods and

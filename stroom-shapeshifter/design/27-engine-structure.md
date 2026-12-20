@@ -133,6 +133,8 @@ which way it goes rather than carry both into `Body` and call it structure.
 
 ### 2.1 `exec` after the split
 
+*Amended by design 58 (2026-12-20, K26): the five classes below remain the run's spine, and `Body` still constructs its `Level`. `exec`'s full membership today is design 55 §2.2: the registry and frames from design 30 (`VarRegistry`, `Frames`, `CompiledRefs`), and `ConditionEvaluator`, `StreamComparison`, `Folds`, `ValueRecords` and `Output` from designs 35, 50 and 51, with `MessageLog`, `BinaryCasts`, `AbortRun` and `StreamRefused`. The `Body` row's "key indexes" went with design 35 §5.*
+
 | Class | Purpose | Comes from |
 |---|---|---|
 | `InputWindow` | The sliding window over the stream: fill, compact, blank the tail, probe exhaustion with one byte of pushback, the byte-order mark read once. Owns the byte array and the cursor; knows nothing about templates. | `stream`'s window half, `fill`, `fillAndBlankTail`, `compact`, `probeExhausted`, `read`, the two byte-order-mark sites |

@@ -243,7 +243,8 @@ class TestParquetRecords {
                 integer(1));
         assertThat(reads.get(2).groups()).containsExactly(null, TypedValue.of("Berlin"), integer(3_700_000),
                 integer(3));
-        // No bytes are a row's own (ruling 2): no group 0, and no place
+        // A pick that reads no record is given no group 0, and no bytes are a row's own
+        // (ruling 2), so no place
         assertThat(reads).extracting(Read::start, Read::end)
                 .containsOnly(tuple(Records.NOWHERE, Records.NOWHERE));
     }

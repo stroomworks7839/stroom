@@ -217,9 +217,14 @@ Readers stay plug-ins, installed as they are now, and become functions to the au
 | a structured item: a reader's stream, a record, a built map or list | a path pattern | `path`, a route, with `conditions` (§6.3) |
 | a plain value: a number, a string, a date | a value match | `value`, any plain value or one of a type, with `conditions` over `.` (M19) |
 
-*Amended by §11.4 step 4b1 (2026-12-10): a value or byte template beside a path in a mode is refused, "a mode reads one kind". Which text stands is ruled to what the code does, found in pass 2 (design 57 Q5, 2026-12-20).*
+*Amended by §11.4 step 4b1 (2026-12-10): a value or byte template beside a path in a mode is refused, "a mode reads one kind". The rule in full is §11.4's "Decided here" bullets under "Built, 4b1", confirmed against the code (`TemplateUses.refuseMixedModes`) in pass 2 (design 57 Q5, closed by design 58 §3, K14 and K20, 2026-12-20), and the sentence below now states it.*
 
-A mode may hold templates of more than one kind; the item decides which are tried. Every kind
+A mode that holds a path template holds only paths, beside templates with no match, called by
+name, and the document's: a byte or value template beside a path is refused at compile, "a mode
+reads one kind". A mode with no path may mix byte and value templates, a value template being
+offered the value only while nothing of it has been eaten or excised. A value template is refused
+in the mode a document that loops over its input dispatches that input into (the default mode
+where no document template dispatches it); a stream root is exempt: its dispatches are dispatches like any other's. Every kind
 takes `conditions`. `record` goes: it is a `path` of one step. `named` goes as a kind: a named
 template is a template with no match, called by name (M11). `source`, the document's template,
 matched once with its body split around the loop over the input, and `all`, which takes the
@@ -1103,6 +1108,8 @@ reads 2.0% slower in all three rounds (−1.0, −2.2, −2.9), inside the sprea
 (1420 to 1648 ops/s); its inlining is otherwise identical, `offer` grown from 701 to 744 bytes,
 `guarded` inlined as before. `win_sec_strict` run reads 3.0% faster in all three, with no
 mechanism, which puts the code-layout noise of a one-line change at about that size.
+
+*Amended by design 58 (2026-12-20, K14 and K20; closes design 57 Q5): which kinds a mode may hold is the rule of the "Decided here" bullets below, as the code has it. A mode that holds a path template holds only paths, beside named templates and the document's; a mode with no path may mix byte and value templates, a value template being offered the value only while nothing of it has been eaten or excised; a value template is refused in the mode a looping document dispatches its input into. §6.1 now says the same.*
 
 **Built, 4b1, 2026-12-10.** 4b was split in two. 4b1 is the model, the compiler and the editor;
 4b2 teaches the JSON, XML and Parquet readers to walk several routes at once, and until it is built

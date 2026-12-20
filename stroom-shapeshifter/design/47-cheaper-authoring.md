@@ -1173,6 +1173,8 @@ fixed. Each of the first four has a unit test that fails without its fix.
 
 ### 7.11 G, done — 2026-11-19
 
+*Amended by design 42 F5 and design 51 §11.4 step 4b1 (marked by design 58, 2026-12-20, K12): the line also offers path, which is its kind alone; its route is the workbench's.*
+
 The Match line opens on a delimiter as it does on a regex. Opened, it is the kind box —
 *regex* or *delimiter* — and then that kind's fields: a regex's pattern, or a delimiter's
 separator and the container either side of it, spelt with `ControlEscapes`. Every other kind

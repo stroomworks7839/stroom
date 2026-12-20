@@ -44,6 +44,12 @@ class TestWholeStream {
         return Records.unreadable("opened");
     };
 
+    /// The most a format reads whole is 256 MiB, the figure the author docs give.
+    @Test
+    void theLimitIsTwoHundredAndFiftySixMebibytes() {
+        assertThat(WholeStream.LIMIT).isEqualTo(256 * 1024 * 1024);
+    }
+
     @Test
     void aStreamOverMemoryIsHandedOnAsTheRegionItIsOverNotCopied() {
         final byte[] data = bytes("0123456789");

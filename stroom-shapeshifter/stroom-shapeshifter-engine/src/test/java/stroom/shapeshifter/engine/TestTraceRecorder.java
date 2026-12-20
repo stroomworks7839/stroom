@@ -93,6 +93,19 @@ class TestTraceRecorder {
         assertThat(recorder.attempts()).hasSize(1);
     }
 
+    /// The attempts kept stop at 20,000, the rest still counted.
+    @Test
+    void noMoreAttemptsAreKeptThanTheCap() {
+        final TraceRecorder recorder = new TraceRecorder(10, Long.MAX_VALUE, 100, 100);
+        for (int i = 0; i <= TraceRecorder.ATTEMPT_CAP; i++) {
+            recorder.stopTiming(Instrument.ROOT_FRAME, "t", recorder.startTiming(), false, 0, 0);
+        }
+
+        assertThat(TraceRecorder.ATTEMPT_CAP).isEqualTo(20_000);
+        assertThat(recorder.attempts()).hasSize(TraceRecorder.ATTEMPT_CAP);
+        assertThat(recorder.attemptsSeen()).isEqualTo(TraceRecorder.ATTEMPT_CAP + 1);
+    }
+
     @Test
     void anAttemptIsKeptWhereItIsTriedInWhatIsShownOrLiesNowhere() {
         final TraceRecorder recorder = new TraceRecorder(10, Long.MAX_VALUE, 100, 100);

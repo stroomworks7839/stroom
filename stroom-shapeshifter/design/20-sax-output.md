@@ -6,7 +6,8 @@ at §4B (the instructions do not change, the sink interprets bytes by the contai
 Drives [E31](../stroom-shapeshifter-engine/ISSUES.md); answers the concrete
 half of [E15](../stroom-shapeshifter-engine/ISSUES.md), which had been `blocked` on
 [D10](00-decisions.md) since the port began. Current: the structured emitters and the sink (§4B,
-§5, §6; S3, S4, S5, S8, N1, N2), with S2 as amended by D41 and N3 by design 21 Phase 3 (P1, P2).
+§5, §6; S4, S5, S8, N1, N2), with S2 as amended by D41, S3 by design 21 Phase 2b (the author
+spells the prefix and the engine never chooses one; design 58 K22) and N3 by design 21 Phase 3 (P1, P2).
 Not current: parse-and-forward (§4 Options A and C, §9 phase 1, S1, S7), replaced by design 24 §2
 (D42); S6's "the engine never refuses", amended by design 24 §5; `OutputSink.of` (§3), removed by
 design 27 §6 ruling 8.
@@ -185,6 +186,8 @@ current answer:
 3. **What about the fixed pair?** DS3's output always binds the default prefix to `records:2`
    and `xsi`. A migrated configuration should keep doing exactly that.
 
+*Amended by design 21 Phase 2b (as built; marked by design 58, 2026-12-20, K22): the engine never chooses a prefix. The author spells the prefix in the element's name; the engine declares that prefix to the given namespace unless a binding in scope already says so, and never invents one. The rest of the paragraph stands.*
+
 **Ruled (S3, S4).** An `element` instruction names its namespace URI and the engine chooses or
 reuses the prefix; an explicit `namespace` instruction exists for authors who need a particular
 prefix — because downstream XSLT may match on it — and the migration uses it to keep DS3's fixed
@@ -300,6 +303,9 @@ N1–N3 followed from the middle position and N3 was re-ruled with S8.
 3. **S3 — Element-declared namespaces with engine-chosen prefixes, plus an explicit
    `namespace` form** (§5). Migrated configurations keep DS3's `records:2` / `xsi` pair by
    spelling it.
+   *Amended by design 21 Phase 2b (as built; marked by design 58, 2026-12-20, K22): no prefix is
+   engine-chosen. The author spells the prefix in the element's name; the engine declares that
+   prefix to the given namespace unless a binding in scope already says so, and never invents one.*
 4. **S4 — Elements balance within the dispatch subtree** (§5), not the template body and not
    only the document. Compile-time, and the migration's `<record>` pairing is already this.
 5. **S5 — Event ordinals when writing events, byte offsets when writing bytes** (§6). One

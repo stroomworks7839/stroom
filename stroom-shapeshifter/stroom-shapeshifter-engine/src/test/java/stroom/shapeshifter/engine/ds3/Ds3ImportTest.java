@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine.ds3;
 
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Dispatch;
 import stroom.shapeshifter.config.EngineVars;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OutputNode;
@@ -326,6 +327,22 @@ class Ds3ImportTest {
                 """))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("<var>");
+    }
+
+    /// A migrated configuration says lax, the dispatch DS3's own matching had, and version 3, the era
+    /// it came from.
+    @Test
+    void aMigratedConfigurationIsVersionThreeAndDispatchesLax() {
+        final Project project = Ds3Migration.importXml("""
+                <dataSplitter>
+                  <split delimiter=",">
+                    <data name="x" value="$1"/>
+                  </split>
+                </dataSplitter>
+                """);
+
+        assertThat(project.version()).isEqualTo(3);
+        assertThat(project.source().dispatch()).isEqualTo(Dispatch.LAX);
     }
 
     @Test

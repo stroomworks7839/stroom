@@ -965,6 +965,11 @@ lifecycle). `Executor` was transitional and dissolved into a `Run` over the grap
 2026-09-06 (design 27, D45). Any design that introduces a third artifact between the model
 and the graph is wrong until the user says otherwise.
 
+*Added by design 58 (2026-12-20, K25, with design 57 L21): one compiled graph serves successive
+runs, one run at a time. Its ops and bodies are never written; the only state on it is its nodes'
+matchers, which each run resets, and a run's own lookups keyed by a node are held by the run
+(design 30's amendment). "Shared" and "immutable" in designs 30, 32 and 33 mean this.*
+
 ## D36 — Strict dispatch: the cursor moves only by matching at it
 
 *Amended by design 54 §9 Q2 (ruled 2026-12-18, built 2026-12-19, 54 §14 and §14.3): `lax` is no
@@ -1492,6 +1497,8 @@ is not matching.
 ---
 
 ## D53 — The regex library's third addition: a regex explodes into the composition it is
+
+*Amended by design 58 Q9 (ruled 2026-12-20, K18): the budget counted matching vocabulary for design 38. `BytePattern.groupSpans` and its `GroupSpan`, which report where each capturing group sits in a pattern's text, are a reporting API for the editor and outside the budget; they are not a fourth addition.*
 
 *Ruled by the owner, 2026-09-16, closing design 38 §6's budget.* `Matchers.explode(regex,
 flags)` is accepted as the regex library's third and last addition under design 38 — after

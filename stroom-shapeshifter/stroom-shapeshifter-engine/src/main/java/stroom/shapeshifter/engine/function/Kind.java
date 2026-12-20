@@ -18,7 +18,7 @@ package stroom.shapeshifter.engine.function;
 
 /// What a function argument or result is, in design 17's terms: the five kinds of
 /// `TypedValue`, `ANY` for "as it is", `SEQUENCE` for an argument that
-/// names a store and receives every entry of it (design 26 §2), `BYTES` for the one bytes type,
+/// is a collection and receives every entry of it (design 35 §12), `BYTES` for the one bytes type,
 /// held or over a source (design 51 M5), and `EVENTS` for the stream of events a reader returns
 /// (design 51 M16, M20).
 public enum Kind {

@@ -890,7 +890,7 @@ class EngineBehaviourTest {
     }
 
     @Test
-    void newMatchSequenceClearsTheCapturesStore() {
+    void newMatchSequenceClearsTheCapturesList() {
         // Record 1 captures twice, record 2 once. Without DS3's clear-on-new-sequence rule the
         // second record's read finds record 1's tail sitting past its own single value — the
         // divergence E19 fixed.
@@ -898,7 +898,7 @@ class EngineBehaviourTest {
     }
 
     @Test
-    void templateThatNeverMatchesLeavesItsStoreUntouched() {
+    void templateThatNeverMatchesLeavesItsVariableUntouched() {
         // Under design 35 the leak is a declaration: val is declared on the source, so it lasts
         // the run and a record that never binds it reads what the last one bound — DS3's
         // lifetime, said by where the declaration is written rather than by a clearing rule.

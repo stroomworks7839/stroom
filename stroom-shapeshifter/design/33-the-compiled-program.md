@@ -237,6 +237,8 @@ helper. Identical message, identical semantics, no capturing lambda.
 *ceiling* — "at most 3.7 MB" — turned out to be the actual figure, which means escape analysis
 was scalar-replacing approximately none of them.
 
+*Added by design 58 (2026-12-20, K24): commit bd83c65dcc (2026-09-11), which took the Java collections out of the output sinks (design 29 §8 phase 5's namespace scope among them), measured the same row from 38,921,390 B/op to 35,466,197, −8.9%.*
+
 **The catch is at each call rather than around the interpreter's loop, and that is not
 stylistic.** A loop-level handler would enclose the nested body an element runs, so a *text*
 placement the sink refuses three levels down would be caught by the enclosing element's handler

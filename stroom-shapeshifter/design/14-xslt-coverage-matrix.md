@@ -7,7 +7,8 @@ Its verdicts are not contradicted for byte input (design 52 §2.4), and §5's sc
 current: every instruction, counter and comparison spelling predates design 35 (§5 "The collapse",
 §6) and design 46 §3.4; lists, maps and sets exist (design 35 §5); for native readers shallow
 `copy`, copying through, `find` and `children` exist (design 52 §10 to §12), and the idioms as now
-spelt are design 52 §4.
+spelt are design 52 §4; tunnel parameters are not a plain gap (design 58 §3: a declared variable
+reaches descendant executions, within three limits).
 
 Organised by the XSLT 2.0 specification's
 own structure plus the XPath 2.0 function library (3.0 additions noted), because that is the
@@ -28,7 +29,7 @@ same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 | Modes | **covered** | `mode` on templates and applies | events ✓, modes ✓ (a production stylesheet's two-mode walk, verbatim) |
 | Template priority / `next-match` / `apply-imports` | **out of scope** | list order *is* priority (D34); import trees are an authoring-composition feature with no engine analogue planned |
 | Named templates + `call-template` + params + defaults | **covered** | `call-template`, `with-param`, declared defaults | modes ✓ (call + named body; params/defaults still unproven) |
-| Tunnel parameters (2.0) | **gap** | scoped stores get close but do not pass silently through intermediate levels; awaiting a real case before any ruling | *Amended by design 35 §4 and §9 (2026-09-14): stores are gone; for "scoped stores" read declared variables, which a descendant execution shares. The verdict is not rescored.* |
+| Tunnel parameters (2.0) | **gap** | scoped stores get close but do not pass silently through intermediate levels; awaiting a real case before any ruling | *Amended by design 35 §4 and §9 (2026-09-14): stores are gone; for "scoped stores" read declared variables, which a descendant execution shares. The verdict is not rescored.* *Amended by design 58 §3 (2026-12-20): "gap" is too strong. A declared variable reaches every descendant execution, a tunnel in effect: a name is one slot, the declaring template sets it and restores it on exit, so every execution beneath reads it. Three limits: it is a declared variable, not a parameter; there is one declaration per name per configuration; recursion through the declaring template replaces it.* |
 | `for-each` | **expressible** | a level dispatched over the selected content — iteration is what levels do | events ✓ |
 | `if` / `choose` / `when` / `otherwise` | **covered** | `if`, `choose`, plus `switch`, which XSLT lacks | nasty ✓ |
 | Variables / params | **covered** | captures, stores, `variable`, transform `name=` binding; per-match array indexing (`match_index`) exceeds XSLT's scalar variables | events ✓ *Amended by design 35 §4 and §8 (2026-09-14): stores are gone; a variable is declared, and its scope is where it is declared.* |
@@ -177,6 +178,8 @@ it was first drawn have gone in the order they were understood:
    one `BodyScan` pass. Neither was a capability gap.
 3. **Output routing** — result-document / multiple sinks. Already owned by D10/E15, and
    walled executably: `dual_output` is the second wall, tripped the day routing lands.
+
+*Amended by design 58 §3 (2026-12-20): tunnel parameters are no longer a plain gap; declared variables reach descendant executions, a tunnel in effect, within the three limits marked at the matrix's row.*
 
 Two gaps remain that are not a family and do not want to be described as one: **tunnel
 parameters**, which await a real case before any ruling, and **`index-of` and the

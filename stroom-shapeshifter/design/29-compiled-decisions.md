@@ -613,6 +613,12 @@ What it closed, all of §3.4 and two of §3.5's three rows:
   on every element, attribute and namespace written, to describe a refusal that almost never
   fires. They now take the call and its subject separately and compose where they throw. Ten
   sites in the sinks, seven in `Body` and `Run`.
+- *Amended by commit bd83c65dcc (2026-09-11; marked by design 58, 2026-12-20, K24): the mechanism
+  of the bullet below is replaced; what it gives stands (a child sees its parent's bindings and
+  nothing is copied per element). There is no scope map and no root constant: each element holds
+  its own declarations as flat pairs, and a prefix resolves by walking the open elements, with the
+  empty prefix and `xml` answered after the walk. Measured by that commit on `element_storm`:
+  38,921,390 B/op before, 35,466,197 after (−8.9%); the before-number is design 33's.*
 - **The namespace scope is shared until an element declares one.** Both sinks copied the
   parent's prefix bindings into a fresh `HashMap` per element, including for configurations that
   declare no namespaces at all. An element now holds the parent's map and copies on its first

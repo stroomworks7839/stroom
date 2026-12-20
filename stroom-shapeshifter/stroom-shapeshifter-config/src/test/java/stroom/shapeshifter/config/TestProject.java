@@ -41,6 +41,12 @@ class TestProject {
         assertThat(source(SourceConfig.MIN_BUFFER_SIZE).bufferSize()).isEqualTo(4);
     }
 
+    /// A configuration that says nothing of its buffer gets 20,000 bytes, as DS3's did.
+    @Test
+    void aSourceThatSaysNothingHasTwentyThousandBytes() {
+        assertThat(SourceConfig.defaults().bufferSize()).isEqualTo(20_000);
+    }
+
     private static SourceConfig source(final int bufferSize) {
         return new SourceConfig(bufferSize, false, SourceConfig.AUTO, null, false,
                 SourceConfig.DEFAULT_MAX_SEQUENCE_ENTRIES);

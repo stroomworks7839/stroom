@@ -212,7 +212,7 @@ class FunctionsTest {
     }
 
     @Test
-    void sequenceArgumentReceivesEveryEntryOfTheNamedStore() {
+    void sequenceArgumentReceivesEveryEntryOfTheNamedList() {
         final String body = ""
                             + " {\"append\": {\"select\": {\"parts\": [{\"text\": \"1\"}]}, \"name\": \"nums\"}},"
                             + " {\"append\": {\"select\": {\"parts\": [{\"text\": \"2\"}]}, \"name\": \"nums\"}},"

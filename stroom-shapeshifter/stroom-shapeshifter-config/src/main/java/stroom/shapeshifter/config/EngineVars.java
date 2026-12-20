@@ -46,8 +46,8 @@ import java.util.stream.Collectors;
 ///
 /// **A name belongs here only once something sets it.** A function the reader accepts but
 /// nothing writes reads as absent for ever, which is exactly what E21 deleted the
-/// `is-first`/`is-last` conditions for — so the grouping functions arrive with
-/// grouping, not before it (design/16 §14.3).
+/// `is-first`/`is-last` conditions for, until design 16 brought them back with the iteration
+/// that sets them; so the grouping functions arrive with grouping, not before it (design/16 §14.3).
 public enum EngineVars {
 
     /// How many times the current template has matched, 1-based.

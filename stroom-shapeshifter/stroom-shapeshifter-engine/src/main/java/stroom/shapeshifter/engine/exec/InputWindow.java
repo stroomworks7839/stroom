@@ -36,9 +36,11 @@ import java.util.Arrays;
 /// never on stream position.
 ///
 /// The refill is DS3's: before each pass, a window less than half full with input unread
-/// refills ([#belowHalf()]), so a record up to half the capacity is always matched whole, wherever
-/// it falls; the buffer decides nothing about it (design 53 W12). Consumption advances an offset,
-/// and a refill copies the live region, under half the window, to the front once for every half
+/// refills ([#belowHalf()]). Whether a record is matched whole is not the refill's to decide but
+/// the pass's: a pass the window's end decided is run again after a refill, so a record fits when
+/// the window holds it, all it reads to decide it, and a byte more where input follows (design
+/// 54 §12). The refill only bounds how often the live region is copied. Consumption advances an
+/// offset, and a refill copies the live region, under half the window, to the front once for every half
 /// window consumed, not once per match.
 ///
 /// The window knows bytes, not templates. It says where the live region is, how much of
@@ -166,8 +168,8 @@ final class InputWindow {
     }
 
     /// Whether the window is less than half full with input still unread, and so refills before
-    /// the level's next pass, as DS3's does: every record up to half the capacity is then matched
-    /// against the whole of itself.
+    /// the level's next pass, as DS3's does. The refill bounds how often the live region is
+    /// copied; whether a record fits is the pass's rule (design 54 §12).
     boolean belowHalf() {
         return !eof && filled - start < window.length / 2;
     }

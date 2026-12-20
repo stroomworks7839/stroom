@@ -684,6 +684,8 @@ something a byte-identity failure in phase 3 will be traced back to.
   form; 015 and 009 pin it at depth.
 - No character content anywhere except the indentation whitespace. No comments, no PIs.
 
+*Amended by design 58 (2026-12-20, K23): the serialiser writes Saxon's forms (D41), which are more than the six below. In an attribute value they are the six and a tab as `&#x9;`, seven substitutions; in content they are `&`, `<`, `>` and a carriage return as `&#xD;`, four. Pinned by `XmlByteSinkTest#attributesAreEscapedInSaxonsFormsAndContentInItsOwn`.*
+
 **Entities, in attribute values.** One table for captured values (`escapeCaptures`, six
 substitutions) and the serialiser must use the same six:
 `&` → `&amp;`, `"` → `&#34;`, `<` → `&lt;`, `>` → `&gt;`, `\n` → `&#xA;`, `\r` → `&#xD;`.

@@ -1930,7 +1930,7 @@ written without finding it. DS3 calls `root.clear()` once per `parse()` and **ne
 records**, so carrying a capture forward is DS3's own behaviour and the golden fixtures record it.
 Direct evidence: the 4625 event at `win_sec/input.txt:165` has no `Logon Type:` line at all, and
 DS3's own output still emits `<LogonType>Interactive</LogonType>`, carried from the 4624 event at
-line 21. There is even a test pinning it, `templateThatNeverMatchesLeavesItsStoreUntouched`, whose
+line 21. There is even a test pinning it, `templateThatNeverMatchesLeavesItsStoreUntouched` (since renamed `templateThatNeverMatchesLeavesItsVariableUntouched`), whose
 comment says *"Real DS3 does exactly this."*
 
 **What the proposed fix did.** Moving the clear from first-match to dispatch entry was implemented.

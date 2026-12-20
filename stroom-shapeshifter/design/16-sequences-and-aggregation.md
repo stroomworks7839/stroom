@@ -434,7 +434,9 @@ So the contract becomes conditional, and the condition is authored:
 *Amended by design 35 §9 "Size guard" (2026-09-14): one run-wide count of live elements over every
 collection, nested included, not a count per sequence. FATAL at the limit stands.*
 
-**`max_sequence_entries` on `SourceConfig`**, defaulting to 100,000 entries per sequence,
+*Amended by design 58 §3 (2026-12-20): the sentence below said "per sequence"; it is corrected in place to per run, as design 35 §9 rules and the code counts.*
+
+**`max_sequence_entries` on `SourceConfig`**, defaulting to 100,000 entries per run,
 alongside `buffer_size`. Exceeding it is **`FATAL`**, naming the sequence and the limit.
 
 Fatal, not a warning-and-truncate, and the reason is worth writing down: a truncated
@@ -778,8 +780,10 @@ not recovered, E27's entry says where to reopen from.
    ***Landed 2026-08-27*** (`following`). The one genuinely architectural cost in this design,
    enforced rather than described: a configuration that accumulates nothing keeps the sliding
    window's bound exactly, and one that accumulates is bounded by `max_sequence_entries`
-   instead — 100,000 per sequence unless a configuration says otherwise — and says so when it
+   instead — 100,000 per run unless a configuration says otherwise — and says so when it
    is not.
+   *Amended by design 58 §3 (2026-12-20): "per sequence" corrected in place to per run (design 35
+   §9 "Size guard").*
 
    *Both refusals are **fatal**, for the same reason stated twice: a truncated aggregate and a
    per-chunk summary are both numbers that look like answers. The chunked-root refusal turns

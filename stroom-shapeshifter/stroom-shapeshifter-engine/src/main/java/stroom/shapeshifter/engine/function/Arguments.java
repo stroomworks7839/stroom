@@ -62,7 +62,7 @@ public final class Arguments {
         return raw(index) != null && value(index) == null && sequence(index) == null;
     }
 
-    /// The entries of the store a [Kind#SEQUENCE] position named, or null for any other kind.
+    /// The entries of the collection at a [Kind#SEQUENCE] position, or null for any other kind.
     public List<TypedValue> sequence(final int index) {
         return index < sequences.size() ? sequences.get(index) : null;
     }
