@@ -29,6 +29,7 @@ import stroom.shapeshifter.engine.graph.CompiledProject;
 import stroom.shapeshifter.engine.output.CharacterSink;
 import stroom.shapeshifter.engine.output.SaxEventSink;
 import stroom.shapeshifter.engine.output.XmlByteSink;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
@@ -45,7 +46,10 @@ import org.openjdk.jmh.infra.Blackhole;
 import org.openjdk.jmh.runner.Runner;
 import org.openjdk.jmh.runner.RunnerException;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
+import org.xml.sax.Attributes;
 import org.xml.sax.ContentHandler;
+import org.xml.sax.Locator;
+import org.xml.sax.SAXException;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -66,16 +70,23 @@ import java.util.concurrent.TimeUnit;
 /// The engine's benchmark runs unwatched ([Instrument#NONE]), where every call to the instrument
 /// is empty. Stroom's parser never does: [ShapeshifterReader] watches each run with
 /// [InputLocations], which opens and closes an entry per match, and counts the input's lines and
-/// places each event it hands on. Three ways of running a row separate those costs:
+/// places each event it hands on when asked (design 56). Six ways of running a row separate those
+/// costs:
 ///
 /// - `none`: unwatched, as the engine's benchmark runs it;
 /// - `instrument`: watched by [InputLocations] bound to no line index, so only the per-match
 ///   calls and what the instrument does with them are added;
-/// - `reader`: the reader's own run ([ShapeshifterReader#runInto]), with the line index counting
-///   the input and each event located, as a pipeline runs it.
+/// - `counted`: as `instrument`, bound to a line index that counts and holds the input as the run
+///   reads it, but no event located;
+/// - `located`: as `counted`, the events handed on with the reader's locator, which nothing asks;
+/// - `asked`: as `located`, the locator asked for a line and column at the end of every element
+///   two deep, a record under the document's root, as Stroom's splitting asks at a split depth of
+///   one (a text project's output has no elements, so nothing is asked);
+/// - `reader`: the reader's own run ([ShapeshifterReader#runInto]), asked as `asked` is, as a
+///   pipeline runs it.
 ///
-/// All three hand their events to the same serialiser, and [#setup()] refuses a row whose three
-/// ways disagree on the output or on what was said. One op is [#TARGET_SIZE] of input, the
+/// All six hand their events to the same serialiser, and [#setup()] refuses a row whose ways
+/// disagree on the output or on what was said. One op is [#TARGET_SIZE] of input, the
 /// engine benchmark's unit, so the `none` rows can be read beside it.
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.Throughput)
@@ -97,8 +108,8 @@ public class LocatedRunBenchmark {
             "log_sessions", "element_storm"})
     public String workload;
 
-    /// How the run is watched: `none`, `instrument` or `reader`.
-    @Param({"none", "instrument", "reader"})
+    /// How the run is watched: `none`, `instrument`, `counted`, `located`, `asked` or `reader`.
+    @Param({"none", "instrument", "counted", "located", "asked", "reader"})
     public String watch;
 
     private Project project;
@@ -122,8 +133,8 @@ public class LocatedRunBenchmark {
         }
         reader = new ShapeshifterReader(new CompiledProjects(project, FunctionRegistry.EMPTY, FormatRegistry.EMPTY));
 
-        // The guard the comparison rests on: three ways that differ in what they write or say are
-        // doing three different jobs. Paid once per row, outside the measured code.
+        // The guard the comparison rests on: ways that differ in what they write or say are
+        // doing different jobs. Paid once per row, outside the measured code.
         final ByteArrayOutputStream unwatched = new ByteArrayOutputStream();
         final List<Message> unwatchedSaid = run("none", unwatched);
         final ByteArrayOutputStream watched = new ByteArrayOutputStream();
@@ -158,13 +169,32 @@ public class LocatedRunBenchmark {
         return switch (how) {
             case "none" -> runAlone(handler, stream, Instrument.NONE);
             case "instrument" -> runAlone(handler, stream, new InputLocations());
+            case "counted", "located", "asked" -> {
+                // The reader's line index, instrument and locator, without the reader's copy or services
+                final InputLocations locations = new InputLocations();
+                final ShapeshifterReader.AskedLocator locator = new ShapeshifterReader.AskedLocator();
+                try (LineIndex lines = LineIndex.of(compiled)) {
+                    locations.bound(lines);
+                    locator.attach(locations, lines);
+                    final ContentHandler watched = how.equals("asked")
+                            ? new Asking(handler)
+                            : handler;
+                    if (!how.equals("counted")) {
+                        watched.setDocumentLocator(locator);
+                    }
+                    yield runAlone(watched, lines.reading(StreamSource.forward(stream)), locations);
+                }
+            }
             case "reader" -> {
                 // As the reader's live parse makes them: one of each per document
                 final InputLocations locations = new InputLocations();
                 final LineIndex lines = LineIndex.of(compiled);
+                final ShapeshifterReader.AskedLocator locator = new ShapeshifterReader.AskedLocator();
                 locations.bound(lines);
-                yield reader.runInto(compiled, stream, lines, locations,
-                        new ShapeshifterReader.LiveLocatingHandler(handler, locations, lines));
+                locator.attach(locations, lines);
+                final ContentHandler asking = new Asking(handler);
+                asking.setDocumentLocator(locator);
+                yield reader.runInto(compiled, stream, lines, locations, asking);
             }
             default -> throw new IllegalArgumentException(how);
         };
@@ -173,6 +203,20 @@ public class LocatedRunBenchmark {
     // The engine's run into the sink the reader would choose, ended as the reader ends it
     private List<Message> runAlone(final ContentHandler handler,
                                    final ByteArrayInputStream stream,
+                                   final Instrument instrument) {
+        if (compiled.structured()) {
+            final SaxEventSink sink = new SaxEventSink(handler);
+            return ended(Shapeshifter.run(compiled, stream, sink, instrument, RunMode.NORMAL, Services.NONE),
+                    sink::end);
+        }
+        final CharacterSink sink = new CharacterSink(handler);
+        return ended(Shapeshifter.run(compiled, stream, sink, instrument, RunMode.NORMAL, Services.NONE),
+                sink::end);
+    }
+
+    // The same, over a source the line index reads through, as the reader's run is
+    private List<Message> runAlone(final ContentHandler handler,
+                                   final StreamSource stream,
                                    final Instrument instrument) {
         if (compiled.structured()) {
             final SaxEventSink sink = new SaxEventSink(handler);
@@ -220,4 +264,81 @@ public class LocatedRunBenchmark {
                 .include(LocatedRunBenchmark.class.getSimpleName())
                 .build()).run();
     }
+
+    /// Hands every event on, and asks the locator for a line and column at the end of every element
+    /// two deep, as Stroom's splitting asks at the end of each record.
+    private static final class Asking implements ContentHandler {
+
+        private final ContentHandler target;
+        private Locator locator;
+        private int depth;
+        private long asked;
+
+        private Asking(final ContentHandler target) {
+            this.target = target;
+        }
+
+        @Override
+        public void setDocumentLocator(final Locator locator) {
+            this.locator = locator;
+        }
+
+        @Override
+        public void startDocument() throws SAXException {
+            target.startDocument();
+        }
+
+        @Override
+        public void endDocument() throws SAXException {
+            target.endDocument();
+        }
+
+        @Override
+        public void startPrefixMapping(final String prefix, final String uri) throws SAXException {
+            target.startPrefixMapping(prefix, uri);
+        }
+
+        @Override
+        public void endPrefixMapping(final String prefix) throws SAXException {
+            target.endPrefixMapping(prefix);
+        }
+
+        @Override
+        public void startElement(final String uri, final String localName, final String qName,
+                                 final Attributes atts) throws SAXException {
+            depth++;
+            target.startElement(uri, localName, qName, atts);
+        }
+
+        @Override
+        public void endElement(final String uri, final String localName, final String qName) throws SAXException {
+            if (depth == 2) {
+                // What is asked is kept, so the asking is not optimised away
+                asked += locator.getLineNumber() + locator.getColumnNumber();
+            }
+            depth--;
+            target.endElement(uri, localName, qName);
+        }
+
+        @Override
+        public void characters(final char[] ch, final int start, final int length) throws SAXException {
+            target.characters(ch, start, length);
+        }
+
+        @Override
+        public void ignorableWhitespace(final char[] ch, final int start, final int length) throws SAXException {
+            target.ignorableWhitespace(ch, start, length);
+        }
+
+        @Override
+        public void processingInstruction(final String piTarget, final String data) throws SAXException {
+            target.processingInstruction(piTarget, data);
+        }
+
+        @Override
+        public void skippedEntity(final String name) throws SAXException {
+            target.skippedEntity(name);
+        }
+    }
+
 }

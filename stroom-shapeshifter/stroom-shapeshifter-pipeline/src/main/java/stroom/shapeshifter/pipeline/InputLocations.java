@@ -32,8 +32,8 @@ import java.util.Map;
 ///
 /// Recorded as an [Instrument] while the configuration runs, live: every match opens at its input
 /// offset ([#onMatch]) and closes with its output ([#onOutput]), so the innermost running match is
-/// always known, and each event the reader forwards is placed at it, a line and column in the
-/// input ([#currentPosition]). Stepping and error indicators then point at the record that
+/// always known, and each event the reader forwards is placed at it when asked, a line and column
+/// in the input ([#currentPosition]). Stepping and error indicators then point at the record that
 /// produced an event rather than at text the user never sees. A message is placed as it is said
 /// ([#onMessage]): at the place in the input the engine says it is about, or else at the innermost
 /// running match, and the reader reports it there (design 53 W3).
@@ -95,7 +95,7 @@ final class InputLocations implements Instrument {
                          final OutputSink.Unit unit) {
         // The match closes whatever the sink's currency: the stack must fall back to the
         // enclosing match, and must not grow with the stream (design 23 phase 1 audit). Nothing
-        // is kept of the output's position: every event is located live, as it is made.
+        // is kept of the output's position: an event is located while it is being handed on.
         long closed = -1;
         while (!open.isEmpty()) {
             final Open match = open.pop();
@@ -127,9 +127,9 @@ final class InputLocations implements Instrument {
     // -----------------------------------------------------------------------------------
 
     /// The line and column the innermost running match began at, or [Position#NONE] — live. Placed
-    /// once, when an event first asks, and kept with the match: every event its body makes is at
-    /// the same place, and an enclosing match asked again after an inner one has moved the index on
-    /// is not counted again.
+    /// once, when first asked for one of its events, and kept with the match: every event its body
+    /// makes is at the same place, and an enclosing match asked again after an inner one has moved
+    /// the index on is not counted again.
     ///
     /// @param lines the input's lines
     /// @return where the match began

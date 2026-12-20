@@ -154,6 +154,20 @@ class TestShapeshifterReader {
                  "mode": "rows"}}]}]}
             """;
 
+    /// Each line written as an element, read once in order.
+    private static final String TEXT_LINES = """
+            {"name": "lines", "version": 5,
+             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+             "templates": [
+              {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+               "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
+                 "select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+              {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+               "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
+               "body": [{"element": {"name": "line", "body": [
+                 {"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]}]}
+            """;
+
     @Test
     void theFactoryCompilesOnceAndTheParserIsAnXmlReader() {
         final Project project = ProjectReader.read(MINIMAL);
@@ -723,8 +737,145 @@ class TestShapeshifterReader {
         return reader;
     }
 
+    /// The locator places the innermost running match when asked, and a match once however many
+    /// times it is asked; an enclosing match first asked about after an inner one closed is placed
+    /// then, at its own start, and one nobody asks about is never placed.
+    @Test
+    void theLocatorPlacesAMatchOnceWhenAsked() {
+        final InputLocations locations = new InputLocations();
+        final List<Long> placed = new ArrayList<>();
+        final ShapeshifterReader.AskedLocator locator = attached(locations, placed);
+        final List<String> seen = new ArrayList<>();
+
+        locations.onMatch(1, 0, "outer", "outer", 4, 20, 0, 20, 1, 0);
+        locations.onMatch(2, 1, "inner", "inner", 9, 2, 5, 2, 1, 1);
+        seen.add(locator.getLineNumber() + ":" + locator.getColumnNumber());
+        seen.add(locator.getLineNumber() + ":" + locator.getColumnNumber());
+        locations.onOutput(2, "inner", 1, 0, 0, null);
+        seen.add(locator.getLineNumber() + ":" + locator.getColumnNumber());
+        locations.onMatch(3, 1, "quiet", "quiet", 12, 2, 8, 2, 2, 1);
+        locations.onOutput(3, "quiet", 2, 0, 0, null);
+        seen.add(locator.getLineNumber() + ":" + locator.getColumnNumber());
+
+        assertThat(seen).containsExactly("9:1", "9:1", "4:1", "4:1");
+        assertThat(placed).containsExactly(9L, 4L);
+    }
+
+    /// Over an input longer than the line index's checkpoints are apart, so that it forgets as the
+    /// run goes, a record asked about only at its end, as Stroom's splitting asks, is placed where
+    /// one asked about at every event is: at its own line.
+    @Test
+    void aRecordAskedAboutAtItsEndIsPlacedAtItsLine() throws IOException, SAXException {
+        final StringBuilder text = new StringBuilder();
+        int count = 0;
+        while (text.length() <= LineIndex.SPACING + 4096) {
+            text.append("line ").append(count++).append(" ").append("x".repeat(count % 37)).append('\n');
+        }
+        final List<Integer> expected = new ArrayList<>();
+        for (int line = 1; line <= count; line++) {
+            expected.add(line);
+        }
+
+        assertThat(recordLines(text.toString(), false)).isEqualTo(expected);
+        assertThat(recordLines(text.toString(), true)).isEqualTo(expected);
+    }
+
+    /// The reader hands every parse the same locator, which answers nothing once the parse is over,
+    /// so an element downstream that keeps the first it is handed, as Stroom's XSLT filter does, is
+    /// answered for the run in hand.
+    @Test
+    void theLocatorAnswersNothingOnceTheParseIsOver() throws IOException, SAXException {
+        final List<Locator> handedOn = new ArrayList<>();
+        final List<String> order = new ArrayList<>();
+        final ShapeshifterReader reader = reader(TEXT_LINES);
+        reader.setContentHandler(new DefaultHandler() {
+            @Override
+            public void setDocumentLocator(final Locator locator) {
+                handedOn.add(locator);
+                order.add("locator");
+            }
+
+            @Override
+            public void startDocument() {
+                order.add("start");
+            }
+        });
+        reader.parse(new InputSource(previewed(new ByteArrayInputStream("a\nb\n".getBytes(StandardCharsets.UTF_8)))));
+        reader.parse(new InputSource(previewed(new ByteArrayInputStream("c\n".getBytes(StandardCharsets.UTF_8)))));
+
+        assertThat(order).containsExactly("locator", "start", "locator", "start");
+        assertThat(handedOn).hasSize(2);
+        assertThat(handedOn.get(1)).isSameAs(handedOn.get(0));
+        assertThat(handedOn.get(0).getLineNumber()).isEqualTo(-1);
+        assertThat(handedOn.get(0).getColumnNumber()).isEqualTo(-1);
+    }
+
+    /// A locator pointed at no run answers nothing, and asks the run it was pointed at nothing.
+    @Test
+    void aDetachedLocatorAsksNothing() {
+        final InputLocations locations = new InputLocations();
+        final List<Long> placed = new ArrayList<>();
+        final ShapeshifterReader.AskedLocator locator = attached(locations, placed);
+        locations.onMatch(1, 0, "t", "t", 4, 2, 0, 2, 1, 0);
+
+        locator.detach();
+
+        assertThat(locator.getLineNumber()).isEqualTo(-1);
+        assertThat(locator.getColumnNumber()).isEqualTo(-1);
+        assertThat(placed).isEmpty();
+    }
+
+    // The line each record of a text input is placed at, asked at its end only or at every event
+    private static List<Integer> recordLines(final String text, final boolean askEveryEvent)
+            throws IOException, SAXException {
+        final List<Integer> lines = new ArrayList<>();
+        final ShapeshifterReader reader = reader(TEXT_LINES);
+        reader.setContentHandler(new DefaultHandler() {
+            private Locator locator;
+
+            @Override
+            public void setDocumentLocator(final Locator locator) {
+                this.locator = locator;
+            }
+
+            @Override
+            public void startElement(final String uri, final String local, final String name,
+                                     final Attributes attributes) {
+                if (askEveryEvent) {
+                    locator.getLineNumber();
+                }
+            }
+
+            @Override
+            public void characters(final char[] chars, final int start, final int length) {
+                if (askEveryEvent) {
+                    locator.getColumnNumber();
+                }
+            }
+
+            @Override
+            public void endElement(final String uri, final String local, final String name) {
+                if (local.equals("line")) {
+                    lines.add(locator.getLineNumber());
+                    assertThat(locator.getColumnNumber()).isEqualTo(1);
+                }
+            }
+        });
+        reader.parse(new InputSource(previewed(new ByteArrayInputStream(text.getBytes(StandardCharsets.UTF_8)))));
+        return lines;
+    }
+
+    // A locator attached to the open matches, whose lines say each offset they are asked to place
+    private static ShapeshifterReader.AskedLocator attached(final InputLocations locations, final List<Long> placed) {
+        final ShapeshifterReader.AskedLocator locator = new ShapeshifterReader.AskedLocator();
+        locator.attach(locations, offset -> {
+            placed.add(offset);
+            return new InputLocations.Position((int) offset, 1);
+        });
+        return locator;
+    }
+
     /// What a parse wrote, and what it said.
     private record Parsed(String output, List<String> messages) {
-
     }
 }

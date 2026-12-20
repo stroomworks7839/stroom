@@ -58,7 +58,7 @@ final class FilterRun {
     private final ContentHandler downstream;
     private final ErrorHandler errors;
     private final BlockingQueue<Event> events;
-    private final ShapeshifterReader.LiveLocator locator = new ShapeshifterReader.LiveLocator();
+    private final LiveLocator locator = new LiveLocator();
     private final Thread worker;
     private volatile List<Message> messages;
     /// Where the worker's run placed its messages, reported with them once it has finished.
@@ -337,4 +337,38 @@ final class FilterRun {
         public void skippedEntity(final String name) {
         }
     }
+
+    // A locator whose position is set by whoever forwards the events. The filter's events are
+    // placed on the worker's thread, as they are made, and delivered on the pipeline's, after the
+    // match that made them may have closed, so they cannot be placed when asked as the reader's
+    // are (design 56 L2).
+    private static final class LiveLocator implements Locator {
+
+        private InputLocations.Position position = InputLocations.Position.NONE;
+
+        private void at(final InputLocations.Position position) {
+            this.position = position;
+        }
+
+        @Override
+        public int getLineNumber() {
+            return position.line();
+        }
+
+        @Override
+        public int getColumnNumber() {
+            return position.column();
+        }
+
+        @Override
+        public String getPublicId() {
+            return null;
+        }
+
+        @Override
+        public String getSystemId() {
+            return null;
+        }
+    }
+
 }

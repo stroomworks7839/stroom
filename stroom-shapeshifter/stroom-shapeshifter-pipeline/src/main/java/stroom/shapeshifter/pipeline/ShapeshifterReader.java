@@ -67,9 +67,9 @@ import java.util.Optional;
 /// The engine's own [Message]s — a template that did not match, content nothing consumed
 /// — are the configuration speaking about the *input*, and are reported with their severity
 /// after the events, because the run collects them and the events cannot wait. The document
-/// locator the content handler receives is not a parser's: every event carries the input position
-/// of the innermost running match at the moment it was made ([InputLocations]), so stepping
-/// and indicators point at the record that produced it.
+/// locator the content handler receives is not a parser's: asked during an event, it answers with
+/// the input position of the innermost running match ([InputLocations]), worked out then and not
+/// before, so stepping and indicators point at the record that produced it.
 ///
 /// The input is streamed through the engine's window (design 23), never read whole. Every run is
 /// handed a stored part where it lies, where the processor hands one over (design 51 step 1e), and
@@ -88,6 +88,10 @@ public class ShapeshifterReader extends AbstractParser {
     private static final Locator UNLOCATED = unlocated();
 
     private final CompiledProjects compiled;
+    // One locator for every parse, pointed at each run as it is made: an element downstream that
+    // keeps the first locator it is handed, as Stroom's XSLT filter does, is answered for the run
+    // in hand, and is answered nothing between runs rather than holding the last run's state
+    private final AskedLocator locator = new AskedLocator();
     // Design 26: what this document's run makes reachable to its functions, and how it is run; a
     // reader outside a pipeline reaches nothing but the JDK's temporary directory to copy its
     // input to (design 51 step 1b), and an element sets its own
@@ -292,8 +296,8 @@ public class ShapeshifterReader extends AbstractParser {
 
     /// The configuration runs straight into a sink that delivers as it goes: the event sink for a
     /// structured configuration (design 22 phase 2), the character sink for a text one (design 24)
-    /// — no serialisation, no re-parse, no held output, and each event located live from the
-    /// innermost running match. The engine's messages come after the events, because the run
+    /// — no serialisation, no re-parse, no held output, and each event located from the innermost
+    /// running match when the locator is asked. The engine's messages come after the events, because the run
     /// collects them and the events cannot wait. A text run has no root to end its document, so
     /// the sink is told when the run is over.
     private void parseLive(final Chosen chosen, final Optional<StreamSource> stored) throws SAXException {
@@ -304,8 +308,17 @@ public class ShapeshifterReader extends AbstractParser {
         final InputLocations locations = new InputLocations();
         final LineIndex lines = LineIndex.of(chosen.project());
         locations.bound(lines);
-        reportAll(runInto(chosen.project(), stored.orElseGet(() -> StreamSource.forward(chosen.stream())), lines,
-                locations, new LiveLocatingHandler(target, locations, lines)), locations);
+        final List<Message> messages;
+        locator.attach(locations, lines);
+        try {
+            // Handed on before the first event, and asked, if at all, by what follows
+            target.setDocumentLocator(locator);
+            messages = runInto(chosen.project(), stored.orElseGet(() -> StreamSource.forward(chosen.stream())),
+                    lines, locations, target);
+        } finally {
+            locator.detach();
+        }
+        reportAll(messages, locations);
     }
 
     /// Run the configuration over the window, delivering to the handler as it goes — the sink by
@@ -445,23 +458,50 @@ public class ShapeshifterReader extends AbstractParser {
         }
     }
 
-    /// A locator whose position is set by whoever forwards the events.
-    static final class LiveLocator implements Locator {
+    /// A locator that places the innermost running match of the run it is attached to when asked,
+    /// and not before; attached to none, it has no position.
+    ///
+    /// Under the deferred start tag, the innermost running match is the one whose emission forced
+    /// the tag (design 21 phase 4's rule, the same in this currency). A SAX locator answers for the
+    /// event being handed on, during the call that hands it on, and the match is open then and its
+    /// bytes held, so the answer is the one placing every event would give (design 56 L2). A run
+    /// whose events nobody locates places none, and one whose records are located, as Stroom's
+    /// splitting does, places a match once, when first asked. It is handed straight to the
+    /// document's handler: no handler stands between the run and it to place each event.
+    static final class AskedLocator implements Locator {
 
-        private InputLocations.Position position = InputLocations.Position.NONE;
+        private InputLocations locations;
+        private InputLocations.Lines lines;
 
-        void at(final InputLocations.Position position) {
-            this.position = position;
+        /// Point the locator at a run.
+        ///
+        /// @param locations the run's open matches
+        /// @param lines     the run's input's lines
+        void attach(final InputLocations locations, final InputLocations.Lines lines) {
+            this.locations = locations;
+            this.lines = lines;
+        }
+
+        /// Point the locator at no run, letting go of the last.
+        void detach() {
+            this.locations = null;
+            this.lines = null;
+        }
+
+        private InputLocations.Position position() {
+            return locations == null
+                    ? InputLocations.Position.NONE
+                    : locations.currentPosition(lines);
         }
 
         @Override
         public int getLineNumber() {
-            return position.line();
+            return position().line();
         }
 
         @Override
         public int getColumnNumber() {
-            return position.column();
+            return position().column();
         }
 
         @Override
@@ -472,98 +512,6 @@ public class ShapeshifterReader extends AbstractParser {
         @Override
         public String getSystemId() {
             return null;
-        }
-    }
-
-    /// Forwards the event sink's events as they are emitted, each located from the innermost
-    /// running match at that moment — which, under the deferred start tag, is the match whose
-    /// emission forced the tag (design 21 phase 4's rule, the same in this currency).
-    static final class LiveLocatingHandler implements ContentHandler {
-
-        private final ContentHandler target;
-        private final InputLocations locations;
-        private final InputLocations.Lines lines;
-        private final LiveLocator locator = new LiveLocator();
-        private boolean located;
-
-        LiveLocatingHandler(final ContentHandler target, final InputLocations locations,
-                            final InputLocations.Lines lines) {
-            this.target = target;
-            this.locations = locations;
-            this.lines = lines;
-        }
-
-        private void locate() {
-            if (!located) {
-                target.setDocumentLocator(locator);
-                located = true;
-            }
-            locator.at(locations.currentPosition(lines));
-        }
-
-        @Override
-        public void setDocumentLocator(final Locator ignored) {
-        }
-
-        @Override
-        public void startDocument() throws SAXException {
-            locate();
-            target.startDocument();
-        }
-
-        @Override
-        public void endDocument() throws SAXException {
-            locate();
-            target.endDocument();
-        }
-
-        @Override
-        public void startPrefixMapping(final String prefix, final String uri) throws SAXException {
-            locate();
-            target.startPrefixMapping(prefix, uri);
-        }
-
-        @Override
-        public void endPrefixMapping(final String prefix) throws SAXException {
-            locate();
-            target.endPrefixMapping(prefix);
-        }
-
-        @Override
-        public void startElement(final String uri, final String localName, final String qName,
-                                 final org.xml.sax.Attributes atts) throws SAXException {
-            locate();
-            target.startElement(uri, localName, qName, atts);
-        }
-
-        @Override
-        public void endElement(final String uri, final String localName, final String qName) throws SAXException {
-            locate();
-            target.endElement(uri, localName, qName);
-        }
-
-        @Override
-        public void characters(final char[] ch, final int start, final int length) throws SAXException {
-            locate();
-            target.characters(ch, start, length);
-        }
-
-        @Override
-        public void ignorableWhitespace(final char[] ch, final int start, final int length) throws SAXException {
-            locate();
-            target.ignorableWhitespace(ch, start, length);
-        }
-
-        @Override
-        public void processingInstruction(final String piTarget, final String data) throws SAXException {
-            locate();
-            target.processingInstruction(piTarget, data);
-        }
-
-        @Override
-        public void skippedEntity(final String name) throws SAXException {
-            locate();
-            target.skippedEntity(name);
         }
     }
 
