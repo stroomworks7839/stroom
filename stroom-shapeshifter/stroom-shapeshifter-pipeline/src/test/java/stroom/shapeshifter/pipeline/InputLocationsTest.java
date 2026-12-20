@@ -17,7 +17,9 @@
 package stroom.shapeshifter.pipeline;
 
 import stroom.pipeline.errorhandler.LoggingErrorReceiver;
+import stroom.shapeshifter.engine.Instrument;
 import stroom.shapeshifter.engine.ds3.Ds3Migration;
+import stroom.shapeshifter.engine.value.StreamSource;
 
 import org.junit.jupiter.api.Test;
 import org.xml.sax.Attributes;
@@ -27,6 +29,8 @@ import org.xml.sax.XMLReader;
 import org.xml.sax.helpers.DefaultHandler;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -113,5 +117,78 @@ class InputLocationsTest {
         for (int i = 0; i < 5000; i++) {
             assertThat(recordLines.get(i)).isEqualTo(2 + i);
         }
+    }
+
+    /// Matches nest deeper than the arrays first hold, each placed at its own start, and closing a
+    /// frame closes every frame opened inside it, whose output never came: the enclosing match is
+    /// innermost again.
+    @Test
+    void matchesNestDeeperThanTheArraysAndCloseByFrame() {
+        final InputLocations locations = new InputLocations();
+        final InputLocations.Lines lines = offset -> new InputLocations.Position((int) offset, 1);
+        for (int frame = 1; frame <= 40; frame++) {
+            locations.onMatch(frame, frame - 1, "t", "t", frame * 10L, 1, 0, 1, 1, frame - 1);
+            assertThat(locations.currentPosition(lines).line()).isEqualTo(frame * 10);
+        }
+        assertThat(locations.openMatches()).isEqualTo(40);
+
+        locations.onOutput(40, "t", 1, 0, 0, null);
+        assertThat(locations.currentPosition(lines).line()).isEqualTo(390);
+        locations.onOutput(30, "t", 1, 0, 0, null);
+        assertThat(locations.openMatches()).isEqualTo(29);
+        assertThat(locations.currentPosition(lines).line()).isEqualTo(290);
+
+        // A frame not open closes nothing
+        locations.onOutput(99, "t", 1, 0, 0, null);
+        assertThat(locations.openMatches()).isEqualTo(29);
+
+        locations.onOutput(1, "t", 1, 0, 0, null);
+        assertThat(locations.openMatches()).isZero();
+        assertThat(locations.currentPosition(offset -> InputLocations.Position.NONE))
+                .isEqualTo(InputLocations.Position.NONE);
+    }
+
+    /// The instrument asks the run to report no attempts: where matches lie is all it wants.
+    @Test
+    void reportsNoAttempts() {
+        assertThat(new InputLocations().reportsAttempts()).isFalse();
+    }
+
+    /// A match reopened at a depth a closed one held is placed afresh, not where the closed one was.
+    @Test
+    void aMatchOpenedWhereOneClosedIsPlacedAfresh() {
+        final InputLocations locations = new InputLocations();
+        final InputLocations.Lines lines = offset -> new InputLocations.Position((int) offset, 1);
+        locations.onMatch(1, 0, "t", "t", 5, 1, 0, 1, 1, 0);
+        assertThat(locations.currentPosition(lines).line()).isEqualTo(5);
+        locations.onOutput(1, "t", 1, 0, 0, null);
+        locations.onMatch(2, 0, "t", "t", 8, 1, 0, 1, 2, 0);
+
+        assertThat(locations.currentPosition(lines).line()).isEqualTo(8);
+    }
+
+    /// A record with no place in the input, among records with one, forgets nothing when it
+    /// closes: the index read ahead of the records still holds the lines of those to come.
+    @Test
+    void aRecordWithNoPlaceForgetsNothing() throws IOException {
+        final StringBuilder text = new StringBuilder();
+        while (text.length() < LineIndex.SPACING * 3) {
+            text.append("a line of the input\n");
+        }
+        final byte[] bytes = text.toString().getBytes(StandardCharsets.UTF_8);
+        final LineIndex index = LineIndex.utf8();
+        try (InputStream in = index.reading(StreamSource.forward(new ByteArrayInputStream(bytes))).open(0)) {
+            in.readAllBytes();
+        }
+        final InputLocations locations = new InputLocations();
+        locations.bound(index);
+
+        locations.onMatch(1, 0, "t", "t", 0, 20, 0, 20, 1, 0);
+        locations.onOutput(1, "t", 1, 0, 0, null);
+        locations.onMatch(2, 0, "t", "t", Instrument.UNLOCATABLE, 0, Instrument.NOT_A_SLICE, 0, 2, 0);
+        locations.onOutput(2, "t", 2, 0, 0, null);
+        locations.onMatch(3, 0, "t", "t", 20, 20, 0, 20, 3, 0);
+
+        assertThat(locations.currentPosition(index)).isEqualTo(new InputLocations.Position(2, 1));
     }
 }

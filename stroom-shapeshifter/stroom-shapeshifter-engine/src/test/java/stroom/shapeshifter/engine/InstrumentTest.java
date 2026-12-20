@@ -93,18 +93,30 @@ class InstrumentTest {
         // Whether it traces what the run holds, as an editor does, or asks only where matches and
         // output lie, as Stroom's line tracking does
         private final boolean tracing;
+        // Whether it is told of every template tried
+        private final boolean reportsAttempts;
 
         private Recorder() {
             this(true);
         }
 
         private Recorder(final boolean tracing) {
+            this(tracing, true);
+        }
+
+        private Recorder(final boolean tracing, final boolean reportsAttempts) {
             this.tracing = tracing;
+            this.reportsAttempts = reportsAttempts;
         }
 
         @Override
         public boolean traces() {
             return tracing;
+        }
+
+        @Override
+        public boolean reportsAttempts() {
+            return reportsAttempts;
         }
 
         @Override
@@ -241,6 +253,22 @@ class InstrumentTest {
         assertThat(recorder.groups).isEmpty();
         assertThat(recorder.wrote).isEmpty();
         assertThat(recorder.contentFrames).isEmpty();
+    }
+
+    /// An instrument that asks only where matches lie, as Stroom's line tracking does, is told of
+    /// no attempt, and of every match and output still; one that does not ask so is told of every
+    /// attempt, tracing or not.
+    @Test
+    void anInstrumentThatAsksNoAttemptsIsToldNone() {
+        final Recorder quiet = watch("alpha\nbeta\n", new Recorder(false, false));
+        final Recorder told = watch("alpha\nbeta\n", new Recorder(false));
+
+        assertThat(quiet.attempts).isZero();
+        assertThat(quiet.tried).isEmpty();
+        assertThat(quiet.matches).extracting(Match::offset).containsExactly(0L, 6L);
+        assertThat(quiet.outputs).hasSize(2);
+        assertThat(told.attempts).isPositive();
+        assertThat(told.tried).isNotEmpty();
     }
 
     @Test

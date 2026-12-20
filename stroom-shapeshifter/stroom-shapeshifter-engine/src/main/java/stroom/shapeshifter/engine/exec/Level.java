@@ -90,6 +90,9 @@ final class Level {
     private static final long NOT_NOTED = Long.MIN_VALUE;
 
     private final Instrument instrument;
+    // Told of each attempt: the instrument, or none where it asks not to be (design 56 L5), so that
+    // a run watched only for where its matches lie makes the calls an unwatched run makes
+    private final Instrument attempts;
     // Whether the instrument traces what the run holds (design 53 W4): only then are groups,
     // content, captures and instructions reported
     private final boolean traced;
@@ -124,6 +127,9 @@ final class Level {
           final FunctionRuntime functions,
           final Body body) {
         this.instrument = instrument;
+        this.attempts = instrument.reportsAttempts()
+                ? instrument
+                : Instrument.NONE;
         this.traced = instrument.traces();
         this.messages = messages;
         this.vars = vars;
@@ -240,7 +246,7 @@ final class Level {
                     && !holds(conditions, NOTHING_MATCHED, counts[i] + 1, parentMatch, out, depth)) {
                     continue;
                 }
-                final long timing = instrument.startTiming();
+                final long timing = attempts.startTiming();
                 MatchResult attempt = match(candidate, data, cursor, to, true, source, whole);
                 if (attempt != null && attempt.advance() == 0) {
                     nothing.note(i, locate(inputBase, cursor - from));
@@ -504,7 +510,7 @@ final class Level {
                     && !holds(conditions, NOTHING_MATCHED, counts[i] + 1, parentMatch, out, depth)) {
                     continue;
                 }
-                final long timing = instrument.startTiming();
+                final long timing = attempts.startTiming();
                 MatchResult attempt = match(candidate, window.bytes(), start, filled, true,
                         window.source(), null);
                 // A match taking the window to its end is judged as one its end decided, whatever its
@@ -744,7 +750,7 @@ final class Level {
                 && !holds(conditions, NOTHING_MATCHED, counts[i] + 1, parentMatch, out, depth)) {
                 continue;
             }
-            final long timing = instrument.startTiming();
+            final long timing = attempts.startTiming();
             MatchResult attempt = match(candidate, data, cursor, to, true, source, whole);
             final boolean matched = attempt != null;
             // A match taking the content to its end is the end's to decide, as under strict
@@ -829,7 +835,7 @@ final class Level {
                                   final Output out,
                                   final int depth,
                                   final long locateBase) {
-        final long timing = instrument.startTiming();
+        final long timing = attempts.startTiming();
         MatchResult found = searchingMatch(candidate, data, cursor, from, lastStart, to, source);
         pass.matched = found != null;
         // A search reads no start past its first match's
@@ -1042,7 +1048,7 @@ final class Level {
                     && !holds(conditions, NOTHING_MATCHED, counts[i] + 1, parentMatch, out, depth)) {
                     continue;
                 }
-                final long timing = instrument.startTiming();
+                final long timing = attempts.startTiming();
                 MatchResult match = match(candidate, work, 0, length, false, source, whole);
                 if (match != null && match.advance() <= match.matchStart()) {
                     // Said at the content's start: after an excision, nothing within it is placed
@@ -1124,7 +1130,7 @@ final class Level {
                 && !holds(conditions, NOTHING_MATCHED, 1, parentMatch, out, depth)) {
                 continue;
             }
-            final long timing = instrument.startTiming();
+            final long timing = attempts.startTiming();
             MatchResult match = match(candidate, data, from, to, false, source, value);
             if (match != null && conditions != null && !conditions.early()
                 && !holds(conditions, match, 1, parentMatch, out, depth)) {
@@ -1296,7 +1302,7 @@ final class Level {
                     || !atParentMatch(candidate, parentPlace)) {
                     continue;
                 }
-                final long timing = instrument.startTiming();
+                final long timing = attempts.startTiming();
                 fill(union, indexes[i], groups[i]);
                 final MatchResult match = matches[i];
                 // Group 0 is the record (design 52 F3); its text is the reader's to say
@@ -1894,7 +1900,7 @@ final class Level {
                 contentOffset = index - frameContentStart[depth - 1];
             }
         }
-        instrument.stopTiming(parentFrame(depth), templateId, timing, matched, inputOffset, contentOffset);
+        attempts.stopTiming(parentFrame(depth), templateId, timing, matched, inputOffset, contentOffset);
     }
 
     /// True if a region holds anything but whitespace. Blank remainders are not worth a message,

@@ -22,8 +22,7 @@ import stroom.shapeshifter.engine.OutputSink;
 
 import org.xml.sax.Locator;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
@@ -41,16 +40,22 @@ import java.util.Map;
 /// Content that came from a variable has no input position ([Instrument#UNLOCATABLE]) and reports
 /// none. The input's column counts characters in the run's encoding ([LineIndex], design 51 M22).
 /// The instrument asks for no trace ([Instrument#traces()]), so the run it watches copies its
-/// groups as an unwatched run does (design 53 W4).
+/// groups as an unwatched run does (design 53 W4), and for no attempts ([Instrument#reportsAttempts()]),
+/// so the run tells it nothing of the templates it tries (design 56 L5).
 final class InputLocations implements Instrument {
 
+    // Nesting the arrays hold before they grow
+    private static final int DEPTH = 16;
 
-    /// Matches whose bodies are running, innermost last. `onMatch` opens one and the
-    /// `onOutput` for the same template and match closes it — they bracket the body in
-    /// order — so a span carries its own input offset and no key is needed. A match index restarts
-    /// with each parent match, which is why a key would not have worked. An eater reports a match
-    /// and no output; its entry is discarded when the enclosing match closes.
-    private final Deque<Open> open = new ArrayDeque<>();
+    /// Matches whose bodies are running, outermost first, `open` of them: each one's frame, where
+    /// in the input it began, and, once asked, the line and column that is. `onMatch` opens one and
+    /// the `onOutput` for the same frame closes it — they bracket the body in order. Kept in arrays
+    /// that grow with the nesting, never the stream, so that opening a match allocates nothing
+    /// (design 56 L1).
+    private long[] frames = new long[DEPTH];
+    private long[] offsets = new long[DEPTH];
+    private Position[] positions = new Position[DEPTH];
+    private int open;
     /// Where each message the run said is about, by the message itself: placed as it is said, as
     /// the line index forgets what is behind the matches still open.
     private final Map<Message, Position> said = new IdentityHashMap<>();
@@ -60,7 +65,13 @@ final class InputLocations implements Instrument {
 
     /// How many matches are open right now: nesting depth, never the stream's length.
     int openMatches() {
-        return open.size();
+        return open;
+    }
+
+    /// Asks the run to report no attempts: where matches lie is all this instrument wants.
+    @Override
+    public boolean reportsAttempts() {
+        return false;
     }
 
     /// Bind the live line index so the trace can bound its memory as matches close.
@@ -83,7 +94,15 @@ final class InputLocations implements Instrument {
                         final int contentLength,
                         final int matchIndex,
                         final int depth) {
-        open.push(new Open(templateId, matchIndex, inputOffset));
+        if (open == frames.length) {
+            frames = Arrays.copyOf(frames, open * 2);
+            offsets = Arrays.copyOf(offsets, open * 2);
+            positions = Arrays.copyOf(positions, open * 2);
+        }
+        frames[open] = frameId;
+        offsets[open] = inputOffset;
+        positions[open] = null;
+        open++;
     }
 
     @Override
@@ -96,20 +115,24 @@ final class InputLocations implements Instrument {
         // The match closes whatever the sink's currency: the stack must fall back to the
         // enclosing match, and must not grow with the stream (design 23 phase 1 audit). Nothing
         // is kept of the output's position: an event is located while it is being handed on.
-        long closed = -1;
-        while (!open.isEmpty()) {
-            final Open match = open.pop();
-            if (match.templateId.equals(templateId) && match.matchIndex == matchIndex) {
-                closed = match.inputOffset;
-                break;
-            }
+        int at = open - 1;
+        while (at >= 0 && frames[at] != frameId) {
+            at--;
         }
-        if (lines != null && closed >= 0) {
-            // Nothing still to come can refer to a line before the outermost open match, or, with
-            // nothing open, before the match that just closed — every later match begins at or
-            // after it. Never the read position: the window is read ahead of the matches.
-            final Open outermost = open.peekLast();
-            lines.forget(outermost == null ? closed : outermost.inputOffset);
+        if (at < 0) {
+            return;
+        }
+        // What the closed matches held is written over as matches open again
+        final long closed = offsets[at];
+        open = at;
+        // Nothing still to come can refer to a line before the outermost open match, or, with
+        // nothing open, before the match that just closed — every later match begins at or after
+        // it. Never the read position: the window is read ahead of the matches. A match with no
+        // place in the input (a record a reader could not place, among records it could) says
+        // nothing of where those to come begin, so it forgets nothing.
+        final long floor = open == 0 ? closed : offsets[0];
+        if (lines != null && floor < Instrument.UNLOCATABLE) {
+            lines.forget(floor);
         }
     }
 
@@ -134,14 +157,14 @@ final class InputLocations implements Instrument {
     /// @param lines the input's lines
     /// @return where the match began
     Position currentPosition(final Lines lines) {
-        final Open innermost = open.peek();
-        if (innermost == null) {
+        if (open == 0) {
             return lines.locate(Instrument.UNLOCATABLE);
         }
-        if (innermost.position == null) {
-            innermost.position = lines.locate(innermost.inputOffset);
+        final int innermost = open - 1;
+        if (positions[innermost] == null) {
+            positions[innermost] = lines.locate(offsets[innermost]);
         }
-        return innermost.position;
+        return positions[innermost];
     }
 
     /// Where a message the run said is about, or [Position#NONE] for one it did not say while
@@ -163,21 +186,5 @@ final class InputLocations implements Instrument {
     interface Lines {
 
         Position locate(long offset);
-    }
-
-    /// A match whose body is running: which it is, where it began, and, once asked, the line and
-    /// column that is.
-    private static final class Open {
-
-        private final String templateId;
-        private final int matchIndex;
-        private final long inputOffset;
-        private Position position;
-
-        private Open(final String templateId, final int matchIndex, final long inputOffset) {
-            this.templateId = templateId;
-            this.matchIndex = matchIndex;
-            this.inputOffset = inputOffset;
-        }
     }
 }

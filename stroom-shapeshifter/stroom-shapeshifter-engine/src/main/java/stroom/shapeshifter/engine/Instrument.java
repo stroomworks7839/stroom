@@ -54,6 +54,16 @@ public interface Instrument {
         return false;
     }
 
+    /// Whether this instrument is told of every template tried ([#startTiming], [#stopTiming]). An
+    /// editor's trace is, to say what was tried where and how long it took; an instrument that asks
+    /// only where matches lie, as Stroom's line tracking does, says not, and a run tells it nothing
+    /// per attempt, as it tells [#NONE] nothing (design 56 L5).
+    ///
+    /// @return whether the run is to report each attempt
+    default boolean reportsAttempts() {
+        return true;
+    }
+
     /// The offset reported when content did not come from the input.
     ///
     /// Content handed to a template by a variable has no position in the original bytes. Any
@@ -194,12 +204,14 @@ public interface Instrument {
 
     /// About to try a template. The value returned is handed back to
     /// [#stopTiming], and zero means "not timing" — which is what [#NONE] returns, so
-    /// a production run never reads the clock at all.
+    /// a production run never reads the clock at all. Never called on an instrument that does not
+    /// [#reportsAttempts()].
     default long startTiming() {
         return 0;
     }
 
-    /// Finished trying a template, whether or not it matched.
+    /// Finished trying a template, whether or not it matched; never called on an instrument that does
+    /// not [#reportsAttempts()].
     ///
     /// Attempts that *fail* are reported too, and that is the point: a template that never
     /// matches but is tried at every position is exactly the thing worth finding — and reported

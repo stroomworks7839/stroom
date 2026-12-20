@@ -109,7 +109,8 @@ Each is independent, and each is proposed only where the probe shows its item co
 
 - **L1. A stack without allocation.** `InputLocations` keeps the open matches as a `long` array
   of input offsets, indexed by depth, closed by frame id rather than by template id and match
-  index. Item 2.
+  index. Item 2. (Built as three arrays side by side, frame, offset and position, indexed by how
+  many matches are open rather than by the engine's depth: see §10.)
 - **L2. A locator that places only when asked.** The locator holds the innermost open match;
   `getLineNumber` and `getColumnNumber` work out its position when called. A SAX locator is only
   valid during the call that hands it on, when that match is still open and its bytes still
@@ -185,7 +186,7 @@ The Fable review found no way an answer asked in the call differs from the eager
 | L2-4 | The new tests sat after the test class's record | fixed |
 | L2-5 | Nits: a line re-wrapped past 100 columns; `locate`/`located` named for what they no longer do; `LiveLocator` in the reader though only the filter uses it | fixed |
 | L2-F | `FilterRun` cannot be lazy this way | recorded above, not built |
-| L2-6 | Seen in passing, older, unconfirmed: an eater's entry at the top level is never popped and would pin the line index's floor; an unlocatable outermost match makes `forget` use the read position | open, to be checked with L1, which rewrites the stack |
+| L2-6 | Seen in passing, older, unconfirmed: an eater's entry at the top level is never popped and would pin the line index's floor; an unlocatable outermost match makes `forget` use the read position | checked with L1 (§10): the eater half is not real, an eater opens no frame; the unlocatable half is, and is fixed (L1-1) |
 
 The gate: pipeline suite passing; Checkstyle clean but for the old warnings.
 
@@ -276,3 +277,55 @@ state, the transcoded and seeking paths, the cursor) and these:
 | L3-5 | Two `step`s, one moving the offset and one not | fixed: a comment where it matters |
 
 The gate: pipeline suite passing; Checkstyle clean but for the old warnings.
+
+## 10. L1 and L5, built (2026-12-20)
+
+**L5.** `Instrument.reportsAttempts()`, true by default, says whether an instrument is told of
+each template tried. A `Level` keeps the instrument it times attempts with: the run's instrument,
+or `Instrument.NONE` where it answers false, so every `startTiming` and `stopTiming` site makes the
+call an unwatched run makes. `InputLocations` answers false. The editor's trace and every other
+instrument keep the default and are told as before. The unwatched run is unchanged in shape: one
+field read at each site where there was one, and the sites' receivers narrow from three types to
+two.
+
+**L1.** `InputLocations` keeps its open matches in three arrays side by side, the frame, where in
+the input it began, and, once asked, its line and column, `open` of them, grown with the nesting
+and never with the stream. `onOutput` closes by frame id, and closing a frame closes any opened
+within it; a frame not open closes nothing, where a close that matched nothing used to empty the
+stack. In a run that carries on, matches and outputs pair strictly in order (every exception
+between them ends the run), so both are defensive. Opening a match allocates nothing.
+
+**Rerun** (`benchmarks/2026-12-20-1957-c1350d8703-located-l1.json`, 5 forks, load under 0.7),
+against unwatched in the same run; `instrument` before is the probe (§5), the rest after L3 (§9):
+
+| Row | instrument | counted | asked | reader |
+|---|---|---|---|---|
+| regex_lines | −6.6% → −1.3% | −8.5% → −8.9% | −15.4% → −12.8% | −16.9% → −14.8% |
+| ausearch_dispatch | −9.1% → −5.1% | −11.7% → −12.3% | −16.5% → −11.9% | −14.0% → −9.1% |
+| apache_httpd | −0.9% → +0.3% | −3.9% → −1.7% | −5.7% → −0.7% | −5.5% → −1.5% |
+| win_sec (bimodal) | −6.4% → +4.9% | +1.9% → +3.7% | −7.0% → −1.3% | −6.4% → +4.0% |
+| win_sec_xml | +1.4% → −1.0% | −2.4% → +0.0% | −2.2% → −1.1% | −4.4% → −0.5% |
+| log_sessions | −0.2% → −1.0% | −1.0% → −0.6% | −5.0% → −2.2% | −2.5% → −1.8% |
+| element_storm | −1.8% → +0.0% | −2.9% → −3.3% | −7.4% → −8.7% | −8.0% → −8.2% |
+
+The instrument alone is now within noise but on ausearch_dispatch (5 points, from 9), its most
+nested row. `counted` does not move, as expected: it is the line index's own work, which L1 and L5
+do not touch. The parser's run as production makes it (`reader`) is now 15 points below unwatched
+on regex_lines (32 before this design), 9 on ausearch_dispatch (19), 1.5 on apache_httpd (14),
+8 on element_storm (12), within noise on the Windows and session rows. What is left on regex_lines
+is the counting (9) and the asking (4 to 6): a `synchronized` `locate`, a `Position` and a count
+from the last place for each record. On element_storm it is the asking, at every element.
+
+The Fable review found every attempt routed, the timing token used for nothing else, the pairing
+of matches and outputs strict, `forget`'s floor as before, the arrays reset on reopen, and the
+threads as before (`FilterRun`'s worker does all the instrument's work). It found:
+
+| Id | Finding | Outcome |
+|---|---|---|
+| L1-1 | Older (L2-6): a record a reader cannot place, among records it can (an XML record whose start `Utf8Reader` cannot answer), closing at the top level forgot up to the read position; over an input read once, the records after it that began behind that checkpoint were placed at −1 | fixed: a match with no place forgets nothing; `InputLocationsTest.aRecordWithNoPlaceForgetsNothing`, failing before |
+| L1-2 | `Instrument`'s timing javadoc did not say an instrument that reports no attempts is never called | fixed |
+| L1-3 | §6's L1 said one array indexed by depth | fixed: a note there |
+| L1-4 | Nothing pinned `InputLocations` asking for no attempts; the engine test exercises one root path | the first fixed (`reportsNoAttempts`); the second stands, the single `stopTiming` site being covered and a missed `startTiming` site harmless |
+| L1-5 | A stray blank line in the test class | fixed |
+
+The gate: engine and pipeline suites passing; Checkstyle clean but for the old warnings.
