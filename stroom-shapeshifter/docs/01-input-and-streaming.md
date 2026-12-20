@@ -38,8 +38,9 @@ host=web01
 ## The window
 
 The input is read through a window of `buffer_size` bytes, set on the project's `source`
-(default 20,000). A match is made within the window; what it consumed slides out, and the window
-refills behind what is left. Memory is the window, however long the input.
+(default 20,000). It must be at least 4 bytes, room for any byte-order mark; a smaller one is
+refused. A match is made within the window; what it consumed slides out, and the window refills
+behind what is left. Memory is the window, however long the input.
 
 **A single match must fit in the window.** That is the only limit the window sets, and the
 window decides nothing else: a record that fits is matched exactly as it would be with the whole
@@ -324,15 +325,20 @@ that matches any line, as a catch-all.
 A document template can also take its input as a whole rather than loop over it: by capturing its
 group 0 into a variable, or by calling a reader on it (`json`, `xml`, `parquet`; see the chapter on
 native readers). Such a document is a **stream root**: its body runs once, and the input is handed
-to it as a stream that is never held in memory.
+to it as a stream, not held in memory unless the document asks for it.
 
 **A stream root that reads its input once, in order,** is read as any input is, through the
-window. **One that does more** (reads it twice, or calls a format that seeks within its input, as
-Parquet does) needs an input it can go back to. Stroom gives it one: a part of Stroom's store is
+window. **One that does more** (reads it twice, captures it into a variable and uses the variable,
+or calls a format that seeks within its input, as Parquet does) needs an input it can go back to. Stroom gives it one: a part of Stroom's store is
 read where it lies; any other input, a stream from an upstream element say, Stroom first copies to a
 temporary file, says so with an INFO, and deletes the file after. The copy is bounded by Stroom's
 `stroom.shapeshifter.spillLimit` (10 GiB by default); past it the project is not run, and an ERROR
 says why.
+
+However it is read, a stream root is handed its input a buffer at a time, so `any` and
+`classify`, which work over their content whole, cannot dispatch it unless it is first held in
+memory; the chapter on matches and conditions says how. The records a reader gives are another
+matter: each is held whole, and may be dispatched any way.
 
 Here the document reads the same JSON twice.
 

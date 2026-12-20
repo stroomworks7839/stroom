@@ -247,7 +247,7 @@ UTF-8; where it is in another encoding, its image is those bytes decoded, as UTF
 
 **An XML input is read as UTF-8**, or in the encoding the input or the call says (see
 [encodings](#encodings)); the declaration's `encoding` is not obeyed, as Stroom's own parsers do not
-obey it either. A byte order mark at the start is passed over. A document type declaration is
+obey it either. A byte-order mark at the start is passed over. A document type declaration is
 refused, and external entities are never read.
 
 ## Parquet

@@ -1144,3 +1144,38 @@ engine 1914, format-json 58, format-parquet 90, format-xml 117, pipeline 453, re
 The step budget (design 55 Q2) and its review's fixes (SB-1 to SB-7) gate: config 72, engine
 1914, format-json 58, format-parquet 90, format-xml 117, pipeline 453, regex 399, xmlbench 74,
 all passing; Checkstyle clean but for the old warnings.
+
+## 16. Phase 6, built (2026-12-20)
+
+Most of §6 was written with the phases whose examples it needed: `docs/01`'s window section in
+phase 3 (§12), the lax paragraph and `docs/03`'s lax row in phase 4 (§14). What was left, and what
+phase 5 added:
+
+- **`docs/01`, the window:** `buffer_size` is at least 4, which holds the longest byte-order mark.
+- **`docs/01`, reading the input as a whole:** a stream root is handed its input a buffer at a
+  time, so `any` and `classify` cannot dispatch it unless it is first held.
+- **`docs/03`, any and classify are not for the input itself:** the same of a stream root,
+  however it hands its input on, with two tested examples: `a-stream-root-dispatches-its-input-with-any`,
+  refused, and `a-stream-root-holds-its-input-for-any`, the input held with `bytes` and a limit,
+  which a streamed input is first copied for.
+- **`docs/03`, a regex:** the step budget (design 55 Q2) in an author's terms, and the FATAL a
+  pattern out of steps ends the run with, tested as `a-pattern-out-of-steps`.
+
+`TestDocs` passes, 48 examples.
+
+The Fable review of the docs found no claim false against the code, and these to fix, all fixed:
+
+| Id | Finding | Outcome |
+|---|---|---|
+| D6-1 | The held example blamed `bytes` for the copy; any use of a captured input makes a stream root seek (`RootPlanner.readsOnce`), and `docs/01`'s list of "does more" left that out | fixed: the reason is the capture used, and `docs/01` lists it |
+| D6-2 | "holds the longest byte-order mark" implied UTF-32's is read; a smaller size's refusal unsaid | fixed: "room for any byte-order mark", and a smaller one refused |
+| D6-3 | One unwrapped line in `docs/01` | fixed |
+| D6-4 | `docs/01` said a stream root's input is never held in memory | fixed: not unless the document asks for it |
+| D6-5 | The budget's patterns left out `\G`, and did not say every other pattern is linear and cannot run out | fixed |
+| D6-6 | "a FATAL naming the mode" is not so for a pattern outside a level; a condition's `matches` is budgeted too; `ignore_errors` does not silence it | fixed |
+| D6-7 | "a million and 256 for each byte" reads as 1,000,256 a byte, in the docs and the engine's message | fixed in both: "and 256 more for each byte searched" |
+| D6-8 | `bytes` unintroduced; "at most `limit` bytes" read as truncation | fixed: its form shown, and nothing read short, a FATAL past the limit |
+| D6-9 | A reader's records may still be dispatched `any` or `classify`, unsaid | fixed, in both chapters |
+| D6-10 | Outside the diff: `docs/README.md` named a design; it did not explain `text refused` or `run=stream`; `docs/02` wrote "byte order mark" | fixed |
+
+`TestDocs` passes; regex, engine and pipeline suites pass after the message's rewording.

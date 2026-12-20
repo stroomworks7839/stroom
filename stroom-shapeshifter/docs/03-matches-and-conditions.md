@@ -70,6 +70,36 @@ a,b
 <words><w>a</w><sep/><w>b</w><sep/></words>
 ```
 
+A pattern that refers back to a group (`\1`), looks around (`(?=...)`, `(?<=...)`), is atomic
+or possessive, or uses `\G`, is matched by backtracking, and has a budget of steps: a million at
+each place a match is tried, and for the whole search a million, and 256 more for each byte
+searched. An ordinary pattern stays well inside it. One whose backtracking grows exponentially, a
+repeat inside a repeat with a reference after it, say, runs out of steps, and the run stops with a
+FATAL, `ignore_errors` or not; it names the mode whose pattern it was, if the pattern was a
+template's match. The budget is a condition's `matches` pattern's too. Every other pattern is
+matched in time linear in its input, and cannot run out.
+
+<!-- example: a-pattern-out-of-steps -->
+```json project
+{"name": "runaway", "version": 5,
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "body": [{"element": {"name": "out", "body": [
+     {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
+   "match": {"regex": {"pattern": "(a+)+b\\1\\n"}},
+   "body": [{"element": {"name": "line"}}]}]}
+```
+```text input
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
+```text messages
+FATAL A pattern in mode 'line' ran out of steps, and the run stopped: the search took more than 1000000 steps at one position, or more in all than 1000000 and 256 more for each byte searched, which only a pathological combination of pattern and input does; the pattern backtracks catastrophically and needs restructuring
+```
+
+The run stops at the record whose search ran out, and here, as it is the first, nothing is
+written.
+
 ### A delimiter
 
 `{"delimiter": {"delimiter": ","}}` takes everything up to the delimiter and the delimiter, its
@@ -325,6 +355,64 @@ ab
 ```
 ```text refused
 The input is dispatched with any, which works over its content whole, but the input is read a buffer at a time and has no whole to give it. Dispatch the input strict, lax or lexer into its records, and say any on the apply-templates that dispatches a record's content.
+```
+
+A document that takes its input as a whole, a stream root (see the chapter on input and
+streaming), is handed it the same way, a buffer at a time, so the same holds however it hands the
+input on: captured into a variable, sliced, or passed to a template it calls, as a parameter or
+not. Holding it is different: `{"bytes": {"of": "file", "limit": N}}`, where `file` is the
+variable the input was captured into, reads the input into memory, so memory is then the whole
+input, and what is held whole can be dispatched with `any` or `classify`. Nothing is ever read
+short: an input longer than `limit` bytes ends the run with a FATAL. The records a reader gives a
+stream root are not the input, and may be dispatched with `any` or `classify` as they are.
+
+<!-- example: a-stream-root-dispatches-its-input-with-any -->
+```json project
+{"name": "letters", "version": 5,
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "declarations": [{"name": "file", "type": "bytes"}],
+   "captures": [{"name": "file", "select": {"group": 0}}],
+   "body": [{"element": {"name": "letters", "body": [
+     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "file"}}]}, "mode": "m",
+                          "dispatch": "any"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "letter", "mode": "m",
+   "match": {"regex": {"pattern": "([a-z])\\n?"}},
+   "body": [{"value-of": {"parts": [{"capture": {"group": 1}}, {"text": ";"}]}}]}]}
+```
+```text input
+abc
+```
+```text refused
+Template 'source' dispatches the input with any, which works over its content whole, but the input is read a buffer at a time and has no whole to give it. Dispatch it strict, lax or lexer into its records and say any where a record's content is dispatched, or hold it with bytes and a limit.
+```
+
+Held with `bytes` and a limit, the same document is run. A document that captures its input
+into a variable and uses it does more with the input than read it once, so an input that is a
+stream is first copied, as the chapter on input and streaming says.
+
+<!-- example: a-stream-root-holds-its-input-for-any -->
+```json project
+{"name": "letters", "version": 5,
+ "templates": [
+  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+   "declarations": [{"name": "file", "type": "bytes"}],
+   "captures": [{"name": "file", "select": {"group": 0}}],
+   "body": [{"element": {"name": "letters", "body": [
+     {"apply-templates": {"select": {"parts": [{"bytes": {"of": "file", "limit": 1000}}]}, "mode": "m",
+                          "dispatch": "any"}}]}}]},
+  {"id": "00000000-0000-0000-0000-000000000002", "name": "letter", "mode": "m",
+   "match": {"regex": {"pattern": "([a-z])\\n?"}},
+   "body": [{"value-of": {"parts": [{"capture": {"group": 1}}, {"text": ";"}]}}]}]}
+```
+```text input
+abc
+```
+```text messages run=stream
+INFO Template 'source' does more with its input than read it once, and its input is read once in order: Stroom copied 4 bytes of it to a temporary file
+```
+```xml output
+<letters>a;b;c;</letters>
 ```
 
 ### Every template that matches: classify

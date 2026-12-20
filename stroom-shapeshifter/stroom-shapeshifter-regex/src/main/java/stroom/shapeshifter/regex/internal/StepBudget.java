@@ -71,7 +71,7 @@ final class StepBudget {
     static MatchLimitException exceeded() {
         return new MatchLimitException(
                 "the search took more than " + PER_START + " steps at one position, or more in all "
-                + "than " + PER_START + " and " + PER_BYTE + " for each byte searched, which only a "
+                + "than " + PER_START + " and " + PER_BYTE + " more for each byte searched, which only a "
                 + "pathological combination of pattern and input does; the pattern backtracks "
                 + "catastrophically and needs restructuring");
     }
