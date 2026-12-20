@@ -1,5 +1,14 @@
 # Design 38 — One composition library: the step layer lowers onto the regex engine
 
+Status (design 57, 2026-12-20): built and closed 2026-09-17 (§7 "Closed"; §8 phases 1 to 5 done).
+Current for the pattern tree and its node names, labels, the binary casts, backtracking within a
+match (D52) and the explode (D53). Not current: a match of parts is spelt `{"parts": [...]}` (§7
+"What phase 4 deleted"), not §3b's bare array; `count` (§3a, §4) is not a node and was never built
+(§3); the framing verbs are three with `read` (design 39, D56); the project's `patterns` library is
+built (design 44 §3a) and the printer is in the engine (design 43 §8 Q2); Parquet is read by a
+native reader (design 42 §9d). "The match sequence" here is the match's parts, and `sequence` is
+also a pattern node (§2). The match kinds as they stand are design 51 §6.1.
+
 *Proposed 2026-09-16 as design 37 phase 9's output, on the owner's reading of what the step
 layer was for and what has changed since it was built.*
 
@@ -40,6 +49,10 @@ and an *interpreter*, which is slower than the engines the regex library already
 This design keeps the first and removes the second.
 
 ## 2. The model
+
+*Amended by design 44 §3a (built 2026-09-21): the project's own library of parts is built, as
+`Project.patterns`. Amended by design 43 §8 Q2: the printer is in the engine, as `PatternPrint`,
+not with the UI's model.*
 
 **A match is a composition tree.** Its leaves are the atoms and a regex string; its interior
 nodes are the combinators; a label on any node is a capture; a name refers to a part defined
@@ -164,6 +177,10 @@ codecs that exist.
 
 ## 3a. The round trip: a regex explodes into the tree, and the tree renders as a regex
 
+*Amended by design 43 §8 Q2: the printer is `PatternPrint`, in the engine. Amended by §3 "Why a
+count is not a pattern" (2026-09-16): there is no `count` node; it was kept in reserve and never
+built.*
+
 The UI edits the tree, and an author must be able to bring a regex in and see a regex out.
 
 **Explode.** The parser's intermediate form maps onto the vocabulary almost node for node: a
@@ -245,6 +262,9 @@ oracle.
 `take` and `seek`, after this design's closing reading priced a regex call per binary field.
 The line this section draws stays: three framing verbs and no program.*
 
+*Amended by §7 "What phase 4 deleted" (2026-09-16): a match of parts is spelt
+`"match": {"parts": [...]}`, not the bare array of the example below.*
+
 A binary parse is a sequence: fixed-width fields, one of which says how long the next thing
 is; take that many bytes; perhaps skip to an offset a table gave; again for the next part. The
 fixed-width fields are regular and a raw-mode pattern with binary casts reads them. What is
@@ -285,6 +305,11 @@ template keyed by the values, bounded) and the hazard is written down: a compile
 value, ruinous if the value changes per record. No named case needs it.
 
 ## 4. The configuration surface
+
+*Amended by §3 "Why a count is not a pattern" (2026-09-16): `count` is not a node and was never
+built. Amended by design 44 §3a (built 2026-09-21): the project's `patterns` library is built.
+Amended by design 42 §9d (phase 2, built 2026-11-29): Parquet is read by a native reader and
+`parquet_cities` runs. The match kinds as they stand are design 51 §6.1.*
 
 A template's `match` gains a form beside `regex` and `delimiter`, and `progressive` retires:
 
@@ -327,6 +352,10 @@ independent writer rather than by one we wrote ourselves.
 
 ## 5. Compilation
 
+*Amended by design 44 §3a (built 2026-09-21): a `ref` resolves against the project's parts as well
+as the standard library. Amended by design 39 §4 (D56, 2026-09-17): the level's loop has a third
+verb's arm, `read`.*
+
 A match sequence compiles part by part: each `pattern` → the library's `Matcher` tree (a
 direct mapping, node for node, references resolved against the standard library) →
 `Lowering.lower` → the plan →
@@ -365,6 +394,9 @@ slices of the span, as every regex match does since design 37 phase 3.
    instructions, and the module's own test corpus proves it on the first build.
 
 ## 7. What it measures, and what would make it a mistake
+
+*Amended by design 39 §2 (D56, 2026-09-17): the third verb this section calls a ruling was ruled,
+`read`; three framing verbs and no program.*
 
 **Gate one is the fixtures**: five progressive fixtures byte-for-byte on output and message,
 and `StepsTest`'s twenty cases re-expressed as compositions and passing under backtracking
@@ -439,6 +471,9 @@ refused by the library's own message, a library entry used twice compiles, a reg
 flags are honoured, a template encoding override reaches a regex node and a library reference,
 and a transcode-family override is refused through either.
 
+*Amended by design 44 §3a (built 2026-09-21): the project's `patterns` library is built, as
+`Project.patterns`.*
+
 **Not built: the project's own `patterns` library** (§2, §4). The old one held step
 sequences and went with the interpreter; a library of named tree nodes was never needed by a
 fixture or either real file, so `ref` resolves against the standard library alone. It is a
@@ -447,6 +482,9 @@ once" wants it — an addition, not a change to anything here. The phase-4 audit
 `decode` transform reading its input's UTF-8 form, the same hole phase 3 closed for dispatch
 and the casts; it reads the bytes as read now, and a failed decode is absence rather than a
 value holding null. `Codecs`' encode side, which only the `Encode` step ever called, went too.
+
+*Amended by design 42 §9d (phase 2, built 2026-11-29): Parquet is read by a native reader and
+`parquet_cities` runs.*
 
 `parquet_cities` keeps its input and golden output for the day Parquet decoding exists, but
 its configuration names a retired match kind, so the round-trip test no longer reads `SKIPPED`
@@ -596,6 +634,10 @@ for it. Both are in the method now.
 **Rulings it produced:** D52 (backtracking within a match), D53 (the explode as the
 library's third addition), D54 (`progressive` retired), D55 (a scan-until-literal op,
 narrowed the same night to "unsound under D52, not built").
+
+*Amended by design 43 §8 Q2 (the printer is built, as `PatternPrint`), design 44 §3a (built
+2026-09-21: the project's `patterns` library is built) and design 42 §9d (phase 2, built
+2026-11-29: Parquet is read).*
 
 **Left where it belongs:** the printer (§3a), when the UI needs it; the project-level
 `patterns` library, when the UI asks; the `decode` transform's output tagged UTF-8 whatever

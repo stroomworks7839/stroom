@@ -1,5 +1,12 @@
 # Design 39 — Reads in the match sequence
 
+Status (design 57, 2026-12-20): built; phase 1 done 2026-09-17 (§6) and current for `read`, the
+third and last framing verb (D56). Phase 2's evening point is not recorded here
+(`benchmarks/points.md` still lists points 61 to 63 as owed); §5's readings by day are the record.
+"The match sequence" is the match's parts, spelt `{"parts": [...]}`; §5's "four verbs" counts
+the loop's four arms, a pattern and the three verbs. Later additions kept to §2's line: a length's
+`minus` (design 50 §13.4 S16) and the bare tag compare (design 41 §6).
+
 *Proposed 2026-09-17, from design 38's closing reading: the match sequence parses a real
 binary format correctly at half the retired interpreter's speed on small fields, and the
 census says the cost is a regex call per field that does no matching. Ruled the same morning

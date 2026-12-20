@@ -1,5 +1,11 @@
 # Design 40 — XML, JSON and the binary formats: the engine against the parsers and libraries
 
+Status (design 57, 2026-12-20): built; a historical baseline, the first readings of 2026-09-17,
+whose benchmarks and parity tests stand. The XML and JSON standings of §2, §3 and §5 were re-read
+the same day after design 41's cuts (41 §3 and §3a); §6's protobuf standing is answered in 41 §6;
+§6's closing question, the native seam, is answered by design 42's readers, whose current model is
+design 51.
+
 *Proposed and built 2026-09-17, on the owner's question: "do we have tests for basic
 comparison of XML parsing to SAX events with no transform, against a specific XML parser
 library, with both byte-based inputs and strings?" We did not. Design 13's baseline has the
@@ -33,6 +39,8 @@ decoding bytes.
 
 ## 2. The first reading — 2026-09-17, `2026-09-17-0809-5aba21c683-xmlparse.json`
 
+*Superseded by design 41 §3 (2026-09-17): after 41's cuts the XML row at a million records from bytes read 1,035 ms (270 MiB/s), faster than Xerces and half Woodstox's speed.*
+
 Single-shot, whole file, two forks, three warm-ups and five measurements, on a quiet box by
 day. Sizes: 2.9, 29 and 293 MB.
 
@@ -60,6 +68,8 @@ object, a `String` per name and value, a QName per element), the three entity-de
 
 ## 3. What this establishes
 
+*Amended by design 41 §1 to §3 (2026-09-17): the census named here was run and its cuts built; the XML row then read half Woodstox's speed, not a third.*
+
 - **A standing row.** `XmlParseBenchmark` runs with the module's `jmh` task beside the
   catalogue and the baseline; the parity test runs on every build. Any change to the sinks
   or the structure ops now has a number to move.
@@ -82,6 +92,8 @@ the scan form, the second kept); the benchmark measures what exists. The optimis
 design of its own, when it is wanted.
 
 ## 5. The same for JSON — 2026-09-17, `2026-09-17-0833-5aba21c683-jsonparse.json`
+
+*Superseded by design 41 §3 and §3a (2026-09-17): 1,273 ms at a million records from bytes (111 MiB/s), six times behind Jackson.*
 
 *On the owner's follow-up: "it might be worth doing the same for JSON parsing."* The same
 records as JSON lines (`JsonRecordsGenerator`: one object per line, the same fields and
@@ -116,6 +128,8 @@ and so does the point of design 36: a parser that reads all JSON was never the j
 being an order of magnitude behind one on the structure we emit is.
 
 ## 6. The binary formats, against the Java libraries that own them — 2026-09-17
+
+*Amended by design 41 §6 (2026-09-17, noted below) and design 42: the native seam this section ends on is design 42's readers; the current reader model is design 51.*
 
 *On the owner's challenge to the Avro and protobuf statements: the Avro number was a fresh
 measurement but against the Rust crate, which is not the library a Java system would use;

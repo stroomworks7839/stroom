@@ -1,9 +1,17 @@
 # Design 36 — Why Shapeshifter exists
 
+Status (design 57, 2026-12-20): historical record; dated rationale of 2026-09-14 that makes no rulings, and its
+argument (§1 to §9) still stands. Its details are not current where marked: dispatch in §4 (design 11 §7,
+design 54 §5.3), severities, `ignore_errors` and unmatched content in §5 (53-checking-the-branch §8.9, design 54
+§9), and the prototype's path in §1 (D41). §2 and §3 predate native readers, which design 51 §5 admits as
+calls; §7 is the 2026-09-15 reading (design 13), not re-read since.
+
 *Written 2026-09-14, after thirty-five designs, from questions that kept recurring: what is this
 for, and why is it not one of the things that already exist.*
 
 ## 1. The problem it is pointed at
+
+*Amended by D41 (2026-09-03): the prototype is retired and purged from the record; the path below is its design.*
 
 Not "parsing is hard". `ds-rs/design/full/full-design.md` states it plainly: turning raw logs into
 schema-compliant events currently needs a parser *and* XSLT, and **XSLT is a niche language in
@@ -61,12 +69,16 @@ compromise. It buys three things a grammar cannot give:
   proved not to have broken the old ones.
 - **Local failure.** An unrecognised record is one unrecognised record.
 
+*Amended by design 11 §7 and design 54 §5.3 (54/Q2, 2026-12-18): dispatch is one of five named modes; list order decides in strict, and in lax the earliest match wins with ties to list order.*
+
 *What it gives up is ambiguity detection*, and that is the honest cost. Two templates that could
 both match the same bytes are resolved by order and nothing warns that they overlap. That is a
 tooling gap rather than a model flaw — a "which templates could match this input" analysis is
 buildable, and §6 wants it anyway.
 
 ## 5. Partial success is structural, and the granularity is the point
+
+*Amended by 53-checking-the-branch §8.9 (53/W6, 2026-12-17) and design 54 §9 (54/Q5, 2026-12-18): there are four severities, `INFO` too; the gate is spelt `ignore_errors`; strict dispatch stops reading at unmatched content, with an ERROR that `ignore_errors` silences; a record larger than the buffer is always FATAL.*
 
 The usual framing is that strict parsers are intolerant of corruption. The sharper statement is
 that **they fail at the wrong granularity**. XML and JSON fail at document scope; a log feed needs
@@ -139,7 +151,7 @@ challenger 17% above the SAX parse floor. **There was a measured loss, and it is
 a justification that only reports wins is not evidence**: `nasty_xml`, the CDATA/escape-chain
 case, read 0.62× on 2026-08-21 — Saxon ahead by 1.6×. The loss was in the regex engine, not the
 model: a lazy `.*?` re-scanning from every position. The literal-prefix skip (`39ff2f88a4`,
-2026-08-28) took it to 1.21× with the case untouched, and it reads 1.52× now. The smallest
+2026-08-28) took it to 1.21× with the case untouched, and it read 1.52× on 2026-09-15. The smallest
 ratios, `keys_lookup` and `keys_grouping`, are where both engines spend most of their time
 parsing and writing rather than looking up; a heavier amplification is the measurement that
 would test the lookup itself.

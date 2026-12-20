@@ -1,5 +1,7 @@
 # Design 51 — The model, simplified: seekable input, one bytes type, readers as functions, matches by what is offered
 
+Status (design 57, 2026-12-20): built (phases 1 to 5, steps 1a to 5e, 2026-12-08 to 2026-12-15); the current model, as amended by designs 52 to 56. Amended since: group 0 is the record and `image()` its text (design 52 §7.4, against §6.7 and M15); a template's own parameters are refused in its `conditions` (design 52 §7.3, against §6.3, §6.4 and M9); an `encoding` on a reader's call over text is refused (design 52 §9, against M24); `copy`, `find` and `children` are added (design 52 §10 to §12); there is no chunked root (design 53 §10.3 W11, against §11.4 step 4c); the buffer decides nothing (design 54); locations are placed on demand (design 56). `spillLimit` stays as Stroom's copy limit (§11.1 step 1b, against §3.1 and §7.1). Ruled, not built: `conditions` beside `match` on the wire, one key spelling and a distinct reader-call instruction (design 55 §8 Q6 to Q8, against §5.1 and §6.3). Open: §11.6's evening benchmark, and design 50's phase 6, suspended (§8).
+
 *Proposed 2026-12-08, from the owner's review after design 50's phase 5: "during the process of
 adding these parsers we have potentially ended up changing shapeshifter in ways I never fully
 intended or realised would be necessary. Before we go any further I would like to clarify a few
@@ -8,7 +10,7 @@ proposed: M1 to M8 in §2, M9 to M12 in §10. Later the same day M7 and M9 were 
 conditions in the match gained functions, and M13 to M15 added; on review, M16 to M19 settled
 what the first draft left unsaid or had decided without a ruling, and M20 and M21 how readers
 and functions are registered and which `conditions` may call. M22 to M25 settle what the design
-changes about encodings (§9). Nothing is built.*
+changes about encodings (§9).*
 
 *It suspends design 50's phase 6 after 6a (§8), replaces design 50 §4's spelling of a reader,
 withdraws design 50's spill (S4), and redraws design 42 §2a's line against XPath (§6.4).
@@ -44,7 +46,7 @@ Each as proposed.
 
 | # | Question | Ruling |
 |---|---|---|
-| M1 | Who makes the input seekable? | **The caller, and only where the project needs it.** The compiled project says whether it seeks anywhere. Where it does, Stroom provides a seekable source, copying to a local file where it holds none. The engine refuses a forward source where it must seek, naming the template. `Spill` and `spillLimit` leave the engine (§3). |
+| M1 | Who makes the input seekable? | **The caller, and only where the project needs it.** The compiled project says whether it seeks anywhere. Where it does, Stroom provides a seekable source, copying to a local file where it holds none. The engine refuses a forward source where it must seek, naming the template. `Spill` and `spillLimit` leave the engine (§3). *Amended by §11.1 step 1b (2026-12-08): `spillLimit` stays in Stroom, under its name, as the limit of Stroom's own copy.* |
 | M2 | What do templates match when a reader yields items? | **Records at a path.** The reader is pulled as events inside the engine. A template's path pattern picks which nodes are built, and each picked node is built as a map or list that its body reads freely, of only what the templates read (M15). Live matching of the open-event stack, as XSLT 3 streaming does, is not taken (§6.2). |
 | M3 | Do guards survive? | **No.** A test on the item's values is `conditions` in the match (§6.3). Counts stay match limits, with a setting that counts the parent's matches as DS3's `onlyMatch` does (§6.5). A test on a variable is in `conditions` that read it. |
 | M4 | What is a reader's stream used twice? | **Read again from the source.** With seekable input guaranteed, a second use opens the reader from the start. Nothing is held. The editor can say that the input is read twice (§5.3). |
@@ -56,6 +58,8 @@ Each as proposed.
 ## 3. The input
 
 ### 3.1 Who seeks
+
+*Amended by §11.1 step 1b (2026-12-08): `spillLimit` does not go from Stroom; it stays, under its name, as the limit of Stroom's own copy.*
 
 The engine reads its input through a `StreamSource`, which is `SEEKABLE` or `FORWARD`. Today a
 forward source that must be sought in is copied by the engine to a temporary file, bounded by
@@ -85,6 +89,8 @@ A project that does not seek is handed its input as it comes, read once. Most te
 this, and pay nothing for M1.
 
 ### 3.3 Lines and columns
+
+*Amended by design 56 §8 and §9 (L2, L3, 2026-12-20): a run's events are placed only when asked, and lines are counted a span at a time; what a line and a column mean is unchanged.*
 
 The engine already places everything by byte offset (`long`, since design 50 step 3a). Line and
 column exist only for Stroom's locations and the editor's marks, and are counted as the bytes
@@ -116,6 +122,8 @@ collapse into one declared type, and every function that takes one takes either.
 ## 5. Readers as functions
 
 ### 5.1 How it is spelt
+
+*Ruled 2026-12-20 (design 55 §8 Q7 and Q8), not yet built: a reader's call becomes a distinct instruction and keys take one spelling rule, the spelling still to be put to the owner; the form below is what is read until then.*
 
 A reader is called as any registered function is, with design 26's `call`, which binds its
 result to a name. In the document's template the input is its group 0, as it is now:
@@ -209,6 +217,8 @@ Readers stay plug-ins, installed as they are now, and become functions to the au
 | a structured item: a reader's stream, a record, a built map or list | a path pattern | `path`, a route, with `conditions` (§6.3) |
 | a plain value: a number, a string, a date | a value match | `value`, any plain value or one of a type, with `conditions` over `.` (M19) |
 
+*Amended by §11.4 step 4b1 (2026-12-10): a value or byte template beside a path in a mode is refused, "a mode reads one kind". Which text stands is ruled to what the code does, found in pass 2 (design 57 Q5, 2026-12-20).*
+
 A mode may hold templates of more than one kind; the item decides which are tried. Every kind
 takes `conditions`. `record` goes: it is a `path` of one step. `named` goes as a kind: a named
 template is a template with no match, called by name (M11). `source`, the document's template,
@@ -231,6 +241,12 @@ the reader goes on from after it either way. Deciding at a node's start, without
 is what an event stack would need, and is why M2 refused one.
 
 ### 6.3 The `conditions`
+
+*Ruled 2026-12-20 (design 55 §8 Q6), not yet built: on the wire `conditions` moves beside `match`; inside `match`, as below, is what is read until then.*
+
+*Amended by design 52 §7.3 (2026-12-16): a template's own parameters are refused in its `conditions`.*
+
+*Amended (design 57 L6, 2026-12-20): the example's `{"capture": {"field": "Name"}}` was not current when written; since design 42 §8 ruling 6's amendment of 2026-11-26 a field is read as a label, `{"capture": {"label": "Name"}}`.*
 
 *Named `where` until 2026-12-12, when the owner ruled it `conditions`, in the configuration, the
 model, the engine and the editor alike: the notes in §11 written before then say `where`.*
@@ -286,6 +302,8 @@ run after the match so that it sees the captures and fields. Before a byte match
 first and could not see captures; over records, it saw fields but was not part of the match.
 
 ### 6.4 The line, redrawn
+
+*Amended by design 52 §7.3 (2026-12-16): a template's own parameters are refused in its `conditions`. Design 52 §11 (X2, built 2026-12-17) adds `find`, a pure accessor that picks a child by a member's value.*
 
 Design 42 §2a held that selection is by position alone and every decision about a value is made
 in a guard or the body, because "once a match can ask a question about a value, the pattern
@@ -347,6 +365,8 @@ is built whole (M15).
 
 ### 6.7 What a record holds
 
+*Amended by design 52 §7.4 (F3, 2026-12-16): group 0 is the record itself, however it was built, and reading it builds the record whole; its text, "its image" below, is `image()`.*
+
 **One pick a mode** (M14). A reader builds a node where a template's path picks it. Where two
 templates of one mode pick at different depths, one at `a` and another at `a/b`, the reader
 would have to build `a` and offer `a/b` from inside it as well, which is the overlapping,
@@ -377,6 +397,8 @@ else infers it (the standing rule).
 
 ### 7.1 What goes
 
+*Amended by §11.1 step 1b (2026-12-08): Stroom's `spillLimit` does not go; it is the limit of Stroom's own copy.*
+
 - **The engine:** `Spill`, the run's spill branch and its seek guards; the guard, its evaluation
   before the match (`Level.guarded`) and its instrumentation; `MatchExpression.Record`, for
   `path`, and `Named` as a kind of match; `ApplyDirective.read` and `ReadFormat`; the stream type
@@ -399,6 +421,8 @@ else infers it (the standing rule).
 
 ## 8. Design 50's phase 6
 
+*Amended by design 54 §1 and §9 Q5 (2026-12-18): a root match that reaches the end of a full buffer with input unread is FATAL whatever its shape, and design 50 S14's carrying across refills (6c) is marked superseded by it (design 57 Q10). 6b to 6d remain suspended and unbuilt.*
+
 6a's note (design 50 §12.1) stands: a third `ByteSource` class is refuted by the compiler, and
 markers, if they come, are made at a site of their own. 6b to 6d are **suspended** until this
 design is built. Two of 6a's findings change under this design: under M6 a text root over a
@@ -407,6 +431,8 @@ every seeking run is handed a source that seeks, so a marker never meets a forwa
 6 is asked again when this design's phases are done.
 
 ## 9. Encodings
+
+*Amended by design 52 §9 (2026-12-16): an `encoding` on a reader's call is refused where the compile can see the argument is text (M24). Lines are counted and placed on demand since design 56 §8 and §9; what a line and a column mean (M22) is unchanged.*
 
 Design 50's encoding review (§17 there) left a model this design keeps whole: every value carries
 the encoding its bytes are text in, or is raw; a reader reads the encoding its bytes carry, decoded
@@ -457,13 +483,13 @@ Each as proposed.
 
 | # | Question | Ruling |
 |---|---|---|
-| M9 | Where is the new line (§6.4)? | **`Conditions` are an `if` test that runs before the template takes the item, and can neither write nor change anything.** *Amended later the same day, on the owner's "I can envisage situations where a user would want to test the value of something after a substring etc so I think adding function support is the right call": first ruled as comparisons alone, no functions. Pure functions are allowed in `let`; `conditions` read its item, its groups, and variables and parameters in scope; no axes, no `conditions` over another record.* |
+| M9 | Where is the new line (§6.4)? | **`Conditions` are an `if` test that runs before the template takes the item, and can neither write nor change anything.** *Amended later the same day, on the owner's "I can envisage situations where a user would want to test the value of something after a substring etc so I think adding function support is the right call": first ruled as comparisons alone, no functions. Pure functions are allowed in `let`; `conditions` read its item, its groups, and variables and parameters in scope; no axes, no `conditions` over another record.* *Amended by design 52 §7.3 (2026-12-16): a template's own parameters are refused in its `conditions`.* |
 | M10 | How is a count of the parent's matches spelt? | **`match_limits.of: "parent"`**, beside `min`, `max` and `only`, which count the template's own matches where it is absent. |
 | M11 | Does `named` stay a kind of match? | **No**: a named template is a template with no match, called by name. The editor shows it apart, as it does now. |
 | M12 | In what order is it built? | **Input first, then the type, then readers, then templates**: (1) `seeks()`, the engine's refusal, Stroom's copy, lines from offsets, `Spill` removed; (2) one `bytes` type; (3) readers as functions, `read` removed; (4) path patterns, `conditions`, the parent count, guards removed; (5) the editor and the rungs. Each phase is gated, reviewed and committed apart. |
 | M13 | Under `any` dispatch, may `conditions` read a variable a sibling template writes? | **Yes, with a warning** naming the `conditions` and the template that writes the variable: `any` tries templates in list order over a working copy, so "the record before" is not the one before in the data. Strict and lax dispatch, and readers, go in data order and are not warned. |
 | M14 | Where templates of one mode pick at different depths, which is the record? | **The outermost pick.** What lies inside it is reached by dispatching the built value to a mode of its own; the compiler refuses a mode where one template's path lies inside another's (§6.7). |
-| M15 | How much of a picked record is built? | **The paths its templates read, and nothing else.** The reader is told paths, not fields, and skips the rest as it streams. A node is built whole only where something reads it whole (its image, a dispatch the compiler cannot follow, a function, a variable), and the editor says where and why (§6.7). |
+| M15 | How much of a picked record is built? | **The paths its templates read, and nothing else.** The reader is told paths, not fields, and skips the rest as it streams. A node is built whole only where something reads it whole (its image, a dispatch the compiler cannot follow, a function, a variable), and the editor says where and why (§6.7). *Amended by design 52 §7.4 (F3): group 0 is the record however it was built; its text is `image()`.* |
 | M16 | What does a reader function return? | **A pulled event stream**, as in the owner's first sketch: dispatched, the mode's template paths pick records from it; iterated with `for-each`, it yields the format's natural items, built whole. A path is relative to what was dispatched (§5.2). |
 | M17 | Do `source` and `all` stay kinds of match? | **Yes.** The first draft dropped them unruled. `source` is the document's template, matched once with its body split around the input's loop; `all` takes the whole of what it is offered, faster than a pattern could. `record` (now a `path`) and `named` (M11) go (§6.1). |
 | M18 | Under lax dispatch, what follows `conditions` that fail at a pattern's first occurrence? | **That template has failed this attempt**, as if its pattern had found nothing; the others are tried. It does not search on. A match that fails its `conditions` counts toward no limit and moves no match number (§6.3). |
@@ -472,7 +498,7 @@ Each as proposed.
 | M21 | Which registered functions may `conditions` call? | **`PURE` and `CONTEXT`**, by the purity each declares (design 26 §4); `IMPURE` is refused when the project compiles (§6.4). |
 | M22 | What are a line and a column? | **A line is found in the run's encoding, resolved; a column counts characters.** Today's index counts `0x0A` bytes and byte columns, wrong for UTF-16 and UTF-32 and for multibyte UTF-8 columns (§9). |
 | M23 | How is the line index bounded over a seekable input? | **Sparse checkpoints**: an offset and a line count every so many MiB, an offset placed by counting forward from the checkpoint before it (§9). |
-| M24 | How does an author say what encoding a reader's bytes are in? | **An `encoding` on the reader's call.** A text format reads by the call's encoding, else the bytes' own, else, for raw bytes, its own reckoning; a binary format refuses one. No general retagging instruction (§9). |
+| M24 | How does an author say what encoding a reader's bytes are in? | **An `encoding` on the reader's call.** A text format reads by the call's encoding, else the bytes' own, else, for raw bytes, its own reckoning; a binary format refuses one. No general retagging instruction (§9). *Amended by design 52 §9 (2026-12-16): refused where the compile can see the argument is text.* |
 | M25 | In what encoding is Stroom's copy of a reader element's output? | **UTF-8, handed over marked as UTF-8**, carrying design 50's fault-A fix through the copy (§9). |
 
 ## 11. Phases, in steps — proposed 2026-12-08
@@ -1203,6 +1229,8 @@ DS3 migration writes `onlyMatch` as an `only` of the parent's count, in place of
 `matchIndex()` it wrote before. The two native twins of `015_regex_only_match` and
 `018_split_only_match` are migrated anew the same way, their goldens unchanged. Built after 5a, by
 an oversight: 5a touched nothing here.
+
+*Amended by design 53 §10.3 W11 (2026-12-18): there is no chunked root; `any` and `classify` are refused as the input's dispatch, and counts are scoped by the parent's match, never by a buffer.*
 
 Decided here, where the design is silent:
 

@@ -1,10 +1,15 @@
 # Typed captures: a value knows its encoding, and nothing is transcoded until someone asks
 
-**Status: design, ruled 2026-09-04 (D43) and deferred the same day; deferral lifted 2026-09-07,
-design 24 having been built. Amended 2026-09-07 with §9 — a capture declares what it is, and the
-capture binding is compiled — on the user's direction, and ruled the same day (D50), every
-question as recommended. Built 2026-09-07: phases 1 to 3 built, audited and measured the same
-day, phase 4 the record. Amended E3 (the normalisation at capture) and design 17 §3.1's string
+Status (design 57, 2026-12-20): built (phases 1 to 3 built, audited and measured 2026-09-07, phase
+4 the record); ruled 2026-09-04 (D43), §9 added and ruled 2026-09-07 (D50). Current for what a
+captured value is and when it is transcoded. Amended since: the value's representation, by E43
+(marked in §2 and §5) and design 51 §2 M5 (one `bytes` type for authors); `OutputSink.of` (§4),
+removed by design 27 §6 ruling 8 (marked); §9.1's capture sources, by design 38 phase 4 and design
+42 §8 ruling 6; the effective encoding of §2, by design 50 §17 C and §15 Q-P9. Ruled 2026-12-20 (design 57 Q9), not yet built: an unmappable character on output
+(§4) keeps `?` and gains one WARNING per run. Read "progressive step" and `Steps.match` as the
+parts of the match's sequence (design 38 §3b; D52) and "guard" as `conditions` (design 51 §2 M3).
+
+**Amended E3 (the normalisation at capture) and design 17 §3.1's string
 row, and took the capture half of E39. Engine only. Design 24's character sink declares UTF-8
 through the interface's default (§4, phase 2); nothing in `CharacterSink` changed.**
 
@@ -45,6 +50,8 @@ That is the whole design. What follows is where the tag comes from, who reads it
 "the sink declares" means.
 
 ## 2. Where the tag comes from
+
+*Amended by design 50 §17 C (2026-12-06) and §15 Q-P9 (ruled 2026-12-05): a template that declares no encoding reads what the templates handing it text read, the run's only at the root; a stream root's input is never transcoded, so the transcode row holds for byte templates only.*
 
 | value | tag |
 |---|---|
@@ -129,6 +136,8 @@ construction, and an XML document in another encoding is not this design's.
 refuses structure with `StructureException`, since an element name has no bytes in `raw`.
 *(Overtaken: design 27 ruling 8 deleted `OutputSink.of` two days after this was written, so
 that the root package has no dependency on `output`; see the as-built note.)*
+
+*Ruled 2026-12-20 (design 57 Q9), not yet built: an unmappable character on output still becomes `?`, with one WARNING per run at the first place.*
 
 **Transcoding into a sink** is `Encoding.encode(decoded)` where the tags differ, with the
 UTF-8-compatible class collapsed to identity. Into `raw` or Latin-1, a character above 0xFF
@@ -502,6 +511,8 @@ for an unmatched group, is not reported. Absent means the record's own slot: a r
 names no match index still reads the latest slot that holds a value (E19), so a bare `exists`
 on the record after a failed cast can be true of the record before — the pin reads the
 current slot by index for that reason.
+
+*Amended by design 38 phase 4 (2026-09-16) and design 42 §8 ruling 6 (amended 2026-11-26): `step` and `field` are no longer capture sources; a record's field is read as a label, and is not refused.*
 
 **Which sources.** `group` and `step` cast the slice. `select` casts the composite, which is
 UTF-8 by construction (§2), so its cast is the table's `Bytes` row on UTF-8 bytes. Key-value

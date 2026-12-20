@@ -1,5 +1,9 @@
 # 45 — The DS3 head-to-head
 
+Status (design 57, 2026-12-20): partly built; the harness is built, gated and parity-checked (§2
+to §4) and the measurement is owed (§6): no run has been filed. §5 is a probe, not a result, and
+§7 is a reading of the code, unmeasured.
+
 Shapeshifter has been measured against XSLT (designs 13 and 40) and against itself
 (`EngineBenchmark`), but never against the engine it exists to replace. This is that
 measurement.
@@ -118,7 +122,7 @@ Deferred until the box is free. When it is:
 ## 7. Where the serialiser's time goes, read from the code
 
 Unmeasured — mechanisms found by reading `XmlByteSink`, listed so the profile has something to
-confirm or refute (D57: a cheap check gates the benchmark).
+confirm or refute (design 37 §2: a cheap check gates the benchmark).
 
 **The sink round-trips bytes through `String`.** The engine hands it bytes; `write` decodes them
 (`carry.take`) to a `String`, `escapeContent` copies that into a `StringBuilder` character by

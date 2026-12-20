@@ -1,5 +1,11 @@
 # Design 31 — Instructions that run themselves
 
+Status (design 57, 2026-12-20): historical record; superseded. The conversions were rolled back
+uncommitted on 2026-09-10 (§10) and the question continued as design 33, whose §10 kept the type
+switch over a `CompiledOp[]`. Still to be trusted: §8's counts and §9's measurements, which §10
+keeps. §5's compiled switch on bytes was never built or ruled. The `Steps` interpreter named in §6
+was deleted by design 38 §7 'What phase 4 deleted' (D52).
+
 *Proposed 2026-09-10. Engine only. It touches no golden and no configuration: every change here
 replaces a dispatch with a call.*
 
@@ -103,6 +109,9 @@ else, which is the position it should have been in from the start.
 
 ## 5. `Switch.cases`, which prompted this and is a different problem
 
+*Not built and never ruled (design 57 L22; recorded as the code has it, design 57 Q11, 2026-12-20):
+`CompiledOp.Switch` still looks its cases up in a map by the selected value's text.*
+
 The map is the visible half and the smaller one:
 
 ```java
@@ -125,6 +134,10 @@ whatever the dispatch question turns out to be, it is not entangled with a value
 question that has already been answered elsewhere in the engine.
 
 ## 6. Phasing
+
+*Superseded by §10 (2026-09-10): phase 2's conversions were rolled back, phase 1 was not built and
+phases 3 and 4 did not follow; the question continued as design 33. The `Steps` interpreter of phase
+4 was deleted by design 38 §7 'What phase 4 deleted' (2026-09-16, D52).*
 
 **Phase 1 — the compiled switch** (§5). Bytes against compiled cases, no decode and no hash. Its
 own count first: `switch` executions per operation, which is currently unknown.

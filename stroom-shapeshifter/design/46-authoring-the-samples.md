@@ -1,5 +1,13 @@
 # Design 46 — Authoring the samples: the walkthroughs
 
+Status (design 57, 2026-12-20): built; all seven rungs are driven as workbench stories and the keystone exists. It
+is a dated build log: the step tables of §5 and §6 are the 2026-11-12 paper walk, and each rung's "Driven"
+section, with design 47, is current for the editor's flow. Not current, and marked where they stand: the
+version's part in dispatch in §3.1 and §3.2 (design 11 §10.3); rung 3's shape in §6.2 and §6.2a
+(53-checking-the-branch §10.3, 53/W11); rung 7's read and record match in §6.6 to §6.6b (design 51 §11.5 step
+5c); the guard's class names in §6.4 and §7.4 (design 51 §11.4 step 4e). Ruled 2026-12-20 and not yet built:
+design 57 Q6 (§3.4), Q12 (§3, §3.5) and Q13 (§3.1).
+
 *Proposed 2026-11-12, from the owner's ask: "a walk through of a user creating each of our
 sample Shapeshifter configurations for parsing and translating data via the UI from scratch
 taking it step by step … written as assumed steps in this design and then later written as
@@ -33,6 +41,8 @@ Playwright half never happens.
 
 ## 2. The division of labour: authorability here, correctness elsewhere
 
+*Amended by design 47 §7.7 item 12 (2026-11-19): the preview stub now reads the request, rewriting the fixture's template ids to the walked ones, and each rung's last stage asserts the counts; the division of labour itself stands.*
+
 A story cannot judge the engine's output, and must not pretend to.
 
 Every REST reply in a workbench story is a canned fixture — `RestReply.json(TRACE)`,
@@ -51,6 +61,10 @@ So:
 
 ## 3. The keystone: compare what the UI built, not what it displays
 
+*Amended by §3.5 and §5.9 (2026-11-12): the expected project is a copy embedded in each story, compared by containment with the exemptions each rung's "Driven" section lists, and `TestStoryFixtureCopy` guards `strict_kv` only, so a copy can drift.*
+
+*Ruled 2026-12-20 (design 57 Q12), not yet built: the drift guard covers every rung.*
+
 The weak form of this test is a long click-script ending in a pile of `toBeVisible()`. It is
 brittle, it is slow, and it proves almost nothing: every assertion is about the editor's own
 rendering of state the test itself just typed in.
@@ -67,6 +81,8 @@ into the story. The walkthrough then cannot drift from the engine: change the fi
 walkthrough fails for the right reason.
 
 ### 3.1 The comparison must be semantic, not textual
+
+*Amended by design 11 §10.3 (2026-11-12): in the third trap, the version no longer picks the default dispatch (the rule it cites is in §3.2, not §3.3); a dispatch left unsaid is strict.*
 
 Three traps, each of which would break a byte-for-byte comparison, all found while reading the
 fixtures:
@@ -100,6 +116,8 @@ audit's claim to be exhaustive is what made it invisible: `JsonFields.checkField
 where dead *vocabulary* can hide, and says nothing about where *copies* of a fixture can. A zip
 is not compiled, not tested and not read by `checkFields`.
 
+*Ruled 2026-12-20 (design 57 Q13), not yet built: `shapeshifter-demos.zip` is built from the fixtures and no longer tracked.*
+
 Rebuilt from the corrected fixtures, 72 of 72 parse, and the packed projects pick up the
 explicit `"dispatch": "lax"` at the same time. **Open for the owner:** the `contentPack` task
 writes the zip beside the checkout and says in its own comment that it is *"not something to
@@ -116,6 +134,8 @@ search-and-skip, and it exists for migrated DS3 configurations; Shapeshifter has
 released, so there is no old Shapeshifter-only configuration to migrate or support. A
 walkthrough teaching an author to build in lax would be teaching the compatibility path as
 though it were the language.
+
+*Superseded by design 11 §10.3 (2026-11-12): the version no longer decides; `Dispatch.effective` is strict unless the apply site or the source says otherwise, and `Ds3Migration` writes `"dispatch": "lax"` into what it migrates. Below, `version` gates one thing, not two: the substring base (§3.4).*
 
 `Dispatch.effective` defaults to `STRICT` from version 4 and `LAX` before — "which is how
 'migration marks migrated configurations lax' is spelt without editing them"
@@ -274,6 +294,8 @@ that remained. Both now say what the code does.
 | `TODO`/`FIXME`/`HACK` in main source | none |
 | `value-map` | gone as a wire tag, but `ValueMap` survives as a model type, so the comments pointing at "what value-map used to be" are history rather than staleness. Left alone |
 
+*Ruled 2026-12-20 (design 57 Q6), not yet built: `substring` is 1-based outright, the DS3 migration rewrites a version-3 configuration's calls, and `version` changes nothing.*
+
 **What is left, and wants a ruling rather than a sweep: the version-5 substring base.**
 `BodyCompiler.java:225` reads a `substring` start as 1-based from version 5 and 0-based before,
 and `ReferenceCheck.java:696` warns pre-version-5 configurations to add 1 when bumping. That is
@@ -284,6 +306,10 @@ deleted. The goldens would gate it, but the decision is the owner's, because it 
 language rather than how it is spelt.
 
 ### 3.5 Where the comparison runs — settled 2026-11-12
+
+*Amended by §5.9 (2026-11-12): the comparison is containment (`JsonValues.jsonContains`), not `jsonEquals`.*
+
+*Ruled 2026-12-20 (design 57 Q12), not yet built: `TestStoryFixtureCopy` covers every rung's fixture; as built it covers `strict_kv` only.*
 
 Three ways were open; the first was taken, and building it turned up a reason the others would
 not have worked either.
@@ -339,11 +365,11 @@ teaching the author, and that only shows when one unfamiliar thing arrives at a 
 |---|---|---|
 | 1 | `strict_kv` | the root template, making a mode, dispatching into it, a regex with groups, `value-of`, and a catch-all row that consumes and warns |
 | 2 | `lexer_tokens` | dispatch *strategy* at the dispatch site — `lexer`, longest-match-wins — and order within a mode as priority |
-| 3 | `classify_alerts` | `classify`, where every candidate runs rather than one |
+| 3 | `classify_alerts` | `classify`, where every candidate runs rather than one *Superseded by 53-checking-the-branch §10.3 (53/W11, 2026-12-18): `classify` is refused as the input's dispatch, and is said on an apply-templates over a record's content.* |
 | 4 | `library_parts` | the top-level pattern library: `ref`, `tag`, `take_while`, `take_until`, `take_through`, and labels in place of group numbers |
 | 5 | `text_019_single_line_split` | delimiters with containers, declarations, capturing into a list, `variable` with a nested body, `if`/`exists`, and `[matchCount()]` to read one list against another |
 | 6 | `progressive_len_records` | a parts match that reads binary — `read as varint`, `take length=len` — and `encoding: raw` |
-| 7 | `json_to_xml_native` | a match a library's reader brings: the json kind, its route and its fields, and the records tried on the sample (design 42 §9c) |
+| 7 | `json_to_xml_native` | a match a library's reader brings: the json kind, its route and its fields, and the records tried on the sample (design 42 §9c) *Superseded by design 51 §11.5 step 5c (2026-12-09) and §6.1: the read is authored as a call, and a record match is a `path`.* |
 
 Rungs 2 and 3 are small deltas from rung 1 and might have collapsed into one walkthrough about
 dispatch strategies. Stepping them (§6.1, §6.2) says keep them apart: `lexer` demotes the
@@ -357,6 +383,8 @@ schema; `xml_to_json`'s interest is `dot_all` and `advance: 0`, which belong to 
 workbench rather than to authoring order. Both are candidates once the ladder is walked.
 
 ## 5. Rung 1 — `strict_kv`, step by step
+
+*Superseded by §5.9a (driven 2026-11-17) and design 47 §3 (A to E, 2026-11-17 to 2026-11-23): the step tables of §5.1 to §5.8 are the 2026-11-12 paper walk, through dialogs the editor no longer has; the driven walk is current.*
 
 The sample: `<records>` wrapping one `<pair key="…">…</pair>` per `key=value` line, with any
 line that is not a pair consumed and reported as a warning. Three templates, one mode.
@@ -640,6 +668,8 @@ of the 27 that is asserted on paper and not in the browser.
 
 ## 6. Rungs 2 to 6, step by step
 
+*Superseded by the "Driven" sections (§6.1a to §6.6b) and design 47 §3 and §7: the step tables are the 2026-11-12 paper walk; each rung's "Driven" section is current, but for rungs 3 and 7 as marked at §6.2 and §6.6.*
+
 Stepped 2026-11-12 the same way §5 was: from the configuration each rung has to produce and
 the component that would produce it, with the implementing file named in the status column.
 Each rung's steps are numbered from 1, because each is a walkthrough of its own.
@@ -746,6 +776,8 @@ It held for rung 1 only because that walkthrough's last act happened to be an or
 
 ### 6.2 Rung 3 — `classify_alerts`
 
+*Superseded by 53-checking-the-branch §10.3 (53/W11, 2026-12-18) and §10.8 (S3-14): `classify` as the document's own dispatch is refused at compile; the fixture's root takes the input whole with a strict template and dispatches classify over it. Re-driving this walk is slice 5's (design 54 §8).*
+
 The sample: three log lines in, one `<flags><error/><code>57</code></flags>` out. Four
 templates, one mode, `dispatch: "classify"`.
 
@@ -774,6 +806,8 @@ means nothing — no priority, no tie to break. With rungs 2 and 3 together, the
 same panel carries three meanings (priority, tie-break, nothing) chosen elsewhere.
 
 ### 6.2a Driven 2026-11-17 — eleven stories, and the third rung confirms the second
+
+*Superseded by 53-checking-the-branch §10.8 (53/W11, 2026-12-18): `ShapeshifterClassifyStories` still builds the shape the compile now refuses and passes only because its engine is stubbed; left for slice 5.*
 
 `ShapeshifterClassifyStories`, on the shared mechanism in `Walkthrough`: eleven stories, a
 screenshot each, the last carrying the keystone. All green.
@@ -897,6 +931,8 @@ unchanged (design 47 §7.13). And again after design 47 H: the body is one typed
 fixture's literals are `text` cards. **39 actions** (design 47 §7.14).*
 
 ### 6.4 Rung 5 — `text_019_single_line_split`
+
+*Amended by design 51 §11.4 step 4e and §11.5 (the rename, 2026-12-12): step 7's `GuardAndLimits.ui.xml` is `ConditionsAndLimits.ui.xml` and step 14's `GuardClause` is `Clause`; the limit and the `if` condition are as described.*
 
 The sample: a `|`-separated file whose first record is a header row of column names and whose
 remaining records are data rows, each value paired with the heading in the same position. Five
@@ -1060,6 +1096,8 @@ shared one label, so neither a screen reader nor the walk could tell them apart;
 
 ### 6.6 Rung 7 — `json_to_xml_native` (design 42 §9c, F4)
 
+*Superseded by design 51 §11.5 step 5c (built 2026-12-09), §6.1 and §7.1: a reader is a call, the `apply-templates` card has no read, and a record match is a `path`; `ShapeshifterJsonNativeStories` was rewritten to the call.*
+
 The sample: JSON lines, a record each, in; a `<record>` per line with its five fields as
 elements out. Two templates: the root, wrapping the records, whose dispatch into mode `records`
 reads JSON with no route, since each line is a top-level value (design 42 ruling P2; design 50
@@ -1086,6 +1124,8 @@ on the sample (F3); until then no author could have been walked to it.
 | 15 | Runs: the fixture's output, `record` matched three times | built |
 
 ### 6.6a Driven 2026-11-28 — twelve stories
+
+*Superseded by §6.6b (design 50), and that by design 51 §11.5 step 5c (2026-12-09): the format is neither on the match nor on the dispatch; a reader is a call.*
 
 `ShapeshifterJsonNativeStories`, on `Walkthrough`, a story and a screenshot per stage. All
 green.
@@ -1121,6 +1161,8 @@ and the template's trial.
   other rungs count.
 
 ### 6.6b Driven again 2026-12-07 — fifteen stories, the read authored
+
+*Superseded by design 51 §11.5 step 5c (built 2026-12-09): the `apply-templates` card lost its read, and the story was rewritten to author the read as a call.*
 
 Design 50 moved the format from the match to the dispatch, and until its phase 4 the editor
 could show a read but not make one, so from 2026-12-05 the rung opened on a document whose
@@ -1192,6 +1234,8 @@ The probe is not kept. These numbers are the finding, and they are reproducible 
 fixtures by the same enumeration whenever the corpus changes.
 
 ### 7.4 The clause rows learnt *or* and *not* — done 2026-11-12
+
+*Amended by design 51 §11.4 step 4e (2026-12-14): `GuardClause` is `Clause`; the rows are as described.*
 
 The second of §7.3's two pieces was the cheaper one and was taken first: one editor rather than
 thirty forms.
@@ -1462,7 +1506,7 @@ Two pieces of work this design turned up that are not the walkthrough and should
 it:
 
 - ~~Take the `Store` alias out~~ — **done 2026-11-12**, §3.3; §3.4 is the wider audit for the
-  same class of artefact, and leaves one open decision: the version-5 substring base.
+  same class of artefact, and leaves one open decision: the version-5 substring base. *(Ruled 2026-12-20, design 57 Q6, not yet built.)*
 - ~~Decide `xml_to_json`'s explicit `"dispatch": "lax"`~~ — **done 2026-11-12, the line went.**
   It was measured rather than argued: removing it from the three `xml_to_json` fixtures and from
   the `apache_httpd` pair showed that four of the five genuinely need lax and `xml_to_json` does
@@ -1476,6 +1520,8 @@ Written after rung 1 was driven a step at a time (§5.9a). These are **costs and
 proposed fixes**: the form that worked last time was a question with evidence attached, which is
 what Q11 to Q14 became in design 44, and what kept those rulings honest. Each is marked with the
 design that owns the surface and would rule it.
+
+*Amended by design 47 §7.20 and design 57 Q14 (2026-12-20): design 47 §1 and §7.20 give rung 1 as 77 first driven, where this says 76; the one counting rule is design 48 §7's ("The gate"), clears excluded.*
 
 **The count.** Rung 1 takes **76 author actions** — clicks, typed values, picks from a box —
 counted off the stories that drive it, to produce three templates, one mode, two regexes and
@@ -1492,6 +1538,8 @@ eleven body cards. That is the *simplest* of the six samples. Where they go:
 count. Rung 1's concepts were taken again too (design 48 §9).*
 
 ### W1 — every card is a modal round trip (design 18 §5.6)
+
+*Superseded by design 47 §3 A (2026-11-17) and §3 D (2026-11-18): a card is entered and edited in the list, with no dialog.*
 
 `+ instruction` → pick a kind from a menu → type one value in a dialog → OK. Four acts for a
 `text` card whose entire content is `">`. Seven cards is 28 of the 76, and the body is where an
@@ -1516,6 +1564,8 @@ to 6 already use for every line they write, and which is available today behind 
 is hostile to markup. Design 47 proposes from there.
 
 ### W3 — the envelope is ordered and kept in step by hand (design 18 §5.6)
+
+*Amended by design 47 §3 E, "Add, remove, up, down — and `+ instruction`" (2026-11-18, later): insert above has gone; an opening tag is again added at the end and moved up, so the 2026-11-18 note below no longer holds.*
 
 A card lands at the end of the body, so step 13's `<records>` has to be moved up past the
 dispatch it wraps. *(2026-11-18: no longer. The toolbar over the rows opens a new card above

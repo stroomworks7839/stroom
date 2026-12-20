@@ -1,5 +1,11 @@
 # Design 28 — The model classifies its instructions: holders, bindings, transforms, leaves
 
+Status (design 57, 2026-12-20): built (2026-09-06, D47); partly superseded. Current: the four
+classifications (`Holder`, `Binding`, `Transform`, `Leaf`), the `Regexed` marker, `Containers` gone
+and `BodyCompiler`'s switch kept (§5 questions 1 to 4). Not current: §2's `permits` lists and every
+count of fifty-four records, since design 35 §5 'The collapse, stated' (ruled 2026-09-14) left
+`Binding` permitting `Transform` and `Variable` only, and the leaves have changed since.
+
 *Proposed 2026-09-06, from design 27's exit review (§5.6). Ruled the same day by the owner (D47),
 every question in §5 as recommended: four classifications, the `Regexed` marker, `Containers`
 goes, `BodyCompiler`'s switch stays.*
@@ -44,6 +50,11 @@ language's vocabulary and stay one per instruction, because the JSON tags and th
 instruction; what they lack is a word for what they have in common.
 
 ## 2. The shape
+
+*Amended by design 35 §5 'The collapse, stated' (ruled 2026-09-14): `Binding` permits `Transform`
+and `Variable` only; `Sequence`, `Key`, `KeyGet`, the five folds, `DistinctValues` and `ValueMap`
+are gone from it, and the `Leaf` list has changed since. The four classifications and the marker
+stand.*
 
 ```java
 public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding, OutputNode.Leaf {

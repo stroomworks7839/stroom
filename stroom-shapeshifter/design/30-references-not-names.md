@@ -1,5 +1,13 @@
 # Design 30 — The compiled model holds references, not names
 
+Status (design 57, 2026-12-20): built (done 2026-09-10); partly superseded. Current: names as
+compile-time slots, the array-and-undo-log registry, the frames, compiled conditions and their
+references, `Refs` deleted (§8 rulings 1, 2, 7, 9 and 10). Not current, each replaced by design 35
+(built 2026-09-14): the match-indexed `Store` of §5 (35 §8), the `__` spellings of the engine
+variables (functions, 35 §6), the six special-form pushes and `recursiveShadow` (declarations
+through the same `push(VarName[])`, 35 §9 'Block scope'), the key-value overflow of §5.5 and ruling
+8 (35 §8), and the key index of phase 7 and ruling 11 (35 §5 'The collapse, stated').
+
 *Proposed 2026-09-09, from design 29 phase 4's measurement, which went looking at conditions and
 found something larger underneath them. Engine only. Touches no golden and no configuration:
 every change here replaces a lookup with the thing it was looking up.*
@@ -89,6 +97,9 @@ global scope holds every capture name, registered once at the start of a run
 each declares what it shadows as it pushes: the loop's own `as` name, and the engine variables.
 A write to a name nothing holds creates a store in the innermost scope (`entry`).
 
+*Superseded by design 35 §8 '`Store` disappears, and a slot holds a value' (built 2026-09-14): a
+slot holds a `TypedValue`, and history is an explicit list.*
+
 **A store is match-indexed on purpose, and that is not overhead.** Every writer uses
 `store(name)`, which is group 0, and every reader but one uses `getFirst()`, so the
 `List<Store>` looks like a one-element list wrapping a single value. It is not: `Body.variable`
@@ -99,6 +110,11 @@ in `ReferenceCheck` already names, and the reason a CSV configuration can put a 
 next to its value. **Neither dimension is vestigial. Do not flatten them.**
 
 ### 5.1 The engine variables are a frame, not a namespace
+
+*Amended by design 35 §6 (built 2026-09-14): the eight are functions, `matchCount()`,
+`matchIndex()`, `index()`, `position()`, `last()`, `groupKey()`, `group()` and `groupSize()`, not
+reserved `__` names; the frames stay. `image()` is a ninth engine function beside them (design 52
+§7.4, F3).*
 
 The eight names in `EngineVars` are in the registry because it was the mechanism to hand, not
 because they are variables. They are execution context, and they come in three frames:
@@ -289,6 +305,9 @@ Deduplicating that array at link time is free and should be done anyway.
 
 #### So a `Scope` type is the thing this deletes
 
+*Amended by design 35 §9 'Block scope' (ruled 2026-09-14): `push(VarName[])` became the one
+declaration mechanism for all six pushes, and `recursiveShadow` went.*
+
 The first two questions want a `Scope` object, with `push` returning it so a caller shadows on it
 directly. That is a genuine improvement to what is there now — but the array-and-undo-log shape
 **has no per-scope object at all**: a scope is a mark, an `int`. Building `Scope` first would be
@@ -332,6 +351,9 @@ Two smaller consequences worth knowing before starting:
   read.
 
 #### The one map that stays, and why that is the answer rather than a gap
+
+*Superseded by design 35 §8 'The slot array becomes genuinely fixed' (built 2026-09-14): a key-value
+capture puts into a declared map, no name arrives from the data, and there is no overflow.*
 
 A key-value capture writes under a name from the data, so it needs `String → slot`: a
 `Map<String, VarName>` built when the configuration compiles and consulted only there.
@@ -504,6 +526,8 @@ whether the count was right. Phase 3 is nothing but that.
    `shadow` at each push. The count then ranked it *second* by value (§5.4) and it was built
    first anyway, for the reason §6 gives: it decides what the registry holds, and interning
    decides how the registry holds it, so the vocabulary settles before the representation.
+   *Amended by design 35 §6 (built 2026-09-14): the engine variables are spelt as functions; the
+   frames stay.*
 5. **A sink-bound and reference-heavy benchmark row.** Still open, and shared with design 29's
    outstanding measurements.
 6. **A `Scope` type, and `push` returning it.** *Raised 2026-09-10, and answered by §5.5 rather
@@ -512,6 +536,8 @@ whether the count was right. Phase 3 is nothing but that.
    the thing phase 5 deletes, since an array-and-undo-log registry has no per-scope object, only
    a mark. What the observation earns is `push(VarName[])`, the combined primitive, which is the
    same idea said as a constant rather than as a handle.
+   *Amended by design 35 §9 'Block scope' (ruled 2026-09-14): `push(VarName[])` stays as the one
+   declaration mechanism; the six pushes are declarations through it and `recursiveShadow` went.*
 7. **Names as compile-time objects carrying a slot.** *Raised 2026-09-10 as the direction to go,
    and it is:* §5.5 is its design. The one place it cannot reach is a key-value capture, whose
    name is read from the data — and that is the rule of §1 holding rather than failing. The end
@@ -521,6 +547,8 @@ whether the count was right. Phase 3 is nothing but that.
    same ground as the capture-pruning mode — a capture nothing consumes still has to be there for
    something outside the run to show. Dropping it would be faster and would silently empty a
    field.
+   *Superseded by design 35 §8 'The slot array becomes genuinely fixed' (built 2026-09-14): a
+   key-value capture puts into a declared map; there is no overflow.*
 9. **How wide a configuration gets.** *Ruled 2026-09-10: a few hundred names at most*, so the
    slot array is flat with no threshold. Recorded because it is an assumption about
    configurations this repository has not seen rather than a measurement, and a production
@@ -535,6 +563,8 @@ whether the count was right. Phase 3 is nothing but that.
 11. **The key index** (§3's fourth site, §6 phase 7). *Ruled 2026-09-10: close it*, and built the
     same day. With it gone the claim §8 ruling 7 set as the goal can be made, **for the engine**
     — and the qualifier is the point, since the last time it was made without one it was wrong.
+    *Superseded by design 35 §5 'The collapse, stated' (ruled 2026-09-14): the `key` instruction is
+    gone, a declared map in its place.*
 
 ## 9. Record
 
@@ -912,6 +942,9 @@ it needs a fixture and a decision rather than a quiet fix inside a change about 
 unmeasured, recorded because it sits on the path this phase has just claimed to improve.
 
 ### Phase 7 — the key index
+
+*Superseded by design 35 §5 'The collapse, stated' (ruled 2026-09-14): the `key` and `key-get`
+instructions are gone (a declared map, read with `get`), and `KeyName` and the key index with them.*
 
 `compile/KeyName`, a second interner on `VarNames`, and `Body.keyIndexes` becomes a list indexed
 by slot. `CompiledOp.Key` and `CompiledOp.KeyGet` hold a `KeyName` where they held a string.

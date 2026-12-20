@@ -1,5 +1,12 @@
 # SAX bridge plan — the phases design 20's rulings owe
 
+Status (design 57, 2026-12-20): built (phases 0 to 4, 2026-09-03 and 04). Current: the structured
+emitters and the sinks (phases 2a, 2b and 3, P1 and P2, Appendix A), the element and its document
+(Phase 1b), and Phase 4's `OutputSink.unit()`. Not current: Phase 1's parse-and-forward, deleted by
+design 24 §5 phases 1 and 2 (D42), and its whole-input read, by design 23 §5.2; Phase 4's
+`InputLocations` resolver and output spans, deleted by design 24 §5 phase 2; `OutputSink.of`
+(Phase 2b), removed by design 27 §6 ruling 8.
+
 Design 20 ruled the shape: bytes stay the engine's native output, a pipeline element bridges
 to SAX by parsing them, and structured emitters arrive second — `element` and `attribute` as
 containers, `namespace` as a leaf, `text`/`value-of` untouched with `OutputSink` interpreting
@@ -101,6 +108,8 @@ reproduce are enumerated.
 ---
 
 ## Phase 1 — Parse and forward *(the pipeline element exists)* — **Done 2026-09-03**
+
+*Superseded by design 24 §5 phases 1 and 2 (D42, 2026-09-04): parse-and-forward and the parse of the output are deleted; a text configuration's output leaves as `characters` events and nothing is held.*
 
 > **Superseded in part by [design 23](23-streaming-contract.md) (2026-09-04):** this phase read
 > the input whole (`runWhole`) and held the text output whole. The engine streams; the element
@@ -325,6 +334,8 @@ the assumption.
 
 ### 2b — `OutputSink` widens; `write` gains its context — **Done 2026-09-04**
 
+*Amended by design 27 §6 ruling 8: `OutputSink.of` is removed; a caller constructs `new XmlByteSink(out)` by name.*
+
 **As built.** `OutputSink` carries the structural calls with defaults that refuse by name, so
 a byte counter or a benchmark sink still compiles; `OutputSink.of(stream)` is `XmlByteSink`,
 which is byte-transparent for a configuration that opens nothing — the whole existing corpus
@@ -547,6 +558,10 @@ issue that remains is E30's input half.
 ---
 
 ## Phase 4 — Attribution speaks its currency *(reaches the editor)* — **Done 2026-09-04, engine side**
+
+*Amended by design 24 §5 phase 2 (D42, 2026-09-04): `InputLocations`' resolver, output spans and line starts are deleted, each event being placed at the innermost running match (design 24 §2; on demand since design 56 §8); `OutputSink.unit()` and the deferred start tag's rule stand.*
+
+*Superseded by design 51 §10 M22 (step 1d, built 2026-12-08), the "one limit named": the input's column counts characters, not bytes.*
 
 **As built.** `OutputSink.unit()` — `BYTES` unless a sink says otherwise; `SaxEventSink` says
 `EVENTS` and its `position()` counts events. `Instrument.onOutput` gains the unit as its fifth

@@ -1,5 +1,12 @@
 # Encoding plan — the parameter the bytes-only ruling owes
 
+Status (design 57, 2026-12-20): built (phases 0 to 6, 2026-08-28); the phases stand as the record
+of how the encoding parameter was built, with three parts replaced: Phase 0's `AUTO` note by design
+32 §4 (the encoding is settled before anything compiles), Phase 6 for a stream root by design 50
+§15 Q-P9 (never transcoded), and the reason Phase 3's audit cites by design 25 §2 (D43). Read
+"progressive step" as a part of the match's sequence (design 38 §3b; the step layer went with
+design 38 phase 4, D52) and "guard" as `conditions` (design 51 §2 M3).
+
 D38 ruled the semantics in encoding terms — a character construct matches only well-formed
 characters of `E` — while the implementation carries exactly one `E`. That was tolerable
 until E29: templates declare encodings (E3, ruled and pinned), delimiters and progressive
@@ -24,6 +31,8 @@ paired runs; results are checked in. Statuses move here.
 ---
 
 ## Phase 0 — Make the gap honest *(small; no perf surface)* — **Done 2026-08-28**
+
+*Amended by design 32 §4 (ruled 2026-09-10): the `AUTO` note below is replaced; `AUTO` never reaches the compiler, the encoding is sniffed and settled before anything compiles.*
 
 **What the audit found, in the order the plan asked.** The refusal is in: a template whose
 effective match encoding is not UTF-8-compatible and which carries a regex anywhere — match,
@@ -190,6 +199,8 @@ flips the phase-0 refusal tests into the capability tests they were holding the 
 and the reworked `EncodedInputTest` hold it. **E29 closes.** Perf: the overnight chain
 gates the batch; the UTF-8 path is pinned byte-identical by the existing suites.
 
+*Amended by design 25 §2 (D43, built 2026-09-07): the rule stands, value-domain patterns compile as UTF-8, but `normalise()` is deleted; a value carries its own encoding and a pattern reads its UTF-8 form.*
+
 **Audited same day, and the audit found the model the phase had missed: there are two regex
 domains.** Match expressions and progressive steps run over raw feed bytes — the template's
 encoding is theirs. Guards' `matches` conditions and body replaces run over *resolved
@@ -306,6 +317,8 @@ escape, and 01 must say which spelling wins or how `\B{hex}{hex}` disambiguates 
 in 01 first, implemented second.
 
 ## Phase 6 — `transcode` *(was deferred; un-deferred by direction)* — **Done 2026-08-28, whole-source scope**
+
+*Amended by design 50 §15 Q-P9 (ruled 2026-12-05): a stream root's input is never transcoded and its byte-order mark is not skipped; the whole-source transcode stands for byte templates.*
 
 **As built.** The whole-source case of 01 §6.6: a transcode-family source — UTF-16, the CJK
 multi-byte family, anything the library has no lowering for but the JDK has a charset for

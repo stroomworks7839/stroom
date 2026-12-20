@@ -1,5 +1,12 @@
 # Design 47 — Cheaper authoring: what the walkthroughs say to build
 
+Status (design 57, 2026-12-20): partly built; A to I and E are built and ruled, with §7.19's small fixes. J is ruled
+to keep waiting for real DS3 configurations (§7.19), and B′ is parked, not ruled (design 57 Q13). It is a
+layered log: in §3 the later "reassessed" and dated passages replace the first text of A, B, C and E, as marked
+there, and §5 holds each ruling. The counts are §7.20 and §7.22, to be restated in design 48 §7's counting rule
+(design 57 Q14); §7.22's rung 7 count is of the read authored as a call (design 51 §11.5 step 5c), not on the dispatch's card
+as its row says.
+
 *Proposed 2026-11-17, from the owner's ask: "work on the design to make things easier for the
 user to construct configs. Walk through the rungs and figure out what we could do." Nothing here
 was ruled when it was written; **A was ruled the same day** (§3) and §5 lists what still needs
@@ -94,6 +101,8 @@ Estimates are counts, to be confirmed by re-walking (§4).
 
 ### A — A card costs one entry — ruled 2026-11-17
 
+*Amended by §3 D (2026-11-18) and §7.14 (H, 2026-11-19): a card is edited where it is, with no dialog, and the line reads `${…}` as a reference of any kind.*
+
 Today a card is four actions: `+ instruction`, pick the kind, type one value, OK. Text and
 value-of — the two kinds whose whole form is one value — are **22 of the 23 cards** added across
 the three rungs.
@@ -166,6 +175,8 @@ keystones passed unchanged: the typed lines built exactly the cards the fixtures
 
 ### B — A template in one step
 
+*Superseded by "B, reassessed and built 2026-11-18" and "Named where it is shown, not where it is listed" below (ruled as built 2026-11-23, §5 item 3): no dialog; a template is made in its mode's list, named in its own title, and its pattern typed on the Match line.*
+
 Making a template is eight or nine actions because its pattern — the thing a template *is* — is
 set in a second surface after the dialog that made it: Add, name, mode, OK, then the match chip,
 the pattern, close. A **Pattern field in the New Template dialog** (a regex, as a new template's
@@ -178,6 +189,8 @@ parts and the plan.
 | with B, and no unnecessary picks | 11 | 25 | 17 |
 
 #### B, reassessed and built 2026-11-18 — in place, not in the dialog
+
+*Amended by "Named where it is shown, not where it is listed" below (2026-11-18, later): adding is immediate and the name is edited in the template's title, not in the list; Escape leaves the template made; the Edit Template and Modes dialogs have gone.*
 
 Written before D and E, B put a Pattern field in the New Template dialog. Since then the card
 dialogs have gone and the body has settled on one way of working: a list of rows, a New row
@@ -311,6 +324,8 @@ full, beside the mode it is about, and is the natural home for C's way out.
 asks for its name in a prompt, where a template and a mode no longer do. *(2026-11-19: no
 longer, §7.7.)*
 
+*Parked, not ruled (design 57 Q13, 2026-12-20).*
+
 **B′, later: a template from the sample.** Select text in the input pane, *New template from
 selection*, and the pattern arrives as the selection, escaped. Four of the nine templates in
 rungs 2 and 3 match a literal that is sitting in the sample (`=`, `=>`, `ERROR`, `timed out`).
@@ -319,6 +334,8 @@ front of the author", made literal. The content pane has no selection handling t
 the largest piece of new work here and the least certain.
 
 ### C — Finish the two-part edit where it is noticed
+
+*Superseded by "C, reassessed and built 2026-11-18" below: the way out is the dispatch line in the mode's pane.*
 
 Three rungs in a row, the author makes a template in a new mode and then has to leave it, open
 the document, open its dispatch card and point it at that mode — and it can only be done in that
@@ -577,6 +594,8 @@ Delete removes it, leaving the keyboard on the row that comes up into its place.
 no longer takes the keyboard off the list. The open row is the width of the list too, ruled
 above and below; the declarations' and captures' rows match.
 
+*Amended by "Add, remove, up, down — and `+ instruction`" below (2026-11-18, later): the toolbar is add, remove, move up, move down; insert above has gone.*
+
 **One toolbar over the rows, not five glyphs on each** (the owner, 2026-11-18). Move up, move
 down, insert above, insert below and remove are on the body's heading line and act on the
 selected row, as the template panel's toolbar acts on the selected template and a grid's on
@@ -593,6 +612,8 @@ wherever the keyboard is, so a row leaves it alone and is moved by its buttons o
 And **a row's focus was put off to a timer**, which is how GWT focuses a panel in this
 browser, while a field's is immediate — so an add line opened from a row's own action was
 given the keyboard and then lost it to the row a moment later. A row is now focused directly.
+
+*Superseded by "Add, remove, up, down — and `+ instruction`" below (2026-11-18, later): the New row is a `+ instruction` link under each list, not a row, and the walks add at the end and move up again.*
 
 **The New row is a row** (the owner, 2026-11-18). The add line was a field at the end of
 every list: always in an edit state, though it was never the selected row, and drawn as
@@ -691,7 +712,7 @@ the fixture already has, so each keystone stands as written and only the count m
 **Ruled and built:** A — the sequence is the model, a card is entered in the list, and a
 templated line is split into its sequence (2026-11-17, §3).
 
-**Each with its ruling; J alone is still open:**
+**Each with its ruling; J is ruled to keep waiting (item 9):**
 
 1. **E: the layout.** Built to be looked at. *Recommended: keep it if a debugging session on a
    long sample reads well in it; that has not been tried.* **Ruled 2026-11-23: a long sample
@@ -738,7 +759,7 @@ templated line is split into its sequence (2026-11-17, §3).
 
 - **Rung 6.** Rungs 4 and 5 have been walked (§7); rung 6 cannot be until the story can serve a
   stream fixture (design 46 §6.5), and parts over a binary sample may add proposals of their
-  own.
+  own. *(2026-11-19: walked, §7.17.)*
 - **Helping with the reference expression itself** — completion of declared names, captures and
   labels, colouring a reference in its capture's hue. Rungs 4 and 5 wrote their lines through
   that field and design 44 Q14 flags it; H's `${…}` makes a reference cheaper to type, not
@@ -813,7 +834,7 @@ ruling. **Ruling** means there is a choice to make first.
 | 18 | Nobody has debugged a long sample in E's layout | §3 E | *Done* 2026-11-23: a long sample, and E ruled as built |
 | 19 | D's draft departs from design 18 Q12's live commit | §3 D | *Ruled* 2026-11-23: the draft, §5 item 2 |
 | 20 | Rung 6 cannot be walked until the story can serve a stream fixture | 46 §6.5 | *Fixed* 2026-11-19, walked (§7.17) |
-| 21 | B′: a template from selected sample text | §3 B | Proposal, the largest and least certain |
+| 21 | B′: a template from selected sample text | §3 B | Proposal, the largest and least certain *Parked, not ruled (design 57 Q13, 2026-12-20).* |
 
 ### 7.3 Two fixes that need a word first
 
@@ -1596,6 +1617,8 @@ the regex parser's to say, and is not read out of its text in the editor.
 
 ### 7.22 Every rung, counted again on the new model — 2026-12-15
 
+*Ruled 2026-12-20 (design 57 Q14), not yet built: the one counting rule is design 48 §7's ("The gate"), clears excluded; the rule below counts a clear, and these counts are to be restated without them.*
+
 Design 51 step 5e. The seven walkthroughs were run on the new model, 103 stories green with the
 leak check, and each rung's actions were counted off its last stage's step log (`results.json`)
 by one rule, written down so that it can be applied again:
@@ -1618,7 +1641,7 @@ rung 7.
 | 4 | `library_parts` | 39 | 38 | nothing in the walk; see below |
 | 5 | `text_019_single_line_split` | 121 | 117 | design 48: four Escapes C10 made needless and C1's limit opened from its link, less the click the folding sections added |
 | 6 | `progressive_len_records` | 43 | 43 | |
-| 7 | `json_to_xml_native` | — | 55 | first counted: design 46 §6.6b, the read authored on the dispatch's card |
+| 7 | `json_to_xml_native` | — | 55 | first counted: design 46 §6.6b, the read authored on the dispatch's card *Amended by design 51 §11.5 step 5c (built 2026-12-09, before this count): the walk counted authors the read as a call, not on the dispatch's card.* |
 | | **rungs 1 to 6** | **366** | **361** | |
 
 Design 51's model changed none of these. Its steps that reached the walks are renames, a guard

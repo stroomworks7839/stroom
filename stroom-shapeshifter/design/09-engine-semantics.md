@@ -1,5 +1,13 @@
 # Engine semantics
 
+Status (design 57, 2026-12-20): built (E17, 2026-08-20), a historical record; §1 to §3 (the three
+regimes, what DS3 does, where the prototype diverged) stand as history, and §4 Decision 2 still
+describes lax dispatch, save its last sentence: `any` is built (design 11 §7, D36). Not current: §4
+Decision 1 survives only as `lax`, one of five dispatch modes with strict the default (design 11,
+D36; 11 §10.3), and under lax the earliest-starting match now wins (design 54 Q2, §5.3); §4 Decision
+3 and the step layer of §1 went with D52 and design 38 phase 4; §5's `onlyMatch` guards went with
+design 51 M3 and M10; `Executor` is a `Run` since design 27.
+
 The write-up of the semantics discussion of 2026-08-20, which E16 forced and the atoms question
 crystallised: what the engine's matching, dispatch and transformation layers *mean*, where the
 ported behaviour diverges from the DS3 it descends from, and the decisions (D34) that resolve
@@ -106,6 +114,11 @@ The observed symptoms, previously treated as separate issues, are all this one s
 
 ## 4. Decisions (D34)
 
+*Superseded in part by design 11 (D36, 2026-08-21) and by design 54 Q2 (§5.3; ruled 2026-12-18,
+built 2026-12-19): this dispatch survives as `lax`, strict being the default; under lax the match
+that starts earliest wins each pass and list order only breaks a tie. A match that takes nothing at
+the cursor is no match (54 §14.2).*
+
 **1. Dispatch is `(A|B|C)*`.** The templates of a level (a mode, in engine terms) are tried in
 order at each position; the first match wins; the choice re-opens after every match. This is
 what every existing configuration was written against, it dissolves E1's false-positive class,
@@ -113,6 +126,9 @@ and it changes nothing for the single-template case. It is also XSLT's instinct 
 chosen per item, not one template exhausted — so the model the engine borrowed its vocabulary
 from agrees. Explicit dispatch variants can be added later if a configuration needs them;
 none so far does.
+
+*Amended by design 11 §7 (D36, 2026-08-21; built as E20): `any` is built as a dispatch mode, no
+longer deferred; skipping exists only under `lax`.*
 
 **2. Skipping is reported, never silent.** A match that starts past the cursor reports the
 skipped content (suppressed by `ignoreErrors`), and unconsumed content is reported once per
@@ -122,6 +138,9 @@ start-anchored expressions — which also opens an engine optimisation, since an
 matching is the cheap path and the scan is only needed to *describe* a skip, not to find one.
 `matchOrder="any"` (excision) exists in DS3, is used by no corpus configuration, and is
 deferred until a real one needs it (E18).
+
+*Superseded by D52 and design 38 phase 4 (2026-09-16): the step layer and its PEG commitment are
+retired; a match has one regime, leftmost-first backtracking, as a regex has.*
 
 **3. The step layer keeps PEG commitment, documented rather than accidental.** The typical use
 is chained deconstruction — match, bind to a variable, apply a further pattern set to the
@@ -135,6 +154,10 @@ question (E14) and waits until the dispatch change (E17) has landed.
 ---
 
 ## 5. What implementing this touches (E17)
+
+*Amended by design 51 M3 and M10 (built as step 4e, 2026-12-14): guards are gone. A count of the
+parent's matches is `match_limits` with `of: "parent"`, and a test on values is `conditions` in the
+match; the guard evaluated once at level entry, described below, went with them.*
 
 The change is confined to the executor's dispatch loop and its reporting:
 

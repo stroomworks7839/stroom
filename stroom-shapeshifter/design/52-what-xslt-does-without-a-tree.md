@@ -1,5 +1,15 @@
 # Design 52 — What XSLT does, without a tree: the idioms, how Shapeshifter spells each, and what it costs
 
+Status (design 57, 2026-12-20): built and current; it amends design 51 (F3: group 0 is the record
+however built, its text `image()`; §7.3: a template's own parameters are refused in its conditions;
+§9: an encoding on a reader's call over text is refused). Built 2026-12-16 and 17: F1 to F4 (§7.3 to
+§7.5), G1a to G1e (`copy` and `on_no_match`, §10.7 to §10.11), G2 (`find`, §11), G3a and G3b
+(`children`, §12.5, §12.6). Not built: X3, a union of paths, ruled "not yet" (§8); X6, the cost
+measurement, waits for the owner's word. §9's "X1 and X2 are not built" was so on 2026-12-16 and is
+overtaken by §10 and §11. A bare X2 or X3 in §5, §7, §10 and §12 is design 42's ruling of that id
+(42/X2, an element as a map; 42/X3, what a route means), not this design's §8. Design 14 remains the
+matrix for input read as bytes (§2.4).
+
 *Proposed 2026-12-16, from the owner's question after design 51 step 5e: adding native readers
 brought matches and conditions with them, and with them the worry that Shapeshifter is becoming
 XSLT. That is probably inevitable; if it is, Shapeshifter must reach what XSLT reaches by some
@@ -8,7 +18,8 @@ variables and capturing children's in their parent's template, and the cost of b
 document must be counted. Union matches, XSLT's `|`, are to be decided here. The bar, ruled the
 same day: **Shapeshifter can replace the XSLT step everywhere**, for text and binary input as
 well as native. X1, X2, X3, X5 and X6 were ruled the same day, each as proposed (§8); X4 waited
-on S17's test, which shows the walk can be written (§7.5). Nothing is built.*
+on S17's test, which shows the walk can be written (§7.5). Nothing was built when this was
+written; see the status line above.*
 
 *This note is the analysis. The check of the `native_parsers` branch against design 51's rulings
 comes after it, so that it checks against whatever this note changes.*

@@ -1,5 +1,12 @@
 # Design 33 — A compiled body is a program
 
+Status (design 57, 2026-12-20): partly built; mostly wound back. Current: phase 2 alone, a body as a
+`CompiledOp[]` under the type switch (§10), and §11's rule that the compiled graph holds arrays and
+fields. Not current: the opcode program of the title, §1 and §6, phases 1, 1b and 3 having been
+wound back on 2026-09-11 (§10); and in §11 the step rows (the step layer was deleted by design 38 §7
+'What phase 4 deleted', D52) and `Store`, the key indexes and the data-keyed `Names` and `ValueMap`
+rows (design 35 §5 and §8).
+
 *Proposed 2026-09-10, from design 31 phase 2's measurement and from the owner's reading of it:
 "the big switch was better… is there another way we could optimise a switch like this with maybe
 an array of ops and an op index?" That is the shape this design takes, and the reason it is a
@@ -8,6 +15,9 @@ design rather than a preference is that the same question was measured four ways
 *Engine only. It touches no golden and no configuration.*
 
 ## 1. What is being proposed
+
+*Superseded by §10 (2026-09-11): the opcode array was wound back; a compiled body is a
+`CompiledOp[]` dispatched by the type switch.*
 
 **A compiled body becomes an `int[]` of opcodes beside a `CompiledOp[]` of operands**, dispatched
 by an `int` switch:
@@ -312,6 +322,8 @@ cost nothing per record.
 
 ## 6. What has to be decided
 
+*Superseded by §10 (2026-09-11): no opcode shape was kept; the type switch stays.*
+
 **Two choices, and they are independent.** *What* is switched on — a type, or an ordinal — and
 *where* the ordinal comes from. The ops are in an array in every variant; a body is already a
 `List<CompiledOp>`, so "an array of ops" is not the alternative to the int switch, it is what
@@ -477,6 +489,10 @@ direction.*
 
 ### A. Walked while a record runs — convert
 
+*Amended by design 38 §7 'What phase 4 deleted' (2026-09-16, D52): the `CompiledSteps` and
+`CompiledStep` rows went with the step layer. In the `onlyMatch` row, the guard on `__match_idx` is
+now `match_limits` with `"of": "parent"` (design 51 M3, M10).*
+
 Ranked by how often the walk happens. "per match" tops out at 569,199 per operation on
 `win_sec_strict`, "per dispatch" and "per instruction" are the counts design 33 §4 took.
 
@@ -496,6 +512,12 @@ Ranked by how often the walk happens. "per match" tops out at 569,199 per operat
 | `RootPlan.prologues`, `tails`, `opened` | `List<CompiledOp[]>` | once per document | already hold arrays; the outer list is cold and may stay |
 
 ### B. Keyed by data — these stay, and are not defects
+
+*Amended by design 35 §8 'The slot array becomes genuinely fixed' and §5 'The collapse, stated'
+(built 2026-09-14, §12 phase 4): the `Names` row is gone, since a key-value capture puts into a
+declared map and no name arrives from the data, and the `ValueMap` row went with the instruction (a
+declared map). Only `Switch.cases` remains; the byte switch of design 31 §5 was never built or
+ruled.*
 
 Design 30 §1: a map consulted at run time is a defect only when its key is **already known at
 compile time**. These three are keyed by a value that arrives in the input, which is what a map is
@@ -530,6 +552,10 @@ changing the `Transforms` library's signatures. Named here because a survey of c
 otherwise keep finding it and keep setting it aside.
 
 ### E. The run state, which this inventory's scope missed
+
+*Amended by design 35 §8 '`Store` disappears, and a slot holds a value' and §5 'The collapse,
+stated' (built 2026-09-14): `Store` is deleted and a slot holds a `TypedValue`; `Body.keyIndexes`
+went with the `key` instruction.*
 
 *Added 2026-09-11, after the graph was finished and the owner asked the question the inventory
 should have asked itself: **what collections are read repeatedly while a record runs?** §11 was

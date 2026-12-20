@@ -1,5 +1,10 @@
 # Design 49 — Undo and redo in the editor
 
+Status (design 57, 2026-12-20): built (2026-11-24); current as the editor's undo, §6 and §6.1
+being what was built where they differ from §2 and §5. Not current: the sample left outside undo
+(§1's last paragraph, §3), which design 57 Q8 ruled against and which is not yet built. "The
+guard" in §2 and §6 is the template's `conditions` since design 51 M3.
+
 *Proposed, ruled and built 2026-11-24: all five of §4 as recommended, and §6 is what building it
 changed. Design 18 Q10 ruled it in scope on 2026-08-28 — "a live-editing
 surface with no undo anywhere is a regression" — and nothing had been built. Card drafts (design
@@ -16,6 +21,10 @@ once it is taken.*
   be a second description of every edit.
 - **Clean is worked out, not counted.** `DocumentEditor` compares the document with what was
   saved, so undoing back to what was saved makes the document clean with nothing said to it.
+
+*Ruled 2026-12-20 (design 57 Q8), not yet built: edits to the pasted sample text enter undo
+history, since they make the document dirty (design 44 §5s, §5t); choosing a stream still does not
+dirty it.*
 
 What is changed and is not in the project: a template's colour (`setColour`), and a mode declared
 and not used yet, which is the editor's own. The sample is neither, and is not undone: it is what
@@ -52,6 +61,9 @@ does, and then undoes that: nothing typed is lost, since Redo brings it back.
 save does not: undoing past a save makes the document dirty, as any edit does.
 
 ## 3. What it does not do
+
+*Ruled 2026-12-20 (design 57 Q8), not yet built: edits to the sample text are undone; the second
+item changes with it.*
 
 - It is not kept between sessions, and is one history for each open document.
 - It does not undo the sample, the panes' folds, or where the cursor is.

@@ -1,5 +1,7 @@
 # Design 50 — Readers at the dispatch: a stream value, and formats as plug-ins
 
+Status (design 57, 2026-12-20): built (phases 0 to 5, 2026-12-04 to 2026-12-07), then partly replaced by design 51; phase 6 is suspended after 6a (design 51 §8), 6b to 6d not built. Not current: the `read` on `apply-templates`, `record` matches and the read card (§2, §4, §6, §15, §18, S1), replaced by design 51 §5.1, §6.1 and §11.5 step 5c (a reader is a `call`, its templates `path` matches); guards choosing between records (S5, Q-P6, Q-P7), by `conditions`, design 51 §6.3; `stream` as a declared type (§3.1, S2, S13), by the one `bytes` type, design 51 §4; the engine's spill (§3.4, S4, P3, Q-P5, Q-S1, step 3e), withdrawn by design 51 §3.1; a text run read in order (§19 step 5b), by design 51 §3.3; S14's carrying across refills, by design 54 §1. Current: `TypedValue.Stream` inside the engine, the `RecordFormat` plug-in seam and a module per format (§5a, S7, S9), forward reading (§16), the encoding review (§17), §13's scenarios, `StoreSource` and the editor's Run over a source (§19 steps 5a and 5c), and S10, S16, S18 and S19.
+
 *Proposed 2026-12-04, from the owner's question after design 42's phase 3: "can we make these
 native readers essentially plug-in functions that operate on a passed byte stream from a
 variable that then emit items to match? If we can handle streams of data correctly and pass them
@@ -8,7 +10,7 @@ embedded JSON, XML, Parquet etc within other data." And on the stream: "a new va
 that has access to the underlying data source as a seekable input stream and holds position and
 length markers." §9 holds the questions, **ruled 2026-12-04, each as proposed**: S1 to S8 as
 drafted, and S9, how a plug-in is packaged, added the same day on the owner's question "will the
-plugins have neat package structures to make each plugin isolated?". Nothing is built.*
+plugins have neat package structures to make each plugin isolated?".*
 
 *It supersedes design 42's phase 5 (streaming a native format), which becomes this design's
 phase 3, and changes how phases 1 to 3 of design 42 are spelt in a configuration, not what they
@@ -49,6 +51,8 @@ What is rigid:
 
 ## 2. The proposal in one paragraph
 
+*Superseded by design 51 §5.1 and §6.1 (2026-12-08): a reader is a `call` that returns events, `apply-templates` has no `read`, the templates are `path` matches chosen by `conditions`, not guards, and `stream` is the one `bytes` type (design 51 §4). Formats as plug-ins stand.*
+
 **A reader is named where the data is handed on, not on the template.** `apply-templates` gains
 a `read`: a format, its options, and a route. What it selects is read as that format, and each
 record goes to the mode, whose templates are `record` matches, format-free, choosing between
@@ -63,6 +67,8 @@ model name no format.
 ## 3. The stream
 
 ### 3.1 What it is
+
+*Amended by design 51 §4 (M5; step 2a, 2026-12-08): authors see one declared type, `bytes`, held or not, and `stream` is no longer read. `TypedValue.Stream` stays inside the engine.*
 
 A **stream** is a value of its own kind, `TypedValue.Stream`, and a declared type of its own,
 `stream`, beside `scalar`, `list`, `map` and `set`:
@@ -92,6 +98,8 @@ it was handed.
 
 ### 3.3 What a configuration can do with one
 
+*Amended by design 51 §5.1 (step 3e, 2026-12-09): a stream is handed to a reader by a `call`, not a `read` on `apply-templates`; the other moves stand, over the one `bytes` type (design 51 §4).*
+
 - **Hand it to a reader**: `apply-templates` with a `read` over a stream. The reader pulls from
   it at its own pace.
 - **Hand it to byte templates**: `apply-templates` into a byte mode. The byte loop reads it
@@ -104,6 +112,8 @@ it was handed.
   becomes a string by accident is the failure this exists to prevent (§9, S3).
 
 ### 3.4 What seeking costs, and what it buys
+
+*Amended by design 51 §3.1 (M1; step 1c, 2026-12-08): the engine spills nothing; the caller provides a source that seeks, and a forward one is refused before reading where the project seeks. Markers (phase 6) are suspended after 6a (design 51 §8).*
 
 A **seekable** source lets a stream be re-read: a capture over the input can be a marker, not a
 copy, and handed on to a reader that reads it later; a Parquet file's footer, at its end, can be
@@ -129,7 +139,11 @@ seekable input is a window onto the source rather than a copy out of the buffer.
 
 ## 4. The reader at the dispatch
 
+*Superseded by design 51 §5 and §6 (2026-12-08; built in steps 3e, 4b1 and 4e, 2026-12-09 to 2026-12-14): a reader is a `call` binding events to a name, dispatched to `path` templates with `conditions`; `read`, `record` and the guard are gone.*
+
 ### 4.1 How it is spelt
+
+*Superseded by design 51 §5.1 (the `call`), §6.1 (`path` for `record`) and §6.3 (`conditions` for the guard). The route's grammar stands, on the path template.*
 
 ```json
 {"apply-templates": {
@@ -155,6 +169,8 @@ and the mode's templates are records:
 
 ### 4.2 What the mode does with the records
 
+*Amended by design 51 §6.3 (M3, M8): a template takes a record where its path picks it and its `conditions` pass; there is no guard. The strategy's meaning stands.*
+
 **One reading per dispatch**, its records offered to the mode's templates. What a mode does with
 a record is the question of §9's S5. The proposal is **the mode's dispatch strategy, as it is for
 bytes** (D36, E20): in a strict mode the first template, in order, whose guard takes the record
@@ -164,6 +180,8 @@ each template's body is to see each record, and §9 asks whether that stays as a
 
 ### 4.3 What the reader is told
 
+*Amended by design 51 §6.7 (M15): the reader is told the paths read, not fields; and by design 52 §7.4 (F3, 2026-12-16): group 0 is the record itself, its text `image()`.*
+
 The compile knows every template in the mode, so it knows **every field any of them reads**: the
 reader is told their union, as it is told one template's fields now (1b), and Parquet still
 decodes only those columns. Group 0 is the format's image, as now: a slice of the input for a
@@ -172,12 +190,16 @@ for Parquet.
 
 ### 4.4 The root
 
+*Superseded by design 51 §5.1 and §3.1: the root is spelt as a `call` over the document's group 0, and a reader that must seek is given a source that seeks by the caller, never a spill (M1).*
+
 The document's template dispatching its group 0 with a `read` is how a native root is spelt. With
 the input a stream, nothing holds it whole: a forward reader streams it, and the 256 MiB limit
 goes. A reader that must seek, Parquet, is given a seekable input where Stroom has one, and a
 spilled one where it has not (S4).
 
 ### 4.5 What goes
+
+*Amended by design 51 §7.1: the `record` match and the read on the `apply-templates` card went too.*
 
 `MatchExpression.Native` and its three arms; the editor's json, parquet and xml kinds and their
 place in the match picker, the line and the sample trial; the registry constant; design 42's
@@ -187,6 +209,8 @@ kept for compatibility: the fixture configurations are rewritten, their inputs a
 (the corpus's rule).
 
 ## 5. Formats as plug-ins
+
+*Amended by design 51 §5.5 (M20): a format is named by a `call`, in one name space with functions; and by design 51 §5.2 and §11.3 step 3f: a reader is told the paths to stop at in place of a route, and a `Projection` in place of `fields`.*
 
 A format is a `RecordFormat`:
 
@@ -235,6 +259,8 @@ Ruled (S9):
 
 ## 6. What this changes for authoring
 
+*Superseded by design 51 §6.1 and §11.5 steps 5a, 5c and 5d: the picker offers byte patterns, `path`, `value`, `source` and `all`, a named template shown apart with no match; a reader is authored on the call card and its records chosen between by `conditions`; the declared type is `bytes`.*
+
 - An author **reads a format where the data is**: "read this payload as XML, each `Event`" on the
   dispatch, then templates for the kinds of event, chosen by guard. That is how the data is
   described in conversation, and how XSLT is written.
@@ -249,12 +275,12 @@ Ruled (S9):
 | Phase | What | Gate |
 |---|---|---|
 | 0 | **The stream.** `TypedValue.Stream`, the `stream` declared type, a source with its access, slicing, length and position, an explicit bounded read; the input as a stream at the root; a byte value as a stream over memory. Nothing reads one yet but the byte loop, which reads the input as it does now. | engine tests; the full suite against the base, the byte rows within their intervals |
-| 1 | **The plug-in.** `RecordFormat`, its registry, the Guice multibinding; JSON, XML and Parquet as formats opening streams, each a module and package of its own and the seam held by a test (S9), Parquet spilling a forward source (S4). The native arms still compile, through the new formats. §14 holds its steps. | the corpus; each reader's tests against a stream |
-| 2 | **The read on the dispatch.** The model's `read`, record modes choosing as S5 rules, the union of fields told to the reader; the native arms and the one-format rule gone; the fixtures rewritten. | the corpus byte for byte; `json_native`, `xml_native` and the parse rows against design 42's readings |
+| 1 | **The plug-in.** `RecordFormat`, its registry, the Guice multibinding; JSON, XML and Parquet as formats opening streams, each a module and package of its own and the seam held by a test (S9), Parquet spilling a forward source (S4). The native arms still compile, through the new formats. §14 holds its steps. | the corpus; each reader's tests against a stream *Amended by design 51 §3.1 (M1; step 1c): nothing is spilled.* |
+| 2 | **The read on the dispatch.** The model's `read`, record modes choosing as S5 rules, the union of fields told to the reader; the native arms and the one-format rule gone; the fixtures rewritten. | the corpus byte for byte; `json_native`, `xml_native` and the parse rows against design 42's readings *Superseded in spelling by design 51 §5.1 and §6.1.* |
 | 3 | **Streaming.** JSON and XML read forward from a stream in bounded memory; the 256 MiB limit gone; the parse rows at 1M records, which design 42 3e could not run. | a memory test over an input larger than the heap; the 1M rows |
-| 4 | **The editor.** The read on the `apply-templates` card, its form the plug-in's options; the reader kinds out of the picker and the line; the trial of a read. **Built 2026-12-07** in §18's steps, 4a to 4e. | client tests; stories under the leak check |
+| 4 | **The editor.** The read on the `apply-templates` card, its form the plug-in's options; the reader kinds out of the picker and the line; the trial of a read. **Built 2026-12-07** in §18's steps, 4a to 4e. | client tests; stories under the leak check *Amended by design 51 §11.5 step 5c: the read left the `apply-templates` card for the call card.* |
 | 5 | **Stroom's sources.** The stream store's parts and child streams as seekable streams; the editor's Run over a large native stream, read as a stream and shown in part (design 42 3c's finding). | pipeline tests; a story |
-| 6 | **Markers, and matches that outrun the window** (S6 amended, S14, S15). A byte template's captures over a seekable input are windows onto the source, not copies; a delimiter, a take-until or a seek whose end lies past the window is carried across refills by the engine, and the region it spans handed on as a stream; the regex library still sees complete views (D37). §12 holds its steps and their gates. | §12's gates: the cheap check first, then the regex rows, the full suite interleaved, a memory test |
+| 6 | **Markers, and matches that outrun the window** (S6 amended, S14, S15). A byte template's captures over a seekable input are windows onto the source, not copies; a delimiter, a take-until or a seek whose end lies past the window is carried across refills by the engine, and the region it spans handed on as a stream; the regex library still sees complete views (D37). §12 holds its steps and their gates. | §12's gates: the cheap check first, then the regex rows, the full suite interleaved, a memory test *Amended by design 51 §8 (2026-12-08): suspended after 6a; 6b to 6d are not built.* |
 
 Avro and protobuf, design 42's phase 4, come after as plug-ins, the first a module adds without
 touching the model.
@@ -276,12 +302,12 @@ touching the model.
 
 | # | Question | Ruling |
 |---|---|---|
-| S1 | Where is a reader named? | **On the dispatch**, `apply-templates` with a `read`, the mode's templates `record` matches; the native arms go. The smaller change, a generic `{"read": ...}` match arm on the template, opens the set of formats but keeps one parse per template and no choice between them. |
-| S2 | Is the stream a declared type? | **Yes, `stream`**, beside scalar, list, map and set: a window onto a source by position and length, holding no bytes, sliced without copying. The input is one; a held byte value is one over memory. |
+| S1 | Where is a reader named? | **On the dispatch**, `apply-templates` with a `read`, the mode's templates `record` matches; the native arms go. The smaller change, a generic `{"read": ...}` match arm on the template, opens the set of formats but keeps one parse per template and no choice between them. *Superseded by design 51 §5.1 (M16, M20; step 3e): a reader is a `call`, `apply-templates` loses `read`, and `record` is a `path` (M17).* |
+| S2 | Is the stream a declared type? | **Yes, `stream`**, beside scalar, list, map and set: a window onto a source by position and length, holding no bytes, sliced without copying. The input is one; a held byte value is one over memory. *Superseded by design 51 §4 (M5; step 2a): one `bytes` type; `stream` is no longer read.* |
 | S3 | How does a stream become text or bytes? | **Only explicitly, and bounded**: `value-of`, a comparison or a scalar capture of a stream is refused at compile time; a `bytes` reference reads it, up to a limit that is an error past it. Never implicitly materialised. |
-| S4 | A reader that must seek, over a source that cannot? | **Spill to a temporary file**, bounded by a configured size, with an INFO saying so; past the bound, an error. The alternatives are to refuse (a Parquet file behind a Reader element could not be read) or to hold it in memory (today's limit, again). |
-| S5 | What does a mode do with a record? | **Its dispatch strategy, as for bytes**: the first template whose guard takes it, in order; a strict mode says a record none took, a lax one does not. Today's "every template reads every record" stays as what a mode of one template does, and is otherwise gone. |
-| S6 | Are a byte template's captures over a seekable input markers, not copies? | **Not yet**: groups stay copies (design 37 §5) until a reading shows the byte rows lose nothing; a stream is sliced by explicit position and length meanwhile. Markers are what would let a regex hand a huge payload on without holding it, and are §10's. *Amended 2026-12-04 by the owner, "we ought to plan for regex and markers to handle streams with all of the usual performance and benchmark testing": markers are planned, as phase 6 (§12), gated as the byte path always is; until it lands, groups stay copies.* |
+| S4 | A reader that must seek, over a source that cannot? | **Spill to a temporary file**, bounded by a configured size, with an INFO saying so; past the bound, an error. The alternatives are to refuse (a Parquet file behind a Reader element could not be read) or to hold it in memory (today's limit, again). *Superseded by design 51 §3.1 (M1; step 1c, 2026-12-08), which withdraws the spill: the caller provides a source that seeks, and the engine refuses a forward one where it must seek.* |
+| S5 | What does a mode do with a record? | **Its dispatch strategy, as for bytes**: the first template whose guard takes it, in order; a strict mode says a record none took, a lax one does not. Today's "every template reads every record" stays as what a mode of one template does, and is otherwise gone. *Amended by design 51 §6.3 (M3, M8): `conditions` in the match replace the guard; the strategy's meaning stands.* |
+| S6 | Are a byte template's captures over a seekable input markers, not copies? | **Not yet**: groups stay copies (design 37 §5) until a reading shows the byte rows lose nothing; a stream is sliced by explicit position and length meanwhile. Markers are what would let a regex hand a huge payload on without holding it, and are §10's. *Amended 2026-12-04 by the owner, "we ought to plan for regex and markers to handle streams with all of the usual performance and benchmark testing": markers are planned, as phase 6 (§12), gated as the byte path always is; until it lands, groups stay copies.* *Amended by design 51 §8: phase 6 is suspended after 6a.* |
 | S7 | What does a format publish? | **Its name, its access, whether it takes a route, its options as name, type and help, and a check**; registered by Guice multibinding under Stroom; the client is told them by the resource and renders the form from them. |
 | S8 | What becomes of design 42's open work? | **Its phase 5 is this design's phase 3; its phase 4, Avro and protobuf, comes after as plug-ins; the native arms are removed outright**, nothing kept for compatibility, the fixtures rewritten with their inputs and goldens fixed. |
 
@@ -454,10 +480,12 @@ it. Two findings:
 |---|---|---|
 | S10 | How is the bound on an explicit read spelt? | **On the read itself**: `{"bytes": {"of": "payload", "limit": 1048576}}`, the limit required, an error past it naming the stream's length. A project-wide default would make the bound something an author never sees until it bites. |
 | S11 | What can a configuration ask of a stream in phase 0? | **Three accessors**: `size` its length in bytes where known (absent where the source has not said), as `size` is a collection's; `slice`, `{"slice": {"of": ..., "from": n, "length": m}}`, another stream; and `bytes`, the bounded read. Its position in the source stays the engine's until a reader needs it. |
-| S12 | Is the input a stream a configuration can reach in phase 0? | **No**: the root loop reads a stream source inside the run, and a configuration reaches the input as a stream in phase 2, through `read` on the document's dispatch. A forward input read by a prologue would be read twice. |
-| S13 | Does the editor offer `stream` in phase 0? | **Yes, in the declaration form's type picker**: a declared type the editor cannot show is a configuration it cannot open. The rest of the editor's part waits for phase 4. |
+| S12 | Is the input a stream a configuration can reach in phase 0? | **No**: the root loop reads a stream source inside the run, and a configuration reaches the input as a stream in phase 2, through `read` on the document's dispatch. A forward input read by a prologue would be read twice. *Amended by design 51 §5.1: the input is the document's group 0 handed to a reader's `call`, not a `read`.* |
+| S13 | Does the editor offer `stream` in phase 0? | **Yes, in the declaration form's type picker**: a declared type the editor cannot show is a configuration it cannot open. The rest of the editor's part waits for phase 4. *Superseded by design 51 §11.5 step 5d: the picker offers `bytes`.* |
 
 ## 12. Phase 6, markers and matches that outrun the window — proposed and ruled 2026-12-04
+
+*Amended by design 51 §8 (2026-12-08): suspended after 6a, whose note (§12.1) stands; 6b to 6d are not built. Since design 54 §1 and §9 Q5 (2026-12-18) a root match that reaches the end of a full buffer with input unread is FATAL whatever its shape: a record larger than the buffer is refused, not carried.*
 
 The byte path meets streams in two ways phases 0 to 5 leave alone. **A capture is a copy**: a regex
 that finds a payload copies it out of the window, so handing a large one on costs its size twice
@@ -468,16 +496,16 @@ D37: the library matches complete views, and what crosses a refill is the engine
 | Step | What | Gate |
 |---|---|---|
 | 6a | **The cheap check.** Before any code: what a group is in `Level` and `Body` (design 37 §5's `ByteSource`, copying or slicing), which methods a marker would widen, and `PrintInlining` on the regex rows and the byte rows at the base, so the benchmark is asked only what the compiler cannot answer. A design note of what a marker costs where, or a stop if the compiler refutes it (the standing rule). | a note in this section |
-| 6b | **Markers.** A capture over a seekable input is a `TypedValue.Stream` onto the source, its start and length the match's, read from the source when a body reads it; over a forward input, or where the template's body reads the group as text at once, it stays a copy. `ByteSource` gains the marking source beside copying and slicing. | `PrintInlining` of the hot methods against the base; the full suite at the base and the head, five forks, interleaved by round with the order alternated; the regex rows unchanged; every byte row within its 99.9% interval |
-| 6c | **Matches that outrun the window.** A delimiter, a take-until or a seek whose end lies past the buffer is carried across refills by the engine: what it spans is not held, only where it started and what of its end delimiter has been seen, and the span is handed on as a stream over the source, a marker where it is seekable and a forward slice where it is not. A regex whose match outruns the window still fails as DS3's does; S14 asks whether that stays. | a memory test, a payload larger than the heap between two delimiters, handed to a reader; the byte rows as 6b; a new row, a payload of a gigabyte found and handed on |
-| 6d | **The reading.** What markers and spans save, measured: a row that hands a large payload to a reader, against itself at the base, where it copies; the whole suite once more in an evening, filed in `design/benchmarks`. | the full suite; the new rows |
+| 6b | **Markers.** A capture over a seekable input is a `TypedValue.Stream` onto the source, its start and length the match's, read from the source when a body reads it; over a forward input, or where the template's body reads the group as text at once, it stays a copy. `ByteSource` gains the marking source beside copying and slicing. | `PrintInlining` of the hot methods against the base; the full suite at the base and the head, five forks, interleaved by round with the order alternated; the regex rows unchanged; every byte row within its 99.9% interval *Amended by design 51 §8: suspended, not built.* |
+| 6c | **Matches that outrun the window.** A delimiter, a take-until or a seek whose end lies past the buffer is carried across refills by the engine: what it spans is not held, only where it started and what of its end delimiter has been seen, and the span is handed on as a stream over the source, a marker where it is seekable and a forward slice where it is not. A regex whose match outruns the window still fails as DS3's does; S14 asks whether that stays. | a memory test, a payload larger than the heap between two delimiters, handed to a reader; the byte rows as 6b; a new row, a payload of a gigabyte found and handed on *Amended by design 51 §8: suspended, not built.* |
+| 6d | **The reading.** What markers and spans save, measured: a row that hands a large payload to a reader, against itself at the base, where it copies; the whole suite once more in an evening, filed in `design/benchmarks`. | the full suite; the new rows *Amended by design 51 §8: suspended, not built.* |
 
 **Rulings, 2026-12-04**: each as proposed.
 
 | # | Question | Ruling |
 |---|---|---|
-| S14 | Does a regex ever match across a refill? | **No: D37 holds.** The library matches complete views; the engine carries delimiters, take-untils and seeks across refills (6c), whose ends are literals or bounded patterns it can search for piece by piece. A general regex whose match outruns the window fails as DS3's does. Reopening D37 for a resumable matcher (the Pike VM, held in escrow) is the alternative, and would put state back on the signatures that measured −8.6%. |
-| S15 | Where does phase 6 sit? | **After phase 5**: markers pay off over a seekable input, and phase 5 is where Stroom's seekable sources arrive; phases 0 to 4 do not need them. |
+| S14 | Does a regex ever match across a refill? | **No: D37 holds.** The library matches complete views; the engine carries delimiters, take-untils and seeks across refills (6c), whose ends are literals or bounded patterns it can search for piece by piece. A general regex whose match outruns the window fails as DS3's does. Reopening D37 for a resumable matcher (the Pike VM, held in escrow) is the alternative, and would put state back on the signatures that measured −8.6%. *Superseded in part by design 54 §1 and §9 Q5 (2026-12-18; design 57 Q10): the engine carries nothing across refills (6c is not built), and a root match that reaches the end of a full buffer with input unread is FATAL whatever its shape. That a regex never matches across a refill stands.* |
+| S15 | Where does phase 6 sit? | **After phase 5**: markers pay off over a seekable input, and phase 5 is where Stroom's seekable sources arrive; phases 0 to 4 do not need them. *Amended by design 51 §8: 6b to 6d are suspended.* |
 
 ### 12.1 The cheap check (6a), 2026-12-07
 
@@ -571,6 +599,8 @@ Offsets that are relative to a header, as EXIF's are to the TIFF header, become 
 once the header is sliced out, so an absolute `seek` inside the slice lands where the format
 means.
 
+*Amended by design 51 §3.1 (M1): over a forward input nothing is spilled; the caller provides a source that seeks, or the run is refused before it reads.*
+
 **It needs a source that can be read out of order.** A memory source can, so the scenarios run
 over a captured payload as soon as 0c lands. The run's input is reachable as a stream from phase 2
 (S12). Over a forward input, S4 spills to a temporary file and says so. Stroom's stream store is
@@ -589,9 +619,9 @@ as fixed as the corpus's.
 | E4 | **JPEG EXIF, big-endian** | E3's content with `MM` | the same, the byte order chosen by a guard on the header's first two bytes, one mode per order | one configuration for both byte orders |
 | E5 | **A ZIP's central directory** | three stored entries, then the central directory, then the end-of-central-directory record with a 20-byte comment | slices the last 65,557 bytes at most, finds the `PK\5\6` signature in them, the last one winning, then reads the directory's offset and size, then each entry and the local header it points to | searching backwards: the end record's place depends on the comment's length |
 | E6 | **Parquet's footer, by configuration** | a fixture from design 42's corpus | reads `PAR1` and the footer's length at size − 8, then slices the footer | the configuration's arithmetic agrees with the native reader's, on a real file |
-| E7 | **Hostile offsets** | E3 with its next-IFD offset pointing at itself; E3 with a value's offset past the end; E5 with a directory larger than the file | runs E3 and E5's configurations | the loop ends at the depth limit, not in a stack overflow (silently, as built: §13.5); a slice past the end ends the run with the stream refusal naming it (0b); nothing is read past a stream's end |
+| E7 | **Hostile offsets** | E3 with its next-IFD offset pointing at itself; E3 with a value's offset past the end; E5 with a directory larger than the file | runs E3 and E5's configurations | the loop ends at the depth limit, not in a stack overflow (silently, as built: §13.5); a slice past the end ends the run with the stream refusal naming it (0b); nothing is read past a stream's end *Amended by §13.5 (S19, built 2026-12-04): reaching the depth limit is an ERROR, not silent.* |
 | E8 | **Only the end is read** | E1's layout, 1 GiB, generated by a test `StreamSource` that holds nothing and counts the bytes asked of it | runs E1's configuration over it as the input | bytes read are the header, the trailer and the dictionary, under 64 KiB; heap stays flat |
-| E9 | **The end of a forward input** | E1 over a forward source | runs E1's configuration | S4: spilled, with its INFO; past the spill bound, the error naming it |
+| E9 | **The end of a forward input** | E1 over a forward source | runs E1's configuration | S4: spilled, with its INFO; past the spill bound, the error naming it *Superseded by design 51 §3.1 (M1): nothing is spilled; a forward source is refused where the project seeks.* |
 
 ### 13.3 What the scenarios find missing
 
@@ -679,7 +709,7 @@ Records' offsets, `start` and `end`, are from the stream's start.
 | 1a | **The seam.** An engine package, `engine.format`, holding `RecordFormat` (a name, its access, whether it takes a route, its options, a check, and a reader for a template), `FormatOption` (a name, a type, help), `RecordReader` (one template's reader, made once at compile, opening a stream), `Records`, and `FormatRegistry` keyed by name, built from formats rather than factories. A format checks the options it is given at compile time, and none takes one yet; the route checks stay on the model's arms, where the editor shows them as the route is typed, until phase 2 takes the arms away and they move into their formats. `MatchCompiler` finds a native arm's format by its name. JSON, XML and Parquet become `RecordFormat`s opening streams, where they are today. **Built 2026-12-04**: a reader that reads whole opens through `WholeStream`, which hands a stream over memory on as the region of the array it is over and reads any other up to 256 MiB, a stream past the limit, or read past or short, being one record that cannot be read (`Records.unreadable`), and a source that fails to read the input's failure, thrown on to end the run (amended 2026-12-05, after phase 1's review: under `ignore_errors` an unreadable record is skipped, and a failing disk is not bad content); records are placed from the stream's start, and the level adds the region's. Registering two formats of one name is refused where it replaced. | engine `match` and `compile`, `Level.records`; the three formats' entry classes and readers | engine and formats `check`; the corpus; each reader's tests against a stream over memory, a slice of one included |
 | 1b | **A module and a package per format** (S9). `stroom-shapeshifter-format-json`, `-format-xml` and `-format-parquet`, packages `stroom.shapeshifter.format.<name>`, each public in its `RecordFormat` and its Guice module (1c) alone; the shared formats module goes. **The seam held by a test** (P2). **Built 2026-12-04**: one test, the engine's `TestFormatSeam`, holds every module the build includes named `stroom-shapeshifter-format-*`, rather than a copy in each, so a format added later is held without a test of its own. It reads their compiled classes with the JDK's `java.lang.classfile`: every class a class uses, in code, a signature or a type argument, is in its constant pool, and a comment or text never is; what a class file does not keep is a compile-time constant the compiler copied in. Each module is pinned to its package, `stroom.shapeshifter.format.<name>` from its name, and every class must lie in it or below; a type is shown where it and every type it is nested in are public, read from the InnerClasses attribute; a format or a Guice module is found through the module's own supertypes; text a string literal holds is no reference. It runs as the engine's `formatSeam` task, handed each format's compiled classes from its source set when it runs, which each format module's `check` depends on, and allows a Guice module beside the `RecordFormat` (1c). Seen failing, through the formats' own `check`, on `engine.exec.Run` used in `JsonReader` and on a public class nested in `XmlFormat`. | settings.gradle, the three modules, their dependants (pipeline, engine tests, xmlbench) | each module's `check`; the seam test seen failing on an import planted outside the seam |
 | 1c | **The multibinding** (S7). Each format's module contributes it to a `Multibinder<RecordFormat>`; the pipeline's `FormatRegistry` is built from the set, injected where `ShapeshifterFormats.REGISTRY` is read now (`CompiledProjects`, the resource's validate and Run); the constant goes. Stroom's three module lists install the three formats. **Built 2026-12-04**: each format's module, `JsonFormatModule`, `XmlFormatModule`, `ParquetFormatModule`, adds its format to the set, which `ShapeshifterModule` declares so that a Stroom installing none has none; `StroomFormats`, the counterpart of `StroomFunctionLibrary`, builds the registry once, and the parser factory pool and the resource are handed it. The pipeline's main code names no format and no longer depends on one: `stroom-app` and `stroom-headless` do, and install them. A module installed twice is one format. | pipeline; `CoreModule`, `CliModule`, `MockServiceModule` | pipeline tests; a test that a format bound by a module of its own reaches a compile |
-| 1d | **Spilling** (S4, P3). Where a format that seeks is handed a forward stream, the engine copies it to a temporary file, up to a bound, with an INFO saying how much and why, and hands the format a stream over the file; past the bound, an ERROR naming it, and the reading does not start. Nothing hands one yet, the root holding its input whole until phase 3, so it is tested directly and wired where phase 3 opens a stream on the input. **Built 2026-12-05**: `StreamSource.file`, a file read from any place, each reader a channel of its own that stops at the source's length; `Spill`, in `engine.exec` rather than the seam, since the engine spills and no format may, made for a run with a directory and a bound and closed by it: a stream that seeks and knows its length is handed on as it is, and any other is copied up to one byte past the bound, an INFO saying how much, the stream over the file keeping the encoding. Past the bound is an ERROR and the copy is deleted at once, and a stream known to be past it is refused with nothing copied; one that ends short of a length it knows is an ERROR too; a directory that cannot take the file is an ERROR too; a read that fails is the input's failure, thrown on, and its part copy deleted when the spill closes. Parquet reads a stream that seeks and is not over memory by seeking in it (`ParquetStream`), footer first and only the columns asked, so a spilled file is never held; its source failing to read is thrown on, as the spill's is, and only content that will not parse is an unreadable record. The run's services, Stroom's temporary directory and the bound's config property are phase 3's, where they are first read: built now, they would be configuration nothing reads. | engine `format`, a file source beside memory and forward; the run's services for the directory and the bound; Stroom's temporary directory and a config property | engine tests: spilled and read, the bound met and passed, the file gone after the reading, a run ended by an error included |
+| 1d | **Spilling** (S4, P3). Where a format that seeks is handed a forward stream, the engine copies it to a temporary file, up to a bound, with an INFO saying how much and why, and hands the format a stream over the file; past the bound, an ERROR naming it, and the reading does not start. Nothing hands one yet, the root holding its input whole until phase 3, so it is tested directly and wired where phase 3 opens a stream on the input. **Built 2026-12-05**: `StreamSource.file`, a file read from any place, each reader a channel of its own that stops at the source's length; `Spill`, in `engine.exec` rather than the seam, since the engine spills and no format may, made for a run with a directory and a bound and closed by it: a stream that seeks and knows its length is handed on as it is, and any other is copied up to one byte past the bound, an INFO saying how much, the stream over the file keeping the encoding. Past the bound is an ERROR and the copy is deleted at once, and a stream known to be past it is refused with nothing copied; one that ends short of a length it knows is an ERROR too; a directory that cannot take the file is an ERROR too; a read that fails is the input's failure, thrown on, and its part copy deleted when the spill closes. Parquet reads a stream that seeks and is not over memory by seeking in it (`ParquetStream`), footer first and only the columns asked, so a spilled file is never held; its source failing to read is thrown on, as the spill's is, and only content that will not parse is an unreadable record. The run's services, Stroom's temporary directory and the bound's config property are phase 3's, where they are first read: built now, they would be configuration nothing reads. | engine `format`, a file source beside memory and forward; the run's services for the directory and the bound; Stroom's temporary directory and a config property | engine tests: spilled and read, the bound met and passed, the file gone after the reading, a run ended by an error included *Superseded by design 51 §3.1 (M1; step 1c, 2026-12-08): `Spill` is gone from the engine.* |
 | 1e | **The gate.** The parse rows that read a format (`json_native`, `xml_native`, the Parquet rows) and `json_in_log_line`, interleaved against the base; each within its interval. **Run 2026-12-05** (design/benchmarks/points.md, "Design 50 phase 1"): `json_native`, `xml_native` and `json_in_log_line`, a row added for the gate, interleaved three rounds against `57ecdd80ee`; every row holds, no sign kept and every interval overlapping. No Parquet row exists, its one fixture being 1 KB; phase 3 adds one over a generated file, where the spill and the seeking reader are first run. | design/benchmarks | those rows |
 
 **Ruled 2026-12-04, each as proposed:**
@@ -688,9 +718,11 @@ Records' offsets, `start` and `end`, are from the stream's start.
 |---|---|---|
 | P1 | Does a reader read its stream whole in phase 1? | **Yes, JSON and XML until phase 3**: they ask the seam for the stream's bytes held, the array itself for a stream over memory, so the parse rows pay nothing; streaming is phase 3's, with its memory test and the 1M rows. |
 | P2 | What may a format import? | **The seam package and a named few**: `engine.format`, and `TypedValue`, `StreamSource`, `Encoding` and the model's `Route`, nothing moved; the test scans each format's sources for imports, no new dependency. |
-| P3 | When is the spill built? | **In phase 1, wired in phase 3**: 1d builds it as S4 rules, tested directly, and phase 3 wires it where the root becomes a stream. |
+| P3 | When is the spill built? | **In phase 1, wired in phase 3**: 1d builds it as S4 rules, tested directly, and phase 3 wires it where the root becomes a stream. *Superseded by design 51 §3.1 (M1; step 1c): the spill is withdrawn.* |
 
 ## 15. Phase 2, in steps — proposed and ruled 2026-12-05
+
+*Superseded in spelling by design 51 §11.3 step 3e (2026-12-09) and §11.4 steps 4b1 and 4e: `read`, `record` and the guard are gone; a reader is a `call`, its templates `path` matches with `conditions`. That the native arms went stands.*
 
 The read on the dispatch, and the native arms gone. One commit a step. The corpus holds byte for
 byte throughout: until 2c the fixtures still spell their formats on templates, and from 2c they
@@ -729,13 +761,15 @@ moves to phase 3 with it.
 | # | Question | Ruling |
 |---|---|---|
 | Q-P4 | The client builds its reader kinds on the arms (`MatchKind`, `MatchLine`, `ReaderMatchController`, `Routes`, `SampleTrial`, the strip): what does it do when they go in 2d, two phases before the read's form (phase 4)? | **Its reader kinds go with the arms**, and the `apply-templates` card shows a read as a line of its own, format and route, read-only, so a configuration opens and saves as it was (S13's rule: a configuration the editor cannot show is one it cannot open). Authoring a read is phase 4's form. The native stories show the line. |
-| Q-P5 | Where are the spill's wiring and E9? | **Phase 3, with the forward root** (above): in phase 2 the root is held whole and seeks, so nothing yet hands a seeking format a forward stream. S17 is amended, E9 moving to phase 3. |
-| Q-P6 | A guard is evaluated once at level entry, against an empty match (design 09, fixture 018's `onlyMatch`), so it never sees a record's fields: how does a mode choose between records? | **Per record, in a mode of records**: each template's guard is evaluated for each record against its fields, the parent's captures and variables in scope as now. A byte mode's guards stay at level entry. No fixture has a guarded or many-template record mode, so no golden moves. |
-| Q-P7 | What do the other strategies mean over records? | **`classify` runs every template whose guard takes the record**, today's every-template reading kept as a choice an author makes; **`any` and `lexer` are refused** on a dispatch into a mode of records, naming the mode: excising and the longest match are about bytes at a cursor. |
+| Q-P5 | Where are the spill's wiring and E9? | **Phase 3, with the forward root** (above): in phase 2 the root is held whole and seeks, so nothing yet hands a seeking format a forward stream. S17 is amended, E9 moving to phase 3. *Superseded by design 51 §3.1 (M1): the engine has no spill.* |
+| Q-P6 | A guard is evaluated once at level entry, against an empty match (design 09, fixture 018's `onlyMatch`), so it never sees a record's fields: how does a mode choose between records? | **Per record, in a mode of records**: each template's guard is evaluated for each record against its fields, the parent's captures and variables in scope as now. A byte mode's guards stay at level entry. No fixture has a guarded or many-template record mode, so no golden moves. *Superseded by design 51 §6.3 (M3, M8; guards removed in step 4e, 2026-12-14): `conditions`, decided for each match or record after the pattern; there is no guard, at level entry or per record.* |
+| Q-P7 | What do the other strategies mean over records? | **`classify` runs every template whose guard takes the record**, today's every-template reading kept as a choice an author makes; **`any` and `lexer` are refused** on a dispatch into a mode of records, naming the mode: excising and the longest match are about bytes at a cursor. *Amended by design 51 §6.3 (M3): `classify` runs every template whose path and `conditions` take the record. The refusal of `any` and `lexer` is not restated in design 51 and is ruled here only.* |
 | Q-P8 | What does the document's body do in a stream root, its input a stream (2b)? | **It runs once, whole, over the input**: a document template that captures group 0, or whose apply-templates reads, holds the input as a stream that seeks, up to the native limit, as its group 0; its captures bind first, and each apply-templates is a dispatch like any other's, with no split around a loop. E37 is lifted for a stream root alone, its body reading group 0 and nothing else of the match. *Ruled 2026-12-05.* |
 | Q-P9 | Are a stream root's bytes decoded first? | **No: as stored.** A stream root's input is never transcoded and its byte-order mark is not skipped, as a binary native root's is now: what the bytes mean is the format's, or the configuration's, to say, and sizes, slices and offsets are the file's. *Ruled 2026-12-05.* |
 
 ## 16. Phase 3, in steps — proposed and ruled 2026-12-05
+
+*Amended by design 51 §3.1 (M1; steps 1b and 1c, 2026-12-08): wherever this section spills, the caller now provides a source that seeks and the engine spills nothing. Forward reading stands.*
 
 Streaming. One commit a step. The corpus holds byte for byte throughout, and a stream over memory
 is read where it lies as now, so the format rows pay nothing for a reader that can also read
@@ -766,7 +800,7 @@ encoding that is not UTF-8 is decoded as it is read, not first, its records unpl
 | 3b | **JSON forward.** A stream not over memory is read by Jackson's byte parser on its `InputStream`; over memory, as now. Unreadable once and then the end, as P3 rules; a source that fails to read is the input's failure, as 1a ruled. | `format-json` | formats `check`; JSON read forward from a source that hands a byte at a time, its records and places the ones read in place; a 3 GiB generated stream read in a small heap |
 | 3c | **XML forward.** Woodstox over the format's counting UTF-8 decoder; `CharOffsets` goes; group 0 copied as read where it is asked for (Q-S2). | `format-xml` | formats `check`; XML read forward against in place, the same records, images and places; a byte that is no UTF-8 refused where it lies |
 | 3d | **Text decoded as it is read.** A stream in another encoding is decoded as it is read, for a forward stream as for one over memory. *As built:* by `TextInput`, the engine's; `WholeStream.openText` goes, and `WholeStream` is left to what reads whole, Parquet, and JSON and XML over memory in UTF-8. | engine `format` | the encoding tests of 2c, forward |
-| 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. *As built:* the place is a `SpillPlace` among the services, the run having none; the facade's entry points without services give the JDK's temporary directory, and a run that must copy with no place ends with a FATAL. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 |
+| 3e | **The root forward, and the spill wired** (Q-S1, Q-S3). `Run.streamRoot` hands a root that reads once the forward input, and spills any other's; the limit, `held` and its FATAL go. The run's services name a directory and the bound; Stroom gives its temporary directory and a config property for the bound; the editor's sample of a binary record keeps a bound of its own until phase 5 (Q-S4). E9: Parquet at a forward root, spilled and read. *As built:* the place is a `SpillPlace` among the services, the run having none; the facade's entry points without services give the JDK's temporary directory, and a run that must copy with no place ends with a FATAL. | engine `Run`, `Spill`, `Services`; pipeline `ShapeshifterServices`, `StreamSamples`; Stroom's config | engine and pipeline tests: a root that reads once never spills; one that captures, or reads twice, spills and reads the file; the bound met and passed; E9 *Amended by design 51 §3.1 (M1; steps 1b and 1c): the spill is gone from the engine; Stroom copies a forward input where the project seeks.* |
 | 3f | **A binary read anywhere is seen** (2c's *left to phase 3*). A project reads binary where any read in it, at any depth, names a binary format, so the preview reads such a record whole and a reader element before the parser is refused for it (Q-S5). *As built:* every template is looked at, and nothing in the pipeline changes but what it is told. | engine `RootPlanner`; pipeline `ShapeshifterReader` | pipeline tests: a byte template reading Parquet below the root, behind a reader element, refused |
 | 3g | **The gate.** A memory test: `json_native` and `xml_native`'s configurations over generated inputs of 1 GiB, piped to a run in a forked JVM with a 128 MiB heap, each finishing with its records counted. The parse benchmarks' 1M rows, which design 42 3e could not run. A Parquet row over a generated file, spilled. `json_native`, `xml_native` and `json_in_log_line` interleaved against phase 2's head, each within its interval. *As built:* the gate holds; `json_native` reads 3.7% to 6.4% faster, its root no longer copied whole, and the Parquet row's spill, to the page cache of a disk, costs it nothing outside the interval. | design/benchmarks; a memory test in the xmlbench module; the Parquet row in the format's module | those rows; the memory test |
 
@@ -930,9 +964,9 @@ need Hadoop's classes for.
 
 | # | Question | Ruling |
 |---|---|---|
-| Q-S1 | A stream root whose input must seek, one that captures group 0 or reads it twice: spilled, or held in memory up to today's limit? | **Spilled**: the limit goes, as §7 says; memory never grows with the input, and the disk's bound is configured, as S4's is. |
-| Q-S2 | XML's group 0 read forward: the record's own bytes, copied as read, or Woodstox's serialisation of it? | **Its own bytes, copied** where a template reads group 0, and placed where they lay: X5 holds, and no golden moves. |
-| Q-S3 | The spill's bound and directory in Stroom? | **Stroom's temporary directory, and a bound of 10 GiB** by a config property, `stroom.shapeshifter.spillLimit` beside the parser's others; an engine run outside Stroom is given its own, the engine having no default. |
+| Q-S1 | A stream root whose input must seek, one that captures group 0 or reads it twice: spilled, or held in memory up to today's limit? | **Spilled**: the limit goes, as §7 says; memory never grows with the input, and the disk's bound is configured, as S4's is. *Superseded by design 51 §3.1 (M1): Stroom provides a source that seeks; the engine refuses a forward one where the project seeks.* |
+| Q-S2 | XML's group 0 read forward: the record's own bytes, copied as read, or Woodstox's serialisation of it? | **Its own bytes, copied** where a template reads group 0, and placed where they lay: X5 holds, and no golden moves. *Amended by design 52 §7.4 (F3): those bytes are `image()`; group 0 is the record.* |
+| Q-S3 | The spill's bound and directory in Stroom? | **Stroom's temporary directory, and a bound of 10 GiB** by a config property, `stroom.shapeshifter.spillLimit` beside the parser's others; an engine run outside Stroom is given its own, the engine having no default. *Amended by design 51 §11.1 step 1b: `spillLimit` stays, under its name, as the limit of Stroom's own copy.* |
 | Q-S4 | The editor's sample of a binary record, read whole up to `STREAM_ROOT_LIMIT` (2e of design 42): what bounds it once the limit goes? | **A bound of its own in the pipeline**, the same 256 MiB, until phase 5 reads Stroom's sources as streams. |
 | Q-S5 | A binary read below the root's own dispatch: detected where? | **Anywhere in the project**: a project reads binary where any read in it names a binary format. Conservative where a binary read is unreachable from the root, which a project has no reason to hold. |
 
@@ -994,6 +1028,8 @@ until the compile-time pass stopped hashing encodings (`EnumSet`), bisected to t
 forks are fast as often as the head's.
 
 ## 18. Phase 4, in steps — proposed and ruled 2026-12-06
+
+*Amended by design 51 §11.5 step 5c (built with step 3e, 2026-12-09): the `apply-templates` card has no read; a reader is authored on the call card, which offers functions and formats in one picker. `GET /formats` (4a), the format's options form (4b) and the trial of a reader, over a sample or an uploaded file (4d, 4d2), stand, on the call card; the route is typed on the path template (design 51 §11.4 step 4b1).*
 
 The editor. Half of §7's row is already built: the reader kinds left the picker, the match line
 and the strip with the arms in 2d (Q-P4), and the `apply-templates` card shows a read as a line
@@ -1256,6 +1292,8 @@ stream that seeks, and where the document reads the input itself as a binary for
 and the parser (a reader element hands it characters, and a filter its image), the segments the
 task processes are included already, and while the run reads, the processor reads neither the
 preview nor the part, so the source's stream is its own, as 5a's class asks.
+
+*Superseded by design 51 §3.3 (M6; steps 1d and 1e, 2026-12-08): a text root is handed the stored part as any other is, and a line and column are worked out from an offset; since design 56 (2026-12-20), only when asked.*
 
 One narrowing of Q-T2's ruling, as the step's own: **a text run is read in order, whatever its
 input.** The parser locates a run's events by the lines of its input, which it counts as the

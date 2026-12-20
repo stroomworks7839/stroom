@@ -1,6 +1,14 @@
 # Design 37 — Clear, don't allocate; dispatch on a kind, not a class
 
-**Status: closed 2026-09-16 evening — §14.** *Proposed 2026-09-15, the morning after design 35's evening run. Design 35 settled what a name
+Status (design 57, 2026-12-20): closed 2026-09-16 (§14); historical record of the performance
+work, partly built. Built and still the engine's: phase 2 (a collection cleared and parked, §4),
+phase 3 (the root copies, everything below slices, §5; the 3d span rule on the delimiter arm only),
+phase 7's splits (§8) and phase 8's shapes (§9). Not built: phase 4 was a probe and phase 5 is
+deferred (§6), phase 6 closed without a kind (§7), and §5's run-lifetime compaction was not built,
+a departure flagged there and not ruled since. Phase 9 (§10) became design 38, whose §6 corrects
+§13's "one instruction".
+
+*Proposed 2026-09-15, the morning after design 35's evening run. Design 35 settled what a name
 is; the readings say the settled model costs the scan-heavy rows four to thirteen per cent
 against the floor and nothing since phase 3 has bought it back. This design is the performance
 work that follows, in phases, each gated by a measurement of the thing it claims to change.*
@@ -1205,6 +1213,9 @@ walking shapes measured 2026-09-16 on `keys_lookup`: the direct map +30% over th
 positions idiom, two lists 0.93×, split-on-use 0.32×. `log_sessions` 2026-09-16: +2% without its map. `apache_httpd` 2026-09-16: a constant table as a switch reads flat; `win_sec` 2026-09-16: thirty-nine per-key templates −10%, a switch flat. **Closed 2026-09-16**; the shape → cost table and the sentence are in §9. Gate: the shape → cost table, and a sentence in design 35 §5.
 
 ### Phase 9 — the progressive match, reconsidered
+
+*Amended by design 38 §6 item 4 (2026-09-16): the regex library gained no instruction; the step
+vocabulary lowers onto it with two combinators and the engine's binary casts.*
 
 §10. **Thought through 2026-09-16, and it became a design of its own: design 38, one
 composition library.** The step layer was a second driver built around a regex library the

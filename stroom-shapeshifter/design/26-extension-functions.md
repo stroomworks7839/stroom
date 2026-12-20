@@ -1,7 +1,12 @@
 # Extension functions: a registry and a contract in the engine, Stroom's functions in the pipeline
 
-**Status: design, ruled 2026-09-04 (D44) — every §7 question answered as recommended.
-Resolves E32 when built.**
+Status (design 57, 2026-12-20): built (ruled 2026-09-04, D44, every §7 question as recommended; all
+four phases done 2026-09-04, §6, resolving E32), current as amended. Amended: a `SEQUENCE` argument
+(§2) receives a whole collection value, stores being gone (design 35 §12 phase 4); `call` also names
+a reader, and `Kind` gains `BYTES` and `EVENTS` (design 51 M20, §5.5); conditions may call `PURE`
+and `CONTEXT` functions (design 51 M21), which §8 left undecided; a column reported to a function
+counts characters (design 51 M22), closing §6 phase 3's divergence; `log` at FATAL is ruled to stop
+the run (design 57 Q7, not yet built).
 
 The engine's functions are a closed set: `Translate`, `StringJoin`, `Replace` and the rest are
 records in `OutputNode`, compiled by an exhaustive switch in `CompiledOp`, implemented as static
@@ -36,6 +41,9 @@ engine already has.
 
 ## 2. The contract — `stroom.shapeshifter.engine.function`
 
+*Amended by design 51 M20 (§5.5, 2026-12-08): `Kind` gains `BYTES` and `EVENTS`, and `call` resolves
+a name across the function and format registries, so a reader is called as a function is.*
+
 ```java
 public interface FunctionDefinition {
     String name();                       // "hex-to-dec": the name a configuration calls
@@ -68,6 +76,9 @@ input shifts positions. Registered functions have Stroom's shape — optional tr
 that mean something by position (`format-date`'s output pattern is argument four) — so a call
 passes every position, null where the reference resolved to nothing, and the arity check is on
 positions written, not values present. A function that wants "absent means skip" says so.
+
+*Amended by design 35 §12 phase 4 (2026-09-14): there are no stores; a `SEQUENCE` position receives
+a whole collection value. "Sequence" here means a list (35 §5).*
 
 **`SEQUENCE` is a select that names a store.** Two of Stroom's functions take a sequence
 where the engine's other instructions take a value — `cosine-similarity` takes two vectors,
@@ -346,6 +357,15 @@ the per-run caches of `parent-for-id` and `dictionary`; a full pipeline reading 
 id, record number, line and column from the engine, and a value put by one record and read
 by the next. 143 pipeline tests green; the drift pin now covers all fifty-three.
 
+*Superseded by design 51 M22 (built as step 1d, 2026-12-08): a column counts characters in the run's
+encoding, so the byte-column divergence named below is closed; a location is placed on demand since
+design 56. The `record-no` divergence beside it stands.*
+
+*Ruled 2026-12-20 (design 57 Q7), not yet built: the `log` function at FATAL stops the run, as
+`emit-error` at FATAL does. Until it is built the divergence pinned below stands, but a
+configuration that wants to stop has more than the engine's own failure: `emit-error` at fatal stops
+the run (design 11 Ruling 4).*
+
 *Audited 2026-09-04.* No defect in what the functions answer. **Tidied:** the location
 functions detected "no match running" by comparing the offset with half of `Long.MAX_VALUE`
 rather than with the engine's `UNLOCATABLE`; they use the constant. `classification` looked
@@ -452,6 +472,9 @@ Each phase audited before the next.
 7. **A `pipelineReference` property on both elements**, for the lookups. *Recommendation:* yes.
 
 ## 8. What this does not decide
+
+*Amended by design 51 M21 (§6.4, 2026-12-08): functions in conditions are decided. `conditions` may
+call `PURE` and `CONTEXT` registered functions; `IMPURE` is refused when the project compiles.*
 
 - Fragments as structure (ruling 4's larger half).
 - Functions in conditions. A condition tests a value; a `call` binds one with `name`, and the

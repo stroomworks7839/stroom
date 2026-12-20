@@ -1,6 +1,11 @@
 # The XML head-to-head: pipeline XSLT vs shapeshifter, planned
 
-Status: **phased plan, for sign-off**. Written 2026-08-21; nothing implemented.
+Status (design 57, 2026-12-20): built; a historical measurement record with a live harness (the
+`stroom-shapeshifter-xmlbench` module). Written 2026-08-21 as a phased plan; phases 0 to 3 landed
+that day (§ The first verdict) and the catalogue was measured after. § Phases is the plan as first
+written, amended by § Rulings 2 (Saxon direct, no `SplitFilter`). The last reading against Saxon
+is 2026-09-15 (§ The second full reading), taken at design 37's point 50 and not repeated since;
+`keys_lookup`'s challenger changed on 2026-09-16.
 
 ## The question, stated fairly
 
@@ -28,6 +33,8 @@ edge. The benchmark exists to find out which effect is bigger, and by how much.
 - `TestXMLWriter` shows the writer usable standalone.
 
 ## Phases
+
+*Amended by § Rulings (2026-08-21) 1 and 2: the module is `stroom-shapeshifter-xmlbench`; Saxon direct with no `SplitFilter`, the XSLT compiled in setup, so phase 2's rows are the parse-to-write floor, identity XSLT and real XSLT. Phases 0 to 3 are built (§ The first verdict).*
 
 **Phase 0 — wiring spike.** Stand up the full chain once, tiny input: SAX parse →
 `SplitFilter(depth from schema, count 1000)` → XSLT → `XMLWriter` → counting byte sink.

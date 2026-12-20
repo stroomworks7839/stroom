@@ -1,6 +1,15 @@
 # Strict dispatch — the cursor moves only by matching at it
 
-Status: **decided 2026-08-21, in full** ([D36](00-decisions.md)). Written out of the
+Status (design 57, 2026-12-20): built (decided 2026-08-21 in full, [D36](00-decisions.md); E20),
+partly superseded. Current: the five modes with strict the default whatever the version (§10.3),
+eaters and the `consume` marker (§3; Rulings 2, 3, 8), a fatal `emit-error` stopping the run (Ruling
+4), lints as warnings (§8). Not current: zero-advance as error-and-exit (§7, Ruling 6) is no match
+and a warning (design 54 §14.2); lax's first-in-list winner (§5, §7, §10.1) is the earliest-starting
+match (design 54 Q2); an `any` or `classify` root (§8b) is refused (53/W11); guards (§6, §7) went
+with design 51 M3 and the `Peek` step with design 38 phase 4; `substring`'s version gate (§10.3) is
+ruled to go (design 57 Q6, not yet built).
+
+Written out of the
 anchoring investigation ([06-performance-plan.md §1](../stroom-shapeshifter-regex/design/06-performance-plan.md),
 [10-engine-compilation.md §§6–10](10-engine-compilation.md)); the rulings at the end are the
 user's. Implementation tracked as E20.
@@ -63,6 +72,10 @@ spelling of DS3's advance-by-one, priced visibly at one pass per byte.
 
 ## 4. Error-emitting paths
 
+*Amended (ledger row 11/R4; the author documentation): the example below is in its first spelling.
+`consume` is a marker on the template, `"consume": true`, not a kind of match, and the instruction
+is spelt `emit-error`. The rule stands.*
+
 A body instruction that emits into the run's message stream exactly as `value-of` emits into
 output: severity, message text built from refs — so the message can quote the offending
 content — and the engine's location attribution attached. The cautionary eater becomes:
@@ -79,6 +92,11 @@ information, but written where it applies, hittable-by-design for paths added ou
 vs stream — refinable when records exist as an engine concept).
 
 ## 5. Backward compatibility — decided: both modes, strict by default
+
+*Amended by 11 §10.3 (2026-11-12) and design 54 Q2 (§5.3; ruled 2026-12-18): strict is the default
+whatever the version, and `lax` is no longer DS3's selection: the match that starts earliest wins
+each pass, list order breaking a tie. "DS3-faithful" holds where the two rules agree, as they did
+for every DS3 fixture (54 §14); the subtlety below describes DS3, not lax as it now is.*
 
 The engine keeps two dispatch modes. **`strict`** is the default for newly authored
 configurations; **`lax`** is today's DS3-faithful search dispatch, and migration marks
@@ -108,6 +126,10 @@ and why conversion to strict is an authoring act with audited output changes, no
 - **Guards, match limits, captures, stores, refs** — untouched.
 
 ## 7. The control-flow space — dispatch modes, not markers
+
+*Amended by design 54 Q2 (§5.3): `lax`'s selection in the table below is the earliest-starting
+match, list order breaking a tie, not first-in-list. Where this section says guards, read
+`conditions` and `match_limits` (design 51 M3, M10).*
 
 The `peek` proposal was withdrawn on the user's observation that it put control flow at two
 levels: the group's match mode *and* per-template markers, clashing with `matchOrder="any"`
@@ -152,6 +174,11 @@ Per-template markers that remain are precisely the ones that do not alter contro
 
 ### Zero-advance, resolved by the above
 
+*Superseded by design 54 §14.2 (ruled 2026-12-19, built §14.9): a match that takes nothing at the
+cursor is no match. The next template is tried there, and a warning names the template once per
+template in a level's run; the error and the level's stop are gone. The progressive `Peek` step went
+with design 38 phase 4.*
+
 With legitimate non-consuming matching now owning proper homes — `classify` mode, the
 progressive `Peek` step, composition — a zero-advance match in a consuming mode has no
 innocent reading left. **Ruling proposed: error and exit the group, no exceptions, in strict
@@ -178,6 +205,10 @@ from lax will commonly carry the prefix. The error-strength lint set is currentl
 lint that can prove author confusion rather than suspect it can join it.
 
 ## 8b. Where the mode lives, and the match-number contract
+
+*Amended by 53/W11 (53-checking-the-branch §10.3, 2026-12-18): `any` and `classify` are refused as
+the input's dispatch, said or inherited, so the root's mode is authorable only among the modes that
+take the input in order. The stores below are declared variables since design 35.*
 
 **DS3's placement, verified in source:** `matchOrder` sits on the **`group` element**
 (`GroupFactory`, default `SEQUENCE`); the root level is hard-wired to `SEQUENCE` in
@@ -219,6 +250,11 @@ template); their bodies may still reference the match's own groups directly (an
 `emit_error` quoting the swallowed content needs no store), and E19's clearing ignores them.
 
 ## Rulings (2026-08-21)
+
+*Amended: Ruling 6's error-and-exit is superseded by design 54 §14.2 (2026-12-19), no match and one
+warning; Ruling 1's `lax` selects the earliest-starting match since design 54 Q2 and the version no
+longer picks the dispatch default since §10.3; `emit_error` is spelt `emit-error`; `any` and
+`classify` are refused at the root (53/W11).*
 
 1. **Compat**: both modes, in-engine — `strict` (default for new configs) and `lax`
    (DS3-faithful; migration marks migrated configs lax). Strict conversion is an authoring
@@ -291,6 +327,10 @@ pattern** to `(?:.*\\)([^\\]+)$` — group 1 keeps its number, the prefix being 
 so bodies are untouched. But group 0 changes meaning, from the filename to the whole path,
 which matters wherever a body selects group 0 — and `apply-templates` selects it everywhere.
 
+*Amended by design 54 Q2 (§5.3): lax itself no longer selects by template priority over position; it
+takes the earliest-starting match. What follows is DS3's selection, which no fixture was found to
+depend on (54 §14).*
+
 **Template priority over position** (§5's subtlety). **Expressible, and not advisable.**
 Prefixing every pattern in the level with `(?:[\s\S]*?)` reproduces DS3's selection exactly:
 asked the anchored question, a lazy-prefix match succeeds iff its body matches anywhere ahead,
@@ -317,6 +357,10 @@ two, `cn_extract`, is `^CN=([^,]+)`: already anchored, so it would convert for f
 only because nothing ever said otherwise.
 
 ### 10.3 The version default came out — ruled and done 2026-11-12
+
+*Ruled 2026-12-20 (design 57 Q6), not yet built: `substring` becomes 1-based outright, the DS3
+migration rewriting a version-3 configuration's calls, and `version` will gate nothing, where below
+it still gates the substring base.*
 
 `LAX` earns its place: eight fixtures depend on it and DS3 fidelity is an invariant. The
 **version-based default** did not. It was an artefact of the kind design 46 §3.4 hunts —

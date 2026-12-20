@@ -1,13 +1,18 @@
 # Design 53 — Checking the branch: every ruling ledgered, every feature documented, the readers finished
 
+Status (design 57, 2026-12-20): partly built; the ledger (§7) and slices 1 to 3 (§8 to §10) are
+done, their chapters in `docs/`; slices 4 and 5 (§4) and §5 are not started, designs 54 (54 §9 Q6),
+55 and 56 having come between. Amended by design 54: W1 by 54 §9 Q1, W6 by 54 §9 Q5, W7 by 54 §12,
+W12 by 54 §5.2 and §12, and the zero-advance error of §10.1 S3-1 by 54 §14.2; W11 stands. By
+design 57 §5.1 Q2 and Q3 the ledger of §3 is to be carried past design 52.
+
 *Proposed 2026-12-17, from the owner's request after design 52's G3b: before the benchmark,
 check that Shapeshifter is correctly designed and correctly working across everything the
 `native_parsers` branch built, chiefly streaming, the native reader functions, and templates'
 matches and conditions over event streams; double-check every ruling made while building them;
 and write the docs that describe what Shapeshifter can do, using the writing as part of the
 review. The same day the owner ruled R1 to R3 (§6), each as proposed, and named the readers still to
-build, Avro and protobuf (R5); R4, where the benchmark sits, is proposed and not objected to.
-Nothing is built.*
+build, Avro and protobuf (R5); R4, where the benchmark sits, is proposed and not objected to.*
 
 ---
 
@@ -35,6 +40,8 @@ every example in a chapter is run as a test.
 Neither alone is enough; together they check the design against the code in both directions.
 
 ## 3. The ledger
+
+*Ruled 2026-12-20 (design 57 §5.1 Q2, Q3 and Q14), not yet built: the ledger to be carried past design 52, with rows for the rulings of designs 53 to 56 and a current-model index at its head; ruling ids are cited with their design (`54/Q1`, `53/W6`) from now on.*
 
 One table of every ruling the branch's features rest on: design 00's decisions D1 to D58, and
 the rulings of designs 09 to 52, whether set out in a rulings table or settled in prose. Ruling
@@ -158,7 +165,7 @@ so a prose ruling without one may be missing. Each slice reads its own designs i
 
 ## 8. Slice 1, streaming: what it found
 
-*In progress, 2026-12-17.* The chapter is [docs/01-input-and-streaming.md](../docs/01-input-and-streaming.md).
+*Done: steps 1a to 1f are built (§8.6 to §8.9). Opened 2026-12-17.* The chapter is [docs/01-input-and-streaming.md](../docs/01-input-and-streaming.md).
 `TestDocs` (pipeline module) runs each example through Stroom's parser element twice, over an
 input read in order (given a temporary directory to copy into) and over a stored part that seeks,
 its messages taken through Stroom's own `ErrorHandlerAdaptor`, so an example shows what an author
@@ -177,7 +184,7 @@ ruling, 2 partly, 6 have no code to agree; 6 statuses were corrected (23/Ph2-par
 | # | Fault | Found by |
 |---|---|---|
 | S1-1 | *Ruled the rule, not a fault (W1).* **A record exactly `buffer_size` long is FATAL when more input follows**, though complete. The match ends at the edge of a full window, and the run cannot tell a match that ended there from one the edge cut short, so it probes, finds more input, and refuses. | review; example `a-record-that-fills-the-window-then-more` |
-| S1-2 | *Ruled the author's to avoid by the window's size (W1), and documented.* **A match short of the window's edge is accepted where the pattern stopped only because the window ended**: an optional, repeated or alternative part the next bytes would continue. Whether a record parses then depends on where the window falls, against E13 and 51 step 4a's "output does not depend on buffer size", which also holds only partly (a refused match filling a full window is not judged again). S1-1 and S1-2 have one cause: the matchers do not say whether they looked past the last byte they were given (Java's `hitEnd`). | review, 51/§11.4-4a-7's row; example `a-match-the-window-cuts-short` |
+| S1-2 | *Ruled the author's to avoid by the window's size (W1), and documented.* **A match short of the window's edge is accepted where the pattern stopped only because the window ended**: an optional, repeated or alternative part the next bytes would continue. Whether a record parses then depends on where the window falls, against E13 and 51 step 4a's "output does not depend on buffer size", which also holds only partly (a refused match filling a full window is not judged again). S1-1 and S1-2 have one cause: the matchers do not say whether they looked past the last byte they were given (Java's `hitEnd`). | review, 51/§11.4-4a-7's row; example `a-match-the-window-cuts-short` *Superseded by design 54 §5.2 and §9 Q1 (2026-12-18): a pass the window's end decided is provisional and is run again after a refill, so such a match is not accepted; the matchers report `hitEnd()`.* |
 | S1-3 | **Every run in Stroom is a watched run.** `ShapeshifterReader` hands the run `InputLocations` as its instrument, and a run with any instrument opens the watched window, which allocates a new array at every refill and makes groups slices of it: a value kept in a collection holds a whole window. Memory is then bounded by `max_sequence_entries` × `buffer_size`, not by either alone; and the benchmarks, which run unwatched, measure a path Stroom does not take. Joins 37/§5-compaction, open since design 37. | review; code read |
 | S1-4 | *Not reproduced (1f).* **Over an input read in order, the line index holds every byte from the outermost open match on**: a stream root whose one match spans the input makes it hold the input whole. Sampled at every event of a real run over 4 MiB, a text root and a JSON stream root each hold under two spacings: the document's own match is not held open. `TestLineIndex.aRunOverAnInputReadOnceHoldsNoMoreThanAWindowAndASpacing` pins it. | review |
 | S1-5 | *Accepted and documented (W5).* **Over a stored part, the line index keeps a checkpoint every 256 KiB for the whole input**: 24 bytes each, about 100 MB for a terabyte. Bounded per input, not by the window. | review |
@@ -221,7 +228,7 @@ declaration form's help (`stream`, now `bytes`; slice 2).
 
 | # | Question | Ruling |
 |---|---|---|
-| W1 | S1-1 and S1-2: how is a match the window cut short dealt with? | **By the window's size, as DS3 does; the regex library is not changed.** A match must be smaller than the window: one that fills it with input after it is an error, as now, though the record be whole (S1-1 is the rule, not a fault). A pattern stopped by the window's edge (S1-2) is the author's to avoid by a `buffer_size` well above the largest record; the docs say so, and show it. *Amended 2026-12-18 by W12:* the advice did not hold, since the window refilled only when a match reached its edge; it now refills below half full, as DS3's does, so a record up to half the buffer is matched whole wherever it falls. |
+| W1 | S1-1 and S1-2: how is a match the window cut short dealt with? | **By the window's size, as DS3 does; the regex library is not changed.** A match must be smaller than the window: one that fills it with input after it is an error, as now, though the record be whole (S1-1 is the rule, not a fault). A pattern stopped by the window's edge (S1-2) is the author's to avoid by a `buffer_size` well above the largest record; the docs say so, and show it. *Amended 2026-12-18 by W12:* the advice did not hold, since the window refilled only when a match reached its edge; it now refills below half full, as DS3's does, so a record up to half the buffer is matched whole wherever it falls. *Amended by design 54 §4.1 and §9 Q1 (2026-12-18): the regex library gains a reporting-only `ByteMatcher.hitEnd()`, matching unchanged; S1-2 is no longer the author's to avoid (54 §5.2: a provisional pass is run again), and a record fits when the window holds it and one byte more where input follows (54 §12). S1-1 stands.* |
 | W2 | S1-8: `auto` over input that is not UTF-8? | **Warn once**: where the sniff falls back to UTF-8 over bytes that are not UTF-8, one WARNING names the first such offset and says to declare the encoding. The output is unchanged. |
 | W3 | S1-7 and S1-9: unlocated messages, and a FATAL's unfinished document? | **Fix both.** Each engine message carries the input position it was raised at, shown in Stroom as a line and column (D10). After a FATAL the parser element closes what is open and ends the document; the FATAL still says the run stopped. |
 | W4 | S1-3: every Stroom run is watched? | **Fixed in slice 1**: an instrument that needs only positions (Stroom's line tracking) is told apart from one that needs slices (the editor's trace), so a run in Stroom copies its groups as the benchmarks' runs do. *Amended after review, 2026-12-17:* positions need slices where a project hands on a group of a match, so only such projects keep the sliced window in Stroom; trace-only work stays off for every Stroom run. |
@@ -296,8 +303,8 @@ declaration form's help (`stream`, now `bytes`; slice 2).
 | # | Question | Ruling |
 |---|---|---|
 | W5 | S1-5: a stored part's checkpoints, kept for the whole part? | **Accepted, and documented**: about 100 KB a gigabyte; the chapter and `LineIndex` say so. |
-| W6 | 23/Ph2-parity: strict dispatch stops reading at unmatched content, and `ignore_errors` drops the rest without a word? | **DS3's behaviour, kept.** `ignore_errors` is silence; a skip is lax dispatch or a catch-all. The chapter shows it, the full-window case too (`ignore-errors-past-a-full-window`). |
-| W7 | The unmatched-content message where the content fills the window? | **It names `buffer_size`**, only there: "... It fills the buffer (N bytes) with input still unread: a record larger than source buffer_size cannot match. Increase buffer_size." No DS3 golden changes. |
+| W6 | 23/Ph2-parity: strict dispatch stops reading at unmatched content, and `ignore_errors` drops the rest without a word? | **DS3's behaviour, kept.** `ignore_errors` is silence; a skip is lax dispatch or a catch-all. The chapter shows it, the full-window case too (`ignore-errors-past-a-full-window`). *Amended by design 54 §9 Q5 (2026-12-18): where the window is full with input unread and no template wins, the run is FATAL whatever `ignore_errors` says; W6 stands for a window that is not full (54 §5.2).* |
+| W7 | The unmatched-content message where the content fills the window? | **It names `buffer_size`**, only there: "... It fills the buffer (N bytes) with input still unread: a record larger than source buffer_size cannot match. Increase buffer_size." No DS3 golden changes. *Superseded by design 54 §12 (2026-12-18): the full-window suffix is gone; that case is the FATAL saying the template needs more than the buffer holds and the record is larger than source buffer_size.* |
 
 **Tests added for §8.3's rows.** 50/S10 (`TestReferenceJson.bytesAreReadOnlyWithALimit`); 50/S18 on
 both paths (`TestBytesValues`, held bytes and the input; the stream's refusal now said in the
@@ -467,7 +474,7 @@ for it (§10.7).
 
 | # | What | Fix |
 |---|---|---|
-| S3-1 | **Three messages of a level that cannot go on were unplaced**, against W3: a match that took nothing ("matched without advancing at input offset 2; the level cannot make progress"), a template short of its `min_match`, and a reader that does not move. The first and third gave an offset in their text instead, in the level's own terms. | Each is placed: the match where it was, a short template where the content it was handed begins, a reader where its record lay. The first and third reworded in the author's terms. The chapter's examples show the first two at their line and column. |
+| S3-1 | **Three messages of a level that cannot go on were unplaced**, against W3: a match that took nothing ("matched without advancing at input offset 2; the level cannot make progress"), a template short of its `min_match`, and a reader that does not move. The first and third gave an offset in their text instead, in the level's own terms. | Each is placed: the match where it was, a short template where the content it was handed begins, a reader where its record lay. The first and third reworded in the author's terms. The chapter's examples show the first two at their line and column. *Amended by design 54 §14.2 ruling 2, built in 54 §14.9 (2026-12-19): a match that takes nothing at the cursor is no match; the next template is tried and a WARNING names the template, the error and the level's stop gone.* |
 | S3-2 | **The chapter's dispatch table said every template searches under lax and any.** Only a regex and a pattern tree search; a delimiter and a match sequence match at the cursor under every dispatch. | Chapter corrected. |
 
 ### 10.2 Faults
@@ -492,7 +499,7 @@ for it (§10.7).
 | W9 | S3-5: what a consuming template searches past under lax? | **Reported, like any skip**, under the same `ignore_errors`. Only the eater's own match is the authored skip. |
 | W10 | The chapter said `matches` matches the whole value; the code searches. | **It searches, as XPath's `matches` does**; `^` and `$` anchor it. The chapter is corrected; the code is not changed. |
 | W11 | §10.8: a root dispatched `any` or `classify` was read a buffer at a time, each piece its own content. | **The buffer bounds memory and decides nothing**: it limits how much input is held, and so how much one regex is handed. Counts, limits, names and output are scoped by the parent's match, never by a buffer, and a root match that fills a buffer with input unread is an error, as in DS3. `any` and `classify` work over a content whole, which the input is not, so they are **refused as the input's dispatch**, said or inherited, and said on the apply-templates over a record's content instead. W8's "runs as its first match" keeps E19: a classify template's lists restart where it matches. |
-| W12 | §10.8: a sliding-window root's matches depended on where the window fell. | **DS3's refill**: before each pass, a window under half full with input unread refills, so a record up to half the buffer is matched whole wherever it falls. W1's advice is corrected to say so. Its cost in the hot loop is for the benchmark to say. |
+| W12 | §10.8: a sliding-window root's matches depended on where the window fell. | **DS3's refill**: before each pass, a window under half full with input unread refills, so a record up to half the buffer is matched whole wherever it falls. W1's advice is corrected to say so. Its cost in the hot loop is for the benchmark to say. *Amended by design 54 §5.2, §9 Q4 and §12 (2026-12-18): the half-full refill stays for speed only; a record fits when the window holds it and at least one byte more where input follows, not only up to half the buffer.* |
 
 ### 10.4 Tests missing (from the rows), added, and wording
 

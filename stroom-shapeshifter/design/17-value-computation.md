@@ -1,11 +1,16 @@
 # Value computation: types, casting and the function library
 
-Status: **decided 2026-08-25, in full — all eight decisions ruled (§16), three reshaping the
-draft: comparisons become one strict typed vocabulary with explicit `as`-casts — ruled twice
-the same day, first from a parallel `compare` condition to coercion, then from coercion to
-strict (§8) — a date is a first-class `Instant` variant rather than epoch millis in an `Integer`
-(§9), and run-time parameters are deferred to D10 after the draft's premise was checked
-against the pipeline and found wrong (§9.3).** Written 2026-08-25 against
+Status (design 57, 2026-12-20): built (E24, 2026-08-27; all eight decisions ruled 2026-08-25, §16),
+mostly current, partly superseded. Current: the casting table (§3.1), instructions not expressions
+(§4), strict typed comparison with `as` casts (§8), the `Instant` and the date pair (§9), absence
+and overflow (§10, §11). Not current: no legacy comparison spelling is read, only
+`eq`/`ne`/`lt`/`le`/`gt`/`ge` (design 35 §9; design 46 §3.4); the refusal of a sequence value (§3)
+and `tokenize` binding a sequence (Decision 4) are design 35's collections; guards (§8) are
+`conditions` (design 51 M3); the version-gated dispatch cited as precedent (§7) went with 11 §10.3,
+and the `substring` gate itself is ruled to go (design 57 Q6, not yet built); a warning for a
+comparison between kinds that can never be equal is ruled (design 57 Q11, not yet built).
+
+Written 2026-08-25 against
 [14-xslt-coverage-matrix.md](14-xslt-coverage-matrix.md)'s second gap family — *value
 computation*: arithmetic, `string-length` as a value, `format-number`, `format-dateTime`,
 and the comparison semantics under all of them. Implementation tracked as E24. The rulings at
@@ -64,6 +69,9 @@ log data supplies missing and malformed fields in roughly equal measure.
 The cost is silence, and §10 is about buying some of it back.
 
 ## 3. The value model
+
+*Amended by design 35 §5 and §9 "Collections" (2026-09-14): the refusal of a sequence variant below
+is reversed; lists, maps and sets are `TypedValue`s and nest.*
 
 **Four variants become five.** Two candidates were considered; one is refused and one is
 adopted:
@@ -221,6 +229,10 @@ golden. (Decision 4.)
 
 ## 7. The 0-based / 1-based question, reopened
 
+*Ruled 2026-12-20 (design 57 Q6), not yet built: `substring` 1-based outright, the DS3 migration
+rewriting a version-3 configuration's calls; `version` will gate nothing. Already gone: option 3's
+precedent, as `Dispatch.effective` no longer reads the version (11 §10.3, 2026-11-12).*
+
 E21 ruled on 2026-08-21 that `substring` **stays 0-based** where XSLT is 1-based: faithful to
 the ported library and to existing configurations, with the trap documented in
 `OutputNode.Substring`'s javadoc and in the matrix.
@@ -266,6 +278,12 @@ correct and would break parity).
 
 ## 8. Comparison and ordering — one spine
 
+*Amended by design 51 M3 (step 4e, 2026-12-14): where this section says a guard, read a template's
+`conditions`.*
+
+*Ruled 2026-12-20 (design 57 Q11), not yet built: a compile WARNING for a comparison between kinds
+that can never be equal, beyond the lint this section describes.*
+
 [16](16-sequences-and-aggregation.md) needs ordering for `sort`, `min` and `max`; conditions
 need it for `greater-than` and `less-than`; they should not answer differently.
 
@@ -296,6 +314,10 @@ vocabulary, no second condition set, and no untyped-atomic rule.
   first. This is not an expression language — it is a typed read, one keyword, still
   declarative. `as: "date"` is the ISO-8601 cast; anything non-ISO goes through `parse-date`,
   which has the pattern.
+
+*Amended by design 35 §9 (2026-09-14) and design 46 §3.4 (2026-11-12): no legacy spelling is read.
+`equals`, `not-equals` and `ref-equals` were retired first, `greater-than` and `less-than` after;
+"stay readable forever as aliases" below, and the addendum's "remain aliases", no longer hold.*
 
 **Naming (amended 2026-08-25, on the user's ruling):** the comparison conditions are spelt
 **`eq`, `ne`, `lt`, `le`, `gt`, `ge`** — XPath 2.0's own value-comparison operators, the
@@ -889,6 +911,11 @@ Coverage verified: no match-side type carries a `RefExpression`, so the checker'
 is complete; `strict_values` ignores absent inputs and typed non-numerics that cast
 (`Bool`, `Instant`) draw no false warning; the wire round-trips both values of the flag.*
 
+*Amended by 11 §10.3 (2026-11-12): the version no longer moves the dispatch default, so the
+two-defaults trap below is gone; the aliases it keeps a fixture for are deleted (design 46 §3.4).
+Ruled 2026-12-20 (design 57 Q6), not yet built: the version gate itself goes, the DS3 migration
+rewriting `substring` calls where below it stays at version 3.*
+
 **Phase 6 — fixture migration to 1-based, and the new-feature test sweep.**
 Phase 0's five-config list, migrated: version bumped to 5, every `substring` start +1. **The
 trap this phase exists to not fall into: a version bump moves two defaults, not one** — the
@@ -976,6 +1003,11 @@ it as design/16's open counterpart, so the numbering has no unexplained hole. Th
 complete.*
 
 ## 16. Decisions — ruled 2026-08-25
+
+*Amended: Decision 2's gate is ruled to go (design 57 Q6, 2026-12-20, not yet built) and its
+`Dispatch.effective` precedent went with 11 §10.3; Decision 3's aliases are all retired (design 35
+§9; design 46 §3.4) and its guards are `conditions` (design 51 M3); Decision 4's `tokenize` binds a
+list (design 35 §5).*
 
 All eight ruled by the user; 3, 5 and 7 reshape the draft, and the sections above are
 rewritten to the rulings.

@@ -1,5 +1,10 @@
 # Design 34 — The step interpreter's outputs are one buffer
 
+Status (design 57, 2026-12-20): reverted; historical record; closed. Built 2026-09-11 and reverted
+2026-09-12 (§9). The step interpreter it changed was then deleted by design 38 §7 'What phase 4
+deleted' (2026-09-16, D52), so nothing here describes the code; only the gating method of §6 and §8
+is still to be trusted.
+
 *Proposed 2026-09-11, from design 33 §11's sweep, which ranked the step interpreter's three lists
 first by volume among the engine's remaining run-time collections and then declined to convert
 them, because this is a redesign of how step outputs are addressed rather than a type change.*
@@ -23,6 +28,9 @@ On `progressive` that is 52,431 matches per operation, and a `Repeat` multiplies
 iteration count. `concat` copies both inputs whenever both are non-empty.
 
 ## 2. The addressing rule, stated exactly
+
+*Superseded by D52 and design 38 §7 'What phase 4 deleted' (2026-09-16): the step layer and its
+output addressing are deleted.*
 
 A step reference is an index into the **concatenation** of everything produced so far:
 

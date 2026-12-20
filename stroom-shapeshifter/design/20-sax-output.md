@@ -1,12 +1,17 @@
 # Emitting XML as events, not as text
 
-**Status: ruled 2026-09-03, in full — eleven questions in §10; S8 and N3 were re-ruled the
-same day as their consequences were followed, and the resting place is §4B: the instructions
-do not change, the sink interprets bytes by the container it is in. Drives [E31](../stroom-shapeshifter-engine/ISSUES.md); answers the concrete half of
-[E15](../stroom-shapeshifter-engine/ISSUES.md), which had been `blocked` on
-[D10](00-decisions.md) since the port began. Nothing here is implemented yet; [design 21](21-sax-bridge-plan.md)
-is the plan — phases, tests and gates — and §9 here is superseded by it.
-One framing the rulings fixed that the draft only implied: bridging to SAX is optional. The
+Status (design 57, 2026-12-20): built, through [design 21](21-sax-bridge-plan.md), which supersedes
+§9; ruled 2026-09-03 in full, eleven questions in §10, S8 and N3 re-ruled the same day and resting
+at §4B (the instructions do not change, the sink interprets bytes by the container it is in).
+Drives [E31](../stroom-shapeshifter-engine/ISSUES.md); answers the concrete
+half of [E15](../stroom-shapeshifter-engine/ISSUES.md), which had been `blocked` on
+[D10](00-decisions.md) since the port began. Current: the structured emitters and the sink (§4B,
+§5, §6; S3, S4, S5, S8, N1, N2), with S2 as amended by D41 and N3 by design 21 Phase 3 (P1, P2).
+Not current: parse-and-forward (§4 Options A and C, §9 phase 1, S1, S7), replaced by design 24 §2
+(D42); S6's "the engine never refuses", amended by design 24 §5; `OutputSink.of` (§3), removed by
+design 27 §6 ruling 8.
+
+**One framing the rulings fixed that the draft only implied: bridging to SAX is optional. The
 byte path is not a legacy path awaiting retirement — it is the path for every configuration
 whose output is not XML, and the deployment, not the configuration, decides which sink runs.**
 
@@ -74,7 +79,7 @@ known is the thing to decide.
 
 | seam | what it is today |
 |---|---|
-| `OutputSink` | `write(byte[], off, len)`, `write(String)` (UTF-8), `position()`. One implementation, `OutputSink.of(OutputStream)`. Its javadoc already names SAX as the expected second implementation and D10 as the reason it is not one yet. Under the rulings it widens (§4B): the structural calls join `write`, and `write` becomes context-dependent inside them. |
+| `OutputSink` | `write(byte[], off, len)`, `write(String)` (UTF-8), `position()`. One implementation, `OutputSink.of(OutputStream)`. Its javadoc already names SAX as the expected second implementation and D10 as the reason it is not one yet. Under the rulings it widens (§4B): the structural calls join `write`, and `write` becomes context-dependent inside them. *Amended by design 27 §6 ruling 8: `OutputSink.of` is removed; a caller constructs `new XmlByteSink(out)` by name.* |
 | Output instructions | `OutputNode.Text` (a literal), `ValueOf` (an expression), plus control flow (`If`, `Choose`, `Switch`, `ApplyTemplates`, `CallTemplate`, `Variable`, `ValueMap`) and the transforms. **Nothing in the model names an element, an attribute or a namespace.** |
 | Attribution | `Instrument.onOutput(templateId, matchIndex, outputOffset, outputLength)` — byte offsets into the sink, taken from `position()`. |
 | The editor | Colours output *spans* by the instruction that wrote them, and links them to the body cards, the template rows and the input (design 18 §5.4). It is built on those byte offsets. |
@@ -87,6 +92,8 @@ where the work is.
 ## 4. The fork
 
 ### Option A — serialise as now, parse at the boundary
+
+*Superseded by design 24 §2 (D42, 2026-09-04): nothing is parsed at the boundary; a text configuration's output leaves the element as `characters` events.*
 
 The pipeline element wraps the engine's byte output in a parser and forwards the events.
 
@@ -151,6 +158,8 @@ the container it is in**.
   migration emits the former) — or the goldens move, and every move must be argued.
 
 ### Option C — B on top of A, phased
+
+*Superseded by design 24 §2 (D42, 2026-09-04): B stands, built by design 21 phases 2 and 3; A, parse-and-forward, is deleted, and text output leaves as `characters` events.*
 
 Ship A to unblock the pipeline element, then add B and migrate the vocabulary onto it, with A
 remaining the path for configurations that emit text (including non-XML ones).
@@ -237,6 +246,8 @@ goldens are *for*, has to be re-argued rather than quietly rebased.
 
 ## 9. Phasing
 
+*Superseded by design 21 (2026-09-03): the phases as built are there; its phase 1, parse-and-forward, was then deleted by design 24 §5 (D42, 2026-09-04).*
+
 **Phase 1 — the event sink by serialisation.** An `XMLReader` implementation over
 `Shapeshifter.run`, parsing the engine's bytes and forwarding events, with errors mapped onto
 `ErrorReceiver` through the same locator work D10 already owes. No engine change beyond the
@@ -262,6 +273,14 @@ preview payload, with design 18 updated in the same commit.
 ---
 
 ## 10. Decisions — ruled 2026-09-03
+
+*Superseded by design 24 §2 (D42, 2026-09-04), S1's first half and S7: parse-and-forward is deleted; a text configuration's output leaves as `characters` events, which is also where N2's "S7's case" now goes.*
+
+*Amended by design 24 §5 phase 1 (ruled and built 2026-11-24), S6: the engine still refuses nothing, but the pipeline element refuses a text configuration by name where any immediate target is not a writer.*
+
+*Amended by D41 (2026-09-03), S2: the goldens are Stroom's own serialiser's bytes, so byte-identical means to those.*
+
+*Amended by design 21 Phase 3 (P1, P2), N3: `element` and `attribute` gained `omit-if-empty`.*
 
 All ruled by the user; the sections above are rewritten to the rulings. S1–S7 as the draft
 recommended. S8 was not in the draft — it surfaced when the rulings were put — and it moved

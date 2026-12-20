@@ -1,5 +1,13 @@
 # Design 43 — The editor as GWT presenters: one document, two mounts
 
+Status (design 57, 2026-12-20): partly built; phases A1, A2 and B (§7) are built and stand as the
+build record, with §1, §2 and §5. Not current: the presenter structure of §3, §4 and §4.1, rebuilt
+as components and controllers on 2026-11-10 (`stroom-gwt/UI-GUIDE.md`: there are no presenters),
+so an `XPresenter` here reads as the component and controller of that name; the guard, replaced
+by `conditions` (design 51 M3); the match kinds and the read of §4 and §7 42.x (design 51 §6.1,
+§11.5 step 5c). §6 and phase C are a plan only, written against stepping classes that no longer
+exist, and §8 Q3 and Q4 are not ruled.
+
 *Proposed 2026-09-17, from the owner's request: "now we need to start designing the UI properly
 as a GWT presenter. We need to know how to present it as a document type on its own and how
 it will fit into stepping mode. I presume we already have an AbstractDoc to hold the config?"
@@ -125,6 +133,9 @@ model: the client renders and edits, it never interprets.
 
 ## 3. The document presenter
 
+*Superseded by `stroom-gwt/UI-GUIDE.md` (the rebuild of 2026-11-10): the editor is components and
+controllers, and no presenter named here remains.*
+
 Stroom's groove, copied from TextConverter and Pathways:
 
 ```
@@ -156,6 +167,11 @@ of it:
   document presenter's by comparison, as today.
 
 ## 4. The Design tab: the presenter tree
+
+*Superseded by `stroom-gwt/UI-GUIDE.md` (the rebuild of 2026-11-10): a component and a controller
+for each, no presenters. In the tree, `RecordMatch` and "native (42)" by design 51 §6.1, M17 and
+M19 (a record is matched by a `path`, a plain value by `value`); `GuardAndLimitsPresenter` by design
+51 M3 and §11.5 step 5b (conditions and limits).*
 
 One presenter per widget design 18 §5 names, so that each can be built, styled and tested
 on its own and so that the stepping mount (§6) can take the whole tree by taking its root.
@@ -204,6 +220,10 @@ has one place to hook, and live commit with Escape revert (Q12) is a pop.
 
 ### 4.1 Stock or new: the widget inventory — 2026-09-18
 
+*Amended by design 47 §3 E (ruled as built 2026-11-23) and design 44 §5p: the template is at full
+height on the left and the workbench takes the whole area right of the panel; the template and
+mode dialogs went with design 47 §3 B (2026-11-18).*
+
 A2's first cut used Stroom's stock grids and form groups for every surface, and on the
 screen that read as stock Stroom — pager bars, column headers, help buttons — not as the
 mockup. The owner asked which widgets and layouts can be stock and which are new, and for
@@ -243,6 +263,10 @@ height while it is open — both accepted.
 
 ### 4.2 Model coverage: what the forms could not reach — 2026-09-18
 
+*Amended by design 44 §1 (2026-09-21): the Other tab and its wire-form editor are gone, the kind
+being one picker with a form for every kind; the kinds are now those of design 51 §6.1, and the
+guard is `conditions` (design 51 M3).*
+
 With phase A's workbench built, the owner asked which items of the model the UI still could
 not edit except as Source text. Inventoried against `ProjectJson.readTemplate` and the
 `OutputNode` vocabulary:
@@ -252,7 +276,7 @@ not edit except as Source text. Inventoried against `ProjectJson.readTemplate` a
 | `Template.param`, `encoding`, `ignore_errors` | nothing | the template dialog: params as `name = default` lines, encoding, ignore errors |
 | match kinds `delimiter`, `source`, `all`, `named` | the Other tab's wire form | the Other tab is a **kind picker** — source, all, named, delimiter with its four fields — over the wire form, which stays for what it is: a view of any match |
 | `Template.body` | nothing | **`BodyPresenter`**, the card list of 18 §5.6 *without* the trace's annotations: cards with kind and summary, containers holding card lists per branch with their own add line, move and delete by button (drag and the keyboard moves are B), *+ instruction* grouped output · invoke · control · transform · collection; each card's editor is per kind for the kinds an author writes constantly — text, value-of, apply-templates, call-template, element, attribute, variable, namespace, emit-error, if, choose, switch, for-each, for-each-group, the five collection ops — and the wire form for the thirty transforms, with the same rule as the guard: a reference is a name or a function in a field, and a card whose reference is a path is edited as wire form. Conditions on `if`, `when` and the guard share one clause editor. Phase B adds what a card shows about the run, not what it edits. |
-| capture sources `select`, `key-value` | wire form in the dialog | unchanged, deliberately: a reference has no text syntax in the model, only its wire form, and a builder for `parts` would be a second language |
+| capture sources `select`, `key-value` | wire form in the dialog | unchanged, deliberately: a reference has no text syntax in the model, only its wire form, and a builder for `parts` would be a second language *Amended by design 44 §5u to §5ab (2026-09-24): the form has its own spelling for a reference (`$1`, labels, accessors, subscripts); the wire is untouched.* |
 
 The body's path addressing follows the tree editor's: a card is addressed by its index at the
 top level, then by *(branch, index)* pairs into a holder's `bodies()`, and every edit is a
@@ -282,6 +306,10 @@ config module** (JDK only, a few hundred lines, to be built in A2): GWT's `JSONP
 back doubles, and `JsonNumber` needs the spelling (§2). The same printer gives the Source
 tab its text, so the document reads the same on both sides of the wire.
 
+*Amended by §7 phase B (engine side built 2026-09-18): parent identity on `onMatch`, content for
+every frame and attempts with their place are built (G1 to G3), so "not yet built" below no longer
+holds.*
+
 `TraceModel` and its parts are ordinary Stroom shared classes (they are new, fully modelled,
 and never partial, so the DTO objection in §2 does not apply): `Frame(id, parentId,
 templateId, matchIndex, depth, span-or-content)`, `Capture(frameId, name, value, type)`,
@@ -293,6 +321,12 @@ built — the signature still carries only `depth`), content for every frame wit
 slice-of-parent form (G2), failed attempts with positions (G3), typed capture values.
 
 ## 6. The stepping mount
+
+*Amended by `stroom-gwt/UI-GUIDE.md` (the rebuild of 2026-11-10): `ElementPresenter` and
+`SteppingPresenter` no longer exist, stepping being `SteppingElementController` and its siblings;
+this section is an unbuilt plan to be redrawn against them, and §8 Q3 and Q4 are not ruled.
+"D35's decoration rule" reads as design 57 Q4 (ruled 2026-12-20): an instrument is a run
+parameter.*
 
 Design 18 §6 phase C and Q7: the navigator *replaces* the generic Input/Output/Code panes,
 Log stays. Two seams make that possible without teaching `stroom-core-client`'s stepping
@@ -360,6 +394,10 @@ pipeline's own error handling — a different run pretending to be the same one.
 
 ## 7. Phases
 
+*Amended, as marked below: the guard by design 51 M3; 42.x by design 51 §11.5 step 5c; the dialogs
+of phase A by design 47 §3 B and D; the history buttons at the crumb's head by design 44 §5b; undo
+built as design 49 (2026-11-24). Phase C is not built (§6).*
+
 Aligned with design 18 §6 and split where the survey found the seams; each independently
 shippable.
 
@@ -412,6 +450,9 @@ shippable.
   editor** (design 18 §5.6): a name beside `$n` declares it (scalar) and captures the group
   into it, blanking unbinds, the pattern's `(?<name>…)` is the placeholder; then the plan the
   engine would run.
+  *Superseded by design 51 M3 and §11.5 step 5b (2026-12-12), the guard removed in §11.4 step 4e
+  (2026-12-14): the pane is conditions and limits, the test in the body's `if` rows and decided
+  after the pattern (before it only where it reads no group or field, step 4a).*
   **Guard and limits, 2026-09-18:** `GuardAndLimitsPresenter` beneath the workbench's tabs,
   mechanism-independent as 18 §5.6 places them. The guard is clause rows — variable ·
   operator · value · as — joined by *and*, the names in scope (declarations, params, the
@@ -471,6 +512,8 @@ shippable.
   frame beneath it in its hue, nested inside the match spans — `Mark` and the `Marks` emitter
   (outer first, straddlers clipped, pinned by `MarksTest`) serve the content and output panes
   both.
+  *Amended by design 51 §11.4 step 4e (built 2026-12-14): `onGuard`, the trace's guard verdicts and
+  the guard line's counts are gone; `onInstruction` and the cards' annotations stand.*
   **The strip annotated, 2026-09-18:** design 18 §7's asks 8 and 9 — `onGuard` at level
   entry and `onInstruction` from a watched frame's body run one instruction at a time (the
   hot loop untouched) — carried by `TraceRecorder`, `TraceChars` and the wire. The strip is
@@ -507,6 +550,8 @@ shippable.
 - **42.x** — `NativeMatchPresenter` was never built: design 50 took the formats off the match and
   put them on the dispatch, so a record template's match is its fields (`RecordMatch`), and the
   read is authored on the `apply-templates` card and tried in the workbench (design 50 phase 4).
+  *Superseded by design 51 M17 and §11.5 step 5c (built 2026-12-09): a reader is a `call`, the
+  `apply-templates` card has no read, and a record is matched by a `path` with no listed fields.*
 
 C's `stroom-core-client`/`stroom-pipeline` changes are the only ones outside the
 Shapeshifter modules, and both are pure extractions plus one optional field: the generic

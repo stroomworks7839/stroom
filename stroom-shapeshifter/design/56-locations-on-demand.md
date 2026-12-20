@@ -1,7 +1,12 @@
 # 56. Locations on demand
 
-Status: **ruled** (2026-12-20). Q1 to Q3 ruled as proposed; after the probe, L2, then L3, then L1 with L5, each its own step (Q4), and L4 dropped. Design 55 Q1 reopened D35's
-claim that a production run does not pay for watching; this is the design that question asked for.
+Status (design 57, 2026-12-20): built (L2 §8, L3 §9, L1 with L5 §10, each its own step on
+2026-12-20; L4 dropped) and current for how a location is placed; Q1 to Q3 ruled 2026-12-20 as
+proposed, and Q4 after the probe. Not built: L2-F (`FilterRun` stays eager, §8), and Q2, ruled but
+used by no step, so a message is still placed as it is said (§4). §2 and §3 describe the engine
+before this design. Design 55 Q1 reopened D35's claim that a production run does not pay for
+watching, and this is the design that question asked for; 55 Q1 is closed by design 57 §5.1 Q4 (an
+instrument is a run parameter, the compiled graph the same watched or not).
 
 ## 1. The requirement
 

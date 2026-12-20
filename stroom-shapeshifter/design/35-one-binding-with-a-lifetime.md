@@ -3,7 +3,14 @@
 *Opened 2026-09-11 after E49 was built, measured and reverted. Reshaped 2026-09-12 on the owner's
 model: declaration, one scope rule, dynamic resolution, var types, counters as functions.*
 
-**Status: settled, nothing built. §9 has no open rulings; §12 is the plan.**
+Status (design 57, 2026-12-20): built; phases 0 to 5 done 2026-09-14 (§12), the evening run read
+2026-09-14/15. Current for declaration, block scope, the declared types, collections as values,
+canonical equality, the operation surface and counters as functions (§4 to §9). Not current: the
+chunked root of §4, §9 "Where declared" and §11, deleted by design 53 §10.3 W11 (carried into
+design 54 §2), so a root template's declarations last the run; the declared types are five with
+`bytes` (design 51 M5, §11.2 step 2a); `image()` is a ninth engine function beside §6's eight
+counters (design 52 §7.4); §4's "no separate clearing rule" is amended by §12 phase 3,
+correction 1; an explicit `append` of an absent value still appends nothing (§8, as built).
 
 ## 0. What is fixed, and what is not
 
@@ -118,6 +125,11 @@ it. That is how file scope works in any language and it needs no second concept.
 `dispatchInput`, then tails — and the chunk loop lives *inside* `dispatchInput`. So the source
 template's execution spans the whole run however the input is read.
 
+*Superseded by design 53 §10.3 W11 (2026-12-18; carried into design 54 §2): `any` and `classify` are
+refused as the input's dispatch and the chunked root and its accumulation guard are deleted, so a
+root template's declarations last the run. This paragraph, the note under it and the paragraph
+after the note record the edge as it was.*
+
 **The sharp edge is the root templates, not the source.** Under a `classify` or `any` root,
 `dispatchInput` reads the input in pieces and re-enters the **root-mode** templates per chunk, so a
 declaration on one of *those* has **chunk** lifetime, not run lifetime.
@@ -210,6 +222,10 @@ that declares names pushes a scope over exactly those names; leaving it pops. `V
 has this — `push(VarName[] shadowed)`, whose javadoc reads *"Enter a new scope shadowing a set of
 names settled at compile time"* — and `bind` already logs a slot's previous value and installs a
 fresh one, with `pop` restoring it.
+
+*Amended by §12 phase 3, correction 1 (2026-09-14; recorded as built by design 57 Q11,
+2026-12-20): the first-match clear stays as the capture's own rule on a list, so a template's
+first match restarts the lists its captures fill.*
 
 So there is no separate clearing rule and no per-slot machinery. **Restore-on-exit gives
 clear-on-exit for free:** a record's declarations restore to what was there before the record, which
@@ -323,6 +339,8 @@ a parameter **is** a declaration scoped to the callee's body, and excluding it w
 binder whose lifetime the general rule can express but does not. No binder remains outside.
 
 ## 5. Var types
+
+*Amended by design 51 M5 (§11.2 step 2a, built 2026-12-08): a fifth declared type, `bytes`.*
 
 A variable declares what it holds. **Scalar, list, map, set.**
 
@@ -557,6 +575,10 @@ the magic §5 removes.
 
 ### Two things design 16 decided that this design changes
 
+*Amended as built (53-rulings-ledger rows 16/§9-a and 35/Holes; recorded by design 57 Q11,
+2026-12-20): the reversal holds for a failed capture into a list only; an explicit `append` of an
+absent value still appends nothing.*
+
 **`Append` today refuses to append absence.** Its javadoc: *"An absent value appends nothing — not a
 hole. A dense sequence's index is its position, so a hole in one would mean nothing at all; the
 sparse reading belongs to capture-indexed stores, where an index is a match number and a gap is
@@ -782,6 +804,9 @@ with positions (`keys_lookup`, +30%).
 
 ## 6. Counters are functions, not variables
 
+*Amended by design 52 §7.4 (F3, built 2026-12-16): `image()`, the text group 0 was, is a ninth
+engine function beside the eight counters.*
+
 The execution's counters — how many times this template has matched, where a walk is, how big a
 group is — stay **inherent properties read from `Frames`**, exactly as design 30 phase 4 made them.
 What changes is how a configuration names them.
@@ -931,6 +956,10 @@ a depth cap would not catch §11's concern anyway, because that concern is not a
 
 ### Holes: absence is appended *(ruled 2026-09-13)*
 
+*Amended as built (53-rulings-ledger rows 16/§9-a and 35/Holes; recorded by design 57 Q11,
+2026-12-20): a failed capture into a list appends absence; an explicit `append` of an absent value
+appends nothing.*
+
 Today an unmatched capture calls `store.remove(matchCount)`, leaving a **hole** so positions stay
 aligned with match numbers — design 25 §9's rule that an unmatched capture reads as empty rather
 than as whatever the previous record left there, and that a failed cast is absent the same way.
@@ -971,19 +1000,19 @@ default, so that a configuration asking for "the last one that matched" says so.
 |---|---|---|
 | **Declaration** | A variable must be declared, with a scope and a type. Using an undeclared name is a compile error, as an unwritable name already is — so scope and type are never inferred from position. Every native fixture gains declarations, which §0 permits and which is real work. | §4 |
 | **Typing** | The type is part of the declaration, not inferred from first assignment. Inference survives as a check. | §5 |
-| **Types** | All four: scalar, list, map, set. | §5 |
+| **Types** | All four: scalar, list, map, set. | §5 *Amended by design 51 M5 (§11.2 step 2a, 2026-12-08): five, with `bytes`.* |
 | **Assignment to a list** | Plain assignment is a compile error: a binder that produces one value — a transform, a call, a `variable` whose body writes text — may not name a list; a list is filled by `append`, by a capture, or by a `variable` whose body captures into it. *Built after the final audit, 2026-09-14: phase 4 had deferred it and the corpus was carrying eleven per-record scalars declared as lists to survive.* | §5 |
 | **Collections** | Are `TypedValue`s, and therefore nest. The earlier flat restriction was wrong and its reasoning is kept in §5. | §5 |
-| **Equality** | **Canonical per type, everywhere** — set membership, map keys, conditions, `ValueMap` lookup. Numbers compare numerically; text compares by decoded string, so encoding is irrelevant; different types are never equal, so `1` and `"1"` differ. *Phase 0 found the structural `equals` and the typed `eq` already behave this way*; what changes is the string-form family — `DistinctValues`, `ValueMap`, and the legacy `equals` alias, which needs its own ruling. | §5 |
+| **Equality** | **Canonical per type, everywhere** — set membership, map keys, conditions, `ValueMap` lookup. Numbers compare numerically; text compares by decoded string, so encoding is irrelevant; different types are never equal, so `1` and `"1"` differ. *Phase 0 found the structural `equals` and the typed `eq` already behave this way*; what changes is the string-form family — `DistinctValues`, `ValueMap`, and the legacy `equals` alias, which needs its own ruling. | §5 *Amended by the `equals`, `not-equals`, `ref-equals` row of this table (ruled 2026-09-14): the alias is retired.* |
 | **Nesting and keys** | Collections nest as *values* — `map` of `map`, `map` of `list`, `list` of `list`. They are refused as set members and map keys, at compile time. Type checking is one level deep: a declaration says `map`, not `map of map`, so a nested read is a run-time fact. That is the price of no generics, and it is paid where the shapes this engine builds are one level deep anyway. | §5 |
 | **Counters** | Become functions resolved to `CompiledRef.Context` at compile time, not reserved `__` variable names. Special forms, never registry functions. | §6 |
-| **Holes** | A failed capture appends absence, so positions stay aligned by the configuration saying so rather than by a hole appearing as a side effect. | §8 |
+| **Holes** | A failed capture appends absence, so positions stay aligned by the configuration saying so rather than by a hole appearing as a side effect. | §8 *Amended as built (design 57 Q11, 2026-12-20): an explicit `append` of an absent value appends nothing.* |
 | **`last`** | Does not skip absence — it returns the last element. Can only move a golden when the *final* match's capture failed; §10 is the gate and E19 the precedent for recording a divergence. | §8 |
 | **One declaration per name** | Once per namespace — today, once per configuration, since there is one implicit namespace. Makes dynamic resolution unambiguous. Stated per namespace so template libraries survive it; libraries will need names *and* modes qualified, as XSLT's QNames do. | §4 |
 | **Resolution** | Dynamic, in the precise sense that the scope chain is the *dispatch* chain: templates are a flat list wired by modes, so the enclosing execution is whoever dispatched you. One slot per name, as `Names` already is; the frame stack decides whose value is in it. Lifetime stays static — a variable lives for its declaring template's execution regardless of who dispatched it. | §4 |
 | **Declaration timing** | A declaration is an action on entry to the declaring template's execution; the variable lives entry to exit. A descendant that does not re-declare shares it and may mutate it, which is how accumulation works — so a template cannot accumulate into a variable it declares itself. Recursion shadows because a recursive execution re-declares, which is the existing frame restore rather than anything new. | §4 |
-| **Where declared** | Where a declaration is written *is* its scope; there is no scope attribute and no second scope kind. The source template is the outermost execution — `Run.document()` runs once per stream with the chunk loop inside it — so declaring there lasts the run. Declaring on a **root-mode** template under a `classify` or `any` root gives *chunk* lifetime, which the compiler can see and should refuse or warn. | §4 |
-| **Counter names** | Eight flat, explicit names: `matchCount()`, `matchIndex()`, `index()`, `position()`, `last()`, `groupKey()`, `group()`, `groupSize()`. | §6 |
+| **Where declared** | Where a declaration is written *is* its scope; there is no scope attribute and no second scope kind. The source template is the outermost execution — `Run.document()` runs once per stream with the chunk loop inside it — so declaring there lasts the run. Declaring on a **root-mode** template under a `classify` or `any` root gives *chunk* lifetime, which the compiler can see and should refuse or warn. | §4 *Superseded in its last sentence by design 53 §10.3 W11 (2026-12-18; carried into design 54 §2): `any` and `classify` are refused as the input's dispatch, the chunked root is deleted and a root template's declarations last the run.* |
+| **Counter names** | Eight flat, explicit names: `matchCount()`, `matchIndex()`, `index()`, `position()`, `last()`, `groupKey()`, `group()`, `groupSize()`. | §6 *Amended by design 52 §7.4 (F3, 2026-12-16): `image()` is a ninth engine function beside them.* |
 | **Block scope** | A declaration's scope is the execution it is written in, and a `for-each`, `call-template` or `variable` body is an execution. All six of `Body`'s pushes become the one declaration mechanism; `recursiveShadow()` goes, since declaration-on-entry shadows exactly what the entered template declares where that flattened every candidate's capture names. | §4 |
 | **`Param`** | Folds into the unified declaration *(reversing the 2026-09-13 ruling)*: under block scope a parameter is a declaration scoped to the callee's body. No binder remains outside. | §4 |
 | **Size guard** | One run-wide live-element counter: every `append` or `put` increments it, every collection caches its own total so a clear or scope-exit decrements in O(1). Nesting is irrelevant because the counter measures exactly what the promise is about — total live elements — whatever shape they are in. | §5, §8 |
@@ -1014,6 +1043,9 @@ it was reading DS3's source. So:
   executions.
 
 ## 11. What would make this a mistake
+
+*Amended by design 53 §10.3 W11 (2026-12-18; carried into design 54 §2): the chunked root named under
+"If one scope rule is not enough" is deleted, and no root-mode declaration is per chunk.*
 
 - **If declaration turns out to be a burden authors cannot carry.** DS3 authors never declared
   anything; they got DS3's lifetime, and the migration will keep giving it to them. The risk is to

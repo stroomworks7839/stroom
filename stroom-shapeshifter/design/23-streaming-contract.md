@@ -1,7 +1,11 @@
 # The streaming contract: multi-terabyte inputs, DS3's way
 
-**Status: design, opened 2026-09-04 on the user's correction. §5 collects what needs ruling.
-Amends design 21 phase 1 and design 22; supersedes nothing in the engine.**
+Status (design 57, 2026-12-20): built (phases 1 and 2, 2026-09-04; phase 3 is design 24, D42);
+opened 2026-09-04 on the user's correction, amending design 21 phase 1 and design 22; §5.1 and §5.2
+are ruled and hold. The contract is now stated by design 54 §1, and how the window meets it (§2,
+§5.1's test, Phase 2's parity paragraph) by design 53 §8.9 W6 and §10.3 W11 and W12 and design 54
+§5.2, §9 Q5 and §12. Also not current: §3b's refusal as worded (design 24 §5), §5.3's encoding
+clause (design 50 §17 A), and Phase 1's line index (design 51 §2 M6 and §10 M22, M23; design 56 §9).
 
 Stroom parses files of terabytes. DS3 does it by filling a window, matching in it, consuming,
 refilling, and carrying the unconsumed tail forward — never holding the stream, never holding
@@ -39,6 +43,8 @@ Three properties follow, and they are the contract:
 ---
 
 ## 2. Where the engine stands
+
+*Amended by design 54 §5.2 and §12 (built 2026-12-18): the FATAL stands, but the edge test described here is gone; the matchers' hit-end decides, a pass the window's end decided is run again after a refill, and a window that cannot grow is FATAL. The window also refills when under half full (design 53 §10.3 W12).*
 
 `Shapeshifter.run(compiled, InputStream, sink, instrument)` → `Run.stream` (`Executor.stream`
 until design 27 dissolved the executor, 2026-09-06): a byte window of the configuration's
@@ -98,6 +104,8 @@ output whole, which is the same defect the output round addresses, not this one.
 
 ## 3b. Output — the direction, deferred
 
+*Amended by design 24 §2 and §5 phase 1 (D42, 2026-09-04; the refusal ruled and built 2026-11-24): a text configuration's output leaves as `characters` events into a writer, and it is refused by name where any immediate target is not a writer.*
+
 **Output — not resolved here, and reshaped by the user's direction (2026-09-04).** The draft
 of this document proposed building a parse worker and an output pipe *into* the element to turn
 a text configuration's bytes into SAX events while streaming. The user has ruled that this is
@@ -145,6 +153,8 @@ than the window reaches the pipeline as one fatal, and the element passes bytes 
 undecoded. 68 of 68 fixtures unchanged, which is the corpus saying the window loop was always
 DS3's.
 
+*Amended by design 51 §2 M6 and §10 M22, M23 (step 1d, built 2026-12-08), finding (2): lines are worked out from offsets over sparse checkpoints and a column counts characters; since design 56 §9 they are counted a span at a time.*
+
 *Audited 2026-09-04 against the contract's first property, memory is the window — three
 defects, all in the trace that rides along with a streamed run, none in the engine.*
 (1) `InputLocations.onOutput` returned early for the event sink without popping the open
@@ -176,6 +186,8 @@ engine's `runWhole` stays for tests and byte-holding callers; the reader's own c
 produces the same events as today, holding neither the input nor — for a structured
 configuration — the output; a record larger than `buffer_size` is FATAL.*
 
+*Amended by design 53 §8.9 W6 (2026-12-17), then design 54 §9 Q5 (2026-12-18), the parity paragraph: unmatched content in a window that is not full is DS3's behaviour, kept; where the window is full with input unread the run is FATAL whatever `ignore_errors` says.*
+
 **Phase 2 — the filter's input, already done (design 22), re-audited against this contract —
 Done 2026-09-04.** *Confirmed:* the worker reads the engine's window from the pipe through the
 same line index and the same `Run.stream` (then `Executor.stream`) as the parser element, so
@@ -200,6 +212,8 @@ terabyte the silence costs the same. The text path still holds its output — th
 *Original wording follows.* Confirm the filter streams the engine's input from the pipe under
 the same window rules and the same truncation ruling, and that its structured path holds nothing.
 
+*Amended by design 24 §5 phase 1 (ruled and built 2026-11-24): the refusal is not the consumer's; a text configuration is refused by name where any immediate target is not a writer.*
+
 **Phase 3 — the output round — design 24, ruled 2026-09-04 (D42).** Text output is
 `characters` events into a `TextWriter`, structure is element events, parse-and-forward is
 deleted, the refusal is the consumer's, and the filter's input pipe is the plumbing and stays.
@@ -209,6 +223,10 @@ the pipe plumbing lives. Opened once phase 1 lands.
 ---
 
 ## 5. Decisions — input (5.1, 5.2 ruled 2026-09-04; 5.3 resolved by the framework)
+
+*Amended by design 54 §5.2 and §12 (built 2026-12-18), 5.1: the FATAL stands and `ignore_errors` does not downgrade it, but "consumption reaches the window's end" is no longer the whole test; a pass is judged by what its matchers read, run again after a refill, and FATAL where the window cannot grow, whether or not a template won (design 54 §9 Q5).*
+
+*Amended by design 50 §17 A (2026-12-06), 5.3: a reader's characters, handed as UTF-8, are read as UTF-8 whatever the configuration declares; no refusal covers that path.*
 
 1. **A root match that fills the whole window while the input is not exhausted is FATAL**
    (ruled 2026-09-04). Not only an end-anchored one — *any* top-level match whose consumption

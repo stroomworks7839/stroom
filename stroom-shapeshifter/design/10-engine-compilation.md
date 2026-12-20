@@ -1,5 +1,12 @@
 # Engine compilation
 
+Status (design 57, 2026-12-20): historical record, a measurement log whose arc design 29 closed on
+2026-09-09. Current: §2's two layers (D35), one run at a time, and §10's rule that only the regex
+library says what a pattern means. Not current: §3's compile-time decoration was never built and is
+ruled out (design 57 Q4: an instrument is a run parameter); the step-atom rows of §2 and the
+`progressive` rows of §4 to §9 describe the step interpreter retired by D52 and design 38 phase 4;
+the guards in §2's table went with design 51 M3; §12 records a diagnosis this design never closed.
+
 The intended shape — stated in DS3, restated in the prototype, and confirmed as this engine's target on
 2026-08-20 — is the regex library's shape one layer up: a **model the user edits** (a `Project`,
 as a pattern is text) and a **compiled object graph that executes it as optimally as possible**
@@ -37,8 +44,8 @@ candidate, and none may be acted on before a benchmark says which matter (§4):
 | `OutputNode.Text` and every `sink.write(String)` | `String.getBytes` per write | pre-encoded bytes on the compiled node | **closed for body literals** — change 3; the sinks' own tags are still encoded per write, and design 29 phase 5 records why it stopped there |
 | Body/condition pattern lookup by pattern *text* | string hash per `matches`/regex-`replace` evaluation | `compiled_idx` — an array index | **body closed** — design 29 phase 3 holds the matcher on the compiled replace; the condition half is deferred as measured (E39), where it runs 624 times per operation on one workload and shows in no profile |
 | `call-template` | linear name search per call | resolved at compile time | **closed** — design 29 phase 3 resolves the target at compile time |
-| Step atoms: `Tag`/`TakeUntil` text | `.getBytes` **per match attempt** | pre-encoded bytes per compiled step | **closed** — design 29 phase 2: `Tag` and `MatchByte` hold their bytes *and* the value they produce, `TakeUntil` its needle encoded |
-| `TakeWhile` predicates | switch dispatch per byte | 256-entry boolean lookup table | **closed** — design 29 phase 2 bakes the table, and the decoding picks one of three loops once per match rather than per byte |
+| Step atoms: `Tag`/`TakeUntil` text | `.getBytes` **per match attempt** | pre-encoded bytes per compiled step | **closed** — design 29 phase 2: `Tag` and `MatchByte` hold their bytes *and* the value they produce, `TakeUntil` its needle encoded *Superseded by D52 and design 38 phase 4 (2026-09-16): the step vocabulary and its interpreter are deleted.* |
+| `TakeWhile` predicates | switch dispatch per byte | 256-entry boolean lookup table | **closed** — design 29 phase 2 bakes the table, and the decoding picks one of three loops once per match rather than per byte *Superseded by D52 and design 38 phase 4 (2026-09-16): deleted with the step interpreter.* |
 | Conditions and guards | config-tree walk per evaluation | compiled once | **deferred, measured** — E39. Design 29 phase 4 measured the conditions path at 0.4% of `win_sec_strict` and 0.7% of `ausearch` and did not build it |
 | Captures | every group copied out of the buffer whether or not anything reads it | unused-capture elimination + dead-branch pruning (the E10 optimiser, deliberately unported during the port) | **open** — E10, and design 29 §4 rules it out of that design deliberately |
 | `^`-anchored patterns dispatched as **unanchored searches** | a failing anchored template scans the whole remaining region instead of testing one position — ~55 times per element in `win_sec_xml` | detect start-anchored patterns at compile time and dispatch them `Anchoring.ANCHORED` *(added from the baseline, §5)* | **closed** — change 1, retired by change 4 when the regex library learned to exit early on its own knowledge |
@@ -97,6 +104,11 @@ instruction list rather than a walked model — but shape follows measurement, n
 way round.
 
 ## 3. Decoration: measurement and IO capture as a compile-time choice
+
+*Superseded by design 57 Q4 (§5.1, 2026-12-20): not built as described, and not to be. An instrument
+is a run parameter and the compiled graph is the same watched or not: an unwatched run calls
+`Instrument.NONE`, and production asks for no attempts (design 56 L5). Two layers (D35) stands;
+design 55 Q1 is closed by this ruling.*
 
 The requirement: during model *development*, stages and blocks are wrapped with per-stage timing
 and IO capture so an editor can show what each part did; during normal runtime those wrappers do

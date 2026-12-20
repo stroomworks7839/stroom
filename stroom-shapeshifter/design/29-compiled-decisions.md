@@ -1,5 +1,12 @@
 # Design 29 — The compiled graph decides: configuration read once, not per record
 
+Status (design 57, 2026-12-20): built (five phases, complete 2026-09-09, D51); partly superseded.
+Current: phases 1, 3 and 5 in substance, and §9's method. Not current: phase 2, the compiled step
+(the step layer was deleted by design 38 §7 'What phase 4 deleted', D52) and its two compiled
+readings for a byte-order mark (removed by design 32 §7 phase 4); phase 4's deferral of the
+conditions (compiled after all, design 30 §8 rulings 2 and 10); and §2's rule for guards (guards are
+gone, design 51 M3).
+
 *Proposed 2026-09-08, from the survey that followed design 25's full-suite gate; ruled the same
 day by the owner (D51), every question as recommended. Engine only. Touches no golden and no
 configuration: every change here replaces a decision with its own answer.*
@@ -64,6 +71,9 @@ again inside a loop. The fix takes one of three forms.
   design 26 binds the function registry and design 25's seam pairs the sink with its encoding.
 - **A pre-built structure.** A map where there is a scan, a parsed form where there is a parse,
   a pre-encoded array where there is an encode.
+
+*Amended by design 51 M3 (built 2026-12-14): guards are gone; a test is `conditions` in the match.
+The rest of the paragraph stands.*
 
 **What is not a finding.** A decision that depends on the record. `Splitter`'s one-byte fast
 path asks a question about the data at the point it has the data. `Body`'s sort resolves keys
@@ -303,6 +313,8 @@ Every file under `design/benchmarks`, named as the README there says.
    answer, and there is nowhere. The counter-argument is design 27 ruling 2, which chose one
    interpreter for the ops; the reply is that ops switch over compiled forms and steps over the
    model, but this is the ruling's to settle.
+   *Superseded by design 38 §7 'What phase 4 deleted' (2026-09-16, D52): the steps, `CompiledStep`
+   and `StepCompiler` are deleted.*
 3. **Order.** Phase 1 first as written, or hottest first as the draft had it? *Recommended: as
    written.* `csv_header`'s residue is live and unexplained, and phase 1 is what should explain
    it; an unanswered figure ages badly, as design 25's did.
@@ -343,6 +355,10 @@ a compile-time cost paid to make a per-record read a field read, and it is the t
 design is making.
 
 ### Phase 2 — the compiled step
+
+*Superseded by design 38 §7 'What phase 4 deleted' (2026-09-16, D52): the step layer this phase
+compiled (`CompiledStep`, `CompiledSteps`, `StepCompiler`, `Decoding`, `Steps`) is deleted; a
+match's parts lower onto the regex engine. The measurements below stand as a record.*
 
 Built and committed at `d504945cd5`. **Measured, and it is the phase that cost rather than
 paid** — 4.2% on `progressive`, six interleaved rounds out of six, distributions not
@@ -391,6 +407,9 @@ Three things are worth recording beyond the row itself.
 reverse edge is the package cycle design 27 ruling 8 refused. `StepCompiler` sits there for a
 second reason: the rule for what a character class means is used twice, once to bake a table and
 once to classify a byte the table could not settle, and the two have to be the same rule.
+
+*Superseded by design 32 §7 phase 4 (2026-09-10): the encoding is settled before anything compiles,
+so there is one compiled reading; `forEncoding` and the second reading are gone.*
 
 **A byte-order mark can move the encoding after compilation.** Baking the encoding into a step
 means asking which encoding, and for a template that declares none the source's answer can still
@@ -505,6 +524,10 @@ nothing answers to. There is exactly one place that builds a `CompiledProject`, 
 immediately afterwards, so nothing today can reach that state.
 
 ### Phase 4 — conditions
+
+*Amended by design 30 §8 rulings 2 and 10 (2026-09-09 and 2026-09-10): the conditions and their
+references were compiled after all (design 30 §9 phases 2 and 6), `Refs` is deleted and E39 is
+closed. The measurement below stands.*
 
 **Closed on its own measurement, 2026-09-09, without being built.** §5 said this phase opens
 with the measurement design 27 ruling 7 asked for rather than assuming it, and that either

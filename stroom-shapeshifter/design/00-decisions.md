@@ -62,6 +62,10 @@ preservation, not difficulty. See [02-engine-design.md §4](../stroom-shapeshift
 
 ## D6 — Encoding back out is a codec, not a scope
 
+*Ruled 2026-12-20 (design 57 Q9), not yet built: the open question below is closed; an unmappable
+character on output still becomes `?`, as design 25 §4 (D43) built it, with one WARNING per run at
+the first place.*
+
 *2026-08-17.* `transcode` is decode-only. Emitting a value in another charset is
 `encode(value, charset)` alongside base64/gzip/hex.
 
@@ -889,6 +893,11 @@ What was decided alongside the port and still holds:
 where templates search, the match that starts earliest wins each pass and list order breaks a tie,
 so that a record that fits the buffer decides the pass. Strict and lexer are unchanged.*
 
+*Amended by D36 (2026-08-21): this dispatch is the `lax` mode, strict the default, and
+`matchOrder="any"` one of the five modes. Amended by D52 (2026-09-16): the step layer's PEG
+commitment is retired. Amended by design 54 §14.2 (2026-12-19), built in 54 §14.9: every match
+runs its body, and a match that takes nothing at the cursor is no match.*
+
 *2026-08-20.* E16's investigation led to reading Java Stroom's own DS3 dispatch loop, which
 settled a question the port had unknowingly carried: real DS3 dispatches a level's expressions
 as `(A|B|C)*` — first match wins each pass, restarting from the first expression — while the prototype
@@ -945,8 +954,10 @@ The recurring rationalisations, pre-refuted:
   Matchers and stores are fields of graph nodes.
 - *"DS3 has a factory tree."* As an instantiation convenience, not an architecture. Its
   essential shape is config → executable node graph.
-- *"Instrumentation needs a wrapper layer."* Decoration is a compile *option* that produces
-  different nodes in the same graph, not a layer around it.
+- *"Instrumentation needs a wrapper layer."* An instrument is a run parameter: it is passed to
+  the run, and the compiled graph is the same watched or not, with no layer around it.
+  _Reworded 2026-12-20 (design 57 Q4); was: "Decoration is a compile *option* that produces
+  different nodes in the same graph, not a layer around it."_
 
 **Consequences:** `CompiledProject` carries `ByteMatcher`'s contract one level up — one
 execution at a time, reusable sequentially, with a defined reset between streams (E19's
@@ -955,6 +966,13 @@ lifecycle). `Executor` was transitional and dissolved into a `Run` over the grap
 and the graph is wrong until the user says otherwise.
 
 ## D36 — Strict dispatch: the cursor moves only by matching at it
+
+*Amended by design 54 §9 Q2 (ruled 2026-12-18, built 2026-12-19, 54 §14 and §14.3): `lax` is no
+longer DS3's first-listed winner; the match that starts earliest wins each pass, list order
+breaking a tie (see D34's note). Amended by design 54 §14.2, built in 54 §14.9: the zero-advance
+rule, marked at its bullet below. Amended by 53-checking-the-branch §10.3 W11 (2026-12-18), carried
+by design 54 §15 R2-5: `any` and `classify` are refused as the input's dispatch, said or
+inherited. `emit_error` is now spelt `emit-error`.*
 
 *2026-08-21.* Dispatch control flow is unbundled into four dimensions — binding, iteration,
 selection, consumption — and shipped as five named modes chosen per apply site
@@ -994,6 +1012,11 @@ position-priority-over-template, so conversion is an authoring act with audited 
 changes.
 
 ## D37 — Complete inputs only: the streaming surface retires
+
+*Amended by design 54 §4.1 and §9 Q1 (2026-12-18): a reporting-only `ByteMatcher.hitEnd()`
+returned to the regex library. It says whether an outcome may have depended on bytes past the
+region; no engine matches any differently, and nothing streams, so the ruling stands. Design 54
+§14.3 added a search bounded by its last start (`ByteMatcher.search`), also over complete views.*
 
 **Ruled by the owner, 2026-08-24.** The regex library supports byte arrays and byte slices —
 complete views, always — and the streaming machinery (`StreamMatcher`, growing
@@ -1200,6 +1223,12 @@ session. This entry is where the name survives.
 
 ## D42 — Text output is characters, structure is events, and nothing is parsed twice
 
+*Superseded in part by design 24 §5 phase 1 (ruled and built 2026-11-24): text in front of a
+target that is not a writer is refused by name (`TextTargets.check`); "not refused by anyone" and
+"no check of the element's targets" below no longer hold. Amended by design 56 §8 (L2,
+2026-12-20): the parser's locator places the innermost running match only when asked; the filter
+stays eager (L2-F, not built); what a consumer reads is unchanged.*
+
 *2026-09-04.* The pipeline layer no longer bridges a text configuration's output to XML
 events by holding it whole and parsing it (design 21 phase 1). In Stroom's model bytes reach
 an appender only through a writer, and a writer consumes SAX; so a text configuration's
@@ -1257,6 +1286,12 @@ names, fifty-seven of fifty-eight — `split-document` has no counterpart — an
 gain a `pipelineReference` property for the lookups.
 
 ## D45 — The engine's structure: the executor dissolves into a run over the graph
+
+*Amended by design 51 §2 M3 (built in §11.4 step 4e, 2026-12-14): guards are gone, a template's
+`conditions` decide its match, and the classify clause below went with them. Amended by D52 and
+design 38 phase 4: the progressive step and its regex flags are retired. Amended by D57's
+2026-11-26 note: a field is a label, with no `field` source. The packages as they now stand are
+design 55 §2, which finds value ← match ← exec not yet true (55 §2.4 K3, K4).*
 
 *2026-09-05.* Design 27, ruled in full. D35's consequence is carried out: `Executor` becomes
 five one-purpose classes in `exec` — an input window, a function runtime, a level dispatcher, a
@@ -1390,6 +1425,11 @@ the corpus, `EncodedInputTest`, §9.3's pins and the capture workloads' compile 
 No golden moves: every fixture's captures are uncast. The deferral D43 recorded is over.
 
 ## D51 — The compiled graph decides: configuration read once, not per record
+
+*Amended by D52 and design 38 §7 'What phase 4 deleted' (2026-09-16): answer 2's compiled steps
+went with the step layer, which is retired; a match is a composition tree. Answer 4's phase 4
+closed without a build (design 29 §8 phase 4), and the conditions were compiled later by design 30
+§9 phase 6. Answers 1 and 3 stand.*
 
 *Ruled by the owner, 2026-09-08, on design 29, every question as recommended.* A survey of the run
 path found twenty-five places where a question the configuration settles is asked again per
@@ -1546,6 +1586,14 @@ cast a labelled pattern node gives; `avro_users` the reading.
 ---
 
 ## D57 — Native records: a reader yields records, each record is a match, its fields are its groups
+
+*Superseded in part by design 50 §9 S1, S8 and S9 (2026-12-04) and then design 51 §2 and §10
+(2026-12-08): the fitted arms and the `record` kind are gone; a reader is a `call` returning
+events (51 M16, M20), its records taken by `path` templates (51 M2, M17); the guard is replaced
+by `conditions` (51 M3); a format is a module of its own, a plug-in (50 S9), not a sub-package of
+one formats module; streaming was built as design 50 phase 3, the input made seekable by the
+caller (51 M1). Group 0 is the record, its text `image()` (design 52 §7.4, F3). The current model
+is design 51.*
 
 *Ruled by the owner, 2026-09-17, eleven questions in design 42 §8, nine as recommended and
 two changed.* A native template selects nodes in a tree format — JSON, XML, Avro, protobuf,

@@ -1,10 +1,17 @@
 # Design 54 — The buffer decides nothing: hit-end from the matchers
 
+Status (design 57, 2026-12-20): built (phases 1 to 6, 2026-12-18 to 20; the benchmarks of §13 and
+§14.10 run) and current: the authority for what the buffer and the window decide. It is a running
+log, so where sections differ the later is as built: the stream level's rule is §5.2 as built in
+§12; lax's pass is §14.3, which replaces §5.3's mechanism, §14 and §14.1; a match that takes
+nothing is §14.2 as built in §14.9; the buffer's minimum of 4 and the step budget are §15. Open:
+SB-2 and SB-3 (§8). W ids cited bare are design 53's (53/W1, 53/W6, 53/W7, 53/W11, 53/W12).
+
 *Proposed 2026-12-18, from design 53 slice 3. The owner stated the contract (design 53 W11), two
 independent reviews tested the engine against it, and the owner asked for the remaining
 departures to be designed out with the matchers reporting what they read, and for every
 reviewer's finding to be tracked here. The same day the owner ruled Q1 to Q4 (§9), each as
-proposed. Nothing is built.*
+proposed. Built since, 2026-12-18 to 20 (§10 to §16).*
 
 ---
 
@@ -23,6 +30,8 @@ whole run give the same output and the same messages, at every buffer size.** A 
 does not fit is refused, loudly, at every buffer size it does not fit.
 
 ## 2. Where the engine stands (2026-12-18, uncommitted, design 53 §10.8)
+
+*Amended by design 54 §12 (built 2026-12-18): W11 and W12 stand (W12's refill for speed only, §9 Q4); the departures listed as left are designed out and built, and the edge test named at the end is gone, replaced by §5.2's rule.*
 
 Done in slice 3:
 
@@ -107,6 +116,8 @@ ends inside the region. A per-call reset is one field write.
 
 ### 5.1 The engine's own matchers
 
+*Amended by design 54 §12 (built 2026-12-18): a delimited field and `all` do not flag the end themselves; both end at the content's end, which the full-window rule judges. §11 has each matcher as built.*
+
 The engine matches with more than regexes, and each must report the same fact:
 
 - **delimiters** (`Splitter`): a field that ran to the end without its delimiter;
@@ -142,6 +153,8 @@ exception. Correctness no longer depends on it.
 
 ### 5.3 Lax's horizon
 
+*Amended by design 54 §14 and §14.3 (built 2026-12-19): (b) as built asks every template at the cursor first, then searches past it in rounds over spans of starts that double, each search bounded by its last start in the library.*
+
 Until phase 4, lax tried its templates in list order, each searching forward, and the first to
 match anywhere won (D34). Under the rule, a template that searched the whole window without matching hit the
 end, so a later template's win is provisional: the earlier one might match further on. Honouring
@@ -168,6 +181,8 @@ FATAL for a record larger than the buffer, which stays FATAL (design 23 §5.1; D
 to recover, which was not adopted).
 
 ## 6. Docs
+
+*Amended by design 54 §12 (built 2026-12-18): a record fits when the buffer holds it, all it reads to decide it, and at least one byte more where input follows; one exactly `buffer_size` long is read only as the input's last.*
 
 - `docs/01-input-and-streaming.md`: the window section rewritten for the contract. A record up to
   `buffer_size` is matched whole, wherever it falls; a record larger is refused, always. The
@@ -339,6 +354,8 @@ design), *slice 5*, or *ruled*.
 
 ## 10. Phase 1, built (2026-12-18)
 
+*Amended by design 54 §14.3 and §14.8: the library gained a search bounded by its last start, and the engines' flag for a search with fewer bytes left than its shortest match is deleted, `ByteMatcher` counting every such miss as hitting the end.*
+
 `ByteMatcher.hitEnd()` is in the regex library, every engine reporting it; nothing reads it yet.
 
 **How each engine says it.** The automaton engines and the tree set a flag where they find
@@ -392,6 +409,8 @@ encoded position instead of a constant; `ByteMatcher`'s two entry points gained 
 one call. Measured with the benchmark after phase 3 (Q7).
 
 ## 11. Phase 2, built (2026-12-18)
+
+*Amended by design 54 §12 (built 2026-12-18): a delimited field, `all` and empty content no longer flag the end themselves; the full-window rule judges them.*
 
 The level now knows, after every `Level.match`, whether the answer was decided by the end of
 the content it was given (`Level.hitEnd`, set by every call and read straight after it):
@@ -648,6 +667,8 @@ re-entered; the splitter's flag is reset on every split. It raised B2-1 to B2-3.
 
 ## 14. Phase 4, built (2026-12-19)
 
+*Amended by design 54 §14.1, then §14.3: the pass past the cursor was reworked twice and is as §14.3 has it, rounds over doubling spans with bounded searches; the first round at the cursor, the fixtures' result and the goldens stand.*
+
 **The DS3 fixtures first.** A temporary probe in both lax loops logged every pass where a template
 later in the list matched strictly earlier than the list-order winner, across the engine and
 pipeline suites. None of the 22 DS3 configurations, run as legacy and as native, had one, so Q2's
@@ -730,6 +751,8 @@ The benchmark has not been run on phase 4; it changes only lax levels, and the s
 stream loop only by losing lax's bookkeeping.
 
 ### 14.1 The review, and the pass reworked
+
+*Superseded by design 54 §14.3: the sweep (`SWEEP`) and the open search are gone; past the cursor, templates search in rounds over spans of starts that double.*
 
 Fable's review (Q8) found no correctness fault: 4,900 random lax configurations against an
 independent reference of the rule, and the same streamed at every buffer size, multi-byte skips

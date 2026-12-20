@@ -1,8 +1,14 @@
 # The editor: navigating templated execution through its trace
 
-Status: **draft — the frame/variable model in §5 was agreed 2026-08-25 (the owner), replacing
-this draft's original privileged input/output panes; the superseded framing is kept in
-§5.10 as a record of why it failed. Phasing (§6) and the §9 questions remain open.**
+Status (design 57, 2026-12-20): partly built; ruled 2026-08-28 (§9) and built through phases A and
+B, as designs 43, 44, 47, 48 and 49 record; phase C (§6) is not built. Current: the frame and
+variable model of §5.1 to §5.4, read with §5.11 to §5.13 (ruled 2026-11-16 and 2026-11-17), which
+restate the panes' marks. Not current: §5.6's step builder, library, dialogs and guard (design 44
+§1, §3, §4, §5p; design 47 §3 B, D, E; design 51 M3); §5.5's quadrant and twelve-hue ring (design
+47 §3 E; §5.13.7); §4's callback signatures (§7's answered notes); §10's library and native-records
+rows (design 44 §3a; design 51 §5, §6.1). §5.10 keeps the first framing, the privileged source
+pane, as a record of why it failed.
+
 Written 2026-08-25 from three surveys: the the prototype Leptos editor as it actually shipped,
 the the prototype redesign document that described what it should have been, and Stroom's GWT
 stepping UI as it exists today. Wireframes are in §8; an interactive HTML mockup of the
@@ -63,6 +69,10 @@ trace.
 
 ## 2. Prior art: what the prototype built, and what it only wrote down
 
+*Amended by design 50 §19 step 5c (built 2026-12-07): what a run returns to the editor is bounded
+for a large input, the output to 1 MiB, the trace to 100,000 frames and the messages to 10,000,
+each omission said.*
+
 The the prototype `node-editor` crate went through two generations. The canvas/node-graph editor
 was retired (real configs hit 173 nodes, 89 wide — the canvas drowned). Its successor, the
 template editor that actually shipped, is the right skeleton: template list grouped by
@@ -105,6 +115,10 @@ it arrives from the pipeline that feeds the parser, so there is nothing to lose.
 
 ## 3. Prior art: what Stroom already gives us
 
+*Amended by `stroom-gwt/UI-GUIDE.md` (the rebuild of 2026-11-10): Stroom's UI is components and
+controllers, with no presenters; `ElementPresenter` no longer exists, stepping's element being
+`SteppingElementController` and its siblings.*
+
 Stroom's stepping UI (`stroom-core-client/.../pipeline/stepping/client/`) is mature and
 we should take its chassis rather than compete with it:
 
@@ -128,6 +142,12 @@ record's input and one element's output as flat text with a single highlight ran
 rich per-frame attribution view is new in kind, not just in degree.
 
 ## 4. The engine seam, and the three things it doesn't say yet
+
+*Amended by §7's notes "Answered 2026-09-18": the signatures in the table are those before phase
+B; `onMatch` now carries frame and parent ids, `onCapture` and `onOutput` name their frame, and
+attempts carry their place (G1 to G3 answered). "D35's decoration rule" reads as design 57 Q4
+(ruled 2026-12-20): an instrument is a run parameter, and the compiled graph is the same watched
+or not.*
 
 `engine/Instrument.java` is the trace source, already tested by a Recorder implementation
 ("keeps everything it is told, which is what an editor would do"):
@@ -253,6 +273,10 @@ output→frame, frame→output: all the directions survive from the earlier draf
 panes reorganise around the frame.
 
 ### 5.3 The dispatch breadcrumb — the crux widget
+
+*Amended by design 44 §5b (2026-09-22): the history is the browser's own, and the two buttons at
+the crumb's head are gone; `Alt+←/→` stand. The whole-input stepper's buttons are as design 44 §5c
+and §5e have them, at the right edge of the row.*
 
 **Back and forward sit at its head** (2026-08-28, the owner: "when navigating I feel myself
 wanting to navigate back and forward with some form of history support"). The crumb
@@ -552,6 +576,11 @@ already does context-windowed fetching around a highlight; same idea, client-sid
 
 ### 5.5 The variable panes
 
+*Amended by design 47 §3 E (ruled as built 2026-11-23, design 47 §5 item 1): the quadrant is
+replaced, the template at full height on the left and input, variables and output one under another
+on the right; the note of 2026-11-18 below is the arrangement that stands, and the rest of the
+section stands.*
+
 **Four quadrants** (revised 2026-08-28), all centred on the frame:
 
 ```
@@ -639,6 +668,9 @@ colour is global identity** and means the same template wherever it appears, whi
 a dispatched output region can safely wear one (§5.4). The rule is the fix, not a third
 palette.
 
+*Superseded by §5.13.7 (ruled 2026-11-17): hues are generated at a 43° step by one function, not
+taken from a ring of twelve.*
+
 **The ring is twelve hues, not four** (2026-08-28). Four was enough for the first
 prototype's two-capture templates and failed on the first real config: `combined_log`
 declares ten, and rows five onward were asking for a var that does not exist, which paints
@@ -714,6 +746,10 @@ at least say where it lives.
 
 ### 5.6 The template strip and the pattern workbench
 
+*Amended, as marked at the paragraphs below: the workbench's layout, tabs, step builder and library
+by design 44 §1, §3, §4 and §5p; the guard by design 51 M3; the dialogs and the cards' keyboard
+moves by design 47 §3 B, D and E.*
+
 **The strip's header is its pane title** (2026-08-28, the owner). The row that used to sit above
 it — swatch, name, mode, dispatched-from, and the whole-input stepper at its right — was
 mostly restating what the breadcrumb and the highlighted nav row already say. Mostly: a
@@ -774,6 +810,9 @@ strip), and the whole-input stepper (`match 6 of 12 · whole input ◀ ▶`). Tw
   genuine mistake needs a **global undo** to be recoverable — which this design did
   not have (the prototype did; see Q10) until design 49, built 2026-11-24.
 
+  *Superseded by design 44 §5p (ruled and built 2026-11-20): what is written is on the left, the
+  match kind and its form with the conditions and limits folding under them, and the data on the
+  right, the sample and each match's detail.*
   Its layout is regex101's, adapted: the editable **sample** on the left (seeded from
   the current frame's content, freely editable to experiment) with the live match
   display beneath it; the **matcher** on the right; **match details and explanation**
@@ -802,6 +841,10 @@ strip), and the whole-input stepper (`match 6 of 12 · whole input ◀ ▶`). Tw
   the symmetric treatment: its details rows show each step's kind, consumption count
   and semantics, and **clicking a step isolates its consumed spans** in the sample.
 
+  *Superseded by design 51 M3, §6.3 and §11.4 steps 4a and 4e (built 2026-12-14): there is no
+  guard and no `mode → guard → match → limits` order. A template's tests are `conditions` in its
+  match, decided after the pattern (before it only where they read no group or field), a failed
+  test being no match; `onGuard` and the live verdict are gone. The limits stand.*
   **Guard and limits edit here too**, beneath the mechanism tabs — and like the sample
   they belong to the workbench, not to any tab, because they are mechanism-independent:
   the engine's dispatch order is mode → guard → match → limits whatever the match kind.
@@ -813,6 +856,10 @@ strip), and the whole-input stepper (`match 6 of 12 · whole input ◀ ▶`). Tw
   matches than *min* is reported, matching stops after *max*, *only* processes just the
   Nth match.
 
+  *Superseded by design 38 (the pattern tree and the match sequence, as §10 records) and design 44
+  §1 and §4 (2026-09-21 and 22): the kind is one picker, not tabs, and there is no `MatchStep` step
+  builder, a tree being built as design 44 §4 and §4a have it; the kinds are those of design 51
+  §6.1.*
   The workbench is per-match-type, as tabs: the regex editor, the delimiter editor, and
   the progressive/combinator **step builder** — the answer to "how do I build a
   combinator?". The builder is an ordered list of steps from the engine's `MatchStep`
@@ -891,6 +938,8 @@ strip), and the whole-input stepper (`match 6 of 12 · whole input ◀ ▶`). Tw
   Enter or OK takes it, Escape or Cancel drops it. Its OK and Cancel are Stroom's dialog
   buttons, under the fields, and not the ✓/✕ pair (design 48 §7).
 
+  *Amended by design 47 §3 E (2026-11-18): Alt and an arrow is not a row's to take; a card is
+  moved by the body's toolbar, up and down, or by its grip (design 44 §5o).*
   **Instructions move.** Each card carries a **grip** at its head — the only part of it
   that starts a drag, so dragging never fights click-to-edit or click-to-follow — and can
   be dropped onto another card (landing before it) or onto a list's "+ instruction" line
@@ -956,6 +1005,11 @@ list order *is* semantics and supports drag-reorder). Each row: colour chip, nam
 count over the whole input, attempt count when it tells a story, and a **heat bar**
 (§5.8) — always present, since every run profiles.
 
+*Amended by design 47 §3 B (2026-11-18, ruled as built 2026-11-23): nothing is made or changed in
+a dialog. Add makes a template at once, named in its own title, where its settings are edited; a
+mode is a row of the list with a pane of its own; the Edit Template and Modes dialogs are gone,
+and the toolbar is Add, Remove, Up and Down.*
+
 The panel is managed through a **toolbar in its header** — add / edit / remove, the
 Stroom ButtonPanel-over-list idiom (decided 2026-08-26, replacing an earlier draft's
 inline hover affordances and per-group "+ template" rows) — acting on the panel's
@@ -992,6 +1046,11 @@ dimmed, not hidden — finding them is half the point. The panel header for the 
 template shows the mode-graph strip
 ("dispatched from: `record` (body pos 2)") — the static complement to breadcrumb
 ancestry, and the answer when there are no matches to navigate.
+
+*Superseded by design 44 §3a and §3b (2026-09-21): the library is `Project.patterns`, named
+pattern trees that a `ref` names; there is no `CombinatorPattern`, no `Named` match on a library
+entry and no steps tab. Selecting a part still opens the workbench on it. This paragraph and the
+next are the earlier library.*
 
 Below the templates, the **pattern library** lists the config's named
 `CombinatorPattern`s — plain patterns and whole step sequences alike (the prototype's
@@ -1414,6 +1473,8 @@ of it, and ruled the same day.
    of the walk. The only thing that would genuinely reconcile all three is deriving the hue
    from `templateId + name` with no trace and no order, which is the name-hashing already
    ruled against (§5.11.6 item 3).
+   *Superseded by design 44 §5p, "One rule for marks, in both places" (ruled 2026-11-20): a group
+   bound to a variable takes that variable's colour (`GroupHues`).*
 3. **An outer capture's tint showing only where its children leave gaps is accepted** (ruled
    2026-11-16, from the screenshots). Where `$line` encloses `$key` and `$value`, the line's
    colour survives only on the `=` and the space between pairs, so the outermost capture
@@ -1768,6 +1829,8 @@ The controller can read that template from `trace.frame(frameId)`, so `Hot` need
 
 #### 5.13.5 The deferred start tag, and what it mis-attributes
 
+*Parked, not ruled (design 57 Q13, 2026-12-20): the engine ask of §7 item 11.*
+
 *Accepted as an artefact, 2026-11-17, with an engine ask recorded (§7 item 11).*
 
 `Instrument.onOutput`'s Javadoc records a consequence of the deferred start tag (design 21
@@ -1879,6 +1942,11 @@ place. Each is written into the subsection it governs.
 
 ## 6. Where it lives in Stroom
 
+*Amended by design 43 (phases A1, A2 and B built 2026-09-17 and 18; no Settings tab, 43 §8 Q5) and
+by the rebuild as components and controllers of 2026-11-10 (`stroom-gwt/UI-GUIDE.md`). Phase C is
+not built: `SteppingPresenter` and its per-element presenters no longer exist, and the seam is to
+be redrawn against `SteppingElementController` (design 43 §6; 43 §8 Q3 and Q4 are not ruled).*
+
 Three phases, each independently shippable:
 
 **Phase A — the plumbing, no new UI ideas.** New document type `ShapeshifterDoc`
@@ -1967,6 +2035,8 @@ capture and the stepping mount will place all but the root's until the window is
 8. The guard's verdict (§5.6): a guard is read once as a level begins, so its verdict is a
    fact per (frame, template), not per attempt — `onGuard(parentFrameId, templateId,
    allowed)` at level entry, watched runs only. *Answered 2026-09-18.*
+   *Superseded by design 51 M3 and §11.4 step 4e (built 2026-12-14): the guard, `onGuard` and the
+   trace's verdicts are removed; a template's `conditions` are part of its match.*
 9. Output attributed to the instruction that wrote it (§5.5, the bottom row's link): the
    body interpreter's hot loop must not pay, so a watched frame runs its top-level
    instructions one at a time through the same loop and reports each one's output —
@@ -1985,8 +2055,13 @@ capture and the stepping mount will place all but the root's until the window is
    card wrote. One position per frame, taken before its body dispatches, would let the pane
    trim it; nothing else in the trace can, because the child frame's own span starts at the
    same wrong place. Accepted as an artefact meanwhile.
+   *Parked, not ruled (design 57 Q13, 2026-12-20).*
 
 ## 8. Wireframes
+
+*Amended by design 47 §3 E (the template at full height on the left), design 44 §5b (no history
+arrows at the crumb's head) and design 44 §1 and §5p (the workbench: a kind picker, no tabs and
+no step builder).*
 
 Main editor (Phase B "Design" tab). The interactive version of this — cursor, breadcrumb
 steppers, both variable panes, content-variable highlighting, capture hover-linking and
@@ -2049,13 +2124,13 @@ lands rather than only recorded here.
 | # | Question | Ruling |
 |---|---|---|
 | Q1 | Is GWT the target, per Stroom convention, for the whole of §5? | **GWT, Stroom conventions, no second UI stack.** The content renderer, breadcrumb and variable panes are bespoke DOM widgets either way, so GWT costs nothing this design needs. |
-| Q2 | Where does sample data live? | **Nowhere — the document never holds data.** It is supplied by the stepping pipeline or by ordinary processing; only the project model (and editor metadata like colour overrides) is persisted. This replaces the draft's embedded, size-capped sample: no cap, no "grab from stream" field, no stale samples, no exported config carrying production data. Worked through in §5.6, §5.7, §6. |
+| Q2 | Where does sample data live? | **Nowhere — the document never holds data.** It is supplied by the stepping pipeline or by ordinary processing; only the project model (and editor metadata like colour overrides) is persisted. This replaces the draft's embedded, size-capped sample: no cap, no "grab from stream" field, no stale samples, no exported config carrying production data. Worked through in §5.6, §5.7, §6. *Amended by design 44 §5j and §5q (2026-09-23 and 24): a stream reference and pasted sample text are kept; see §5.7.* |
 | Q3 | G1: ordering contract or explicit parent in `onMatch`? | **Explicit parent identity.** One parameter now beats a javadoc contract forever — parentage is the whole navigator, so it is not something to infer. |
 | Q4 | Phase A's editing surface: raw JSON as the *only* editor until Phase B? | **No — a minimal forms editor ships in A**: templates and modes (add, rename, delete, swatch, mode membership) and a template's match expression. That is what users edit constantly and where hand-edited JSON is most likely to be silently wrong. Body cards still wait for B, where the trace sits beside them. |
 | Q5 | Within-parent stepping: hover-revealed per-crumb arrows, or delete them? | **Ship hover-reveal**, delete if it still reads as clutter in use. |
 | Q6 | Auto-run on edit (debounced) or manual? | **Always auto, debounced** — no size threshold flipping to manual. One rule the user can hold in their head; whether big samples need an escape hatch is testable against real configs later rather than guessed at now. |
 | Q7 | Does Phase C replace the generic stepping panes, or add a fifth "Trace" pane? | **Replace** — the frame navigator subsumes Input/Output; keep Log. |
-| Q8 | Content renderer depth: direct children only, or all descendants nested? | **All descendants**, direct children prominent, deeper levels quieter — the survey view at the root frame needs it. |
+| Q8 | Content renderer depth: direct children only, or all descendants nested? | **All descendants**, direct children prominent, deeper levels quieter — the survey view at the root frame needs it. *Superseded by §5.11.5 (ruled 2026-11-16) and §5.12.2: two generations from the cursor, and no depth drawn.* |
 | Q9 | Windowing/minimap for large content values — in scope for B? | **Defer**; window around the current position first. |
 | Q10 | Global undo/redo — the only answer to "I made a mistake" now that the workbench, guard/limits and body cards commit live. In scope for B? | **Yes, in B.** A live-editing surface with no undo anywhere is a regression from the prototype's snapshot history, not a simplification. **Built 2026-11-24** (design 49). |
 
@@ -2066,10 +2141,10 @@ mechanics:
 |---|---|---|
 | Q11 | Four template colours (and one capture hue, and three offered swatches) fail 4.5:1 now that they colour output text. Retune, or stop using them as text? | **Retune, and check it.** Hue kept, luminance lifted, and the suite fails if any colour used as text drops below AA — the palette is user-editable, so the rule belongs in a check. |
 | Q12 | How should a card editor commit or cancel? | **Live commit everywhere, Escape reverts** (§5.6) — the ✓/✕ pair goes, and the snapshot covers structural edits as well as text. **Amended 2026-11-23: a card is a draft**, taken with Enter or OK and dropped with Escape or Cancel (design 47 D); the ✓/✕ pair stays gone. |
-| Q13 | How far should dragging an instruction go? | **Within a list, and into or out of a branch** — the move you want when something should become conditional. Keyboard equivalents are mandatory, not optional (§5.6). |
+| Q13 | How far should dragging an instruction go? | **Within a list, and into or out of a branch** — the move you want when something should become conditional. Keyboard equivalents are mandatory, not optional (§5.6). *Amended by design 47 §3 E (2026-11-18): the keyboard's moves are the body toolbar's buttons, not Alt and an arrow.* |
 | Q14 | What should Back/Forward restore? | **Frame + selected template** (§5.3), so a nav-panel click is undoable. |
 | Q16 | Should a point and a click in the content pane mean the deepest match, or the one at this level? | **This level**, in the immediate child template's colour, so the structure is discovered by descending it (§5.4). Ctrl-click keeps the deep jump. |
-| Q15 | What should the content pane draw permanently — it had four channels answering two questions? | **The capture tint, and nothing else** (§5.4): a faint dotted rule in the same colour covers whitespace captures, match extents are revealed by pointing at them or at their template, and nothing fills. The owner's scheme; my own proposal had kept depth-graded match lines, which was still two channels for one question. |
+| Q15 | What should the content pane draw permanently — it had four channels answering two questions? | **The capture tint, and nothing else** (§5.4): a faint dotted rule in the same colour covers whitespace captures, match extents are revealed by pointing at them or at their template, and nothing fills. The owner's scheme; my own proposal had kept depth-graded match lines, which was still two channels for one question. *Amended by §5.11 (ruled 2026-11-16) and §5.12.3 (2026-11-17): a rule under the current level's captures, and no dotted rule.* |
 
 **Third round, ruled 2026-11-11** — from a pass over the content pane's marks and the
 body's card editor, against the engine's own vocabulary. One went against the draft
@@ -2078,7 +2153,7 @@ recommendation (Q20).
 | # | Question | Ruling |
 |---|---|---|
 | Q17 | Q15 was ruled but never built: the content pane still gives every direct child match a translucent fill and a 2px solid underline, so the pane has four permanent channels where §5.4 says one. Build Q15 as written, keep one permanent match line, or harmonise the four? | **Build Q15 as written.** `.mark` loses its `background-color` and its `border-bottom`; a match's extent is revealed by pointing at it, or at the template, dispatch row or output that owns it. The capture tint and the dotted rule that carries it over whitespace are the only permanent marks left in the pane. |
-| Q18 | A capture's hue is its index within its own frame (`hue(i + 1)`), and `captureMarks` recurses through every descendant — so the same colour means a different capture at every depth, and depth is on no channel at all. | **Depth reads as weight**: the cursor's own captures at full strength, each level below quieter. Hue goes on meaning "which capture of its match", so one channel never has to say two things. This puts Q8's "deeper levels quieter" on the tint, not on match lines — depth-graded *match* lines are what Q15 rejected, and they stay rejected. **Revised 2026-11-13 (the owner): weight was the wrong instrument — depth reads as the rule's texture instead**, solid under the cursor's own captures and dotted under anything beneath them. Opacity fades the glyphs along with the rule, and a capture's hue *is* its text colour, so the three steps undid the exact calibration `--mark__lightness` exists to make: measured over the eight generated hues, the weakest goes from 5.05:1 to 3.32:1 at the first step on the light theme — already under AA — and to 1.89:1 at the third, under even the 3:1 large-text floor. Fading only the rule was considered and rejected for the same reason one level down: where a capture is made of whitespace the rule is the whole mark, so a faded rule fails WCAG 1.4.11 on precisely the captures that have nothing else. Texture costs no contrast at all. The cost is that depth is now one bit rather than a gradient — "mine" or "beneath me" — which is the question a frame actually poses; how far beneath is answered by descending. Two measurements fell out of the same sweep: the capture rule went from 50% of the hue to 75%, because at 50% it is 2.05:1 against the light theme's surface and so cannot carry a whitespace capture on its own; and `.mark--dim`, which fades the output pane's text outside what the cursor wrote, went from `.45` to `.67`, the lowest value that still clears 4.5:1 on every surface either theme puts that text on. |
+| Q18 | A capture's hue is its index within its own frame (`hue(i + 1)`), and `captureMarks` recurses through every descendant — so the same colour means a different capture at every depth, and depth is on no channel at all. | **Depth reads as weight**: the cursor's own captures at full strength, each level below quieter. Hue goes on meaning "which capture of its match", so one channel never has to say two things. This puts Q8's "deeper levels quieter" on the tint, not on match lines — depth-graded *match* lines are what Q15 rejected, and they stay rejected. **Revised 2026-11-13 (the owner): weight was the wrong instrument — depth reads as the rule's texture instead**, solid under the cursor's own captures and dotted under anything beneath them. Opacity fades the glyphs along with the rule, and a capture's hue *is* its text colour, so the three steps undid the exact calibration `--mark__lightness` exists to make: measured over the eight generated hues, the weakest goes from 5.05:1 to 3.32:1 at the first step on the light theme — already under AA — and to 1.89:1 at the third, under even the 3:1 large-text floor. Fading only the rule was considered and rejected for the same reason one level down: where a capture is made of whitespace the rule is the whole mark, so a faded rule fails WCAG 1.4.11 on precisely the captures that have nothing else. Texture costs no contrast at all. The cost is that depth is now one bit rather than a gradient — "mine" or "beneath me" — which is the question a frame actually poses; how far beneath is answered by descending. Two measurements fell out of the same sweep: the capture rule went from 50% of the hue to 75%, because at 50% it is 2.05:1 against the light theme's surface and so cannot carry a whitespace capture on its own; and `.mark--dim`, which fades the output pane's text outside what the cursor wrote, went from `.45` to `.67`, the lowest value that still clears 4.5:1 on every surface either theme puts that text on. *Superseded in full by §5.11.5 (ruled 2026-11-16).* |
 | Q19 | A warning or error on a match replaces the template's hue on the same bottom border with a hard-coded amber or red and switches the border style to double, so extent and severity overwrite each other on one edge. | **Severity moves to the margin** — a flag in the gutter beside the line, in the severity colours the messages pane and the template rows already use. Nothing drawn on the text carries a colour from outside the hue vocabulary. |
 | Q20 | Thirty of the engine's forty-nine body kinds — every transform — are authored as wire-format JSON (`TRANSFORM_KINDS`, "edited as their wire form"). Fifteen need no field beyond inputs and a name, and three fields and one flag is the worst case in the set. Descriptor table, a form per kind, or a better JSON editor? | **A hand-written form per kind**, for the per-kind wording and layout a shared table cannot give. Against the draft recommendation of descriptors plus a conformance test. The drift that recommendation guarded against is real either way — a transform added to the engine and not to the editor is silent — so a test over `OutputNode`'s `permits` list is owed whichever way the forms are written. The wire form stays as the escape hatch for references with no field spelling (§5.6). |
 
@@ -2101,13 +2176,13 @@ mockup, kept for its history; the colour changes below were applied to both, the
 
 | what changed | the mockup had | the model now has | in the mockup |
 |---|---|---|---|
-| **The match vocabulary** (design 38, D52) | a third workbench tab, *progressive steps*: a step builder (tag, take-until/while, numeric reads, library refs, repeat/choice/peek) and a project library of "stored combinators" | the **pattern tree** — `tag`, `take_while`, `take_until`, `take`, a `regex` leaf, `ref` to the standard library, `sequence`/`choice`/`optional`/`repeat`/`peek`/`not`, `label` on any node, `as` (a binary cast) on a labelled one — and the **match sequence**, `parts` of pattern / `take` / `seek` / `read` (design 39). No project library; `ref` names the regex module's standard entries. A regex **explodes** into the tree (`PatternExplode`, identical plan); the printer (tree → regex) is the UI's to build | the tab is **pattern tree**: a nested node editor over that vocabulary, an *explode into the tree* button on the regex tab, the tree rendered back as a regex live (a mockup printer, so the sample evaluator runs it), labels as the groups. The library pane lists the standard library, read-only. The match chip says `tree`. **Built in the GWT editor 2026-09-18** (design 43 A2): the node editor, explode, the engine's own printer live, the library pane |
+| **The match vocabulary** (design 38, D52) | a third workbench tab, *progressive steps*: a step builder (tag, take-until/while, numeric reads, library refs, repeat/choice/peek) and a project library of "stored combinators" | the **pattern tree** — `tag`, `take_while`, `take_until`, `take`, a `regex` leaf, `ref` to the standard library, `sequence`/`choice`/`optional`/`repeat`/`peek`/`not`, `label` on any node, `as` (a binary cast) on a labelled one — and the **match sequence**, `parts` of pattern / `take` / `seek` / `read` (design 39). No project library; `ref` names the regex module's standard entries. A regex **explodes** into the tree (`PatternExplode`, identical plan); the printer (tree → regex) is the UI's to build | the tab is **pattern tree**: a nested node editor over that vocabulary, an *explode into the tree* button on the regex tab, the tree rendered back as a regex live (a mockup printer, so the sample evaluator runs it), labels as the groups. The library pane lists the standard library, read-only. The match chip says `tree`. **Built in the GWT editor 2026-09-18** (design 43 A2): the node editor, explode, the engine's own printer live, the library pane *Amended by design 44 §3a (2026-09-21): the project has a library, `Project.patterns`, whose parts a `ref` names beside the standard entries; the printer is the engine's (design 43 §8 Q2).* |
 | **Declarations, scope, collections** (design 35) | "Groups (names editable — these are the capture declarations)": the pattern's groups *were* the declarations | a template has `declarations` — `scalar`, `list`, `map` (with entries), `set` — declared once; captures bind a pattern's **label** or group *into* a declared name; scope flows to child templates; plain assignment to a list is a compile error | the heading is **Labels** and says a capture binds a label to a declaration. A declarations editor on the template was the next piece of workbench work — **built 2026-09-18** in the GWT editor (design 43 A2) as `DeclarationsPresenter` and `CapturesPresenter`; the mockup is not updated |
 | **Counters as functions** (design 35) | `depth` among the guard variables; `$var` everywhere | `matchCount()`, `index()`, `position()`, `last()`, `groupKey()`, `group()`, `groupSize()` — functions, not reserved names | not changed; see the standing divergence below |
 | **Body vocabulary** (design 35 phase 4, designs 38 and 41) | `key`, `key-get`, `value-map`, `entry`, `sequence`, `count`/`sum`/`min`/`max`/`avg`/`distinct-values` | those folded into collection functions and the `get` accessor; `append`/`insert`/`put`/`remove`/`clear` added; `decode` added (byte codecs, and `xml_entities`/`json_string`) | not changed: the mockup's card kinds are `text`, `value-of`, `apply-templates`, the conditionals; the add-instruction picker is the next thing to align |
-| **Capture sources** (designs 38, 42) | `group`, `select`, `key-value`, `step`, `field` | `step` and `field` gone, `label` added; `field` returns with design 42 | — |
+| **Capture sources** (designs 38, 42) | `group`, `select`, `key-value`, `step`, `field` | `step` and `field` gone, `label` added; `field` returns with design 42 | — *Amended by design 42 §8 ruling 6 (as amended 2026-11-26): `field` does not return; a record's field is read as a `label`.* |
 | **Encoding settled first** (design 32) | a free-text encoding field | `auto` is sniffed once before compile, UTF-8 the default; a byte-order mark contradicting the declaration is a run message | the field's help text, when the source pane is built |
-| **Native records** (design 42, ruled, unbuilt) | — | a third kind of match — a format arm (`json`, `xml`, `avro`, `protobuf`, `parquet`) with a `select` route and derived fields — and `record` beneath it; dispatch over collection values; a frame for a native record may have **no byte span** | not yet: the workbench needs a third editor, and the crumb and the output attribution need to cope with a frame without bytes |
+| **Native records** (design 42, ruled, unbuilt) | — | a third kind of match — a format arm (`json`, `xml`, `avro`, `protobuf`, `parquet`) with a `select` route and derived fields — and `record` beneath it; dispatch over collection values; a frame for a native record may have **no byte span** | not yet: the workbench needs a third editor, and the crumb and the output attribution need to cope with a frame without bytes *Superseded by design 50 and then design 51 §5, §6.1, M17 and §11.5 step 5c (built 2026-12-09): a reader is a `call` and its records are matched by `path` templates; there are no format arms and no `record` match.* |
 
 **The standing divergence.** The mockup's card literals use an invented expression syntax
 — `$status < 400`, `escape-xml($user)`, ternaries — that the model has never had: a body is

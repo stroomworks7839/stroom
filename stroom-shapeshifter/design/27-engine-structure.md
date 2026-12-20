@@ -1,5 +1,16 @@
 # Design 27 — The engine's structure: the executor dissolves, the passes separate, the module reads as one
 
+Status (design 57, 2026-12-20): built (phases 0 to 8, 2026-09-05 to 2026-09-06); partly superseded.
+Current: the run's classes (`Run`, `Level`, `Body`, `InputWindow`, `FunctionRuntime`), ruling 2 (one
+interpreter over the ops, kept by design 31 §10 and design 33 §10) and §2.5.1's split into `graph`,
+`compile` and `exec`. Not current: ruling 11 (guards are gone, design 51 M3 and §11.4 step 4e);
+ruling 10 and every step class, step reader and `ConfigException.notYet` named in §2.1 to §2.5.1
+(deleted by design 38 §7 'What phase 4 deleted', D52); the stores, key indexes and the sequence and
+key vocabulary of §2.1 and §2.3 (design 35 §5 'The collapse, stated' and §8); ruling 7 and §2.7 (`Refs` deleted, design 30 §8 ruling 10); phase 2's UTF-16 mark
+refusal (design 32 §7 phase 4); the chunked root of §2.1 and phase 5 (deleted by design 53 W11); and
+the dependency direction of §2.5 and ruling 6, which does not hold as stated (design 55 §2.3 and
+§2.4 are the current package map). The phase records in §3 and §5 are a dated build log.
+
 *Proposed and ruled 2026-09-05 (D45), every ruling as recommended. Amended the same day, on the
 user's question whether the plan locates code into packages as well as classes: §1.5, §2.5 to
 §2.7 and phase 6 are the amendment; rulings 6 and 7 were made the same day, as recommended. Built
@@ -157,6 +168,10 @@ op's signature or into the op, which is the per-run mirror D35 refuted. The grap
 execution" through its `CompiledTemplate` and `CompiledProject` entry points; the ops are its
 instruction set.
 
+*Amended by design 31 §10 (2026-09-10): the reopening was closed the same day; the conversions were
+rolled back and the one switch over sealed records stands, over a `CompiledOp[]` since design 33
+§10.*
+
 *Reopened 2026-09-10 by design 31, and this section is why it took three years of phases to be
 reopenable.* The argument here has two halves and only one has survived: the **run-state** half —
 that ops running themselves puts run state into every signature or into the op — is answered by a
@@ -195,6 +210,12 @@ is the property that matters and it is easiest to keep when the two halves are i
 
 ### 2.5 The packages after the split
 
+*Amended by §2.5.1 (2026-09-10), design 38 §7 'What phase 4 deleted' (2026-09-16) and design 55 §2.3
+to §2.4 (2026-12-20): `Steps` is deleted, `Refs` went with design 30 §9 phase 6 and `Store` with
+design 35 §8; the stated direction is not true today (55 K1 to K4: `value` imports `match`, and the
+root package is both top and bottom). Design 55 §2 is the current package map; its §6 step S4 is the
+plan to restore the direction, not yet built.*
+
 | Package | Holds | Depends on |
 |---|---|---|
 | `engine` | The face: `Shapeshifter`, `Message`, `Severity`, `Instrument`, `OutputSink`, `PatternInfo` | the facade fronts `compile`, `config`, `exec` and `function`, and `PatternInfo` the regex module; nothing below depends on the root except through `OutputSink`, `Instrument`, `Message` and `Severity`, and the sink factory moves to `XmlByteSink` (ruling 8) so that stays true |
@@ -219,6 +240,11 @@ import churn, which is why the moves are one phase of their own (phase 6) and no
 hot-path commit.
 
 ### 2.5.1 The split this one did not make, made 2026-09-10
+
+*Amended by design 38 §7 'What phase 4 deleted' (2026-09-16, D52): `CompiledStep`, `CompiledSteps`,
+`StepCompiler`, `Steps` and `Predicates` are deleted with the step layer. "Reads it nowhere" is not
+yet true: `exec` reads behaviour from carried model objects (design 55 C14); design 55 §6 step S13
+is the plan to hoist those reads, not yet built.*
 
 *A later note on §2.5's table, which is otherwise left as it was written.*
 
@@ -284,6 +310,9 @@ The classes in the value and matching groups move package and nothing else; the 
 covers their documentation, not their shape.
 
 ### 2.7 The two resolvers
+
+*Superseded by design 30 §8 ruling 10 and §9 phase 6 (2026-09-10): conditions resolve compiled
+references, `Refs` is deleted and there is one resolver.*
 
 `Refs` and `CompiledRefs` both stay through this design, because compiling conditions and
 capture selects is design 10's open performance row and shape follows measurement there. What
@@ -423,6 +452,11 @@ touch — the recursive-apply flag phase 4 wants and the call-template op's rena
 each on either side.
 
 ### Phase 2 — `InputWindow` and `FunctionRuntime` — Done 2026-09-05
+
+*Amended by design 32 §7 phase 4 (2026-09-10): where the encoding is settled before compiling, a
+UTF-16 mark is no longer a refusal, the stream being transcoded whole; the refusal remains only for
+a transcode-family mark that reaches the window. `edgeCanRecede` and `reachesEdge` are gone (design
+54 §12).*
 
 *As built:* `InputWindow` (251 lines) owns the byte array, the live region, the fill level,
 the end-of-input flag and the absolute count of bytes consumed; it opens over a stream by
@@ -1101,8 +1135,12 @@ a line, applied.
 6. **The packages** of §2.5: `value`, `match` and `output` created, the dependency direction
    value ← match ← exec enforced by the package line, `Conditions` with the run,
    `MatchResult` with matching.
+   *Amended by §2.5.1 (2026-09-10) and design 55 §2.4 (2026-12-20): the direction is not enforced
+   and not true today (55 K3, K4: `value` imports `match`); design 55 §6 step S4 is the plan to
+   restore it, not yet built.*
 7. **The two resolvers** as §2.7 states: both stay, the seam is documented, the compile of
    conditions and capture selects is filed as the follow-on.
+   *Superseded by design 30 §8 ruling 10 (2026-09-10): `Refs` is deleted and there is one resolver.*
 
 *From the entry review (§5.5):*
 
@@ -1117,6 +1155,8 @@ a line, applied.
 10. **The `field` capture source.** Read by the JSON, compiled by nothing, bound to nothing,
     silently. Ruled: a compile-time "not yet" refusal now, the shape D33 gives codecs, unless a
     corpus fixture uses it, which the gate will say.
+    *Superseded by design 38 §7 'What phase 4 deleted' (2026-09-16): the `field` and `step` capture
+    sources and `ConfigException.notYet` are deleted.*
 
 *From the phase 3 audit, ruled 2026-09-06:*
 
@@ -1126,5 +1166,8 @@ a line, applied.
     gives. Ruled: the once-on-the-way-in rule for classify too, pinned — DS3's classify has no
     guards at all, so nothing migrated relies on the re-read, and a native configuration whose
     classify guard reads a sibling's capture is reading a coincidence of list order.
+    *Superseded by design 51 M3 and §11.4 step 4e (built 2026-12-14): guards are gone; a test is
+    `conditions` in the match, decided in list order, so a `classify` template sees what an earlier
+    sibling's body set.*
 
 Each phase audited before the next.

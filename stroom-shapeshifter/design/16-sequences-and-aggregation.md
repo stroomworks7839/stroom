@@ -1,8 +1,15 @@
 # Sequences: iteration, grouping, sorting and aggregation
 
-Status: **decided 2026-08-25, in full — all eight decisions ruled (§15), two against the
-draft's recommendation: `xsl:key` is built rather than deferred (§8), and the
-`is-first`/`is-last` conditions return alongside the engine variables (§4.3).** Written
+Status (design 57, 2026-12-20): built (E23, 2026-08-27; all eight decisions ruled 2026-08-25, §15),
+its vocabulary wholly superseded by design 35 (§5 "The collapse", built 2026-09-14). "Sequence" here
+means what is now a declared list. Largely current as semantics: grouping in first-appearance order,
+the stable sort and its casts (§5, §6), the folds' answers for an empty collection (§8), FATAL at
+the size limit (§10). Not current: `Store`, `sequence`, `append` by name, `distinct-values`, `key`,
+`key-get` and the `__` variables are declarations, collection types, operations and counter
+functions (35 §5, §6); the limit is counted run-wide, not per sequence (35 §9 "Size guard"); the
+chunked root is gone (53/W11, marked at §10 and §15).
+
+Written
 2026-08-25 against [14-xslt-coverage-matrix.md](14-xslt-coverage-matrix.md)'s first gap
 family — *whole-input state before output*: `xsl:sort`, `for-each-group group-by`, `xsl:key`,
 `sum`/`count`/`avg`/`min`/`max`, `distinct-values`. The matrix called it "one architectural
@@ -52,6 +59,9 @@ memory**, `xsl:sort` sorts an `int[]`. There is no output reorder buffer to buil
 serialisation to defer. Sorting is not an architectural problem here; it is an array.
 
 ## 2. The store is the sequence type
+
+*Superseded by design 35 §5 and §9 "Collections" (2026-09-14): collections are values, a list, a map
+or a set, and nest; `Store` is deleted (35 §8). "Sequence" below reads as a declared list.*
 
 **No new value type.** The temptation is to add a `Seq` variant to `TypedValue` so that
 `tokenize`, `distinct-values` and `current-group()` all return "a sequence". That would be a
@@ -141,6 +151,10 @@ Externally tagged and kebab-cased like every other output node, read by `Project
 `checkFields(body, "for-each", "select", "as", "sort", "body")` guard.
 
 ### 4.3 What an iteration binds
+
+*Amended by design 35 §6 and §9 "Counter names" (2026-09-14): the `__` names are counter functions,
+`index()`, `position()`, `last()`, `groupKey()`, `group()`, `groupSize()`, beside `matchCount()` and
+`matchIndex()`; design 52 F3 (§7.4) added `image()` as an engine function beside them.*
 
 Per entry, before the body runs:
 
@@ -298,6 +312,10 @@ read. Nothing in it needs a tree, an expression language or a reorder buffer.
 
 ## 8. Folds and keys
 
+*Superseded by design 35 §5 "The collapse" (2026-09-14): the folds are functions over a collection,
+`size()`, `sum()`, `avg()`, `min()`, `max()`; `key` is a map of key to a list of positions and
+`key-get` is `get(map, key)`. The answers for an empty collection stand.*
+
 Five aggregates and one sequence-producer, each an instruction taking a sequence **name** and
 either writing its result or binding it — the same `name` convention every transform already
 uses:
@@ -350,6 +368,11 @@ subject to `max_sequence_entries` (§10) like any sequence, and building one und
 root trips §10's refusal identically.
 
 ## 9. `append`, and the lifetime problem
+
+*Amended by design 35 §5 and §8 "Holes" (2026-09-13 and 14): `append` is an operation on a declared
+list, and a declaration's scope replaces the clearing described here. Recorded as the code has it
+(design 57 Q11, 2026-12-20): an explicit `append` of an absent value appends nothing, as below,
+while a failed capture into a list appends absence.*
 
 Everything above assumes the values are in a store that is still populated when the iteration
 runs. For a **root-level** capture that is already true. For a capture made in a **nested**
@@ -407,6 +430,9 @@ So the contract becomes conditional, and the condition is authored:
 - A configuration that declares no `sequence` and iterates no store keeps today's bound
   exactly. Pay for what you use.
 - A configuration that accumulates is bounded by what it accumulates, and says so.
+
+*Amended by design 35 §9 "Size guard" (2026-09-14): one run-wide count of live elements over every
+collection, nested included, not a count per sequence. FATAL at the limit stands.*
 
 **`max_sequence_entries` on `SourceConfig`**, defaulting to 100,000 entries per sequence,
 alongside `buffer_size`. Exceeding it is **`FATAL`**, naming the sequence and the limit.
@@ -746,6 +772,9 @@ not recovered, E27's entry says where to reopen from.
    one up should get the same answer twice. Pinned.*
 6. **The contract.** `max_sequence_entries`, the fatal on overflow, the chunked-root refusal.
 
+   *Amended by design 35 §9 "Size guard" (2026-09-14): the limit is counted run-wide. Superseded in
+   part by 53/W11 (2026-12-18): the chunked root and its refusal are deleted.*
+
    ***Landed 2026-08-27*** (`following`). The one genuinely architectural cost in this design,
    enforced rather than described: a configuration that accumulates nothing keeps the sliding
    window's bound exactly, and one that accumulates is bounded by `max_sequence_entries`
@@ -884,6 +913,11 @@ not recovered, E27's entry says where to reopen from.
 
 ## 15. Decisions — ruled 2026-08-25
 
+*Amended by design 35 (§5 "The collapse", §6, §9; 2026-09-14): Decisions 1, 2 and 6 are replaced
+(collections are values; the instructions take a reference; `key` and `key-get` are a map and
+`get`), 3 and 4 are respelt (`index()`, `position()` and `last()` are functions) and 5 is amended as
+marked. 7 is marked; 8 was sequencing.*
+
 All eight ruled by the user; 4 and 6 against the draft's recommendation, and the sections
 above are rewritten to the rulings.
 
@@ -902,6 +936,8 @@ above are rewritten to the rulings.
 5. **Exceeding `max_sequence_entries` is FATAL**, not truncate-with-a-warning, because a
    truncated aggregate is a wrong answer rather than a partial one. Default 100,000 per
    sequence. **Ruled: yes — per-sequence**, not the per-run alternative.
+   *Amended by design 35 §9 "Size guard" (2026-09-14): counted run-wide over every live collection,
+   not per sequence.*
 6. **`xsl:key` / `key()` is built** (§8) — `key`/`key-get` on the grouping index, with an
    authored proving case since no production stylesheet supplies one. **Ruled: build** — the
    draft recommended deferral.

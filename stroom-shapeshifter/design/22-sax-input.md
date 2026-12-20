@@ -1,7 +1,12 @@
 # Consuming events: Shapeshifter in the middle of a pipeline
 
-**Status: ruled 2026-09-04 — I1, I3, I4 as recommended, I2 against (the pipe; §2 is
-rewritten to it). Drives [E30](../stroom-shapeshifter-engine/ISSUES.md). §6 is the order.**
+Status (design 57, 2026-12-20): built (three phases, 2026-09-04); ruled 2026-09-04, I1, I3 and I4
+as recommended, I2 against (the pipe; §2 is rewritten to it); drives
+[E30](../stroom-shapeshifter-engine/ISSUES.md); §6 is the order. Current: the image (§1, I1), the
+pipe as the filter's input (I2), the locator into the image (§4, I4), the shared document and pool
+(I5). Not current: the held output and parse-and-forward (§2, §3 "Output side", I3), replaced by
+design 24 §5 phase 2 (D42); §2 "The window" and Phase 1 finding (1), by design 23 §5.1 and design
+54 §5.2 and §12; §3 "Encoding", by design 50 §17 A.
 
 Design 20 put Shapeshifter at the *front* of a pipeline: bytes in, events out, a parser
 element. This document is the other half: events in — from a DS3 parser, an XML parser, an
@@ -69,12 +74,16 @@ pipeline's thread — forwards what the engine produced. The engine is Stroom-fr
 none of the scope; the join is where its failure, if any, is re-raised where the pipeline can
 report it.
 
+*Superseded by design 24 §5 phase 2 (D42, 2026-09-04): no output is held; the worker's events, or characters for a text configuration, cross the queue as they are made.*
+
 **The output is still held whole in phase 1.** The reader parses the engine's output to
 forward it (I3), and the output is complete only when the run is; so phase 1 trades holding
 the input for holding the output. Phase 2's native path, which forwards events as the engine
 emits them, is what makes both ends stream — and it too must forward on the pipeline's thread,
 so it will hand the worker's events across the same join rather than call downstream from the
 worker. Named now so phase 2 does not discover it.
+
+*Superseded by design 23 §5.1 (2026-09-04) and design 54 §5.2 and §12 (built 2026-12-18): a record larger than the window is FATAL, not a warning; the matchers' hit-end decides, and a pass the window's end decided is run again after a refill.*
 
 **The window.** The streamed run reads in windows of the configuration's `buffer_size`,
 carrying the unconsumed tail across the edge, so a record image is never cut by where a read
@@ -93,6 +102,8 @@ same compiled factory — what differs is only where the bytes come from.
 `startElement` opens the element and its attributes, `characters` is content, `endElement`
 closes. At `endDocument` the buffer is the image.
 
+*Superseded by design 24 §5 phase 2 (D42, 2026-09-04): one path in `FilterRun`, the sink chosen by `structured()`; parse-and-forward is deleted.*
+
 **Output side.** The buffer goes through `ShapeshifterReader.parse` with the filter's
 downstream as the content handler — parse-and-forward, the path design 20 S7 keeps for every
 configuration, with the reader's error handling (engine messages and output-parse errors kept
@@ -103,6 +114,8 @@ have two output paths on day one.
 **Documents.** A Stroom filter sees `startDocument … endDocument` once per stream part. The
 engine runs once per document; a part that is not a document — a fragment stream — is the
 upstream's problem to wrap, as it is for every other filter.
+
+*Amended by design 50 §17 A (2026-12-06): the image is read as UTF-8 whatever the configuration declares; nothing is refused.*
 
 **Encoding.** The image is UTF-8 by construction. A configuration declaring another source
 encoding is describing bytes it will never see; the compiler's existing refusal covers it once
@@ -123,6 +136,8 @@ built.
 ---
 
 ## 5. What this does not decide
+
+*Amended by design 23 §3 and §4 Phase 2 (2026-09-04): a document is still the unit but is not held whole, its image streaming through the window. The rejection of matching the event stream stands for the filter; for records at a path over a reader's events see D57 and design 51 §2 M2.*
 
 - **Streaming.** A document is the unit (D37). A pipeline that needs a filter to work
   record-by-record on an unbounded stream needs a `SplitFilter` in front of it, as an XSLT
@@ -151,6 +166,8 @@ glued after DS3 produces exactly what it produces from the file DS3 would have w
 exit); the locator points at the image's lines; five thousand records through a 4 KB pipe;
 a worker that dies unblocks the writer and surfaces at the join. `TestShapeshifterFilter` in
 `stroom-app`: `DSParser → ShapeshifterFilter → XMLWriter` end to end.
+
+*Superseded by design 54 §5.2 and §12 (built 2026-12-18), finding (1) only: a template the window's end cut short makes the pass provisional, and it is run again after a refill, so an eater listed after a record no longer takes its head at a window's edge.*
 
 *Findings:* (1) An eater that can match the head of a record is unsafe under the streamed run.
 At a window's edge a record cannot match yet — its close is beyond the window — and an eater
@@ -266,9 +283,13 @@ against the streaming contract; its text-output path holds the output whole, whi
 round addresses. The pipe is being reconsidered as pipeline plumbing rather than an engine
 concern.*
 
+*Amended by design 24 §5 phase 2 (D42, 2026-09-04): the output round is design 24; the text path holds nothing, and the pipe stays as the filter's input plumbing (design 24 §3).*
+
 ---
 
 ## 7. Decisions — ruled 2026-09-04
+
+*Superseded by design 24 §5 phase 2 (D42, 2026-09-04), I3 and I2's last clause: one path for every configuration, the sink chosen by `structured()`, and no output held.*
 
 1. **I1 — the image is `XmlByteSink`'s serialisation**, as recommended: what an indenting
    `XMLWriter` and stepping show. Whitespace-only text between elements is lost; the faithful

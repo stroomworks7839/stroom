@@ -1,8 +1,15 @@
 # XSLT coverage matrix — what shapeshifter covers, can express, lacks, and refuses
 
-Status: living document, first drawn 2026-08-21, last scored 2026-08-27 at the close of
-[16-sequences-and-aggregation.md](16-sequences-and-aggregation.md)'s tranche — the one that
-closed the last gap family. Organised by the XSLT 2.0 specification's
+Status (design 57, 2026-12-20): historical record, partly superseded: the matrix for input read as
+bytes, first drawn 2026-08-21 and last scored 2026-08-27 at the close of
+[16-sequences-and-aggregation.md](16-sequences-and-aggregation.md)'s tranche, not rescored since.
+Its verdicts are not contradicted for byte input (design 52 §2.4), and §5's score is that day's. Not
+current: every instruction, counter and comparison spelling predates design 35 (§5 "The collapse",
+§6) and design 46 §3.4; lists, maps and sets exist (design 35 §5); for native readers shallow
+`copy`, copying through, `find` and `children` exist (design 52 §10 to §12), and the idioms as now
+spelt are design 52 §4.
+
+Organised by the XSLT 2.0 specification's
 own structure plus the XPath 2.0 function library (3.0 additions noted), because that is the
 same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 
@@ -21,13 +28,13 @@ same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 | Modes | **covered** | `mode` on templates and applies | events ✓, modes ✓ (a production stylesheet's two-mode walk, verbatim) |
 | Template priority / `next-match` / `apply-imports` | **out of scope** | list order *is* priority (D34); import trees are an authoring-composition feature with no engine analogue planned |
 | Named templates + `call-template` + params + defaults | **covered** | `call-template`, `with-param`, declared defaults | modes ✓ (call + named body; params/defaults still unproven) |
-| Tunnel parameters (2.0) | **gap** | scoped stores get close but do not pass silently through intermediate levels; awaiting a real case before any ruling | |
+| Tunnel parameters (2.0) | **gap** | scoped stores get close but do not pass silently through intermediate levels; awaiting a real case before any ruling | *Amended by design 35 §4 and §9 (2026-09-14): stores are gone; for "scoped stores" read declared variables, which a descendant execution shares. The verdict is not rescored.* |
 | `for-each` | **expressible** | a level dispatched over the selected content — iteration is what levels do | events ✓ |
 | `if` / `choose` / `when` / `otherwise` | **covered** | `if`, `choose`, plus `switch`, which XSLT lacks | nasty ✓ |
-| Variables / params | **covered** | captures, stores, `variable`, transform `name=` binding; per-match array indexing (`match_index`) exceeds XSLT's scalar variables | events ✓ |
+| Variables / params | **covered** | captures, stores, `variable`, transform `name=` binding; per-match array indexing (`match_index`) exceeds XSLT's scalar variables | events ✓ *Amended by design 35 §4 and §8 (2026-09-14): stores are gone; a variable is declared, and its scope is where it is declared.* |
 | `value-of` | **covered** | `value-of` with multi-part refs | events ✓ |
-| `copy-of` / deep copy | **expressible, proven** | subtree passthrough: the matched bytes re-emitted verbatim *are* the deep copy — mixed content, self-closed elements and all. Namespace fix-up remains **out of scope** (no tree) | computed_names ✓ |
-| `copy` (shallow) | **out of scope** | shallow-copy-then-rebuild-children is a tree operation; the byte model re-emits or re-writes, it does not graft |
+| `copy-of` / deep copy | **expressible, proven** | subtree passthrough: the matched bytes re-emitted verbatim *are* the deep copy — mixed content, self-closed elements and all. Namespace fix-up remains **out of scope** (no tree) | computed_names ✓ *Amended by design 52 X1 (§8; built §10.7, §10.8): over the native XML reader `copy` replays the record's kept events. The byte idiom stands.* |
+| `copy` (shallow) | **out of scope** | shallow-copy-then-rebuild-children is a tree operation; the byte model re-emits or re-writes, it does not graft *Superseded by design 52 X1 (§8; built §10.7 to §10.9): over a native reader's records `copy` and `on_no_match: "copy"` exist. Still refused over byte modes (52 §10.6 C4).* |
 | Literal result elements + AVTs | **covered** | literal text + refs anywhere, including inside attribute text | nasty ✓ |
 | Computed constructors (`xsl:element`/`xsl:attribute` with computed names) | **expressible, proven** | a name is just bytes from a ref | computed_names ✓ |
 | `xsl:text` / whitespace control | **covered** | literals are exact bytes; there is no whitespace stripping to control | events ✓ |
@@ -39,6 +46,11 @@ same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 
 ## 2. Sorting, grouping, keys — the hard block
 
+*Amended by design 35 §5 "The collapse" and §6 (2026-09-14): the mechanisms below are respelt, the
+verdicts unchanged. A store is a declared list; `key` and `key-get` are a map and `get`; `__index`,
+`__group_key`, `__group`, `__group_size` and `__match_count` are the functions `index()`,
+`groupKey()`, `group()`, `groupSize()` and `matchCount()`.*
+
 | XSLT | Verdict | Mechanism / idiom / reason | Case |
 |---|---|---|---|
 | `xsl:sort` | **covered, proven** (2026-08-27) | `sort` on a `for-each`: a list of keys, each with its own `as` cast and `order`, compared in order and stably. It reorders an `int[]` of the store's indexes rather than the values, so the entries stay where they are and `__index` still reaches parallel stores ([16](16-sequences-and-aggregation.md) §5) | sort ✓ |
@@ -48,6 +60,12 @@ same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 | `xsl:key` / `key()` | **covered, proven** (2026-08-27) | `key` builds the index; `key-get` reaches one entry by value and binds the hits as a sequence, so a miss binds an empty sequence a walk runs zero times rather than raising. One index builder serves both this and grouping — grouping walks every entry, a key reaches one | keys_lookup ✓ |
 
 ## 3. XPath semantics against matched content
+
+*Amended by design 35 §5, §6 and §9 (2026-09-14) and design 46 §3.4 (2026-11-12): `__match_count`,
+`__position` and `__last` are `matchCount()`, `position()` and `last()`; `sequence`,
+`distinct-values` and the folds are declared lists, sets and functions over a collection; no legacy
+comparison spelling is read, only `eq`/`ne`/`lt`/`le`/`gt`/`ge`. For records at a path see design 52
+§4. Verdicts unchanged.*
 
 | XPath | Verdict | Mechanism / idiom / reason | Case |
 |---|---|---|---|
@@ -63,7 +81,7 @@ same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 | Function family | Verdict | Mechanism | Case |
 |---|---|---|---|
 | `concat` | **covered** | multi-part refs |
-| `substring`, `substring-before/after` | **covered / proven** | `substring`'s base is **version-gated** (ruled 2026-08-27, superseding the 2026-08-21 documented-as-is ruling): 0-based below configuration version 5, 1-based from it — XSLT's own reading — with a start below 1 shrinking the window per XPath, an omitted start meaning "from the beginning" under either base, and a compile warning on any pre-5 configuration a bump would change. `substring-before`/`after` are now native instructions, **absent when the marker is missing** where XSLT returns `""` — the written output is identical, the testable value is not. [17](17-value-computation.md) §§6–7 | string_functions ✓ |
+| `substring`, `substring-before/after` | **covered / proven** | `substring`'s base is **version-gated** (ruled 2026-08-27, superseding the 2026-08-21 documented-as-is ruling): 0-based below configuration version 5, 1-based from it — XSLT's own reading — with a start below 1 shrinking the window per XPath, an omitted start meaning "from the beginning" under either base, and a compile warning on any pre-5 configuration a bump would change. `substring-before`/`after` are now native instructions, **absent when the marker is missing** where XSLT returns `""` — the written output is identical, the testable value is not. [17](17-value-computation.md) §§6–7 | string_functions ✓ *Ruled 2026-12-20 (design 57 Q6), not yet built: `substring` 1-based outright, the DS3 migration rewriting a version-3 configuration's calls; `version` will gate nothing.* |
 | `translate` | **covered** | `translate` |
 | `upper-case`, `lower-case` | **covered** | same names |
 | `normalize-space` | **covered** | `normalize-space`, plus `trim` |
@@ -72,14 +90,18 @@ same tree the W3C test suite hangs from. Every row carries one of four verdicts:
 | `string-length`, `starts-with`, `ends-with`, `contains` | **covered, proven** (2026-08-27) | all four are native value instructions now — `string-length` counts **code points**, the predicates bind `Bool`. The `matches`-condition idiom stays valid; what closed is length-as-a-value, and the three predicates as *values* rather than only as conditions | string_functions ✓ |
 | `format-number` | **covered, proven** (2026-08-27) | `format-number` with its picture compiled once, `DecimalFormat` under `Locale.ROOT` — which matches XSLT's default decimal format on the ordinary pictures and diverges at the edges (infinity renders `∞` where XSLT says `Infinity`), pinned as a documented divergence rather than discovered later | string_functions ✓ |
 | `format-dateTime`, date/duration arithmetic | **covered, proven** (2026-08-27) | the composed pair the 2026-08-21 ruling required, built: `parse-date` → a first-class `Instant` (epoch second, nanosecond, and the offset it arrived with, **inert** in comparison and arithmetic), `format-date` back out, patterns compiled once, `iso`/`epoch-millis`/`epoch-seconds` bypassing the formatter. Duration arithmetic falls out of the millis cast. The yearless syslog stamp — the case this row predicted would be hit first — takes its year from a **`reference` date supplied as data**, Stroom's nearest-year rule with the input made explicit, since the engine has no clock and must not acquire one. Measured **8.78× faster than Saxon**, with the disclosure that XSLT has no native nearest-year rule so the stylesheet builds one ([17](17-value-computation.md) §13) | dates ✓ |
-| `sum`, `count`, `avg`, `min`, `max` | **covered, proven** (2026-08-27) | all five as folds over a sequence, with the empty sequence answered as XPath answers it and not once: `sum(())` is **0** — a real total of nothing — while `avg(())` is **empty**, because a mean of nothing is not a number and zero would look like an answer. `min`/`max` take an `as` cast, since which of two values is smaller depends on whether you asked as text or as a number | aggregate ✓ |
+| `sum`, `count`, `avg`, `min`, `max` | **covered, proven** (2026-08-27) | all five as folds over a sequence, with the empty sequence answered as XPath answers it and not once: `sum(())` is **0** — a real total of nothing — while `avg(())` is **empty**, because a mean of nothing is not a number and zero would look like an answer. `min`/`max` take an `as` cast, since which of two values is smaller depends on whether you asked as text or as a number | aggregate ✓ *Amended by design 35 §5 "The collapse" (2026-09-14): the folds are functions over a collection, `count` being `size()`.* |
 | `number()` | **covered** | `number` |
 | `generate-id`, `id()`, `document()`, `doc()` | **out of scope** | identity and secondary documents are pipeline concerns (reference data), not transform concerns — Stroom itself agrees, via `stroom:lookup` living outside XSLT |
 | `current-dateTime()` etc. | **out of scope** | injecting wall-clock into a deterministic transform breaks golden parity by definition; Stroom feeds times through data or context |
 | `analyze-string` (2.0) | **expressible, proven** | a level of regex templates over a captured value | analyze_string ✓ |
-| `unparsed-text` (2.0), `xsl:evaluate` (3.0), streaming/accumulators (3.0), `xsl:try` (3.0), maps/arrays (3.0) | **out of scope / gap-by-ruling** | 3.0's streaming machinery solves a problem the byte engine does not have; `try` partially met by `emit-error`+`fatal`; maps/arrays await evidence |
+| `unparsed-text` (2.0), `xsl:evaluate` (3.0), streaming/accumulators (3.0), `xsl:try` (3.0), maps/arrays (3.0) | **out of scope / gap-by-ruling** | 3.0's streaming machinery solves a problem the byte engine does not have; `try` partially met by `emit-error`+`fatal`; maps/arrays await evidence *Amended by design 35 §5 (2026-09-14): lists, maps and sets are values of the language; "maps/arrays await evidence" no longer holds.* |
 
 ## 5. The score, and what it means
+
+*Amended by design 52 §2.4 (2026-12-16): the score below is the byte model's as counted 2026-08-27
+and is not recounted; design 52 re-asks the rows for native readers. The `substring` version gate it
+mentions is ruled to go (design 57 Q6, 2026-12-20, not yet built).*
 
 Counting the verdict column, exactly, across 46 rows: **27 covered, 7 expressible, 3 gaps,
 9 out of scope**, with **16 rows proven by a catalogue case**. The row count went up by one

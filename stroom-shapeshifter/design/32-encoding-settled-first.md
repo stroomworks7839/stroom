@@ -1,5 +1,13 @@
 # Design 32 — The encoding is settled before anything compiles
 
+Status (design 57, 2026-12-20): built (phases 1 to 4, 2026-09-10; §4 and §6 ruled the same day);
+current for when a run's encoding is settled, §1 to §3 describing the engine before it. Amended by
+design 50: §4's inheritance and conversion at the dispatch (§17 C and D), §5's "Binary input" (§16,
+a project that reads binary and declares no encoding sniffs nothing), §6's default (§17 B, a feed
+encoding Stroom declares, other than UTF-8, is read by). Read `CompiledMatch.Progressive`,
+`CompiledSteps` and "step" as the parts of the match's sequence (design 38 §3b; the step layer went
+with design 38 phase 4, D52).
+
 *Proposed 2026-09-10. Engine and the orchestration above it. Raised as: "we should sniff the
 encoding of the input before compilation if the user has not set a specific encoding", with an
 encoding sniffer, a decision about the default, and an answer for binary input.*
@@ -49,6 +57,8 @@ to be told in advance. This design is that answer, generalised and moved to wher
   there is nothing for a match kind to be inconsistent about.
 
 ## 4. The ruling: `AUTO` never reaches the compiler
+
+*Amended by design 50 §17 C and D (2026-12-06): a template that declares no encoding inherits it from the templates that hand it text, not always from the run, and text the engine makes is converted at the dispatch.*
 
 *Ruled 2026-09-10.* The encoding is **forced at compile time**. `AUTO` stops being something the
 compiler can be handed and becomes what it always described itself as — an instruction, belonging
@@ -102,6 +112,8 @@ patterns.
 - **Then the default**, which is a decision rather than a detection, and §6 is about it.
 - **And "this is not text at all"**, which is the JPEG question.
 
+*Amended by design 50 §16 (built 2026-12-05): a project that reads binary and declares no encoding is read as its bytes, nothing sniffed from them.*
+
 **Binary input.** `RAW` exists and maps every byte to a code point, so the vocabulary is there;
 what is missing is the decision to use it. A sniffer that sees a JPEG's `FF D8 FF`, a NUL byte in
 the first window, or a byte sequence valid in no candidate encoding should answer `RAW` rather
@@ -110,6 +122,8 @@ for binary, not a failure mode** — a configuration matching a JPEG's structure
 every byte being a character is exactly what it needs.
 
 ## 6. The default: UTF-8
+
+*Amended by design 50 §17 B (2026-12-06): under `auto`, a feed encoding Stroom declares, other than UTF-8, is read by; UTF-8 remains the default where nothing decides.*
 
 *Ruled 2026-09-10 — phase 2 — and the corpus was read before it was ruled rather than after.*
 

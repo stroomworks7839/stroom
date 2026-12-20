@@ -1,6 +1,16 @@
 # The adversarial audit ledger
 
-Status: working document, opened 2026-08-21. The audit's brief: correctness, hygiene,
+Status (design 57, 2026-12-20): closed; a historical record of the audits of 2026-08-21 to
+2026-08-26, closed by design 57 §5.1 Q13. Its entries are dated history, not current rules. The
+items it left open live elsewhere: the strict line-anchor lint at the root is fixed
+(53-checking-the-branch §10.2 S3-10); the lax eater's unreported skip is ruled and built
+(53-checking-the-branch §10.3 W9); the `__rec_` prefix is gone (00-decisions D48, amended
+2026-09-14); `Template.RegexFlags` is carried by design 55 §6 S15 (ruled, not built);
+`RefExpression.MatchIndex` is still pending and no later design carries it; the regex module's
+items are in its own ISSUES.md. The `ignore_errors` downgrade of § The closing audit was replaced
+by design 23 §5.1 and design 54 §9 Q5.
+
+Opened 2026-08-21 as a working document. The audit's brief: correctness, hygiene,
 javadoc, clarity, elegance, porting defects and inaccuracies — everything reading as
 deliberate blank-page Java, no porting artefacts, performance/issue comments kept.
 Eight parallel auditors swept all 91 main-source files (~19k lines); every finding below
@@ -140,6 +150,8 @@ only through a same-boot control at the baseline commit — the drift-control ro
 
 ## Verified still open after batch 5
 
+*Superseded by 00-decisions D48 (amended 2026-09-14) and design 55 §6 S15; closed by design 57 §5.1 Q13 (2026-12-20): the `__rec_` prefix is gone (D48 as amended); `Template.RegexFlags` is carried by 55/S15 (ruled, not built); `RefExpression.MatchIndex` is still pending, carried by no later design.*
+
 Re-checked against the working tree, not carried over on trust:
 
 - [resolved 2026-08-24] Gate harmonisation: landed as one designed change — see "R1 lands" below for what the benchmark gate caught on the way in.
@@ -167,6 +179,8 @@ nested groups to group(); and twelve of the regex module's sixteen, including th
 BytePattern javadoc cluster, the `Refs.varRef` fallback (fixed by documentation, which is
 what the finding asked for), and the KeyValue ignored-name surprise (documented; the lint
 idea was not pursued).
+
+*Superseded by 53-checking-the-branch §10.2 S3-10 and §10.3 W9 (2026-12-18), 00-decisions D48 (amended 2026-09-14) and design 55 §6 S15; closed by design 57 §5.1 Q13 (2026-12-20): the strict line-anchor lint counts the default mode at the root (53/S3-10); what a lax eater searches past is reported like any skip (53/W9); the `__rec_` prefix is gone (D48 as amended); `Template.RegexFlags` is carried by 55/S15 (ruled, not built); `RefExpression.MatchIndex` is still pending, carried by no later design.*
 
 **Still open — engine module:**
 
@@ -322,6 +336,8 @@ answer is only as wide as its test alphabet, and the audit that checked the alph
 the only thing standing between "fifty million misses a second" and "wrong about café".
 
 ## The closing audit (2026-08-24) — the fixes to the fixes, and the module's record closes
+
+*Superseded by design 23 §5.1 (2026-09-04), then design 54 §5.2 and §9 Q5 (2026-12-18), for the `ignore_errors` downgrade here and in the end-anchor programme's third HIGH above: a record larger than the buffer is FATAL whatever `ignore_errors` says, with a winning template or without; the probe byte stays for one question only, whether a window filled exactly to its capacity is the end of the input.*
 
 The last unreviewed diff in the tree was the audit-fix commit itself, so the eight angles
 ran once more over it. No correctness defect survived — the removed-behavior and

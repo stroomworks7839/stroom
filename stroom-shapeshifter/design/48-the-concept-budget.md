@@ -1,5 +1,11 @@
 # Design 48 — The concept budget: what rung 1 shows, and what it needs
 
+Status (design 57, 2026-12-20): built; C1 to C7, C9, C10, the nested adds and the Messages fold are built (§7), C8 is
+refused and the order notes withdrawn ("Against W4"). §7 is the ruling and §9 the current inventory, taken again
+on design 51's model; §3 and §4 are the inventory before the cuts. §3 to §7 say *guard* where design 51 M3 has
+`conditions` (§9 records the link's rename). "The gate" in §7 is the one action-counting rule (design 57 Q14);
+§8's think-aloud session is parked, not ruled (design 57 Q13).
+
 *Inventoried 2026-11-23, from the owner's concern about the editor's apparent complexity and the
 load of using it. §5 lists the cuts proposed, §5a what each would cost, and §6 checks them
 against rung 5. **Ruled the same day (§7).***
@@ -253,13 +259,13 @@ is not where the load comes from; it comes from what rung 1 shows and rung 5 doe
 
 | | Ruling |
 |---|---|
-| C1 | **Yes. Built 2026-11-23.** Empty sections are one line, `+ guard or limit · + declaration · + capture`: the guard's link is named for the limit too, which is what rung 5 sets, and it and the guard's own line open the workbench with them unfolded. Read only, an empty section is not shown. The clause list's `+ clause` gained the space it lacked, found once the shorter template brought it on screen. |
+| C1 | **Yes. Built 2026-11-23.** Empty sections are one line, `+ guard or limit · + declaration · + capture`: the guard's link is named for the limit too, which is what rung 5 sets, and it and the guard's own line open the workbench with them unfolded. Read only, an empty section is not shown. The clause list's `+ clause` gained the space it lacked, found once the shorter template brought it on screen. *Amended by design 51 M3 (§11.4 step 4e, 2026-12-14; §9 below): the guard is `conditions`, and the link reads `+ condition or limit`.* |
 | C2 | **Yes. Built 2026-11-23.** The role picker shows once another template shares the mode, or the template is already advance only. |
 | C3 | **Yes, amended by the gate. Built 2026-11-23.** Settings shows Project name, Encoding, Ignore errors and Buffer size; Version, Dispatch, Max sequence entries and Strict values fold under Advanced, which opens by itself when the dispatch or strict values are set. Buffer size was to fold too, and the gate refused it: rung 6 sets it, and opening Advanced cost that rung a click. |
 | C4 | **Yes. Built 2026-11-23.** The document row sits under no heading; `mode: default` heads templates in the default mode only beside a named mode, or where the heading has a note to say (§7, "Found in review"; ruled to stay, 2026-11-23). |
 | C5 | **Yes, narrowed, with another trigger. Built 2026-11-23.** A template's results — its row's count and heat bar, and the heading's run note — show once the run has tried it. `not tried` shows only where it was passed over: the run tried another template of its mode. Otherwise it reads as before any run, by its kind. A row's limit note stays. See "C5's trigger" below. |
 | C6 | **Yes. Built 2026-11-23.** The Variables pane folds away while no name is in scope at the cursor and opens when one is, unless the user has folded or opened it, which is kept. It starts folded: before the first run nothing told it there was nothing in scope, and it stood open and empty. |
-| C7 | **Yes. Built 2026-11-23.** The role help, the settings header, the Output and Variables empty texts, the sample's tip and the variables' section links say *match*. *Frame* stays in the crumb, and in what only a stepping author reads (the guard's verdict counts). |
+| C7 | **Yes. Built 2026-11-23.** The role help, the settings header, the Output and Variables empty texts, the sample's tip and the variables' section links say *match*. *Frame* stays in the crumb, and in what only a stepping author reads (the guard's verdict counts). *Amended by design 51 §11.4 step 4e (2026-12-14): the guard's verdict counts went with the guard.* |
 | C8 | **No.** Both template Adds stay. |
 | C9 | **Yes. Built 2026-11-23.** No Patterns section until the library has a part. |
 | C10 | **Yes, first. Built 2026-11-23.** The Input's empty text points at the panel's Data row, and no longer says a pasted sample is not kept. A card of a kind chosen from the list is taken without opening an empty line after it, which a typed line still does (design 47 A). A dispatch site is named by its template alone, its body position only where one template dispatches into the mode twice. |
@@ -271,6 +277,8 @@ re-run after each, and a cut lands only if no rung's action count rises (§5a). 
 each group.
 
 ### The gate
+
+*Ruled 2026-12-20 (design 57 Q14): this is the one counting rule, clears excluded; design 47 §7.22's counts, which count a clear, are to be restated in it.*
 
 Actions are counted mechanically off the step log of each rung's last stage (`results.json`): every
 `userEvent` click, double click, typed value, key press and option picked; hovers, clears, waits
@@ -365,6 +373,8 @@ earlier the same day among them, so a strict project of one mode has no heading 
 session can say whether an author is confused by it.
 
 ## 8. What this cannot tell us
+
+*Parked, not ruled (design 57 Q13, 2026-12-20): the think-aloud session with a DS3 author.*
 
 This is a count by someone who knows what every word means. It finds what is on screen
 before it is needed; it does not find what a newcomer misreads, which is the larger part of

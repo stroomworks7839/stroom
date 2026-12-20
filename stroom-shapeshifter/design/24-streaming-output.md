@@ -1,9 +1,13 @@
 # Streaming output: text is characters, structure is events, and nothing is parsed twice
 
-**Status: design, ruled 2026-09-04. Completes design 23's output round (its §3b); supersedes
-design 21 phase 1's parse-and-forward and amends design 22's byte path. D42. Built 2026-09-04;
-design 25 (D43) is ruled, its deferral lifted 2026-09-07, and its sink declaration landed the
-same day (phase 2) as the interface's default; nothing in this design's character sink changed.**
+Status (design 57, 2026-12-20): built (ruled and built 2026-09-04, D42), completing design 23's
+output round (its §3b), superseding design 21 phase 1's parse-and-forward and amending design 22's
+byte path. Current for output: text is `characters` events, structure is element events, nothing is
+parsed twice; the sink's UTF-8 is its declaration (design 25 §4, D43, 2026-09-07), nothing in the
+character sink changing. Not current: §2's "No refusal", withdrawn 2026-11-24 by §5 phase 1 (text
+before a non-writer is refused by name); the location mechanism of §2 and §3 for the parser
+element, on demand since design 56 §8; §3's `Unit.BYTES`, built as `Unit.EVENTS` (§5 phase 1);
+`OutputSink.of` (§4), removed by design 27 §6 ruling 8.
 
 Design 23 settled the input side of the streaming contract: the engine windows its input by
 `buffer_size`, and both pipeline elements feed it a stream. This document settles the output
@@ -29,6 +33,10 @@ today (an XSLT into a `TextWriter`): **the parser emits characters; the writer i
 sink's mouth.**
 
 ## 2. The contract
+
+*Superseded by design 24 §5 phase 1 (ruled and built 2026-11-24), the "No refusal" bullet: a text configuration is refused by name where any immediate target is not a writer (`TextTargets.check`).*
+
+*Amended by design 56 §8 (L2, built 2026-12-20), "One location mechanism": the parser element's locator places the innermost running match only when asked, and the filter stays eager (L2-F, not built); what a consumer reads is unchanged (design 56 §6 L2). A place is worked out from its offset (design 51 §2 M6).*
 
 - **A text configuration's output leaves the element as `characters` events**, one per
   emitter write, on the pipeline's thread, as the write happens. No buffer, no re-parse, no
@@ -62,6 +70,8 @@ sink's mouth.**
 
 ## 3. What is built
 
+*Amended by design 24 §5 phase 1 (2026-09-04) and design 56 §8 (L2, built 2026-12-20): `CharacterSink` is `Unit.EVENTS` as built; `LiveLocatingHandler` is deleted, the reader handing on an `AskedLocator`, and only `FilterRun` keeps a live locator.*
+
 **In the engine — `CharacterSink`**, an `OutputSink` of `Unit.BYTES` whose `write` decodes
 the bytes as UTF-8 and delivers them to a `ContentHandler` as `characters`. The decoder
 carries an incomplete sequence across writes (the mirror of the pipeline's `ReaderBytes`, which
@@ -92,6 +102,8 @@ configuration in front of a `TextWriter` and an appender, its bytes compared who
 the fixture's golden, over an input large enough to cross several windows.
 
 ## 4. What changes for the tests
+
+*Amended by design 27 §6 ruling 8: `OutputSink.of` is removed; the byte sink is constructed by name, `new XmlByteSink(out)`.*
 
 - `ShapeshifterReaderErrorsTest`'s two pins on the parse of the output — ill-formed output
   reported against the output line; output that is not XML is one fatal and no elements — are

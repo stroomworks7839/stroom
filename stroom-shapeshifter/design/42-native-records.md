@@ -1,5 +1,7 @@
 # Design 42 — Native records: a parser yields records, each record is a match, its fields are its groups
 
+Status (design 57, 2026-12-20): built (phases 0 to 3), then its model replaced; phase 4 (Avro, protobuf) is plan only, to come as plug-ins (design 50 S8). Not current: the format arms, the `record` kind and `select` with `fields` on a template (§2, §2b, §3, rulings 1, 1b, 9), replaced by design 50 §4.5 and then design 51 §5.1 and §6.1 (a reader is a `call`, its templates `path` matches); guards (§2a, ruling 8), by `conditions`, design 51 §6.3 and §6.4; the one formats module (§4, ruling 3), by design 50 §5a; whole-buffer reading, `Run.STREAM_ROOT_LIMIT` and phase 5 (§3, §9b, ruling 5), by design 50 §16; the json form (§9c), by design 51 §11.5 step 5c; group 0 (ruling 2, X5), amended by design 52 §7.4. Current: the route grammar and the format rulings P1 to P5, PQ1 to PQ4, X1 to X4, X6 and X7, the plain maps and lists a reader fills, "capture above, dispatch below" (design 51 §6.6) and §10's table, less its deeper projection, built as design 51 §6.7 (M15). §§9 to 9e are the build record.
+
 *Proposed 2026-09-17, from design 40's readings and the owner's question: "what options do
 we have to bolt a JSON parser to the front of our system? ds-rs originally had bolt-ons for
 native Avro, Parquet and protobuf." Ruled the same day, eleven questions in §8 (D57), two of
@@ -46,6 +48,10 @@ been built, not because the shape was wrong. This design is that shape, built pr
 one seam rather than three kinds.
 
 ## 2. The model
+
+*Superseded by design 50 §4.5 (step 2d, 2026-12-05), then design 51 §5.1 and §6.1 (2026-12-08): no format is named on a template; a reader is a `call` whose events are dispatched to `path` templates, which list no fields. A field is read as a label (ruling 6 as amended), so `{"field": …}` in the examples is not read. What a record's values are stands.*
+
+*Amended by design 52 §7.4 (F3, 2026-12-16): group 0 is the record itself, however it was built; its text, the image described below, is `image()`.*
 
 **Every native format is a tree, and a native template selects nodes in it.** JSON is one
 value with objects and arrays inside; XML is elements; Avro is records within records;
@@ -165,6 +171,8 @@ the native readers for those formats are for what templates cannot express, not 
 
 ## 2a. Hierarchy, and the line against XPath
 
+*Amended by design 51 §6.4 (M3, M8, M9, 2026-12-08; guards removed in step 4e, 2026-12-14): there is no guard; a test on a value is `conditions` in the match, an `if` test that can neither write nor change anything. The route stays positional, and "capture above, dispatch below, decide in the body" stands (design 51 §6.6). The examples' format arms, `record` kind and `field` captures are replaced as §2 is marked.*
+
 **Nesting is the same three ops used three times.** An order with its items:
 
 ```
@@ -246,6 +254,8 @@ memory it uses a choice the configuration shows.
 
 ## 2b. Worked: what each template sees, and what a variable is
 
+*Superseded in spelling by design 51 §5.1 and §6.1, as §2 is: the reader is a `call`, each template a `path`, and a field is read as `{"label": …}` (ruling 6 as amended). What each value is stands.*
+
 No node type reaches a body. What the reader gives a template as its match is its groups, and
 they are the engine's existing typed values. One
 document:
@@ -295,6 +305,8 @@ variable is an integer, bytes, a double, a boolean, a map or a list — the kind
 left that is not a value it already knows.
 
 ## 3. Compilation and execution
+
+*Amended by design 50 §4.2 and §4.5 (step 2d, 2026-12-05): `CompiledMatch.Native` and the reading per template are gone, one reading per dispatch; by design 51 §11.4 step 4b1 (2026-12-10): the `record` kind is a `path`; and by design 50 §16 (phase 3, 2026-12-05): readers read forward from a stream, so native templates no longer run whole-buffer and phase 5 is not owed. The Errors paragraph stands.*
 
 `CompiledMatch.Native(RecordReader reader, int groupCount)` beside the regex, the pattern
 tree, the sequence and the delimiter; and `CompiledMatch.Record(route, int groupCount)`
@@ -360,6 +372,8 @@ or none, leaves everything beneath it unplaced rather than placed wrongly. A rea
 throws through the level.
 
 ## 4. Where the readers live
+
+*Amended by design 50 §5a (S9, step 1b, 2026-12-04): a module and a package per format, the shared formats module gone; formats are registered by Guice multibinding (design 50 S7) and reached by `call` (design 51 §5.5, M20).*
 
 The engine module defines the seam and holds no reader: `RecordReader`, `Records`, and a
 `FormatRegistry` — a compile-time input exactly as `FunctionRegistry` is (design 26): built
@@ -459,18 +473,18 @@ it, and are marked.
 
 | # | Question | Ruling |
 |---|---|---|
-| 1 | The model surface | **Fitted arms**: one sealed variant per format with its own typed fields and checked JSON keys, one `CompiledMatch.Native` in the graph. |
-| 1b | How a record's groups are named | **Both**: a reader with a schema numbers groups from it; a schemaless one takes the configuration's list; with lazy slices `fields` is derived from what the body reads and an explicit list is an assertion of shape and order. |
-| 2 | Group 0 for containers and columnar files | **Absent is allowed**; byte-framed formats keep the record's slice. |
-| 3 | Where readers live | **A `stroom-shapeshifter-formats` module**, one sub-package per format, one public registration class each, the rest hidden. Parquet's own module if Hadoop's weight says so, at phase 2. |
+| 1 | The model surface | **Fitted arms**: one sealed variant per format with its own typed fields and checked JSON keys, one `CompiledMatch.Native` in the graph. *Superseded by design 50 S1 and S8 (the arms removed, step 2d), then design 51 M16 and M20: a reader is a `call`.* |
+| 1b | How a record's groups are named | **Both**: a reader with a schema numbers groups from it; a schemaless one takes the configuration's list; with lazy slices `fields` is derived from what the body reads and an explicit list is an assertion of shape and order. *Amended by design 51 §11.4 step 4b1: a path lists no fields; its fields are the labels its body reads.* |
+| 2 | Group 0 for containers and columnar files | **Absent is allowed**; byte-framed formats keep the record's slice. *Amended by design 52 §7.4 (F3): group 0 is the record however it was built; its text is `image()`.* |
+| 3 | Where readers live | **A `stroom-shapeshifter-formats` module**, one sub-package per format, one public registration class each, the rest hidden. Parquet's own module if Hadoop's weight says so, at phase 2. *Amended by design 50 §5a (S9): a module and a package per format.* |
 | 4 | First formats | **JSON, then Parquet**; XML third as the correctness phase; Avro and protobuf readers when a configuration needs what they add. |
-| 5 | Whole-buffer or streaming | **Whole-buffer first, to establish the contract and mechanism — and streaming as a committed phase, not on demand**: large inputs cannot be held whole. *Changed the design*: §7's phase 5 is owed, and the slice contract must say a record's bytes stay resident for the record's life, which is design 23's window contract for text applied to a record. |
+| 5 | Whole-buffer or streaming | **Whole-buffer first, to establish the contract and mechanism — and streaming as a committed phase, not on demand**: large inputs cannot be held whole. *Changed the design*: §7's phase 5 is owed, and the slice contract must say a record's bytes stay resident for the record's life, which is design 23's window contract for text applied to a record. *Amended by design 50 S8 (2026-12-04): phase 5 became design 50's phase 3, built there (design 50 §16).* |
 | 6 | The `field` source | **Returns**, compiled to a group number as a label is. **Amended 2026-11-26: a record's fields are its labels**, `{"label": "age"}`; no second spelling. |
 | 7 | XML as a native format | **Yes — and with new fixtures beside the existing ones**, not a move: both mechanisms stay tested and the corpus grows. *Changed the design*: §7's phase 3 adds fixtures rather than moving `xml_to_json` and `win_sec_xml`. |
-| 8 | Selection by position only | **A route, never a query**; every decision about a value in a guard or a body; the `select` grammar fixed here and grown only by a ruling. |
-| 9 | One format-free `record` kind beneath the reader | **Yes**; format arms only where a reader opens bytes. |
+| 8 | Selection by position only | **A route, never a query**; every decision about a value in a guard or a body; the `select` grammar fixed here and grown only by a ruling. *Amended by design 51 §6.4 (M3, M8, M9): `conditions` in the match replace the guard; the route stays positional.* |
+| 9 | One format-free `record` kind beneath the reader | **Yes**; format arms only where a reader opens bytes. *Superseded by design 51 §6.1 (M17): `record` goes, a `path` of one step; the format arms went with design 50 S8.* |
 | 10 | Records as structured slices | **Yes**: a map or list over the record's bytes, decoding on access, memoised, read-only, the collections made interfaces; the per-format implementations hidden in their packages. **Amended 2026-11-24: plain engine lists and maps, filled by the reader; the collections stay final classes. Slices are §10's.** |
-| 11 | The projection | **Kept as the eager option**, derived by the compiler, for readers that want demand up front and where most of a record is read. **Amended 2026-11-24: it is how every reader reads, one level deep — the fields a template uses. Deeper is §10's.** |
+| 11 | The projection | **Kept as the eager option**, derived by the compiler, for readers that want demand up front and where most of a record is read. **Amended 2026-11-24: it is how every reader reads, one level deep — the fields a template uses. Deeper is §10's.** *Amended by design 51 §6.7 (M15): a reader is told the paths read, and builds nothing else.* |
 
 ## 9. Phase 0, in steps — proposed 2026-11-24, redone the same day for plain values
 
@@ -672,6 +686,8 @@ anywhere, the tests' included, reads JSON. The engine's tests take the formats m
 dependency, ready for 1e's fixtures. `TestShapeshifterFormats` runs one json project through a
 pipeline's parser, `validate` and `preview`; with the registry emptied, all three fail.
 
+*Superseded by design 50 §16 step 3e (2026-12-05): `Run.STREAM_ROOT_LIMIT`, the held input and its FATAL are gone; a root is read forward, or from a source that seeks, which the caller provides (design 51 M1).*
+
 Registering JSON made reachable what §3's whole-buffer rule leaves open in production: a json root
 reads its stream whole, and nothing bounded that. A streamed run whose root reads records now holds
 its input whole up to `Run.STREAM_ROOT_LIMIT`, 256 MiB (ruled 2026-11-28), read as it arrives so a
@@ -752,6 +768,8 @@ something does.
 | P5 | Where the native fixtures and benchmark rows live. | **In the existing corpus and `EngineBenchmark`**, the engine's tests depending on the formats module (a test dependency, no cycle), rather than a second runner in the formats module. |
 
 ## 9c. The json match's form, in steps — proposed and ruled 2026-11-28
+
+*Superseded by design 50 §15 Q-P4 (step 2d, 2026-12-05): the editor's reader kinds went with the arms; then by design 51 §11.5 steps 5a and 5c: the picker offers `path`, and a reader is authored on the call card.*
 
 S1 held the form back until a reader existed to design it against; phase 1 built one, and this
 is the form (design 43's `NativeMatchPresenter`, 42.x). It was sized against the editor as 0d left
@@ -1187,7 +1205,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 | X2 | How does an element become a value? | **A map**: each attribute a member `@name`, its text; each child element a member by its name, a list when the name repeats among its siblings and the one value when it does not; an element with no children and no attributes its text, an empty one `""`; the text of an element that has children as well a member `#text`, its runs joined. This is the shape every XML-to-JSON mapping arrives at, and its known cost is that one `<item>` and two are differently shaped: X3's step meets that. |
 | X3 | What does a route mean in XML? | **JSON's grammar, read over X2's value**, starting at each document's root element: `Event[*]` is each `Event` child of the root. **One rule more**: `[*]` over a value that is not a list is that one value, so `Event[*]` reaches one `Event` or many alike, which is the case X2's shape makes common. A step may name an attribute (`@Name`). Nothing like XPath's predicates or descendants (ruling 8): a decision about a value is a guard's. |
 | X4 | What is an input? | **The documents in turn, as JSON's top-level values are (P2)**: a root element, then another, each with or without its own declaration, whitespace between them nothing. `xml_to_json`'s input is one a line. |
-| X5 | What is group 0? | **The record's bytes as they stand in the input** (ruling 2: XML is byte-framed, so it keeps its slice), not a serialisation. The cost is that a slice of an element inside a default namespace does not declare it; a body that hands group 0 to another reader gets the text the feed held, which is what Stroom's own XML steps would see. |
+| X5 | What is group 0? | **The record's bytes as they stand in the input** (ruling 2: XML is byte-framed, so it keeps its slice), not a serialisation. The cost is that a slice of an element inside a default namespace does not declare it; a body that hands group 0 to another reader gets the text the feed held, which is what Stroom's own XML steps would see. *Amended by design 52 §7.4 (F3): group 0 is the record; the bytes as they stand are `image()`.* |
 | X6 | Bytes or text? | **Text, as JSON is**: the feed's encoding decodes it, as every text format's is, and the declaration's `encoding` is not obeyed; a declaration that names another encoding than the one the text was decoded by is not an error. The alternative, obeying the declaration, would make XML the one text format whose encoding a feed cannot set. |
 | X7 | What is a name? | **The local name; a prefix and the namespace are not part of it.** `win_sec_xml`'s events are in Microsoft's default namespace and no configuration in the corpus distinguishes two namespaces. A field `ns:name` is refused when the model is read, so that a later ruling can give it a meaning. |
 
@@ -1422,8 +1440,10 @@ it back, taken from a reader that exists.
 |---|---|---|---|
 | **Structured slices**: a map or list over the record's bytes, a member decoded when it is asked for and kept | time and memory on a named member that is large and little used | an implementation for each format and kind, read-only rules, and the next row | phase 1's or 2's profile showing decode of members nothing read |
 | **The collections opened** to other implementations, as interfaces or as abstract classes | nothing itself: slices need it | a type test at every reference, on every configuration. Against an interface it is the slower one (design 37 §7); against an abstract class it should be near a final class's, and is not measured | slices, and only with the type tests and the suite's rows read for both shapes first |
-| **The deeper projection**: the demand followed through `get` with a literal key and into the `record` modes beneath a field | reading the parts of a named member that are not wanted | a walk over the whole mode graph, and a tree of names for every reader to honour | a record whose named members are wide and whose templates use little of them — Parquet's nested columns are the likely first |
+| **The deeper projection**: the demand followed through `get` with a literal key and into the `record` modes beneath a field | reading the parts of a named member that are not wanted | a walk over the whole mode graph, and a tree of names for every reader to honour | a record whose named members are wide and whose templates use little of them — Parquet's nested columns are the likely first *Superseded by design 51 §6.7 (M15; §11.3 step 3f, 2026-12-09): a reader is told the paths read, followed through `get` and a dispatch the compiler can follow.* |
 | **Taking a reader's collection rather than copying it** when a capture stores it whole (`VarRegistry.adopt` is the move) | one deep copy for each captured structure | the proof that nothing else reads the group afterwards | the copy showing in a profile |
 | **A record's maps reused** for the next record | allocation | knowing that nothing kept them, which storing by copy already makes nearly true | allocation showing in a profile |
+
+*Superseded by design 50 S8 and §16 (2026-12-05): streaming was built as design 50's phase 3.*
 
 Streaming is not here. It stays phase 5, owed by ruling 5.

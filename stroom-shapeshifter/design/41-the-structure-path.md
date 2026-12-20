@@ -1,5 +1,7 @@
 # Design 41 — The structure path, censused and cut
 
+Status (design 57, 2026-12-20): built; a historical measurement record of 2026-09-17, and nothing in it is replaced: the cuts of §2 and §6 are in the code and every ruling here still holds. The scratch list of §2 cut 3 is named `Body.scratchInputs` now. §3 and §3a re-read design 40's first XML and JSON readings, and §6 answers design 40 §6; the readings themselves are of that day.
+
 *Proposed and built 2026-09-17, on the owner's "let's chase" after design 40 read the engine
 at 300 ns and a kilobyte per structural event it emits — 1.5× behind Xerces, 3.3× behind
 Woodstox, 14× behind Jackson, on parses where the matching was already a scan plan. Design

@@ -1,12 +1,22 @@
 # Design 44 — The workbench: one kind, a sample, and a library of parts
 
+Status (design 57, 2026-12-20): built; a dated build log, each section the editor as built that
+day and current where no later section or design replaced it. `XPresenter` names read as the
+component and controller of that name since the rebuild of 2026-11-10 (`stroom-gwt/UI-GUIDE.md`).
+Replaced within this design: §5c's placing by §5e, §5d by §5f, §5j's conditions 2 and 3 by §5q,
+§5s and §5t, §5s's inferred kind by §5t. Replaced by later designs: §1's match kinds (design 51
+§6.1), the guard (design 51 M3: `conditions`), §5l's chunked root (design 53 W11), when the role
+picker and Patterns show (design 48 §7 C2, C7, C9), the template and mode dialogs (design 47 §3 B).
+Ruled and not built: a second source template refused (§5m; design 57 Q13), sample edits undone
+(§5s; design 57 Q8). Withdrawn: `onSkip` (§5g; design 57 Q13).
+
 *Proposed 2026-09-21, from the owner's first sitting with the workbench in a browser: "the
 pattern workbench has no sample input and there is nowhere to click to ok/cancel pattern
 changes"; the tab bar not following a click after a conversion; "I think the type should be a
 drop down selection as tabs make it seem more like these are different areas to configure
 rather than the choice of match type"; and, on composition, "how would we compose with
 combinators, e.g. combine regexes into a composite pattern?" §1 built the same day; §2 and §3
-planned.*
+built 2026-09-21.*
 
 Design 18 §5.6 is the design of the workbench; design 43 §4 placed it in Stroom as
 presenters and built it through phases A2 and B. This design takes three things the first
@@ -25,6 +35,10 @@ and `print` go to the engine), and `setTemplate` had a rule "if Other is open, s
 that ran on the reply while the outgoing tab was still the selected one, so Regex → tree →
 parts → Other → Regex left the body on Other until a second click found the match already a
 regex and simply showed it.
+
+*Superseded by design 51 §6.1, M11, M17 and M19 (built 2026-12-12, §11.5 step 5a): the picker
+offers the byte kinds (regex, pattern tree, parts, delimiter), `path`, `value`, `source` and `all`;
+a named template has no match and is shown apart.*
 
 **The shape now.** `MatchEditorPresenter` has a view of its own: a **Match kind** picker —
 regex · pattern tree · parts · delimiter · source · all · named (`MatchKind`, which is also
@@ -67,7 +81,7 @@ that had no form, and every kind has one now.
 question came back): the workbench is not modal — clicking another template retargets it in
 place — so a draft that Cancel could discard would be a trap the moment the author browsed
 away. Every field commits live, as everywhere else in the editor; regret is answered by
-global undo (design 18 Q10, ruled *yes, in B*, still unbuilt), not by a per-surface Cancel.
+global undo (design 18 Q10, ruled *yes, in B*, built 2026-11-24 as design 49), not by a per-surface Cancel.
 
 ## 2. The sample and the live matches — built 2026-09-21
 
@@ -379,6 +393,9 @@ no longer there. The token is a counter, not a bookmark — the same contract St
 
 ## 5c. Stepping the matches, from where the run leaves you — built 2026-09-22
 
+*Amended by §5e (2026-09-22): the step buttons are at the right edge of the crumb row, not its
+head; and by §5f: "Skip data" is a role picker on the strip, not a tick in a dialog.*
+
 *From the owner: "after running with a line splitter there is no control to step line matches",
 and then "I don't see any ability to navigate matches across the data".*
 
@@ -446,6 +463,9 @@ the buttons stay with it. The keyboard is unchanged (`Alt+Shift+←/→` whole i
 down), and a segment's own ◀ ▶ still appear on hover for the within-parent scope.
 
 ## 5d. Skipping is a tick in the open — built 2026-09-22
+
+*Superseded by §5f (2026-09-22): the tick is a role picker, a record or advance only, and the
+dialog's copy of the bit is gone; what the body and the captures do under it stands.*
 
 The `Line` template matched 1001 times and framed nothing, because a new template was created
 as an eater. The default is fixed (§5c) and the field relabelled from "eater" to **skip data**,
@@ -517,6 +537,9 @@ keyboard are all unchanged; only the order across the row is.
 
 ## 5f. The role is a choice, not a tick — built 2026-09-22
 
+*Amended by design 48 §7 C2 and C7 (built 2026-11-23): the role picker shows once another template
+shares the mode, or the template is already advance only; its help says match, not frame.*
+
 Three names were tried for D36's `consume` marker and all three misled, because each described
 an action on the data — *eater*, *skip data*, *advance only as a switch* — when the marker
 describes **what a match is for**. Both roles find the match, advance the cursor by it and run
@@ -551,6 +574,9 @@ rounds of "I can't see the checkbox" happened. An edit carries the role through 
 
 ## 5g. What the UI owes the runtime — ruled 2026-09-22
 
+*Withdrawn (design 57 Q13, 2026-12-20): `onSkip` is withdrawn for now and is not built; the rest of
+the section stands.*
+
 Asked whether the editor should run advance-only templates differently from a real run.
 **No.** The trace is a record of what happened, and a trace that quietly reframed skipped spans
 as records would put an asterisk on every count in the strip.
@@ -571,6 +597,10 @@ forces `consume=false` (`Templates.experiment`), so a candidate can be seen whil
 authored. It is one template, explicitly an experiment, and labelled as one.
 
 ## 5h. The strip's left column — built 2026-09-22
+
+*Amended by design 51 M3 and §11.5 step 5b (2026-12-12; the guard removed in §11.4 step 4e,
+2026-12-14): the guard row is the conditions row; and by design 48 §7 C1 and §9: empty, it is one
+line with the declarations and captures, `+ condition or limit · + declaration · + capture`.*
 
 Four rows, four keys, one column. `.key-label` was `min-width: 44px`, which fits MATCH and
 BODY but not MATCH IS, so that row's control started further right than the others; and
@@ -629,6 +659,10 @@ failure in the editor left its dialog dead. `NamePresenter` had it right all alo
 `e::reset` as its alert's callback. All fourteen now reset.
 
 ## 5j. The document remembers where the data was — ruled and built 2026-09-23
+
+*Amended by §5q (2026-09-24: condition 3 reversed, pasted text is kept and exported), §5s (editing
+pasted text dirties the document, against condition 2) and §5t (which sample is in use is kept, as
+`sampleKind`); conditions 1 and 4 stand.*
 
 Design 18 **Q2** (ruled 2026-08-28) says data is never the document's, and lists what that
 buys: no size cap, no staleness against a moved feed, and no *"exported config quietly carrying
@@ -722,6 +756,11 @@ rather than done on a guess: `MatchKind.SOURCE`'s note should say what the kind 
 only that it matches once; and the panel's document row should point at the source template when
 the project has one, and offer to create it when it does not.
 
+*Superseded by design 53 W11 (`53-checking-the-branch` §10.3 and §10.8 S3-14, 2026-12-18; design 54
+§2): `any` and `classify` are refused as the input's dispatch, and the chunked root and its
+accumulation guard are deleted, so a root template's declarations last the run, unqualified. This
+paragraph and the next describe the deleted mechanism.*
+
 **A correction to the first draft of this section.** It said a declaration on a root-mode
 template has chunk lifetime, and left that unqualified. That is wrong, and the owner was right to
 challenge it. `Run.dispatchInput` reads
@@ -741,6 +780,9 @@ and nothing warns. That is worth a compiler warning some day; it is not the trap
 first described, and it is not something the editor needs to shout about.
 
 ## 5m. The panel has three sections — built 2026-09-23
+
+*Amended by "Four sections" below (2026-11-20) and by design 48 §7 C9 (built 2026-11-23): there is
+no Patterns section until the library has a part.*
 
 The panel listed a `data` group, a `document` group holding a row named after the project, then
 the templates by mode, under a pane title reading PROJECT. Two problems. The row called
@@ -816,8 +858,14 @@ template that had failed to match. That is the opposite of what this one is, so 
 of `roots` explicitly, so listing it there contradicted the engine; a DS3-migrated project used to
 show it twice over, once as `document` and once as an ordinary root row.
 
+*Ruled 2026-12-20 (design 57 Q13), not yet built: a second source template is refused at compile,
+naming both.*
+
 Still open, and named rather than guessed at: `RootPlanner` takes `findFirst()`, so a **second**
 source template is silently ignored. That should be a compile refusal, and is not one yet.
+
+*Amended by design 48 §7 C9 (built 2026-11-23): the Patterns heading is not shown until the library
+has a part.*
 
 **Four sections, two of which fold — ruled and built 2026-11-20.** The three headings were drawn
 three ways: SETTINGS and DATA large and light, TEMPLATES small and bold, and the parts of the
@@ -932,6 +980,9 @@ sibling cards can be equal and searching for the moved one afterwards finds the 
 The GWT draft compile caught the last of it: `int[].clone()` is not emulated, `Arrays.copyOf` is.
 
 ## 5p. The workbench takes the quadrant — built 2026-09-23
+
+*Amended by design 51 M3 and §11.5 step 5b (2026-12-12): "Guard and limits" below is the conditions
+and limits pane (`ConditionsAndLimits`); the guard itself went in §11.4 step 4e (2026-12-14).*
 
 Opening the workbench hid the crumb, input and variables and put the workbench in the strip's
 cell, leaving the output pane beside it. That pane answers *"what did the selected frame write in
@@ -1191,6 +1242,10 @@ which is the check that was missing: every directory segment in the zip has a si
 `<segment>.node`.
 
 ## 5s. The pasted sample is the author's, and is kept — built 2026-09-24
+
+*Amended by §5t (2026-09-24): which sample is in use is not inferred from the reference; both are
+kept and `sampleKind` says which. Ruled 2026-12-20 (design 57 Q8), not yet built: edits to the
+sample text enter undo history (design 49).*
 
 Two refinements to §5q, from using it.
 
@@ -1646,7 +1701,7 @@ left in the working tree for review.
 | Q4 | Per-node spans in the sample (2b)? | **Only if 2a is not enough**: labelled nodes are groups and get spans for free; the rest cost a second compile. |
 | Q5 | A `match` endpoint, or the trace? | **The trace, built 2026-09-21** (§2): the run reports its groups; the sample is a one-template `preview`. |
 | Q6 | The tree's look: restyle the list, or rebuild on Stroom's tree widgets? | **Rebuild, 2026-09-22** (§4): a restyled list still reads as a foreign idiom. |
-| Q7 | Keep a wire form beside the rows? | **No, 2026-09-22** (§4): only where the rows cannot say it, which is the guard alone. |
+| Q7 | Keep a wire form beside the rows? | **No, 2026-09-22** (§4): only where the rows cannot say it, which is the guard alone. *Amended by design 51 M3 and §11.5 step 5b: the guard is the template's `conditions`, whose test keeps a wire form for what the rows cannot say.* |
 | Q8 | Which picker for the stream door? | **Stepping's** (§5, the owner, 2026-09-22): `SteppingMetaListPresenter`, so the editor and the stepping mount name a record the same way. |
 | Q9 | The navigator's back and forward: its own arrows, or the browser's? | **The browser's** (§5b, the owner, 2026-09-22), which is what design 18 §5.3 had asked for. |
 | Q10 | The chooser: a dialog from the crumb, or a page of the project? | **A page** (§5a, the owner, 2026-09-22), reached from the panel above the templates. |
