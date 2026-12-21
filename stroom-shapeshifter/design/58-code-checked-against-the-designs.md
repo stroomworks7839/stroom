@@ -1,8 +1,8 @@
 # Design 58 — The code checked against the designs
 
 Status: check done 2026-12-20 (design 57 pass 2); §5.1 ruled 2026-12-20, every question as
-proposed (§5.2). Steps 1 and 2 are built (§5.3, §5.5, 2026-12-20); steps 3 to 5 are
-not.
+proposed (§5.2). Steps 1 to 3 are built (§5.3, §5.5, §5.6, 2026-12-20 and 21); steps 4
+and 5 are not.
 
 ## 1. Why, and how
 
@@ -254,3 +254,21 @@ text, which expected it true in any condition, was read, not run. Nothing is owe
 **Not checked by the gate:** `PatternJson` and `JsonFields` are also compiled by GWT for the
 editor; the constructs used there are ones those files already used, but `gwtCompile` was not
 run.
+
+### 5.6 Step 3, built (2026-12-21)
+
+- **K11** `FilterRun.Event` gains a processing-instruction kind, its target as the local name and
+  its data as the characters, and the filter's enqueuer forwards one as it does any other event. A
+  filter whose configuration reads `<b><r>x<?p d?>y</r></b>` from a value with the XML reader and
+  copies `r` now hands on `x`, the instruction, then `y`; before, the instruction was dropped and
+  the two texts arrived as one (`FilterRunTest#aCopiedRecordKeepsItsProcessingInstructionThroughAFilter`,
+  failing first).
+- The two sinks without structure are pinned refusing a comment and a processing instruction by
+  name (`CharacterSinkTest#structureIsRefused`, the new `ByteSinkTest`).
+
+**Q15, ruled 2026-12-21 (found by the review).** The input side drops a processing instruction
+from the filter's own upstream (`ShapeshifterFilter.processingInstruction`, `EventImage`), so the
+image a filter matches holds none and no copy can keep one an XMLParser or XSLT upstream produced.
+Design 52 §10.8 justified this by the pipeline writer writing none, which is not so. Ruled: keep
+the drop, stated as a decision about the image, which is what configurations match; `EventImage`'s
+javadoc and 52 §10.8 say so. No code changes.

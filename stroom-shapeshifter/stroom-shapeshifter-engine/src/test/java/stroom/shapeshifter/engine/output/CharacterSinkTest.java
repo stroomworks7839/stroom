@@ -80,6 +80,13 @@ class CharacterSinkTest {
                 .isInstanceOf(OutputSink.StructureException.class)
                 .hasMessageContaining("does not carry structure");
         assertThatThrownBy(() -> sink.startAttribute("a")).isInstanceOf(OutputSink.StructureException.class);
+        // Nor what only a copy writes (design 52 §10.4)
+        assertThatThrownBy(() -> sink.comment("c"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessageContaining("does not carry structure: comment");
+        assertThatThrownBy(() -> sink.processingInstruction("p", "d"))
+                .isInstanceOf(OutputSink.StructureException.class)
+                .hasMessageContaining("does not carry structure: processingInstruction");
     }
 
     @Test

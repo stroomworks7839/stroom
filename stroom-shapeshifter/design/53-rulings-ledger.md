@@ -34,7 +34,7 @@ Columns: **Ruling** (design/id), **Says**, **Status** (holds, amended, replaced,
 
 The table of limits (each limit, its default, and what happens at it) that design 57 §5.1 Q10 rules is owed and not yet written (57 §6 item 4); it belongs here, under this index, and in the author docs. Its contents are found: design 58 §3 (57/Q10) and `58-code-checked.json` (group `buffer-messages`, first answer); `max_sequence_entries` is per run.
 
-Design 58 (the code checked against this index, 2026-12-20) corrected the entries above that it showed wrong; its rulings Q1 to Q14 are rows (those of step 2 built 2026-12-20) in *Rulings since the ledger was built*.
+Design 58 (the code checked against this index, 2026-12-20) corrected the entries above that it showed wrong; its rulings Q1 to Q15 are rows (those of step 2 built 2026-12-20) in *Rulings since the ledger was built*.
 
 ## Slice 1 — streaming, input and output (101)
 
@@ -704,7 +704,7 @@ Design 58 (the code checked against this index, 2026-12-20) corrected the entrie
 | 51/§11.5-5b-b | A template still carrying a guard shows as unconditional until 4e removes the guard | withdrawn — 51 step 4e (3759332655) removed Template.guard, so no template can carry one | daa5e716e2 | engine: ProjectReaderTest#aGuardIsRefusedAsAnUnknownField (pins the end state) | This was a transitional ruling. |
 | 52/C3 | Comments and processing instructions are copied as XSLT copies them; the sinks gain comment and processingInstruction; no authoring instruction writes them | holds | 78439b3781 | stroom-shapeshifter-engine XmlByteSinkTest#commentsAndProcessingInstructionsAreLaidOutAsSaxonLaysThemOut, SaxEventSinkTest#commentsAndProcessingInstructionsAreEventsWhereTheOutputIs, SaxEventSinkTest#aHandlerWithoutLexicalEventsLosesTheCommentAndKeepsTheInstruction, SaxEventSinkTest#whatComesBeforeTheRootWaitsForIt |  |
 | 52/§10.7-a | A prefix already in use on an element is not rebound by a copied attribute: both sinks refuse it by name (as XTDE0430); xml is never declared; a binding in scope is not declared again | holds | 78439b3781 | stroom-shapeshifter-engine XmlByteSinkTest#aPrefixInUseIsNotRebound, XmlByteSinkTest#theXmlPrefixIsNeverDeclared, XmlByteSinkTest#prefixBoundByAnAncestorIsNotDeclaredAgain, SaxEventSinkTest#aPrefixInUseIsNotReboundAndXmlIsNeverMapped, SaxEventSinkTest#aBindingAlreadyInScopeIsNoPrefixMappingAgain | G1a left open whether G1b renames the prefix as Saxon's copy-of would. §10.8 does not say it was decided. |
-| 52/§10.8-b | FilterRun is not changed to carry processing instructions: a filter's image is what XMLWriter writes, which has none, so no copy can drive one | holds | decision only, no code | NONE FOUND |  |
+| 52/§10.8-b | FilterRun is not changed to carry processing instructions: a filter's image is what XMLWriter writes, which has none, so no copy can drive one | amended — 58/Q5 (2026-12-20, built 2026-12-21): FilterRun forwards a processing instruction a copy writes; the reason did not cover a record read from a value, and Stroom's pipeline XMLWriter does write one | 58 step 3 | FilterRunTest#aCopiedRecordKeepsItsProcessingInstructionThroughAFilter | The input side still drops one, by decision: 58/Q15 |
 
 ## The regex library (57)
 
@@ -883,7 +883,7 @@ Design 58 (the code checked against this index, 2026-12-20) corrected the entrie
 | 52/X5 | The scenarios are proved against Saxon's output, one engine test each, gaps disabled and named (walls, later faults) | holds | 73f2b7dd4c, efec9dc3ab, d07880b253 (generator) | stroom-shapeshifter-xmlbench TestXsltScenarios#everyScenarioDeliversSaxonsEvents, TestXsltScenarios#everyFaultIsStillAFault, TestXsltScenarios#everyScenarioWrittenIsRunOrAFault | Walls were removed at G1c (§10.9) and FAULTS is now empty. The contract is SAX events, not bytes. |
 | 52/X6 | Cost is measured later, a pair per scenario (Stroom pipeline vs Shapeshifter, time and peak heap), when the owner asks | holds | not built (meant to be later) | NONE FOUND | Design 53 R4 places the benchmark after the slices. |
 
-## Rulings since the ledger was built (designs 53 to 58) (85)
+## Rulings since the ledger was built (designs 53 to 58) (86)
 
 *Added 2026-12-20 by design 57's marking pass (57/Q2), from each design's own rulings table and its build sections; not extracted by the agents above and not checked against the code. The Built column is the commit the design or the log names. The Proved by column names the tests the designs name, as leads; "n/a" where a ruling builds nothing. Ids from `53-checking-the-branch` are written 53/R and 53/W.*
 
@@ -966,7 +966,7 @@ Design 58 (the code checked against this index, 2026-12-20) corrected the entrie
 | 58/Q2 | K8: the typed-literal lint warns only where the reference is known to be text (not for a counter such as `eq(matchCount(), 1)`); built with 57/Q11's lint, which needs the same knowledge of kinds | holds | built 2026-12-20 (design 58 step 2) | CompareSpineTest#aCounterAgainstATypedLiteralDrawsNoLintAndHolds, #aDeclaredNameIsNotKnownToBeText; CaptureCastTest#lintKnowsADeclaredKind | 17 §8 'The failure mode, and its lint' amended. |
 | 58/Q3 | K9: a delimiter or literal the template's encoding cannot hold is refused at compile, naming the template, the character and the encoding, as the regex arm does | holds | built 2026-12-20 (design 58 step 2) | EncodedInputTest#aDelimiterOrLiteralTheEncodingCannotHoldIsRefused, EncodingTest#findsTheFirstCharacterAnEncodingCannotExpress | It compiled to `?` and matched a question mark. 50 §17 and 19 Phase 0 amended. |
 | 58/Q4 | K5: a mixed integer and double compare is exact, as `TypedValue#equals` is, not rounded through a double; a failing test first | holds | built 2026-12-20 (design 58 step 2) | CompareSpineTest#anIntegerAndADoubleCompareExactly; CanonicalEqualityTest#theTwoZerosAreOneNumber |  |
-| 58/Q5 | K11: the filter forwards a processing instruction from a record read from a value and copied, as the parser element does | holds | not built | n/a | Will amend 52 §10.8. |
+| 58/Q5 | K11: the filter forwards a processing instruction from a record read from a value and copied, as the parser element does | holds | built 2026-12-21 (design 58 step 3) | FilterRunTest#aCopiedRecordKeepsItsProcessingInstructionThroughAFilter; CharacterSinkTest#structureIsRefused, ByteSinkTest#structureCommentsAndProcessingInstructionsAreRefused | 52 §10.8 amended. |
 | 58/Q6 | K7: the Ctrl/Cmd-click jump to the deepest match is retired; a click descends one level and the keys reach the rest | holds | not built (nothing to build: the jump never was; marked at 18 §5.12.4 and Q16) | n/a | Amends 18/Q16 and 18/§5.12.4. |
 | 58/Q7 | K2: stale state is announced by a polite live region on the crumb's state, and the marks' fades come under `prefers-reduced-motion` | holds | not built | n/a |  |
 | 58/Q8 | K6: the regex library publishes, from its own parse, whether a pattern's top level is an alternation, and `PatternPrint` asks it instead of reading the text | holds | built 2026-12-20 (design 58 step 2) | PatternPrintTest#aRegexLeafInASequenceIsGroupedWhereItsTopLevelAlternates | Pattern facts have one source (10 §10). 55 §4.3 C15a. |
@@ -976,6 +976,7 @@ Design 58 (the code checked against this index, 2026-12-20) corrected the entrie
 | 58/Q12 | K3 and K4: a nested label is kept on writing a tree, and a fractional literal length is refused by name instead of narrowed; each with a failing test first | holds | built 2026-12-20 (design 58 step 2) | TestPatternJson#aLabelOnALabelledNodeSurvivesBeingWrittenAndRead, #aLiteralLengthIsAWholeNumberInRange; PatternExplodeTest#aGroupInAGroupKeepsBothLabelsWhenWrittenAndRead |  |
 | 58/Q13 | The editor's Variables pane shows the parameters and declarations bound on each frame's entry, not captures only (K10) | holds | not built | n/a | Design 18 §5.2, §5.5, §8 marked ruled, not yet built; a trace event carries them |
 | 58/Q14 | A DS3 bufferSize above 100,000,000 is clamped with a migration WARNING naming the size asked and given | holds | built 2026-12-20 (design 58 step 2) | Ds3ImportTest#lowersABufferAboveTheLargestToItAndSaysSo | Was clamped in silence by Ds3Parser; the clamp moved to Ds3Migration, which now takes a warnings consumer. |
+| 58/Q15 | A filter drops a processing instruction from its upstream: the image configurations match holds none, by decision, and no copy can keep one | holds | decision only, no code | n/a | EventImage's javadoc and 52 §10.8 say so; the old reason (the writer writes none) was untrue |
 
 ## What each agent did not cover
 

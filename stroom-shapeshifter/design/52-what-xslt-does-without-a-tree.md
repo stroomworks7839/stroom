@@ -761,6 +761,16 @@ Each step gated, reviewed and committed apart, as design 51's were.
   carry it waited for a copy to drive it. None can: a filter's image is what Stroom's `XMLWriter`
   would have written, which writes no processing instruction, so a record a filter reads has
   none to copy. The change is not made.
+  *Amended by design 58 (2026-12-20, K11, Q5): the reason did not cover a record the XML reader
+  reads from a value inside a filter's configuration, which may hold one, and whose copy lost it
+  in silence. `FilterRun` now forwards a processing instruction as it does any other event
+  (`FilterRunTest#aCopiedRecordKeepsItsProcessingInstructionThroughAFilter`), so §10.4 holds in a
+  filter as in the parser element. The premise is also not so: the pipeline's `XMLWriter`
+  (`stroom.pipeline.writer`) passes a processing instruction on; only the utility one
+  (`stroom.pipeline.xml.util`) drops it. The filter's input side, `ShapeshifterFilter` and
+  `EventImage`, still drops one arriving from upstream, so the image holds none, by decision
+  (design 58 Q15, ruled 2026-12-21): the image is what configurations match, and keeps that
+  shape.*
 - **Proved** by `TestXmlCopy` and `TestVerbatim`, the Parquet refusals, S15 and its new case
   against Saxon; seventeen mutants caught.
 - **The review put right:**

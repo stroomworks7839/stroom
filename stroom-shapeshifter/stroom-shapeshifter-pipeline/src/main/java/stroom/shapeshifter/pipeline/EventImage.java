@@ -32,7 +32,10 @@ import java.util.List;
 ///
 /// Prefix mappings arrive before their element and are held until it opens; `xmlns`
 /// attributes, which some upstreams report as well, are the same declarations again and are
-/// dropped. Processing instructions and skipped entities have no place in the image. With
+/// dropped. Processing instructions and skipped entities have no place in the image, by decision:
+/// the image is what configurations match, and an upstream's instruction between elements would be
+/// in the way of every record pattern, so it is dropped and no copy can keep it (design 58 Q15).
+/// With
 /// `preserveWhitespace` the sink adds no indentation and drops no whitespace.
 final class EventImage implements ContentHandler {
 

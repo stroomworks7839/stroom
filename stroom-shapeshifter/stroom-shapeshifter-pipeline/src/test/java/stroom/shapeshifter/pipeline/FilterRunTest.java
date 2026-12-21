@@ -518,4 +518,43 @@ class FilterRunTest {
         assertThat(receiver.toString()).contains("a filter is handed XML events, never the bytes");
         assertThat(run.workerDone(1000)).isTrue();
     }
+
+    /// A record the XML reader read from a value is copied whole by a filter, its processing
+    /// instruction with it, as it would be outside one: the filter forwards what its copy writes.
+    ///
+    /// @throws Exception when the run fails
+    @Test
+    void aCopiedRecordKeepsItsProcessingInstructionThroughAFilter() throws Exception {
+        final String copier = """
+                {"name": "pi_copy", "version": 5,
+                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
+                   "body": [{"element": {"name": "out", "body": [
+                     {"call": {"function": "xml", "select": [{"parts": [{"text": "<b><r>x<?p d?>y</r></b>"}]}],
+                               "name": "read"}},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                       "mode": "records"}}]}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
+                   "match": {"path": "r[*]"},
+                   "body": [{"copy": {"select": {"parts": [{"capture": {"group": 0}}]}}}]}
+                 ]}
+                """;
+        final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
+        final EventRecorder downstream = new EventRecorder();
+        final FilterRun run = new FilterRun((ShapeshifterReader) new ShapeshifterParserFactory(
+                ProjectReader.read(copier), FunctionRegistry.EMPTY, InstalledFormats.REGISTRY).getParser(),
+                4096, downstream, Ds3Oracle.errorHandler("ShapeshifterFilter", receiver));
+
+        run.input().startDocument();
+        run.input().startElement("", "in", "in", new AttributesImpl());
+        run.input().endElement("", "in", "in");
+        run.input().endDocument();
+        run.finish();
+
+        assertThat(receiver.getTotal(Severity.FATAL_ERROR)).isZero();
+        assertThat(downstream.events()).containsSubsequence(
+                "characters \"x\"", "processingInstruction p d", "characters \"y\"");
+        assertThat(run.workerDone(1000)).isTrue();
+    }
 }

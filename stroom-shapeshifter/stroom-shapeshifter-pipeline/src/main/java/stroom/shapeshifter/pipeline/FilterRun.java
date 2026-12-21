@@ -235,11 +235,15 @@ final class FilterRun {
     // The worker's side: events, located live, queued
     // -----------------------------------------------------------------------------------
 
-    /// An event as the worker produced it, with the input position behind it.
+    /// An event as the worker produced it, with the input position behind it. A processing
+    /// instruction carries its target as the local name and its data as the characters.
     private record Event(Kind kind, String uri, String localName, String qName, Attributes atts,
                          char[] chars, String prefix, InputLocations.Position position) {
 
-        enum Kind { START_DOCUMENT, END_DOCUMENT, START_PREFIX, END_PREFIX, START_ELEMENT, END_ELEMENT, CHARACTERS }
+        enum Kind {
+            START_DOCUMENT, END_DOCUMENT, START_PREFIX, END_PREFIX, START_ELEMENT, END_ELEMENT, CHARACTERS,
+            PROCESSING_INSTRUCTION
+        }
 
         void deliver(final ContentHandler handler) throws SAXException {
             switch (kind) {
@@ -250,6 +254,7 @@ final class FilterRun {
                 case START_ELEMENT -> handler.startElement(uri, localName, qName, atts);
                 case END_ELEMENT -> handler.endElement(uri, localName, qName);
                 case CHARACTERS -> handler.characters(chars, 0, chars.length);
+                case PROCESSING_INSTRUCTION -> handler.processingInstruction(localName, new String(chars));
             }
         }
     }
@@ -329,8 +334,12 @@ final class FilterRun {
         public void ignorableWhitespace(final char[] ch, final int start, final int length) {
         }
 
+        // A record the XML reader read from a value keeps its processing instructions when copied,
+        // and a filter forwards them as any other event (design 58 K11)
         @Override
         public void processingInstruction(final String target, final String data) {
+            enqueue(new Event(Event.Kind.PROCESSING_INSTRUCTION, null, target, null, null,
+                    data == null ? new char[0] : data.toCharArray(), null, here()));
         }
 
         @Override
