@@ -2,8 +2,8 @@
   "name": "element_storm",
   "version": 1,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "utf-8"
   },
   "templates": [
@@ -24,15 +24,15 @@
                     "parts": [
                       {
                         "capture": {
-                          "var_id": null,
+                          "var-id": null,
                           "group": 0,
-                          "match_index": null
+                          "match-index": null
                         }
                       }
                     ]
                   },
                   "mode": "lines",
-                  "max_depth": 64
+                  "max-depth": 64
                 }
               }
             ]
@@ -48,15 +48,15 @@
         "regex": {
           "pattern": "([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\|([^|\\n]*)\\n",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -87,9 +87,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 1,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -120,9 +120,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 2,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -153,9 +153,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 3,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -186,9 +186,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 4,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -219,9 +219,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 5,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -252,9 +252,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 6,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -285,9 +285,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 7,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -318,9 +318,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 8,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -351,9 +351,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 9,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -384,9 +384,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 10,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]

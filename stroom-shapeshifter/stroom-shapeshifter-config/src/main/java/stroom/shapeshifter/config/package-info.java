@@ -19,7 +19,7 @@
 ///
 /// A plain tree of records and sealed interfaces, free of framework annotations. Serialisation
 /// lives in the `json` subpackage; compilation and execution live above it. Keeping the model
-/// inert is what lets the format be replaced without the engine noticing. [EngineVars] names the
+/// inert is what lets the format be replaced without the engine noticing. [EngineFunction] names the
 /// engine's functions, `matchCount()`, `position()` and the rest, which the compiler resolves to
 /// frame reads; nothing in the language is reserved but one mode name, [Template#DEFAULT_MODE].
 ///

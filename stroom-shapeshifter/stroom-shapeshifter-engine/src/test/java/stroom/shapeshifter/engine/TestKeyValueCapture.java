@@ -70,7 +70,7 @@ class TestKeyValueCapture {
         return """
                 {
                   "name": "kv", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "match": "source",
@@ -86,8 +86,8 @@ class TestKeyValueCapture {
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "fld", "mode": "fld",
                      "match": {"regex": {"pattern": "([a-z]+)=([a-z0-9]+)"}},
                      "captures": [{"name": "kv", "select": {"key-value": {
-                         "key_ref": {"parts": [{"capture": {"group": 1}}]},
-                         "value_ref": {"parts": [{"capture": {"group": 2}}]}}}}],
+                         "key-ref": {"parts": [{"capture": {"group": 1}}]},
+                         "value-ref": {"parts": [{"capture": {"group": 2}}]}}}}],
                      "body": []}
                   ]
                 }

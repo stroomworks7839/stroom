@@ -19,7 +19,6 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.function.FunctionRegistry;
-import stroom.shapeshifter.format.api.FormatRegistry;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,13 +30,10 @@ import java.util.Map;
 final class Functions {
 
     private final FunctionRegistry registry;
-    /// Whether the compile has any format, which a call may name as well (design 51 M20).
-    private final boolean anyFormat;
     private final Map<String, FunctionDefinition> used = new LinkedHashMap<>();
 
-    Functions(final FunctionRegistry registry, final FormatRegistry formats) {
+    Functions(final FunctionRegistry registry) {
         this.registry = registry;
-        this.anyFormat = !formats.names().isEmpty();
     }
 
     /// The definition a name resolves to, remembered as used; an unknown name is refused by
@@ -45,9 +41,8 @@ final class Functions {
     FunctionDefinition resolve(final String name) {
         final FunctionDefinition definition = registry.lookup(name);
         if (definition == null) {
-            throw new ConfigException("Unknown function or format: '" + name + "'"
-                                      + (registry.size() == 0 && !anyFormat
-                    ? " (no functions or formats are registered)"
+            throw new ConfigException("Unknown function: '" + name + "'" + (registry.size() == 0
+                    ? " (no functions are registered)"
                     : ""));
         }
         used.putIfAbsent(definition.name(), definition);

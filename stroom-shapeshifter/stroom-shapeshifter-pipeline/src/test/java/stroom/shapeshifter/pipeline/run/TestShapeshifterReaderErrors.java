@@ -72,7 +72,7 @@ class TestShapeshifterReaderErrors {
     void textConfigurationIsCharactersOnlyAndNothingIsParsed() throws Exception {
         final Project project = ProjectReader.read("""
                 {"name": "unbalanced", "version": 3,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "auto"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "auto"},
                  "templates": [{
                    "id": "1d1c0c0e-0000-4000-8000-000000000001", "name": "all",
                    "match": {"source": {}},
@@ -109,7 +109,7 @@ class TestShapeshifterReaderErrors {
     void refusalOfTheDocumentsEndKeepsTheEnginesMessages() throws Exception {
         final Project project = ProjectReader.read("""
                 {"name": "text", "version": 5,
-                 "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 64, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                    "body": [{"text": "<r>"},

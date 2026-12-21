@@ -40,7 +40,7 @@ class TestCompilerWalks {
     private static CompiledProject compile(final String rootBody) {
         return Shapeshifter.compile(ProjectReader.read("""
                 {"name": "walks", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root",
                    "declarations": [{"name": "s", "type": "list"}],
@@ -60,7 +60,7 @@ class TestCompilerWalks {
         final CompiledProject compiled = compile("""
                 {"for-each": {"select": "s", "body": [
                    {"replace": {"select": [{"parts": [{"last": {"of": "s"}}]}],
-                                "pattern": "x+", "replacement": "y", "is_regex": true}}]}}""");
+                                "pattern": "x+", "replacement": "y", "is-regex": true}}]}}""");
         // The pattern reached the instruction that runs it, which is what interning was for
         // and which the map this replaces could never show.
         assertThat(patternsIn(compiled)).containsExactly("axxb -> ayb");

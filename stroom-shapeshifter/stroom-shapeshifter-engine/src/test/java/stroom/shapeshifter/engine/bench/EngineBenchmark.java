@@ -216,7 +216,7 @@ public class EngineBenchmark {
             default -> throw new IllegalArgumentException(workload);
         }
         if (formats != FormatRegistry.EMPTY) {
-            // A native row is checked once, outside the measured code: under ignore_errors a
+            // A native row is checked once, outside the measured code: under ignore-errors a
             // record a reader cannot read is dropped in silence, and a row that drops records reads
             // faster (design 42 step 3e's review)
             final List<Message> said = Shapeshifter.run(compiled, new ByteArrayInputStream(input),

@@ -19,7 +19,7 @@ package stroom.shapeshifter.engine.pattern;
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.PatternNode;
-import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.engine.text.Encoding;
 import stroom.shapeshifter.engine.text.RegexEncodings;
 import stroom.shapeshifter.regex.BytePattern;
@@ -40,7 +40,7 @@ import java.util.Set;
 /// and the labels come back as group numbers — the library numbers them, in tree order with a
 /// regex leaf's own groups interleaved, exactly as it numbers parentheses.
 ///
-/// Two nodes have no library form and lower here. A `take_until` whose terminator is
+/// Two nodes have no library form and lower here. A `take-until` whose terminator is
 /// more than one character is a regex leaf, a lazy run of anything up to a lookahead of the
 /// terminator, so the library gains nothing for it. And the binary casts never reach the
 /// library at all: a labelled node's [BinaryCast] is kept by group number and applied when
@@ -188,7 +188,7 @@ public final class PatternCompiler {
         };
     }
 
-    /// A sequence, with one fusion: an exclusive `take_until` of a multi-character
+    /// A sequence, with one fusion: an exclusive `take-until` of a multi-character
     /// terminator followed by the `tag` of that terminator is a lazy run and then the
     /// literal — the same leftmost-first meaning as the run-to-a-lookahead and the tag, but
     /// without the lookahead, which is what sends a pattern to the backtracking tier. The

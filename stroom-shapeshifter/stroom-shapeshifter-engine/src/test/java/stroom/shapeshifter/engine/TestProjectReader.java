@@ -16,14 +16,14 @@
 
 package stroom.shapeshifter.engine;
 
-import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.fixture.FixtureLedger;
 import stroom.shapeshifter.engine.fixture.FixtureLedger.Fixture;
@@ -90,7 +90,7 @@ class TestProjectReader {
                 {
                   "name": "shapes",
                   "version": 3,
-                  "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 4096, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {
                       "id": "00000000-0000-0000-0000-000000000001",
@@ -107,13 +107,13 @@ class TestProjectReader {
                                        {"name": "old", "type": "scalar"},
                                        {"name": "prev", "type": "scalar"}],
                       "match": {"regex": {"pattern": "^(\\\\w+)=(\\\\d+)$",
-                                          "flags": {"case_insensitive": true, "dot_all": false},
+                                          "flags": {"case-insensitive": true, "dot-all": false},
                                           "advance": 1}},
-                      "match_limits": {"min_match": 1, "max_match": 5, "only_match": [1, 3]},
+                      "match-limits": {"min-match": 1, "max-match": 5, "only-match": [1, 3]},
                       "captures": [
                         {"name": "key", "select": {"group": 1}},
                         {"name": "old", "select": {"select": {"parts": [
-                            {"capture": {"var_id": "prev", "group": 2}}]}}}
+                            {"capture": {"var-id": "prev", "group": 2}}]}}}
                       ],
                       "body": [
                         {"text": "<row>"},
@@ -134,7 +134,7 @@ class TestProjectReader {
 
         final Template row = project.templates().get(1);
         assertThat(row.match()).isEqualTo(
-                new MatchExpression.Regex("^(\\w+)=(\\d+)$", new Template.RegexFlags(true, false), 1));
+                new MatchExpression.Regex("^(\\w+)=(\\d+)$", new RegexFlags(true, false), 1));
         assertThat(row.matchLimits().onlyMatch()).containsExactlyInAnyOrder(1, 3);
 
         // A capture reference reading another template's variable rather than this match's group.
@@ -150,7 +150,7 @@ class TestProjectReader {
                 {"name": "x", "version": 5, "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
                    "match": {"regex": {"pattern": "a"}},
-                   "match_limits": {"max_match": 2, "only_match": [2, 4], "of": "parent"}}]}
+                   "match-limits": {"max-match": 2, "only-match": [2, 4], "of": "parent"}}]}
                 """);
 
         final Template.MatchLimits limits = project.templates().get(0).matchLimits();
@@ -170,14 +170,14 @@ class TestProjectReader {
         assertThatThrownBy(() -> ProjectReader.read("""
                 {"name": "x", "version": 5, "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
-                   "match": {"regex": {"pattern": "a"}}, "match_limits": {"only_match": [1], "of": "self"}}]}
+                   "match": {"regex": {"pattern": "a"}}, "match-limits": {"only-match": [1], "of": "self"}}]}
                 """))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("of is \"parent\"");
         assertThatThrownBy(() -> ProjectReader.read("""
                 {"name": "x", "version": 5, "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "mode": "m",
-                   "match": {"regex": {"pattern": "a"}}, "match_limits": {"max_match": 1, "of": "parent"}}]}
+                   "match": {"regex": {"pattern": "a"}}, "match-limits": {"max-match": 1, "of": "parent"}}]}
                 """))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("need an only");
@@ -185,7 +185,7 @@ class TestProjectReader {
         assertThatThrownBy(() -> ProjectReader.read("""
                 {"name": "x", "version": 5, "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "t",
-                   "match_limits": {"only_match": [1], "of": "parent"}}]}
+                   "match-limits": {"only-match": [1], "of": "parent"}}]}
                 """))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("called by name");
@@ -232,10 +232,10 @@ class TestProjectReader {
         assertThatThrownBy(() -> ProjectReader.read("""
                 {"name": "x", "version": 3, "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "match": "source",
-                   "match_limits": {"only_match": 3}}]}
+                   "match-limits": {"only-match": 3}}]}
                 """))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("Expected an array for 'only_match'");
+                .hasMessageContaining("Expected an array for 'only-match'");
 
         assertThatThrownBy(() -> ProjectReader.read("""
                 {"name": "x", "version": 3, "templates": [
@@ -246,11 +246,11 @@ class TestProjectReader {
                 .hasMessageContaining("Expected an array for 'parts'");
 
         assertThatThrownBy(() -> ProjectReader.read("""
-                {"name": "x", "version": 3, "source": {"buffer_size": "big"}, "templates": []}
+                {"name": "x", "version": 3, "source": {"buffer-size": "big"}, "templates": []}
                 """))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining(
-                        "Expected a whole number for 'buffer_size' in source, but was string");
+                        "Expected a whole number for 'buffer-size' in source, but was string");
 
         assertThatThrownBy(() -> ProjectReader.read("""
                 {"name": 5, "version": 3, "templates": []}
@@ -279,12 +279,12 @@ class TestProjectReader {
                    "match": "all",
                    "body": [{"value-of": {"parts": [
                      {"text": "["},
-                     {"capture": {"var_id": "heading", "group": 1,
-                                  "match_index": {"index": 1, "is_offset": true}}},
+                     {"capture": {"var-id": "heading", "group": 1,
+                                  "match-index": {"index": 1, "is-offset": true}}},
                      {"text": "]"}]}}]}]}
                 """);
 
-        final OutputNode.ValueOf valueOf = (OutputNode.ValueOf) project.templates()
+        final Instruction.ValueOf valueOf = (Instruction.ValueOf) project.templates()
                 .getFirst().body().getFirst();
         assertThat(valueOf.select().parts()).containsExactly(
                 new RefPart.Text("["),

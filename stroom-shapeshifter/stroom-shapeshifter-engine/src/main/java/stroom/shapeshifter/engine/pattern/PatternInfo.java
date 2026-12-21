@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.pattern;
 
-import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.regex.BytePattern;
 import stroom.shapeshifter.regex.Encoding;
 import stroom.shapeshifter.regex.Flag;

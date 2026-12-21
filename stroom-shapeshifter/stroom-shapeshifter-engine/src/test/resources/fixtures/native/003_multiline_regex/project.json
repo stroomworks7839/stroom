@@ -3,8 +3,8 @@
  "version": 3,
  "source": {
   "dispatch": "lax",
-  "buffer_size": 5000000,
-  "ignore_errors": false,
+  "buffer-size": 5000000,
+  "ignore-errors": false,
   "encoding": "auto"
  },
  "templates": [
@@ -12,9 +12,9 @@
    "id": "a3df0c0b-0ad1-33c9-ac55-0770a7f096ac",
    "name": "envelope",
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -68,7 +68,7 @@
           ]
          },
          "mode": "root",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -84,15 +84,15 @@
     "regex": {
      "pattern": "^(.+):(.+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -207,15 +207,15 @@
     "regex": {
      "pattern": "argc=(.+) a0=([^\\s]+) (.+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -381,15 +381,15 @@
     "regex": {
      "pattern": "\\(?([^= ]+)=([^ \\(]+(\\([^\\)]+\\))?|\\([^\\)]+\\))",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -455,15 +455,15 @@
     "regex": {
      "pattern": "^(\\s*node=)?([^ ]+) type=([^ ]+) msg=audit\\(([^\\)]+)(\\) :)?(.+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -628,7 +628,7 @@
           ]
          },
          "mode": "auto_2",
-         "max_depth": 64
+         "max-depth": 64
         }
        },
        {
@@ -643,8 +643,8 @@
           ]
          },
          "mode": "auto_3",
-         "max_depth": 64,
-         "ignore_errors": true
+         "max-depth": 64,
+         "ignore-errors": true
         }
        }
       ]
@@ -660,15 +660,15 @@
     "regex": {
      "pattern": "^----\\n",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": []
   },
@@ -681,9 +681,9 @@
      "delimiter": "\n"
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -698,7 +698,7 @@
        ]
       },
       "mode": "auto_1",
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ]
@@ -712,9 +712,9 @@
      "delimiter": "\n----\n"
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -734,7 +734,7 @@
           ]
          },
          "mode": "auto_0",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]

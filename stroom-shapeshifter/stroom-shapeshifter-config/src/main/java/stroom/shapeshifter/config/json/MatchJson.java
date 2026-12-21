@@ -20,10 +20,8 @@ import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.config.Template.RegexFlags;
-
-import java.util.Map;
 
 /// The match family of the wire format: match expressions and regex flags, read and written
 /// together, because the round trip is the property that matters and it is kept most easily
@@ -38,15 +36,15 @@ final class MatchJson {
         if (node == null || node.isNull()) {
             return RegexFlags.none();
         }
-        JsonFields.checkFields(node, "flags", "case_insensitive", "dot_all");
+        JsonFields.checkFields(node, "flags", "case-insensitive", "dot-all");
         return new RegexFlags(
-                JsonFields.flag(node, "case_insensitive"), JsonFields.flag(node, "dot_all"));
+                JsonFields.flag(node, "case-insensitive"), JsonFields.flag(node, "dot-all"));
     }
 
     static JsonObject writeFlags(final RegexFlags flags) {
         final JsonObject node = new JsonObject();
-        node.put("case_insensitive", flags.caseInsensitive());
-        node.put("dot_all", flags.dotAll());
+        node.put("case-insensitive", flags.caseInsensitive());
+        node.put("dot-all", flags.dotAll());
         return node;
     }
 
@@ -61,12 +59,12 @@ final class MatchJson {
                         JsonFields.integer(body, "advance", "regex", 0));
             }
             case "delimiter" -> {
-                JsonFields.checkFields(body, "delimiter", "delimiter", "escape", "container_start", "container_end");
+                JsonFields.checkFields(body, "delimiter", "delimiter", "escape", "container-start", "container-end");
                 yield new MatchExpression.Delimiter(
                         JsonFields.text(body, "delimiter", "delimiter"),
                         JsonFields.optionalText(body, "escape"),
-                        JsonFields.optionalText(body, "container_start"),
-                        JsonFields.optionalText(body, "container_end"));
+                        JsonFields.optionalText(body, "container-start"),
+                        JsonFields.optionalText(body, "container-end"));
             }
             case "pattern" -> new MatchExpression.Pattern(PatternJson.readNode(body));
             case "parts" -> new MatchExpression.Parts(JsonFields.list(body, "parts", PatternJson::readPart));
@@ -79,7 +77,7 @@ final class MatchJson {
                 yield new MatchExpression.All();
             }
             case "path" -> {
-                // A bare name, or an empty body beside conditions, is the root: the value dispatched
+                // A bare name, or an empty body, is the root: the value dispatched
                 if (body.isString()) {
                     yield new MatchExpression.Path(Route.parse(body.asString()));
                 }
@@ -98,73 +96,38 @@ final class MatchJson {
     }
 
     /// A template's match as written, or null where it has none: a template with no match key is
-    /// called by name, and so is one whose match is `conditions` alone, which the template refuses for
-    /// having nothing to test (design 51 M11, §6.3).
+    /// called by name (design 51 M11).
     ///
     /// @param node the match as written, or null
     /// @return the match, or null
     static MatchExpression readOptionalMatch(final JsonValue node) {
-        if (node == null) {
-            return null;
-        }
-        if (node.isObject() && node.get("conditions") != null && node.size() == 1) {
-            return null;
-        }
-        return readMatch(withoutConditions(node));
+        return node == null ? null : readMatch(node);
     }
 
-    /// A match as written, its `conditions` taken out: the match is a name or a single-key object, and
-    /// `conditions` is the one key written beside it (design 51 §6.3).
+    /// A template's `conditions`, written beside its match, or null where it has none.
     ///
-    /// @param node the match as written
-    /// @return the match alone
-    static JsonValue withoutConditions(final JsonValue node) {
-        if (node == null || !node.isObject() || node.get("conditions") == null) {
-            return node;
-        }
-        final JsonObject match = new JsonObject();
-        for (final Map.Entry<String, JsonValue> entry : ((JsonObject) node).entries()) {
-            if (!entry.getKey().equals("conditions")) {
-                match.put(entry.getKey(), entry.getValue());
-            }
-        }
-        return match;
-    }
-
-    /// The `conditions` written beside a match, or null where there is none.
-    ///
-    /// @param node the match as written
+    /// @param node the conditions as written, or null
     /// @return the conditions, or null
     static Conditions readConditions(final JsonValue node) {
-        final JsonValue conditions = node == null || !node.isObject() ? null : node.get("conditions");
-        if (conditions == null || conditions.isNull()) {
+        if (node == null || node.isNull()) {
             return null;
         }
-        JsonFields.checkFields(conditions, "conditions", "let", "test");
-        return new Conditions(JsonFields.list(conditions.get("let"), "let", OutputJson::readOutput),
-                ConditionJson.readCondition(JsonFields.required(conditions, "test", "conditions")));
+        JsonFields.checkFields(node, "conditions", "let", "test");
+        return new Conditions(JsonFields.list(node.get("let"), "let", OutputJson::readOutput),
+                ConditionJson.readCondition(JsonFields.required(node, "test", "conditions")));
     }
 
-    /// A match written, with its `conditions` beside it where it has one: a match written as a name is
-    /// written as a key of its own then, with an empty body.
+    /// A template's conditions written, to sit beside its match.
     ///
-    /// @param match the match
-    /// @param conditions its conditions, or null
-    /// @return the match as written
-    static JsonValue writeMatch(final MatchExpression match, final Conditions conditions) {
-        final JsonValue written = writeMatch(match);
-        if (conditions == null) {
-            return written;
-        }
-        final JsonObject node = written.isObject()
-                ? (JsonObject) written
-                : JsonFields.wrap(written.asString(), new JsonObject());
+    /// @param conditions the conditions
+    /// @return the conditions as written
+    static JsonObject writeConditions(final Conditions conditions) {
         final JsonObject body = new JsonObject();
         if (!conditions.let().isEmpty()) {
             body.put("let", JsonFields.array(conditions.let(), OutputJson::writeOutput));
         }
         body.put("test", ConditionJson.writeCondition(conditions.test()));
-        return node.put("conditions", body);
+        return body;
     }
 
     static JsonValue writeMatch(final MatchExpression match) {
@@ -178,8 +141,8 @@ final class MatchJson {
             final JsonObject body = new JsonObject();
             body.put("delimiter", delimiter.delimiter());
             JsonFields.putIfPresent(body, "escape", delimiter.escape());
-            JsonFields.putIfPresent(body, "container_start", delimiter.containerStart());
-            JsonFields.putIfPresent(body, "container_end", delimiter.containerEnd());
+            JsonFields.putIfPresent(body, "container-start", delimiter.containerStart());
+            JsonFields.putIfPresent(body, "container-end", delimiter.containerEnd());
             return JsonFields.wrap("delimiter", body);
         } else if (match instanceof MatchExpression.Pattern pattern) {
             return JsonFields.wrap("pattern", PatternJson.writeNode(pattern.node()));

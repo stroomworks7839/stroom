@@ -2,8 +2,8 @@
  "name": "json_parse_native",
  "version": 5,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": true,
+  "buffer-size": 1000000,
+  "ignore-errors": true,
   "encoding": "utf-8"
  },
  "templates": [
@@ -19,8 +19,8 @@
       "omit-if-empty": false,
       "body": [
        {
-        "call": {
-         "function": "json",
+        "read": {
+         "format": "json",
          "select": [
           {
            "parts": [
@@ -41,13 +41,13 @@
           "parts": [
            {
             "capture": {
-             "var_id": "events"
+             "var-id": "events"
             }
            }
           ]
          },
          "mode": "record",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]

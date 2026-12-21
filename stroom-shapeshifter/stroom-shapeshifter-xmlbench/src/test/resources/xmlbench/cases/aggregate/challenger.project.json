@@ -2,9 +2,9 @@
  "name": "aggregate_challenger",
  "version": 5,
  "source": {
-  "buffer_size": 4000000,
-  "max_sequence_entries": 1000000,
-  "ignore_errors": false,
+  "buffer-size": 4000000,
+  "max-sequence-entries": 1000000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -165,7 +165,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "_v",
+             "var-id": "_v",
              "group": 0
             }
            }
@@ -189,7 +189,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "u",
+            "var-id": "u",
             "group": 0
            }
           }
@@ -233,7 +233,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "pc",
+            "var-id": "pc",
             "group": 0
            }
           }
@@ -316,7 +316,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "k",
+          "var-id": "k",
           "group": 0
          }
         }
@@ -331,7 +331,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "v",
+          "var-id": "v",
           "group": 0
          }
         }

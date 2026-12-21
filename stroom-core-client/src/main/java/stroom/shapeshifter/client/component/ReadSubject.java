@@ -29,7 +29,7 @@ import com.google.gwt.user.client.ui.Widget;
 
 import java.util.List;
 
-/// A reader's call as the workbench's subject (design 50 step 4d): what it reads, where its records
+/// A read as the workbench's subject (design 50 step 4d): what it reads, where its records
 /// are and its options, and the templates that take the records it hands the mode, a line for each
 /// path template there. The call is written on its card, so nothing here is edited; the sample
 /// beside it is what it is tried on, or for a binary format a file chosen here (design 50 step 4d2).

@@ -17,7 +17,7 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -96,7 +96,7 @@ final class RefCompiler {
             }
             // A function is a compile-time pointer to the frame that answers it (design 35 §6).
             case final RefPart.Counter counter -> {
-                if (counter.counter() == EngineVars.IMAGE) {
+                if (counter.counter() == EngineFunction.IMAGE) {
                     names.scope().readImage();
                 }
                 yield new CompiledRef.Context(counter.counter(), index(counter.matchIndex(), names));

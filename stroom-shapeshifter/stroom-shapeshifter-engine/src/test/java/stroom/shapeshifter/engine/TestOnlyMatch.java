@@ -33,7 +33,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// `only_match`: which of a template's matches produce output.
+/// `only-match`: which of a template's matches produce output.
 ///
 /// **By default this is not DS3's `onlyMatch`, and the names colliding is a trap.** A match
 /// limit counts *this* template's matches: the others are taken and say nothing. DS3's attribute
@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 ///
 /// **Written because nothing tested it.** `TestProjectReader` pins the parsing, the
 /// two fixtures named `*_only_match` carried the DS3 attribute and so compiled to guards
-/// until design 51 step 4c, and no native fixture set `match_limits.only_match` at all.
+/// until design 51 step 4c, and no native fixture set `match-limits.only-match` at all.
 /// Disabling the filter in `Level` passed the entire suite, which is how the gap was found: the conversion of the
 /// compiled form to an `int[]` would have been unverifiable without this (design 33 §11).
 class TestOnlyMatch {
@@ -52,7 +52,7 @@ class TestOnlyMatch {
         final String json = """
                 {
                   "name": "only", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "match": "source",
@@ -67,7 +67,7 @@ class TestOnlyMatch {
                 }
                 """.replace("LIMITS", onlyMatch == null
                 ? ""
-                : ", \"match_limits\": {\"only_match\": " + onlyMatch + "}");
+                : ", \"match-limits\": {\"only-match\": " + onlyMatch + "}");
 
         final ByteArrayOutputStream output = new ByteArrayOutputStream();
         Shapeshifter.run(Shapeshifter.compile(ProjectReader.read(json)),
@@ -108,7 +108,7 @@ class TestOnlyMatch {
         final String json = """
                 {
                   "name": "parent", "version": 5,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "match": "source",
@@ -119,7 +119,7 @@ class TestOnlyMatch {
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "word"}}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "chosen", "mode": "word",
-                     "match": {"regex": {"pattern": "[a-z]+"}}, "match_limits": LIMITS,
+                     "match": {"regex": {"pattern": "[a-z]+"}}, "match-limits": LIMITS,
                      "body": [{"value-of": {"parts": [{"text": "["}, {"capture": {"group": 0}}, {"text": "]"}]}}]},
                     {"id": "00000000-0000-0000-0000-000000000004", "name": "other", "mode": "word",
                      "match": {"regex": {"pattern": "[a-z]+"}},
@@ -141,19 +141,19 @@ class TestOnlyMatch {
     /// template takes what it would have, where of its own it would have taken them in silence.
     @Test
     void ofTheParentsCountATemplateIsACandidateOnlyAtThoseOfItsParentsMatches() {
-        assertThat(runOfParent("{\"only_match\": [2], \"of\": \"parent\"}", "aa\nbb\ncc\n"))
+        assertThat(runOfParent("{\"only-match\": [2], \"of\": \"parent\"}", "aa\nbb\ncc\n"))
                 .contains("(aa)", "[bb]", "(cc)")
                 .doesNotContain("[aa]", "(bb)", "[cc]");
         // Its own count, the second match of each line, which has one: taken in silence
-        assertThat(runOfParent("{\"only_match\": [2]}", "aa\nbb\ncc\n"))
+        assertThat(runOfParent("{\"only-match\": [2]}", "aa\nbb\ncc\n"))
                 .doesNotContain("aa", "bb", "cc");
     }
 
     /// A template the parent's count kept from being tried has no minimum to fall short of: its
-    /// min_match is judged only where it was a candidate.
+    /// min-match is judged only where it was a candidate.
     @Test
     void ofTheParentsCountItsMinimumIsJudgedOnlyWhereItWasTried() {
-        final List<Message> ran = ranOfParent("{\"min_match\": 1, \"only_match\": [1], \"of\": \"parent\"}",
+        final List<Message> ran = ranOfParent("{\"min-match\": 1, \"only-match\": [1], \"of\": \"parent\"}",
                 "ab\ncd\n", "");
         assertThat(ran.getFirst().text()).contains("[ab]", "(cd)");
         assertThat(ran.subList(1, ran.size())).extracting(Message::text)
@@ -168,14 +168,14 @@ class TestOnlyMatch {
                 {"id": "00000000-0000-0000-0000-000000000009", "name": "comment", "mode": "line", "consume": true,
                  "match": {"regex": {"pattern": "#[^\\n]*\\n"}}, "body": []},
                 """;
-        assertThat(ranOfParent("{\"only_match\": [2], \"of\": \"parent\"}", "#c\naa\nbb\ncc\n", eater)
+        assertThat(ranOfParent("{\"only-match\": [2], \"of\": \"parent\"}", "#c\naa\nbb\ncc\n", eater)
                 .getFirst().text()).contains("(aa)", "[bb]", "(cc)").doesNotContain("[aa]", "(bb)", "[cc]");
     }
 
     /// Its maximum still counts its own matches, here those of the parent's second, the line.
     @Test
     void ofTheParentsCountItsMaximumCountsItsOwn() {
-        assertThat(runOfParent("{\"max_match\": 1, \"only_match\": [2], \"of\": \"parent\"}",
+        assertThat(runOfParent("{\"max-match\": 1, \"only-match\": [2], \"of\": \"parent\"}",
                 "aa\nbb cc\ndd\n"))
                 .contains("(aa)", "[bb]", "(cc)", "(dd)")
                 .doesNotContain("[cc]");
@@ -187,7 +187,7 @@ class TestOnlyMatch {
         final String json = """
                 {"name": "doc", "version": 5, "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "match_limits": {"only_match": [1], "of": "parent"}}]}
+                   "match-limits": {"only-match": [1], "of": "parent"}}]}
                 """;
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(json)))
                 .isInstanceOf(ConfigException.class)

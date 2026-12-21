@@ -74,7 +74,7 @@ import java.util.Arrays;
 /// One run-wide count of the elements every collection in a slot holds (design 35 §11): every
 /// append or put increments it, and a clear or a scope exit that discards a collection decrements
 /// it by that collection's size, in O(1). It is a bound on memory, judged by the interpreter
-/// against `max_sequence_entries`; it is exact while no collection is reachable from two
+/// against `max-sequence-entries`; it is exact while no collection is reachable from two
 /// slots, which nothing here does.
 ///
 /// What is in here is the **author's** names, and only those. The engine's own are

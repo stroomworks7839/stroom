@@ -2,8 +2,8 @@
   "name": "xml_in_json_string",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "utf-8"
   },
   "templates": [
@@ -17,8 +17,8 @@
             "name": "records",
             "body": [
               {
-                "call": {
-                  "function": "json",
+                "read": {
+                  "format": "json",
                   "select": [
                     {
                       "parts": [
@@ -39,7 +39,7 @@
                     "parts": [
                       {
                         "capture": {
-                          "var_id": "events"
+                          "var-id": "events"
                         }
                       }
                     ]

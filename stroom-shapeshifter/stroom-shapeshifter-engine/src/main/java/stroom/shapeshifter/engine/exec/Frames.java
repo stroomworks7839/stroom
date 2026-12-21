@@ -16,14 +16,14 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import java.util.Arrays;
 
 /// The execution context: where the engine keeps its own variables (design 30 phase 4).
 ///
-/// [EngineVars] were in the [VarRegistry] because it was the mechanism to hand,
+/// [EngineFunction] were in the [VarRegistry] because it was the mechanism to hand,
 /// not because they are variables. They are three frames — the match, the iteration and the
 /// group — and the registry was giving those frames their nesting by shadowing eight names at
 /// every push. Here each frame holds its own fields, so a write is an assignment and a read is
@@ -232,7 +232,7 @@ public final class Frames {
 
     /// What an engine variable currently reads as, or null when its frame is not open — the
     /// absence that `position()` outside a `for-each` has always had.
-    public TypedValue value(final EngineVars var) {
+    public TypedValue value(final EngineFunction var) {
         final Iteration iteration = iterationDepth == 0 ? null : iterations[iterationDepth - 1];
         final Group group = groupDepth == 0 ? null : groups[groupDepth - 1];
         return switch (var) {

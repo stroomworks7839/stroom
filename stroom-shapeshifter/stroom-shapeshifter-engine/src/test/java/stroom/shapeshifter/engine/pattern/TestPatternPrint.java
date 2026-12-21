@@ -18,7 +18,7 @@ package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.BinaryCast;
 import stroom.shapeshifter.config.PatternNode;
-import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.RegexFlags;
 
 import org.junit.jupiter.api.Test;
 

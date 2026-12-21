@@ -48,13 +48,13 @@ public final class ShapeshifterCopyStories {
     // each record's `id` attribute, and the head template copies its record whole
     private static final String PROJECT = """
             {"name": "copies", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
-                {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "decorate",
-                  "on_no_match": "copy"}}]},
+                {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "decorate",
+                  "on-no-match": "copy"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "decorate",
                "match": {"path": "record[*]"},
                "body": [{"element": {"name": "kept", "omit-if-empty": false, "body": [

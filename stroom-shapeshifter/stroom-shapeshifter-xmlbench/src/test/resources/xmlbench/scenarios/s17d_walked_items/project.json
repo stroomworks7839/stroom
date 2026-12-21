@@ -2,8 +2,8 @@
  "name": "s17d_walked_items",
  "version": 5,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -13,8 +13,8 @@
    "match": "source",
    "body": [
     {
-     "call": {
-      "function": "xml",
+     "read": {
+      "format": "xml",
       "select": [
        {
         "parts": [
@@ -40,7 +40,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "events",
+             "var-id": "events",
              "group": 0
             }
            }
@@ -58,7 +58,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "mail",
+                    "var-id": "mail",
                     "group": 0
                    }
                   }
@@ -76,14 +76,14 @@
                 "parts": [
                  {
                   "capture": {
-                   "var_id": "cmail",
+                   "var-id": "cmail",
                    "group": 0
                   }
                  }
                 ]
                },
                "as": "vmail",
-               "as_key": "kmail",
+               "as-key": "kmail",
                "body": [
                 {
                  "element": {
@@ -100,7 +100,7 @@
                           "parts": [
                            {
                             "capture": {
-                             "var_id": "vmail",
+                             "var-id": "vmail",
                              "group": 0
                             }
                            }
@@ -118,14 +118,14 @@
                          "parts": [
                           {
                            "capture": {
-                            "var_id": "cvmail",
+                            "var-id": "cvmail",
                             "group": 0
                            }
                           }
                          ]
                         },
                         "as": "vvmail",
-                        "as_key": "kvmail",
+                        "as-key": "kvmail",
                         "body": [
                          {
                           "element": {
@@ -142,7 +142,7 @@
                                  "parts": [
                                   {
                                    "capture": {
-                                    "var_id": "kvmail",
+                                    "var-id": "kvmail",
                                     "group": 0
                                    }
                                   }
@@ -162,7 +162,7 @@
                                  "parts": [
                                   {
                                    "capture": {
-                                    "var_id": "vvmail",
+                                    "var-id": "vvmail",
                                     "group": 0
                                    }
                                   }

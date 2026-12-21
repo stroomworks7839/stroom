@@ -29,8 +29,8 @@ import stroom.shapeshifter.client.model.ProjectText;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Call;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Read;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterDoc.SampleKind;
@@ -932,7 +932,7 @@ public class ShapeshifterDesignController
                     awaitingFormats.clear();
                     waiting.forEach(waiter -> waiter.accept(told));
                 })
-                // Said, and asked again by the next card: until then a reader's call is kept as it
+                // Said, and asked again by the next card: until then a read is kept as it
                 // is written
                 .onFailure(error -> {
                     awaitingFormats.clear();
@@ -1331,11 +1331,11 @@ public class ShapeshifterDesignController
     /// The card that asked is still open behind it, in the workspace the workbench takes the place
     /// of.
     ///
-    /// @param reader The reader's call, as its card holds it.
+    /// @param reader The read, as its card holds it.
     /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
     /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
     @Override
-    public void tryRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
+    public void tryRead(final Read reader, final ApplyDirective dispatch, final boolean binary) {
         workbenchOpen = true;
         workbench.setRead(reader, dispatch, binary);
         view.showWorkbench(true);

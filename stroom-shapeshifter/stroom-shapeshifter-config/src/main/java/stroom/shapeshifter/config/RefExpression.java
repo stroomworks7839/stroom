@@ -215,11 +215,11 @@ public record RefExpression(List<RefPart> parts) {
 
         /// One of the engine's functions — `matchCount()`, `index()` and the rest
         /// (design 35 §6) — with an index rule for the one that answers a sequence.
-        record Counter(EngineVars counter, MatchIndex matchIndex) implements RefPart {
+        record Counter(EngineFunction counter, MatchIndex matchIndex) implements RefPart {
 
             public Counter {
                 if (counter == null) {
-                    throw new ConfigException("A function part needs one of: " + EngineVars.spellings());
+                    throw new ConfigException("A function part needs one of: " + EngineFunction.spellings());
                 }
             }
         }
@@ -240,7 +240,7 @@ public record RefExpression(List<RefPart> parts) {
     /// @param counter  one of the engine's functions whose value is the index, or null; at most
     ///                 one of `varRef` and `counter` is set
     public record MatchIndex(int index, boolean isOffset, boolean isLast, String varRef,
-                             EngineVars counter) {
+                             EngineFunction counter) {
 
         public MatchIndex {
             if (varRef != null && counter != null) {

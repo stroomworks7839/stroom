@@ -19,9 +19,9 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -176,11 +176,11 @@ final class RootPlanner {
     // The format of a read of the input in a body, any element or branch within it, that seeks, or
     // null; a read of a walk's item reads a value the walk built, not the input
     private static String seekingRead(final Template template,
-                                      final List<OutputNode> body,
+                                      final List<Instruction> body,
                                       final Set<String> items,
                                       final FormatRegistry formats,
                                       final Reads reads) {
-        for (final OutputNode node : body) {
+        for (final Instruction node : body) {
             final Reads.Read read = read(template, node, reads);
             if (read != null && !Reads.ofAnItem(read.bytes(), items)) {
                 final RecordFormat format = formats.format(read.format());
@@ -188,9 +188,9 @@ final class RootPlanner {
                     return format.name();
                 }
             }
-            if (node instanceof final OutputNode.Holder holder) {
+            if (node instanceof final Instruction.Holder holder) {
                 final Set<String> within = reads.items(template, node, items);
-                for (final List<OutputNode> inner : holder.bodies()) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     final String seeking = seekingRead(template, inner, within, formats, reads);
                     if (seeking != null) {
                         return seeking;
@@ -218,8 +218,8 @@ final class RootPlanner {
     // Whether a template hands a reader's events on (design 51 step 3c), to be read wherever they
     // are dispatched next, as often as they are: the compile cannot say they are read once
     private static boolean handsOn(final Template template, final Reads reads) {
-        for (final OutputNode.Call call : reads.calls(template)) {
-            if (call.name() != null && Reads.handedOn(template.body(), call.name())) {
+        for (final Instruction.Read read : reads.readsIn(template)) {
+            if (read.name() != null && Reads.handedOn(template.body(), read.name())) {
                 return true;
             }
         }
@@ -231,25 +231,25 @@ final class RootPlanner {
     // again, counts as more than one. What a dispatch or a walk reads is its read's bytes, a reader
     // call's argument where it selects one's events
     private static int applies(final Template template,
-                               final List<OutputNode> body,
+                               final List<Instruction> body,
                                final boolean repeated,
                                final Set<String> items,
                                final Reads reads) {
         int count = 0;
-        for (final OutputNode node : body) {
+        for (final Instruction node : body) {
             // A dispatch, or a walk of a reader's events, which reads its bytes once as a dispatch of
             // them does (step 4f); none of the input where what it reads is a walk's item or reached
             // from one, a value the walk built
             final Reads.Read read = read(template, node, reads);
             final RefExpression bytes = read != null
                     ? read.bytes()
-                    : node instanceof final OutputNode.ApplyTemplates apply ? apply.directive().select() : null;
-            if ((read != null || node instanceof OutputNode.ApplyTemplates) && !Reads.ofAnItem(bytes, items)) {
+                    : node instanceof final Instruction.ApplyTemplates apply ? apply.directive().select() : null;
+            if ((read != null || node instanceof Instruction.ApplyTemplates) && !Reads.ofAnItem(bytes, items)) {
                 count += repeated || !wholeGroup(bytes) ? 2 : 1;
             }
-            if (node instanceof final OutputNode.Holder holder) {
+            if (node instanceof final Instruction.Holder holder) {
                 final Set<String> within = reads.items(template, node, items);
-                for (final List<OutputNode> inner : holder.bodies()) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     count += applies(template, inner, repeated || repeats(node), within, reads);
                 }
             }
@@ -258,17 +258,17 @@ final class RootPlanner {
     }
 
     // What a node reads: an apply-templates' dispatch, or a for-each's walk, of a reader's events
-    private static Reads.Read read(final Template template, final OutputNode node, final Reads reads) {
+    private static Reads.Read read(final Template template, final Instruction node, final Reads reads) {
         return switch (node) {
-            case final OutputNode.ApplyTemplates apply -> reads.of(template, apply.directive());
-            case final OutputNode.ForEach each -> reads.of(template, each);
+            case final Instruction.ApplyTemplates apply -> reads.of(template, apply.directive());
+            case final Instruction.ForEach each -> reads.of(template, each);
             default -> null;
         };
     }
 
     // Whether a holder runs its bodies more than once
-    private static boolean repeats(final OutputNode node) {
-        return node instanceof OutputNode.ForEach || node instanceof OutputNode.ForEachGroup;
+    private static boolean repeats(final Instruction node) {
+        return node instanceof Instruction.ForEach || node instanceof Instruction.ForEachGroup;
     }
 
     // Whether an expression is the match's group 0 itself, as an apply-templates with no select is
@@ -297,10 +297,10 @@ final class RootPlanner {
         if (reads.any(document, document.body())) {
             return true;
         }
-        // A call of the input, whose events may be dispatched elsewhere (design 51 step 3c); a call
+        // A read of the input, whose events may be dispatched elsewhere (design 51 step 3c); a read
         // of anything else, a variable's bytes for a lookup say, leaves the input to the loop
-        for (final OutputNode.Call call : reads.calls(document)) {
-            if (!call.select().isEmpty() && inputBytes(document, call.select().getFirst())) {
+        for (final Instruction.Read read : reads.readsIn(document)) {
+            if (!read.select().isEmpty() && inputBytes(document, read.select().getFirst())) {
                 return true;
             }
         }
@@ -334,12 +334,12 @@ final class RootPlanner {
         if (template.match() instanceof MatchExpression.Path) {
             return null;
         }
-        // A call to a format reads its argument wherever its events are dispatched (design 51 step 3c)
-        for (final OutputNode.Call call : reads.calls(template)) {
-            final RecordFormat format = formats.format(call.function());
-            // A call with no argument is refused for it when its template compiles
-            if (format != null && format.binary() && !call.select().isEmpty()
-                && inputBytes(template, call.select().getFirst())) {
+        // A read reads its argument wherever its events are dispatched (design 51 step 3c)
+        for (final Instruction.Read read : reads.readsIn(template)) {
+            final RecordFormat format = formats.format(read.format());
+            // A read with no argument is refused for it when its template compiles
+            if (format != null && format.binary() && !read.select().isEmpty()
+                && inputBytes(template, read.select().getFirst())) {
                 return format.name();
             }
         }
@@ -349,11 +349,11 @@ final class RootPlanner {
     // The binary format an apply-templates in a body, any element or branch within it, reads the
     // template's input bytes as, or null
     private static String binaryRead(final Template template,
-                                     final List<OutputNode> body,
+                                     final List<Instruction> body,
                                      final FormatRegistry formats,
                                      final Reads reads) {
-        for (final OutputNode node : body) {
-            final Reads.Read read = node instanceof final OutputNode.ApplyTemplates apply
+        for (final Instruction node : body) {
+            final Reads.Read read = node instanceof final Instruction.ApplyTemplates apply
                     ? reads.of(template, apply.directive())
                     : null;
             if (read != null) {
@@ -362,8 +362,8 @@ final class RootPlanner {
                     return format.name();
                 }
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
+            if (node instanceof final Instruction.Holder holder) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     final String inInner = binaryRead(template, inner, formats, reads);
                     if (inInner != null) {
                         return inInner;
@@ -396,12 +396,12 @@ final class RootPlanner {
 
     /// The directive of the first apply-templates in a body, searched top down and inside any
     /// `element` that encloses it — the same descent the split makes.
-    static ApplyDirective applyDirective(final List<OutputNode> body) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply) {
+    static ApplyDirective applyDirective(final List<Instruction> body) {
+        for (final Instruction node : body) {
+            if (node instanceof final Instruction.ApplyTemplates apply) {
                 return apply.directive();
             }
-            if (node instanceof final OutputNode.Element element) {
+            if (node instanceof final Instruction.Element element) {
                 final ApplyDirective inside = applyDirective(element.body());
                 if (inside != null) {
                     return inside;

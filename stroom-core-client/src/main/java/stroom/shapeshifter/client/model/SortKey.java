@@ -17,8 +17,8 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.Cast;
-import stroom.shapeshifter.config.OutputNode.Order;
-import stroom.shapeshifter.config.OutputNode.Sort;
+import stroom.shapeshifter.config.Instruction.Order;
+import stroom.shapeshifter.config.Instruction.Sort;
 
 /// One row of the sort editor — *by · order · as* (design 44 §5ac). The key is held as the
 /// text the field shows rather than as a reference, because that is what the author is editing;

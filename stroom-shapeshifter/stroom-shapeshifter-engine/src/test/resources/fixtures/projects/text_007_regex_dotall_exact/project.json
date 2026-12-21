@@ -2,8 +2,8 @@
  "name": "text_007_regex_dotall_exact",
  "version": 3,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "auto"
  },
  "templates": [
@@ -60,8 +60,8 @@
     "regex": {
      "pattern": "^(?:INFO|DEBUG|WARN|ERROR|TRACE) +.*?(?=(?:(?:INFO|DEBUG|WARN|ERROR|TRACE) +)|\\z)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      }
     }
    },
@@ -95,7 +95,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "record_body",
+            "var-id": "record_body",
             "group": 0
            }
           }
@@ -118,7 +118,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "record_body",
+            "var-id": "record_body",
             "group": 0
            }
           }
@@ -197,8 +197,8 @@
     "regex": {
      "pattern": "^([A-Z]+) +([\\S]+) - (.*)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      }
     }
    },
@@ -229,7 +229,7 @@
            "parts": [
             {
              "capture": {
-              "var_id": "level",
+              "var-id": "level",
               "group": 0
              }
             }
@@ -245,7 +245,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "level",
+                "var-id": "level",
                 "group": 0
                }
               }
@@ -280,7 +280,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "level",
+                "var-id": "level",
                 "group": 0
                }
               }
@@ -297,7 +297,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "levelLength",
+                "var-id": "levelLength",
                 "group": 0
                }
               }
@@ -325,7 +325,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "levelWidth",
+                    "var-id": "levelWidth",
                     "group": 0
                    }
                   }
@@ -347,7 +347,7 @@
                  },
                  {
                   "capture": {
-                   "var_id": "levelText",
+                   "var-id": "levelText",
                    "group": 0
                   }
                  },
@@ -369,7 +369,7 @@
                },
                {
                 "capture": {
-                 "var_id": "levelText",
+                 "var-id": "levelText",
                  "group": 0
                 }
                },
@@ -418,7 +418,7 @@
            "parts": [
             {
              "capture": {
-              "var_id": "logger",
+              "var-id": "logger",
               "group": 0
              }
             }
@@ -434,7 +434,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "logger",
+                "var-id": "logger",
                 "group": 0
                }
               }
@@ -469,7 +469,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "logger",
+                "var-id": "logger",
                 "group": 0
                }
               }
@@ -486,7 +486,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "loggerLength",
+                "var-id": "loggerLength",
                 "group": 0
                }
               }
@@ -514,7 +514,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "loggerWidth",
+                    "var-id": "loggerWidth",
                     "group": 0
                    }
                   }
@@ -536,7 +536,7 @@
                  },
                  {
                   "capture": {
-                   "var_id": "loggerText",
+                   "var-id": "loggerText",
                    "group": 0
                   }
                  },
@@ -558,7 +558,7 @@
                },
                {
                 "capture": {
-                 "var_id": "loggerText",
+                 "var-id": "loggerText",
                  "group": 0
                 }
                },
@@ -607,7 +607,7 @@
            "parts": [
             {
              "capture": {
-              "var_id": "message",
+              "var-id": "message",
               "group": 0
              }
             }
@@ -623,7 +623,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "message",
+                "var-id": "message",
                 "group": 0
                }
               }
@@ -658,7 +658,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "message",
+                "var-id": "message",
                 "group": 0
                }
               }
@@ -675,7 +675,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "messageLength",
+                "var-id": "messageLength",
                 "group": 0
                }
               }
@@ -703,7 +703,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "messageWidth",
+                    "var-id": "messageWidth",
                     "group": 0
                    }
                   }
@@ -725,7 +725,7 @@
                  },
                  {
                   "capture": {
-                   "var_id": "messageText",
+                   "var-id": "messageText",
                    "group": 0
                   }
                  },
@@ -747,7 +747,7 @@
                },
                {
                 "capture": {
-                 "var_id": "messageText",
+                 "var-id": "messageText",
                  "group": 0
                 }
                },

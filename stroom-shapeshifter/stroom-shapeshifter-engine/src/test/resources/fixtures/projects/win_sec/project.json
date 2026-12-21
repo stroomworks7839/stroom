@@ -3,8 +3,8 @@
  "version": 3,
  "source": {
   "dispatch": "lax",
-  "buffer_size": 20000,
-  "ignore_errors": true,
+  "buffer-size": 20000,
+  "ignore-errors": true,
   "encoding": "auto"
  },
  "templates": [
@@ -22,9 +22,9 @@
     }
    ],
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -42,15 +42,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "root",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -249,15 +249,15 @@
     "regex": {
      "pattern": "(\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2} [AP]M\\n(?:(?!\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2} [AP]M).)*?)(?=\\n\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2} [AP]M|\\z)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "captures": [
     {
@@ -267,9 +267,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -284,15 +284,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": "record",
+          "var-id": "record",
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "event_fields",
-      "max_depth": 64,
+      "max-depth": 64,
       "dispatch": "strict"
      }
     },
@@ -309,9 +309,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -331,9 +331,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -375,9 +375,9 @@
             "parts": [
              {
               "capture": {
-               "var_id": "meridiem",
+               "var-id": "meridiem",
                "group": 0,
-               "match_index": null
+               "match-index": null
               }
              }
             ]
@@ -400,9 +400,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -423,9 +423,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -445,9 +445,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -491,9 +491,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -513,9 +513,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -559,9 +559,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -581,9 +581,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -627,9 +627,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -649,9 +649,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -695,9 +695,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -717,9 +717,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -763,9 +763,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -785,9 +785,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -831,9 +831,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -853,9 +853,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -899,9 +899,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -921,9 +921,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -967,9 +967,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -989,9 +989,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1035,9 +1035,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1057,9 +1057,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1103,9 +1103,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1125,9 +1125,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1171,9 +1171,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1193,9 +1193,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1240,9 +1240,9 @@
             "parts": [
              {
               "capture": {
-               "var_id": "hour12",
+               "var-id": "hour12",
                "group": 0,
-               "match_index": null
+               "match-index": null
               }
              }
             ]
@@ -1263,9 +1263,9 @@
          "parts": [
           {
            "capture": {
-            "var_id": "privileges",
+            "var-id": "privileges",
             "group": 0,
-            "match_index": null
+            "match-index": null
            }
           }
          ]
@@ -1281,9 +1281,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "privilegesText",
+           "var-id": "privilegesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1301,9 +1301,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "privilegesText",
+           "var-id": "privilegesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1323,9 +1323,9 @@
          "parts": [
           {
            "capture": {
-            "var_id": "accesses",
+            "var-id": "accesses",
             "group": 0,
-            "match_index": null
+            "match-index": null
            }
           }
          ]
@@ -1341,9 +1341,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "accessesText",
+           "var-id": "accessesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1361,9 +1361,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "accessesText",
+           "var-id": "accessesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1387,7 +1387,7 @@
        ]
       },
       "mode": "filename_parse",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -1396,15 +1396,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": "memberAccount",
+          "var-id": "memberAccount",
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "cn_parse",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -1414,9 +1414,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "year",
+           "var-id": "year",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1448,9 +1448,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "month",
+           "var-id": "month",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1482,9 +1482,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "day",
+           "var-id": "day",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1516,9 +1516,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "hour24",
+           "var-id": "hour24",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1550,9 +1550,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "minute",
+           "var-id": "minute",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1584,9 +1584,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "second",
+           "var-id": "second",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1685,9 +1685,9 @@
        },
        {
         "capture": {
-         "var_id": "yearText",
+         "var-id": "yearText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1695,9 +1695,9 @@
        },
        {
         "capture": {
-         "var_id": "monthText",
+         "var-id": "monthText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1705,9 +1705,9 @@
        },
        {
         "capture": {
-         "var_id": "dayText",
+         "var-id": "dayText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1715,9 +1715,9 @@
        },
        {
         "capture": {
-         "var_id": "hourText",
+         "var-id": "hourText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1725,9 +1725,9 @@
        },
        {
         "capture": {
-         "var_id": "minuteText",
+         "var-id": "minuteText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1735,9 +1735,9 @@
        },
        {
         "capture": {
-         "var_id": "secondText",
+         "var-id": "secondText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1745,9 +1745,9 @@
        },
        {
         "capture": {
-         "var_id": "sourceNameText",
+         "var-id": "sourceNameText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1755,9 +1755,9 @@
        },
        {
         "capture": {
-         "var_id": "computerNameText",
+         "var-id": "computerNameText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -1833,9 +1833,9 @@
             },
             {
              "capture": {
-              "var_id": "sourceNetworkAddressText",
+              "var-id": "sourceNetworkAddressText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -1892,9 +1892,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonSid",
+              "var-id": "newLogonSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -1902,9 +1902,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonAccount",
+              "var-id": "newLogonAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -1912,9 +1912,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonDomain",
+              "var-id": "newLogonDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2289,9 +2289,9 @@
        },
        {
         "capture": {
-         "var_id": "eventCodeText",
+         "var-id": "eventCodeText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2485,9 +2485,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonSid",
+              "var-id": "newLogonSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2495,9 +2495,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonAccount",
+              "var-id": "newLogonAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2505,9 +2505,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonDomain",
+              "var-id": "newLogonDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2524,9 +2524,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonId",
+              "var-id": "newLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2667,9 +2667,9 @@
             },
             {
              "capture": {
-              "var_id": "privilegesText",
+              "var-id": "privilegesText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2995,9 +2995,9 @@
             },
             {
              "capture": {
-              "var_id": "failedAccount",
+              "var-id": "failedAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3005,9 +3005,9 @@
             },
             {
              "capture": {
-              "var_id": "failedAccount",
+              "var-id": "failedAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3015,9 +3015,9 @@
             },
             {
              "capture": {
-              "var_id": "failedDomain",
+              "var-id": "failedDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3158,9 +3158,9 @@
             },
             {
              "capture": {
-              "var_id": "newAccountSid",
+              "var-id": "newAccountSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3168,9 +3168,9 @@
             },
             {
              "capture": {
-              "var_id": "newAccountName",
+              "var-id": "newAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3214,9 +3214,9 @@
             },
             {
              "capture": {
-              "var_id": "newAccountDomain",
+              "var-id": "newAccountDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3312,9 +3312,9 @@
             },
             {
              "capture": {
-              "var_id": "memberSid",
+              "var-id": "memberSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3322,9 +3322,9 @@
             },
             {
              "capture": {
-              "var_id": "memberCn",
+              "var-id": "memberCn",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3332,9 +3332,9 @@
             },
             {
              "capture": {
-              "var_id": "groupSid",
+              "var-id": "groupSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3342,9 +3342,9 @@
             },
             {
              "capture": {
-              "var_id": "groupName",
+              "var-id": "groupName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3352,9 +3352,9 @@
             },
             {
              "capture": {
-              "var_id": "memberAccount",
+              "var-id": "memberAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3362,9 +3362,9 @@
             },
             {
              "capture": {
-              "var_id": "groupDomain",
+              "var-id": "groupDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3442,9 +3442,9 @@
             },
             {
              "capture": {
-              "var_id": "objectFileName",
+              "var-id": "objectFileName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3488,9 +3488,9 @@
             },
             {
              "capture": {
-              "var_id": "accessesText",
+              "var-id": "accessesText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3577,9 +3577,9 @@
             },
             {
              "capture": {
-              "var_id": "objectFileName",
+              "var-id": "objectFileName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3614,9 +3614,9 @@
             },
             {
              "capture": {
-              "var_id": "accessesText",
+              "var-id": "accessesText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3685,9 +3685,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsAccount",
+              "var-id": "credentialsAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3695,9 +3695,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsAccount",
+              "var-id": "credentialsAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3705,9 +3705,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsDomain",
+              "var-id": "credentialsDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3733,9 +3733,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsAccount",
+              "var-id": "credentialsAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3743,9 +3743,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsDomain",
+              "var-id": "credentialsDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3807,9 +3807,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsLogonGuid",
+              "var-id": "credentialsLogonGuid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3960,15 +3960,15 @@
     "regex": {
      "pattern": "^(\\d{2})/(\\d{2})/(\\d{4}) (\\d{2}):(\\d{2}):(\\d{2}) ([AP]M)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -3978,9 +3978,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -3994,9 +3994,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4010,9 +4010,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4026,9 +4026,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 4,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4042,9 +4042,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 5,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4058,9 +4058,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 6,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4074,9 +4074,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 7,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4094,15 +4094,15 @@
     "regex": {
      "pattern": "(?ms)Account For Which Logon Failed:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4112,9 +4112,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4128,9 +4128,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4144,9 +4144,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4164,15 +4164,15 @@
     "regex": {
      "pattern": "(?ms)New Logon:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)\\n\\tLogon ID:\\t+(\\S+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4182,9 +4182,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4198,9 +4198,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4214,9 +4214,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4230,9 +4230,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 4,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4250,15 +4250,15 @@
     "regex": {
      "pattern": "(?m)Account Whose Credentials Were Used:\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)\\n\\tLogon GUID:\\t+(.+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4268,9 +4268,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4284,9 +4284,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4300,9 +4300,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4320,15 +4320,15 @@
     "regex": {
      "pattern": "(?ms)New Account:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4338,9 +4338,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4354,9 +4354,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4370,9 +4370,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4390,15 +4390,15 @@
     "regex": {
      "pattern": "(?m)Member:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(.+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4408,9 +4408,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4424,9 +4424,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4444,15 +4444,15 @@
     "regex": {
      "pattern": "(?m)Group:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tGroup Name:\\t+(.+)\\n\\tGroup Domain:\\t+(.+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4462,9 +4462,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4478,9 +4478,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4494,9 +4494,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4514,15 +4514,15 @@
     "regex": {
      "pattern": "(?m)Privileges:\\t+(.+(?:\\n\\t+\\S+)*)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4532,9 +4532,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4552,15 +4552,15 @@
     "regex": {
      "pattern": "(?m)\\tAccesses:\\t+(.+(?:\\n\\t+\\t+.+)*)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4570,9 +4570,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4600,8 +4600,8 @@
     "regex": {
      "pattern": "(?m)^([A-Za-z]+)=([^\\n]*)\\n?",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
@@ -4628,7 +4628,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "header_key",
+          "var-id": "header_key",
           "group": 0
          }
         }
@@ -4638,7 +4638,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "header_value",
+          "var-id": "header_value",
           "group": 0
          }
         }
@@ -4666,8 +4666,8 @@
     "regex": {
      "pattern": "(?m)^\\t([^:\\n]+):\\t+([^\\n]+)\\n?",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
@@ -4701,7 +4701,7 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "label",
+                 "var-id": "label",
                  "group": 0
                 }
                }
@@ -4722,7 +4722,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "label",
+             "var-id": "label",
              "group": 0
             }
            }
@@ -4744,7 +4744,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "label",
+             "var-id": "label",
              "group": 0
             }
            }
@@ -4754,7 +4754,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "value",
+             "var-id": "value",
              "group": 0
             }
            }
@@ -4776,13 +4776,13 @@
     "regex": {
      "pattern": "[^\\n]*\\n?",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {},
+   "match-limits": {},
    "body": []
   },
   {
@@ -4793,15 +4793,15 @@
     "regex": {
      "pattern": "([^\\\\]+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4811,9 +4811,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4831,15 +4831,15 @@
     "regex": {
      "pattern": "^CN=([^,]+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4849,9 +4849,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]

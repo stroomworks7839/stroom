@@ -114,7 +114,7 @@ public record Project(String name,
         public SourceConfig {
             encoding = encoding == null ? AUTO : encoding;
             if (bufferSize < MIN_BUFFER_SIZE) {
-                throw new ConfigException("The source's buffer_size is " + bufferSize + ", but must be at least "
+                throw new ConfigException("The source's buffer-size is " + bufferSize + ", but must be at least "
                                           + MIN_BUFFER_SIZE + " bytes, to hold the longest byte-order mark");
             }
             if (maxSequenceEntries <= 0) {

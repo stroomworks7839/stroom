@@ -2,8 +2,8 @@
  "name": "xml_parse",
  "version": 5,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": true,
+  "buffer-size": 1000000,
+  "ignore-errors": true,
   "encoding": "utf-8"
  },
  "templates": [
@@ -41,7 +41,7 @@
           ]
          },
          "mode": "record",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -57,8 +57,8 @@
     "regex": {
      "pattern": " *<record>([^\\n]*)\\n",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },
@@ -81,7 +81,7 @@
           ]
          },
          "mode": "data",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -98,8 +98,8 @@
     "regex": {
      "pattern": "[^\\n]*\\n",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },
@@ -113,8 +113,8 @@
     "regex": {
      "pattern": "<data name=\"([^\"]*)\" value=\"([^\"]*)\"/>",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },
@@ -182,8 +182,8 @@
     "regex": {
      "pattern": "</record>|\\s+",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },

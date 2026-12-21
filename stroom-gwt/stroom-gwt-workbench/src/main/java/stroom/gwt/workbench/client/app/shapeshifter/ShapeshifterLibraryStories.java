@@ -74,21 +74,21 @@ public final class ShapeshifterLibraryStories {
     // The timestamp's twelve nodes: as the explode writes them, labelled, and as the TIMESTAMP
     // part holds them once lifted
     private static final String TIMESTAMP = """
-            {"sequence": [{"take_while": "[0-9]", "min": 4, "max": 4}, {"tag": "-"},
-              {"take_while": "[0-9]", "min": 2, "max": 2}, {"tag": "-"},
-              {"take_while": "[0-9]", "min": 2, "max": 2}, {"tag": "T"},
-              {"take_while": "[0-9]", "min": 2, "max": 2}, {"tag": ":"},
-              {"take_while": "[0-9]", "min": 2, "max": 2}, {"tag": ":"},
-              {"take_while": "[0-9]", "min": 2, "max": 2}, {"tag": "Z"}]}""";
+            {"sequence": [{"take-while": "[0-9]", "min": 4, "max": 4}, {"tag": "-"},
+              {"take-while": "[0-9]", "min": 2, "max": 2}, {"tag": "-"},
+              {"take-while": "[0-9]", "min": 2, "max": 2}, {"tag": "T"},
+              {"take-while": "[0-9]", "min": 2, "max": 2}, {"tag": ":"},
+              {"take-while": "[0-9]", "min": 2, "max": 2}, {"tag": ":"},
+              {"take-while": "[0-9]", "min": 2, "max": 2}, {"tag": "Z"}]}""";
 
     // ShapeshifterResource.explode() for REGEX: what the engine makes of it, which
     // TestPatternExplode holds to be the fixture's line with its parts in place
     private static final String EXPLODED = "{\"sequence\": [" + labelled(TIMESTAMP, "time") + ", " + """
-            {"tag": " host="}, {"take_while": "\\\\S", "label": "host"},
-            {"tag": " severity="}, {"take_while": "\\\\p{L}", "label": "severity"},
-            {"tag": " msg="}, {"repeat": {"take_while": ".", "max": 1}, "min": 0, "greedy": false, "label": "msg"},
-            {"sequence": [{"tag": " "}, {"take_while": "[a-z]"}, {"tag": "="}]},
-            {"take_while": "\\\\p{Nd}", "label": "pid"}, {"take_while": "[^\\\\n]", "min": 0},
+            {"tag": " host="}, {"take-while": "\\\\S", "label": "host"},
+            {"tag": " severity="}, {"take-while": "\\\\p{L}", "label": "severity"},
+            {"tag": " msg="}, {"repeat": {"take-while": ".", "max": 1}, "min": 0, "greedy": false, "label": "msg"},
+            {"sequence": [{"tag": " "}, {"take-while": "[a-z]"}, {"tag": "="}]},
+            {"take-while": "\\\\p{Nd}", "label": "pid"}, {"take-while": "[^\\\\n]", "min": 0},
             {"tag": "\\n"}]}""";
 
     // fixtures/projects/library_parts/project.json, in the explode's spelling since design 47
@@ -100,26 +100,26 @@ public final class ShapeshifterLibraryStories {
             {
              "name": "library_parts",
              "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "auto"},
+             "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "auto"},
              "templates": [
               {"id": "00000000-0000-0000-0000-0000000000d0", "name": "document", "match": "source",
-               "match_limits": {"min_match": 0, "max_match": -1},
+               "match-limits": {"min-match": 0, "max-match": -1},
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                             "max_depth": 64}}]},
+                                             "max-depth": 64}}]},
               {"id": "00000000-0000-0000-0000-000000000001", "name": "line",
                "match": {"pattern": {"sequence": [
                  {"ref": "TIMESTAMP", "label": "time"},
                  {"tag": " host="},
                  {"ref": "WORD", "label": "host"},
                  {"tag": " severity="},
-                 {"take_while": "\\\\p{L}", "label": "severity"},
+                 {"take-while": "\\\\p{L}", "label": "severity"},
                  {"tag": " msg="},
-                 {"repeat": {"take_while": ".", "max": 1}, "min": 0, "greedy": false, "label": "msg"},
+                 {"repeat": {"take-while": ".", "max": 1}, "min": 0, "greedy": false, "label": "msg"},
                  {"ref": "FIELD"},
-                 {"take_while": "\\\\p{Nd}", "label": "pid"},
-                 {"take_while": "[^\\\\n]", "min": 0},
+                 {"take-while": "\\\\p{Nd}", "label": "pid"},
+                 {"take-while": "[^\\\\n]", "min": 0},
                  {"tag": "\\n"}]}},
-               "match_limits": {"min_match": 0, "max_match": -1},
+               "match-limits": {"min-match": 0, "max-match": -1},
                "body": [
                  {"text": "<event time=\\""}, {"value-of": {"parts": [{"capture": {"label": "time"}}]}},
                  {"text": "\\" host=\\""}, {"value-of": {"parts": [{"capture": {"label": "host"}}]}},
@@ -131,9 +131,9 @@ public final class ShapeshifterLibraryStories {
              "patterns": {
               "TIMESTAMP": """ + TIMESTAMP + """
             ,
-              "WORD": {"take_while": "\\\\S"},
+              "WORD": {"take-while": "\\\\S"},
               "FIELD": {"sequence": [{"tag": " "}, {"ref": "KEY"}, {"tag": "="}]},
-              "KEY": {"take_while": "[a-z]"}
+              "KEY": {"take-while": "[a-z]"}
              }
             }""";
 
@@ -330,7 +330,7 @@ public final class ShapeshifterLibraryStories {
 
     /// §6.3 step 4's second half, lifted from inside what will be FIELD.
     private static void liftKey(final Play play, final Play screen) {
-        lift(play, screen, "^take_while \\[a-z\\]", "KEY");
+        lift(play, screen, "^take-while \\[a-z\\]", "KEY");
         play.waitFor(() -> play.expect(node(play, "^ref KEY$")).toBeVisible());
     }
 

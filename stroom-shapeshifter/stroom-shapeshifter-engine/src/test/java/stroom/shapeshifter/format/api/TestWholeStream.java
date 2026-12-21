@@ -112,7 +112,7 @@ class TestWholeStream {
             }
         };
 
-        // Not content that will not read, which ignore_errors may skip: the run ends (design 50 S4)
+        // Not content that will not read, which ignore-errors may skip: the run ends (design 50 S4)
         assertThatThrownBy(() -> WholeStream.open(TypedValue.Stream.over(StreamSource.forward(failing)), opener))
                 .isInstanceOf(UncheckedIOException.class)
                 .hasMessageContaining("the disk went away");

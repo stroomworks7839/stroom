@@ -44,7 +44,7 @@ class TestFormatsReadFromTheEnd {
     // The document hands the whole input to the file's mode, whose one template captures it
     private static final String PROJECT = """
             {"name": "from_the_end", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]},
@@ -60,7 +60,7 @@ class TestFormatsReadFromTheEnd {
     // The document holds the whole input as a stream and runs the file's body itself (Q-P8)
     private static final String STREAM_ROOT = """
             {"name": "from_the_end", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [DECLARATIONS],
@@ -75,18 +75,18 @@ class TestFormatsReadFromTheEnd {
             [{"subtract": {"select": [{"parts": [{"size": {"of": "file"}}]}, {"parts": [{"text": "8"}]}],
                "name": "at"}},
              {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
-               "from": {"parts": [{"capture": {"var_id": "at"}}]}, "length": 8}}]}, "mode": "trailer"}}]""";
+               "from": {"parts": [{"capture": {"var-id": "at"}}]}, "length": 8}}]}, "mode": "trailer"}}]""";
 
     private static final String TRAILER_TEMPLATES = """
             {"id": "00000000-0000-0000-0000-000000000003", "name": "trailer", "mode": "trailer", "encoding": "raw",
              "declarations": [{"name": "length", "type": "scalar"}],
              "match": {"parts": [{"read": {"as": "int64le", "label": "off"}}]},
              "body": [
-              {"subtract": {"select": [{"parts": [{"capture": {"var_id": "at"}}]},
+              {"subtract": {"select": [{"parts": [{"capture": {"var-id": "at"}}]},
                 {"parts": [{"capture": {"label": "off"}}]}], "name": "length"}},
               {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
                 "from": {"parts": [{"capture": {"label": "off"}}]},
-                "length": {"parts": [{"capture": {"var_id": "length"}}]}}}]}, "mode": "dictionary"}},
+                "length": {"parts": [{"capture": {"var-id": "length"}}]}}}]}, "mode": "dictionary"}},
               {"apply-templates": {"select": {"parts": [{"slice": {"of": "file", "from": 0,
                 "length": {"parts": [{"capture": {"label": "off"}}]}}}]}, "mode": "records"}}]},
             {"id": "00000000-0000-0000-0000-000000000004", "name": "entry", "mode": "dictionary",
@@ -133,11 +133,11 @@ class TestFormatsReadFromTheEnd {
              "declarations": [{"name": "length", "type": "scalar"}],
              "match": {"parts": [{"read": {"as": "int64le", "label": "off"}}]},
              "body": [
-              {"subtract": {"select": [{"parts": [{"capture": {"var_id": "at"}}]},
+              {"subtract": {"select": [{"parts": [{"capture": {"var-id": "at"}}]},
                 {"parts": [{"capture": {"label": "off"}}]}], "name": "length"}},
               {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
                 "from": {"parts": [{"capture": {"label": "off"}}]},
-                "length": {"parts": [{"capture": {"var_id": "length"}}]}}}]}, "mode": "dictionary"}},
+                "length": {"parts": [{"capture": {"var-id": "length"}}]}}}]}, "mode": "dictionary"}},
               {"variable": {"name": "row_width", "body": [{"value-of": {"parts": [{"sum": {"of": "widths"}}]}}]}},
               {"apply-templates": {"select": {"parts": [{"slice": {"of": "file", "from": 0,
                 "length": {"parts": [{"capture": {"label": "off"}}]}}}]}, "mode": "rows"}}]},
@@ -145,10 +145,10 @@ class TestFormatsReadFromTheEnd {
              "match": {"regex": {"pattern": "([^,\\n]*),([0-9]+),([0-9]+)\\n"}},
              "captures": [{"name": "names", "select": {"group": 1}},
               {"name": "widths", "select": {"group": 3}},
-              {"name": "offset_of", "select": {"key-value": {"key_ref": {"parts": [{"capture": {"group": 1}}]},
-                "value_ref": {"parts": [{"capture": {"group": 2}}]}}}},
-              {"name": "width_of", "select": {"key-value": {"key_ref": {"parts": [{"capture": {"group": 1}}]},
-                "value_ref": {"parts": [{"capture": {"group": 3}}]}}}}],
+              {"name": "offset_of", "select": {"key-value": {"key-ref": {"parts": [{"capture": {"group": 1}}]},
+                "value-ref": {"parts": [{"capture": {"group": 2}}]}}}},
+              {"name": "width_of", "select": {"key-value": {"key-ref": {"parts": [{"capture": {"group": 1}}]},
+                "value-ref": {"parts": [{"capture": {"group": 3}}]}}}}],
              "body": []},
             {"id": "00000000-0000-0000-0000-000000000005", "name": "row", "mode": "rows", "encoding": "raw",
              "declarations": [{"name": "row", "type": "bytes"}],
@@ -156,11 +156,11 @@ class TestFormatsReadFromTheEnd {
              "captures": [{"name": "row", "select": {"group": 0}}],
              "body": [
               {"for-each": {"select": "names", "as": "name", "body": [
-               {"value-of": {"parts": [{"capture": {"var_id": "name"}}, {"text": "="}]}},
+               {"value-of": {"parts": [{"capture": {"var-id": "name"}}, {"text": "="}]}},
                {"apply-templates": {"select": {"parts": [{"slice": {"of": "row",
-                 "from": {"parts": [{"get": {"of": "offset_of", "key": {"parts": [{"capture": {"var_id": "name"}}]}}}]},
+                 "from": {"parts": [{"get": {"of": "offset_of", "key": {"parts": [{"capture": {"var-id": "name"}}]}}}]},
                  "length": {"parts": [{"get": {"of": "width_of",
-                   "key": {"parts": [{"capture": {"var_id": "name"}}]}}}]}}}]}, "mode": "cell"}}]}},
+                   "key": {"parts": [{"capture": {"var-id": "name"}}]}}}]}}}]}, "mode": "cell"}}]}},
               {"value-of": {"parts": [{"text": "\\n"}]}}]},
             {"id": "00000000-0000-0000-0000-000000000006", "name": "cell", "mode": "cell",
              "match": {"regex": {"pattern": "(?s)(.*[^ ]) *"}},
@@ -234,10 +234,10 @@ class TestFormatsReadFromTheEnd {
                  "name": "tail"}}]}],
               "otherwise": [{"variable": {"name": "tail", "body": [{"text": "0"}]}}]}},
              {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
-               "from": {"parts": [{"capture": {"var_id": "tail"}}]}}}]}, "mode": "search"}},
+               "from": {"parts": [{"capture": {"var-id": "tail"}}]}}}]}, "mode": "search"}},
              {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
-               "from": {"parts": [{"capture": {"var_id": "directory_at"}}]},
-               "length": {"parts": [{"capture": {"var_id": "directory_size"}}]}}}]}, "mode": "directory"}}]""";
+               "from": {"parts": [{"capture": {"var-id": "directory_at"}}]},
+               "length": {"parts": [{"capture": {"var-id": "directory_size"}}]}}}]}, "mode": "directory"}}]""";
 
     @ParameterizedTest
     @EnumSource(Root.class)
@@ -268,7 +268,7 @@ class TestFormatsReadFromTheEnd {
         // IFD its pointer entry leads to, and each says so for both its dispatches. Where the
         // document holds the file, the chain starts a level higher, and the limit falls between
         // the turns: the two templates that lead to an IFD say so instead
-        final String said = "Error\tTemplate '%s' reached apply-templates' max_depth of 64 dispatching to "
+        final String said = "Error\tTemplate '%s' reached apply-templates' max-depth of 64 dispatching to "
                             + "mode '%s': what it would have dispatched is not read";
         if (root == Root.CAPTURED) {
             assertThat(outcome.messages()).extracting(EngineHarness.Message::toString).containsExactly(
@@ -433,7 +433,7 @@ class TestFormatsReadFromTheEnd {
                 "{\"regex\": {\"pattern\": \"Exif\\\\x00\\\\x00((?s).*)\"}}", """
                 "declarations": [{"name": "tiff", "type": "bytes"}],
                 "captures": [{"name": "tiff", "select": {"group": 1}}],""", """
-                [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "tiff"}}]}, "mode": "tiff"}}]"""));
+                [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "tiff"}}]}, "mode": "tiff"}}]"""));
         templates.append(',').append(template("other_app", "app", "{\"regex\": {\"pattern\": \"(?s).+\"}}", "",
                 "[]"));
         for (final ByteOrder order : new ByteOrder[]{ByteOrder.LITTLE_ENDIAN, ByteOrder.BIG_ENDIAN}) {
@@ -441,14 +441,14 @@ class TestFormatsReadFromTheEnd {
             templates.append(',').append(template("header_" + o, "tiff", ("""
                     {"parts": [{"pattern": {"tag": "%s"}}, {"read": "uint16%s"},
                       {"read": {"as": "uint32%s", "label": "ifd"}},
-                      {"pattern": {"take_while": "[\\\\x00-\\\\xff]", "min": 0}}]}""").formatted(
+                      {"pattern": {"take-while": "[\\\\x00-\\\\xff]", "min": 0}}]}""").formatted(
                     order == ByteOrder.LITTLE_ENDIAN ? "II" : "MM", o, o), "", ("""
                     [{"apply-templates": {"select": {"parts": [{"slice": {"of": "tiff",
                       "from": {"parts": [{"capture": {"label": "ifd"}}]}}}]}, "mode": "ifd_%s"}}]""").formatted(o)));
             // An IFD: its count, then the entries and the next IFD's offset, cut from what follows
             templates.append(',').append(template("ifd_" + o, "ifd_" + o, ("""
                     {"parts": [{"read": {"as": "uint16%s", "label": "count"}},
-                      {"pattern": {"take_while": "[\\\\x00-\\\\xff]", "min": 0, "label": "rest"}}]}""").formatted(o),
+                      {"pattern": {"take-while": "[\\\\x00-\\\\xff]", "min": 0, "label": "rest"}}]}""").formatted(o),
                     """
                     "declarations": [{"name": "entries_%s", "type": "bytes"}, {"name": "span_%s", "type": "scalar"},
                       {"name": "chars_%s", "type": "scalar"}],
@@ -457,9 +457,9 @@ class TestFormatsReadFromTheEnd {
                        {"parts": [{"text": "12"}]}],
                        "name": "span_%s"}},
                      {"apply-templates": {"select": {"parts": [{"slice": {"of": "entries_%s", "from": 0,
-                       "length": {"parts": [{"capture": {"var_id": "span_%s"}}]}}}]}, "mode": "entries_%s"}},
+                       "length": {"parts": [{"capture": {"var-id": "span_%s"}}]}}}]}, "mode": "entries_%s"}},
                      {"apply-templates": {"select": {"parts": [{"slice": {"of": "entries_%s",
-                       "from": {"parts": [{"capture": {"var_id": "span_%s"}}]}, "length": 4}}]}, "mode": "next_%s"}}]"""
+                       "from": {"parts": [{"capture": {"var-id": "span_%s"}}]}, "length": 4}}]}, "mode": "next_%s"}}]"""
                     ).formatted(o, o, o, o, o, o, o)));
             // Entries by tag: a text value too long for its entry lies at an offset into the TIFF data
             templates.append(',').append(outOfLine("make_" + o, o, tag(271, order), "Make"));
@@ -498,7 +498,7 @@ class TestFormatsReadFromTheEnd {
                    "name": "chars_%s"}},
                  {"value-of": {"parts": [{"text": "%s "}, {"bytes": {"of": {"parts": [{"slice": {"of": "tiff",
                    "from": {"parts": [{"capture": {"label": "at"}}]},
-                   "length": {"parts": [{"capture": {"var_id": "chars_%s"}}]}}}]}, "limit": 64}},
+                   "length": {"parts": [{"capture": {"var-id": "chars_%s"}}]}}}]}, "limit": 64}},
                    {"text": "\\n"}]}}]""").formatted(order, says, order));
     }
 

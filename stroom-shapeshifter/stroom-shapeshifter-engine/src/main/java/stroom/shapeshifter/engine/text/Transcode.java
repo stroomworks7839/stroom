@@ -42,7 +42,7 @@ import java.nio.charset.UnmappableCharacterException;
 ///
 /// Malformed input is governed as §6.6 rules — there is no default that silently corrupts:
 /// by default a malformed sequence is an error naming the charset (`report`), and the
-/// source's `ignore_errors` flag selects `replace` (U+FFFD), the engine's existing
+/// source's `ignore-errors` flag selects `replace` (U+FFFD), the engine's existing
 /// meaning for that flag applied here.
 public final class Transcode {
 
@@ -132,7 +132,7 @@ public final class Transcode {
                 // text rides the cause, because the run's stream-failure message prints
                 // the cause and would otherwise lose it.
                 throw new UncheckedIOException(new IOException(
-                        "the input is not valid " + from.name() + " (set ignore_errors to "
+                        "the input is not valid " + from.name() + " (set ignore-errors to "
                         + "replace malformed sequences instead)", e));
             }
             if (n < 0) {

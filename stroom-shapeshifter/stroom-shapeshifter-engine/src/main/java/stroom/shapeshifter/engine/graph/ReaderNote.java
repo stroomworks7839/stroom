@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.graph;
 
-/// What a reader's call costs where the author may not expect it (design 51 M4, §5.4): its events
+/// What a read costs where the author may not expect it (design 51 M4, §5.4): its events
 /// read again, each dispatch or walk reading its bytes once more with nothing held between, or its
 /// reader decoding every field, as a walk of its items, each built whole, has it do. The compiler
 /// says where, and the editor shows it on the call (step 5d).

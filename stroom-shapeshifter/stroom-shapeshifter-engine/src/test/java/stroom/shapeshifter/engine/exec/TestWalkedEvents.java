@@ -54,10 +54,10 @@ class TestWalkedEvents {
     // The document calls FORMAT on its input and walks the events with BODY for each item
     private static final String PROJECT = """
             {"name": "walked", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": IGNORE, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": IGNORE, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "FORMAT", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "FORMAT", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "items"}},
                 {"for-each": {"select": "items", "as": "item", "body": BODY}}]}
              ]}
@@ -113,7 +113,7 @@ class TestWalkedEvents {
                 .replace("\"match\": \"source\",", "\"match\": \"source\", \"declarations\": [{\"name\": \"outer\","
                          + " \"type\": \"list\"}],")
                 .replace("{\"for-each\": {\"select\": \"items\", \"as\": \"item\", \"body\": BODY}}",
-                        "{\"append\": {\"target\": {\"parts\": [{\"capture\": {\"var_id\": \"outer\"}}]},"
+                        "{\"append\": {\"target\": {\"parts\": [{\"capture\": {\"var-id\": \"outer\"}}]},"
                         + " \"select\": {\"parts\": [{\"text\": \"x\"}]}}},"
                         + " {\"for-each\": {\"select\": \"outer\", \"body\": [{\"value-of\": {\"parts\":"
                         + " [{\"function\": {\"name\": \"last\"}}, {\"text\": \":\"}]}},"
@@ -129,7 +129,7 @@ class TestWalkedEvents {
     /// a list's absent entry is.
     @Test
     void aScalarItemIsItselfAndANullIsPassedOver() {
-        final String said = "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"item\"}}, {\"text\": \"@\"},"
+        final String said = "[{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"item\"}}, {\"text\": \"@\"},"
                             + " {\"function\": {\"name\": \"position\"}}, {\"text\": \";\"}]}}]";
         final Outcome ran = run(project("json", said, false), "\"x\" null 2 true null");
 
@@ -138,7 +138,7 @@ class TestWalkedEvents {
     }
 
     /// A reader that answers for the same place twice has stopped moving: the walk says so once,
-    /// as a level does, and ends, under `ignore_errors` too.
+    /// as a level does, and ends, under `ignore-errors` too.
     @Test
     void aStalledReaderEndsTheWalkSayingSo() {
         final String after = project("stuck", "[" + member("a") + "]", true)
@@ -168,7 +168,7 @@ class TestWalkedEvents {
         });
     }
 
-    /// Under `ignore_errors` an item that cannot be read is an error, and the walk goes on to the end.
+    /// Under `ignore-errors` an item that cannot be read is an error, and the walk goes on to the end.
     @Test
     void anUnreadableItemIsAnErrorUnderIgnoreErrors() {
         final String after = project("json", "[" + member("a") + "]", true)
@@ -255,13 +255,13 @@ class TestWalkedEvents {
     private static String handedOn(final String body, final String sort) {
         return """
                 {"name": "handed", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                      "name": "items"}},
                     {"call-template": {"name": "walker", "with-param": [["given", {"parts": [{"capture":
-                      {"var_id": "items"}}]}]]}}]},
+                      {"var-id": "items"}}]}]]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "walker",
                    "param": [{"name": "given"}],
                    "body": [{"for-each": {"select": "given", "as": "item", SORT"body": BODY}}]}

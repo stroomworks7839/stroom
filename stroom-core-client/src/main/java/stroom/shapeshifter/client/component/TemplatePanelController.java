@@ -33,7 +33,6 @@ import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Timing;
 import stroom.svg.shared.SvgImage;
@@ -242,25 +241,14 @@ public class TemplatePanelController extends Controller {
         if (readOnly || host == null || host.getProject() == null) {
             return;
         }
-        // Whether the mode is one of records turns on which calls are a reader's, which the formats
-        // say: asked for first, as no card may have asked yet (design 51 M20)
-        host.formats(formats -> addTemplate(mode, formats));
-    }
-
-    // Add a template to a mode, knowing the formats a call may name
-    private void addTemplate(final String mode, final ShapeshifterFormats formats) {
-        if (host.getProject() == null) {
-            return;
-        }
         final List<String> names = new ArrayList<>();
         for (final Template template : host.getProject().templates()) {
             names.add(template.name());
         }
         final Template created = Templates.create(unused(NEW_TEMPLATE, names), mode, false);
         // A mode of records, which a reader's events reach or a path template is already in, is
-        // matched only by path templates, at the route the mode's paths pick. A reader's call is
-        // known by its format
-        final Template template = Modes.ofRecords(host.getProject(), mode, ReadForms.names(formats))
+        // matched only by path templates, at the route the mode's paths pick
+        final Template template = Modes.ofRecords(host.getProject(), mode)
                 ? Templates.withMatch(created, ReadForms.newPath(host.getProject(), mode))
                 : created;
         host.replace(host.withTemplate(template));

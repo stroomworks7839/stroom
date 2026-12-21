@@ -41,18 +41,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// The worked example of writing a reader does what a reader must: records dispatched and read by
 /// label, the record whole as group 0, items walked, a line that cannot be read skipped or fatal as
-/// `ignore_errors` says, and text in another encoding decoded as it is read.
+/// `ignore-errors` says, and text in another encoding decoded as it is read.
 class TestKeyValueFormat {
 
     // The document calls kv on its input, ENCODING on the call, and dispatches into mode "line"
     private static final String DISPATCHED = """
             {"name": "kv", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": IGNORE, "encoding": "SOURCE"},
+             "source": {"buffer-size": 4096, "ignore-errors": IGNORE, "encoding": "SOURCE"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "kv", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "kv", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "lines"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "lines"}}]}, "mode": "line"}}]},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "lines"}}]}, "mode": "line"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "user"}}, {"text": "@"},
                  {"capture": {"label": "host"}}, {"text": ";"}]}}]}
@@ -122,12 +122,12 @@ class TestKeyValueFormat {
         // The record handed on whole to a mode of its own, which reads a field the first never names
         final String project = """
                 {"name": "kv", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "kv", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "kv", "select": [{"parts": [{"capture": {"group": 0}}]}],
                      "name": "lines"}},
-                    {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "lines"}}]}, "mode": "line"}}]},
+                    {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "lines"}}]}, "mode": "line"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line", "match": "path",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "again"}}]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "again", "mode": "again", "match": "path",
@@ -145,10 +145,10 @@ class TestKeyValueFormat {
     void aWalkHasEachLineWhole() {
         final String project = """
                 {"name": "kv", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "kv", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "kv", "select": [{"parts": [{"capture": {"group": 0}}]}],
                      "name": "lines"}},
                     {"for-each": {"select": "lines", "as": "line", "body": [
                       {"value-of": {"parts": [{"get": {"of": "line", "key": "user"}}, {"text": ";"}]}}]}}]}

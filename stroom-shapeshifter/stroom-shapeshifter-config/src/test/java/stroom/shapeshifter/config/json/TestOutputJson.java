@@ -17,8 +17,8 @@
 package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.OnNoMatch;
-import stroom.shapeshifter.config.OutputNode;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,14 +31,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TestOutputJson {
 
     @Test
-    void aCallTakesNoRoute() {
+    void aReadTakesNoRoute() {
         // The route is the templates' now, a path on each (design 51 step 4b)
-        final String call = "{\"call\": {\"function\": \"json\", \"select\": [], \"route\": \"people[*]\","
+        final String read = "{\"read\": {\"format\": \"json\", \"select\": [], \"route\": \"people[*]\","
                             + " \"name\": \"events\"}}";
 
-        assertThatThrownBy(() -> OutputJson.readOutput(JsonText.parse(call)))
+        assertThatThrownBy(() -> OutputJson.readOutput(JsonText.parse(read)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown field 'route' in call");
+                .hasMessage("Unknown field 'route' in read");
     }
 
     @Test
@@ -54,29 +54,29 @@ class TestOutputJson {
     @Test
     void aDispatchSkipsWhatNoTemplateTakesUnlessItSaysCopy() {
         assertThat(onNoMatch("")).isEqualTo(OnNoMatch.SKIP);
-        assertThat(onNoMatch(", \"on_no_match\": \"skip\"")).isEqualTo(OnNoMatch.SKIP);
-        assertThat(onNoMatch(", \"on_no_match\": \"copy\"")).isEqualTo(OnNoMatch.COPY);
+        assertThat(onNoMatch(", \"on-no-match\": \"skip\"")).isEqualTo(OnNoMatch.SKIP);
+        assertThat(onNoMatch(", \"on-no-match\": \"copy\"")).isEqualTo(OnNoMatch.COPY);
     }
 
     @Test
     void onlyCopyIsWrittenSinceSkipIsWhatLeavingItOutSays() {
         assertThat(JsonText.print(OutputJson.writeOutput(OutputJson.readOutput(JsonText.parse(dispatch(
-                ", \"on_no_match\": \"skip\""))))))
-                .doesNotContain("on_no_match");
+                ", \"on-no-match\": \"skip\""))))))
+                .doesNotContain("on-no-match");
         assertThat(JsonText.print(OutputJson.writeOutput(OutputJson.readOutput(JsonText.parse(dispatch(
-                ", \"on_no_match\": \"copy\""))))))
-                .contains("\"on_no_match\":\"copy\"");
+                ", \"on-no-match\": \"copy\""))))))
+                .contains("\"on-no-match\":\"copy\"");
     }
 
     @Test
     void anythingButSkipOrCopyIsRefused() {
-        assertThatThrownBy(() -> onNoMatch(", \"on_no_match\": \"deep\""))
+        assertThatThrownBy(() -> onNoMatch(", \"on-no-match\": \"deep\""))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("on_no_match");
+                .hasMessageContaining("on-no-match");
     }
 
     private static OnNoMatch onNoMatch(final String more) {
-        return ((OutputNode.ApplyTemplates) OutputJson.readOutput(JsonText.parse(dispatch(more)))).directive()
+        return ((Instruction.ApplyTemplates) OutputJson.readOutput(JsonText.parse(dispatch(more)))).directive()
                 .onNoMatch();
     }
 

@@ -62,12 +62,12 @@ class TestLevel {
     // `values`, whose templates are those given (design 51 M19)
     private static final String VALUES = """
             {"name": "values", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "path",
                "body": [
                 {"apply-templates": {"select": {"parts": [{"capture": {"label": "n"}}]}, "mode": "values"}},
@@ -122,7 +122,7 @@ class TestLevel {
                 record(0, 1, null, utf8("a"), null),
                 record(1, 2, null, utf8("b"), null),
                 record(2, 3, null, utf8("c"), null));
-        final Ran ran = runWhole(config(template("people", ROW, ", \"match_limits\": {\"max_match\": 2}")),
+        final Ran ran = runWhole(config(template("people", ROW, ", \"match-limits\": {\"max-match\": 2}")),
                 Map.of("people", reader), "abc");
 
         assertThat(ran.output()).isEqualTo("[a:][b:]");
@@ -135,7 +135,7 @@ class TestLevel {
                 record(0, 1, null, utf8("a"), null),
                 record(1, 2, null, utf8("b"), null));
         final Ran ran = runWhole(config(template("people", ROW,
-                        ", \"match_limits\": {\"min_match\": 3, \"only_match\": [2]}")),
+                        ", \"match-limits\": {\"min-match\": 3, \"only-match\": [2]}")),
                 Map.of("people", reader), "ab");
 
         assertThat(ran.output()).isEqualTo("[b:]");
@@ -150,7 +150,7 @@ class TestLevel {
         // then rebind the reader's map: what was kept is the configuration's own copy (design 42 §2).
         final TypedValue.Map shared = new TypedValue.Map();
         final Reader reader = new Reader(shared, "k", "a", "b", "c");
-        final String keep = template("keep", "{\"text\": \"\"}", ", \"match_limits\": {\"max_match\": 1},"
+        final String keep = template("keep", "{\"text\": \"\"}", ", \"match-limits\": {\"max-match\": 1},"
                 + " \"captures\": [{\"name\": \"seen\", \"select\": {\"label\": \"name\"}}]");
         final String show = template("show", "{\"value-of\": {\"parts\": [{\"get\": {\"of\": {\"parts\": "
                 + "[{\"get\": {\"of\": \"seen\", \"key\": 1}}]}, \"key\": \"k\"}}]}}", "");
@@ -168,7 +168,7 @@ class TestLevel {
                 record(0, 1, null, utf8("a"), null),
                 Reader.UNREADABLE_RECORD,
                 record(2, 3, null, utf8("c"), null));
-        final Ran ran = runWhole(config(template("people", ROW, ", \"ignore_errors\": true")),
+        final Ran ran = runWhole(config(template("people", ROW, ", \"ignore-errors\": true")),
                 Map.of("people", reader), "abc");
 
         assertThat(ran.output()).isEqualTo("[a:][c:]");
@@ -254,7 +254,7 @@ class TestLevel {
                 record(1, 2, null, utf8("b"), null));
         final TraceRecorder trace = new TraceRecorder();
         final CompiledProject compiled = compile(config(
-                template("elsewhere", ROW, ", \"match_limits\": {\"only_match\": [2], \"of\": \"parent\"}"),
+                template("elsewhere", ROW, ", \"match-limits\": {\"only-match\": [2], \"of\": \"parent\"}"),
                 template("people", ROW, "")), Map.of("people", reader));
         Shapeshifter.runWhole(compiled, "ab".getBytes(StandardCharsets.UTF_8),
                 new XmlByteSink(new ByteArrayOutputStream()), trace);
@@ -271,7 +271,7 @@ class TestLevel {
                 record(0, 1, null, utf8("a"), null),
                 record(1, 2, null, utf8("b"), null));
         final Ran ran = runWhole(config(template("elsewhere", ROW,
-                ", \"match_limits\": {\"min_match\": 1, \"only_match\": [2], \"of\": \"parent\"}")),
+                ", \"match-limits\": {\"min-match\": 1, \"only-match\": [2], \"of\": \"parent\"}")),
                 Map.of("people", reader), "ab");
 
         assertThat(ran.messages()).extracting(Message::text)
@@ -290,7 +290,7 @@ class TestLevel {
                 stuck);
         reader.unreadable(stuck);
         final TraceRecorder trace = new TraceRecorder();
-        final CompiledProject compiled = compile(config(template("people", ROW, ", \"ignore_errors\": true")),
+        final CompiledProject compiled = compile(config(template("people", ROW, ", \"ignore-errors\": true")),
                 Map.of("people", reader));
         final List<Message> messages = Shapeshifter.runWhole(compiled, "abc".getBytes(StandardCharsets.UTF_8),
                 new XmlByteSink(new ByteArrayOutputStream()), trace);
@@ -394,7 +394,7 @@ class TestLevel {
         final Fixed[] stuck = new Fixed[1000];
         Arrays.fill(stuck, Reader.UNREADABLE_RECORD);
         final Reader reader = new Reader(stuck);
-        final Ran ran = runWhole(config(template("people", ROW, ", \"ignore_errors\": true")),
+        final Ran ran = runWhole(config(template("people", ROW, ", \"ignore-errors\": true")),
                 Map.of("people", reader), "abc");
 
         assertThat(ran.messages()).containsExactly(
@@ -410,7 +410,7 @@ class TestLevel {
         final Reader limited = new Reader(
                 record(0, 1, null, utf8("a"), null),
                 record(1, 2, null, utf8("b"), null));
-        runWhole(config(template("people", ROW, ", \"match_limits\": {\"max_match\": 1}")),
+        runWhole(config(template("people", ROW, ", \"match-limits\": {\"max-match\": 1}")),
                 Map.of("people", limited), "ab");
         final Reader aborted = new Reader(Reader.UNREADABLE_RECORD, record(1, 2, null, utf8("b"), null));
         final Ran ran = runWhole(config(template("people", ROW, "")), Map.of("people", aborted), "ab");
@@ -447,7 +447,7 @@ class TestLevel {
                 {"id": "%s", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "[a-z]+\\n?"}},
                  "body": [%s]}""".formatted(id("line"), called("records", "{\"group\": 0}"));
-        final Ran ran = runWhole(rooted("lines", line, template("people", ROW, ", \"ignore_errors\": true")),
+        final Ran ran = runWhole(rooted("lines", line, template("people", ROW, ", \"ignore-errors\": true")),
                 Map.of("people", reader), "ab\ncd\n");
 
         assertThat(ran.messages()).containsExactly(
@@ -486,7 +486,7 @@ class TestLevel {
         items.append(item("b2", 2));
         final Reader gated = new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items));
         final String apply = dispatch("items", "{\"label\": \"age\"}")
-                .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+                .replace("\"mode\"", "\"ignore-errors\": true, \"mode\"");
         final Ran skipped = runWhole(config(template("people", apply, ""), ITEM), Map.of("people", gated), "x");
 
         assertThat(skipped.output()).isEqualTo("a1=1;b2=2;");
@@ -521,7 +521,7 @@ class TestLevel {
                 "Mode 'inner' is handed what is read as json, and was handed a list, which has no bytes to read"));
 
         final String gated = called("inner", "{\"label\": \"age\"}")
-                .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+                .replace("\"mode\"", "\"ignore-errors\": true, \"mode\"");
         final Ran skipped = runWhole(config(template("people", gated, ""), innerTemplate),
                 Map.of("people", new Reader(record(Records.NOWHERE, Records.NOWHERE, null, utf8("ann"), items)),
                         "inner", inner), "x");
@@ -532,7 +532,7 @@ class TestLevel {
 
     @Test
     void aCollectionHandedToAReadersCallHasNoBytesToRead() {
-        // A reader's call keeps a collection it is handed, for its dispatch to say what a read on
+        // A read keeps a collection it is handed, for its dispatch to say what a read on
         // the dispatch says of one (design 51 step 3b)
         final TypedValue.List items = new TypedValue.List();
         items.append(item("a1", 1));
@@ -747,11 +747,11 @@ class TestLevel {
                + "\"mode\": \"" + mode + "\"}}";
     }
 
-    // A reader's call of JSON from a capture, its events bound to `events` and dispatched into a mode
+    // A read of JSON from a capture, its events bound to `events` and dispatched into a mode
     private static String called(final String mode, final String capture) {
-        return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": " + capture + "}]}],"
+        return "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\": " + capture + "}]}],"
                + " \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
-               + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"" + mode + "\"}}";
+               + " {\"parts\": [{\"capture\": {\"var-id\": \"events\"}}]}, \"mode\": \"" + mode + "\"}}";
     }
 
     /// A configuration whose document hands its input to byte mode `rootMode`, reading nothing.
@@ -889,7 +889,7 @@ class TestLevel {
     private static String document(final String declarations, final String apply, final String... templates) {
         return """
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "declarations": [%s],

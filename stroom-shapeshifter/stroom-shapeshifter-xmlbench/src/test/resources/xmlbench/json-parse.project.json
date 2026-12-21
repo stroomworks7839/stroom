@@ -2,8 +2,8 @@
  "name": "json_parse",
  "version": 5,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": true,
+  "buffer-size": 1000000,
+  "ignore-errors": true,
   "encoding": "utf-8"
  },
  "templates": [
@@ -30,7 +30,7 @@
           ]
          },
          "mode": "record",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -46,8 +46,8 @@
     "regex": {
      "pattern": "[^\\n]*\\n",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },
@@ -70,7 +70,7 @@
           ]
          },
          "mode": "field",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -86,8 +86,8 @@
     "regex": {
      "pattern": "[{,]\"([^\"]*)\":\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },
@@ -154,8 +154,8 @@
     "regex": {
      "pattern": "[{,]\"([^\"]*)\":([^,}\"]+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },
@@ -218,8 +218,8 @@
     "regex": {
      "pattern": "}\\n",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      }
     }
    },

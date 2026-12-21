@@ -43,7 +43,7 @@ class TestShapeshifterFilter {
 
     private static final String RECORDS = """
             {"name": "records", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "out", "omit-if-empty": false, "body": []}}]}]}

@@ -20,10 +20,10 @@ import stroom.shapeshifter.client.model.Bodies;
 import stroom.shapeshifter.client.model.CardNote;
 import stroom.shapeshifter.client.model.CostNotes.CostNote;
 import stroom.shapeshifter.client.model.Instructions;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.Choose;
-import stroom.shapeshifter.config.OutputNode.Holder;
-import stroom.shapeshifter.config.OutputNode.Switch;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.Choose;
+import stroom.shapeshifter.config.Instruction.Holder;
+import stroom.shapeshifter.config.Instruction.Switch;
 import stroom.widget.text.client.Label;
 import stroom.widget.util.client.CssProperties;
 
@@ -88,7 +88,7 @@ public class BodyCard extends Composite {
     // The add line a dragged card would land at the end of, marked as a card's half is.
     private static final String DROP_AT_END = "body-card__add--drop";
 
-    public BodyCard(final int[] listPath, final int index, final OutputNode node, final int count,
+    public BodyCard(final int[] listPath, final int index, final Instruction node, final int count,
                     final CardNote runNote, final Body.CardActions handlers, final boolean enabled,
                     final boolean topLevel) {
         this.path = Bodies.child(listPath, index);
@@ -139,7 +139,7 @@ public class BodyCard extends Composite {
                 });
             }
         }
-        // The compile's word on the card (design 51 step 5d): what a reader's call costs, and why
+        // The compile's word on the card (design 51 step 5d): what a read costs, and why
         // when pointed at
         final CostNote costNote = handlers.costOf(node);
         cost.setVisible(costNote != null);
@@ -148,7 +148,7 @@ public class BodyCard extends Composite {
             cost.setTitle(costNote.getWhy());
         }
         if (node instanceof Holder holder) {
-            final List<List<OutputNode>> bodies = holder.bodies();
+            final List<List<Instruction>> bodies = holder.bodies();
             for (int b = 0; b < bodies.size(); b++) {
                 branches.add(new Branch(holder, b, bodies.get(b), enabled));
             }
@@ -348,7 +348,7 @@ public class BodyCard extends Composite {
     /// A holder's branch: its head line and the nested list.
     private final class Branch extends Composite {
 
-        private Branch(final Holder holder, final int branch, final List<OutputNode> cards, final boolean enabled) {
+        private Branch(final Holder holder, final int branch, final List<Instruction> cards, final boolean enabled) {
             final FlowPanel panel = new FlowPanel();
             final String label = Bodies.branchLabel(holder, branch);
             if (label != null) {

@@ -71,16 +71,16 @@ public final class ShapeshifterLenRecordsStories {
             {
              "name": "progressive_len_records",
              "version": 5,
-             "source": {"buffer_size": 1000000, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 1000000, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "-", "name": "document", "match": "source",
-               "match_limits": {"min_match": 0, "max_match": -1},
+               "match-limits": {"min-match": 0, "max-match": -1},
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                                             "max_depth": 64}}]},
+                                             "max-depth": 64}}]},
               {"id": "-", "name": "root",
                "match": {"parts": [{"read": {"as": "varint", "label": "len"}},
                                    {"take": {"length": {"label": "len"}, "label": "name"}}]},
-               "match_limits": {"min_match": 0, "max_match": -1},
+               "match-limits": {"min-match": 0, "max-match": -1},
                "body": [{"text": "<rec name=\\""}, {"value-of": {"parts": [{"capture": {"label": "name"}}]}},
                         {"text": "\\"/>\\n"}],
                "encoding": "raw"}

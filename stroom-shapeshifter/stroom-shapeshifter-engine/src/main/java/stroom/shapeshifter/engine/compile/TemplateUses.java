@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.compile;
 
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 
@@ -26,7 +26,7 @@ import java.util.List;
 /// What one template's body refers to — the templates it calls and the applies it makes —
 /// collected in one walk per body. [DispatchChecks] reads the collection: every name must exist,
 /// and D36's dispatch lint must know which modes are strict.
-record TemplateUses(Template template, List<String> calls, List<OutputNode.ApplyDirective> applies) {
+record TemplateUses(Template template, List<String> calls, List<Instruction.ApplyDirective> applies) {
 
     /// One walk per body for both kinds of reference; name resolution and the dispatch lint read it.
     static List<TemplateUses> of(final Project project) {
@@ -41,20 +41,20 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
         final List<TemplateUses> uses = new ArrayList<>(templates.size());
         for (final Template template : templates) {
             final List<String> calls = new ArrayList<>();
-            final List<OutputNode.ApplyDirective> applies = new ArrayList<>();
+            final List<Instruction.ApplyDirective> applies = new ArrayList<>();
             collectUses(template.body(), calls, applies);
             uses.add(new TemplateUses(template, List.copyOf(calls), List.copyOf(applies)));
         }
         return uses;
     }
 
-    private static void collectUses(final List<OutputNode> body,
+    private static void collectUses(final List<Instruction> body,
                                     final List<String> calls,
-                                    final List<OutputNode.ApplyDirective> applies) {
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.CallTemplate value) {
+                                    final List<Instruction.ApplyDirective> applies) {
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.CallTemplate value) {
                 calls.add(value.name());
-            } else if (node instanceof final OutputNode.ApplyTemplates apply) {
+            } else if (node instanceof final Instruction.ApplyTemplates apply) {
                 applies.add(apply.directive());
             }
         });

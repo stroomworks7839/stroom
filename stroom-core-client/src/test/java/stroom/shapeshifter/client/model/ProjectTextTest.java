@@ -24,8 +24,8 @@ import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
@@ -64,7 +64,7 @@ class ProjectTextTest {
         final Template document = empty.templates().getFirst();
         assertThat(document.match()).isInstanceOf(MatchExpression.Source.class);
         assertThat(document.mode()).isNull();
-        assertThat(document.body()).singleElement().isInstanceOf(OutputNode.ApplyTemplates.class);
+        assertThat(document.body()).singleElement().isInstanceOf(Instruction.ApplyTemplates.class);
     }
 
     @Test
@@ -114,7 +114,7 @@ class ProjectTextTest {
                 new MatchExpression.MatchPart.Take(new MatchExpression.Length.Literal(4), "rest")));
         assertThat(ProjectText.parseMatch(ProjectText.printMatch(parts))).isEqualTo(parts);
         assertThat(Templates.describe(parts)).isEqualTo("pattern sequence (2) · take 4 as rest");
-        assertThat(Templates.describe(node.items().get(1))).isEqualTo("take_until \" \" → path");
+        assertThat(Templates.describe(node.items().get(1))).isEqualTo("take-until \" \" → path");
     }
 
     @Test

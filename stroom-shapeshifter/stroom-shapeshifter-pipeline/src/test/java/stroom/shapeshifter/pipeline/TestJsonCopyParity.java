@@ -60,7 +60,7 @@ class TestJsonCopyParity {
 
     @Test
     void copyingEverythingThroughIsWhatStroomsJsonParserWrites() throws Exception {
-        final String project = project(", \"on_no_match\": \"copy\"",
+        final String project = project(", \"on-no-match\": \"copy\"",
                 "{\"id\": \"00000000-0000-0000-0000-000000000002\", \"name\": \"named\", \"body\": []}");
 
         assertThat(shapeshifter(project)).containsExactlyElementsOf(stroom(INPUT));
@@ -88,7 +88,7 @@ class TestJsonCopyParity {
                   </xsl:template>
                 </xsl:stylesheet>""".formatted(JSON_NS);
 
-        assertThat(shapeshifter(project(", \"on_no_match\": \"copy\"", person)))
+        assertThat(shapeshifter(project(", \"on-no-match\": \"copy\"", person)))
                 .containsExactlyElementsOf(saxon(xslt, INPUT));
     }
 
@@ -109,8 +109,8 @@ class TestJsonCopyParity {
                     <person><xsl:copy-of select="."/></person>
                   </xsl:template>
                 </xsl:stylesheet>""".formatted(JSON_NS);
-        final String project = project("", person).replace("\"body\": [{\"call\"",
-                "\"body\": [{\"element\": {\"name\": \"people\", \"omit-if-empty\": false, \"body\": [{\"call\"")
+        final String project = project("", person).replace("\"body\": [{\"read\"",
+                "\"body\": [{\"element\": {\"name\": \"people\", \"omit-if-empty\": false, \"body\": [{\"read\"")
                 .replace("\"mode\": \"people\"}}]},", "\"mode\": \"people\"}}]}}]},");
 
         assertThat(shapeshifter(project)).containsExactlyElementsOf(saxon(xslt, INPUT));
@@ -121,12 +121,12 @@ class TestJsonCopyParity {
     private static String project(final String dispatch, final String templates) {
         return """
                 {"name": "parity", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                      "name": "read"}},
-                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]},
                        "mode": "people"%s}}]},
                   %s]}
                 """.formatted(dispatch, templates);

@@ -2,8 +2,8 @@
  "name": "library_parts",
  "version": 1,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": true,
+  "buffer-size": 20000,
+  "ignore-errors": true,
   "encoding": "auto"
  },
  "templates": [
@@ -11,9 +11,9 @@
    "id": "00000000-0000-0000-0000-0000000000d0",
    "name": "document",
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -27,7 +27,7 @@
         }
        ]
       },
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ]
@@ -53,7 +53,7 @@
        "tag": " severity="
       },
       {
-       "take_while": "\\p{L}",
+       "take-while": "\\p{L}",
        "label": "severity"
       },
       {
@@ -61,7 +61,7 @@
       },
       {
        "repeat": {
-        "take_while": ".",
+        "take-while": ".",
         "max": 1
        },
        "min": 0,
@@ -72,11 +72,11 @@
        "ref": "FIELD"
       },
       {
-       "take_while": "\\p{Nd}",
+       "take-while": "\\p{Nd}",
        "label": "pid"
       },
       {
-       "take_while": "[^\\n]",
+       "take-while": "[^\\n]",
        "min": 0
       },
       {
@@ -85,9 +85,9 @@
      ]
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -170,7 +170,7 @@
   "TIMESTAMP": {
    "sequence": [
     {
-     "take_while": "[0-9]",
+     "take-while": "[0-9]",
      "min": 4,
      "max": 4
     },
@@ -178,7 +178,7 @@
      "tag": "-"
     },
     {
-     "take_while": "[0-9]",
+     "take-while": "[0-9]",
      "min": 2,
      "max": 2
     },
@@ -186,7 +186,7 @@
      "tag": "-"
     },
     {
-     "take_while": "[0-9]",
+     "take-while": "[0-9]",
      "min": 2,
      "max": 2
     },
@@ -194,7 +194,7 @@
      "tag": "T"
     },
     {
-     "take_while": "[0-9]",
+     "take-while": "[0-9]",
      "min": 2,
      "max": 2
     },
@@ -202,7 +202,7 @@
      "tag": ":"
     },
     {
-     "take_while": "[0-9]",
+     "take-while": "[0-9]",
      "min": 2,
      "max": 2
     },
@@ -210,7 +210,7 @@
      "tag": ":"
     },
     {
-     "take_while": "[0-9]",
+     "take-while": "[0-9]",
      "min": 2,
      "max": 2
     },
@@ -220,7 +220,7 @@
    ]
   },
   "WORD": {
-   "take_while": "\\S"
+   "take-while": "\\S"
   },
   "FIELD": {
    "sequence": [
@@ -236,7 +236,7 @@
    ]
   },
   "KEY": {
-   "take_while": "[a-z]"
+   "take-while": "[a-z]"
   }
  }
 }

@@ -56,7 +56,7 @@
                     <t:Label ui:field="modeNote" styleName="edit-form__hint" visible="false"/>
                 </g:FlowPanel>
             </form:FormGroup>
-            <!-- A reader's call (design 51 step 3e, bringing 5c's form forward): where the call
+            <!-- A read (design 51 step 3e, bringing 5c's form forward): where the call
                  names a format the server says it has, a field for each option the format lists,
                  which the view adds as the format is named. A format this Stroom does not have is
                  kept as written. The route to its records is its templates' paths' (step 4b1). -->

@@ -31,7 +31,7 @@ Registering it is the only change outside the module, five lines:
 | `settings.gradle` | `include 'stroom-shapeshifter:stroom-shapeshifter-format-<name>'` |
 | `stroom-app/build.gradle` | `implementation project(':stroom-shapeshifter:stroom-shapeshifter-format-<name>')` |
 | `stroom-app`'s `CoreModule` and the test `MockServiceModule` | `install(new ...FormatModule())` |
-| the pipeline module's test `InstalledFormats` | the module, so the pipeline's tests and the docs' examples can call it |
+| the pipeline module's test `InstalledFormats` | the module, so the pipeline's tests and the docs' examples can read with it |
 
 The Guice module adds the format to the set every compile resolves names in:
 
@@ -55,9 +55,9 @@ belongs to its `Records`, never to the reader.
 
 | Method | Says |
 |---|---|
-| `name()` | the name a configuration calls it by: `kv`, `json` |
+| `name()` | the name a configuration's read gives as its `format`: `kv`, `json` |
 | `access()` | `FORWARD` where it reads its bytes once in order, buffering what it must; `SEEKABLE` where it must seek, as Parquet reads its footer first. A project whose input a seeking format reads is handed a file or a stored part, never a pipe: in Stroom the input is copied first where it must be |
-| `binary()` | true where no encoding describes its bytes: a call to it with an `encoding` is refused, and a project that reads its input with it reads the input as stored |
+| `binary()` | true where no encoding describes its bytes: a read with it naming an `encoding` is refused, and a project that reads its input with it reads the input as stored |
 | `takesRoute()` | whether a route means anything: where records are within each value read. `kv`'s values are flat, so it takes none, and a route given to it is refused |
 | `options()` | the options it takes, each a `FormatOption`: a name, a type (`TEXT`, `INTEGER`, `BOOLEAN`) and help, which the editor renders as a form. None of the shipped formats takes one yet |
 | `check(route, options)` | why a route or options are no good, in words for the author, or null. The default refuses a route where it takes none and an option it does not take; a format that checks more calls the default first |
@@ -127,7 +127,7 @@ throws must let it through.
 |---|---|
 | `RECORD` (0), or a pick's index | a record, at that pick |
 | `END` | no more |
-| `UNREADABLE` | a record that cannot be read; `problem()` says why, in words for the author. The engine reports it, and under `ignore_errors` asks for the next: the reading must then go on past it or answer `END`, never the same record again. `kv` goes on to the next line; JSON and XML, which cannot find where the next record starts, answer `END` |
+| `UNREADABLE` | a record that cannot be read; `problem()` says why, in words for the author. The engine reports it, and under `ignore-errors` asks for the next: the reading must then go on past it or answer `END`, never the same record again. `kv` goes on to the next line; JSON and XML, which cannot find where the next record starts, answer `END` |
 | `PASSED` | only from a `passing` reader: what it passed over, to be copied through |
 
 The array is reused from one record to the next and is the widest pick's length: clear what you do
@@ -162,6 +162,6 @@ large. Bound anything a record can make large: a value's text, an image, a kept 
 
 Test the format as `TestKeyValueFormat` tests `kv`, through compiled projects: records dispatched
 and read by label, the record whole as group 0, items walked, a record that cannot be read under
-and without `ignore_errors`, text in another encoding, and a route or option refused. Then add the
+and without `ignore-errors`, text in another encoding, and a route or option refused. Then add the
 format's section to [Native readers](02-native-readers.md), with examples, which `TestDocs` runs
 through Stroom's parser element.

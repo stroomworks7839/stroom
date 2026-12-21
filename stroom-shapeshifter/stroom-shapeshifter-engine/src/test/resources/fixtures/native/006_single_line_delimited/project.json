@@ -2,8 +2,8 @@
   "name": "006_single_line_delimited",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -97,8 +97,8 @@
       "match": {
         "delimiter": {
           "delimiter": ",",
-          "container_start": "\"",
-          "container_end": "\""
+          "container-start": "\"",
+          "container-end": "\""
         }
       },
       "body": [

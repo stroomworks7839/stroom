@@ -19,8 +19,8 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
@@ -73,38 +73,38 @@ class TestReferenceCheckBindings {
     private static final List<RefExpression> SELECT = List.of(ref("seed"));
     private static final List<RefExpression> PAIR = List.of(ref("seed"), ref("seed"));
 
-    private static Map<String, OutputNode> binders(final String bound) {
-        final Map<String, OutputNode> out = new LinkedHashMap<>();
-        out.put("variable", new OutputNode.Variable(bound, List.of(new OutputNode.Text("x"))));
-        out.put("put", new OutputNode.Put(ref(bound), null, ref("seed")));
-        out.put("translate", new OutputNode.Translate(SELECT, List.of("a"), List.of("b"), bound));
-        out.put("string-join", new OutputNode.StringJoin(SELECT, ",", bound));
-        out.put("replace", new OutputNode.Replace(SELECT, "a", "b", false, bound));
-        out.put("lower-case", new OutputNode.LowerCase(SELECT, bound));
-        out.put("upper-case", new OutputNode.UpperCase(SELECT, bound));
-        out.put("normalize-space", new OutputNode.NormalizeSpace(SELECT, bound));
-        out.put("trim", new OutputNode.Trim(SELECT, bound));
-        out.put("substring", new OutputNode.Substring(SELECT, 1, 2, bound));
-        out.put("tokenize", new OutputNode.Tokenize(SELECT, ",", bound));
-        out.put("number", new OutputNode.Number(SELECT, bound));
-        out.put("add", new OutputNode.Add(PAIR, bound));
-        out.put("subtract", new OutputNode.Subtract(PAIR, bound));
-        out.put("multiply", new OutputNode.Multiply(PAIR, bound));
-        out.put("divide", new OutputNode.Divide(PAIR, bound));
-        out.put("mod", new OutputNode.Mod(PAIR, bound));
-        out.put("round", new OutputNode.Round(SELECT, bound));
-        out.put("floor", new OutputNode.Floor(SELECT, bound));
-        out.put("ceiling", new OutputNode.Ceiling(SELECT, bound));
-        out.put("abs", new OutputNode.Abs(SELECT, bound));
-        out.put("string-length", new OutputNode.StringLength(SELECT, bound));
-        out.put("substring-before", new OutputNode.SubstringBefore(SELECT, "|", bound));
-        out.put("substring-after", new OutputNode.SubstringAfter(SELECT, "|", bound));
-        out.put("starts-with", new OutputNode.StartsWith(SELECT, "a", bound));
-        out.put("ends-with", new OutputNode.EndsWith(SELECT, "a", bound));
-        out.put("contains", new OutputNode.Contains(SELECT, "a", bound));
-        out.put("format-number", new OutputNode.FormatNumber(SELECT, "#0.00", bound));
-        out.put("parse-date", new OutputNode.ParseDate(SELECT, "iso", null, null, bound));
-        out.put("format-date", new OutputNode.FormatDate(SELECT, "iso", null, bound));
+    private static Map<String, Instruction> binders(final String bound) {
+        final Map<String, Instruction> out = new LinkedHashMap<>();
+        out.put("variable", new Instruction.Variable(bound, List.of(new Instruction.Text("x"))));
+        out.put("put", new Instruction.Put(ref(bound), null, ref("seed")));
+        out.put("translate", new Instruction.Translate(SELECT, List.of("a"), List.of("b"), bound));
+        out.put("string-join", new Instruction.StringJoin(SELECT, ",", bound));
+        out.put("replace", new Instruction.Replace(SELECT, "a", "b", false, bound));
+        out.put("lower-case", new Instruction.LowerCase(SELECT, bound));
+        out.put("upper-case", new Instruction.UpperCase(SELECT, bound));
+        out.put("normalize-space", new Instruction.NormalizeSpace(SELECT, bound));
+        out.put("trim", new Instruction.Trim(SELECT, bound));
+        out.put("substring", new Instruction.Substring(SELECT, 1, 2, bound));
+        out.put("tokenize", new Instruction.Tokenize(SELECT, ",", bound));
+        out.put("number", new Instruction.Number(SELECT, bound));
+        out.put("add", new Instruction.Add(PAIR, bound));
+        out.put("subtract", new Instruction.Subtract(PAIR, bound));
+        out.put("multiply", new Instruction.Multiply(PAIR, bound));
+        out.put("divide", new Instruction.Divide(PAIR, bound));
+        out.put("mod", new Instruction.Mod(PAIR, bound));
+        out.put("round", new Instruction.Round(SELECT, bound));
+        out.put("floor", new Instruction.Floor(SELECT, bound));
+        out.put("ceiling", new Instruction.Ceiling(SELECT, bound));
+        out.put("abs", new Instruction.Abs(SELECT, bound));
+        out.put("string-length", new Instruction.StringLength(SELECT, bound));
+        out.put("substring-before", new Instruction.SubstringBefore(SELECT, "|", bound));
+        out.put("substring-after", new Instruction.SubstringAfter(SELECT, "|", bound));
+        out.put("starts-with", new Instruction.StartsWith(SELECT, "a", bound));
+        out.put("ends-with", new Instruction.EndsWith(SELECT, "a", bound));
+        out.put("contains", new Instruction.Contains(SELECT, "a", bound));
+        out.put("format-number", new Instruction.FormatNumber(SELECT, "#0.00", bound));
+        out.put("parse-date", new Instruction.ParseDate(SELECT, "iso", null, null, bound));
+        out.put("format-date", new Instruction.FormatDate(SELECT, "iso", null, bound));
         return out;
     }
 
@@ -130,7 +130,7 @@ class TestReferenceCheckBindings {
     }
 
     private static Project readsGroupOf(final String name, final int group) {
-        final OutputNode read = new OutputNode.ValueOf(new RefExpression(
+        final Instruction read = new Instruction.ValueOf(new RefExpression(
                 List.of(new RefExpression.RefPart.Capture(name, group, null))));
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, List.of(), declared("seed", name),
@@ -143,25 +143,25 @@ class TestReferenceCheckBindings {
                 UUID.randomUUID().toString(), "source", null, false, List.of(), List.of(),
                 new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
-                List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                List.of(new Instruction.ApplyTemplates(new Instruction.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
-                        "doc", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
+                        "doc", List.of(), Instruction.ApplyDirective.DEFAULT_MAX_DEPTH, false,
                         null))),
                 null, false);
         return new Project("t", 5, Project.SourceConfig.defaults(), List.of(source, line), null);
     }
 
     /// The binder writes the name; the instruction after it reads the same name back.
-    private static Project project(final OutputNode binder, final String bound) {
+    private static Project project(final Instruction binder, final String bound) {
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, List.of(),
                 // tokenize fills a list with the pieces; every other binder binds one value
-                declared(binder instanceof OutputNode.Tokenize ? Declaration.Type.LIST : Declaration.Type.SCALAR,
+                declared(binder instanceof Instruction.Tokenize ? Declaration.Type.LIST : Declaration.Type.SCALAR,
                         "seed", bound),
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
-                List.of(binder, new OutputNode.ValueOf(binder instanceof OutputNode.Tokenize
+                List.of(binder, new Instruction.ValueOf(binder instanceof Instruction.Tokenize
                         ? new RefExpression(List.of(new RefExpression.RefPart.Accessor(
                                 RefExpression.RefPart.Accessor.Kind.LAST, ref(bound), null, null, null)))
                         : ref(bound))),
@@ -170,9 +170,9 @@ class TestReferenceCheckBindings {
                 UUID.randomUUID().toString(), "source", null, false, List.of(), List.of(),
                 new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
-                List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                List.of(new Instruction.ApplyTemplates(new Instruction.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
-                        "doc", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
+                        "doc", List.of(), Instruction.ApplyDirective.DEFAULT_MAX_DEPTH, false,
                         null))),
                 null, false);
         return new Project("t", 5, Project.SourceConfig.defaults(), List.of(source, line), null);

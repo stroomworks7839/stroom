@@ -76,7 +76,7 @@ import java.util.List;
 /// | `POST /shapeshifter/v1/print` | a pattern tree's regex, for the match editor |
 /// | `GET /shapeshifter/v1/library` | the standard library the pattern tree's refs name |
 /// | `GET /shapeshifter/v1/encodings` | the encodings the source and template forms offer |
-/// | `GET /shapeshifter/v1/formats` | the record formats a call may name as a reader |
+/// | `GET /shapeshifter/v1/formats` | the record formats a read may name |
 /// | `GET /shapeshifter/v1/functions` | the functions a call may name, one of them impure |
 /// | `POST /permission/doc/v1/fetchDocumentUserPermissions` | the Permissions tab's grid |
 /// | `POST /explorer/v2/fetchExplorerNodes` | the explorer tree ([ExplorerFixture]) |
@@ -114,7 +114,7 @@ public final class ShapeshifterEditorStories {
             {
              "name": "strict_kv",
              "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
@@ -337,7 +337,7 @@ public final class ShapeshifterEditorStories {
             {
              "name": "composite",
              "version": 4,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000011", "name": "source", "match": "source",
                "body": [
@@ -346,7 +346,7 @@ public final class ShapeshifterEditorStories {
                "match": {"parts": [{"take": 4}, {"seek": 2}]},
                "body": [{"text": "<frame/>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000013", "name": "tree", "mode": "frames",
-               "match": {"pattern": {"sequence": [{"tag": "<"}, {"take_until": ">"}]}},
+               "match": {"pattern": {"sequence": [{"tag": "<"}, {"take-until": ">"}]}},
                "body": [{"text": "<node/>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000014", "name": "branch", "mode": "frames",
                "declarations": [{"name": "line", "type": "scalar"}],
@@ -354,37 +354,37 @@ public final class ShapeshifterEditorStories {
                "body": [
                 {"variable": {"name": "line",
                   "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}},
-                {"translate": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"translate": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "from": ["&", "<", "\\n"], "to": ["&amp;", "&lt;", " "], "name": "escaped"}},
-                {"trim": {"select": [{"parts": [{"capture": {"var_id": "escaped", "group": 0}}]}]}},
-                {"replace": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
-                  "pattern": " +", "replacement": " ", "is_regex": true, "name": "squashed"}},
-                {"decode": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"trim": {"select": [{"parts": [{"capture": {"var-id": "escaped", "group": 0}}]}]}},
+                {"replace": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
+                  "pattern": " +", "replacement": " ", "is-regex": true, "name": "squashed"}},
+                {"decode": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "codec": "base64", "name": "plain"}},
-                {"divide": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]},
-                                       {"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"divide": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]},
+                                       {"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "name": "halved"}},
-                {"add": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]},
-                                    {"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"add": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]},
+                                    {"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "name": "total"}},
-                {"tokenize": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"tokenize": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "delimiter": ",", "name": "parts"}},
-                {"substring": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"substring": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "start": 1, "length": 4, "name": "head"}},
-                {"format-date": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"format-date": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "pattern": "HH:mm:ss", "timezone": "UTC", "name": "shown"}},
-                {"parse-date": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]}],
+                {"parse-date": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]}],
                   "pattern": "iso", "timezone": "UTC", "name": "when"}},
-                {"string-join": {"select": [{"parts": [{"capture": {"var_id": "line", "group": 0}}]},
-                                            {"parts": [{"capture": {"var_id": "escaped", "group": 0}}]}],
+                {"string-join": {"select": [{"parts": [{"capture": {"var-id": "line", "group": 0}}]},
+                                            {"parts": [{"capture": {"var-id": "escaped", "group": 0}}]}],
                   "separator": ", ", "name": "joined"}},
                 {"call": {"function": "current-user", "select": [], "name": "who"}},
                 {"choose": {
                   "when": [
                    {"test": {"or": [
-                     {"contains": {"select": {"parts": [{"capture": {"var_id": "line", "group": 0}}]},
+                     {"contains": {"select": {"parts": [{"capture": {"var-id": "line", "group": 0}}]},
                                    "substring": "x"}},
-                     {"not": {"contains": {"select": {"parts": [{"capture": {"var_id": "line", "group": 0}}]},
+                     {"not": {"contains": {"select": {"parts": [{"capture": {"var-id": "line", "group": 0}}]},
                                            "substring": "y"}}}]},
                     "body": [{"text": "<x/>\\n"}]}],
                   "otherwise": [{"text": "<other/>\\n"}]}}]}
@@ -1237,10 +1237,10 @@ public final class ShapeshifterEditorStories {
                     final Play card = cardEditor(play);
                     play.waitFor(() -> play.expect(card.getByLabelText("Name")).toBeVisible());
                     play.expect(card.getByLabelText("Function")).toBeVisible();
-                    // A body's call names every function beside the formats (design 51 M20); its
-                    // help is behind the form group's own help button, so in the document
+                    // A body's call names every function (design 51 M20), a format being read rather
+                    // than called; its help is behind the form group's own help button, so in the document
                     play.waitFor(() -> play.expect(card.getByText(
-                            TextMatch.containing("the function to call: add-meta, hash;"))).toBeInTheDocument());
+                            TextMatch.containing("the function to call: add-meta, hash"))).toBeInTheDocument());
                     expectNoProblems(play);
                 })
                 // Cancel leaves the condition as it was

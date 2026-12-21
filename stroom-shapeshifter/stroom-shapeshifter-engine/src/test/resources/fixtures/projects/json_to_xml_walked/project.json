@@ -2,8 +2,8 @@
   "name": "json_to_xml_walked",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "utf-8"
   },
   "templates": [
@@ -22,8 +22,8 @@
           }
         },
         {
-          "call": {
-            "function": "json",
+          "read": {
+            "format": "json",
             "select": [
               {
                 "parts": [

@@ -1,17 +1,18 @@
 # Native readers
 
 Some inputs already have a structure that a parser can read: JSON, XML and Parquet. Matching
-their bytes with patterns would be slow and fragile, so Shapeshifter reads them with a **reader**,
-a function that takes bytes and returns the records in them, which templates then match by where
-they are in the structure, not by what their bytes look like.
+their bytes with patterns would be slow and fragile, so Shapeshifter reads them with a **reader**:
+a `read` names a format, takes bytes and gives the records in them, which templates then match by
+where they are in the structure, not by what their bytes look like.
 
-This chapter covers how a reader is called, how templates pick its records, what a record's values
+This chapter covers how a read is written, how templates pick its records, what a record's values
 are, how each of the three readers reads, and what a reader holds while it reads.
 
-## Calling a reader
+## Reading with a format
 
-A reader is called by name, with `call`, over bytes, and what it returns is bound to a name. That
-name is then **dispatched**, by an `apply-templates` into a mode of templates that match records,
+A `read` names its `format`, reads the bytes its `select` gives, and binds the events it reads to a
+`name`. A function is called, with `call`; a format is read, with `read`, and a name is one or the
+other, never both. The name the events are bound to is then **dispatched**, by an `apply-templates` into a mode of templates that match records,
 or **walked**, by a `for-each` (see [walking a reader's events](#walking-a-readers-events)).
 
 A template that matches a reader's records has `"match": "path"`. Its body reads the record's
@@ -23,8 +24,8 @@ fields by **label**: `{"capture": {"label": "name"}}` is the record's member cal
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "people", "body": [
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "person"}}]}}]},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "person"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "person", "match": "path",
    "body": [{"element": {"name": "person", "body": [
      {"attribute": {"name": "name", "body": [{"value-of": {"parts": [{"capture": {"label": "name"}}]}}]}},
@@ -41,13 +42,14 @@ fields by **label**: `{"capture": {"label": "name"}}` is the record's member cal
 With no route, a record is each top-level value in turn, so JSON Lines, or several JSON documents
 one after another, need nothing more.
 
-A reader's name is the template's own: it must be dispatched or walked, whole, in the template that
-calls the reader. A reader that is called and never read is a warning. The three readers are
-`json`, `xml` and `parquet`.
+A read's name is the template's own: it must be dispatched or walked, whole, in the template that
+reads. A read whose events are never dispatched or walked is a warning. The three formats are
+`json`, `xml` and `parquet`. A read also takes `options`, which its format lists, and an `encoding`
+(see [encodings](#encodings)).
 
-### Calling a reader on part of a record
+### Reading part of a record
 
-A reader can be called over any bytes, not only the input: here each line is a timestamp and a
+A read can be of any bytes, not only the input: here each line is a timestamp and a
 JSON payload, and the payload is read as JSON.
 
 <!-- example: json-in-a-log-line -->
@@ -61,8 +63,8 @@ JSON payload, and the payload is read as JSON.
    "match": {"regex": {"pattern": "(\\S+) ([^\\n]*)\\n"}},
    "body": [{"element": {"name": "event", "body": [
      {"attribute": {"name": "time", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}},
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 2}}]}], "name": "payload"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "payload"}}]}, "mode": "payload"}}]}}]},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 2}}]}], "name": "payload"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "payload"}}]}, "mode": "payload"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "payload", "mode": "payload", "match": "path",
    "body": [{"value-of": {"parts": [{"capture": {"label": "user"}}]}}]}]}
 ```
@@ -96,8 +98,8 @@ passed over.
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "people", "body": [
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "person"}}]}}]},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "person"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "person",
    "match": {"path": "team.people[*]"},
    "body": [{"element": {"name": "person", "body": [
@@ -122,8 +124,8 @@ pass, and hands over each record in the order it comes in the input, whichever r
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "out", "body": [
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "item"}}]}}]},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "item"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "user", "mode": "item", "match": {"path": "users[*]"},
    "body": [{"element": {"name": "user", "body": [{"value-of": {"parts": [{"capture": {"label": "id"}}]}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "host", "mode": "item", "match": {"path": "hosts[*]"},
@@ -147,8 +149,8 @@ refuses is not run; the editor says why, and so does Stroom's parser element.
 {"name": "clash", "version": 5,
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "item"}}]},
+   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "item"}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "order", "mode": "item", "match": {"path": "orders[*]"},
    "body": []},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "line", "mode": "item",
@@ -184,8 +186,8 @@ A value is built the way the input holds it:
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "values", "body": [
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "value"}}]}}]},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "value"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "value", "mode": "value", "match": "path",
    "body": [{"element": {"name": "v", "body": [
      {"attribute": {"name": "big", "body": [{"value-of": {"parts": [{"capture": {"label": "big"}}]}}]}},
@@ -225,8 +227,8 @@ the root itself; a name with no index is each element of that name.
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "out", "body": [
-     {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "event"}}]}}]},
+     {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "event"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "event", "match": {"path": "event"},
    "body": [{"element": {"name": "e", "body": [
      {"attribute": {"name": "id", "body": [{"value-of": {"parts": [{"capture": {"label": "@id"}}]}}]}},
@@ -245,7 +247,7 @@ the root itself; a name with no index is each element of that name.
 An XML record's image is its own bytes, exactly as they stand in the input, where the input is
 UTF-8; where it is in another encoding, its image is those bytes decoded, as UTF-8.
 
-**An XML input is read as UTF-8**, or in the encoding the input or the call says (see
+**An XML input is read as UTF-8**, or in the encoding the input or the read says (see
 [encodings](#encodings)); the declaration's `encoding` is not obeyed, as Stroom's own parsers do not
 obey it either. A byte-order mark at the start is passed over. A document type declaration is
 refused, and external entities are never read.
@@ -262,8 +264,8 @@ template reads are decoded.
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "people", "body": [
-     {"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "rows"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "row"}}]}}]},
+     {"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "rows"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "row"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row", "match": "path",
    "body": [{"element": {"name": "person", "body": [
      {"attribute": {"name": "id", "body": [{"value-of": {"parts": [{"capture": {"label": "id"}}]}}]}},
@@ -316,7 +318,7 @@ whole, every field of it, and the body reads it with `get`.
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "users", "body": [
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "items"}},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "items"}},
      {"for-each": {"select": "items", "as": "item", "body": [
        {"element": {"name": "user", "body": [
          {"attribute": {"name": "n", "body": [{"value-of": {"parts": [{"function": {"name": "position"}}]}}]}},
@@ -336,12 +338,12 @@ them to a list and sort a walk of the list.
 
 ## Encodings
 
-A text reader, `json` or `xml`, reads its bytes in the encoding the call gives, `"encoding":
+A text format, `json` or `xml`, reads its bytes in the encoding the read gives, `"encoding":
 "utf-16le"` say; else in the bytes' own encoding, the input's where they are the input or part of
-it; else as UTF-8. `auto` is refused on a call, since it names no encoding. An encoding says what
+it; else as UTF-8. `auto` is refused on a read, since it names no encoding. An encoding says what
 bytes are in, so it is refused where the project shows that what is read is characters already: a
 literal, text joined from parts, or a field of a record, which its reader decoded. Text reached
-any other way, a value held in a variable say, is UTF-8, and is read as the encoding the call gives.
+any other way, a value held in a variable say, is UTF-8, and is read as the encoding the read gives.
 
 ## Reading more than once
 
@@ -354,7 +356,7 @@ streaming](01-input-and-streaming.md)).
 ## When a record cannot be read
 
 A record a reader cannot read is reported, naming the template and saying why and where. Without
-`ignore_errors` it is fatal, and the run ends; with it, it is an error, the records before it have
+`ignore-errors` it is fatal, and the run ends; with it, it is an error, the records before it have
 been read, and the reader reads no further in those bytes. Bytes handed to a reader separately,
 each line's payload say, are each read on their own, so a fault in one line ends only that line's
 reading.
@@ -362,15 +364,15 @@ reading.
 <!-- example: an-unreadable-payload -->
 ```json project
 {"name": "lines", "version": 5,
- "source": {"ignore_errors": true},
+ "source": {"ignore-errors": true},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "events", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
    "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
-   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 1}}]}], "name": "payload"}},
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "payload"}}]}, "mode": "payload"}}]},
+   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 1}}]}], "name": "payload"}},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "payload"}}]}, "mode": "payload"}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "payload", "mode": "payload", "match": "path",
    "body": [{"element": {"name": "event", "body": [{"value-of": {"parts": [{"capture": {"label": "user"}}]}}]}}]}]}
 ```

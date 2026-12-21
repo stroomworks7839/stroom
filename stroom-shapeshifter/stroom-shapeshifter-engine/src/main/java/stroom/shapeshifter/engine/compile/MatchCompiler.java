@@ -18,8 +18,8 @@ package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.graph.CompiledMatch;
@@ -84,22 +84,22 @@ final class MatchCompiler {
     /// regex `replace`, nested arbitrarily deep in a `choose` inside a
     /// `variable`. They are just as capable of being wrong, and finding out at compile time
     /// is the difference between a configuration that is rejected and one that fails on a record.
-    private void collect(final List<OutputNode> body, final Template template) {
-        OutputNode.walk(body, node -> {
+    private void collect(final List<Instruction> body, final Template template) {
+        Instruction.walk(body, node -> {
             // An instruction with a pattern of its own says so on the model (D47).
-            if (node instanceof final OutputNode.Regexed regexed && regexed.isRegex()) {
+            if (node instanceof final Instruction.Regexed regexed && regexed.isRegex()) {
                 intern(PatternKey.ofValue(regexed.pattern()), template);
             }
             switch (node) {
-                case final OutputNode.If value -> collect(value.test(), template);
-                case final OutputNode.Choose value -> value.when().forEach(branch -> collect(branch.test(), template));
-                case final OutputNode.Holder ignored -> {
+                case final Instruction.If value -> collect(value.test(), template);
+                case final Instruction.Choose value -> value.when().forEach(branch -> collect(branch.test(), template));
+                case final Instruction.Holder ignored -> {
                     // No condition of its own; the walk goes into its bodies.
                 }
-                case final OutputNode.Binding ignored -> {
+                case final Instruction.Binding ignored -> {
                     // No condition.
                 }
-                case final OutputNode.Leaf ignored -> {
+                case final Instruction.Leaf ignored -> {
                     // No condition.
                 }
             }

@@ -25,14 +25,14 @@ import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Param;
+import stroom.shapeshifter.config.Instruction.SwitchCase;
+import stroom.shapeshifter.config.Instruction.WhenBranch;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.OnNoMatch;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Param;
-import stroom.shapeshifter.config.OutputNode.SwitchCase;
-import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Project.SourceConfig;
@@ -40,12 +40,12 @@ import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
 import stroom.shapeshifter.config.RefExpression.RefPart.Accessor;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.Template.ParamDecl;
-import stroom.shapeshifter.config.Template.RegexFlags;
 
 import org.junit.jupiter.api.Test;
 
@@ -88,7 +88,7 @@ class TestEveryVariant {
     void payloadLessConditionsAreWrittenBare() {
         final String json = """
                 {"name": "bare", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                    "body": [{"if": {"test": {"is-first": {}}, "then": [{"text": "!"}]}},
@@ -120,7 +120,7 @@ class TestEveryVariant {
         collect(oneOfEverything(), found);
 
         for (final Class<?> sum : List.of(MatchExpression.class, CaptureSource.class, Condition.class,
-                OutputNode.class, RefPart.class, PatternNode.class, MatchExpression.MatchPart.class,
+                Instruction.class, RefPart.class, PatternNode.class, MatchExpression.MatchPart.class,
                 MatchExpression.Length.class)) {
             final List<Class<?>> missing = variants(sum).stream()
                     .filter(variant -> !found.contains(variant))
@@ -132,7 +132,7 @@ class TestEveryVariant {
     }
 
     /// The records a sealed type permits, through any sealed interfaces between: an
-    /// `OutputNode` is a holder, a binding or a leaf before it is an instruction (D47).
+    /// `Instruction` is a holder, a binding or a leaf before it is an instruction (D47).
     private static List<Class<?>> variants(final Class<?> sum) {
         final List<Class<?>> records = new ArrayList<>();
         for (final Class<?> permitted : sum.getPermittedSubclasses()) {
@@ -234,7 +234,7 @@ class TestEveryVariant {
                         new Declaration("lookup", Declaration.Type.MAP,
                                 List.of(new Declaration.Entry("1", "one"), new Declaration.Entry("2", "two")))),
                 new MatchExpression.Pattern(nodes),
-                new Conditions(List.of(new OutputNode.Variable("prefix", List.of(new OutputNode.Text("p")))),
+                new Conditions(List.of(new Instruction.Variable("prefix", List.of(new Instruction.Text("p")))),
                         new Condition.Exists(ref())),
                 new MatchLimits(1, 9, Set.of(1, 2, 5)),
                 List.of(
@@ -242,7 +242,7 @@ class TestEveryVariant {
                         new CaptureBinding("byLabel", new CaptureSource.Label("t"), null),
                         new CaptureBinding("bySelect", new CaptureSource.Select(ref()), null),
                         new CaptureBinding("ignored", new CaptureSource.KeyValue(ref(), ref()), null)),
-                List.of(new OutputNode.Text("matched")),
+                List.of(new Instruction.Text("matched")),
                 "utf-8",
                 true);
     }
@@ -251,85 +251,85 @@ class TestEveryVariant {
     private static Template everyOutput() {
         final List<RefExpression> select = List.of(ref());
         final List<RefExpression> twoSelects = List.of(ref(), ref());
-        final List<OutputNode> body = new ArrayList<>(List.of(
-                new OutputNode.Text("literal"),
-                new OutputNode.ValueOf(ref()),
-                new OutputNode.Copy(new RefExpression(List.of(RefPart.Capture.label("IPAddress")))),
-                new OutputNode.Call("hex-to-dec", List.of(ref()), "called"),
-                // A reader's call, its options in the order written and its encoding (design 51 M24)
-                new OutputNode.Call("json", List.of(ref()), readerOptions(), "utf-16", "event"),
-                new OutputNode.If(eq(ref(), "x"), List.of(new OutputNode.Text("then"))),
-                new OutputNode.Choose(
+        final List<Instruction> body = new ArrayList<>(List.of(
+                new Instruction.Text("literal"),
+                new Instruction.ValueOf(ref()),
+                new Instruction.Copy(new RefExpression(List.of(RefPart.Capture.label("IPAddress")))),
+                new Instruction.Call("hex-to-dec", List.of(ref()), "called"),
+                // A read, its options in the order written and its encoding (design 51 M24)
+                new Instruction.Read("json", List.of(ref()), readerOptions(), "utf-16", "event"),
+                new Instruction.If(eq(ref(), "x"), List.of(new Instruction.Text("then"))),
+                new Instruction.Choose(
                         List.of(new WhenBranch(new Condition.Compare(Condition.Compare.Op.NE,
                                 new Condition.Operand(ref(), null, Cast.STRING),
                                 new Condition.Operand(null, new Condition.Literal.Text("y"), Cast.STRING)),
-                                List.of(new OutputNode.Text("when")))),
-                        List.of(new OutputNode.Text("otherwise"))),
-                new OutputNode.Switch(ref(),
-                        List.of(new SwitchCase("a", List.of(new OutputNode.Text("case")))),
-                        List.of(new OutputNode.Text("default"))),
-                new OutputNode.ApplyTemplates(new ApplyDirective(
+                                List.of(new Instruction.Text("when")))),
+                        List.of(new Instruction.Text("otherwise"))),
+                new Instruction.Switch(ref(),
+                        List.of(new SwitchCase("a", List.of(new Instruction.Text("case")))),
+                        List.of(new Instruction.Text("default"))),
+                new Instruction.ApplyTemplates(new ApplyDirective(
                         ref(), "row", List.of(new Param("depth", ref())), 32, true,
                         Dispatch.CLASSIFY, OnNoMatch.COPY)),
-                new OutputNode.EmitError(Severity.WARNING, ref()),
-                new OutputNode.CallTemplate("named", List.of(new Param("depth", ref()))),
-                new OutputNode.Variable("bound", List.of(new OutputNode.Text("value"))),
-                new OutputNode.Element("el", "urn:e", true, List.of(
-                        new OutputNode.Namespace("p", "urn:p"),
-                        new OutputNode.Attribute("p:a", true, List.of(new OutputNode.Text("v"))),
-                        new OutputNode.Text("content"))),
-                new OutputNode.Translate(select, List.of("ab"), List.of("AB"), "translated"),
-                new OutputNode.StringJoin(select, ", ", null),
-                new OutputNode.Replace(select, "\\s+", " ", true, null),
-                new OutputNode.Replace(select, "+", " ", false, "literalReplace"),
-                new OutputNode.LowerCase(select, null),
-                new OutputNode.Decode(select, Codec.BASE64, "decoded"),
-                new OutputNode.UpperCase(select, null),
-                new OutputNode.NormalizeSpace(select, null),
-                new OutputNode.Trim(select, null),
-                new OutputNode.Substring(select, 2, 5, null),
-                new OutputNode.Substring(select, 2, null, "toEnd"),
-                new OutputNode.Tokenize(select, ",", null),
-                new OutputNode.Number(select, null),
-                new OutputNode.Add(twoSelects, "sum"),
-                new OutputNode.Subtract(twoSelects, null),
-                new OutputNode.Multiply(twoSelects, "product"),
-                new OutputNode.Divide(twoSelects, null),
-                new OutputNode.Mod(twoSelects, null),
-                new OutputNode.Round(select, null),
-                new OutputNode.Floor(select, null),
-                new OutputNode.Ceiling(select, null),
-                new OutputNode.Abs(select, "magnitude"),
-                new OutputNode.StringLength(select, "length"),
-                new OutputNode.SubstringBefore(select, "|", null),
-                new OutputNode.SubstringAfter(select, "|", "tail"),
-                new OutputNode.StartsWith(select, "pre", null),
-                new OutputNode.EndsWith(select, "post", null),
-                new OutputNode.Contains(select, "mid", "flag"),
-                new OutputNode.FormatNumber(select, "#,##0.00", null),
-                new OutputNode.ParseDate(select, "MMM d HH:mm:ss", "Europe/London", ref(), "when"),
-                new OutputNode.ParseDate(select, "iso", null, null, null),
-                new OutputNode.FormatDate(select, "uuuu-MM-dd", "UTC", null),
-                new OutputNode.FormatDate(select, "epoch-millis", null, "ms"),
-                new OutputNode.Append(name("seq"), ref()),
-                new OutputNode.Append(accessorRef(Accessor.Kind.GET, name("lookup"), RefExpression.text("k")), ref()),
-                new OutputNode.Insert(name("seq"), RefExpression.text("1"), ref()),
-                new OutputNode.Put(name("seq"), RefExpression.text("1"), ref()),
-                new OutputNode.Put(name("lookup"), ref(), ref()),
-                new OutputNode.Put(name("total"), null, ref()),
-                new OutputNode.Remove(name("seq"), RefExpression.text("1")),
-                new OutputNode.Remove(name("lookup"), ref()),
-                new OutputNode.Clear(name("seq")),
-                new OutputNode.ForEach(name("seq"), "item", null, List.of(),
-                        List.of(new OutputNode.Text("each"))),
-                new OutputNode.ForEach(name("lookup"), "v", "k", List.of(), List.of()),
-                new OutputNode.ForEach(name("seq"), null, null,
-                        List.of(new OutputNode.Sort(ref(), OutputNode.Order.DESCENDING, Cast.NUMBER),
-                                new OutputNode.Sort(ref(), null, null)),
+                new Instruction.EmitError(Severity.WARNING, ref()),
+                new Instruction.CallTemplate("named", List.of(new Param("depth", ref()))),
+                new Instruction.Variable("bound", List.of(new Instruction.Text("value"))),
+                new Instruction.Element("el", "urn:e", true, List.of(
+                        new Instruction.Namespace("p", "urn:p"),
+                        new Instruction.Attribute("p:a", true, List.of(new Instruction.Text("v"))),
+                        new Instruction.Text("content"))),
+                new Instruction.Translate(select, List.of("ab"), List.of("AB"), "translated"),
+                new Instruction.StringJoin(select, ", ", null),
+                new Instruction.Replace(select, "\\s+", " ", true, null),
+                new Instruction.Replace(select, "+", " ", false, "literalReplace"),
+                new Instruction.LowerCase(select, null),
+                new Instruction.Decode(select, Codec.BASE64, "decoded"),
+                new Instruction.UpperCase(select, null),
+                new Instruction.NormalizeSpace(select, null),
+                new Instruction.Trim(select, null),
+                new Instruction.Substring(select, 2, 5, null),
+                new Instruction.Substring(select, 2, null, "toEnd"),
+                new Instruction.Tokenize(select, ",", null),
+                new Instruction.Number(select, null),
+                new Instruction.Add(twoSelects, "sum"),
+                new Instruction.Subtract(twoSelects, null),
+                new Instruction.Multiply(twoSelects, "product"),
+                new Instruction.Divide(twoSelects, null),
+                new Instruction.Mod(twoSelects, null),
+                new Instruction.Round(select, null),
+                new Instruction.Floor(select, null),
+                new Instruction.Ceiling(select, null),
+                new Instruction.Abs(select, "magnitude"),
+                new Instruction.StringLength(select, "length"),
+                new Instruction.SubstringBefore(select, "|", null),
+                new Instruction.SubstringAfter(select, "|", "tail"),
+                new Instruction.StartsWith(select, "pre", null),
+                new Instruction.EndsWith(select, "post", null),
+                new Instruction.Contains(select, "mid", "flag"),
+                new Instruction.FormatNumber(select, "#,##0.00", null),
+                new Instruction.ParseDate(select, "MMM d HH:mm:ss", "Europe/London", ref(), "when"),
+                new Instruction.ParseDate(select, "iso", null, null, null),
+                new Instruction.FormatDate(select, "uuuu-MM-dd", "UTC", null),
+                new Instruction.FormatDate(select, "epoch-millis", null, "ms"),
+                new Instruction.Append(name("seq"), ref()),
+                new Instruction.Append(accessorRef(Accessor.Kind.GET, name("lookup"), RefExpression.text("k")), ref()),
+                new Instruction.Insert(name("seq"), RefExpression.text("1"), ref()),
+                new Instruction.Put(name("seq"), RefExpression.text("1"), ref()),
+                new Instruction.Put(name("lookup"), ref(), ref()),
+                new Instruction.Put(name("total"), null, ref()),
+                new Instruction.Remove(name("seq"), RefExpression.text("1")),
+                new Instruction.Remove(name("lookup"), ref()),
+                new Instruction.Clear(name("seq")),
+                new Instruction.ForEach(name("seq"), "item", null, List.of(),
+                        List.of(new Instruction.Text("each"))),
+                new Instruction.ForEach(name("lookup"), "v", "k", List.of(), List.of()),
+                new Instruction.ForEach(name("seq"), null, null,
+                        List.of(new Instruction.Sort(ref(), Instruction.Order.DESCENDING, Cast.NUMBER),
+                                new Instruction.Sort(ref(), null, null)),
                         List.of()),
-                new OutputNode.ForEachGroup(name("seq"), ref(), List.of(new OutputNode.Text("g"))),
-                new OutputNode.ForEachGroup(name("seq"), null, List.of()),
-                new OutputNode.ValueOf(new RefExpression(List.of(
+                new Instruction.ForEachGroup(name("seq"), ref(), List.of(new Instruction.Text("g"))),
+                new Instruction.ForEachGroup(name("seq"), null, List.of()),
+                new Instruction.ValueOf(new RefExpression(List.of(
                         new Accessor(Accessor.Kind.GET, name("lookup"), RefExpression.text("k"),
                                 RefExpression.text("none"), null),
                         new Accessor(Accessor.Kind.SIZE, name("seq"), null, null, null),
@@ -382,7 +382,7 @@ class TestEveryVariant {
                 new Condition.And(List.of(new Condition.Exists(ref()))),
                 new Condition.Or(List.of(new Condition.StartsWith(ref(), "or-pre"))),
                 new Condition.Not(new Condition.Exists(ref())))) {
-            body.add(new OutputNode.If(condition, List.of(new OutputNode.Text("."))));
+            body.add(new Instruction.If(condition, List.of(new Instruction.Text("."))));
         }
 
         return new Template(
@@ -406,8 +406,8 @@ class TestEveryVariant {
                 new RefPart.Capture(null, 0, null),
                 RefPart.Capture.label("t"),
                 new RefPart.Capture("var", 1, new MatchIndex(1, true, false, null, null)),
-                new RefPart.Capture("var", 2, new MatchIndex(0, false, true, null, EngineVars.MATCH_COUNT)),
-                new RefPart.Counter(EngineVars.INDEX, new MatchIndex(0, false, true, null, null)),
+                new RefPart.Capture("var", 2, new MatchIndex(0, false, true, null, EngineFunction.MATCH_COUNT)),
+                new RefPart.Counter(EngineFunction.INDEX, new MatchIndex(0, false, true, null, null)),
                 new RefPart.Text("]")));
     }
 

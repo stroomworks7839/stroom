@@ -84,7 +84,7 @@ class TestShapeshifterLookup extends AbstractProcessIntegrationTest {
     /// them, bound by name and passed to the lookup, so both calls run against Stroom's services.
     private static final String DEVICE_LOCATIONS = """
             {"name": "device-locations", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows"}}]},
@@ -101,7 +101,7 @@ class TestShapeshifterLookup extends AbstractProcessIntegrationTest {
                  {"call": {"function": "lookup", "select": [
                     {"parts": [{"text": "HOSTNAME_TO_LOCATION_MAP"}]},
                     {"parts": [{"text": "Device/Location"}]},
-                    {"parts": [{"capture": {"var_id": "when", "group": 0}}]}]}},
+                    {"parts": [{"capture": {"var-id": "when", "group": 0}}]}]}},
                  {"text": "\\n"}]}
              ]}
             """;

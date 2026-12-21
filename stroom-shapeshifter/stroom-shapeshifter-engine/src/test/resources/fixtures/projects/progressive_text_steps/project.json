@@ -2,8 +2,8 @@
  "name": "progressive_text_steps",
  "version": 1,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": true,
+  "buffer-size": 20000,
+  "ignore-errors": true,
   "encoding": "auto"
  },
  "templates": [
@@ -21,39 +21,39 @@
        "tag": " host="
       },
       {
-       "take_while": "\\S",
+       "take-while": "\\S",
        "label": "host"
       },
       {
        "tag": " severity="
       },
       {
-       "take_while": "\\p{L}",
+       "take-while": "\\p{L}",
        "label": "severity"
       },
       {
        "tag": " msg="
       },
       {
-       "take_until": " pid=",
+       "take-until": " pid=",
        "label": "msg"
       },
       {
        "tag": " pid="
       },
       {
-       "take_while": "\\p{Nd}",
+       "take-while": "\\p{Nd}",
        "label": "pid"
       },
       {
-       "take_through": "\n"
+       "take-through": "\n"
       }
      ]
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {

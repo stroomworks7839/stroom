@@ -18,7 +18,7 @@ package stroom.shapeshifter.config;
 
 import java.util.List;
 
-/// Conditions inside a template's match, beside the pattern (design 51 §6.3): a match whose
+/// A template's conditions, written beside its match (design 51 §6.3, design 55 Q6): a match whose
 /// `conditions` fail is no match, and the next template is tried. It is an `if` test that runs before
 /// the template takes the item, and can neither write nor change anything (M9): `let` binds the
 /// names its `test` needs with pure functions, which the compiler checks, and they are the
@@ -29,7 +29,7 @@ import java.util.List;
 ///
 /// @param let  the function instructions the test needs, each binding a name; empty for none
 /// @param test the condition, as an `if` takes
-public record Conditions(List<OutputNode> let, Condition test) {
+public record Conditions(List<Instruction> let, Condition test) {
 
     /// @throws ConfigException where there is no test
     public Conditions {

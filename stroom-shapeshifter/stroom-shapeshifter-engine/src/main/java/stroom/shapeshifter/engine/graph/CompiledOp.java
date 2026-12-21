@@ -19,8 +19,8 @@ package stroom.shapeshifter.engine.graph;
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.engine.function.FunctionDefinition;
 import stroom.shapeshifter.engine.text.Encoding;
@@ -35,7 +35,7 @@ import java.util.function.Function;
 
 /// One instruction of a compiled body.
 ///
-/// The authored [OutputNode] says what to do; this is the same instruction with every
+/// The authored [Instruction] says what to do; this is the same instruction with every
 /// decision that does not depend on a match already taken (D35). Literal text is bytes. A
 /// reference is a [CompiledRef] that knows its strategy. A regex replace holds its
 /// [BytePattern] instead of the text to look one up by. An apply knows whether its select
@@ -389,7 +389,7 @@ public sealed interface CompiledOp {
 
     }
 
-    /// A call to a format, a reader (design 51 M16): its events, unread, bound to a name. The
+    /// A read with a format, a reader (design 51 M16): its events, unread, bound to a name. The
     /// apply-templates that dispatches them reads them with the reader made for its mode, when the
     /// project compiled where the compile followed them there, or as it runs from this call's
     /// format and options where they were handed on (step 3c), at the route the mode's templates
@@ -435,7 +435,7 @@ public sealed interface CompiledOp {
     /// selects, apply the function, write or bind the result".
     ///
     /// @param numericKind the instruction's name when it is arithmetic — the hook for the
-    ///                    `strict_values` diagnostic (design/17 §10) — or null
+    ///                    `strict-values` diagnostic (design/17 §10) — or null
     record Transform(CompiledRef[] select,
                      VarName name,
                      Function<List<TypedValue>, TypedValue> function,
@@ -515,7 +515,7 @@ public sealed interface CompiledOp {
     }
 
     /// One compiled ordering key: the reference resolved once, the cast decided once.
-    record SortKey(CompiledRef by, OutputNode.Order order, Cast as) {
+    record SortKey(CompiledRef by, Instruction.Order order, Cast as) {
 
     }
 

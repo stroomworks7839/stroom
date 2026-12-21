@@ -2,8 +2,8 @@
   "name": "xml_to_json_native",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "utf-8"
   },
   "templates": [
@@ -13,8 +13,8 @@
       "match": "source",
       "body": [
         {
-          "call": {
-            "function": "xml",
+          "read": {
+            "format": "xml",
             "select": [
               {
                 "parts": [
@@ -35,7 +35,7 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "events"
+                    "var-id": "events"
                   }
                 }
               ]
@@ -81,7 +81,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -195,7 +195,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -309,7 +309,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -423,7 +423,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -537,7 +537,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -651,7 +651,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -765,7 +765,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -879,7 +879,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "sep",
+                        "var-id": "sep",
                         "group": 0
                       }
                     }
@@ -995,7 +995,7 @@
               ]
             },
             "as": "v",
-            "as_key": "k",
+            "as-key": "k",
             "body": [
               {
                 "if": {
@@ -1019,7 +1019,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "k",
+                        "var-id": "k",
                         "group": 0
                       }
                     }
@@ -1043,7 +1043,7 @@
                                     "parts": [
                                       {
                                         "capture": {
-                                          "var_id": "v",
+                                          "var-id": "v",
                                           "group": 0
                                         }
                                       }
@@ -1065,7 +1065,7 @@
                               "parts": [
                                 {
                                   "capture": {
-                                    "var_id": "v",
+                                    "var-id": "v",
                                     "group": 0
                                   }
                                 }
@@ -1089,7 +1089,7 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "v",
+                              "var-id": "v",
                               "group": 0
                             }
                           }

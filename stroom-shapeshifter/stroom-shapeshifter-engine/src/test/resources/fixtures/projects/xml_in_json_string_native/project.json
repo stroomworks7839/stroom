@@ -2,8 +2,8 @@
   "name": "xml_in_json_string_native",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "utf-8"
   },
   "templates": [
@@ -17,8 +17,8 @@
             "name": "records",
             "body": [
               {
-                "call": {
-                  "function": "json",
+                "read": {
+                  "format": "json",
                   "select": [
                     {
                       "parts": [
@@ -39,7 +39,7 @@
                     "parts": [
                       {
                         "capture": {
-                          "var_id": "records_events"
+                          "var-id": "records_events"
                         }
                       }
                     ]
@@ -99,8 +99,8 @@
                 }
               },
               {
-                "call": {
-                  "function": "xml",
+                "read": {
+                  "format": "xml",
                   "select": [
                     {
                       "parts": [
@@ -121,7 +121,7 @@
                     "parts": [
                       {
                         "capture": {
-                          "var_id": "payload_events"
+                          "var-id": "payload_events"
                         }
                       }
                     ]

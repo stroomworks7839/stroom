@@ -115,7 +115,7 @@ class TestJsonCopy {
 
     @Test
     void aModeOfNamedTemplatesAloneCopiesTheWholeDocumentThrough() {
-        final String project = project(null, ", \"on_no_match\": \"copy\"",
+        final String project = project(null, ", \"on-no-match\": \"copy\"",
                 "{\"id\": \"00000000-0000-0000-0000-000000000002\", \"name\": \"named\", \"body\": []}");
 
         assertThat(run(compile(project), INPUT))
@@ -129,7 +129,7 @@ class TestJsonCopy {
 
     @Test
     void aRecordTakenIsReplacedAndOneLeftIsCopiedAsItStood() {
-        final String project = project(null, ", \"on_no_match\": \"copy\"", template("2", "person", "people",
+        final String project = project(null, ", \"on-no-match\": \"copy\"", template("2", "person", "people",
                 "people[*]", ", \"conditions\": {\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("name")
                              + "]}, \"pattern\": \"Bo\"}}}",
                 "{\"element\": {\"name\": \"person\", \"namespace\": \"http://www.w3.org/2013/XSL/json\","
@@ -142,7 +142,7 @@ class TestJsonCopy {
 
     @Test
     void aReadingEndedUnreadableClosesWhatItPassedTheStartOf() {
-        final String project = project(null, ", \"on_no_match\": \"copy\", \"ignore_errors\": true",
+        final String project = project(null, ", \"on-no-match\": \"copy\", \"ignore-errors\": true",
                 "{\"id\": \"00000000-0000-0000-0000-000000000002\", \"name\": \"named\", \"body\": []}");
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
@@ -161,7 +161,7 @@ class TestJsonCopy {
         // Copied through, every value is written, and one no UTF-8 holds cannot be (design 52 §10.10,
         // D38), so the reading is unreadable at it, as a record holding it is; a member's name, Jackson
         // refuses itself
-        final String project = project(null, ", \"on_no_match\": \"copy\", \"ignore_errors\": true",
+        final String project = project(null, ", \"on-no-match\": \"copy\", \"ignore-errors\": true",
                 template("2", "person", "people", "people[*]", "", ""));
 
         for (final String input : List.of("{\"meta\": \"\\ud800\", \"people\": [{\"name\": \"Ann\"}]}",
@@ -180,7 +180,7 @@ class TestJsonCopy {
                 "{\"value-of\": {\"parts\": [{\"capture\": {\"label\": \"name\"}}]}}");
         final String input = "{\"meta\": \"\\ud800\", \"people\": [{\"name\": \"Ann\"}], \"more\": \"\\udc00\"}";
 
-        for (final String dispatch : List.of("", ", \"on_no_match\": \"skip\"")) {
+        for (final String dispatch : List.of("", ", \"on-no-match\": \"skip\"")) {
             final ByteArrayOutputStream out = new ByteArrayOutputStream();
             final List<Message> messages = Shapeshifter.runWhole(compile(project(null, dispatch, person)),
                     input.getBytes(StandardCharsets.UTF_8), new XmlByteSink(out));
@@ -194,12 +194,12 @@ class TestJsonCopy {
     // one is named; the dispatch's further fields and the templates are given
     private static String project(final String root, final String dispatch, final String templates) {
         final String body = """
-                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "people"%s}}"""
+                {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]}, "mode": "people"%s}}"""
                 .formatted(dispatch);
         return """
                 {"name": "copy", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [%s]},
@@ -210,7 +210,7 @@ class TestJsonCopy {
     private static String template(final String n, final String name, final String mode, final String path,
                                    final String conditions, final String body) {
         return "{\"id\": \"00000000-0000-0000-0000-00000000000" + n + "\", \"name\": \"" + name + "\", \"mode\": \""
-               + mode + "\", \"match\": {\"path\": \"" + path + "\"" + conditions + "}, \"body\": [" + body + "]}";
+               + mode + "\", \"match\": {\"path\": \"" + path + "\"}" + conditions + ", \"body\": [" + body + "]}";
     }
 
     private static String element(final String name, final String body) {

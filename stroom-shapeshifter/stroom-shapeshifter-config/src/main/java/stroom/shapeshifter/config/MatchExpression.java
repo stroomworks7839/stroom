@@ -16,7 +16,6 @@
 
 package stroom.shapeshifter.config;
 
-import stroom.shapeshifter.config.Template.RegexFlags;
 
 import java.util.List;
 

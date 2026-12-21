@@ -19,8 +19,8 @@ package stroom.shapeshifter.engine.exec;
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
 import stroom.shapeshifter.config.Severity;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.function.Arguments;
@@ -84,7 +84,7 @@ final class Body {
     private final FunctionRuntime functions;
     private final VarRegistry vars;
 
-    /// The arithmetic sites that have already drawn a strict_values warning this run — once
+    /// The arithmetic sites that have already drawn a strict-values warning this run — once
     /// per instruction site, because once per record on a million-record input is not a
     /// diagnostic, it is a flood (design/17 §10).
     private final Set<CompiledOp.Transform> warnedNumeric =
@@ -108,10 +108,10 @@ final class Body {
     /// The one list every transform's inputs are resolved into; see [#inputs].
     private final ArrayList<TypedValue> scratchInputs = new ArrayList<>(4);
 
-    /// `strict_values`, read once: a source flag, not a per-transform question.
+    /// `strict-values`, read once: a source flag, not a per-transform question.
     private final boolean strictValues;
 
-    /// `max_sequence_entries`, likewise, read once rather than per append.
+    /// `max-sequence-entries`, likewise, read once rather than per append.
     private final int maxSequenceEntries;
 
     /// The level a body's `apply-templates` hands a region to. The body constructs it,
@@ -577,7 +577,7 @@ final class Body {
         return new TypedValue.Events(op.encoding() == null ? bytes : retagged(bytes, op.encoding()), op);
     }
 
-    // Bytes in the encoding a reader's call says they are in: a stream as the same window in it,
+    // Bytes in the encoding a read says they are in: a stream as the same window in it,
     // held bytes as the same range of their array in it, copying nothing, so that either is still
     // placed in the input where it lies
     private static TypedValue retagged(final TypedValue bytes, final Encoding encoding) {
@@ -638,13 +638,13 @@ final class Body {
         final List<TypedValue> inputs = inputs(select, match, matchCount);
         if (op.numericKind() != null && strictValues && !warnedNumeric.contains(op)) {
             // A present value with no numeric reading — a missing field is normal and stays
-            // quiet; a value that is there and is not a number is the evidence strict_values
+            // quiet; a value that is there and is not a number is the evidence strict-values
             // exists to surface (design/17 §10).
             for (final TypedValue input : inputs) {
                 if (input.asNumber() == null) {
                     warnedNumeric.add(op);
                     messages.add(new Message(Severity.WARNING,
-                            "strict_values: a non-numeric value reached " + op.numericKind()
+                            "strict-values: a non-numeric value reached " + op.numericKind()
                             + ": [" + preview(input) + "]"));
                     break;
                 }
@@ -672,7 +672,7 @@ final class Body {
         return inputs;
     }
 
-    /// A short, printable slice of an offending value for the strict_values message.
+    /// A short, printable slice of an offending value for the strict-values message.
     private static String preview(final TypedValue value) {
         final String text = value.asString();
         return text.length() > 40 ? text.substring(0, 40) + "…" : text;
@@ -715,14 +715,14 @@ final class Body {
         vars.set(name, value);
     }
 
-    /// The elements every collection in the run holds may not exceed `max_sequence_entries`
+    /// The elements every collection in the run holds may not exceed `max-sequence-entries`
     /// between them (design 35 §11: one run-wide live-element counter), and the stop when they do.
     /// Judged after the write that grew a collection, and named for the collection that grew.
     private void guardLive(final CompiledRef target) {
         final int limit = maxSequenceEntries;
         if (vars.live() > limit) {
             messages.add(new Message(Severity.FATAL, "Collection '" + describe(target) + "' exceeded "
-                    + "max_sequence_entries (" + limit + "). A truncated aggregate is a wrong "
+                    + "max-sequence-entries (" + limit + "). A truncated aggregate is a wrong "
                     + "answer rather than a partial one, so the run stops here. Raise the "
                     + "limit if the accumulation is genuinely this large."));
             throw new AbortRun();
@@ -1102,7 +1102,7 @@ final class Body {
     /// flips, which is what a reader would read as data (design/16 §5).
     private static int compareKeys(final TypedValue left,
                                    final TypedValue right,
-                                   final OutputNode.Order order) {
+                                   final Instruction.Order order) {
         if (left == null || right == null) {
             return left == right ? 0 : (left == null ? 1 : -1);
         }
@@ -1110,7 +1110,7 @@ final class Body {
         if (comparison == null) {
             return 0;
         }
-        return order == OutputNode.Order.DESCENDING ? -comparison : comparison;
+        return order == Instruction.Order.DESCENDING ? -comparison : comparison;
     }
 
     /// Walk a collection, running the body once per entry (design/16 §4, design 35 §5): a
@@ -1171,7 +1171,7 @@ final class Body {
     /// list's absent entry is. How many there are is not known until the last has been read, so
     /// `last()` is absent in the walk, and it is not sorted, which the compile refuses where it
     /// follows the events here and this refuses where they were handed on. An item that cannot be
-    /// read is said as a record that cannot be read is: an error under `ignore_errors`, and the run's
+    /// read is said as a record that cannot be read is: an error under `ignore-errors`, and the run's
     /// end without it.
     private void forEachItem(final CompiledOp.ForEach op,
                              final TypedValue.Events events,
@@ -1952,10 +1952,10 @@ final class Body {
     /// there reads a stream.
     private static StreamRefused readerHandedA(final ApplyDirective directive, final TypedValue.Stream stream) {
         return new StreamRefused(modeName(directive.mode()) + " reads records, and was handed "
-                                 + stream + ", which only a reader's call reads");
+                                 + stream + ", which only a read takes");
     }
 
-    /// An apply that would go deeper than its directive's `max_depth`: the chain stops here, and
+    /// An apply that would go deeper than its directive's `max-depth`: the chain stops here, and
     /// says so (design 50 S19), since a chain that loops, a format's offsets pointing back at
     /// themselves, would otherwise leave output that looks whole. An error under the directive's
     /// gate as a record nothing matched is, and like one only where there is something left: a
@@ -1993,7 +1993,7 @@ final class Body {
             return;
         }
         messages.add(new Message(Severity.ERROR, "Template '" + op.template() + "' reached apply-templates' "
-                                                 + "max_depth of " + op.directive().maxDepth() + " dispatching to "
+                                                 + "max-depth of " + op.directive().maxDepth() + " dispatching to "
                                                  + Template.modeName(op.directive().mode(), false)
                                                  + ": what it would have dispatched is not read"));
     }

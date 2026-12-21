@@ -20,8 +20,8 @@ import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Project.SourceConfig;
@@ -126,11 +126,11 @@ public final class ProjectJson {
         return ReferenceJson.writeCapture(capture);
     }
 
-    public static OutputNode readOutput(final JsonValue node) {
+    public static Instruction readOutput(final JsonValue node) {
         return OutputJson.readOutput(node);
     }
 
-    public static JsonValue writeOutput(final OutputNode output) {
+    public static JsonValue writeOutput(final Instruction output) {
         return OutputJson.writeOutput(output);
     }
 
@@ -163,37 +163,37 @@ public final class ProjectJson {
     }
 
     private static SourceConfig readSource(final JsonValue node) {
-        JsonFields.checkFields(node, "source", "buffer_size", "ignore_errors", "encoding", "dispatch",
-                "strict_values", "max_sequence_entries");
+        JsonFields.checkFields(node, "source", "buffer-size", "ignore-errors", "encoding", "dispatch",
+                "strict-values", "max-sequence-entries");
         final String encoding = JsonFields.optionalText(node, "encoding");
         return new SourceConfig(
-                JsonFields.integer(node, "buffer_size", "source", SourceConfig.DEFAULT_BUFFER_SIZE),
-                JsonFields.flag(node, "ignore_errors"),
+                JsonFields.integer(node, "buffer-size", "source", SourceConfig.DEFAULT_BUFFER_SIZE),
+                JsonFields.flag(node, "ignore-errors"),
                 encoding == null ? SourceConfig.AUTO : encoding,
                 JsonFields.readDispatch(node),
-                JsonFields.flag(node, "strict_values"),
-                JsonFields.integer(node, "max_sequence_entries", "source",
+                JsonFields.flag(node, "strict-values"),
+                JsonFields.integer(node, "max-sequence-entries", "source",
                         SourceConfig.DEFAULT_MAX_SEQUENCE_ENTRIES));
     }
 
     private static JsonObject writeSource(final SourceConfig source) {
         final JsonObject node = new JsonObject();
-        node.put("buffer_size", source.bufferSize());
-        node.put("ignore_errors", source.ignoreErrors());
+        node.put("buffer-size", source.bufferSize());
+        node.put("ignore-errors", source.ignoreErrors());
         JsonFields.writeDispatch(node, source.dispatch());
         node.put("encoding", source.encoding());
         if (source.strictValues()) {
-            node.put("strict_values", true);
+            node.put("strict-values", true);
         }
         if (source.maxSequenceEntries() != SourceConfig.DEFAULT_MAX_SEQUENCE_ENTRIES) {
-            node.put("max_sequence_entries", source.maxSequenceEntries());
+            node.put("max-sequence-entries", source.maxSequenceEntries());
         }
         return node;
     }
 
     private static Template readTemplate(final JsonValue node) {
         JsonFields.checkFields(node, "template", "id", "name", "mode", "param", "declarations",
-                "match", "match_limits", "captures", "body", "encoding", "ignore_errors", "consume");
+                "match", "conditions", "match-limits", "captures", "body", "encoding", "ignore-errors", "consume");
         return new Template(
                 JsonFields.uuid(node, "id", "template"),
                 JsonFields.text(node, "name", "template"),
@@ -202,12 +202,12 @@ public final class ProjectJson {
                 JsonFields.list(node.get("param"), "param", ProjectJson::readParamDecl),
                 JsonFields.list(node.get("declarations"), "declarations", ProjectJson::readDeclaration),
                 MatchJson.readOptionalMatch(node.get("match")),
-                MatchJson.readConditions(node.get("match")),
-                node.has("match_limits") ? readMatchLimits(node.get("match_limits")) : MatchLimits.unlimited(),
+                MatchJson.readConditions(node.get("conditions")),
+                node.has("match-limits") ? readMatchLimits(node.get("match-limits")) : MatchLimits.unlimited(),
                 JsonFields.list(node.get("captures"), "captures", ReferenceJson::readCapture),
                 JsonFields.list(node.get("body"), "body", OutputJson::readOutput),
                 JsonFields.optionalText(node, "encoding"),
-                JsonFields.flag(node, "ignore_errors"));
+                JsonFields.flag(node, "ignore-errors"));
     }
 
     private static JsonObject writeTemplate(final Template template) {
@@ -225,9 +225,12 @@ public final class ProjectJson {
             node.put("declarations", JsonFields.array(template.declarations(), ProjectJson::writeDeclaration));
         }
         if (template.match() != null) {
-            node.put("match", MatchJson.writeMatch(template.match(), template.conditions()));
+            node.put("match", MatchJson.writeMatch(template.match()));
         }
-        node.put("match_limits", writeMatchLimits(template.matchLimits()));
+        if (template.conditions() != null) {
+            node.put("conditions", MatchJson.writeConditions(template.conditions()));
+        }
+        node.put("match-limits", writeMatchLimits(template.matchLimits()));
         if (!template.captures().isEmpty()) {
             node.put("captures", JsonFields.array(template.captures(), ReferenceJson::writeCapture));
         }
@@ -236,7 +239,7 @@ public final class ProjectJson {
         }
         JsonFields.putIfPresent(node, "encoding", template.encoding());
         if (template.ignoreErrors()) {
-            node.put("ignore_errors", true);
+            node.put("ignore-errors", true);
         }
         return node;
     }
@@ -283,30 +286,30 @@ public final class ProjectJson {
     }
 
     private static MatchLimits readMatchLimits(final JsonValue node) {
-        JsonFields.checkFields(node, "match_limits", "min_match", "max_match", "only_match", "of");
-        final JsonValue onlyMatch = JsonFields.optional(node, "only_match");
+        JsonFields.checkFields(node, "match-limits", "min-match", "max-match", "only-match", "of");
+        final JsonValue onlyMatch = JsonFields.optional(node, "only-match");
         final String of = JsonFields.optionalText(node, "of");
         final boolean ofParent = of != null;
         if (ofParent && !"parent".equals(of)) {
-            throw new ConfigException("A match_limits' of is \"parent\", or absent for the template's own count");
+            throw new ConfigException("A match-limits' of is \"parent\", or absent for the template's own count");
         }
         final Set<Integer> only = onlyMatch == null
                 ? null
-                : new LinkedHashSet<>(JsonFields.list(onlyMatch, "only_match",
-                        index -> JsonFields.integer(index, "only_match")));
+                : new LinkedHashSet<>(JsonFields.list(onlyMatch, "only-match",
+                        index -> JsonFields.integer(index, "only-match")));
         return new MatchLimits(
-                JsonFields.integer(node, "min_match", "match_limits", 0),
-                JsonFields.integer(node, "max_match", "match_limits", MatchLimits.UNLIMITED),
+                JsonFields.integer(node, "min-match", "match-limits", 0),
+                JsonFields.integer(node, "max-match", "match-limits", MatchLimits.UNLIMITED),
                 only,
                 ofParent);
     }
 
     private static JsonObject writeMatchLimits(final MatchLimits limits) {
         final JsonObject node = new JsonObject();
-        node.put("min_match", limits.minMatch());
-        node.put("max_match", limits.maxMatch());
+        node.put("min-match", limits.minMatch());
+        node.put("max-match", limits.maxMatch());
         if (limits.onlyMatch() != null) {
-            final JsonArray only = node.putArray("only_match");
+            final JsonArray only = node.putArray("only-match");
             // A loop rather than only::add: GWT casts an Integer handed to add(long) through a
             // method reference as a Long, and throws ClassCastException in the editor
             for (final Integer index : limits.onlyMatch()) {

@@ -98,7 +98,7 @@ class TestRecordLevel {
     @Test
     void aGatedStrictModeSaysNothingOfTheRecordsNoTemplateTook() {
         final String templates = record("ta", kindIs("a"), "A", "v");
-        final String apply = read(JSON, "strict").replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+        final String apply = read(JSON, "strict").replace("\"mode\"", "\"ignore-errors\": true, \"mode\"");
 
         final Outcome outcome = run(project(apply, templates), ITEMS);
 
@@ -131,7 +131,7 @@ class TestRecordLevel {
     @Test
     void aTemplateAtItsMaxMatchTakesNoMoreAndTheNextIsOffered() {
         final String limited = record("first", null, "F", "v")
-                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1}, \"match\"");
+                .replace("\"match\"", "\"match-limits\": {\"max-match\": 1}, \"match\"");
         final String templates = limited + ",\n" + record("rest", null, "R", "v");
 
         final Outcome outcome = run(project(read(JSON, "strict"), templates), ITEMS);
@@ -202,7 +202,7 @@ class TestRecordLevel {
                         "\"declarations\": [{\"name\": \"payload\", \"type\": \"bytes\"}],"
                         + " \"captures\": [{\"name\": \"payload\", \"select\": {\"group\": 1}}],"
                         + " \"match\": {\"regex\"")
-                .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}");
+                .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}");
 
         final Outcome outcome = run(project, ITEMS);
 
@@ -322,7 +322,7 @@ class TestRecordLevel {
                                          + ",\n" + record("tb", null, "B", "v")));
         final String strict = inDefaultMode(read(JSON, "strict"));
         final String gated = inDefaultMode(read(JSON, "strict"))
-                .replace("\"dispatch\"", "\"ignore_errors\": true, \"dispatch\"");
+                .replace("\"dispatch\"", "\"ignore-errors\": true, \"dispatch\"");
 
         final Outcome untaken = run(project(strict, onlyA), ITEMS);
         final Outcome unreadable = run(project(gated, two), "{\"v\": \"1\"\n");
@@ -338,7 +338,7 @@ class TestRecordLevel {
         final String templates = atRoot(record("ta", null, "A", "v")
                                         + ",\n" + record("tb", null, "B", "v"));
         final String apply = read(JSON, "strict")
-                .replace("\"mode\"", "\"ignore_errors\": true, \"mode\"");
+                .replace("\"mode\"", "\"ignore-errors\": true, \"mode\"");
 
         final Outcome outcome = run(project(apply, templates), "{\"v\": \"1\"\n");
 
@@ -385,8 +385,8 @@ class TestRecordLevel {
     }
 
     @Test
-    void aReadersCallOfACaptureDispatchedReadsItsRecords() {
-        // A reader's call binds its events, and the dispatch reads them by the mode's templates
+    void aReadOfACaptureDispatchedReadsItsRecords() {
+        // A read binds its events, and the dispatch reads them by the mode's templates
         // (design 51 step 3b)
         final Outcome outcome = run(project(called("json", null), record("t", null, "", "v")),
                 ITEMS);
@@ -396,13 +396,13 @@ class TestRecordLevel {
     }
 
     @Test
-    void aReadersCallOfBytesHeldInAVariableReadsThemAsTheyAre() {
+    void aReadOfBytesHeldInAVariableReadsThemAsTheyAre() {
         final String project = project(called("json", null), record("t", null, "", "v"))
                 .replace("\"match\": {\"regex\"",
                         "\"declarations\": [{\"name\": \"payload\", \"type\": \"bytes\"}],"
                         + " \"captures\": [{\"name\": \"payload\", \"select\": {\"group\": 1}}],"
                         + " \"match\": {\"regex\"")
-                .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}");
+                .replace("LINE_SELECT", "{\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}");
 
         final Outcome outcome = run(project, ITEMS);
 
@@ -411,7 +411,7 @@ class TestRecordLevel {
     }
 
     @Test
-    void aReadersCallOfACaptureReadsByTheEncodingTheCaptureCarries() {
+    void aReadOfACaptureReadsByTheEncodingTheCaptureCarries() {
         // With no encoding on the call, the group is read in the windows-1252 it was matched in
         // (design 51 M24)
         assertThat(inWindows1252(called("json", null), "{\"items\": [{\"v\": \"café\"}, {\"v\": \"€1\"}]}\n"
@@ -419,7 +419,7 @@ class TestRecordLevel {
     }
 
     @Test
-    void aReadersCallOfACaptureReadsByItsOwnEncodingAheadOfTheCaptures() {
+    void aReadOfACaptureReadsByItsOwnEncodingAheadOfTheCaptures() {
         // UTF-8 in a windows-1252 line, which the call says it is in: read as UTF-8, where the
         // capture's own encoding would make é two characters
         assertThat(inWindows1252(called("json", "utf-8"),
@@ -427,7 +427,7 @@ class TestRecordLevel {
     }
 
     @Test
-    void aReadersCallOfACaptureThatIsNoJsonSaysWhyAsTheReadDid() {
+    void aReadOfACaptureThatIsNoJsonSaysWhyAsTheReadDid() {
         final Outcome called = run(project(called("json", null), record("t", null, "", "v")),
                 "not json\n");
         final Outcome read = run(project(read(JSON, "strict"), record("t", null, "", "v")),
@@ -458,7 +458,7 @@ class TestRecordLevel {
     @Test
     void aTemplateCountingItsParentsMatchesIsOfferedTheRecordsOnlyAtThose() {
         final String atSecond = record("ta", null, "A", "v")
-                .replace("\"match\"", "\"match_limits\": {\"only_match\": [2], \"of\": \"parent\"}, \"match\"")
+                .replace("\"match\"", "\"match-limits\": {\"only-match\": [2], \"of\": \"parent\"}, \"match\"")
                                 + ",\n" + record("tb", null, "B", "v");
         final String atFirst = atSecond.replace("[2]", "[1]");
 
@@ -467,14 +467,14 @@ class TestRecordLevel {
     }
 
     /// One not at its parent's place can take no record, so it holds no reading open: the others at
-    /// their `max_match`, the reading stops as quietly as it would without it.
+    /// their `max-match`, the reading stops as quietly as it would without it.
     @Test
     void aTemplateNotAtItsParentsPlaceHoldsNoReadingOpen() {
         final String templates = record("ta", null, "A", "v")
-                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1, \"only_match\": [2], \"of\": \"parent\"}, "
+                .replace("\"match\"", "\"match-limits\": {\"max-match\": 1, \"only-match\": [2], \"of\": \"parent\"}, "
                                     + "\"match\"")
                                  + ",\n" + record("tb", null, "B", "v")
-                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1}, \"match\"");
+                .replace("\"match\"", "\"match-limits\": {\"max-match\": 1}, \"match\"");
 
         final Outcome outcome = run(project(read(JSON, "strict"), templates),
                 "{\"items\": [{\"kind\": \"a\", \"v\": \"1\"}, {\"kind\": \"b\", \"v\": \"2\"}, {\"kind\":}]}\n");
@@ -488,7 +488,7 @@ class TestRecordLevel {
         // The records past the limit are not read, so a strict mode says nothing of them, and the
         // malformed tail is never reached
         final String templates = record("first", null, "F", "v")
-                .replace("\"match\"", "\"match_limits\": {\"max_match\": 1}, \"match\"");
+                .replace("\"match\"", "\"match-limits\": {\"max-match\": 1}, \"match\"");
 
         final Outcome outcome = run(project(read(JSON, "strict"), templates),
                 "{\"items\": [{\"kind\": \"a\", \"v\": \"1\"}, {\"kind\": \"b\", \"v\": \"2\"}, {\"kind\":}]}\n");
@@ -499,7 +499,7 @@ class TestRecordLevel {
 
     @Test
     void aRecordThatCannotBeReadEndsTheRunWhereNoTemplateReadsRecords() {
-        // No record template can have set ignore_errors, so nothing gates it
+        // No record template can have set ignore-errors, so nothing gates it
         final String named = """
                 {"id": "00000000-0000-0000-0000-000000000023", "name": "helper", "mode": "events", "body": []}""";
 
@@ -528,7 +528,7 @@ class TestRecordLevel {
         assertThatThrownBy(() -> compile(project(read("{\"format\": \"avro\"}", "strict"),
                 record("t", null, "", "v")), FormatRegistry.EMPTY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown function or format: 'avro' (no functions or formats are registered)");
+                .hasMessage("Template 'line' reads with avro, which is no format this build has");
     }
 
     @Test
@@ -536,7 +536,7 @@ class TestRecordLevel {
         assertThatThrownBy(() -> compile(project(read("{\"format\": \"json\", \"options\": {\"strict\": \"yes\"}}",
                 "strict"), record("t", null, "", "v")), formats()))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'line' calls json: The json format takes no option 'strict'");
+                .hasMessage("Template 'line' reads with json: The json format takes no option 'strict'");
     }
 
     @Test
@@ -585,7 +585,7 @@ class TestRecordLevel {
     // `events`
     private static final String PROJECT = """
             {"name": "read", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
@@ -600,22 +600,22 @@ class TestRecordLevel {
         return PROJECT.replace("APPLY", apply).replace("TEMPLATES", templates);
     }
 
-    // A reader's call of the line's group 1 (or LINE_SELECT, where a test replaces it), the format,
+    // A read of the line's group 1 (or LINE_SELECT, where a test replaces it), the format,
     // route and options `reader` names as a read's JSON did, its events bound to `events` and
     // dispatched into mode `events`
     private static String read(final String reader, final String dispatch) {
-        return "{\"call\": " + reader.replace("{\"format\": ", "{\"select\": [LINE_SELECT], \"name\": \"events\","
-                                               + " \"function\": ")
-               + "}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]},"
+        return "{\"read\": " + reader.replace("{\"format\": ", "{\"select\": [LINE_SELECT], \"name\": \"events\","
+                                               + " \"format\": ")
+               + "}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"events\"}}]},"
                + " \"dispatch\": \"" + dispatch + "\", \"mode\": \"events\"}}";
     }
 
-    // A reader's call of the line's group 1 (or LINE_SELECT), its events bound to `events` and
+    // A read of the line's group 1 (or LINE_SELECT), its events bound to `events` and
     // dispatched into mode `events` (design 51 step 3b)
     private static String called(final String format, final String encoding) {
-        return "{\"call\": {\"function\": \"" + format + "\", \"select\": [LINE_SELECT]"
+        return "{\"read\": {\"format\": \"" + format + "\", \"select\": [LINE_SELECT]"
                + (encoding == null ? "" : ", \"encoding\": \"" + encoding + "\"") + ", \"name\": \"events\"}},"
-               + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]},"
+               + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"events\"}}]},"
                + " \"dispatch\": \"strict\", \"mode\": \"events\"}}";
     }
 
@@ -644,17 +644,16 @@ class TestRecordLevel {
     // A path template in mode `events` at the items of each line's document, with the conditions'
     // test, or null for none, and the body given
     private static String record(final String name, final String test, final String body) {
-        final String match = test == null
-                ? ITEMS_PATH
-                : ITEMS_PATH.replace("}", ", \"conditions\": {\"test\": " + test + "}}");
+        final String conditions = test == null
+                ? ""
+                : ", \"conditions\": {\"test\": " + test + "}";
         return "{\"id\": \"" + id(name) + "\", \"name\": \"" + name + "\", \"mode\": \"events\","
-               + " \"match\": " + match + ", \"body\": " + body + "}";
+               + " \"match\": " + ITEMS_PATH + conditions + ", \"body\": " + body + "}";
     }
 
     // Templates as given, their paths moved to what is dispatched, a document of one record
     private static String atRoot(final String templates) {
-        return templates.replace(ITEMS_PATH, "\"path\"")
-                .replace("{\"path\": \"items[*]\", \"conditions\"", "{\"path\": {}, \"conditions\"");
+        return templates.replace(ITEMS_PATH, "\"path\"");
     }
 
     // An apply or template as given, moved from mode `events` to the default mode

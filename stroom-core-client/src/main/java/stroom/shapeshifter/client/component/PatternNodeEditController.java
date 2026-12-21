@@ -23,7 +23,7 @@ import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
-import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.shared.ShapeshifterLibrary;
 import stroom.widget.component.client.Controller;
 import stroom.widget.component.client.ControllerDialog;
@@ -51,9 +51,9 @@ public class PatternNodeEditController extends Controller {
         REGEX("regex"),
         REF("ref"),
         TAG("tag"),
-        TAKE_WHILE("take_while"),
-        TAKE_UNTIL("take_until"),
-        TAKE_THROUGH("take_through"),
+        TAKE_WHILE("take-while"),
+        TAKE_UNTIL("take-until"),
+        TAKE_THROUGH("take-through"),
         TAKE("take"),
         ANY("any"),
         SEQUENCE("sequence"),
@@ -210,14 +210,14 @@ public class PatternNodeEditController extends Controller {
                     bare = new PatternNode.Tag(literal(v.getText(), "A tag needs its text"));
                     break;
                 case TAKE_WHILE:
-                    bare = new PatternNode.TakeWhile(required(v.getText(), "take_while needs a character class"),
+                    bare = new PatternNode.TakeWhile(required(v.getText(), "take-while needs a character class"),
                             integer(v.getMin(), 1, "min"), unbounded(v.getMax(), "max"));
                     break;
                 case TAKE_UNTIL:
-                    bare = new PatternNode.TakeUntil(literal(v.getText(), "take_until needs a terminator"), false);
+                    bare = new PatternNode.TakeUntil(literal(v.getText(), "take-until needs a terminator"), false);
                     break;
                 case TAKE_THROUGH:
-                    bare = new PatternNode.TakeUntil(literal(v.getText(), "take_through needs a terminator"), true);
+                    bare = new PatternNode.TakeUntil(literal(v.getText(), "take-through needs a terminator"), true);
                     break;
                 case TAKE:
                     bare = new PatternNode.Take(integer(v.getCount(), 1, "count"));

@@ -2,8 +2,8 @@
  "name": "007_regex_dotall",
  "version": 3,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "auto"
  },
  "templates": [
@@ -11,9 +11,9 @@
    "id": "a3df0c0b-0ad1-33c9-ac55-0770a7f096ac",
    "name": "envelope",
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -67,7 +67,7 @@
           ]
          },
          "mode": "root",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -83,15 +83,15 @@
     "regex": {
      "pattern": "^([A-Z]+) +([\\S]+) - (.*)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -257,15 +257,15 @@
     "regex": {
      "pattern": "^(?:INFO|DEBUG|WARN|ERROR|TRACE) +.*?(?=(?:(?:INFO|DEBUG|WARN|ERROR|TRACE) +)|\\z)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -285,7 +285,7 @@
           ]
          },
          "mode": "auto_0",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]

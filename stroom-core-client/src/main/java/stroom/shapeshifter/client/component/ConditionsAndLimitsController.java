@@ -22,7 +22,7 @@ import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
 import stroom.shapeshifter.config.json.JsonText;
@@ -282,7 +282,7 @@ public class ConditionsAndLimitsController extends Controller {
     private boolean commitTest(final Condition test) {
         final Template template = host.template(templateId);
         final Conditions was = template.conditions();
-        final List<OutputNode> lets = was == null
+        final List<Instruction> lets = was == null
                 ? List.of()
                 : was.let();
         if (test == null && (!lets.isEmpty() || let.isTyped())) {

@@ -2,8 +2,8 @@
   "name": "011_ignore_group_errors",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -91,7 +91,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -114,7 +114,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -139,7 +139,7 @@
       "id": "00000000-0000-0000-0000-000000000003",
       "name": "line_fields",
       "mode": "field_parsers",
-      "ignore_errors": true,
+      "ignore-errors": true,
       "match": {
         "regex": {
           "pattern": "^([0-9]+) \\[([^\\]]*)\\] (\\(.*\\))$"

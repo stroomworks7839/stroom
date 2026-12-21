@@ -83,7 +83,7 @@ class TestShapeshifterEditorService {
               {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows",
                "match": {"regex": {"pattern": "(?<who>[a-z]+)\\n"}},
                "captures": [{"name": "who", "select": {"group": 1}}],
-               "body": [{"value-of": {"parts": [{"capture": {"var_id": "who", "group": 0}}]}}]}]}
+               "body": [{"value-of": {"parts": [{"capture": {"var-id": "who", "group": 0}}]}}]}]}
             """;
 
     /// The record store the preview reads a SourceLocation from; these tests all send text.
@@ -149,7 +149,7 @@ class TestShapeshifterEditorService {
         // The tree names a part of the project's; sent with the library it prints as the part,
         // and without it the name is unknown (design 44 §3).
         final String tree = "{\"sequence\": [{\"ref\": \"KEY\", \"label\": \"k\"}, {\"tag\": \"=\"}]}";
-        final String patterns = "{\"KEY\": {\"take_while\": \"[a-z]\"}}";
+        final String patterns = "{\"KEY\": {\"take-while\": \"[a-z]\"}}";
         assertThat(service.print(new ShapeshifterPatternRequest(tree, false, false, patterns)).getText())
                 .isEqualTo("(?<k>[a-z]+)=");
         assertThatThrownBy(() -> service.print(new ShapeshifterPatternRequest(tree, false, false)))
@@ -260,13 +260,13 @@ class TestShapeshifterEditorService {
     }
 
     // A reader's trial as the editor sends it (Templates.readExperiment, design 50 step 4d, design
-    // 51 step 4b1): a stream root calling the reader on the whole sample and dispatching its events,
+    // 51 step 4b1): a stream root reading the whole sample and dispatching its events,
     // strict, into the mode whose own template takes them, a path at the route given that reads
     // the labels given, which name each record's groups: it asks whether each is there, and writes
     // nothing. The reader's format and options are given as a read's JSON named them.
     private static String readTrial(final String reader, final String route, final String... labels) {
-        final String call = reader.replace("{\"format\": ",
-                "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"trial\", \"function\": ");
+        final String read = reader.replace("{\"format\": ",
+                "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"trial\", \"format\": ");
         final String match = route == null ? "\"path\"" : "{\"path\": \"" + route + "\"}";
         final List<String> reads = new ArrayList<>();
         for (final String label : labels) {
@@ -276,12 +276,12 @@ class TestShapeshifterEditorService {
                 {"name": "trial", "version": 5,
                  "templates": [
                   {"id": "00000000-0000-0000-0000-00000000d0c0", "name": "document", "match": "source",
-                   "body": [{"call": %s},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
+                   "body": [{"read": %s},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "trial"}}]},
                                                  "mode": "records", "dispatch": "strict"}}]},
                   {"id": "00000000-0000-0000-0000-00000000ec0d", "name": "record", "mode": "records",
                    "match": %s, "body": [{"if": {"test": {"and": [%s]}, "then": []}}]}]}
-                """.formatted(call, match, String.join(", ", reads));
+                """.formatted(read, match, String.join(", ", reads));
     }
 
     private static final String PEOPLE = "{\"people\": [{\"name\": \"Ann\", \"items\": []}, {\"name\": \"Bob\"}]}";
@@ -410,7 +410,7 @@ class TestShapeshifterEditorService {
     // bytes, read raw
     private static final String LEN_RECORDS = """
             {"name": "len", "version": 5,
-             "source": {"buffer_size": 1000000, "ignore_errors": true, "encoding": "UTF-8"},
+             "source": {"buffer-size": 1000000, "ignore-errors": true, "encoding": "UTF-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}}}]},

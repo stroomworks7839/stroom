@@ -54,7 +54,7 @@ class TestParquetFooterReadFromTheEnd {
 
     private static final String PROJECT = """
             {"name": "parquet_footer", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [{"name": "file", "type": "bytes"}, {"name": "at", "type": "scalar"},
@@ -66,17 +66,17 @@ class TestParquetFooterReadFromTheEnd {
                 {"subtract": {"select": [{"parts": [{"size": {"of": "file"}}]}, {"parts": [{"text": "8"}]}],
                   "name": "at"}},
                 {"apply-templates": {"select": {"parts": [{"slice": {"of": "file",
-                  "from": {"parts": [{"capture": {"var_id": "at"}}]}, "length": 8}}]}, "mode": "tail"}}]},
+                  "from": {"parts": [{"capture": {"var-id": "at"}}]}, "length": 8}}]}, "mode": "tail"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "head", "mode": "head", "encoding": "raw",
                "match": {"parts": [{"pattern": {"tag": "PAR1"}}]},
                "body": [{"text": "head PAR1\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "tail", "mode": "tail", "encoding": "raw",
                "match": {"parts": [{"read": {"as": "int32le", "label": "length"}}, {"pattern": {"tag": "PAR1"}}]},
                "body": [
-                {"subtract": {"select": [{"parts": [{"capture": {"var_id": "at"}}]},
+                {"subtract": {"select": [{"parts": [{"capture": {"var-id": "at"}}]},
                   {"parts": [{"capture": {"label": "length"}}]}], "name": "footer_at"}},
                 {"value-of": {"parts": [{"text": "footer "}, {"capture": {"label": "length"}},
-                  {"text": " bytes from "}, {"capture": {"var_id": "footer_at"}}, {"text": "\\n"}]}}]}
+                  {"text": " bytes from "}, {"capture": {"var-id": "footer_at"}}, {"text": "\\n"}]}}]}
              ]}
             """;
 

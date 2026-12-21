@@ -41,7 +41,7 @@ class TestCollectionSurface {
     private static String config(final String declarations, final String body) {
         return """
                 {"name": "t", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": true},
+                 "source": {"buffer-size": 2000, "ignore-errors": true},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "declarations": [%s],
@@ -77,7 +77,7 @@ class TestCollectionSurface {
 
     private static String walk(final String of) {
         return "{\"for-each\": {\"select\": " + of + ", \"as\": \"v\", \"body\": ["
-               + "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"v\", \"group\": 0}}]}}, "
+               + "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"v\", \"group\": 0}}]}}, "
                        + "{\"text\": \",\"}]}}";
     }
 
@@ -140,9 +140,9 @@ class TestCollectionSurface {
                                         + ",{\"text\": \"|\"}," + write("{\"size\": {\"of\": \"m\"}}") + ","
                                                 + write("{\"contains\": {\"of\": \"m\", \"value\": \"b\"}}")
                                                         + ",{\"text\": \"|\"},"
-                + "{\"for-each\": {\"select\": \"m\", \"as\": \"v\", \"as_key\": \"k\", \"body\": ["
-                + "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"k\", \"group\": 0}}, {\"text\": \"=\"},"
-                + "{\"capture\": {\"var_id\": \"v\", \"group\": 0}}, {\"text\": \" \"}]}}]}},"
+                + "{\"for-each\": {\"select\": \"m\", \"as\": \"v\", \"as-key\": \"k\", \"body\": ["
+                + "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"k\", \"group\": 0}}, {\"text\": \"=\"},"
+                + "{\"capture\": {\"var-id\": \"v\", \"group\": 0}}, {\"text\": \" \"}]}}]}},"
                 + "{\"remove\": {\"name\": \"m\", \"key\": \"a\"}}," + write("{\"size\": {\"of\": \"m\"}}");
         assertThat(run(config(M, body))).isEqualTo("3|none|2true|a=3 b=2 1");
     }
@@ -184,7 +184,7 @@ class TestCollectionSurface {
     @Test
     void putWithNoKeyAssignsAScalar() {
         final String body = "{\"put\": {\"name\": \"x\", \"select\": {\"parts\": [{\"text\": \"7\"}]}}},"
-                + write("{\"capture\": {\"var_id\": \"x\", \"group\": 0}}");
+                + write("{\"capture\": {\"var-id\": \"x\", \"group\": 0}}");
         assertThat(run(config(X, body))).isEqualTo("7");
     }
 
@@ -196,7 +196,7 @@ class TestCollectionSurface {
         // a new key is a copy of a declared one, so the template stays empty.
         final String empty = "{\"name\": \"empty\", \"type\": \"list\"}";
         final String putEmpty = "{\"put\": {\"name\": \"m\", \"key\": \"k\", "
-                + "\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"empty\", \"group\": 0}}]}}}";
+                + "\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"empty\", \"group\": 0}}]}}}";
         final String appendNested = "{\"append\": {\"target\": {\"parts\": [{\"get\": {\"of\": \"m\", "
                 + "\"key\": \"k\"}}]}, \"select\": {\"parts\": [{\"text\": \"%s\"}]}}}";
         final String body = putEmpty + "," + appendNested.formatted("1") + "," + appendNested.formatted("2") + ","
@@ -211,7 +211,7 @@ class TestCollectionSurface {
         // Appending to l after it was put into m leaves m's copy as it was (design 35 §11).
         final String body = append("l", "a") + ","
                 + "{\"put\": {\"name\": \"m\", \"key\": \"k\", "
-                        + "\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"l\", \"group\": 0}}]}}},"
+                        + "\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"l\", \"group\": 0}}]}}},"
                 + append("l", "b") + ","
                         + write("{\"size\": {\"of\": {\"parts\": [{\"get\": {\"of\": \"m\", \"key\": \"k\"}}]}}}")
                                 + "," + write("{\"size\": {\"of\": \"l\"}}");
@@ -222,16 +222,16 @@ class TestCollectionSurface {
     void theLiveElementCounterCountsNestedCollections() {
         final String body = append("l", "a") + "," + append("l", "b") + ","
                 + "{\"put\": {\"name\": \"m\", \"key\": \"k\", "
-                        + "\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"l\", \"group\": 0}}]}}},"
+                        + "\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"l\", \"group\": 0}}]}}},"
                 + "{\"append\": {\"target\": {\"parts\": [{\"get\": {\"of\": \"m\", \"key\": \"k\"}}]}, "
                         + "\"select\": {\"parts\": [{\"text\": \"c\"}]}}}";
         // Two in l, the key and its copy's two, and one appended into the copy: six.
         final String limited = config(L + ","
-                + M, body).replace("\"ignore_errors\": true}", "\"ignore_errors\": true, \"max_sequence_entries\": 6}");
+                + M, body).replace("\"ignore-errors\": true}", "\"ignore-errors\": true, \"max-sequence-entries\": 6}");
         assertThat(messagesFrom(limited)).noneMatch(m -> m.severity() == Severity.FATAL);
-        final String tighter = limited.replace("\"max_sequence_entries\": 6", "\"max_sequence_entries\": 5");
+        final String tighter = limited.replace("\"max-sequence-entries\": 6", "\"max-sequence-entries\": 5");
         assertThat(messagesFrom(tighter)).anyMatch(m -> m.severity() == Severity.FATAL &&
-                m.text().contains("max_sequence_entries (5)"));
+                m.text().contains("max-sequence-entries (5)"));
     }
 
     // ---- the checks ----
@@ -295,7 +295,7 @@ class TestCollectionSurface {
     void templateCannotAccumulateIntoAListItDeclaresItself() {
         final String json = """
                 {"name": "t", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": true},
+                 "source": {"buffer-size": 2000, "ignore-errors": true},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "match": "source",
@@ -319,7 +319,7 @@ class TestCollectionSurface {
     @Test
     void collectionAsAKeyIsRefused() {
         final String body = "{\"put\": {\"name\": \"m\","
-                + " \"key\": {\"parts\": [{\"capture\": {\"var_id\": \"l\", \"group\": 0}}]},"
+                + " \"key\": {\"parts\": [{\"capture\": {\"var-id\": \"l\", \"group\": 0}}]},"
                 + " \"select\": {\"parts\": [{\"text\": \"a\"}]}}}";
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config(L + "," + M, body))))
                 .isInstanceOf(ConfigException.class)

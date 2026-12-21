@@ -86,7 +86,7 @@ public final class ShapeshifterSplitStories {
             {
               "name": "text_019_single_line_split",
               "version": 5,
-              "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "auto"},
+              "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "auto"},
               "templates": [
                 {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                  "declarations": [{"name": "heading", "type": "list"}],
@@ -99,13 +99,13 @@ public final class ShapeshifterSplitStories {
                    {"text": "\\n</records>\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "header_record", "mode": "root",
                  "match": {"delimiter": {"delimiter": "|"}},
-                 "match_limits": {"max_match": 1},
+                 "match-limits": {"max-match": 1},
                  "body": [
                    {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
                                         "mode": "header_columns"}}]},
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "header_column",
                  "mode": "header_columns",
-                 "match": {"delimiter": {"delimiter": ",", "container_start": "\\"", "container_end": "\\""}},
+                 "match": {"delimiter": {"delimiter": ",", "container-start": "\\"", "container-end": "\\""}},
                  "captures": [{"name": "heading", "select": {"group": 1}}]},
                 {"id": "00000000-0000-0000-0000-000000000004", "name": "data_record", "mode": "root",
                  "declarations": [{"name": "record_body", "type": "scalar"}],
@@ -115,17 +115,17 @@ public final class ShapeshifterSplitStories {
                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
                                           "mode": "data_columns"}}]}},
                    {"if": {"test": {"exists": {"select": {"parts": [
-                             {"capture": {"var_id": "record_body", "group": 0}}]}}},
+                             {"capture": {"var-id": "record_body", "group": 0}}]}}},
                            "then": [
                              {"text": "\\n   <record>"},
-                             {"value-of": {"parts": [{"capture": {"var_id": "record_body", "group": 0}}]}},
+                             {"value-of": {"parts": [{"capture": {"var-id": "record_body", "group": 0}}]}},
                              {"text": "\\n   </record>"}]}}]},
                 {"id": "00000000-0000-0000-0000-000000000005", "name": "data_column", "mode": "data_columns",
-                 "match": {"delimiter": {"delimiter": ",", "container_start": "\\"", "container_end": "\\""}},
+                 "match": {"delimiter": {"delimiter": ",", "container-start": "\\"", "container-end": "\\""}},
                  "body": [
                    {"text": "\\n      <data name=\\""},
                    {"value-of": {"parts": [
-                     {"capture": {"var_id": "heading", "group": 0, "match_index": {"function": "matchCount"}}}]}},
+                     {"capture": {"var-id": "heading", "group": 0, "match-index": {"function": "matchCount"}}}]}},
                    {"text": "\\" value=\\""},
                    {"value-of": {"parts": [{"capture": {"group": 1}}]}},
                    {"text": "\\"/>"}]}

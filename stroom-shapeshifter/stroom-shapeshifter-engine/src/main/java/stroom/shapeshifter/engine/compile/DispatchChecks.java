@@ -20,8 +20,8 @@ import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Severity;
@@ -96,7 +96,7 @@ final class DispatchChecks {
                 throw new ConfigException("Template '" + name + "' is in " + reserved
                                           + " put the template there, or give the mode another name");
             }
-            for (final OutputNode.ApplyDirective directive : use.applies()) {
+            for (final Instruction.ApplyDirective directive : use.applies()) {
                 if (Template.DEFAULT_MODE.equals(directive.mode())) {
                     throw new ConfigException("Template '" + name + "' dispatches into " + reserved
                                               + " dispatch there, or give the mode another name");
@@ -127,7 +127,7 @@ final class DispatchChecks {
             strictModes.add(null);
         }
         for (final TemplateUses use : uses) {
-            for (final OutputNode.ApplyDirective directive : use.applies()) {
+            for (final Instruction.ApplyDirective directive : use.applies()) {
                 final Dispatch effective = Dispatch.effective(directive.dispatch(), project);
                 if (effective == Dispatch.STRICT || effective == Dispatch.LEXER) {
                     strictModes.add(directive.mode());
@@ -177,7 +177,7 @@ final class DispatchChecks {
         final List<TemplateUses> uses = TemplateUses.of(project);
         final Set<String> anyModes = new HashSet<>();
         for (final TemplateUses use : uses) {
-            for (final OutputNode.ApplyDirective directive : use.applies()) {
+            for (final Instruction.ApplyDirective directive : use.applies()) {
                 if (Dispatch.effective(directive.dispatch(), project) == Dispatch.ANY) {
                     anyModes.add(directive.mode());
                 }
@@ -283,7 +283,7 @@ final class DispatchChecks {
                 .filter(template -> template.match() instanceof MatchExpression.Source)
                 .findFirst()
                 .orElse(null);
-        final OutputNode.ApplyDirective root = document == null ? null : RootPlanner.applyDirective(document.body());
+        final Instruction.ApplyDirective root = document == null ? null : RootPlanner.applyDirective(document.body());
         // With no document template, or none that applies templates, the input goes to the
         // default mode, as the root plan sends it.
         final String rootMode = root == null ? null : root.mode();
@@ -366,7 +366,7 @@ final class DispatchChecks {
                             final Reads reads,
                             final Set<String> recordModes) {
         for (final TemplateUses use : uses) {
-            for (final OutputNode.ApplyDirective directive : use.applies()) {
+            for (final Instruction.ApplyDirective directive : use.applies()) {
                 final String mode = directive.mode();
                 final Reads.Read read = reads.of(use.template(), directive);
                 if (read != null) {
@@ -434,7 +434,7 @@ final class DispatchChecks {
     // A template in the mode a reader's events reach that is not a record, nor a named or the document's
     private static void refuseNonRecords(final Project project,
                                          final Template reading,
-                                         final OutputNode.ApplyDirective directive,
+                                         final Instruction.ApplyDirective directive,
                                          final String format) {
         for (final Template template : project.templates()) {
             if (Objects.equals(template.mode(), directive.mode()) && matchesBytes(template.match())) {

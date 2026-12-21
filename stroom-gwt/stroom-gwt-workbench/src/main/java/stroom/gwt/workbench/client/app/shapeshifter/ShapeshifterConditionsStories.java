@@ -49,11 +49,11 @@ public final class ShapeshifterConditionsStories {
     // conditions' let cuts out as prefix
     private static final String CONDITIONS = ShapeshifterEditorStories.PROJECT.replace(
             "\"match\": {\"regex\": {\"pattern\": \"([a-z]+)=([^\\\\n]*)\\\\n\"}},",
-            "\"match\": {\"regex\": {\"pattern\": \"([a-z]+)=([^\\\\n]*)\\\\n\"},"
+            "\"match\": {\"regex\": {\"pattern\": \"([a-z]+)=([^\\\\n]*)\\\\n\"}},"
             + " \"conditions\": {\"let\": [{\"substring\": {\"select\": [{\"parts\": [{\"capture\": {\"group\": 1}}]}],"
             + " \"start\": 1, \"length\": 2, \"name\": \"prefix\"}}],"
-            + " \"test\": {\"ne\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"var_id\": \"prefix\"}}]}},"
-            + " \"right\": {\"value\": \"zz\"}}}}},");
+            + " \"test\": {\"ne\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"var-id\": \"prefix\"}}]}},"
+            + " \"right\": {\"value\": \"zz\"}}}},");
 
     // The conditions and limits' title bar, which says what they hold
     private static final String HOLDS = "prefix ne \"zz\" (let prefix) · no limits";

@@ -44,7 +44,7 @@ that read nothing the match found are decided before it is tried. The templates 
 model ([D34](../design/00-decisions.md)): each pass the first template that matches wins one
 match, and the choice re-opens. Under lax, where templates search, the match that starts first
 wins and list order breaks a tie ([design 54](../design/54-the-buffer-decides-nothing.md) Q2). Content a match skips, and content nothing can match, is
-reported rather than lost, gated by the dispatching container's `ignore_errors`.
+reported rather than lost, gated by the dispatching container's `ignore-errors`.
 
 ```
 ProjectReader  the text edge: JSON text in and out, Jackson adapted to the config module's tree
@@ -66,7 +66,7 @@ nothing of a run; the package javadocs state the direction and the imports keep 
 ## Two things worth knowing before using it
 
 **A record must fit the window.** Input streams through a window of the configuration's
-`buffer_size`: a record is never cut by where a read happened to end, and one larger than the
+`buffer-size`: a record is never cut by where a read happened to end, and one larger than the
 window is fatal, by name ([design 23](../design/23-streaming-contract.md)). Memory is the window,
 not the stream.
 

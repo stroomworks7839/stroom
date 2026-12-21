@@ -23,7 +23,7 @@
             <form:TextBox ui:field="label" addStyleNames="w-100"/>
         </form:FormGroup>
         <form:FormGroup ui:field="selectGroup" identity="shapeshifterCaptureSelect" label="Reference"
-                        helpText="The reference's wire form: {&quot;parts&quot;: [...]}, or for key-value {&quot;key_ref&quot;: ..., &quot;value_ref&quot;: ...}.">
+                        helpText="The reference's wire form: {&quot;parts&quot;: [...]}, or for key-value {&quot;key-ref&quot;: ..., &quot;value-ref&quot;: ...}.">
             <form:TextArea ui:field="select" addStyleNames="w-100 edit-form__entries" visibleLines="6"/>
         </form:FormGroup>
         <form:FormGroup identity="shapeshifterCaptureCast" label="As"

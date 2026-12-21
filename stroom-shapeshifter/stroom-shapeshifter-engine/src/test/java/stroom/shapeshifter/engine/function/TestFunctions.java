@@ -118,7 +118,7 @@ class TestFunctions {
     private static String lines(final String body) {
         return """
                 {"name": "functions", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "l"}}]},
@@ -159,28 +159,28 @@ class TestFunctions {
     void unknownFunctionIsRefusedByName() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(lines(call("nope", GROUP1, null))), REGISTRY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("Unknown function or format: 'nope'");
+                .hasMessageContaining("Unknown function: 'nope'");
         assertThatThrownBy(() -> Shapeshifter.compile(project(lines(call("upper", GROUP1, null)))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("no functions or formats are registered");
+                .hasMessageContaining("no functions are registered");
     }
 
     @Test
     void arityIsCheckedAtCompileTimeAgainstTheSignature() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(lines(call("upper", "", null))), REGISTRY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("'upper' takes exactly 1 argument, but the call has 0");
+                .hasMessageContaining("'upper' takes exactly 1 argument, but is given 0");
         assertThatThrownBy(() -> Shapeshifter.compile(
                 project(lines(call("nth", GROUP1 + "," + GROUP1 + "," + GROUP1 + "," + GROUP1, null))), REGISTRY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageContaining("'nth' takes 1 to 3 arguments, but the call has 4");
+                .hasMessageContaining("'nth' takes 1 to 3 arguments, but is given 4");
     }
 
     @Test
     void callWritesItsResultOrBindsItByName() {
         assertThat(run(lines(call("upper", GROUP1, null)), "ab\ncd\n").output()).isEqualTo("AB|CD|");
         final String bound = "[" + call("upper", GROUP1, "u") + ", {\"value-of\": {\"parts\": [{\"text\": \"<\"},"
-                             + " {\"capture\": {\"var_id\": \"u\", \"group\": 0}}, {\"text\": \">\"}]}}]";
+                             + " {\"capture\": {\"var-id\": \"u\", \"group\": 0}}, {\"text\": \">\"}]}}]";
         assertThat(run(lines(bound.substring(1, bound.length() - 1)), "ab\n").output()).isEqualTo("<AB>|");
     }
 
@@ -217,7 +217,7 @@ class TestFunctions {
                             + " {\"append\": {\"select\": {\"parts\": [{\"text\": \"1\"}]}, \"name\": \"nums\"}},"
                             + " {\"append\": {\"select\": {\"parts\": [{\"text\": \"2\"}]}, \"name\": \"nums\"}},"
                             + " {\"append\": {\"select\": " + GROUP1 + ", \"name\": \"nums\"}}, "
-                            + call("total", "{\"parts\": [{\"capture\": {\"var_id\": \"nums\", \"group\": 0}}]}", null);
+                            + call("total", "{\"parts\": [{\"capture\": {\"var-id\": \"nums\", \"group\": 0}}]}", null);
         assertThat(run(lines(body), "39\n").output()).isEqualTo("42|");
         assertThatThrownBy(() -> Shapeshifter.compile(project(lines(call("total", GROUP1, null))), REGISTRY))
                 .isInstanceOf(ConfigException.class)

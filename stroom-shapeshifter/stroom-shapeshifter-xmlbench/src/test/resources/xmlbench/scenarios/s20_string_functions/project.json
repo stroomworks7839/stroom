@@ -2,8 +2,8 @@
  "name": "s20_string_functions",
  "version": 5,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -18,8 +18,8 @@
       "omit-if-empty": false,
       "body": [
        {
-        "call": {
-         "function": "xml",
+        "read": {
+         "format": "xml",
          "select": [
           {
            "parts": [
@@ -40,7 +40,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "events",
+             "var-id": "events",
              "group": 0
             }
            }
@@ -128,7 +128,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "instant",
+           "var-id": "instant",
            "group": 0
           }
          }
@@ -172,7 +172,7 @@
       ],
       "pattern": "/[^/]*$",
       "replacement": "",
-      "is_regex": true,
+      "is-regex": true,
       "name": "dir"
      }
     },
@@ -200,7 +200,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "after_user",
+           "var-id": "after_user",
            "group": 0
           }
          }
@@ -235,7 +235,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "after_action",
+           "var-id": "after_action",
            "group": 0
           }
          }
@@ -300,7 +300,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "date",
+               "var-id": "date",
                "group": 0
               }
              }
@@ -339,7 +339,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "dir",
+               "var-id": "dir",
                "group": 0
               }
              }
@@ -359,7 +359,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "user",
+               "var-id": "user",
                "group": 0
               }
              }
@@ -379,7 +379,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "action",
+               "var-id": "action",
                "group": 0
               }
              }
@@ -399,7 +399,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "dashed",
+               "var-id": "dashed",
                "group": 0
               }
              }
@@ -419,7 +419,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "prefix",
+               "var-id": "prefix",
                "group": 0
               }
              }

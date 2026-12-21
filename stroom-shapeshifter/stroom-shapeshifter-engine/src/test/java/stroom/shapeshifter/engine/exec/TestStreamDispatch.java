@@ -58,7 +58,7 @@ class TestStreamDispatch {
     // stream of n bytes no memory holds, for the window's tests
     private static final String PROJECT = """
             {"name": "dispatch", "version": 5,
-             "source": {"buffer_size": BUFFER, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": BUFFER, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
@@ -150,13 +150,13 @@ class TestStreamDispatch {
                 {"id": "00000000-0000-0000-0000-000000000010", "name": "hop", "mode": "hops",
                  "match": {"regex": {"pattern": "(?s).+"}},
                  "body": [{"apply-templates": {"select": {"parts": [{"bytes": {"of": "payload", "limit": 2}}]},
-                           "mode": "letters", "max_depth": 1}}]},
+                           "mode": "letters", "max-depth": 1}}]},
                 """ + LETTER;
 
         final Outcome outcome = run(project(4096, body, hop), "<p>abcdef</p>\n");
 
         assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
-                "Error\tTemplate 'hop' reached apply-templates' max_depth of 1 dispatching to mode 'letters': "
+                "Error\tTemplate 'hop' reached apply-templates' max-depth of 1 dispatching to mode 'letters': "
                 + "what it would have dispatched is not read");
     }
 
@@ -185,7 +185,7 @@ class TestStreamDispatch {
 
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
                 "Reading bytes: Mode 'rows' reads records, and was handed stream of 10 bytes from byte 0 of"
-                + " generated letters, which only a reader's call reads");
+                + " generated letters, which only a read takes");
     }
 
     @Test
@@ -228,7 +228,7 @@ class TestStreamDispatch {
         assertThat(outcome.messages()).extracting(Message::text).containsExactly(
                 "Template 'run' needs more than the buffer holds to decide its match, with the stream handed to it "
                 + "still unread: the "
-                + "record is larger than source buffer_size (currently 10). Increase buffer_size.");
+                + "record is larger than source buffer-size (currently 10). Increase buffer-size.");
     }
 
     @Test
@@ -253,8 +253,8 @@ class TestStreamDispatch {
 
         assertThatThrownBy(() -> compile(project(4096, body, rows))).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' reads 'payload', which is declared as bytes, to hand to mode 'rows', "
-                            + "which reads records: call a format on the bytes and dispatch its events: bytes are "
-                            + "captured into bytes, handed to a byte mode by apply-templates or to a format's call, "
+                            + "which reads records: read the bytes with a format and dispatch its events: bytes are "
+                            + "captured into bytes, handed to a byte mode by apply-templates or to a format's read, "
                             + "compared with eq or ne, passed to a called template's parameter, measured with size, "
                             + "cut with slice, or read with bytes and a limit, which reads them as text.");
     }
@@ -262,7 +262,7 @@ class TestStreamDispatch {
     @Test
     void aStreamBesideTextIsNoStreamToHandOn() {
         final String body = APPLY.replace("SELECT",
-                "{\"parts\": [{\"text\": \"x\"}, {\"capture\": {\"var_id\": \"payload\"}}]}")
+                "{\"parts\": [{\"text\": \"x\"}, {\"capture\": {\"var-id\": \"payload\"}}]}")
                 .replace("MODE", "letters");
 
         assertThatThrownBy(() -> compile(project(4096, body, LETTER))).isInstanceOf(ConfigException.class)
@@ -286,10 +286,10 @@ class TestStreamDispatch {
             {"id": "00000000-0000-0000-0000-000000000008", "name": "row", "mode": "rows",
              "match": "path", "body": []}""";
 
-    private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}";
+    private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}";
 
     // A test function's bytes, over a source memory does not hold, bound by a call (design 51 step 2b)
-    private static final String RAW = "{\"parts\": [{\"capture\": {\"var_id\": \"raw\"}}]}";
+    private static final String RAW = "{\"parts\": [{\"capture\": {\"var-id\": \"raw\"}}]}";
 
     // A seekable source of `length` bytes, the letters a to i over and over, which holds none of them
     private static StreamSource letters(final long length) {

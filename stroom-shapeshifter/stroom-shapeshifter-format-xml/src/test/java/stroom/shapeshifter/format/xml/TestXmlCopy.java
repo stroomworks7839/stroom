@@ -119,7 +119,7 @@ class TestXmlCopy {
                 .hasMessage("Template 'event' copies something other than its record: a copy selects the record,"
                             + " group 0, or a label of it, since a value built or handed on is not the node as it"
                             + " stood");
-        assertThatThrownBy(() -> compile(project("[" + copy("{\"capture\": {\"var_id\": \"read\"}}") + "]", "")))
+        assertThatThrownBy(() -> compile(project("[" + copy("{\"capture\": {\"var-id\": \"read\"}}") + "]", "")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageStartingWith("Template 'event' copies something other than its record");
     }
@@ -153,16 +153,16 @@ class TestXmlCopy {
         // reader is made as the run goes, told the picks the compile marked
         final String project = """
                 {"name": "copy", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "events", "omit-if-empty": false, "body": [
-                     {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
+                     {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
                      {"call-template": {"name": "dispatch", "with-param": [["handed", {"parts": [{"capture":
-                       {"var_id": "read"}}]}]]}}
+                       {"var-id": "read"}}]}]]}}
                    ]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "dispatch", "param": [{"name": "handed"}],
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "handed"}}]},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "handed"}}]},
                      "mode": "events"}}]},
                   %s]}
                 """.formatted(template("3", "event", "events", "\"path\": \"record[*]\"",
@@ -189,7 +189,7 @@ class TestXmlCopy {
         // A byte template calling a copier: the compile cannot follow the call to a record
         final String project = """
                 {"name": "copy", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "line", "match": {"regex": {"pattern": ".+"}},
                    "body": [%s]},
@@ -205,12 +205,12 @@ class TestXmlCopy {
     private static String project(final String eventBody, final String more) {
         return """
                 {"name": "copy", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "events", "omit-if-empty": false, "body": [
-                     {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
-                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "events"}}
+                     {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]}, "mode": "events"}}
                    ]}}]},
                   %s%s]}
                 """.formatted(template("2", "event", "events", "\"path\": \"record[*]\"", eventBody), more);

@@ -53,7 +53,7 @@ class TestBytesFunctions {
     // A line's payload, held bytes, and `raw`, bytes a function returns
     private static final String PROJECT = """
             {"name": "functions", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
@@ -98,9 +98,9 @@ class TestBytesFunctions {
             FunctionDefinition.of("listed", Signature.of(Kind.BYTES), Purity.PURE,
                     context -> args -> new TypedValue.List()));
 
-    private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}";
+    private static final String PAYLOAD = "{\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}";
 
-    private static final String RAW = "{\"parts\": [{\"capture\": {\"var_id\": \"raw\"}}]}";
+    private static final String RAW = "{\"parts\": [{\"capture\": {\"var-id\": \"raw\"}}]}";
 
     @Test
     void aBytesPositionIsHandedBytesAsTheyAre() {
@@ -146,7 +146,7 @@ class TestBytesFunctions {
                             + " \"select\": [{\"parts\": [{\"text\": \"12345\"}]}],"
                             + " \"name\": \"other\"}},"
                             + " {\"if\": {\"test\": {\"eq\": {\"left\": {\"ref\": " + RAW + "}, \"right\": {\"ref\":"
-                            + " {\"parts\": [{\"capture\": {\"var_id\": \"other\"}}]}}}},"
+                            + " {\"parts\": [{\"capture\": {\"var-id\": \"other\"}}]}}}},"
                             + " \"then\": [{\"text\": \"same\"}]}}]";
 
         final Outcome outcome = run(body, "<p></p>\n");
@@ -160,7 +160,7 @@ class TestBytesFunctions {
         final String body = "[{\"tokenize\": {\"select\": [{\"parts\": [{\"text\": \"a b\"}]}], \"delimiter\": \" \","
                             + " \"name\": \"words\"}},"
                             + " {\"call\": {\"function\": \"kind-of\", \"select\": [{\"parts\": [{\"capture\":"
-                            + " {\"var_id\": \"words\"}}]}]}}]";
+                            + " {\"var-id\": \"words\"}}]}]}}]";
 
         final Outcome outcome = run(body, "<p></p>\n");
 
@@ -230,7 +230,7 @@ class TestBytesFunctions {
     void aBytesResultIsNotBoundToAParameter() {
         // The review of 2b: a parameter is declared in place, and a text read of it threw out of the run
         final String show = "[{\"call\": {\"function\": \"letters\", \"select\": [], \"name\": \"p\"}},"
-                            + " {\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"p\"}}]}}]";
+                            + " {\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"p\"}}]}}]";
 
         assertThatThrownBy(() -> compile("[]", show)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'show' binds the bytes 'letters' returns to 'p', a parameter or a loop's name:"
@@ -258,12 +258,12 @@ class TestBytesFunctions {
     }
 
     @Test
-    void onlyAFormatsCallReturnsEvents() {
+    void onlyAFormatsReadReturnsEvents() {
         final String body = "[{\"call\": {\"function\": \"read\", \"select\": [" + PAYLOAD + "]}}]";
 
         assertThatThrownBy(() -> compile(body)).isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'line' calls function 'read', which says it returns a reader's events: only a"
-                            + " format's call returns them.");
+                            + " format's read returns them.");
     }
 
     @Test

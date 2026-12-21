@@ -2,8 +2,8 @@
   "name": "012_ignore_root_errors",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "auto"
   },
   "templates": [
@@ -50,7 +50,7 @@
       "id": "00000000-0000-0000-0000-000000000002",
       "name": "log_line",
       "mode": "root",
-      "ignore_errors": true,
+      "ignore-errors": true,
       "match": {
         "regex": {
           "pattern": "^INFO (.*)\\n"

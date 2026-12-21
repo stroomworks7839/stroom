@@ -2,8 +2,8 @@
  "name": "avro_users",
  "version": 3,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": false,
+  "buffer-size": 1000000,
+  "ignore-errors": false,
   "encoding": "raw"
  },
  "templates": [
@@ -25,7 +25,7 @@
       },
       "mode": "file",
       "dispatch": "strict",
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ]
@@ -68,7 +68,7 @@
       },
       "mode": "meta",
       "dispatch": "strict",
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ],
@@ -113,7 +113,7 @@
       },
       "mode": "blocks",
       "dispatch": "strict",
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ],
@@ -206,7 +206,7 @@
       },
       "mode": "records",
       "dispatch": "strict",
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ],

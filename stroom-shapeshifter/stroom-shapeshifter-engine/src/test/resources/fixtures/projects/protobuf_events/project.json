@@ -2,8 +2,8 @@
  "name": "protobuf_events",
  "version": 3,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": false,
+  "buffer-size": 1000000,
+  "ignore-errors": false,
   "encoding": "raw"
  },
  "templates": [
@@ -25,7 +25,7 @@
       },
       "mode": "messages",
       "dispatch": "strict",
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ]
@@ -65,7 +65,7 @@
       },
       "mode": "fields",
       "dispatch": "strict",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -76,9 +76,9 @@
        },
        {
         "capture": {
-         "var_id": "id",
+         "var-id": "id",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -86,9 +86,9 @@
        },
        {
         "capture": {
-         "var_id": "kind",
+         "var-id": "kind",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -107,9 +107,9 @@
            "parts": [
             {
              "capture": {
-              "var_id": "ok",
+              "var-id": "ok",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             }
            ]
@@ -122,9 +122,9 @@
            "parts": [
             {
              "capture": {
-              "var_id": "ok",
+              "var-id": "ok",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             }
            ]

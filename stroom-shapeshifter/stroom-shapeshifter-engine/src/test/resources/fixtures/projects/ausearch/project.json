@@ -2,8 +2,8 @@
   "name": "ausearch",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "auto"
   },
   "templates": [
@@ -11,9 +11,9 @@
       "id": "cec6641d-4696-4c23-915e-c2902a164401",
       "name": "source",
       "match": "source",
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -31,15 +31,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "root",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -75,9 +75,9 @@
           "delimiter": "----\n"
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -90,9 +90,9 @@
                       "parts": [
                         {
                           "capture": {
-                            "var_id": null,
+                            "var-id": null,
                             "group": 1,
-                            "match_index": null
+                            "match-index": null
                           }
                         }
                       ]
@@ -107,15 +107,15 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
                       },
                       "mode": "record_fields",
-                      "max_depth": 64
+                      "max-depth": 64
                     }
                   },
                   {
@@ -126,9 +126,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "audit_record_1",
+                            "var-id": "audit_record_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -157,9 +157,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "audit_record_2",
+                                        "var-id": "audit_record_2",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -460,9 +460,9 @@
                                       "parts": [
                                         {
                                           "capture": {
-                                            "var_id": "audit_record_2",
+                                            "var-id": "audit_record_2",
                                             "group": 0,
-                                            "match_index": null
+                                            "match-index": null
                                           }
                                         }
                                       ]
@@ -482,9 +482,9 @@
                                       "parts": [
                                         {
                                           "capture": {
-                                            "var_id": "audit_record_2",
+                                            "var-id": "audit_record_2",
                                             "group": 0,
-                                            "match_index": null
+                                            "match-index": null
                                           }
                                         }
                                       ]
@@ -504,9 +504,9 @@
                                       "parts": [
                                         {
                                           "capture": {
-                                            "var_id": "audit_record_2",
+                                            "var-id": "audit_record_2",
                                             "group": 0,
-                                            "match_index": null
+                                            "match-index": null
                                           }
                                         }
                                       ]
@@ -530,9 +530,9 @@
                                   },
                                   {
                                     "capture": {
-                                      "var_id": "audit_record_2",
+                                      "var-id": "audit_record_2",
                                       "group": 0,
-                                      "match_index": null
+                                      "match-index": null
                                     }
                                   },
                                   {
@@ -560,9 +560,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "audit_record_2",
+                                        "var-id": "audit_record_2",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -606,9 +606,9 @@
                                       "parts": [
                                         {
                                           "capture": {
-                                            "var_id": "audit_record_2",
+                                            "var-id": "audit_record_2",
                                             "group": 0,
-                                            "match_index": null
+                                            "match-index": null
                                           }
                                         }
                                       ]
@@ -628,9 +628,9 @@
                                       "parts": [
                                         {
                                           "capture": {
-                                            "var_id": "audit_record_2",
+                                            "var-id": "audit_record_2",
                                             "group": 0,
-                                            "match_index": null
+                                            "match-index": null
                                           }
                                         }
                                       ]
@@ -654,9 +654,9 @@
                                   },
                                   {
                                     "capture": {
-                                      "var_id": "audit_record_2",
+                                      "var-id": "audit_record_2",
                                       "group": 0,
-                                      "match_index": null
+                                      "match-index": null
                                     }
                                   },
                                   {
@@ -686,9 +686,9 @@
                               },
                               {
                                 "capture": {
-                                  "var_id": "audit_record_2",
+                                  "var-id": "audit_record_2",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               },
                               {
@@ -725,53 +725,53 @@
         "regex": {
           "pattern": "^(\\w+)=(?:\"([^\"]*)\"|'([^']*)'|([^\\s']+))",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "captures": [
         {
           "name": "fields",
           "select": {
             "key-value": {
-              "key_ref": {
+              "key-ref": {
                 "parts": [
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 1,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
               },
-              "value_ref": {
+              "value-ref": {
                 "parts": [
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 2,
-                      "match_index": null
+                      "match-index": null
                     }
                   },
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 3,
-                      "match_index": null
+                      "match-index": null
                     }
                   },
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 4,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -791,9 +791,9 @@
           "delimiter": " "
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -802,15 +802,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "kv_fields",
-            "max_depth": 64
+            "max-depth": 64
           }
         }
       ]
@@ -823,53 +823,53 @@
         "regex": {
           "pattern": "^(\\w+)=(?:\"([^\"]*)\"|'([^']*)'|([^\\s']+))",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "captures": [
         {
           "name": "fields",
           "select": {
             "key-value": {
-              "key_ref": {
+              "key-ref": {
                 "parts": [
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 1,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
               },
-              "value_ref": {
+              "value-ref": {
                 "parts": [
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 2,
-                      "match_index": null
+                      "match-index": null
                     }
                   },
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 3,
-                      "match_index": null
+                      "match-index": null
                     }
                   },
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 4,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -889,9 +889,9 @@
           "delimiter": " "
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -900,15 +900,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "extra_kv_fields",
-            "max_depth": 64
+            "max-depth": 64
           }
         }
       ]
@@ -921,15 +921,15 @@
         "regex": {
           "pattern": "^type=(\\S+)\\s+msg=audit\\(([^)]+)\\):\\s*(.*)",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -938,15 +938,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 3,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "extra_tokens",
-            "max_depth": 64
+            "max-depth": 64
           }
         }
       ]
@@ -960,9 +960,9 @@
           "delimiter": "\n"
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -971,15 +971,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "extra_lines",
-            "max_depth": 64
+            "max-depth": 64
           }
         }
       ]
@@ -992,15 +992,15 @@
         "regex": {
           "pattern": "^time->([^\\n]+)\\ntype=(\\S+)\\s+msg=audit\\([^)]+\\):\\s*([^\\n]*)\\n?([\\s\\S]*)$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "captures": [
         {
@@ -1010,9 +1010,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -1026,9 +1026,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 2,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -1043,15 +1043,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 3,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "msg_tokens",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -1060,15 +1060,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 4,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "extra_line_splits",
-            "max_depth": 64
+            "max-depth": 64
           }
         }
       ]

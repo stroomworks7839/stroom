@@ -18,8 +18,8 @@ package stroom.shapeshifter.client.model;
 
 import stroom.pipeline.shared.SourceLocation;
 import stroom.shapeshifter.client.component.CaptureHues;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Call;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Read;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
@@ -54,7 +54,7 @@ public interface ProjectHost {
     /// or the author forgets it.
     List<String> modes();
 
-    /// Hands on the record formats this Stroom has, which a call may name as a reader: asked
+    /// Hands on the record formats this Stroom has, which a read may name: asked
     /// of the server once a document, and handed to each asking after.
     ///
     /// @param then Given the formats, now or when they arrive.
@@ -76,7 +76,7 @@ public interface ProjectHost {
     }
 
     /// The record formats this Stroom has, where they have already been asked for and told, without
-    /// asking: what a call may name as a reader, as far as it is known (design 51 M20).
+    /// asking: what a read may name, as far as it is known (design 51 M20).
     ///
     /// @return The formats, or null until they are known.
     default ShapeshifterFormats knownFormats() {
@@ -86,10 +86,10 @@ public interface ProjectHost {
     /// Opens the workbench on a reader, to try it on a sample pasted for it (design 50 step 4d).
     /// What opened it is left as it was behind the workbench.
     ///
-    /// @param reader The reader's call, as its card holds it.
+    /// @param reader The read, as its card holds it.
     /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
     /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
-    void tryRead(Call reader, ApplyDirective dispatch, boolean binary);
+    void tryRead(Read reader, ApplyDirective dispatch, boolean binary);
 
     void declareMode(String mode);
 

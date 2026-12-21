@@ -3,8 +3,8 @@
   "version": 3,
   "source": {
     "dispatch": "lax",
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "auto"
   },
   "templates": [
@@ -278,9 +278,9 @@
         }
       ],
       "match": "source",
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -293,16 +293,16 @@
           }
         },
         {
-          "call": {
-            "function": "xml",
+          "read": {
+            "format": "xml",
             "select": [
               {
                 "parts": [
                   {
                     "capture": {
-                      "var_id": null,
+                      "var-id": null,
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -317,13 +317,13 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "events"
+                    "var-id": "events"
                   }
                 }
               ]
             },
             "mode": "root",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -2456,15 +2456,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "SystemTime",
+                    "var-id": "SystemTime",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "timestamp_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -2476,9 +2476,9 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "PrivilegeList",
+                        "var-id": "PrivilegeList",
                         "group": 0,
-                        "match_index": null
+                        "match-index": null
                       }
                     }
                   ]
@@ -2494,9 +2494,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "e2c29788-0b50-475f-946f-d659f6a402a5",
+                      "var-id": "e2c29788-0b50-475f-946f-d659f6a402a5",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2514,9 +2514,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "e2c29788-0b50-475f-946f-d659f6a402a5",
+                      "var-id": "e2c29788-0b50-475f-946f-d659f6a402a5",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2533,15 +2533,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "ObjectName",
+                    "var-id": "ObjectName",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "filename_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -2553,9 +2553,9 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "AccessList",
+                        "var-id": "AccessList",
                         "group": 0,
-                        "match_index": null
+                        "match-index": null
                       }
                     }
                   ]
@@ -2571,9 +2571,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
+                      "var-id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2591,9 +2591,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
+                      "var-id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2610,15 +2610,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "LogonProcessName",
+                    "var-id": "LogonProcessName",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "trim_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -2627,15 +2627,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "MemberName",
+                    "var-id": "MemberName",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "cn_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -2645,9 +2645,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "timestamp_truncate",
+                      "var-id": "timestamp_truncate",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2679,9 +2679,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "ProviderName",
+                      "var-id": "ProviderName",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2713,9 +2713,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "Computer",
+                      "var-id": "Computer",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -2748,7 +2748,7 @@
               },
               {
                 "capture": {
-                  "var_id": "timestamp_truncateText",
+                  "var-id": "timestamp_truncateText",
                   "group": 0
                 }
               },
@@ -2757,7 +2757,7 @@
               },
               {
                 "capture": {
-                  "var_id": "ProviderNameText",
+                  "var-id": "ProviderNameText",
                   "group": 0
                 }
               },
@@ -2766,7 +2766,7 @@
               },
               {
                 "capture": {
-                  "var_id": "ComputerText",
+                  "var-id": "ComputerText",
                   "group": 0
                 }
               },
@@ -2787,9 +2787,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -2811,9 +2811,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpAddress",
+                            "var-id": "IpAddress",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2847,9 +2847,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -2871,9 +2871,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserSid",
+                            "var-id": "TargetUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2881,9 +2881,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2891,9 +2891,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2914,9 +2914,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -2936,9 +2936,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -2958,9 +2958,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -2984,9 +2984,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserSid",
+                            "var-id": "SubjectUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2994,9 +2994,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserName",
+                            "var-id": "SubjectUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3004,9 +3004,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectDomainName",
+                            "var-id": "SubjectDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3025,9 +3025,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -3052,9 +3052,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -3074,9 +3074,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -3100,9 +3100,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserSid",
+                            "var-id": "SubjectUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3110,9 +3110,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserName",
+                            "var-id": "SubjectUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3120,9 +3120,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectDomainName",
+                            "var-id": "SubjectDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3143,9 +3143,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -3165,9 +3165,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -3191,9 +3191,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserSid",
+                            "var-id": "SubjectUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3201,9 +3201,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserName",
+                            "var-id": "SubjectUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3211,9 +3211,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectDomainName",
+                            "var-id": "SubjectDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3232,9 +3232,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -3256,9 +3256,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserSid",
+                            "var-id": "TargetUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3266,9 +3266,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3276,9 +3276,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3299,9 +3299,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "EventID",
+                      "var-id": "EventID",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -3334,7 +3334,7 @@
               },
               {
                 "capture": {
-                  "var_id": "EventIDText",
+                  "var-id": "EventIDText",
                   "group": 0
                 }
               },
@@ -3355,9 +3355,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -3391,9 +3391,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -3426,9 +3426,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -3461,9 +3461,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -3496,9 +3496,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -3531,9 +3531,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -3566,9 +3566,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -3604,9 +3604,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserSid",
+                            "var-id": "TargetUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3614,9 +3614,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3624,9 +3624,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3634,9 +3634,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "LogonType",
+                            "var-id": "LogonType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3644,9 +3644,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetLogonId",
+                            "var-id": "TargetLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3654,9 +3654,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "whitespace_trim",
+                            "var-id": "whitespace_trim",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3664,9 +3664,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "AuthenticationPackageName",
+                            "var-id": "AuthenticationPackageName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3674,9 +3674,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ElevatedToken",
+                            "var-id": "ElevatedToken",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3684,9 +3684,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "WorkstationName",
+                            "var-id": "WorkstationName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3694,9 +3694,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpAddress",
+                            "var-id": "IpAddress",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3704,9 +3704,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpPort",
+                            "var-id": "IpPort",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3714,9 +3714,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ProcessName",
+                            "var-id": "ProcessName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3724,9 +3724,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ProcessId",
+                            "var-id": "ProcessId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3734,9 +3734,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetLinkedLogonId",
+                            "var-id": "TargetLinkedLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3744,9 +3744,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3765,9 +3765,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -3789,9 +3789,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3799,9 +3799,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserName",
+                            "var-id": "SubjectUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3809,9 +3809,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3819,9 +3819,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "e2c29788-0b50-475f-946f-d659f6a402a5",
+                            "var-id": "e2c29788-0b50-475f-946f-d659f6a402a5",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3829,9 +3829,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3850,9 +3850,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -3874,9 +3874,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "NewProcessId",
+                            "var-id": "NewProcessId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3884,9 +3884,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "NewProcessId",
+                            "var-id": "NewProcessId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3894,9 +3894,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "NewProcessName",
+                            "var-id": "NewProcessName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3904,9 +3904,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "CommandLine",
+                            "var-id": "CommandLine",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3914,9 +3914,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ProcessId",
+                            "var-id": "ProcessId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3924,9 +3924,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ParentProcessName",
+                            "var-id": "ParentProcessName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3934,9 +3934,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TokenElevationType",
+                            "var-id": "TokenElevationType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3944,9 +3944,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "MandatoryLabel",
+                            "var-id": "MandatoryLabel",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3954,9 +3954,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3964,9 +3964,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -3985,9 +3985,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -4021,9 +4021,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -4056,9 +4056,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -4091,9 +4091,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -4126,9 +4126,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -4161,9 +4161,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -4196,9 +4196,9 @@
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "LogonType",
+                                        "var-id": "LogonType",
                                         "group": 0,
-                                        "match_index": null
+                                        "match-index": null
                                       }
                                     }
                                   ]
@@ -4234,9 +4234,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4244,9 +4244,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4254,9 +4254,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4264,9 +4264,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "Status",
+                            "var-id": "Status",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4274,9 +4274,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubStatus",
+                            "var-id": "SubStatus",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4284,9 +4284,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "LogonType",
+                            "var-id": "LogonType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4294,9 +4294,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "FailureReason",
+                            "var-id": "FailureReason",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4304,9 +4304,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "Status",
+                            "var-id": "Status",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4314,9 +4314,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubStatus",
+                            "var-id": "SubStatus",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4324,9 +4324,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "WorkstationName",
+                            "var-id": "WorkstationName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4334,9 +4334,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpAddress",
+                            "var-id": "IpAddress",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4344,9 +4344,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpPort",
+                            "var-id": "IpPort",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4354,9 +4354,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "whitespace_trim",
+                            "var-id": "whitespace_trim",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4364,9 +4364,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "AuthenticationPackageName",
+                            "var-id": "AuthenticationPackageName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4374,9 +4374,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4395,9 +4395,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -4419,9 +4419,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetSid",
+                            "var-id": "TargetSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4429,9 +4429,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4439,9 +4439,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DisplayName",
+                            "var-id": "DisplayName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4449,9 +4449,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SamAccountName",
+                            "var-id": "SamAccountName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4459,9 +4459,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DisplayName",
+                            "var-id": "DisplayName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4469,9 +4469,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "UserPrincipalName",
+                            "var-id": "UserPrincipalName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4479,9 +4479,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4489,9 +4489,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetSid",
+                            "var-id": "TargetSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4499,9 +4499,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "PrimaryGroupId",
+                            "var-id": "PrimaryGroupId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4509,9 +4509,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "OldUacValue",
+                            "var-id": "OldUacValue",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4519,9 +4519,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "NewUacValue",
+                            "var-id": "NewUacValue",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4529,9 +4529,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "UserAccountControl",
+                            "var-id": "UserAccountControl",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4552,9 +4552,9 @@
                                     "parts": [
                                       {
                                         "capture": {
-                                          "var_id": "PasswordLastSet",
+                                          "var-id": "PasswordLastSet",
                                           "group": 0,
-                                          "match_index": null
+                                          "match-index": null
                                         }
                                       }
                                     ]
@@ -4572,9 +4572,9 @@
                                   },
                                   {
                                     "capture": {
-                                      "var_id": "timestamp_truncate",
+                                      "var-id": "timestamp_truncate",
                                       "group": 0,
-                                      "match_index": null
+                                      "match-index": null
                                     }
                                   },
                                   {
@@ -4596,9 +4596,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "AccountExpires",
+                            "var-id": "AccountExpires",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4606,9 +4606,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4616,9 +4616,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4637,9 +4637,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -4661,9 +4661,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "MemberSid",
+                            "var-id": "MemberSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4671,9 +4671,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "cn_extract",
+                            "var-id": "cn_extract",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4681,9 +4681,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetSid",
+                            "var-id": "TargetSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4691,9 +4691,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4701,9 +4701,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "MemberName",
+                            "var-id": "MemberName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4711,9 +4711,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "MemberSid",
+                            "var-id": "MemberSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4721,9 +4721,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4731,9 +4731,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetSid",
+                            "var-id": "TargetSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4741,9 +4741,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4751,9 +4751,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4772,9 +4772,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -4796,9 +4796,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectType",
+                            "var-id": "ObjectType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4806,9 +4806,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectName",
+                            "var-id": "ObjectName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4816,9 +4816,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "filename_extract",
+                            "var-id": "filename_extract",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4826,9 +4826,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectServer",
+                            "var-id": "ObjectServer",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4836,9 +4836,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectType",
+                            "var-id": "ObjectType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4846,9 +4846,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectName",
+                            "var-id": "ObjectName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4856,9 +4856,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "HandleId",
+                            "var-id": "HandleId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4866,9 +4866,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
+                            "var-id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4876,9 +4876,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "AccessMask",
+                            "var-id": "AccessMask",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4886,9 +4886,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4896,9 +4896,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4917,9 +4917,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -4941,9 +4941,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectType",
+                            "var-id": "ObjectType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4951,9 +4951,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectName",
+                            "var-id": "ObjectName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4961,9 +4961,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "filename_extract",
+                            "var-id": "filename_extract",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4971,9 +4971,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectServer",
+                            "var-id": "ObjectServer",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4981,9 +4981,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectType",
+                            "var-id": "ObjectType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -4991,9 +4991,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ObjectName",
+                            "var-id": "ObjectName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5001,9 +5001,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
+                            "var-id": "61d10d51-55fb-4735-b1d1-ad0993979b1c",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5011,9 +5011,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "AccessMask",
+                            "var-id": "AccessMask",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5021,9 +5021,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5031,9 +5031,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "RestrictedSidCount",
+                            "var-id": "RestrictedSidCount",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5041,9 +5041,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5062,9 +5062,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -5086,9 +5086,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5096,9 +5096,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5106,9 +5106,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5116,9 +5116,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectUserName",
+                            "var-id": "SubjectUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5126,9 +5126,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SubjectLogonId",
+                            "var-id": "SubjectLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5136,9 +5136,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5146,9 +5146,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5156,9 +5156,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetLogonGuid",
+                            "var-id": "TargetLogonGuid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5166,9 +5166,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetServerName",
+                            "var-id": "TargetServerName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5176,9 +5176,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetInfo",
+                            "var-id": "TargetInfo",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5186,9 +5186,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ProcessName",
+                            "var-id": "ProcessName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5196,9 +5196,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ProcessId",
+                            "var-id": "ProcessId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5206,9 +5206,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpAddress",
+                            "var-id": "IpAddress",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5216,9 +5216,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "IpPort",
+                            "var-id": "IpPort",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5226,9 +5226,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5247,9 +5247,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -5271,9 +5271,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserSid",
+                            "var-id": "TargetUserSid",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5281,9 +5281,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetUserName",
+                            "var-id": "TargetUserName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5291,9 +5291,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetDomainName",
+                            "var-id": "TargetDomainName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5301,9 +5301,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "TargetLogonId",
+                            "var-id": "TargetLogonId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5311,9 +5311,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "LogonType",
+                            "var-id": "LogonType",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5321,9 +5321,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -5344,9 +5344,9 @@
                     },
                     {
                       "capture": {
-                        "var_id": "EventID",
+                        "var-id": "EventID",
                         "group": 0,
-                        "match_index": null
+                        "match-index": null
                       }
                     },
                     {
@@ -5354,9 +5354,9 @@
                     },
                     {
                       "capture": {
-                        "var_id": "EventRecordID",
+                        "var-id": "EventRecordID",
                         "group": 0,
-                        "match_index": null
+                        "match-index": null
                       }
                     },
                     {
@@ -5396,7 +5396,7 @@
           "name": "data",
           "select": {
             "key-value": {
-              "key_ref": {
+              "key-ref": {
                 "parts": [
                   {
                     "capture": {
@@ -5405,7 +5405,7 @@
                   }
                 ]
               },
-              "value_ref": {
+              "value-ref": {
                 "parts": [
                   {
                     "capture": {
@@ -5428,15 +5428,15 @@
         "regex": {
           "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{1,3})\\d*Z$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -5446,9 +5446,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -5466,15 +5466,15 @@
         "regex": {
           "pattern": "([^\\\\]+)$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -5484,9 +5484,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -5504,15 +5504,15 @@
         "regex": {
           "pattern": "^\\s*(.*?)\\s*$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -5522,9 +5522,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -5542,15 +5542,15 @@
         "regex": {
           "pattern": "^CN=([^,]+)",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -5560,9 +5560,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]

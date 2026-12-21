@@ -35,7 +35,7 @@ class TestDispatchChecks {
     private static String project(final String applyMode, final String templateMode) {
         return """
                 {"name": "modes", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
                    "body": [{"element": {"name": "records", "body": [
@@ -82,7 +82,7 @@ class TestDispatchChecks {
     private static String projectOf(final String... templates) {
         return """
                 {"name": "modes", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -150,7 +150,7 @@ class TestDispatchChecks {
         // like any other's: what it selects is a value, not the input looped as bytes
         compileWithJson("""
                 {"name": "modes", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "document", "match": "source",
                    "declarations": [{"name": "file", "type": "bytes"}],
@@ -164,9 +164,9 @@ class TestDispatchChecks {
     void aBodyMayReadAFormatAndItsRecordsDispatchIntoRecords() {
         compileWithJson(projectOf(
                 template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
-                        "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+                        "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
                         + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
-                        + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
+                        + " {\"parts\": [{\"capture\": {\"var-id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
                 template("3", "people", "inner", "\"path\"", dispatchTo("items")),
                 template("4", "item", "items", "\"path\"", "")));
     }
@@ -184,7 +184,7 @@ class TestDispatchChecks {
     void withNoDocumentTemplateTheInputStillGoesToTheDefaultMode() {
         assertThatThrownBy(() -> compileWithJson("""
                 {"name": "modes", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "match": "path", "body": []}]}
                 """))
@@ -199,9 +199,9 @@ class TestDispatchChecks {
     private static String routed(final String first, final String second) {
         return projectOf(
                 template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
-                        "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+                        "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
                         + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
-                        + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
+                        + " {\"parts\": [{\"capture\": {\"var-id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
                 template("3", "outer", "inner", "{\"path\": \"" + first + "\"}", ""),
                 template("4", "deeper", "inner", "{\"path\": \"" + second + "\"}", ""));
     }
@@ -261,9 +261,9 @@ class TestDispatchChecks {
         // The outer path's records dispatched on, whole, into a mode of their own
         compileWithJson(projectOf(
                 template("2", "line", "records", "{\"regex\": {\"pattern\": \"[a-z]+\"}}",
-                        "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+                        "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
                         + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\":"
-                        + " {\"parts\": [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
+                        + " {\"parts\": [{\"capture\": {\"var-id\": \"events\"}}]}, \"mode\": \"inner\"}}"),
                 template("3", "outer", "inner", "{\"path\": \"items[*]\"}", dispatchTo("parts")),
                 template("4", "deeper", "parts", "{\"path\": \"items[*].parts[*]\"}", "")));
     }

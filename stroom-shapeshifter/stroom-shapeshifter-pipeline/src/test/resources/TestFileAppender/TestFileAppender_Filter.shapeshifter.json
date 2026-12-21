@@ -2,8 +2,8 @@
   "name": "TestFileAppender_Filter",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "utf-8"
   },
   "templates": [
@@ -55,7 +55,7 @@
                       {
                         "capture": {
                           "group": 0,
-                          "var_id": null
+                          "var-id": null
                         }
                       }
                     ]
@@ -82,7 +82,7 @@
         "regex": {
           "pattern": "\\s*<record>.*?name=\"host\" value=\"([^\"]*)\".*?name=\"user\" value=\"([^\"]*)\".*?name=\"time\" value=\"([^\"]*)\".*?name=\"url\" value=\"([^ ]+) ([^ ]+) ([^\"]+)\".*?name=\"response\" value=\"([^\"]*)\".*?name=\"size\" value=\"([^\"]*)\".*?name=\"referrer\" value=\"([^\"]*)\".*?name=\"userAgent\" value=\"([^\"]*)\".*?</record>",
           "flags": {
-            "dot_all": true
+            "dot-all": true
           }
         }
       },
@@ -98,7 +98,7 @@
                         {
                           "capture": {
                             "group": 5,
-                            "var_id": null
+                            "var-id": null
                           }
                         }
                       ]
@@ -127,7 +127,7 @@
                                               {
                                                 "capture": {
                                                   "group": 3,
-                                                  "var_id": null
+                                                  "var-id": null
                                                 }
                                               }
                                             ]
@@ -145,7 +145,7 @@
                                               {
                                                 "capture": {
                                                   "group": 0,
-                                                  "var_id": "t"
+                                                  "var-id": "t"
                                                 }
                                               }
                                             ]
@@ -233,7 +233,7 @@
                                                 {
                                                   "capture": {
                                                     "group": 1,
-                                                    "var_id": null
+                                                    "var-id": null
                                                   }
                                                 }
                                               ]
@@ -256,7 +256,7 @@
                                               {
                                                 "capture": {
                                                   "group": 2,
-                                                  "var_id": null
+                                                  "var-id": null
                                                 }
                                               }
                                             ]
@@ -285,7 +285,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 2,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -335,7 +335,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 5,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -355,7 +355,7 @@
                                                           {
                                                             "capture": {
                                                               "group": 9,
-                                                              "var_id": null
+                                                              "var-id": null
                                                             }
                                                           }
                                                         ]
@@ -380,7 +380,7 @@
                                                             {
                                                               "capture": {
                                                                 "group": 9,
-                                                                "var_id": null
+                                                                "var-id": null
                                                               }
                                                             }
                                                           ]
@@ -402,7 +402,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 4,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -421,7 +421,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 6,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -440,7 +440,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 10,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -459,7 +459,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 7,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -504,7 +504,7 @@
                                           {
                                             "capture": {
                                               "group": 3,
-                                              "var_id": null
+                                              "var-id": null
                                             }
                                           }
                                         ]
@@ -522,7 +522,7 @@
                                           {
                                             "capture": {
                                               "group": 0,
-                                              "var_id": "t"
+                                              "var-id": "t"
                                             }
                                           }
                                         ]
@@ -610,7 +610,7 @@
                                             {
                                               "capture": {
                                                 "group": 1,
-                                                "var_id": null
+                                                "var-id": null
                                               }
                                             }
                                           ]
@@ -633,7 +633,7 @@
                                           {
                                             "capture": {
                                               "group": 2,
-                                              "var_id": null
+                                              "var-id": null
                                             }
                                           }
                                         ]
@@ -662,7 +662,7 @@
                                                   {
                                                     "capture": {
                                                       "group": 2,
-                                                      "var_id": null
+                                                      "var-id": null
                                                     }
                                                   }
                                                 ]
@@ -712,7 +712,7 @@
                                                   {
                                                     "capture": {
                                                       "group": 5,
-                                                      "var_id": null
+                                                      "var-id": null
                                                     }
                                                   }
                                                 ]
@@ -732,7 +732,7 @@
                                                       {
                                                         "capture": {
                                                           "group": 9,
-                                                          "var_id": null
+                                                          "var-id": null
                                                         }
                                                       }
                                                     ]
@@ -757,7 +757,7 @@
                                                         {
                                                           "capture": {
                                                             "group": 9,
-                                                            "var_id": null
+                                                            "var-id": null
                                                           }
                                                         }
                                                       ]
@@ -779,7 +779,7 @@
                                                   {
                                                     "capture": {
                                                       "group": 4,
-                                                      "var_id": null
+                                                      "var-id": null
                                                     }
                                                   }
                                                 ]
@@ -798,7 +798,7 @@
                                                   {
                                                     "capture": {
                                                       "group": 6,
-                                                      "var_id": null
+                                                      "var-id": null
                                                     }
                                                   }
                                                 ]
@@ -817,7 +817,7 @@
                                                   {
                                                     "capture": {
                                                       "group": 10,
-                                                      "var_id": null
+                                                      "var-id": null
                                                     }
                                                   }
                                                 ]
@@ -836,7 +836,7 @@
                                                   {
                                                     "capture": {
                                                       "group": 7,
-                                                      "var_id": null
+                                                      "var-id": null
                                                     }
                                                   }
                                                 ]

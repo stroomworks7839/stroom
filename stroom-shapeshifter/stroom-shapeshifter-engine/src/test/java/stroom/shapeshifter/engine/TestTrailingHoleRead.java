@@ -44,7 +44,7 @@ class TestTrailingHoleRead {
     @Test
     void failedFinalCaptureIntoAListAppendsAbsence() {
         final String listed = CONFIG.replace("TYPE", "list")
-                .replace("{\"capture\": {\"var_id\": \"v\", \"group\": 0}}", "{\"last\": {\"of\": \"v\"}}");
+                .replace("{\"capture\": {\"var-id\": \"v\", \"group\": 0}}", "{\"last\": {\"of\": \"v\"}}");
         assertThat(run(listed, "1 2 x\n")).isEqualTo("[]");
     }
 
@@ -52,15 +52,15 @@ class TestTrailingHoleRead {
     @Test
     void failedMiddleCaptureKeepsPositionsAligned() {
         final String third = CONFIG.replace("TYPE", "list").replace(
-                "{\"capture\": {\"var_id\": \"v\", \"group\": 0}}",
-                "{\"capture\": {\"var_id\": \"v\", \"group\": 0, \"match_index\": {\"index\": 3}}}");
+                "{\"capture\": {\"var-id\": \"v\", \"group\": 0}}",
+                "{\"capture\": {\"var-id\": \"v\", \"group\": 0, \"match-index\": {\"index\": 3}}}");
         assertThat(run(third, "1 x 3\n")).isEqualTo("[3]");
     }
 
     private static final String CONFIG = """
                 {
                   "name": "hole", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -71,7 +71,7 @@ class TestTrailingHoleRead {
                      "body": [
                        {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                             "mode": "tok"}},
-                       {"text": "["}, {"value-of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}},
+                       {"text": "["}, {"value-of": {"parts": [{"capture": {"var-id": "v", "group": 0}}]}},
                        {"text": "]"}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "tok", "mode": "tok",
                      "match": {"regex": {"pattern": "([a-z0-9]+)"}},

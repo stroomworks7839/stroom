@@ -19,7 +19,7 @@ package stroom.shapeshifter.client.component;
 import stroom.shapeshifter.client.model.Bodies;
 import stroom.shapeshifter.client.model.CardNote;
 import stroom.shapeshifter.client.model.CostNotes.CostNote;
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.svg.shared.SvgImage;
 import stroom.widget.button.client.Toolbar;
 import stroom.widget.button.client.ToolbarButton;
@@ -142,10 +142,10 @@ public class Body extends Component {
         }
 
         @Override
-        public CostNote costOf(final OutputNode node) {
-            // By the name the call binds, which in its template is bound by that call alone
-            return node instanceof final OutputNode.Call call && call.name() != null
-                    ? costs.get(call.name())
+        public CostNote costOf(final Instruction node) {
+            // By the name the read binds, which in its template is bound by that read alone
+            return node instanceof final Instruction.Read read && read.name() != null
+                    ? costs.get(read.name())
                     : null;
         }
 
@@ -231,7 +231,7 @@ public class Body extends Component {
     @UiField
     ToolbarButton down;
 
-    private List<OutputNode> body = List.of();
+    private List<Instruction> body = List.of();
     private List<CardNote> notes = List.of();
     private Map<String, CostNote> costs = Map.of();
     private boolean enabled = true;
@@ -329,8 +329,8 @@ public class Body extends Component {
     ///
     /// @param body  The cards' nodes.
     /// @param notes The run's word on each top-level card, in order.
-    /// @param costs What the compile says the reader calls cost, by the name each binds, at any depth.
-    public void setBody(final List<OutputNode> body, final List<CardNote> notes, final Map<String, CostNote> costs) {
+    /// @param costs What the compile says the reads cost, by the name each binds, at any depth.
+    public void setBody(final List<Instruction> body, final List<CardNote> notes, final Map<String, CostNote> costs) {
         this.body = body == null
                 ? List.of()
                 : body;
@@ -669,11 +669,11 @@ public class Body extends Component {
         Widget editorOf(String path);
 
         /// What the compile says a card's node costs, where the author may not expect it (design
-        /// 51 step 5d): a reader's call whose events are read again or decoded whole.
+        /// 51 step 5d): a read whose events are read again or decoded whole.
         ///
         /// @param node The card's node.
         /// @return The note, or null for none.
-        CostNote costOf(OutputNode node);
+        CostNote costOf(Instruction node);
 
         /// @param listPath A list's path.
         /// @param index    A position in it.

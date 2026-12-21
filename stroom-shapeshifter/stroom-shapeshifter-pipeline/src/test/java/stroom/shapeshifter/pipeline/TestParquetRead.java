@@ -49,15 +49,15 @@ public class TestParquetRead {
 
     private static final String PROJECT = """
             {"name": "parquet_read", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "file", "mode": "file", "match": "all",
                "declarations": [{"name": "payload", "type": "bytes"}],
                "captures": [{"name": "payload", "select": {"group": 0}}],
-               "body": [{"call": {"function": "parquet", "select": [SELECT], "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+               "body": [{"read": {"format": "parquet", "select": [SELECT], "name": "events"}},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                                              "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "parquet_row", "mode": "rows",
                "match": "path",
@@ -70,9 +70,9 @@ public class TestParquetRead {
     /// The document reading the input itself as Parquet, a stream root that reads it once.
     public static final String ROOT = PROJECT.replace("\"body\": [{\"apply-templates\": {\"select\": {\"parts\": "
                     + "[{\"capture\": {\"group\": 0}}]}, \"mode\": \"file\"}}]}",
-            "\"body\": [{\"call\": {\"function\": \"parquet\", \"select\": [{\"parts\": [{\"capture\":"
+            "\"body\": [{\"read\": {\"format\": \"parquet\", \"select\": [{\"parts\": [{\"capture\":"
             + " {\"group\": 0}}]}], \"name\": \"events\"}}, {\"apply-templates\": {\"select\": {\"parts\":"
-            + " [{\"capture\": {\"var_id\": \"events\"}}]}, \"mode\": \"rows\"}}]}")
+            + " [{\"capture\": {\"var-id\": \"events\"}}]}, \"mode\": \"rows\"}}]}")
             .replace("SELECT", "{\"parts\": [{\"capture\": {\"group\": 0}}]}");
 
     @Test
@@ -82,7 +82,7 @@ public class TestParquetRead {
 
     @Test
     void aCallOverAStreamWritesTheGolden() throws IOException {
-        assertGolden(PROJECT.replace("SELECT", "{\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}"));
+        assertGolden(PROJECT.replace("SELECT", "{\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}"));
     }
 
     @Test

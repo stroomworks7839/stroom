@@ -81,9 +81,9 @@ class TestNativeFixtures {
                                  + "32) (missing name?)");
         assertThat(FixtureLedger.bytes("projects/xml_in_json_string_native/input.txt"))
                 .isEqualTo(FixtureLedger.bytes("projects/xml_in_json_string/input.txt"));
-        // Under ignore_errors, where the original is not: without it the error ends the run
-        assertThat(project("xml_in_json_string_native")).contains("\"ignore_errors\": true");
-        assertThat(project("xml_in_json_string")).contains("\"ignore_errors\": false");
+        // Under ignore-errors, where the original is not: without it the error ends the run
+        assertThat(project("xml_in_json_string_native")).contains("\"ignore-errors\": true");
+        assertThat(project("xml_in_json_string")).contains("\"ignore-errors\": false");
     }
 
     /// The phase's reason (§7 item 3): CDATA, a comment and entities in the values, a namespace
@@ -133,7 +133,7 @@ class TestNativeFixtures {
                     .as(original + "'s " + file)
                     .isEqualTo(FixtureLedger.bytes("projects/" + original + "/" + file));
         }
-        assertThat(project(twin)).contains("\"for-each\"").doesNotContain("\"var_id\": \"events\"");
+        assertThat(project(twin)).contains("\"for-each\"").doesNotContain("\"var-id\": \"events\"");
         assertThat(EngineHarness.runProject(project(twin), FixtureLedger.bytes("projects/" + twin + "/" + input))
                 .messages()).as(twin).isEmpty();
     }

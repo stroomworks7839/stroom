@@ -50,14 +50,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 ///
 /// Malformed is deliberately not an error. A value that is present and is not a number has no
 /// numeric reading, and the answer to a question with no answer is nothing — never an exception
-/// mid-record (E26), and never a guess. `strict_values` is the switch for a configuration
+/// mid-record (E26), and never a guess. `strict-values` is the switch for a configuration
 /// that wants to hear about it, and it warns rather than fails.
 class TestAbsentAndMalformedValues {
 
     /// A reference to the record's one field, at the entry the iteration is on.
     private static final String FIELD =
-            "{\"parts\": [{\"capture\": {\"var_id\": \"field\", \"group\": 0, "
-            + "\"match_index\": {\"var_ref\": \"i\"}}}]}";
+            "{\"parts\": [{\"capture\": {\"var-id\": \"field\", \"group\": 0, "
+            + "\"match-index\": {\"var-ref\": \"i\"}}}]}";
 
     /// A literal, for the cases that do not need a field at all.
     private static String literal(final String text) {
@@ -242,7 +242,7 @@ class TestAbsentAndMalformedValues {
     private static String run(final String instruction, final String input) {
         final String json = """
                 {"name": "t", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "declarations": [{"name": "field", "type": "list"},
@@ -257,7 +257,7 @@ class TestAbsentAndMalformedValues {
                         %1$s,
                         {"text": "] b["},
                         %2$s,
-                        {"value-of": {"parts": [{"capture": {"var_id": "out", "group": 0}}]}},
+                        {"value-of": {"parts": [{"capture": {"var-id": "out", "group": 0}}]}},
                         {"text": "] "}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "doc",
                                       "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},

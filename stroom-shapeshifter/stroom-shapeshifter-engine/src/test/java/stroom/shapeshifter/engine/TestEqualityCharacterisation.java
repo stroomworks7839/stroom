@@ -48,7 +48,7 @@ class TestEqualityCharacterisation {
     @Test
     void eqAlreadyTellsANumberFromItsText() {
         assertThat(run(compare("""
-                {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "n", "group": 0}}]}},
+                {"eq": {"left": {"ref": {"parts": [{"capture": {"var-id": "n", "group": 0}}]}},
                         "right": {"value": "7"}}}"""), "7\n")).isEqualTo("");
     }
 
@@ -62,8 +62,8 @@ class TestEqualityCharacterisation {
                   "name": "vm",
                   "version": 3,
                   "source": {
-                    "buffer_size": 2000,
-                    "ignore_errors": true,
+                    "buffer-size": 2000,
+                    "ignore-errors": true,
                     "encoding": "utf-8"
                   },
                   "templates": [
@@ -135,7 +135,7 @@ class TestEqualityCharacterisation {
                                     "parts": [
                                       {
                                         "capture": {
-                                          "var_id": "n",
+                                          "var-id": "n",
                                           "group": 0
                                         }
                                       }
@@ -175,8 +175,8 @@ class TestEqualityCharacterisation {
                   "name": "dv",
                   "version": 5,
                   "source": {
-                    "buffer_size": 2000,
-                    "ignore_errors": true,
+                    "buffer-size": 2000,
+                    "ignore-errors": true,
                     "encoding": "utf-8"
                   },
                   "templates": [
@@ -226,7 +226,7 @@ class TestEqualityCharacterisation {
                                     "parts": [
                                       {
                                         "capture": {
-                                          "var_id": "_v",
+                                          "var-id": "_v",
                                           "group": 0
                                         }
                                       }
@@ -247,7 +247,7 @@ class TestEqualityCharacterisation {
                                   "parts": [
                                     {
                                       "capture": {
-                                        "var_id": "s",
+                                        "var-id": "s",
                                         "group": 0
                                       }
                                     }
@@ -304,7 +304,7 @@ class TestEqualityCharacterisation {
                               "parts": [
                                 {
                                   "capture": {
-                                    "var_id": "asText",
+                                    "var-id": "asText",
                                     "group": 0
                                   }
                                 }
@@ -319,7 +319,7 @@ class TestEqualityCharacterisation {
                               "parts": [
                                 {
                                   "capture": {
-                                    "var_id": "asNumber",
+                                    "var-id": "asNumber",
                                     "group": 0
                                   }
                                 }
@@ -338,7 +338,7 @@ class TestEqualityCharacterisation {
         return """
                 {
                   "name": "cmp", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},

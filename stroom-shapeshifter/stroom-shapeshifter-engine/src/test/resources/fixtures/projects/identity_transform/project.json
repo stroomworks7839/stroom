@@ -2,8 +2,8 @@
   "name": "identity_transform",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "auto"
   },
   "templates": [
@@ -15,9 +15,9 @@
           "delimiter": "\n"
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -26,15 +26,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "elements",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -56,15 +56,15 @@
         "regex": {
           "pattern": "<(\\w+)>(.*?)</\\1>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -78,9 +78,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": null,
+                              "var-id": null,
                               "group": 1,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -109,7 +109,7 @@
                         {
                           "capture": {
                             "group": 2,
-                            "var_id": null
+                            "var-id": null
                           }
                         }
                       ]
@@ -143,7 +143,7 @@
                     {
                       "capture": {
                         "group": 1,
-                        "var_id": null
+                        "var-id": null
                       }
                     }
                   ]
@@ -164,7 +164,7 @@
                     {
                       "capture": {
                         "group": 2,
-                        "var_id": null
+                        "var-id": null
                       }
                     }
                   ]
@@ -185,7 +185,7 @@
                     {
                       "capture": {
                         "group": 1,
-                        "var_id": null
+                        "var-id": null
                       }
                     }
                   ]

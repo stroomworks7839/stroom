@@ -19,7 +19,7 @@ package stroom.shapeshifter.config.json;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -57,10 +57,10 @@ final class ReferenceJson {
             case "label" -> new CaptureSource.Label(JsonFields.text(body, "label"));
             case "select" -> new CaptureSource.Select(readRef(body));
             case "key-value" -> {
-                JsonFields.checkFields(body, "key-value", "key_ref", "value_ref");
+                JsonFields.checkFields(body, "key-value", "key-ref", "value-ref");
                 yield new CaptureSource.KeyValue(
-                        readRef(JsonFields.required(body, "key_ref", "key-value")),
-                        readRef(JsonFields.required(body, "value_ref", "key-value")));
+                        readRef(JsonFields.required(body, "key-ref", "key-value")),
+                        readRef(JsonFields.required(body, "value-ref", "key-value")));
             }
             default -> throw new ConfigException("Unknown capture source: " + tagged.name());
         };
@@ -75,8 +75,8 @@ final class ReferenceJson {
             return JsonFields.wrap("select", writeRef(select.select()));
         } else if (source instanceof CaptureSource.KeyValue keyValue) {
             final JsonObject body = new JsonObject();
-            body.put("key_ref", writeRef(keyValue.keyRef()));
-            body.put("value_ref", writeRef(keyValue.valueRef()));
+            body.put("key-ref", writeRef(keyValue.keyRef()));
+            body.put("value-ref", writeRef(keyValue.valueRef()));
             return JsonFields.wrap("key-value", body);
         } else {
             throw new IllegalStateException("Unknown variant: " + source);
@@ -109,7 +109,7 @@ final class ReferenceJson {
         }
         final String text = node.asString();
         if (text.endsWith("()")) {
-            final EngineVars function = EngineVars.byName(text.substring(0, text.length() - 2));
+            final EngineFunction function = EngineFunction.byName(text.substring(0, text.length() - 2));
             if (function != null) {
                 return new RefExpression(List.of(new RefPart.Counter(function, null)));
             }
@@ -157,15 +157,15 @@ final class ReferenceJson {
         final JsonValue body = tagged.body();
         return switch (tagged.name()) {
             case "capture" -> {
-                JsonFields.checkFields(body, "capture", "var_id", "group", "match_index", "label");
-                final JsonValue matchIndex = JsonFields.optional(body, "match_index");
+                JsonFields.checkFields(body, "capture", "var-id", "group", "match-index", "label");
+                final JsonValue matchIndex = JsonFields.optional(body, "match-index");
                 final String label = JsonFields.optionalText(body, "label");
-                if (label != null && (body.has("var_id") || body.has("group") || matchIndex != null)) {
-                    throw new ConfigException("A capture reference by label names nothing else: no var_id, group "
-                                              + "or match_index beside label '" + label + "'");
+                if (label != null && (body.has("var-id") || body.has("group") || matchIndex != null)) {
+                    throw new ConfigException("A capture reference by label names nothing else: no var-id, group "
+                                              + "or match-index beside label '" + label + "'");
                 }
                 yield new RefPart.Capture(
-                        JsonFields.optionalText(body, "var_id"),
+                        JsonFields.optionalText(body, "var-id"),
                         JsonFields.integer(body, "group", "capture", 0),
                         matchIndex == null ? null : readMatchIndex(matchIndex),
                         label);
@@ -194,8 +194,8 @@ final class ReferenceJson {
                         JsonFields.readCast(body));
             }
             case "function" -> {
-                JsonFields.checkFields(body, "function", "name", "match_index");
-                final JsonValue matchIndex = JsonFields.optional(body, "match_index");
+                JsonFields.checkFields(body, "function", "name", "match-index");
+                final JsonValue matchIndex = JsonFields.optional(body, "match-index");
                 yield new RefPart.Counter(
                         function(JsonFields.text(body, "name", "function")),
                         matchIndex == null ? null : readMatchIndex(matchIndex));
@@ -234,10 +234,10 @@ final class ReferenceJson {
                 body.put("label", capture.label());
                 return JsonFields.wrap("capture", body);
             }
-            JsonFields.putIfPresent(body, "var_id", capture.varId());
+            JsonFields.putIfPresent(body, "var-id", capture.varId());
             body.put("group", capture.group());
             if (capture.matchIndex() != null) {
-                body.put("match_index", writeMatchIndex(capture.matchIndex()));
+                body.put("match-index", writeMatchIndex(capture.matchIndex()));
             }
             return JsonFields.wrap("capture", body);
         } else if (part instanceof RefPart.Text value) {
@@ -270,7 +270,7 @@ final class ReferenceJson {
             final JsonObject body = new JsonObject();
             body.put("name", counter.counter().functionName());
             if (counter.matchIndex() != null) {
-                body.put("match_index", writeMatchIndex(counter.matchIndex()));
+                body.put("match-index", writeMatchIndex(counter.matchIndex()));
             }
             return JsonFields.wrap("function", body);
         } else {
@@ -280,22 +280,22 @@ final class ReferenceJson {
     }
 
     private static MatchIndex readMatchIndex(final JsonValue node) {
-        JsonFields.checkFields(node, "match index", "index", "is_offset", "is_last", "var_ref", "function");
+        JsonFields.checkFields(node, "match index", "index", "is-offset", "is-last", "var-ref", "function");
         final String function = JsonFields.optionalText(node, "function");
         return new MatchIndex(
                 JsonFields.integer(node, "index", "match index", 0),
-                JsonFields.flag(node, "is_offset"),
-                JsonFields.flag(node, "is_last"),
-                JsonFields.optionalText(node, "var_ref"),
+                JsonFields.flag(node, "is-offset"),
+                JsonFields.flag(node, "is-last"),
+                JsonFields.optionalText(node, "var-ref"),
                 function == null ? null : function(function));
     }
 
     /// The engine function a name means, refused by name when there is none.
-    private static EngineVars function(final String name) {
-        final EngineVars function = EngineVars.byName(name);
+    private static EngineFunction function(final String name) {
+        final EngineFunction function = EngineFunction.byName(name);
         if (function == null) {
             throw new ConfigException("Unknown function '" + name + "': the functions are "
-                    + EngineVars.spellings());
+                    + EngineFunction.spellings());
         }
         return function;
     }
@@ -303,9 +303,9 @@ final class ReferenceJson {
     private static JsonObject writeMatchIndex(final MatchIndex index) {
         final JsonObject node = new JsonObject();
         node.put("index", index.index());
-        node.put("is_offset", index.isOffset());
-        node.put("is_last", index.isLast());
-        JsonFields.putIfPresent(node, "var_ref", index.varRef());
+        node.put("is-offset", index.isOffset());
+        node.put("is-last", index.isLast());
+        JsonFields.putIfPresent(node, "var-ref", index.varRef());
         if (index.counter() != null) {
             node.put("function", index.counter().functionName());
         }

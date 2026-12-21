@@ -80,7 +80,7 @@ class TestInternedNames {
     private static String json(final String name) {
         return """
                 {"name": "t", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "match": "source",
@@ -95,7 +95,7 @@ class TestInternedNames {
                      {"element": {"name": "row", "body": [
                         {"if": {"test": {"eq": {
                             "left": {"ref": {"parts": [{"capture":
-                                {"var_id": "%1$s", "group": 0}}]}, "as": "string"},
+                                {"var-id": "%1$s", "group": 0}}]}, "as": "string"},
                             "right": {"value": "match me", "as": "string"}}},
                           "then": [{"text": "yes"}]}}]}}]}]}
                 """.formatted(name);

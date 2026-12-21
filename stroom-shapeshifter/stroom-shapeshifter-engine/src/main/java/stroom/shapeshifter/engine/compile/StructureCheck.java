@@ -17,8 +17,8 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
@@ -120,32 +120,32 @@ final class StructureCheck {
     ///
     /// @param seen whether content has been written in the enclosing element before this body
     /// @return whether content has been written in the enclosing element after it
-    private boolean body(final List<OutputNode> nodes,
+    private boolean body(final List<Instruction> nodes,
                          final Enclosing within,
                          final String name,
                          final boolean seen) {
         boolean contentSeen = seen;
-        for (final OutputNode node : nodes) {
+        for (final Instruction node : nodes) {
             switch (node) {
-                case OutputNode.Element value -> {
+                case Instruction.Element value -> {
                     structured = true;
                     refuseInAttribute(within, name, "element '" + value.name() + "'");
                     contentSeen = true;
                     body(value.body(), Enclosing.ELEMENT, value.name(), false);
                 }
-                case OutputNode.Attribute value -> {
+                case Instruction.Attribute value -> {
                     structured = true;
                     refuseInAttribute(within, name, "attribute '" + value.name() + "'");
                     refuseAfterContent(within, name, contentSeen, "attribute '" + value.name() + "'");
                     body(value.body(), Enclosing.ATTRIBUTE, value.name(), false);
                 }
-                case OutputNode.Namespace value -> {
+                case Instruction.Namespace value -> {
                     structured = true;
                     refuseInAttribute(within, name, "namespace '" + value.prefix() + "'");
                     refuseAfterContent(within, name, contentSeen, "namespace '" + value.prefix() + "'");
                 }
                 // A copy is structure: what it writes is an attribute, content, or not known here
-                case OutputNode.Copy value -> {
+                case Instruction.Copy value -> {
                     structured = true;
                     refuseInAttribute(within, name, "copy");
                     final String label = value.copiedLabel();
@@ -162,48 +162,48 @@ final class StructureCheck {
                     }
                 }
                 // A variable's body writes to its own buffer: a document of its own.
-                case OutputNode.Variable value -> {
+                case Instruction.Variable value -> {
                     final boolean wroteBefore = wrote;
                     body(value.body(), Enclosing.NONE, null, false);
                     wrote = wroteBefore;
                 }
-                case OutputNode.Holder holder -> {
+                case Instruction.Holder holder -> {
                     // A container's bodies pass through in written order, with the content seen.
-                    for (final List<OutputNode> nested : holder.bodies()) {
+                    for (final List<Instruction> nested : holder.bodies()) {
                         contentSeen = body(nested, within, name, contentSeen);
                     }
                 }
                 // A binding writes only when it binds nothing; the leaves that write are named.
-                case OutputNode.Binding binding -> {
+                case Instruction.Binding binding -> {
                     contentSeen |= !binding.binds();
                     wrote |= !binding.binds();
                 }
-                case OutputNode.Text ignored -> {
+                case Instruction.Text ignored -> {
                     contentSeen = true;
                     wrote = true;
                 }
-                case OutputNode.ValueOf ignored -> {
+                case Instruction.ValueOf ignored -> {
                     contentSeen = true;
                     wrote = true;
                 }
-                case OutputNode.ApplyTemplates ignored -> contentSeen = true;
-                case OutputNode.CallTemplate ignored -> contentSeen = true;
-                case OutputNode.EmitError ignored -> {
+                case Instruction.ApplyTemplates ignored -> contentSeen = true;
+                case Instruction.CallTemplate ignored -> contentSeen = true;
+                case Instruction.EmitError ignored -> {
                     // Reports; writes nothing.
                 }
-                case OutputNode.Append ignored -> {
+                case Instruction.Append ignored -> {
                     // Accumulates; writes nothing.
                 }
-                case OutputNode.Insert ignored -> {
+                case Instruction.Insert ignored -> {
                     // Accumulates; writes nothing.
                 }
-                case OutputNode.Put ignored -> {
+                case Instruction.Put ignored -> {
                     // Accumulates; writes nothing.
                 }
-                case OutputNode.Remove ignored -> {
+                case Instruction.Remove ignored -> {
                     // Accumulates; writes nothing.
                 }
-                case OutputNode.Clear ignored -> {
+                case Instruction.Clear ignored -> {
                     // Accumulates; writes nothing.
                 }
             }

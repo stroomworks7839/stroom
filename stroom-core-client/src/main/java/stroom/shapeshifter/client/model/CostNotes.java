@@ -34,7 +34,7 @@ public final class CostNotes {
     private CostNotes() {
     }
 
-    /// The notes on a template's reader calls, by the name each binds its events to: what they cost
+    /// The notes on a template's reads, by the name each binds its events to: what they cost
     /// in a few words, and why. A reader's name is bound once in its template, so the name says
     /// which call it is.
     ///
@@ -95,7 +95,7 @@ public final class CostNotes {
         return lines;
     }
 
-    /// What a reader's call costs, as its card says it.
+    /// What a read costs, as its card says it.
     public static final class CostNote {
 
         private final String text;

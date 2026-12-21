@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.compile;
 
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.graph.ReaderNote;
 import stroom.shapeshifter.format.api.FormatRegistry;
@@ -25,56 +25,54 @@ import stroom.shapeshifter.format.api.RecordFormat;
 import java.util.ArrayList;
 import java.util.List;
 
-/// What each reader's call costs where the author may not expect it (design 51 M4, §5.4, step 5d):
-/// its events read again, or decoded whole. Read from the body after the call, where the name it
+/// What each read costs where the author may not expect it (design 51 M4, §5.4, step 5d):
+/// its events read again, or decoded whole. Read from the body after the read, where the name it
 /// binds is seen: a dispatch or a walk of the name reads its bytes once each, every time round a
-/// loop between them and the call, and wherever the events go once handed on; a walk builds each
+/// loop between them and the read, and wherever the events go once handed on; a walk builds each
 /// item whole, so its reader decodes every field.
 final class ReaderNotes {
 
     private ReaderNotes() {
     }
 
-    /// The notes on a configuration's reader calls.
+    /// The notes on a configuration's reads.
     ///
     /// @param templates the configuration's templates
-    /// @param reads     what each dispatch reads, which says which calls are readers
     /// @param formats   the formats, which name their items
-    /// @return the notes, template by template in authored order and call by call in body order
-    static List<ReaderNote> of(final List<Template> templates, final Reads reads, final FormatRegistry formats) {
+    /// @return the notes, template by template in authored order and read by read in body order
+    static List<ReaderNote> of(final List<Template> templates, final FormatRegistry formats) {
         final List<ReaderNote> notes = new ArrayList<>();
         for (final Template template : templates) {
-            notes(template, template.body(), reads, formats, notes);
+            notes(template, template.body(), formats, notes);
         }
         return notes;
     }
 
-    // The notes on the reader calls of a body, however deep, added to `notes`
+    // The notes on the reads of a body, however deep, added to `notes`
     private static void notes(final Template template,
-                              final List<OutputNode> body,
-                              final Reads reads,
+                              final List<Instruction> body,
                               final FormatRegistry formats,
                               final List<ReaderNote> notes) {
         for (int i = 0; i < body.size(); i++) {
-            final OutputNode node = body.get(i);
-            if (node instanceof final OutputNode.Call call && call.name() != null && reads.isReader(call)) {
-                note(template, call, body.subList(i + 1, body.size()), formats, notes);
+            final Instruction node = body.get(i);
+            if (node instanceof final Instruction.Read read && read.name() != null) {
+                note(template, read, body.subList(i + 1, body.size()), formats, notes);
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    notes(template, inner, reads, formats, notes);
+            if (node instanceof final Instruction.Holder holder) {
+                for (final List<Instruction> inner : holder.bodies()) {
+                    notes(template, inner, formats, notes);
                 }
             }
         }
     }
 
-    // The notes on one call, from what follows it in its body
+    // The notes on one read, from what follows it in its body
     private static void note(final Template template,
-                             final OutputNode.Call call,
-                             final List<OutputNode> after,
+                             final Instruction.Read read,
+                             final List<Instruction> after,
                              final FormatRegistry formats,
                              final List<ReaderNote> notes) {
-        final String name = call.name();
+        final String name = read.name();
         final Uses uses = uses(after, name, false);
         final String again;
         if (uses.handed) {
@@ -92,7 +90,7 @@ final class ReaderNotes {
                     template.id()));
         }
         if (uses.walked) {
-            final RecordFormat format = formats.format(call.function());
+            final RecordFormat format = formats.format(read.format());
             notes.add(new ReaderNote(template.name(), name, ReaderNote.Reason.DECODED_WHOLE, "decoded whole",
                     "a for-each walks it, and each " + format.item() + " is built whole, so its reader decodes"
                     + " every field", template.id()));
@@ -103,13 +101,13 @@ final class ReaderNotes {
     // read once each time round, and whether it is walked or handed on. Of a choose's or a switch's
     // branches only one runs, so the most any one uses is theirs. The name is the events' wherever
     // it is read, as a reader's name is never bound again in its template (ReferenceCheck)
-    private static Uses uses(final List<OutputNode> body, final String name, final boolean repeated) {
+    private static Uses uses(final List<Instruction> body, final String name, final boolean repeated) {
         final Uses uses = new Uses();
-        for (final OutputNode node : body) {
-            final boolean dispatched = node instanceof final OutputNode.ApplyTemplates apply
+        for (final Instruction node : body) {
+            final boolean dispatched = node instanceof final Instruction.ApplyTemplates apply
                                        && apply.directive().select() != null
                                        && name.equals(apply.directive().select().bareName());
-            final boolean walked = node instanceof final OutputNode.ForEach each
+            final boolean walked = node instanceof final Instruction.ForEach each
                                    && name.equals(each.select().bareName());
             if (dispatched || walked) {
                 uses.reads++;
@@ -119,12 +117,12 @@ final class ReaderNotes {
             }
             uses.walked |= walked;
             uses.handed |= Reads.handsOn(node, name);
-            if (node instanceof final OutputNode.Holder holder) {
-                final boolean loops = repeated || node instanceof OutputNode.ForEach
-                                      || node instanceof OutputNode.ForEachGroup;
-                final boolean branches = node instanceof OutputNode.Choose || node instanceof OutputNode.Switch;
+            if (node instanceof final Instruction.Holder holder) {
+                final boolean loops = repeated || node instanceof Instruction.ForEach
+                                      || node instanceof Instruction.ForEachGroup;
+                final boolean branches = node instanceof Instruction.Choose || node instanceof Instruction.Switch;
                 final Uses within = new Uses();
-                for (final List<OutputNode> inner : holder.bodies()) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     final Uses one = uses(inner, name, loops);
                     if (branches) {
                         within.either(one);

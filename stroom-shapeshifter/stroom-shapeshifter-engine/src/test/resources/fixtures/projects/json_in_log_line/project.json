@@ -2,8 +2,8 @@
   "name": "json_in_log_line",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "utf-8"
   },
   "templates": [
@@ -104,8 +104,8 @@
                 }
               },
               {
-                "call": {
-                  "function": "json",
+                "read": {
+                  "format": "json",
                   "select": [
                     {
                       "parts": [
@@ -126,7 +126,7 @@
                     "parts": [
                       {
                         "capture": {
-                          "var_id": "read"
+                          "var-id": "read"
                         }
                       }
                     ]
@@ -143,7 +143,7 @@
       "id": "a2000000-0000-0000-0000-000000000003",
       "name": "detail",
       "mode": "detail",
-      "ignore_errors": true,
+      "ignore-errors": true,
       "match": "path",
       "body": [
         {

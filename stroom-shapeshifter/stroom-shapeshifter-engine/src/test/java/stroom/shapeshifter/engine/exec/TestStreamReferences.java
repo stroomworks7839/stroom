@@ -44,7 +44,7 @@ class TestStreamReferences {
     // Each line's payload captured into bytes, and the line's body the test's
     private static final String PROJECT = """
             {"name": "streams", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "ENCODING"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "ENCODING"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
@@ -132,16 +132,16 @@ class TestStreamReferences {
     @Test
     void aStreamIsNeverTextNorAValueACollectionOrACallHolds() {
         // S3, refused when the configuration compiles, each naming the template and the name
-        assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}}]"))
+        assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}}]"))
                 .isEqualTo("Template 'line' reads 'payload', which is declared as bytes, where text is wanted: "
                            + "bytes are captured into bytes, handed to a byte mode by apply-templates or to a "
-                           + "format's call, compared with eq or ne, passed to a called template's parameter, "
+                           + "format's read, compared with eq or ne, passed to a called template's parameter, "
                            + "measured with size, cut with slice, or read with bytes and a limit, which reads them as "
                            + "text.");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"slice\": {\"of\": \"payload\", \"from\": 1}}]}}]"))
                 .startsWith("Template 'line' slices bytes where text is wanted");
         assertThat(refusal(PAYLOAD, "[{\"append\": {\"name\": \"seen\", \"select\": {\"parts\": "
-                                    + "[{\"capture\": {\"var_id\": \"payload\"}}]}}}]"))
+                                    + "[{\"capture\": {\"var-id\": \"payload\"}}]}}}]"))
                 .startsWith("Template 'line' reads 'payload', which is declared as bytes, as a value");
         assertThat(refusal(PAYLOAD, "[{\"for-each\": {\"select\": \"payload\", \"as\": \"b\", \"body\": []}}]"))
                 .contains("'payload'").contains("declared as bytes");
@@ -152,11 +152,11 @@ class TestStreamReferences {
                            + "takes list or map or scalar or set.");
         // Whether one is there is asked with size, as of a collection
         assertThat(refusal(PAYLOAD, "[{\"if\": {\"test\": {\"exists\": {\"select\": {\"parts\": "
-                                    + "[{\"capture\": {\"var_id\": \"payload\"}}]}}}, \"then\": []}}]"))
+                                    + "[{\"capture\": {\"var-id\": \"payload\"}}]}}}, \"then\": []}}]"))
                 .startsWith("Template 'line' reads 'payload', which is declared as bytes, where text is wanted");
         // Into a scalar, a stream is text wanted
         assertThat(refusal("[{\"name\": \"payload\", \"select\": {\"group\": 1}}, {\"name\": \"text\", \"select\": "
-                           + "{\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\"}}]}}}]", "[]"))
+                           + "{\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"payload\"}}]}}}]", "[]"))
                 .startsWith("Template 'line' reads 'payload', which is declared as bytes, where text is wanted");
         // A cast has nothing to convert
         assertThat(refusal("[{\"name\": \"payload\", \"select\": {\"group\": 1}, \"as\": \"number\"}]", "[]"))
@@ -167,8 +167,8 @@ class TestStreamReferences {
     @Test
     void anIndexedStreamIsRefusedAsABareOneIs() {
         // The review of 0b: an index is a list's, and a stream has no positions
-        assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"payload\", "
-                                    + "\"match_index\": {\"index\": 1}}}]}}]"))
+        assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"payload\", "
+                                    + "\"match-index\": {\"index\": 1}}}]}}]"))
                 .contains("'payload'").contains("declared as bytes");
     }
 
@@ -180,7 +180,7 @@ class TestStreamReferences {
                                     + "[{\"capture\": {\"group\": 1}}]}, \"limit\": 10}}]}}]"))
                 .startsWith("Template 'line' reads bytes of what is not bytes");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"size\": {\"of\": {\"parts\": "
-                                    + "[{\"text\": \"a\"}, {\"capture\": {\"var_id\": \"payload\"}}]}}}]}}]"))
+                                    + "[{\"text\": \"a\"}, {\"capture\": {\"var-id\": \"payload\"}}]}}}]}}]"))
                 .contains("'payload'").contains("declared as bytes");
         assertThat(refusal(PAYLOAD, "[{\"value-of\": {\"parts\": [{\"bytes\": {\"of\": {\"parts\": "
                                     + "[{\"slice\": {\"of\": {\"parts\": [{\"capture\": {\"group\": 1}}]}, "
@@ -212,7 +212,7 @@ class TestStreamReferences {
                  {"name": "text", "select": {"select": {"parts": [{"text": "x"}]}}}]""";
         final String body = """
                 [{"value-of": {"parts": [{"bytes": {"of": {"parts": [{"slice": {"of": "payload",
-                  "from": {"parts": [{"capture": {"var_id": "text"}}]}}}]}, "limit": 10}}]}}]""";
+                  "from": {"parts": [{"capture": {"var-id": "text"}}]}}}]}, "limit": 10}}]}}]""";
 
         final EngineHarness.Outcome outcome = run(project("utf-8", captures, body), "<p>abc</p>\n",
                 StandardCharsets.UTF_8);

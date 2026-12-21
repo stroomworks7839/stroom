@@ -17,12 +17,10 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
-import stroom.shapeshifter.format.api.FormatRegistry;
-import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 
@@ -35,13 +33,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /// What each dispatch reads, from the reader's events it selects (design 51 M16).
 class TestReads {
 
-    private static final FormatRegistry FORMATS = FormatRegistry.builder().register(new JsonFormat()).build();
-
     // The input, as a reference
     private static final String INPUT = "{\"parts\": [{\"capture\": {\"group\": 0}}]}";
 
-    // A reader's call of the input as JSON, in UTF-16, its events bound to `events`
-    private static final String CALL = "{\"call\": {\"function\": \"json\", \"select\": [" + INPUT + "],"
+    // A read of the input as JSON, in UTF-16, its events bound to `events`
+    private static final String READ = "{\"read\": {\"format\": \"json\", \"select\": [" + INPUT + "],"
                                        + " \"encoding\": \"utf-16\", \"name\": \"events\"}}";
 
     // A call of a function, which is no reader, binding its result to `events`
@@ -50,16 +46,16 @@ class TestReads {
 
     // A dispatch of the events bound to `events`
     private static final String DISPATCH = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
-                                           + " {\"var_id\": \"events\"}}]}, \"mode\": \"rows\"}}";
+                                           + " {\"var-id\": \"events\"}}]}, \"mode\": \"rows\"}}";
 
     // A dispatch of the input to a byte mode
     private static final String BYTES = "{\"apply-templates\": {\"select\": " + INPUT + ", \"mode\": \"lines\"}}";
 
     @Test
     void aDispatchOfAReadersEventsReadsWhatItsCallSays() {
-        final List<Template> templates = templates("[" + CALL + ", " + DISPATCH + "]");
+        final List<Template> templates = templates("[" + READ + ", " + DISPATCH + "]");
 
-        final Reads.Read read = Reads.of(templates, FORMATS).of(templates.get(1), directive(templates, 1));
+        final Reads.Read read = Reads.of(templates).of(templates.get(1), directive(templates, 1));
 
         assertThat(read).isEqualTo(new Reads.Read("json", Map.of(), "utf-16", RefExpression.group(0), "events"));
     }
@@ -69,14 +65,14 @@ class TestReads {
         final List<Template> bytes = templates("[" + BYTES + "]");
         final List<Template> function = templates("[" + FUNCTION_CALL + ", " + DISPATCH + "]");
 
-        assertThat(Reads.of(bytes, FORMATS).of(bytes.get(1), directive(bytes, 0))).isNull();
-        assertThat(Reads.of(function, FORMATS).of(function.get(1), directive(function, 1))).isNull();
+        assertThat(Reads.of(bytes).of(bytes.get(1), directive(bytes, 0))).isNull();
+        assertThat(Reads.of(function).of(function.get(1), directive(function, 1))).isNull();
     }
 
     @Test
     void aReadersEventsAreTheirTemplatesAlone() {
-        final List<Template> templates = templates("[" + CALL + ", " + DISPATCH + "]");
-        final Reads reads = Reads.of(templates, FORMATS);
+        final List<Template> templates = templates("[" + READ + ", " + DISPATCH + "]");
+        final Reads reads = Reads.of(templates);
 
         assertThat(reads.reader(templates.get(1), "events")).isNotNull();
         assertThat(reads.reader(templates.get(0), "events")).isNull();
@@ -87,29 +83,29 @@ class TestReads {
 
     @Test
     void aReaderDeepInABodyIsFound() {
-        final List<Template> templates = templates("[{\"element\": {\"name\": \"rows\", \"body\": [" + CALL + ", "
+        final List<Template> templates = templates("[{\"element\": {\"name\": \"rows\", \"body\": [" + READ + ", "
                                                    + DISPATCH + "]}}]");
 
-        assertThat(Reads.of(templates, FORMATS).reader(templates.get(1), "events")).isNotNull();
+        assertThat(Reads.of(templates).reader(templates.get(1), "events")).isNotNull();
     }
 
     @Test
     void anyAndOnlySayWhetherABodysDispatchesRead() {
-        final List<Template> reading = templates("[" + CALL + ", " + DISPATCH + "]");
-        final List<Template> mixed = templates("[" + CALL + ", " + DISPATCH + ", " + BYTES + "]");
+        final List<Template> reading = templates("[" + READ + ", " + DISPATCH + "]");
+        final List<Template> mixed = templates("[" + READ + ", " + DISPATCH + ", " + BYTES + "]");
         final List<Template> bytes = templates("[" + BYTES + "]");
 
-        assertThat(Reads.of(reading, FORMATS).any(reading.get(1), reading.get(1).body())).isTrue();
-        assertThat(Reads.of(reading, FORMATS).only(reading.get(1), reading.get(1).body())).isTrue();
-        assertThat(Reads.of(mixed, FORMATS).any(mixed.get(1), mixed.get(1).body())).isTrue();
-        assertThat(Reads.of(mixed, FORMATS).only(mixed.get(1), mixed.get(1).body())).isFalse();
-        assertThat(Reads.of(bytes, FORMATS).any(bytes.get(1), bytes.get(1).body())).isFalse();
+        assertThat(Reads.of(reading).any(reading.get(1), reading.get(1).body())).isTrue();
+        assertThat(Reads.of(reading).only(reading.get(1), reading.get(1).body())).isTrue();
+        assertThat(Reads.of(mixed).any(mixed.get(1), mixed.get(1).body())).isTrue();
+        assertThat(Reads.of(mixed).only(mixed.get(1), mixed.get(1).body())).isFalse();
+        assertThat(Reads.of(bytes).any(bytes.get(1), bytes.get(1).body())).isFalse();
     }
 
     @Test
     void whetherAReadersEventsAreDispatched() {
-        final List<Template> dispatched = templates("[" + CALL + ", " + DISPATCH + "]");
-        final List<Template> not = templates("[" + CALL + "]");
+        final List<Template> dispatched = templates("[" + READ + ", " + DISPATCH + "]");
+        final List<Template> not = templates("[" + READ + "]");
 
         assertThat(Reads.dispatched(dispatched.get(1).body(), "events")).isTrue();
         assertThat(Reads.dispatched(not.get(1).body(), "events")).isFalse();
@@ -117,7 +113,7 @@ class TestReads {
 
     @Test
     void twoReadersEventsBoundToOneNameAreRefused() {
-        assertThatThrownBy(() -> Reads.of(templates("[" + CALL + ", " + CALL + "]"), FORMATS))
+        assertThatThrownBy(() -> Reads.of(templates("[" + READ + ", " + READ + "]")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' binds two readers' events to 'events': each reader's events have a"
                             + " name of their own");
@@ -126,13 +122,13 @@ class TestReads {
     @Test
     void aTemplateSharingAnothersNameHasNoneOfItsReaders() {
         // The record template named as the document, which binds the reader: each is its own
-        final List<Template> templates = templates("[" + CALL + ", " + DISPATCH + "]", "source");
-        final Reads reads = Reads.of(templates, FORMATS);
+        final List<Template> templates = templates("[" + READ + ", " + DISPATCH + "]", "source");
+        final Reads reads = Reads.of(templates);
 
         assertThat(reads.reader(templates.get(1), "events")).isNotNull();
         assertThat(reads.reader(templates.get(0), "events")).isNull();
-        assertThat(reads.calls(templates.get(0))).isEmpty();
-        assertThat(reads.calls(templates.get(1))).hasSize(1);
+        assertThat(reads.readsIn(templates.get(0))).isEmpty();
+        assertThat(reads.readsIn(templates.get(1))).hasSize(1);
     }
 
     private static List<Template> templates(final String body) {
@@ -143,7 +139,7 @@ class TestReads {
     private static List<Template> templates(final String body, final String recordName) {
         return ProjectReader.read("""
                 {"name": "reads", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "RECORD", "mode": "rows",
                    "match": "path", "body": []},
@@ -154,7 +150,7 @@ class TestReads {
     }
 
     // The dispatch at a position in the document's body
-    private static OutputNode.ApplyDirective directive(final List<Template> templates, final int position) {
-        return ((OutputNode.ApplyTemplates) templates.get(1).body().get(position)).directive();
+    private static Instruction.ApplyDirective directive(final List<Template> templates, final int position) {
+        return ((Instruction.ApplyTemplates) templates.get(1).body().get(position)).directive();
     }
 }

@@ -17,27 +17,26 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.ApplyTemplates;
+import stroom.shapeshifter.config.Instruction.Attribute;
+import stroom.shapeshifter.config.Instruction.Choose;
+import stroom.shapeshifter.config.Instruction.Element;
+import stroom.shapeshifter.config.Instruction.ForEach;
+import stroom.shapeshifter.config.Instruction.ForEachGroup;
+import stroom.shapeshifter.config.Instruction.If;
+import stroom.shapeshifter.config.Instruction.Read;
+import stroom.shapeshifter.config.Instruction.Switch;
+import stroom.shapeshifter.config.Instruction.SwitchCase;
+import stroom.shapeshifter.config.Instruction.Variable;
+import stroom.shapeshifter.config.Instruction.WhenBranch;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
-import stroom.shapeshifter.config.OutputNode.Attribute;
-import stroom.shapeshifter.config.OutputNode.Call;
-import stroom.shapeshifter.config.OutputNode.Choose;
-import stroom.shapeshifter.config.OutputNode.Element;
-import stroom.shapeshifter.config.OutputNode.ForEach;
-import stroom.shapeshifter.config.OutputNode.ForEachGroup;
-import stroom.shapeshifter.config.OutputNode.If;
-import stroom.shapeshifter.config.OutputNode.Switch;
-import stroom.shapeshifter.config.OutputNode.SwitchCase;
-import stroom.shapeshifter.config.OutputNode.Variable;
-import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -184,7 +183,7 @@ public final class Modes {
     /// anything else is handed what is selected as it is, which is records only where it is a list
     /// or a map, so that is said as what the dispatch rests on rather than as a fault. A mode with no
     /// templates yet, or only the document's or named ones, which read nothing, says nothing. It
-    /// is said and not refused, so that an author may call a reader before rewriting the mode.
+    /// is said and not refused, so that an author may add a read before rewriting the mode.
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode dispatched into, or null for the templates with no mode.
@@ -217,9 +216,8 @@ public final class Modes {
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.
-    /// @param formats The names of the formats a call may name, as far as they are known.
     /// @return Whether a reader's events reach it.
-    public static boolean readInto(final Project project, final String mode, final Collection<String> formats) {
+    public static boolean readInto(final Project project, final String mode) {
         if (project == null) {
             return false;
         }
@@ -227,7 +225,7 @@ public final class Modes {
         for (final Template template : project.templates()) {
             mapApply(template.body(), directive -> {
                 if (Objects.equals(directive.mode(), mode)
-                    && readsEvents(template, directive.select(), formats)) {
+                    && readsEvents(template, directive.select())) {
                     found[0] = true;
                 }
                 return directive;
@@ -236,19 +234,16 @@ public final class Modes {
         return found[0];
     }
 
-    /// Whether a dispatch's select is a reader's events: a name alone, which a call to a format in
+    /// Whether a dispatch's select is a reader's events: a name alone, which a read in
     /// the dispatch's template binds (design 51 M16). The compile reads them with the format's
     /// reader, made for the mode dispatched into.
     ///
     /// @param template The template the dispatch is in, or null for none.
     /// @param select The dispatch's select, or null for none.
-    /// @param formats The names of the formats a call may name, as far as they are known.
     /// @return Whether it selects a reader's events.
-    public static boolean readsEvents(final Template template,
-                                      final RefExpression select,
-                                      final Collection<String> formats) {
+    public static boolean readsEvents(final Template template, final RefExpression select) {
         final String name = select == null ? null : select.bareName();
-        return template != null && name != null && bindsReader(template.body(), name, formats);
+        return template != null && name != null && bindsReader(template.body(), name);
     }
 
     /// Whether a mode is one of records: a reader's events reach it, or it already holds a path
@@ -257,9 +252,8 @@ public final class Modes {
     ///
     /// @param project The project, or null for none.
     /// @param mode The mode, or null for the templates with no mode.
-    /// @param formats The names of the formats a call may name, as far as they are known.
     /// @return Whether a template added to it is a path.
-    public static boolean ofRecords(final Project project, final String mode, final Collection<String> formats) {
+    public static boolean ofRecords(final Project project, final String mode) {
         if (project == null) {
             return false;
         }
@@ -268,7 +262,7 @@ public final class Modes {
                 return true;
             }
         }
-        return readInto(project, mode, formats);
+        return readInto(project, mode);
     }
 
     /// The first dispatch in a template, however deep, that selects a name alone: where a reader's
@@ -292,17 +286,15 @@ public final class Modes {
         return found[0];
     }
 
-    // Whether a call to a format in a body, however deep, binds its events to the name
-    private static boolean bindsReader(final List<OutputNode> body,
-                                       final String name,
-                                       final Collection<String> formats) {
-        for (final OutputNode node : body) {
-            if (node instanceof final Call call && name.equals(call.name()) && formats.contains(call.function())) {
+    // Whether a read in a body, however deep, binds its events to the name
+    private static boolean bindsReader(final List<Instruction> body, final String name) {
+        for (final Instruction node : body) {
+            if (node instanceof final Read read && name.equals(read.name())) {
                 return true;
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
-                    if (bindsReader(inner, name, formats)) {
+            if (node instanceof final Instruction.Holder holder) {
+                for (final List<Instruction> inner : holder.bodies()) {
+                    if (bindsReader(inner, name)) {
                         return true;
                     }
                 }
@@ -389,8 +381,8 @@ public final class Modes {
 
     // The document's dispatch as the engine finds it: the first apply-templates at the top of the
     // body, or inside its elements; one inside any other instruction is not the root's
-    private static ApplyDirective rootDispatch(final List<OutputNode> body) {
-        for (final OutputNode node : body) {
+    private static ApplyDirective rootDispatch(final List<Instruction> body) {
+        for (final Instruction node : body) {
             if (node instanceof final ApplyTemplates apply) {
                 return apply.directive();
             }
@@ -442,13 +434,13 @@ public final class Modes {
     }
 
     // Whether an instruction is, or holds, an apply-templates into a mode
-    private static boolean appliesInto(final OutputNode node, final String mode) {
-        if (node instanceof final OutputNode.ApplyTemplates apply) {
+    private static boolean appliesInto(final Instruction node, final String mode) {
+        if (node instanceof final Instruction.ApplyTemplates apply) {
             return Objects.equals(apply.directive().mode(), mode);
         }
-        if (node instanceof final OutputNode.Holder holder) {
-            for (final List<OutputNode> body : holder.bodies()) {
-                for (final OutputNode inner : body) {
+        if (node instanceof final Instruction.Holder holder) {
+            for (final List<Instruction> body : holder.bodies()) {
+                for (final Instruction inner : body) {
                     if (appliesInto(inner, mode)) {
                         return true;
                     }
@@ -551,7 +543,7 @@ public final class Modes {
         final List<Dispatch> held = new ArrayList<>();
         final List<String> named = new ArrayList<>();
         for (final Template template : project.templates()) {
-            final List<OutputNode> body = template.body();
+            final List<Instruction> body = template.body();
             final List<Integer> at = new ArrayList<>();
             for (int i = 0; i < body.size(); i++) {
                 // One walk names the sites as it counts them: the top-level instruction a site
@@ -664,7 +656,7 @@ public final class Modes {
         if (document == null || !dispatchState(project, mode).offered()) {
             return project;
         }
-        final List<OutputNode> body = mapApply(document.body(), directive -> directive.mode() == null
+        final List<Instruction> body = mapApply(document.body(), directive -> directive.mode() == null
                 ? new ApplyDirective(directive.select(), mode, directive.withParam(), directive.maxDepth(),
                 directive.ignoreErrors(), directive.dispatch(), directive.onNoMatch())
                 : directive);
@@ -681,7 +673,7 @@ public final class Modes {
     public static Project withDispatch(final Project project, final String mode, final Dispatch dispatch) {
         final List<Template> templates = new ArrayList<>();
         for (final Template t : project.templates()) {
-            final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
+            final List<Instruction> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
                                                                            && directive.dispatch() != dispatch
                     ? new ApplyDirective(directive.select(), directive.mode(), directive.withParam(),
                     directive.maxDepth(), directive.ignoreErrors(), dispatch, directive.onNoMatch())
@@ -700,7 +692,7 @@ public final class Modes {
             final String mode = Objects.equals(t.mode(), from)
                     ? to
                     : t.mode();
-            final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), from)
+            final List<Instruction> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), from)
                     ? new ApplyDirective(directive.select(), to, directive.withParam(), directive.maxDepth(),
                     directive.ignoreErrors(), directive.dispatch(), directive.onNoMatch())
                     : directive);
@@ -716,7 +708,7 @@ public final class Modes {
     public static Project removeSites(final Project project, final String mode) {
         final List<Template> templates = new ArrayList<>();
         for (final Template t : project.templates()) {
-            final List<OutputNode> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
+            final List<Instruction> body = mapApply(t.body(), directive -> Objects.equals(directive.mode(), mode)
                     ? new ApplyDirective(directive.select(), null, directive.withParam(), directive.maxDepth(),
                     directive.ignoreErrors(), directive.dispatch(), directive.onNoMatch())
                     : directive);
@@ -730,11 +722,11 @@ public final class Modes {
     /// A body with every apply-templates directive mapped, into every branch of every holder.
     /// The one walk over the body vocabulary the editor needs; a holder it does not know is
     /// left as it is, which a new holder kind would make a compile error here, not a silent skip.
-    static List<OutputNode> mapApply(final List<OutputNode> body, final Function<ApplyDirective, ApplyDirective> f) {
-        List<OutputNode> out = null;
+    static List<Instruction> mapApply(final List<Instruction> body, final Function<ApplyDirective, ApplyDirective> f) {
+        List<Instruction> out = null;
         for (int i = 0; i < body.size(); i++) {
-            final OutputNode node = body.get(i);
-            final OutputNode mapped = mapApply(node, f);
+            final Instruction node = body.get(i);
+            final Instruction mapped = mapApply(node, f);
             // Nothing is copied until something changes: a walk that only reads — counting the
             // sites of a mode, which the panel does on every refresh — then allocates nothing
             // and leaves the project's own nodes in place.
@@ -750,14 +742,14 @@ public final class Modes {
                 : out;
     }
 
-    private static OutputNode mapApply(final OutputNode node, final Function<ApplyDirective, ApplyDirective> f) {
+    private static Instruction mapApply(final Instruction node, final Function<ApplyDirective, ApplyDirective> f) {
         if (node instanceof ApplyTemplates apply) {
             final ApplyDirective mapped = f.apply(apply.directive());
             return mapped == apply.directive()
                     ? apply
                     : new ApplyTemplates(mapped);
         } else if (node instanceof If i) {
-            final List<OutputNode> then = mapApply(i.then(), f);
+            final List<Instruction> then = mapApply(i.then(), f);
             return then == i.then()
                     ? i
                     : new If(i.test(), then);
@@ -765,13 +757,13 @@ public final class Modes {
             final List<WhenBranch> when = new ArrayList<>();
             boolean changed = false;
             for (final WhenBranch branch : choose.when()) {
-                final List<OutputNode> body = mapApply(branch.body(), f);
+                final List<Instruction> body = mapApply(branch.body(), f);
                 changed |= body != branch.body();
                 when.add(body == branch.body()
                         ? branch
                         : new WhenBranch(branch.test(), body));
             }
-            final List<OutputNode> otherwise = mapApply(choose.otherwise(), f);
+            final List<Instruction> otherwise = mapApply(choose.otherwise(), f);
             return !changed && otherwise == choose.otherwise()
                     ? choose
                     : new Choose(when, otherwise);
@@ -779,38 +771,38 @@ public final class Modes {
             final List<SwitchCase> cases = new ArrayList<>();
             boolean changed = false;
             for (final SwitchCase c : s.cases()) {
-                final List<OutputNode> body = mapApply(c.body(), f);
+                final List<Instruction> body = mapApply(c.body(), f);
                 changed |= body != c.body();
                 cases.add(body == c.body()
                         ? c
                         : new SwitchCase(c.value(), body));
             }
-            final List<OutputNode> defaultBody = mapApply(s.defaultBody(), f);
+            final List<Instruction> defaultBody = mapApply(s.defaultBody(), f);
             return !changed && defaultBody == s.defaultBody()
                     ? s
                     : new Switch(s.select(), cases, defaultBody);
         } else if (node instanceof Variable v) {
-            final List<OutputNode> body = mapApply(v.body(), f);
+            final List<Instruction> body = mapApply(v.body(), f);
             return body == v.body()
                     ? v
                     : new Variable(v.name(), body);
         } else if (node instanceof Element e) {
-            final List<OutputNode> body = mapApply(e.body(), f);
+            final List<Instruction> body = mapApply(e.body(), f);
             return body == e.body()
                     ? e
                     : new Element(e.name(), e.namespace(), e.omitIfEmpty(), body);
         } else if (node instanceof Attribute a) {
-            final List<OutputNode> body = mapApply(a.body(), f);
+            final List<Instruction> body = mapApply(a.body(), f);
             return body == a.body()
                     ? a
                     : new Attribute(a.name(), a.omitIfEmpty(), body);
         } else if (node instanceof ForEach fe) {
-            final List<OutputNode> body = mapApply(fe.body(), f);
+            final List<Instruction> body = mapApply(fe.body(), f);
             return body == fe.body()
                     ? fe
                     : new ForEach(fe.select(), fe.as(), fe.asKey(), fe.sort(), body);
         } else if (node instanceof ForEachGroup fg) {
-            final List<OutputNode> body = mapApply(fg.body(), f);
+            final List<Instruction> body = mapApply(fg.body(), f);
             return body == fg.body()
                     ? fg
                     : new ForEachGroup(fg.select(), fg.groupBy(), body);

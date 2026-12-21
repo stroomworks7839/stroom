@@ -40,7 +40,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// `on_no_match: "copy"` over the XML reader's events (design 52 §10.3): what no template takes
+/// `on-no-match: "copy"` over the XML reader's events (design 52 §10.3): what no template takes
 /// copied through as it stood, around and between the records that are replaced by what their
 /// templates write; and where copying through is refused.
 class TestXmlCopyThrough {
@@ -70,8 +70,8 @@ class TestXmlCopyThrough {
     @Test
     void aRecordItsTemplateLeavesIsCopiedAsItStood() {
         // The conditions fail at b, so b is copied whole, as XSLT copies a node no template matches
-        final String project = project(template("2", "record", "decorate", "\"path\": \"record[*]\", "
-                + "\"conditions\": {\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
+        final String project = project(template("2", "record", "decorate", "\"path\": \"record[*]\"",
+                "{\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
                 + " \"pattern\": \"a\"}}}", "[" + element("kept", "") + "]"));
         final CompiledProject compiled = compile(project);
 
@@ -90,7 +90,7 @@ class TestXmlCopyThrough {
         final String limited = template("2", "record", "decorate", "\"path\": \"record[*]\"",
                 "[" + element("first", "") + "]");
         final String project = project(limited.replaceFirst("\"body\"",
-                "\"match_limits\": {\"max_match\": 1}, \"body\""));
+                "\"match-limits\": {\"max-match\": 1}, \"body\""));
 
         assertThat(run(compile(project), INPUT)).contains("<first/><!--c--><?p d?><record id=\"b\"><ip>2</ip>");
     }
@@ -101,7 +101,7 @@ class TestXmlCopyThrough {
         final String limited = template("2", "record", "decorate", "\"path\": \"record[*]\"",
                 "[" + element("first", "") + "]");
         final String project = project(limited.replaceFirst("\"body\"",
-                "\"match_limits\": {\"only_match\": [1]}, \"body\""));
+                "\"match-limits\": {\"only-match\": [1]}, \"body\""));
 
         assertThat(run(compile(project), INPUT))
                 .isEqualTo("<!--top--><batch xmlns:x=\"urn:x\"><head>h</head><first/><!--c--><?p d?>tail</batch>");
@@ -111,8 +111,8 @@ class TestXmlCopyThrough {
     void aTextRecordLeftUntakenIsStillItsTextJoinedBeforeWhatElseItsElementHolds() {
         // The record as it stood is X2's, its text joined, taken or not
         final String input = "<batch><v n=\"1\">one<b>x</b>two</v></batch>";
-        final String project = project(template("2", "text", "decorate", "\"path\": \"v.#text\", "
-                + "\"conditions\": {\"test\": {\"matches\": {\"select\": {\"parts\": [" + record() + "]},"
+        final String project = project(template("2", "text", "decorate", "\"path\": \"v.#text\"",
+                "{\"test\": {\"matches\": {\"select\": {\"parts\": [" + record() + "]},"
                 + " \"pattern\": \"^z\"}}}", "[{\"text\": \"never\"}]"));
 
         assertThat(run(compile(project), input)).isEqualTo("<batch><v n=\"1\">onetwo<b>x</b></v></batch>");
@@ -123,7 +123,7 @@ class TestXmlCopyThrough {
         // Under the gate the dispatch's caller writes on after it, outside what was copied
         final String input = "<batch><record id=\"a\"/><other k=\"v\"><x>t";
         final String project = project(template("2", "record", "decorate", "\"path\": \"record[*]\"", "[]"))
-                .replace("\"on_no_match\": \"copy\"}}]}", "\"on_no_match\": \"copy\", \"ignore_errors\": true}},"
+                .replace("\"on-no-match\": \"copy\"}}]}", "\"on-no-match\": \"copy\", \"ignore-errors\": true}},"
                          + " {\"text\": \"after\"}]}");
         final ByteArrayOutputStream out = new ByteArrayOutputStream();
 
@@ -140,17 +140,17 @@ class TestXmlCopyThrough {
     /// template at it (design 52 G1e).
     @Test
     void aRecordKeptIsSaidOnceAndOfEveryTemplateAtItsRoute() {
-        final String picky = template("2", "picky", "decorate", "\"path\": \"record[*]\", "
-                + "\"conditions\": {\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
+        final String picky = template("2", "picky", "decorate", "\"path\": \"record[*]\"",
+                "{\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
                 + " \"pattern\": \"a\"}}}", "[" + element("kept", "") + "]");
         final String plain = template("3", "plain", "decorate", "\"path\": \"record[*]\"", "[]");
         // The source's dispatch, and a second the same after it
-        final String end = "\"on_no_match\": \"copy\"}}]},";
+        final String end = "\"on-no-match\": \"copy\"}}]},";
         final String once = project(picky + ", " + plain);
         assertThat(once).contains(end);
-        final CompiledProject compiled = compile(once.replace(end, "\"on_no_match\": \"copy\"}}, {\"apply-templates\":"
-                + " {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}, \"mode\": \"decorate\","
-                + " \"on_no_match\": \"copy\"}}]},"));
+        final CompiledProject compiled = compile(once.replace(end, "\"on-no-match\": \"copy\"}}, {\"apply-templates\":"
+                + " {\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"read\"}}]}, \"mode\": \"decorate\","
+                + " \"on-no-match\": \"copy\"}}]},"));
 
         assertThat(compiled.keptRecords()).containsExactly(
                 new KeptRecord("picky", KeptRecord.passes("source"), "00000000-0000-0000-0000-000000000002"),
@@ -215,8 +215,8 @@ class TestXmlCopyThrough {
     @Test
     void aStrictDispatchCopyingThroughReportsNoRecordUntaken() {
         // A record its template leaves is copied, not an error a strict dispatch says
-        final String project = project(template("2", "record", "decorate", "\"path\": \"record[*]\", "
-                + "\"conditions\": {\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
+        final String project = project(template("2", "record", "decorate", "\"path\": \"record[*]\"",
+                "{\"test\": {\"matches\": {\"select\": {\"parts\": [" + label("@id") + "]},"
                 + " \"pattern\": \"z\"}}}", "[]"));
 
         assertThat(messages(compile(project), INPUT)).isEmpty();
@@ -235,11 +235,11 @@ class TestXmlCopyThrough {
     void copyingThroughIntoTemplatesThatMatchBytesIsRefused() {
         final String project = """
                 {"name": "through", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
-                     "mode": "lines", "on_no_match": "copy"}}]},
+                     "mode": "lines", "on-no-match": "copy"}}]},
                   %s]}
                 """.formatted(template("2", "line", "lines", "\"regex\": {\"pattern\": \".+\"}", "[]"));
 
@@ -253,16 +253,16 @@ class TestXmlCopyThrough {
     void aValueBuiltAndDispatchedCopyingThroughIsFatal() {
         final String project = """
                 {"name": "through", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [
-                     {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
-                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "records"}}]},
+                     {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]}, "mode": "records"}}]},
                   %s, %s]}
                 """.formatted(template("2", "record", "records", "\"path\": \"record[*]\"",
                         "[{\"apply-templates\": {\"select\": {\"parts\": [" + record() + "]}, \"mode\": \"ips\","
-                        + " \"on_no_match\": \"copy\"}}]"),
+                        + " \"on-no-match\": \"copy\"}}]"),
                 template("3", "ip", "ips", "\"path\": \"ip\"", "[]"));
 
         assertThat(messages(compile(project), INPUT)).contains(new Message(Severity.FATAL,
@@ -275,22 +275,30 @@ class TestXmlCopyThrough {
     private static String project(final String templates) {
         return """
                 {"name": "through", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [
-                     {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
-                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "decorate",
-                       "on_no_match": "copy"}}]},
+                     {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]}, "mode": "decorate",
+                       "on-no-match": "copy"}}]},
                   %s]}
                 """.formatted(templates);
     }
 
     private static String template(final String n, final String name, final String mode, final String match,
                                    final String body) {
+        return template(n, name, mode, match, null, body);
+    }
+
+    // A template whose match, where it has one, is the object holding `match`, with the conditions
+    // beside it where there are any
+    private static String template(final String n, final String name, final String mode, final String match,
+                                   final String conditions, final String body) {
         return "{\"id\": \"00000000-0000-0000-0000-00000000000" + n + "\", \"name\": \"" + name + "\""
                + (mode == null ? "" : ", \"mode\": \"" + mode + "\"")
                + (match == null ? "" : ", \"match\": {" + match + "}")
+               + (conditions == null ? "" : ", \"conditions\": " + conditions)
                + ", \"body\": " + body + "}";
     }
 

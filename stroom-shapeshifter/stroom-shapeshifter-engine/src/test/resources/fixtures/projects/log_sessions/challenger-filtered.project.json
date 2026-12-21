@@ -2,8 +2,8 @@
  "name": "log_sessions_filtered",
  "version": 5,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -150,7 +150,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "h",
+             "var-id": "h",
              "group": 0
             }
            }
@@ -192,7 +192,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "u",
+             "var-id": "u",
              "group": 0
             }
            }
@@ -213,7 +213,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "u",
+            "var-id": "u",
             "group": 0
            }
           }
@@ -230,7 +230,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "u",
+            "var-id": "u",
             "group": 0
            }
           }
@@ -291,10 +291,10 @@
             "parts": [
              {
               "capture": {
-               "var_id": "bytes",
+               "var-id": "bytes",
                "group": 0,
-               "match_index": {
-                "var_ref": "i"
+               "match-index": {
+                "var-ref": "i"
                }
               }
              }
@@ -312,10 +312,10 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "ts",
+                 "var-id": "ts",
                  "group": 0,
-                 "match_index": {
-                  "var_ref": "i"
+                 "match-index": {
+                  "var-ref": "i"
                  }
                 }
                }
@@ -336,7 +336,7 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "when",
+                 "var-id": "when",
                  "group": 0
                 }
                }
@@ -355,10 +355,10 @@
             "parts": [
              {
               "capture": {
-               "var_id": "user",
+               "var-id": "user",
                "group": 0,
-               "match_index": {
-                "var_ref": "i"
+               "match-index": {
+                "var-ref": "i"
                }
               }
              }
@@ -375,10 +375,10 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "path",
+                 "var-id": "path",
                  "group": 0,
-                 "match_index": {
-                  "var_ref": "i"
+                 "match-index": {
+                  "var-ref": "i"
                  }
                 }
                }
@@ -398,10 +398,10 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "bytes",
+                 "var-id": "bytes",
                  "group": 0,
-                 "match_index": {
-                  "var_ref": "i"
+                 "match-index": {
+                  "var-ref": "i"
                  }
                 }
                }
@@ -425,7 +425,7 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "kb",
+                 "var-id": "kb",
                  "group": 0
                 }
                }
@@ -448,10 +448,10 @@
                   "parts": [
                    {
                     "capture": {
-                     "var_id": "bytes",
+                     "var-id": "bytes",
                      "group": 0,
-                     "match_index": {
-                      "var_ref": "i"
+                     "match-index": {
+                      "var-ref": "i"
                      }
                     }
                    }
@@ -488,10 +488,10 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "tags",
+                 "var-id": "tags",
                  "group": 0,
-                 "match_index": {
-                  "var_ref": "i"
+                 "match-index": {
+                  "var-ref": "i"
                  }
                 }
                }
@@ -515,7 +515,7 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "tg",
+                  "var-id": "tg",
                   "group": 0
                  }
                 }
@@ -556,7 +556,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "fu",
+            "var-id": "fu",
             "group": 0
            }
           }
@@ -571,9 +571,9 @@
          "parts": [
           {
            "capture": {
-            "var_id": "f_path",
+            "var-id": "f_path",
             "group": 0,
-            "match_index": {
+            "match-index": {
              "function": "index"
             }
            }

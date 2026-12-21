@@ -32,7 +32,7 @@ class TestProject {
     void aBufferTooSmallToHoldAByteOrderMarkIsRefused(final int bufferSize) {
         assertThatThrownBy(() -> source(bufferSize))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("The source's buffer_size is " + bufferSize + ", but must be at least 4 bytes, to hold "
+                .hasMessage("The source's buffer-size is " + bufferSize + ", but must be at least 4 bytes, to hold "
                             + "the longest byte-order mark");
     }
 

@@ -17,8 +17,8 @@
 
 package stroom.shapeshifter.engine.compile;
 
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.text.Encoding;
 
@@ -171,7 +171,7 @@ final class EncodingInheritance {
         final List<TemplateUses> uses = TemplateUses.of(templates);
         for (int hander = 0; hander < uses.size(); hander++) {
             final TemplateUses use = uses.get(hander);
-            for (final OutputNode.ApplyDirective apply : use.applies()) {
+            for (final Instruction.ApplyDirective apply : use.applies()) {
                 if (reads.of(use.template(), apply) == null) {
                     for (final int handed : byMode.getOrDefault(apply.mode(), List.of())) {
                         handedBy.get(handed).add(hander);

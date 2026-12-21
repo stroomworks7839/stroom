@@ -35,13 +35,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /// Design/17 §10's diagnostics and §7's version gate, phase 5: the unknown-reference
 /// refusal (which found the win_sec family's dead reads on its first corpus run), the
-/// opt-in strict_values warning, and substring going 1-based behind version 5.
+/// opt-in strict-values warning, and substring going 1-based behind version 5.
 class TestDiagnostics {
 
     private static String config(final int version, final String sourceExtra, final String body) {
         return """
                 {"name": "t", "version": %d,
-                 "source": {"buffer_size": 1000%s},
+                 "source": {"buffer-size": 1000%s},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "match": "source",
@@ -73,7 +73,7 @@ class TestDiagnostics {
 
     @Test
     void unknownReferenceIsRefusedNamingItAndItsTemplate() {
-        final String body = "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"feild\", \"group\": 0}}]}}";
+        final String body = "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"feild\", \"group\": 0}}]}}";
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config(4, "", body))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("feild")
@@ -90,8 +90,8 @@ class TestDiagnostics {
 
     @Test
     void anUnknownIndexVariableIsRefusedToo() {
-        final String body = "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"field\","
-                + " \"group\": 0, \"match_index\": {\"var_ref\": \"missing_idx\"}}}]}}";
+        final String body = "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"field\","
+                + " \"group\": 0, \"match-index\": {\"var-ref\": \"missing_idx\"}}}]}}";
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config(4, "", body))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("missing_idx");
@@ -123,13 +123,13 @@ class TestDiagnostics {
                "declarations": [{"name": "kv", "type": "TYPE"}],
                "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+)\\\\n"}},
                "captures": [{"name": "kv", "select": {"key-value": {
-                 "key_ref": {"parts": [{"capture": {"group": 1}}]},
-                 "value_ref": {"parts": [{"capture": {"group": 2}}]}}}}],
+                 "key-ref": {"parts": [{"capture": {"group": 1}}]},
+                 "value-ref": {"parts": [{"capture": {"group": 2}}]}}}}],
                "body": [{"value-of": {"parts": [{"get": {"of": "kv", "key": "auid"}}]}}]}]}
             """;
 
     // -----------------------------------------------------------------------------------
-    // strict_values
+    // strict-values
     // -----------------------------------------------------------------------------------
 
     private static final String ADD_BODY =
@@ -139,9 +139,9 @@ class TestDiagnostics {
     @Test
     void strictValuesWarnsOncePerInstructionSite() {
         // Two non-numeric records, one arithmetic site: one warning, not a flood.
-        final Outcome outcome = run(config(4, ", \"strict_values\": true", ADD_BODY), "abc\nxyz\n");
+        final Outcome outcome = run(config(4, ", \"strict-values\": true", ADD_BODY), "abc\nxyz\n");
         assertThat(outcome.messages())
-                .filteredOn(m -> m.text().contains("strict_values"))
+                .filteredOn(m -> m.text().contains("strict-values"))
                 .hasSize(1)
                 .allMatch(m -> m.severity() == Severity.WARNING && m.text().contains("add"));
     }
@@ -149,7 +149,7 @@ class TestDiagnostics {
     @Test
     void strictValuesIsOffByDefault() {
         assertThat(run(config(4, "", ADD_BODY), "abc\n").messages())
-                .noneMatch(m -> m.text().contains("strict_values"));
+                .noneMatch(m -> m.text().contains("strict-values"));
     }
 
     // -----------------------------------------------------------------------------------

@@ -19,7 +19,7 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -81,7 +81,7 @@ final class InputStreams {
         if (!overTheInput.add(template.name())) {
             return;
         }
-        for (final OutputNode.CallTemplate call : callsIn(template.body())) {
+        for (final Instruction.CallTemplate call : callsIn(template.body())) {
             final Template called = byName.get(call.name());
             if (called != null) {
                 calledFrom(called);
@@ -112,10 +112,10 @@ final class InputStreams {
 
     // The parameters a body's calls hand the input; whether it found a new one. An apply-templates
     // hands bytes to no parameter, which the compile refuses
-    private boolean handOn(final Template template, final List<OutputNode> body) {
+    private boolean handOn(final Template template, final List<Instruction> body) {
         boolean grew = false;
-        for (final OutputNode.CallTemplate call : callsIn(body)) {
-            for (final OutputNode.Param param : call.withParam()) {
+        for (final Instruction.CallTemplate call : callsIn(body)) {
+            for (final Instruction.Param param : call.withParam()) {
                 if (isInput(template, param.value())) {
                     grew |= params.computeIfAbsent(call.name(), name -> new HashSet<>()).add(param.name());
                 }
@@ -125,9 +125,9 @@ final class InputStreams {
     }
 
     // Each apply-templates of a body that dispatches the input whole, refused
-    private void refuse(final Template template, final List<OutputNode> body) {
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.ApplyTemplates apply
+    private void refuse(final Template template, final List<Instruction> body) {
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.ApplyTemplates apply
                 && isInput(template, apply.directive().select())) {
                 final Dispatch dispatch = Dispatch.effective(apply.directive().dispatch(), project);
                 if (dispatch == Dispatch.ANY || dispatch == Dispatch.CLASSIFY) {
@@ -178,10 +178,10 @@ final class InputStreams {
     }
 
     // The call-templates in a body, any element or branch within it
-    private static List<OutputNode.CallTemplate> callsIn(final List<OutputNode> body) {
-        final List<OutputNode.CallTemplate> calls = new ArrayList<>();
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.CallTemplate call) {
+    private static List<Instruction.CallTemplate> callsIn(final List<Instruction> body) {
+        final List<Instruction.CallTemplate> calls = new ArrayList<>();
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.CallTemplate call) {
                 calls.add(call);
             }
         });

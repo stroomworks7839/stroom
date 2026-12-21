@@ -156,7 +156,7 @@ class TestShapeshifterParser extends AbstractProcessIntegrationTest {
     /// of the output leaves as it is written (design 24).
     private static final String USERS_AS_TEXT = """
             {"name": "users-as-text", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"text": "users\\n"},

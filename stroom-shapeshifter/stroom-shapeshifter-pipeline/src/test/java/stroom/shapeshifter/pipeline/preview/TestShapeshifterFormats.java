@@ -75,13 +75,13 @@ class TestShapeshifterFormats {
     /// A document of people, each a `<person>` with its name and its age.
     private static final String PEOPLE = """
             {"name": "people", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "people", "body": [
-                 {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                            "name": "events"}},
-                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                    "mode": "people"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
                "match": {"path": "people[*]"},
@@ -94,19 +94,19 @@ class TestShapeshifterFormats {
     private static final String INPUT = "{\"people\": [{\"name\": \"Ann\", \"age\": 41, \"tier\": \"gold\"},\n"
                                         + "            {\"name\": \"Bob\", \"age\": 7}]}";
 
-    /// Each line's JSON read by a reader's call in the encoding it names, and dispatched: its
+    /// Each line's JSON read by a read in the encoding it names, and dispatched: its
     /// events are held bytes, a group of the line (design 51 step 3b).
     private static final String LINES = """
             {"name": "lines", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                "match": {"regex": {"pattern": "(\\\\S+) ([^\\\\n]*)\\\\n"}},
-               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 2}}]}],
+               "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 2}}]}],
                  "encoding": "utf-8", "name": "events"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "people"}}]},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "name"}}]}}]}
              ]}
@@ -116,12 +116,12 @@ class TestShapeshifterFormats {
     /// into one record template with no body.
     private static final String READ_ALONE = """
             {"name": "people", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
                "match": {"path": "people[*]"}}
@@ -132,18 +132,18 @@ class TestShapeshifterFormats {
     /// nothing done with what they read (design 51 step 3c).
     private static final String HANDED_ON = """
             {"name": "people", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "events"}},
                 {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
-                  {"var_id": "events"}}]}]]}}]},
+                  {"var-id": "events"}}]}]]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
                "match": {"path": "people[*]"}},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "handed",
                "param": [{"name": "rows"}],
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]},
                  "mode": "people"}}]}
              ]}
             """;
@@ -157,13 +157,13 @@ class TestShapeshifterFormats {
             {
              "name": "json_to_xml_native",
              "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
                 {"text": "<records>\\n"},
-                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                   "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
@@ -186,13 +186,13 @@ class TestShapeshifterFormats {
     /// The cities, each row a `<city>` with its name and population (design 42 §9d step 2d).
     private static final String CITIES = """
             {"name": "cities", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "cities", "body": [
-                 {"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 {"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                            "name": "events"}},
-                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                    "mode": "rows"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "path",
                "body": [{"element": {"name": "city", "body": [
@@ -205,15 +205,15 @@ class TestShapeshifterFormats {
     /// binary read the document does not make itself (design 50 Q-S5).
     private static final String CITIES_BELOW = """
             {"name": "cities_below", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "cities", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "file"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "file", "match": "all",
-               "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "city", "mode": "rows", "match": "path",
                "body": [{"element": {"name": "city", "body": [
@@ -225,13 +225,13 @@ class TestShapeshifterFormats {
     /// Events, each an `<event>` with its id, its code and its user (design 42 §9e step 3c).
     private static final String EVENTS = """
             {"name": "events", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "events", "body": [
-                 {"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 {"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}],
                            "name": "read"}},
-                 {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                 {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]},
                    "mode": "events"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
                "match": {"path": "Event[*]"},
@@ -304,7 +304,7 @@ class TestShapeshifterFormats {
                         tuple("person", ShapeshifterNote.BUILT_WHOLE, "age", "its value-of reads it as a value"));
         final String costly = PEOPLE
                 .replace("\"mode\": \"people\"}}]}}]},", "\"mode\": \"people\"}},"
-                         + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\":"
+                         + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var-id\":"
                          + " \"events\"}}]}, \"mode\": \"people\"}}]}}]},")
                 .replace("{\"text\": \" is \"},", "{\"text\": \" is \"}, {\"function\": {\"name\": \"image\"}},");
 
@@ -352,7 +352,7 @@ class TestShapeshifterFormats {
                         tuple((long) INPUT.indexOf(bob), bob.length()));
     }
 
-    /// A reader's call dispatched from the input is placed where its records lie, as the read on
+    /// A read dispatched from the input is placed where its records lie, as the read on
     /// the dispatch was (design 51 step 3b).
     @Test
     void aJsonReadersCallIsPlacedWhereItsRecordsLie() {
@@ -385,7 +385,7 @@ class TestShapeshifterFormats {
                         tuple((long) INPUT.indexOf(bob), bob.length()));
     }
 
-    /// A reader's call of a line's group, in the encoding it names, is placed where its records lie
+    /// A read of a line's group, in the encoding it names, is placed where its records lie
     /// in the input: the group retagged is the same bytes.
     @Test
     void aReadersCallOfAGroupInAnEncodingIsPlacedWhereItsRecordsLie() {
@@ -615,14 +615,14 @@ class TestShapeshifterFormats {
         final LoggingErrorReceiver receiver = new LoggingErrorReceiver();
         final XMLReader parser = parser("""
                 {"name": "json_root", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "items", "body": [
-                     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                "name": "events"}},
                      {"apply-templates": {
-                     "select": {"parts": [{"capture": {"var_id": "events"}}]},
+                     "select": {"parts": [{"capture": {"var-id": "events"}}]},
                      "mode": "items"}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "item", "mode": "items",
                    "match": {"path": "items[*]"},
@@ -814,7 +814,7 @@ class TestShapeshifterFormats {
         });
     }
 
-    /// The encoding on a reader's call is what it reads by, ahead of what the bytes carry (design 51
+    /// The encoding on a read is what it reads by, ahead of what the bytes carry (design 51
     /// M24): UTF-16 the configuration declares as UTF-8 is read as UTF-16.
     ///
     /// @throws Exception when the parser cannot be made or run
@@ -844,7 +844,7 @@ class TestShapeshifterFormats {
                 .isEqualTo(run(PEOPLE, INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
-    /// The encoding on an xml reader's call is what it reads by, ahead of what the bytes carry.
+    /// The encoding on an xml read is what it reads by, ahead of what the bytes carry.
     ///
     /// @throws Exception when the parser cannot be made or run
     @Test
@@ -872,7 +872,7 @@ class TestShapeshifterFormats {
                 .isEqualTo(run(EVENTS, EVENTS_INPUT.getBytes(StandardCharsets.UTF_8)));
     }
 
-    /// A Parquet reader's call reads its bytes as they are, whatever encoding the feed declares:
+    /// A Parquet read reads its bytes as they are, whatever encoding the feed declares:
     /// nothing is said but Stroom's copy of them.
     ///
     /// @throws Exception when the fixture cannot be read
@@ -898,10 +898,10 @@ class TestShapeshifterFormats {
                 + "in order: Stroom copied " + Files.size(CITIES_INPUT) + " bytes of it to a temporary file");
     }
 
-    // A configuration whose one reader's call names an encoding
+    // A configuration whose one read names an encoding
     private static String encoded(final String project, final String encoding) {
-        assertThat(project).containsOnlyOnce("{\"call\": {");
-        return project.replace("{\"call\": {", "{\"call\": {\"encoding\": \"" + encoding + "\", ");
+        assertThat(project).containsOnlyOnce("{\"read\": {");
+        return project.replace("{\"read\": {", "{\"read\": {\"encoding\": \"" + encoding + "\", ");
     }
 
     // A configuration declaring its input in another encoding
@@ -968,16 +968,16 @@ class TestShapeshifterFormats {
         // Each line read by a reader, and what it reads dispatched by path
         final String lines = """
                 {"name": "lines", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                    "body": [{"element": {"name": "out", "body": [
                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                    "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
-                   "body": [{"call": {"function": "READER", "select": [{"parts": [{"capture": {"group": 1}}]}],
+                   "body": [{"read": {"format": "READER", "select": [{"parts": [{"capture": {"group": 1}}]}],
                              "name": "read"}},
-                    {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "read"}}]},
+                    {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]}, "mode": "read"}}]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "item", "mode": "read",
                    "match": {"path": "PATH"},
                    "body": [{"value-of": {"parts": [{"capture": {"label": "FIRST"}}, {"text": ":"},
@@ -1001,8 +1001,8 @@ class TestShapeshifterFormats {
         assertThat(whole.getFirst()).as("what the whole run writes").contains(lastRead);
         assertThat(whole.get(1)).as("what the whole run says").isEqualTo("[]");
         for (int bufferSize = longest + 1; bufferSize <= 3 * longest; bufferSize++) {
-            assertThat(run(project.replace("\"buffer_size\": 20000", "\"buffer_size\": " + bufferSize), bytes))
-                    .as("buffer_size %d", bufferSize).isEqualTo(whole);
+            assertThat(run(project.replace("\"buffer-size\": 20000", "\"buffer-size\": " + bufferSize), bytes))
+                    .as("buffer-size %d", bufferSize).isEqualTo(whole);
         }
     }
 

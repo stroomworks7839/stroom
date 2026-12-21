@@ -2,8 +2,8 @@
  "name": "nasty_xml_challenger",
  "version": 4,
  "source": {
-  "buffer_size": 100000,
-  "ignore_errors": false,
+  "buffer-size": 100000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -299,7 +299,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "detail",
+           "var-id": "detail",
            "group": 0
           }
          }
@@ -308,7 +308,7 @@
       ],
       "pattern": "&",
       "replacement": "&amp;",
-      "is_regex": false,
+      "is-regex": false,
       "name": "sqlText"
      }
     },
@@ -319,7 +319,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "sqlText",
+           "var-id": "sqlText",
            "group": 0
           }
          }
@@ -328,7 +328,7 @@
       ],
       "pattern": "<",
       "replacement": "&lt;",
-      "is_regex": false,
+      "is-regex": false,
       "name": "sqlText"
      }
     },
@@ -339,7 +339,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "sqlText",
+           "var-id": "sqlText",
            "group": 0
           }
          }
@@ -348,7 +348,7 @@
       ],
       "pattern": ">",
       "replacement": "&gt;",
-      "is_regex": false,
+      "is-regex": false,
       "name": "sqlText"
      }
     },
@@ -360,7 +360,7 @@
        },
        {
         "capture": {
-         "var_id": "batch",
+         "var-id": "batch",
          "group": 0
         }
        },
@@ -369,7 +369,7 @@
        },
        {
         "capture": {
-         "var_id": "seq",
+         "var-id": "seq",
          "group": 0
         }
        },
@@ -378,7 +378,7 @@
        },
        {
         "capture": {
-         "var_id": "name",
+         "var-id": "name",
          "group": 0
         }
        },
@@ -387,7 +387,7 @@
        },
        {
         "capture": {
-         "var_id": "tier",
+         "var-id": "tier",
          "group": 0
         }
        },
@@ -407,7 +407,7 @@
            "parts": [
             {
              "capture": {
-              "var_id": "sqlText",
+              "var-id": "sqlText",
               "group": 0
              }
             }
@@ -424,7 +424,7 @@
             },
             {
              "capture": {
-              "var_id": "sqlText",
+              "var-id": "sqlText",
               "group": 0
              }
             },
@@ -452,7 +452,7 @@
        },
        {
         "capture": {
-         "var_id": "note",
+         "var-id": "note",
          "group": 0
         }
        },
@@ -470,7 +470,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "deep",
+            "var-id": "deep",
             "group": 0
            }
           }
@@ -487,7 +487,7 @@
           },
           {
            "capture": {
-            "var_id": "deep",
+            "var-id": "deep",
             "group": 0
            }
           },

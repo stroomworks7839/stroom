@@ -2,8 +2,8 @@
  "name": "progressive_embedded_codec",
  "version": 1,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": true,
+  "buffer-size": 1000000,
+  "ignore-errors": true,
   "encoding": "UTF-8"
  },
  "templates": [
@@ -28,9 +28,9 @@
      }
     ]
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -58,9 +58,9 @@
        },
        {
         "capture": {
-         "var_id": "decoded",
+         "var-id": "decoded",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {

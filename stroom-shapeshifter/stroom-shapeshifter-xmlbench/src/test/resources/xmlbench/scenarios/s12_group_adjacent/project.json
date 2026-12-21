@@ -2,8 +2,8 @@
  "name": "s12_group_adjacent",
  "version": 5,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -28,8 +28,8 @@
       "omit-if-empty": false,
       "body": [
        {
-        "call": {
-         "function": "xml",
+        "read": {
+         "format": "xml",
          "select": [
           {
            "parts": [
@@ -50,7 +50,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "events",
+             "var-id": "events",
              "group": 0
             }
            }
@@ -67,7 +67,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "open_level",
+               "var-id": "open_level",
                "group": 0
               }
              }
@@ -108,7 +108,7 @@
            "parts": [
             {
              "capture": {
-              "var_id": "open_level",
+              "var-id": "open_level",
               "group": 0
              }
             }
@@ -123,7 +123,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "open_level",
+               "var-id": "open_level",
                "group": 0
               }
              }
@@ -213,7 +213,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "open_level",
+               "var-id": "open_level",
                "group": 0
               }
              }
@@ -253,7 +253,7 @@
              "parts": [
               {
                "capture": {
-                "var_id": "open_msgs",
+                "var-id": "open_msgs",
                 "group": 0
                }
               }
@@ -286,7 +286,7 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "msg",
+                  "var-id": "msg",
                   "group": 0
                  }
                 }

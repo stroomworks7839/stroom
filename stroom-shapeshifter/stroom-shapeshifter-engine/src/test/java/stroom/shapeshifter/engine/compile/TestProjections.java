@@ -234,18 +234,18 @@ class TestProjections {
         assertThat(run(compiled, "\"abc\"\n")).isEqualTo("abc;\n");
     }
 
-    /// A plain record dispatched into bytes past `max_depth` is stopped, and says so: what it would
+    /// A plain record dispatched into bytes past `max-depth` is stopped, and says so: what it would
     /// have dispatched is the record, not the image it does not read, which is nothing (design 52 F3).
     @Test
     void aRecordDispatchedPastMaxDepthSaysSo() {
         final Compiled compiled = compile(record("t", null, dispatch(GROUP_ZERO, "words")
-                .replace("\"mode\": \"words\"", "\"mode\": \"words\", \"max_depth\": 1"))
+                .replace("\"mode\": \"words\"", "\"mode\": \"words\", \"max-depth\": 1"))
                                           + ",\n{\"id\": \"00000000-0000-0000-0000-0000000000fd\", \"name\": \"w\","
                                           + " \"mode\": \"words\", \"match\": {\"regex\": {\"pattern\": \"[a-z]+\"}},"
                                           + " \"body\": [" + valueOf(GROUP_ZERO) + "]}");
 
         assertThat(messages(compiled, "\"abc\"\n")).extracting(Message::text).anySatisfy(message ->
-                assertThat(message).contains("max_depth of 1"));
+                assertThat(message).contains("max-depth of 1"));
     }
 
     /// A template called from a record template runs against its record, so its group 0 is the
@@ -384,15 +384,15 @@ class TestProjections {
     // The document dispatching each line, each line's text read as JSON into mode `events`
     private static final String PROJECT = """
             {"name": "paths", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
-               "body": [{"call": {"function": "fake", "select": [{"parts": [{"capture": {"group": 1}}]}],
+               "body": [{"read": {"format": "fake", "select": [{"parts": [{"capture": {"group": 1}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                                              "dispatch": "strict", "mode": "events"}},
                         {"text": "\\n"}]},
               TEMPLATES
@@ -413,12 +413,12 @@ class TestProjections {
                                  final String mode,
                                  final String test,
                                  final String body) {
-        final String match = test == null
-                ? "\"path\""
-                : "{\"path\": {}, \"conditions\": {\"test\": " + test + "}}";
+        final String conditions = test == null
+                ? ""
+                : ", \"conditions\": {\"test\": " + test + "}";
         return "{\"id\": \"" + id(name)
                + "\", \"name\": \"" + name + "\", \"mode\": \"" + mode + "\","
-               + " \"match\": " + match + ", \"body\": [" + body + "]}";
+               + " \"match\": \"path\"" + conditions + ", \"body\": [" + body + "]}";
     }
 
     // A path template's id, made from its name

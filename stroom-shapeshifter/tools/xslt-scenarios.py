@@ -21,8 +21,8 @@ def T(s): return {"text": s}
 def R(*parts): return {"parts": list(parts)}
 def lab(l): return {"capture": {"label": l}}
 def cur(): return {"capture": {"group": 0}}
-def var(v): return {"capture": {"var_id": v, "group": 0}}
-def pv(v): return {"capture": {"var_id": v}}
+def var(v): return {"capture": {"var-id": v, "group": 0}}
+def pv(v): return {"capture": {"var-id": v}}
 def get(of, key, default=None):
     g = {"of": of, "key": key}
     if default is not None: g["default"] = default
@@ -51,18 +51,19 @@ class P:
         for k in ("param", "declarations"):
             if k in kw: t[k] = kw.pop(k)
         if match is not None: t["match"] = match
+        if "conditions" in kw: t["conditions"] = kw.pop("conditions")
         if "captures" in kw: t["captures"] = kw.pop("captures")
         t["body"] = body
         assert not kw, kw
         self.templates.append(t)
         return self
     def source(self, root, inner, mode="top", declarations=None):
-        body = [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}}]
+        body = [{"read": {"format": "xml", "select": [R(cur())], "name": "events"}}]
         return self.t("document", "source", [el(root, *body, *inner(apply(R(var("events")), mode)))],
                       **({"declarations": declarations} if declarations else {}))
     def json(self):
         return {"name": self.name, "version": 5,
-                "source": {"buffer_size": 20000, "ignore_errors": False, "encoding": "utf-8"},
+                "source": {"buffer-size": 20000, "ignore-errors": False, "encoding": "utf-8"},
                 "templates": self.templates}
 
 XSL_HEAD = '<?xml version="1.0" encoding="UTF-8"?>\n<xsl:stylesheet version="2.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">\n'
@@ -329,7 +330,7 @@ def s09_key_lookup():
     p = P("s09_key_lookup")
     p.source("events", lambda a: [apply(R(var("events")), "index"), a], declarations=[decl("depts", "map")])
     p.t("user", {"path": "users.user[*]"}, [], mode="index", captures=[
-        {"name": "depts", "select": {"key-value": {"key_ref": R(lab("@id")), "value_ref": R(lab("@dept"))}}}])
+        {"name": "depts", "select": {"key-value": {"key-ref": R(lab("@id")), "value-ref": R(lab("@dept"))}}}])
     p.t("record", {"path": "record[*]"}, [el("event",
         at("user", vo(lab("user"))), at("dept", vo(get("depts", R(lab("user"))))))], mode="top")
     write(p.name, USERS, """
@@ -345,7 +346,7 @@ def s09_key_lookup():
 def s11_group_by():
     # for-each-group group-by user: the users kept in a list, totals in a map, grouped at the end.
     p = P("s11_group_by")
-    p.source("users", lambda a: [a, {"for-each-group": {"select": R(var("users")), "group_by": None, "body": [
+    p.source("users", lambda a: [a, {"for-each-group": {"select": R(var("users")), "group-by": None, "body": [
         el("user", at("name", vo(fn("groupKey"))), at("records", vo(fn("groupSize"))),
            at("bytes", vo(get("totals", R(fn("groupKey"))))))]}}],
         declarations=[decl("users", "list"), decl("totals", "map")])
@@ -427,7 +428,7 @@ def s14_count_first():
     # count(record) in the root's start tag, before any record: a first pass counts, the second writes.
     p = P("s14_count_first")
     p.t("document", "source", [
-        {"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+        {"read": {"format": "xml", "select": [R(cur())], "name": "events"}},
         apply(R(var("events")), "count"),
         el("events", at("count", vo(get({"parts": [{"size": {"of": "seen"}}]}, None) if False else {"size": {"of": "seen"}})),
            apply(R(var("events")), "top"))],
@@ -489,14 +490,14 @@ DECORATE = """
   <Event><Device><IPAddress>10.0.0.2</IPAddress></Device><User><Id>bob</Id></User><Note>kept <b>as</b> is</Note></Event>
 </Events>"""
 
-def through(sel, mode): return {"apply-templates": {"select": sel, "mode": mode, "on_no_match": "copy"}}
+def through(sel, mode): return {"apply-templates": {"select": sel, "mode": mode, "on-no-match": "copy"}}
 
 @scenario
 def s16_identity_override():
     # Decoration: everything copied through, one element rewritten (G1c). The events dispatched with
-    # on_no_match copy, as on-no-match="shallow-copy" is; the Device's FileNo found as S4 finds data.
+    # on-no-match copy, as on-no-match="shallow-copy" is; the Device's FileNo found as S4 finds data.
     p = P("s16_identity_override")
-    p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+    p.t("document", "source", [{"read": {"format": "xml", "select": [R(cur())], "name": "events"}},
                                through(R(var("events")), "top")])
     file_no = named(R(lab("Data")), "FileNo", "@Value", by="@Name")
     p.t("device", {"path": "Event[*].Device"}, [
@@ -530,11 +531,10 @@ def s16b_decorate_namespaced():
     # Copied through with its namespaces, comments, instructions and mixed content as they stood;
     # one attribute replaced where its conditions hold, and copied as it stood where they do not (G1c).
     p = P("s16b_decorate_namespaced")
-    p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+    p.t("document", "source", [{"read": {"format": "xml", "select": [R(cur())], "name": "events"}},
                                through(R(var("events")), "top")])
-    p.t("id", {"path": "entry[*].@id", "conditions": {"test": {"eq": {"left": {"ref": R(cur())},
-                                                                      "right": {"value": "1"}}}}},
-        [at("ref", vo(cur()))], mode="top")
+    p.t("id", {"path": "entry[*].@id"}, [at("ref", vo(cur()))], mode="top",
+        conditions={"test": {"eq": {"left": {"ref": R(cur())}, "right": {"value": "1"}}}})
     write(p.name, DECORATE_NAMESPACED, """
   <xsl:template match="node() | @*">
     <xsl:copy><xsl:apply-templates select="node() | @*"/></xsl:copy>
@@ -549,7 +549,7 @@ def s17_any_element():
     # by key; no route names them.
     p = P("s17_any_element")
     p.source("records", lambda a: [a])
-    p.t("record", {"path": "record[*]"}, [el("record", {"for-each": {"select": R(cur()), "as": "v", "as_key": "k",
+    p.t("record", {"path": "record[*]"}, [el("record", {"for-each": {"select": R(cur()), "as": "v", "as-key": "k",
         "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("v"))))]}})], mode="top")
     write(p.name, BATCH, """
   <xsl:template match="/batch">
@@ -572,7 +572,7 @@ def s17b_interleaved():
     p = P("s17b_interleaved")
     p.source("messages", lambda a: [a])
     p.t("message", {"path": "message[*]"}, [el("message", {"for-each": {"select": R(children(R(cur()))),
-        "as": "c", "body": [{"for-each": {"select": R(var("c")), "as": "v", "as_key": "k",
+        "as": "c", "body": [{"for-each": {"select": R(var("c")), "as": "v", "as-key": "k",
             "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("v"))))]}}]}})], mode="top")
     write(p.name, INTERLEAVED, """
   <xsl:template match="/mail">
@@ -590,7 +590,7 @@ def s17c_handed_on():
     p.source("messages", lambda a: [a])
     p.t("message", {"path": "message[*]"}, [apply(R(cur()), "fields")], mode="top")
     p.t("fields", "path", [el("message", {"for-each": {"select": R(children(R(cur()))),
-        "as": "c", "body": [{"for-each": {"select": R(var("c")), "as": "v", "as_key": "k",
+        "as": "c", "body": [{"for-each": {"select": R(var("c")), "as": "v", "as-key": "k",
             "body": [el("field", at("name", vo(var("k"))), at("value", vo(var("v"))))]}}]}})], mode="fields")
     write(p.name, INTERLEAVED, """
   <xsl:template match="/mail">
@@ -609,9 +609,9 @@ def s17d_walked_items():
     # an item keeps the order its elements' children came in (G3).
     p = P("s17d_walked_items")
     walk = lambda of, body: {"for-each": {"select": R(children(R(var(of)))), "as": "c" + of, "body": [
-        {"for-each": {"select": R(var("c" + of)), "as": "v" + of, "as_key": "k" + of, "body": body}}]}}
+        {"for-each": {"select": R(var("c" + of)), "as": "v" + of, "as-key": "k" + of, "body": body}}]}}
     field = el("field", at("name", vo(var("kvmail"))), at("value", vo(var("vvmail"))))
-    p.t("document", "source", [{"call": {"function": "xml", "select": [R(cur())], "name": "events"}},
+    p.t("document", "source", [{"read": {"format": "xml", "select": [R(cur())], "name": "events"}},
         el("messages", {"for-each": {"select": R(var("events")), "as": "mail", "body": [
             walk("mail", [el("message", walk("vmail", [field]))])]}})])
     write(p.name, INTERLEAVED, """
@@ -662,7 +662,7 @@ def s19_parse_and_walk():
     p = P("s19_parse_and_walk")
     p.source("events", lambda a: [a])
     p.t("record", {"path": "record[*]"}, [
-        {"call": {"function": "xml", "select": [R(lab("payload"))], "name": "detail"}},
+        {"read": {"format": "xml", "select": [R(lab("payload"))], "name": "detail"}},
         apply(R(var("detail")), "detail"),
         el("event", at("user", vo(lab("user"))), at("file", vo(var("file"))), at("size", vo(var("size"))))],
         mode="top", declarations=[decl("file"), decl("size")])
@@ -694,7 +694,7 @@ def s20_string_functions():
         {"format-date": {"select": [R(var("instant"))], "pattern": "dd/MM/yyyy HH:mm", "timezone": "UTC",
                          "name": "date"}},
         {"tokenize": {"select": [R(lab("path"))], "delimiter": "/", "name": "parts"}},
-        {"replace": {"select": [R(lab("path"))], "pattern": "/[^/]*$", "replacement": "", "is_regex": True,
+        {"replace": {"select": [R(lab("path"))], "pattern": "/[^/]*$", "replacement": "", "is-regex": True,
                      "name": "dir"}},
         {"substring-after": {"select": [R(lab("msg"))], "marker": "user=", "name": "after_user"}},
         {"substring-before": {"select": [R(var("after_user"))], "marker": " ", "name": "user"}},

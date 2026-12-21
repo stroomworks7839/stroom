@@ -18,7 +18,7 @@ package stroom.shapeshifter.client.component;
 
 import stroom.shapeshifter.client.model.Bodies;
 import stroom.shapeshifter.client.model.CardNote;
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.widget.button.client.LinkButton;
 import stroom.widget.text.client.Label;
 import stroom.widget.util.client.CssProperties;
@@ -39,7 +39,7 @@ public class CardList extends Composite {
     ///
     /// @param name What a nested list is called on the link that adds to it, e.g. `then`; null
     ///             for the body itself.
-    public CardList(final int[] listPath, final List<OutputNode> cards, final List<CardNote> notes,
+    public CardList(final int[] listPath, final List<Instruction> cards, final List<CardNote> notes,
                     final Body.CardActions handlers, final boolean enabled, final boolean nested,
                     final String name) {
         final FlowPanel panel = new FlowPanel();

@@ -17,7 +17,7 @@
 package stroom.shapeshifter.engine.graph;
 
 import stroom.shapeshifter.config.Cast;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.engine.value.TypedValue;
 
@@ -71,7 +71,7 @@ public sealed interface CompiledRef {
     /// travels because an author may still write one; a scalar answers to index one and to
     /// nothing else, which is what the single-valued store of design 30 did. No group travels, for the same
     /// reason it does not on [RemoteVar].
-    record Context(EngineVars var, CompiledIndex matchIndex) implements CompiledRef {
+    record Context(EngineFunction var, CompiledIndex matchIndex) implements CompiledRef {
 
     }
 

@@ -16,12 +16,11 @@
 
 package stroom.shapeshifter.engine.compile;
 
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
-import stroom.shapeshifter.format.api.FormatRegistry;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,11 +35,11 @@ class TestBytesParams {
     // test's: written callee first, so that a parameter is found handed bytes only on a later pass
     private static final String PROJECT = """
             {"name": "params", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000004", "name": "last",
                "param": [{"name": "c"}],
-               "body": [{"for-each": {"select": "list", "as": "first", "as_key": "second", "body": []}}]},
+               "body": [{"for-each": {"select": "list", "as": "first", "as-key": "second", "body": []}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "middle",
                "param": [{"name": "b"}, {"name": "first"}],
                "body": [{"if": {"test": {"exists": {"select": @b}},
@@ -75,7 +74,7 @@ class TestBytesParams {
 
         assertThat(params.isBytes(source, ref("@second"))).isFalse();
         // Beside other parts, bytes are text
-        assertThat(params.isBytes(source, ref("{\"parts\": [{\"text\": \"x\"}, {\"capture\": {\"var_id\": "
+        assertThat(params.isBytes(source, ref("{\"parts\": [{\"text\": \"x\"}, {\"capture\": {\"var-id\": "
                                               + "\"first\"}}]}"))).isFalse();
         assertThat(params.isBytes(source, ref("{\"parts\": [{\"size\": {\"of\": \"first\"}}]}"))).isFalse();
         assertThat(params.isBytes(source, ref("{\"parts\": [{\"capture\": {\"group\": 1}}]}"))).isFalse();
@@ -134,7 +133,7 @@ class TestBytesParams {
 
     // What a configuration hands bytes, with no format to read
     private static BytesParams params(final Project project) {
-        return BytesParams.of(project, Reads.of(project.templates(), FormatRegistry.EMPTY));
+        return BytesParams.of(project, Reads.of(project.templates()));
     }
 
     private static Project project(final String body) {
@@ -149,11 +148,11 @@ class TestBytesParams {
     // A reference written as JSON, its `@name` a reference to the name read whole
     private static RefExpression ref(final String json) {
         final String project = PROJECT.replace("BODY", "[{\"value-of\": " + expand(json) + "}]");
-        return ((OutputNode.ValueOf) template(ProjectReader.read(expand(project)),
+        return ((Instruction.ValueOf) template(ProjectReader.read(expand(project)),
                 "source").body().getFirst()).select();
     }
 
     private static String expand(final String json) {
-        return json.replaceAll("@(\\w+)", "{\"parts\": [{\"capture\": {\"var_id\": \"$1\"}}]}");
+        return json.replaceAll("@(\\w+)", "{\"parts\": [{\"capture\": {\"var-id\": \"$1\"}}]}");
     }
 }

@@ -19,8 +19,8 @@ package stroom.shapeshifter.client.model;
 import stroom.shapeshifter.client.component.Regex;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
@@ -55,7 +55,7 @@ class SampleExperimentTest {
                         List.of(new Declaration("k", Declaration.Type.SCALAR, null))),
                 List.of(new CaptureBinding("k", new CaptureBinding.CaptureSource.Group(1), null))),
                 new MatchLimits(1, 3, null)),
-                List.of(new OutputNode.Text("x")));
+                List.of(new Instruction.Text("x")));
         final Project project = new Project("p", 3, null, List.of(rich), null);
 
         final Project experiment = Templates.experiment(project, rich);

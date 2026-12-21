@@ -2,8 +2,8 @@
   "name": "014_simple_regex_min_match_FAIL",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -91,7 +91,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -114,7 +114,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -144,8 +144,8 @@
           "pattern": "^([0-9]+) \\[([^\\]]*)\\] (.*)$"
         }
       },
-      "match_limits": {
-        "min_match": 1
+      "match-limits": {
+        "min-match": 1
       },
       "body": [
         {

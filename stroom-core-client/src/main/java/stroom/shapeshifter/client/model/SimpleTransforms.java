@@ -16,22 +16,22 @@
 
 package stroom.shapeshifter.client.model;
 
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.Abs;
-import stroom.shapeshifter.config.OutputNode.Add;
-import stroom.shapeshifter.config.OutputNode.Ceiling;
-import stroom.shapeshifter.config.OutputNode.Divide;
-import stroom.shapeshifter.config.OutputNode.Floor;
-import stroom.shapeshifter.config.OutputNode.LowerCase;
-import stroom.shapeshifter.config.OutputNode.Mod;
-import stroom.shapeshifter.config.OutputNode.Multiply;
-import stroom.shapeshifter.config.OutputNode.NormalizeSpace;
-import stroom.shapeshifter.config.OutputNode.Number;
-import stroom.shapeshifter.config.OutputNode.Round;
-import stroom.shapeshifter.config.OutputNode.StringLength;
-import stroom.shapeshifter.config.OutputNode.Subtract;
-import stroom.shapeshifter.config.OutputNode.Trim;
-import stroom.shapeshifter.config.OutputNode.UpperCase;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.Abs;
+import stroom.shapeshifter.config.Instruction.Add;
+import stroom.shapeshifter.config.Instruction.Ceiling;
+import stroom.shapeshifter.config.Instruction.Divide;
+import stroom.shapeshifter.config.Instruction.Floor;
+import stroom.shapeshifter.config.Instruction.LowerCase;
+import stroom.shapeshifter.config.Instruction.Mod;
+import stroom.shapeshifter.config.Instruction.Multiply;
+import stroom.shapeshifter.config.Instruction.NormalizeSpace;
+import stroom.shapeshifter.config.Instruction.Number;
+import stroom.shapeshifter.config.Instruction.Round;
+import stroom.shapeshifter.config.Instruction.StringLength;
+import stroom.shapeshifter.config.Instruction.Subtract;
+import stroom.shapeshifter.config.Instruction.Trim;
+import stroom.shapeshifter.config.Instruction.UpperCase;
 import stroom.shapeshifter.config.RefExpression;
 
 import java.util.List;
@@ -54,7 +54,7 @@ public final class SimpleTransforms {
     ///
     /// @param node The node.
     /// @return True where one form can edit it.
-    public static boolean isSimple(final OutputNode node) {
+    public static boolean isSimple(final Instruction node) {
         return node instanceof Trim
                || node instanceof LowerCase
                || node instanceof UpperCase
@@ -76,7 +76,7 @@ public final class SimpleTransforms {
     ///
     /// @param node One of the eight.
     /// @return Its selects, in order.
-    public static List<RefExpression> selectsOf(final OutputNode node) {
+    public static List<RefExpression> selectsOf(final Instruction node) {
         if (node instanceof Trim t) {
             return t.select();
         } else if (node instanceof LowerCase l) {
@@ -115,7 +115,7 @@ public final class SimpleTransforms {
     ///
     /// @param node One of the eight.
     /// @return The name, or null.
-    public static String nameOf(final OutputNode node) {
+    public static String nameOf(final Instruction node) {
         if (node instanceof Trim t) {
             return t.name();
         } else if (node instanceof LowerCase l) {
@@ -156,7 +156,7 @@ public final class SimpleTransforms {
     /// @param selects What it reads.
     /// @param name    What the result is called, or null to write it straight out.
     /// @return The node.
-    public static OutputNode build(final String kind, final List<RefExpression> selects,
+    public static Instruction build(final String kind, final List<RefExpression> selects,
                                    final String name) {
         switch (kind) {
             case "trim":
@@ -219,7 +219,7 @@ public final class SimpleTransforms {
     ///
     /// @param node One of the eight.
     /// @return True where the engine would accept it.
-    public static boolean arityHolds(final OutputNode node) {
+    public static boolean arityHolds(final Instruction node) {
         final int selects = selectsOf(node).size();
         switch (arity(Instructions.kind(node))) {
             case ONE:

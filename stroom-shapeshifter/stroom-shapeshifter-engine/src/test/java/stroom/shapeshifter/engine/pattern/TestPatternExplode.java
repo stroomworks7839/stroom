@@ -17,12 +17,12 @@
 package stroom.shapeshifter.engine.pattern;
 
 import stroom.shapeshifter.config.Condition;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.config.Template.RegexFlags;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.ProjectJson;
 import stroom.shapeshifter.engine.ProjectReader;
@@ -109,7 +109,7 @@ class TestPatternExplode {
             case final Condition.Matches matches ->
                 found.put(where + " matches " + matches.pattern(),
                         new Found(where, matches.pattern(), RegexFlags.none(), Encoding.UTF_8));
-            case final OutputNode.Replace replace -> {
+            case final Instruction.Replace replace -> {
                 if (replace.isRegex()) {
                     found.put(where + " replace " + replace.pattern(),
                             new Found(where, replace.pattern(), RegexFlags.none(), Encoding.UTF_8));

@@ -39,7 +39,7 @@ class TestStructure {
     private static String project(final String body) {
         return """
                 {"name": "structure", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root",
                    "declarations": [{"name": "flag", "type": "scalar"}, {"name": "v", "type": "scalar"}],
@@ -77,7 +77,7 @@ class TestStructure {
         assertThat(Shapeshifter.compile(ProjectReader.read(project(APPLY)))).isNotNull();
         final String variable = project(
                 "{\"variable\": {\"name\": \"v\", \"body\": [{\"text\": \"x\"}]}}, "
-                + "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"v\", \"group\": 0}}]}}, "
+                + "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"v\", \"group\": 0}}]}}, "
                 + APPLY);
         assertThat(Shapeshifter.compile(ProjectReader.read(variable))).isNotNull();
     }
@@ -87,7 +87,7 @@ class TestStructure {
     void captureReadInATemplateTheDocumentTemplateCallsIsACompileError() {
         final String helper = """
                 {"name": "e37", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root",
                    "declarations": [{"name": "flag", "type": "scalar"}, {"name": "v", "type": "scalar"}],
@@ -143,7 +143,7 @@ class TestStructure {
         final String conditional = project("""
                 {"variable": {"name": "flag", "body": [{"text": "yes"}]}},
                 {"element": {"name": "e", "body": [
-                   {"if": {"test": {"exists": {"select": {"parts": [{"capture": {"var_id": "flag", "group": 0}}]}}},
+                   {"if": {"test": {"exists": {"select": {"parts": [{"capture": {"var-id": "flag", "group": 0}}]}}},
                            "then": [{"attribute": {"name": "when", "body": [{"text": "yes"}]}}]}},
                    {"text": "content"}]}}""");
         assertThat(Shapeshifter.compile(ProjectReader.read(conditional))).isNotNull();
@@ -165,7 +165,7 @@ class TestStructure {
         // adds an attribute to it. Only the run knows the order, so only the sink can refuse.
         final String json = """
                 {"name": "runtime", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root",
                    "declarations": [{"name": "flag", "type": "scalar"}, {"name": "v", "type": "scalar"}],

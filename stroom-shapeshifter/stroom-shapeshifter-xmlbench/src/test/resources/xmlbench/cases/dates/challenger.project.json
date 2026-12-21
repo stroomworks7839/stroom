@@ -2,8 +2,8 @@
  "name": "dates_challenger",
  "version": 4,
  "source": {
-  "buffer_size": 100000,
-  "ignore_errors": false,
+  "buffer-size": 100000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -130,7 +130,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "t_ts",
+           "var-id": "t_ts",
            "group": 0
           }
          }
@@ -178,7 +178,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "t_sys",
+           "var-id": "t_sys",
            "group": 0
           }
          }
@@ -216,7 +216,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "t_ep",
+           "var-id": "t_ep",
            "group": 0
           }
          }
@@ -237,7 +237,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "t_recv",
+           "var-id": "t_recv",
            "group": 0
           }
          }
@@ -247,7 +247,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "t_ts",
+           "var-id": "t_ts",
            "group": 0
           }
          }
@@ -266,7 +266,7 @@
         "parts": [
          {
           "capture": {
-           "var_id": "t_ts",
+           "var-id": "t_ts",
            "group": 0
           }
          }

@@ -62,7 +62,7 @@ class TestMalformedBytes {
     private static String run(final String pattern, final byte subject) {
         final String json = """
                 {"name": "t", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "match": "source",
@@ -76,7 +76,7 @@ class TestMalformedBytes {
                    "captures": [{"name": "field", "select": {"group": 1}}],
                    "body": [
                      {"if": {"test": {"matches": {
-                         "select": {"parts": [{"capture": {"var_id": "field", "group": 0}}]},
+                         "select": {"parts": [{"capture": {"var-id": "field", "group": 0}}]},
                          "pattern": "%1$s"}},
                        "then": [{"text": "yes"}]}}]}]}
                 """.formatted(pattern);

@@ -18,20 +18,20 @@ package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Condition;
-import stroom.shapeshifter.config.EngineVars;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.Choose;
-import stroom.shapeshifter.config.OutputNode.Element;
-import stroom.shapeshifter.config.OutputNode.ForEach;
-import stroom.shapeshifter.config.OutputNode.ForEachGroup;
-import stroom.shapeshifter.config.OutputNode.If;
-import stroom.shapeshifter.config.OutputNode.Order;
-import stroom.shapeshifter.config.OutputNode.Sort;
-import stroom.shapeshifter.config.OutputNode.Switch;
-import stroom.shapeshifter.config.OutputNode.SwitchCase;
-import stroom.shapeshifter.config.OutputNode.Text;
-import stroom.shapeshifter.config.OutputNode.ValueOf;
-import stroom.shapeshifter.config.OutputNode.WhenBranch;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.Choose;
+import stroom.shapeshifter.config.Instruction.Element;
+import stroom.shapeshifter.config.Instruction.ForEach;
+import stroom.shapeshifter.config.Instruction.ForEachGroup;
+import stroom.shapeshifter.config.Instruction.If;
+import stroom.shapeshifter.config.Instruction.Order;
+import stroom.shapeshifter.config.Instruction.Sort;
+import stroom.shapeshifter.config.Instruction.Switch;
+import stroom.shapeshifter.config.Instruction.SwitchCase;
+import stroom.shapeshifter.config.Instruction.Text;
+import stroom.shapeshifter.config.Instruction.ValueOf;
+import stroom.shapeshifter.config.Instruction.WhenBranch;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -52,14 +52,14 @@ class BodiesTest {
     private static final Text B = new Text("b");
     private static final Text C = new Text("c");
     private static final Condition FIRST = new Condition.IsFirst();
-    private static final List<OutputNode> BODY = List.of(
+    private static final List<Instruction> BODY = List.of(
             A,
             new If(FIRST, List.of(B)),
             new Choose(List.of(new WhenBranch(FIRST, List.of(C))), List.of(new Element("e", null, false, List.of(A)))));
 
     @Test
     void aListIsIteratedWhereAForEachOrAGroupingHoldsItAtAnyDepth() {
-        final List<OutputNode> body = List.of(
+        final List<Instruction> body = List.of(
                 A,
                 new ForEach(ProjectJson.readRefOrName("xs"), "x", null, List.of(),
                         List.of(new If(FIRST, List.of(B)))),
@@ -91,7 +91,7 @@ class BodiesTest {
 
     @Test
     void rewritesReachBranchesAndKeepHeads() {
-        List<OutputNode> next = Bodies.insert(BODY, Bodies.path("1.0"), 0, C);
+        List<Instruction> next = Bodies.insert(BODY, Bodies.path("1.0"), 0, C);
         assertThat(((If) next.get(1)).then()).containsExactly(C, B);
         assertThat(((If) next.get(1)).test()).isEqualTo(FIRST);
         next = Bodies.replace(next, Bodies.path("2.1.0.0.0"), new ValueOf(ProjectJson.readRefOrName("x")));
@@ -135,7 +135,7 @@ class BodiesTest {
         assertThat(Bodies.moveTo(BODY, Bodies.path("1"), Bodies.path(""), 0))
                 .containsExactly(BODY.get(1), A, BODY.get(2));
         // Into another list: out of the top level and into the if's body, before b.
-        final List<OutputNode> into = Bodies.moveTo(BODY, Bodies.path("0"), Bodies.path("1.0"), 0);
+        final List<Instruction> into = Bodies.moveTo(BODY, Bodies.path("0"), Bodies.path("1.0"), 0);
         assertThat(into).hasSize(2);
         assertThat(Bodies.list(into, Bodies.path("0.0"))).containsExactly(A, B);
     }
@@ -462,7 +462,7 @@ class BodiesTest {
                 ProjectJson.readRefOrName("fallback"),
                 RefExpression.group(1),
                 new RefExpression(List.of(RefPart.Capture.label("when"))),
-                new RefExpression(List.of(new RefPart.Counter(EngineVars.MATCH_COUNT, null))),
+                new RefExpression(List.of(new RefPart.Counter(EngineFunction.MATCH_COUNT, null))),
                 new RefExpression(List.of(new RefPart.Capture(
                         "bytes", 0, new MatchIndex(0, false, false, "i", null)))),
                 new RefExpression(List.of(new RefPart.Accessor(
@@ -508,7 +508,7 @@ class BodiesTest {
         assertThat(Instructions.read("bytes[i]")).isEqualTo(byVariable);
 
         final RefExpression byCounter = new RefExpression(List.of(new RefPart.Capture(
-                "heading", 0, new MatchIndex(0, false, false, null, EngineVars.MATCH_COUNT))));
+                "heading", 0, new MatchIndex(0, false, false, null, EngineFunction.MATCH_COUNT))));
         assertThat(Instructions.spell(byCounter)).isEqualTo("heading[matchCount()]");
         assertThat(Instructions.read("heading[matchCount()]")).isEqualTo(byCounter);
 
@@ -523,7 +523,7 @@ class BodiesTest {
                 new RefPart.Capture("v", 0, new MatchIndex(0, false, true, null, null)))));
         // The parens tell the keyword from the function of that name.
         assertThat(Instructions.read("v[last()]")).isEqualTo(new RefExpression(List.of(
-                new RefPart.Capture("v", 0, new MatchIndex(0, false, false, null, EngineVars.LAST)))));
+                new RefPart.Capture("v", 0, new MatchIndex(0, false, false, null, EngineFunction.LAST)))));
 
         // A variable named for the keyword has no subscript to be spelt in, so the wire keeps it.
         assertThat(Instructions.spell(new RefExpression(List.of(new RefPart.Capture(

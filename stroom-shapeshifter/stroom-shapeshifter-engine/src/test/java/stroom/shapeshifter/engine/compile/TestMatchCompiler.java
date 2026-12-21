@@ -77,19 +77,19 @@ class TestMatchCompiler {
     /// the reader's format and options as a read's JSON named them, the template's match and the rest
     /// of its object as given.
     private static String project(final String reader, final String match, final String rest) {
-        final String call = reader.replace("{\"format\": ",
-                "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"events\", \"function\": ");
+        final String read = reader.replace("{\"format\": ",
+                "{\"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}], \"name\": \"events\", \"format\": ");
         return """
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": %s},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                   "body": [{"read": %s},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": %s%s}]}
-                """.formatted(call, match, rest);
+                """.formatted(read, match, rest);
     }
 
     /// [#project(String, String, String)] reading JSON.
@@ -153,22 +153,22 @@ class TestMatchCompiler {
         // group 0 they read of the record.
         compile("""
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                       "name": "events"}},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": "path", "body": [{"call-template": {"name": "emit"}}]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "emit",
                    "body": [{"value-of": {"parts": [{"capture": {"group": 0}}]}}]}]}
                 """);
-        compile(project("{\"path\": {}, \"conditions\": {\"test\": {\"eq\": {"
+        compile(project("\"path\"", ", \"conditions\": {\"test\": {\"eq\": {"
                         + "\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 0}}]}, "
-                        + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}}}",
-                ", \"body\": [" + label("a") + "]"));
+                        + "\"as\": \"string\"}, \"right\": {\"value\": \"x\", \"as\": \"string\"}}}}"
+                        + ", \"body\": [" + label("a") + "]"));
 
         // The call is taken to read both, as the callee may; the conditions read the record
         assertThat(records).containsExactly(true, true);
@@ -181,12 +181,12 @@ class TestMatchCompiler {
         // only a label is told it reads no image.
         compile("""
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                       "name": "events"}},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": "path", "body": [%s]}]}
@@ -199,7 +199,7 @@ class TestMatchCompiler {
     void aFormatWithNoReaderIsRefusedByName() {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project("\"path\"", ""))))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown function or format: 'json' (no functions or formats are registered)");
+                .hasMessage("Template 'source' reads with json, which is no format this build has");
     }
 
     @Test
@@ -264,10 +264,10 @@ class TestMatchCompiler {
     }
 
     @Test
-    void aParquetCallWithOnlyJsonRegisteredIsRefusedByName() {
+    void aParquetReadWithOnlyJsonRegisteredIsRefusedByName() {
         assertThatThrownBy(() -> compile(project("{\"format\": \"parquet\"}", "\"path\"", "")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown function or format: 'parquet'");
+                .hasMessage("Template 'source' reads with parquet, which is no format this build has");
     }
 
     @Test
@@ -275,12 +275,12 @@ class TestMatchCompiler {
         // A record template's open table must not stay open for the template after it.
         assertThatThrownBy(() -> compile("""
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                       "name": "events"}},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                                                  "mode": "records"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "people", "mode": "records",
                    "match": "path", "body": [%s]},

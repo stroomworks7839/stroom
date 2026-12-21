@@ -59,7 +59,7 @@ class TestStoryFixtureCopy {
     private static final String FIXTURE = "projects/strict_kv/project.json";
 
     /// The canonical model of `strict_kv` as the stories were written against it.
-    private static final String EXPECTED_DIGEST = "65b0923f47e4c543";
+    private static final String EXPECTED_DIGEST = "b743f1afbc2a08f8";
 
     @Test
     void strictKvHasNotDriftedFromTheCopyTheWorkbenchStoriesHold() {

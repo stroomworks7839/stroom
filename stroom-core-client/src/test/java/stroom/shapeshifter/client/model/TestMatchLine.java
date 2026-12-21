@@ -17,12 +17,10 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.MatchExpression;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Route;
-import stroom.shapeshifter.config.Template.RegexFlags;
 
 import org.junit.jupiter.api.Test;
-
-import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

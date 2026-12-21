@@ -67,7 +67,7 @@ so when a phase of the port makes one work the build breaks until the line is pr
   original takes any name in document order, and each nested element walked as a map, and `win_sec_xml_native`, whose 55 regex extractors are reads of `System` and of each
   `Data` by its name, its 32 KB body the original's. `xml_in_json_string_native` sends the JSON
   string to an `xml` mode where 1e left it to the byte path, over the same input and under
-  `ignore_errors`, where the original is not: the second
+  `ignore-errors`, where the original is not: the second
   payload's bare `&` is no XML, which the byte path read and the reader refuses, so that record
   is an error and its golden the original's without its fields. And `xml_markup_in_values` is
   the phase's reason: CDATA, a comment and entities in the values, a namespace prefix beside a

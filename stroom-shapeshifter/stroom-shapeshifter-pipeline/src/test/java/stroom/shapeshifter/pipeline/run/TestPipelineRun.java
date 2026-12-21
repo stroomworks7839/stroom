@@ -42,15 +42,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TestPipelineRun {
 
     // A call of the document's input as JSON, and a dispatch of its events
-    private static final String READ = "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\":"
+    private static final String READ = "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\":"
                                        + " [{\"capture\": {\"group\": 0}}]}], \"name\": \"events\"}},"
                                        + " {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
-                                       + " {\"var_id\": \"events\"}}]}, \"mode\": \"records\"}}";
+                                       + " {\"var-id\": \"events\"}}]}, \"mode\": \"records\"}}";
 
     // A document whose body is BODY, its records' `n` written
     private static final String PROJECT = """
             {"name": "launched", "version": 5,
-             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": BODY},

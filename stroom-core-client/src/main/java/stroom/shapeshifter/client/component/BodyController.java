@@ -30,17 +30,17 @@ import stroom.shapeshifter.client.model.TraceModel;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyTemplates;
+import stroom.shapeshifter.config.Instruction.Choose;
+import stroom.shapeshifter.config.Instruction.Holder;
+import stroom.shapeshifter.config.Instruction.Switch;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
-import stroom.shapeshifter.config.OutputNode.Choose;
-import stroom.shapeshifter.config.OutputNode.Holder;
-import stroom.shapeshifter.config.OutputNode.Switch;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.ParamDecl;
+import stroom.shapeshifter.shared.ShapeshifterTrace;
 import stroom.shapeshifter.shared.ShapeshifterTrace.Frame;
-import stroom.shapeshifter.shared.ShapeshifterTrace.Instruction;
 import stroom.widget.component.client.Contexts;
 import stroom.widget.component.client.Controller;
 
@@ -82,7 +82,7 @@ public class BodyController extends Controller {
 
     private ProjectHost host;
     private String templateId;
-    private List<OutputNode> body = List.of();
+    private List<Instruction> body = List.of();
     // Whether the list is the conditions' let rather than the body (design 51 §6.4): its cards are
     // transforms binding names, and the run says nothing of them
     private boolean let;
@@ -150,7 +150,7 @@ public class BodyController extends Controller {
             dropDraft();
         }
         applyReadOnly();
-        // What the reader calls cost is the compile's word, not the run's, and a let has none
+        // What the reads cost is the compile's word, not the run's, and a let has none
         view.setBody(body, let
                 ? List.of()
                 : notes(template), let || template == null
@@ -170,14 +170,14 @@ public class BodyController extends Controller {
             return notes;
         }
         final long frame = annotationFrame(trace, template);
-        final List<Instruction> wrote = frame < 0
+        final List<ShapeshifterTrace.Instruction> wrote = frame < 0
                 ? List.of()
                 : trace.instructions(frame);
         final List<Frame> children = frame < 0
                 ? List.of()
                 : trace.children(frame);
         for (int i = 0; i < template.body().size(); i++) {
-            final OutputNode node = template.body().get(i);
+            final Instruction node = template.body().get(i);
             final StringBuilder text = new StringBuilder();
             long descendTo = -1;
             if (node instanceof ApplyTemplates apply) {
@@ -213,7 +213,7 @@ public class BodyController extends Controller {
                     text.append(dispatch.name().toLowerCase(Locale.ROOT));
                 }
             }
-            for (final Instruction instruction : wrote) {
+            for (final ShapeshifterTrace.Instruction instruction : wrote) {
                 if (instruction.getIndex() == i) {
                     if (text.length() > 0) {
                         text.append(" · ");
@@ -253,7 +253,7 @@ public class BodyController extends Controller {
         return Colours.hue(index);
     }
 
-    private void apply(final List<OutputNode> next) {
+    private void apply(final List<Instruction> next) {
         final Template template = host.template(templateId);
         if (template == null || readOnly) {
             return;
@@ -262,7 +262,7 @@ public class BodyController extends Controller {
     }
 
     // The cards the list shows of a template: its conditions' let, or its body
-    private List<OutputNode> cards(final Template template) {
+    private List<Instruction> cards(final Template template) {
         if (template == null) {
             return List.of();
         }
@@ -275,7 +275,7 @@ public class BodyController extends Controller {
     }
 
     // The template with the list's cards changed
-    private Template withCards(final Template template, final List<OutputNode> next) {
+    private Template withCards(final Template template, final List<Instruction> next) {
         return let
                 ? Templates.withLet(template, next)
                 : Templates.withBody(template, next);
@@ -305,7 +305,7 @@ public class BodyController extends Controller {
                 names.add(param.name());
             }
         }
-        for (final EngineVars function : EngineVars.values()) {
+        for (final EngineFunction function : EngineFunction.values()) {
             names.add(function.spelling());
         }
         return new ArrayList<>(names);
@@ -388,7 +388,7 @@ public class BodyController extends Controller {
             return;
         }
         final String at = shift.path(path);
-        final OutputNode node = Bodies.get(body, Bodies.path(at));
+        final Instruction node = Bodies.get(body, Bodies.path(at));
         if (node == null) {
             return;
         }
@@ -414,7 +414,7 @@ public class BodyController extends Controller {
         editing.focus(kind);
     }
 
-    // The formats a call may name as a reader, told to the card while it is still the one open
+    // The formats a read may name, told to the card while it is still the one open
     private void tellFormats(final InstructionEditController card) {
         host.formats(told -> {
             if (editing == card) {
@@ -452,7 +452,7 @@ public class BodyController extends Controller {
         }
         final String list = shift.path(listPath);
         final int at = shift.index(listPath, index);
-        final List<OutputNode> cards = Bodies.list(body, Bodies.path(list));
+        final List<Instruction> cards = Bodies.list(body, Bodies.path(list));
         if (cards == null || at > cards.size()) {
             return;
         }
@@ -541,7 +541,7 @@ public class BodyController extends Controller {
         if (editing.isAuto()) {
             return takeLine();
         }
-        final OutputNode written = editing.write();
+        final Instruction written = editing.write();
         if (written == null) {
             return null;
         }
@@ -572,7 +572,7 @@ public class BodyController extends Controller {
     // arrives — and can be taken back — as one thing (design 47 A, ruled 2026-11-17). An empty
     // line is no cards, and nothing to tell anyone about.
     private Shift takeLine() {
-        final List<OutputNode> cards = lineCards("");
+        final List<Instruction> cards = lineCards("");
         if (cards == null) {
             // The line stays open to be put right
             return null;
@@ -583,7 +583,7 @@ public class BodyController extends Controller {
         if (cards.isEmpty()) {
             return Shift.NONE;
         }
-        List<OutputNode> next = body;
+        List<Instruction> next = body;
         for (int i = 0; i < cards.size(); i++) {
             next = Bodies.insert(next, list, index + i, cards.get(i));
         }
@@ -595,7 +595,7 @@ public class BodyController extends Controller {
 
     // The cards the open line describes, or null after saying why it describes none: a ${…}
     // that is not a reference.
-    private List<OutputNode> lineCards(final String prefix) {
+    private List<Instruction> lineCards(final String prefix) {
         try {
             return Instructions.cards(editing.getLine());
         } catch (final ConfigException e) {
@@ -606,11 +606,11 @@ public class BodyController extends Controller {
 
     // The draft, into the body. The editor goes first: the edit redraws the cards, and they
     // are to be drawn without it.
-    private void take(final OutputNode written, final boolean refocus) {
+    private void take(final Instruction written, final boolean refocus) {
         final String path = editingPath;
         final String list = editingList;
         final int index = editingIndex;
-        final OutputNode original = editing.getOriginal();
+        final Instruction original = editing.getOriginal();
         dropDraft();
         if (path != null) {
             if (!written.equals(original)) {
@@ -674,8 +674,8 @@ public class BodyController extends Controller {
             return;
         }
         final String id = templateId;
-        final List<OutputNode> was = body;
-        final List<OutputNode> next = left();
+        final List<Instruction> was = body;
+        final List<Instruction> next = left();
         dropDraft();
         if (next != null) {
             Scheduler.get().scheduleDeferred(() -> {
@@ -695,27 +695,27 @@ public class BodyController extends Controller {
         if (editing.isAuto()) {
             return !editing.getLine().isEmpty();
         }
-        final OutputNode written = editing.writeQuietly();
+        final Instruction written = editing.writeQuietly();
         return written == null || !written.equals(editing.getOriginal());
     }
 
     // What the body would be with the draft taken as it stands, or null where it cannot be
     // written, would drop what a holder holds, or changes nothing.
-    private List<OutputNode> left() {
+    private List<Instruction> left() {
         if (editing.isAuto()) {
             // Left rather than taken, it cannot stay open: it is said that it was not added
-            final List<OutputNode> cards = lineCards("The line was not added. ");
+            final List<Instruction> cards = lineCards("The line was not added. ");
             if (cards == null || cards.isEmpty()) {
                 return null;
             }
-            List<OutputNode> next = body;
+            List<Instruction> next = body;
             for (int i = 0; i < cards.size(); i++) {
                 next = Bodies.insert(next, Bodies.path(editingList), editingIndex + i, cards.get(i));
             }
             return next;
         }
-        final OutputNode written = editing.writeQuietly();
-        final OutputNode original = editing.getOriginal();
+        final Instruction written = editing.writeQuietly();
+        final Instruction original = editing.getOriginal();
         if (written == null || Bodies.held(written) < Bodies.held(original)) {
             return null;
         }
@@ -738,7 +738,7 @@ public class BodyController extends Controller {
         if (editingPath != null) {
             return Objects.equals(Bodies.get(body, Bodies.path(editingPath)), editing.getOriginal());
         }
-        final List<OutputNode> list = Bodies.list(body, Bodies.path(editingList));
+        final List<Instruction> list = Bodies.list(body, Bodies.path(editingList));
         return list != null && editingIndex <= list.size();
     }
 
@@ -753,7 +753,7 @@ public class BodyController extends Controller {
             return;
         }
         final int[] nodePath = Bodies.path(shift.path(path));
-        final OutputNode node = Bodies.get(body, nodePath);
+        final Instruction node = Bodies.get(body, nodePath);
         if (node == null) {
             return;
         }
@@ -778,7 +778,7 @@ public class BodyController extends Controller {
         final int[] list = Bodies.parent(nodePath);
         final int index = nodePath[nodePath.length - 1];
         apply(Bodies.remove(body, nodePath));
-        final List<OutputNode> left = Bodies.list(body, list);
+        final List<Instruction> left = Bodies.list(body, list);
         if (left == null) {
             return;
         }
@@ -794,7 +794,7 @@ public class BodyController extends Controller {
             return;
         }
         final int[] from = Bodies.path(shift.path(path));
-        final List<OutputNode> next = Bodies.move(body, from, by);
+        final List<Instruction> next = Bodies.move(body, from, by);
         if (next != body) {
             apply(next);
             // The keyboard goes with the row, so that it can be moved again
@@ -812,7 +812,7 @@ public class BodyController extends Controller {
         }
         // A row dragged somewhere else: the selection is not followed there
         view.select(null);
-        final List<OutputNode> next = Bodies.moveTo(body, Bodies.path(shift.path(fromPath)),
+        final List<Instruction> next = Bodies.moveTo(body, Bodies.path(shift.path(fromPath)),
                 Bodies.path(shift.path(toListPath)), shift.index(toListPath, index));
         if (next != body) {
             apply(next);
@@ -827,7 +827,7 @@ public class BodyController extends Controller {
             return;
         }
         final int[] nodePath = Bodies.path(shift.path(path));
-        final OutputNode node = Bodies.get(body, nodePath);
+        final Instruction node = Bodies.get(body, nodePath);
         if (readOnly || !(node instanceof Holder holder) || !Bodies.branchIsOwn(holder, branch)) {
             return;
         }
@@ -864,7 +864,7 @@ public class BodyController extends Controller {
             return;
         }
         final int[] nodePath = Bodies.path(shift.path(path));
-        final OutputNode node = Bodies.get(body, nodePath);
+        final Instruction node = Bodies.get(body, nodePath);
         if (readOnly) {
             return;
         }
@@ -901,7 +901,7 @@ public class BodyController extends Controller {
             return;
         }
         final int[] nodePath = Bodies.path(shift.path(path));
-        final OutputNode node = Bodies.get(body, nodePath);
+        final Instruction node = Bodies.get(body, nodePath);
         if (readOnly || !(node instanceof Holder holder) || !Bodies.branchIsOwn(holder, branch)) {
             return;
         }

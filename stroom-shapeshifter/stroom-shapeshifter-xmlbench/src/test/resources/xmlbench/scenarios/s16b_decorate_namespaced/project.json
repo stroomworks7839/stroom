@@ -2,8 +2,8 @@
  "name": "s16b_decorate_namespaced",
  "version": 5,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -13,8 +13,8 @@
    "match": "source",
    "body": [
     {
-     "call": {
-      "function": "xml",
+     "read": {
+      "format": "xml",
       "select": [
        {
         "parts": [
@@ -35,14 +35,14 @@
        "parts": [
         {
          "capture": {
-          "var_id": "events",
+          "var-id": "events",
           "group": 0
          }
         }
        ]
       },
       "mode": "top",
-      "on_no_match": "copy"
+      "on-no-match": "copy"
      }
     }
    ]
@@ -52,8 +52,8 @@
    "name": "id",
    "mode": "top",
    "match": {
-    "path": "entry[*].@id",
-    "conditions": {
+    "path": "entry[*].@id"
+   }, "conditions": {
      "test": {
       "eq": {
        "left": {
@@ -72,8 +72,7 @@
        }
       }
      }
-    }
-   },
+    },
    "body": [
     {
      "attribute": {

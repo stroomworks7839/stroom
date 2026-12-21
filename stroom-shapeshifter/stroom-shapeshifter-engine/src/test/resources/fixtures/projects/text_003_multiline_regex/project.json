@@ -3,8 +3,8 @@
   "version": 3,
   "source": {
     "dispatch": "lax",
-    "buffer_size": 5000000,
-    "ignore_errors": false,
+    "buffer-size": 5000000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -92,7 +92,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -115,7 +115,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -262,7 +262,7 @@
                     },
                     {
                       "capture": {
-                        "var_id": "typeText",
+                        "var-id": "typeText",
                         "group": 0
                       }
                     },
@@ -280,7 +280,7 @@
                     },
                     {
                       "capture": {
-                        "var_id": "nodeText",
+                        "var-id": "nodeText",
                         "group": 0
                       }
                     },
@@ -329,7 +329,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "data_type_body",
+                        "var-id": "data_type_body",
                         "group": 0
                       }
                     }
@@ -346,7 +346,7 @@
                     },
                     {
                       "capture": {
-                        "var_id": "typeText",
+                        "var-id": "typeText",
                         "group": 0
                       }
                     },
@@ -361,7 +361,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "data_type_body",
+                        "var-id": "data_type_body",
                         "group": 0
                       }
                     }
@@ -389,7 +389,7 @@
                     "parts": [
                       {
                         "capture": {
-                          "var_id": "data_type_body",
+                          "var-id": "data_type_body",
                           "group": 0
                         }
                       }
@@ -407,7 +407,7 @@
                     },
                     {
                       "capture": {
-                        "var_id": "typeText",
+                        "var-id": "typeText",
                         "group": 0
                       }
                     },
@@ -525,7 +525,7 @@
               },
               {
                 "capture": {
-                  "var_id": "etimeText",
+                  "var-id": "etimeText",
                   "group": 0
                 }
               },
@@ -543,7 +543,7 @@
               },
               {
                 "capture": {
-                  "var_id": "eidText",
+                  "var-id": "eidText",
                   "group": 0
                 }
               },
@@ -559,7 +559,7 @@
       "id": "00000000-0000-0000-0000-000000000007",
       "name": "argc_fields",
       "mode": "tail_fields",
-      "ignore_errors": true,
+      "ignore-errors": true,
       "declarations": [
         {
           "name": "a0Text",
@@ -684,7 +684,7 @@
               },
               {
                 "capture": {
-                  "var_id": "argcText",
+                  "var-id": "argcText",
                   "group": 0
                 }
               },
@@ -702,7 +702,7 @@
               },
               {
                 "capture": {
-                  "var_id": "a0Text",
+                  "var-id": "a0Text",
                   "group": 0
                 }
               },
@@ -720,7 +720,7 @@
               },
               {
                 "capture": {
-                  "var_id": "a1Text",
+                  "var-id": "a1Text",
                   "group": 0
                 }
               },
@@ -736,7 +736,7 @@
       "id": "00000000-0000-0000-0000-000000000008",
       "name": "kv_pair",
       "mode": "tail_fields",
-      "ignore_errors": true,
+      "ignore-errors": true,
       "declarations": [
         {
           "name": "kv_nameText",
@@ -825,7 +825,7 @@
               },
               {
                 "capture": {
-                  "var_id": "kv_nameText",
+                  "var-id": "kv_nameText",
                   "group": 0
                 }
               },
@@ -834,7 +834,7 @@
               },
               {
                 "capture": {
-                  "var_id": "kv_valText",
+                  "var-id": "kv_valText",
                   "group": 0
                 }
               },

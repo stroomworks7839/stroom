@@ -19,8 +19,8 @@ package stroom.shapeshifter.engine.compile;
 import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
@@ -54,7 +54,7 @@ class TestDeclarationCheck {
     /// A source dispatching to one line template, whose declarations and body are the test's.
     private static Project project(final List<Declaration> onSource,
                                    final List<Declaration> onLine,
-                                   final List<OutputNode> body) {
+                                   final List<Instruction> body) {
         final Template line = new Template(
                 UUID.randomUUID().toString(), "line", "doc", false, List.of(), onLine,
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
@@ -66,9 +66,9 @@ class TestDeclarationCheck {
                 UUID.randomUUID().toString(), "source", null, false, List.of(), onSource,
                 new MatchExpression.Source(), null,
                 new Template.MatchLimits(0, -1, null), List.of(),
-                List.of(new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
+                List.of(new Instruction.ApplyTemplates(new Instruction.ApplyDirective(
                         new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 0, null))),
-                        "doc", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false,
+                        "doc", List.of(), Instruction.ApplyDirective.DEFAULT_MAX_DEPTH, false,
                         null))),
                 null, false);
         return new Project("t", 5, Project.SourceConfig.defaults(), List.of(source, line), null);
@@ -77,7 +77,7 @@ class TestDeclarationCheck {
     @Test
     void declaredOnTheTemplateItIsBoundInIsFine() {
         assertThatCode(() -> Shapeshifter.compile(project(List.of(), List.of(scalar("seed")),
-                List.of(new OutputNode.ValueOf(ref("seed"))))))
+                List.of(new Instruction.ValueOf(ref("seed"))))))
                 .doesNotThrowAnyException();
     }
 
@@ -85,14 +85,14 @@ class TestDeclarationCheck {
     @Test
     void declaredOnTheSourceIsFine() {
         assertThatCode(() -> Shapeshifter.compile(project(List.of(scalar("seed")), List.of(),
-                List.of(new OutputNode.ValueOf(ref("seed"))))))
+                List.of(new Instruction.ValueOf(ref("seed"))))))
                 .doesNotThrowAnyException();
     }
 
     @Test
     void bindingOfAnUndeclaredNameIsRefusedByName() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(), List.of(),
-                List.of(new OutputNode.ValueOf(ref("seed"))))))
+                List.of(new Instruction.ValueOf(ref("seed"))))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("Template 'line' binds 'seed'")
                 .hasMessageContaining("no declaration names");
@@ -101,7 +101,7 @@ class TestDeclarationCheck {
     @Test
     void readOfAnUndeclaredNameIsRefusedByName() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(), List.of(scalar("seed")),
-                List.of(new OutputNode.ValueOf(ref("sede"))))))
+                List.of(new Instruction.ValueOf(ref("sede"))))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("Template 'line' reads 'sede'")
                 .hasMessageContaining("no declaration names");
@@ -112,7 +112,7 @@ class TestDeclarationCheck {
     void readOfADeclaredNameNothingWritesIsRefused() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(scalar("never")),
                 List.of(scalar("seed")),
-                List.of(new OutputNode.ValueOf(ref("never"))))))
+                List.of(new Instruction.ValueOf(ref("never"))))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("reads 'never'")
                 .hasMessageContaining("nothing writes");
@@ -122,7 +122,7 @@ class TestDeclarationCheck {
     void secondDeclarationOfANameIsRefusedNamingBothTemplates() {
         assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(scalar("seed")),
                 List.of(scalar("seed")),
-                List.of(new OutputNode.ValueOf(ref("seed"))))))
+                List.of(new Instruction.ValueOf(ref("seed"))))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("Template 'line' declares 'seed'")
                 .hasMessageContaining("template 'source' already declares");
@@ -137,7 +137,7 @@ class TestDeclarationCheck {
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(new CaptureBinding("seed", new CaptureBinding.CaptureSource.Group(1), null)),
-                List.of(new OutputNode.ValueOf(ref("depth"))),
+                List.of(new Instruction.ValueOf(ref("depth"))),
                 null, false);
         final Project base = project(List.of(), List.of(), List.of());
         final Project withParam = new Project("t", 5, Project.SourceConfig.defaults(),
@@ -171,7 +171,7 @@ class TestDeclarationCheck {
                 new MatchExpression.Regex("([^\n]*)\n", null, 0), null,
                 new Template.MatchLimits(0, -1, null),
                 List.of(pairs),
-                List.of(new OutputNode.ValueOf(ref("pairs"))),
+                List.of(new Instruction.ValueOf(ref("pairs"))),
                 null, false);
         final Project base = project(List.of(), List.of(), List.of());
         final Project whole = new Project("t", 5, Project.SourceConfig.defaults(),
@@ -184,7 +184,7 @@ class TestDeclarationCheck {
                 List.of(base.templates().getFirst(), new Template(
                         line.id(), line.name(), line.mode(), false, List.of(), line.declarations(),
                         line.match(), line.conditions(), line.matchLimits(), line.captures(),
-                        List.of(new OutputNode.ValueOf(new RefExpression(
+                        List.of(new Instruction.ValueOf(new RefExpression(
                                 List.of(new RefExpression.RefPart.Accessor(
                                         RefExpression.RefPart.Accessor.Kind.GET,
                                         new RefExpression(List.of(new RefExpression.RefPart.Capture("pairs", 0, null))),
@@ -214,24 +214,25 @@ class TestDeclarationCheck {
     /// them (design 52 G3).
     @Test
     void childrenAreAMapsAndAScalarsAreRefused() {
-        final OutputNode children = new OutputNode.ValueOf(new RefExpression(List.of(new RefExpression.RefPart.Accessor(
-                RefExpression.RefPart.Accessor.Kind.CHILDREN, ref("pairs"), null, null, null))));
+        final Instruction children = new Instruction.ValueOf(new RefExpression(List.of(
+                new RefExpression.RefPart.Accessor(RefExpression.RefPart.Accessor.Kind.CHILDREN, ref("pairs"), null,
+                        null, null))));
         assertThatCode(() -> Shapeshifter.compile(mapLine(children))).doesNotThrowAnyException();
         assertThatThrownBy(() -> Shapeshifter.compile(project(List.of(), List.of(scalar("seed")),
-                List.of(new OutputNode.ValueOf(new RefExpression(List.of(new RefExpression.RefPart.Accessor(
+                List.of(new Instruction.ValueOf(new RefExpression(List.of(new RefExpression.RefPart.Accessor(
                         RefExpression.RefPart.Accessor.Kind.CHILDREN, ref("seed"), null, null, null))))))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageContaining("children reads 'seed'");
     }
 
     // A value-of of the first entry of a collection whose member k has a value
-    private static OutputNode find(final RefExpression of, final RefExpression value) {
-        return new OutputNode.ValueOf(new RefExpression(List.of(RefExpression.RefPart.Accessor.find(
+    private static Instruction find(final RefExpression of, final RefExpression value) {
+        return new Instruction.ValueOf(new RefExpression(List.of(RefExpression.RefPart.Accessor.find(
                 of, RefExpression.text("k"), value))));
     }
 
     // The project of a line binding the map pairs, key and value its first group, with this body
-    private static Project mapLine(final OutputNode body) {
+    private static Project mapLine(final Instruction body) {
         final CaptureBinding pairs = new CaptureBinding("pairs", new CaptureBinding.CaptureSource.KeyValue(
                 new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 1, null))),
                 new RefExpression(List.of(new RefExpression.RefPart.Capture(null, 1, null)))), null);

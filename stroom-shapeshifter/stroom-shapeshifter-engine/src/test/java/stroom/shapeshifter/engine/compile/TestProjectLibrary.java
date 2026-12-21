@@ -61,9 +61,9 @@ class TestProjectLibrary {
     }
 
     private static final String PARTS = """
-            {"KEY": {"take_while": "[a-z]"},
+            {"KEY": {"take-while": "[a-z]"},
              "PAIR": {"sequence": [{"ref": "KEY", "label": "k"}, {"tag": "="},
-                                    {"take_while": "[0-9]", "label": "v"}]}}
+                                    {"take-while": "[0-9]", "label": "v"}]}}
             """;
 
     @Test
@@ -72,8 +72,8 @@ class TestProjectLibrary {
                 {"sequence": [{"ref": "PAIR"}, {"tag": ";"}]}
                 """);
         final String inlined = project("{}", """
-                {"sequence": [{"take_while": "[a-z]", "label": "k"}, {"tag": "="},
-                              {"take_while": "[0-9]", "label": "v"}, {"tag": ";"}]}
+                {"sequence": [{"take-while": "[a-z]", "label": "k"}, {"tag": "="},
+                              {"take-while": "[0-9]", "label": "v"}, {"tag": ";"}]}
                 """);
         assertThat(run(composed, "ab=12;cd=3;")).isEqualTo(run(inlined, "ab=12;cd=3;"))
                 .isEqualTo("<r k=\"ab\" v=\"12\"/><r k=\"cd\" v=\"3\"/>");
@@ -114,7 +114,7 @@ class TestProjectLibrary {
         // KEY is a project part named from inside PAIR, itself named from the tree; the
         // template's labels resolve through both. The standard library is still there beneath.
         final String json = project("""
-                {"KEY": {"take_while": "[a-z]"},
+                {"KEY": {"take-while": "[a-z]"},
                  "PAIR": {"sequence": [{"ref": "KEY", "label": "k"}, {"tag": "="},
                                         {"ref": "digits", "label": "v"}]}}
                 """, """
@@ -126,7 +126,7 @@ class TestProjectLibrary {
     @Test
     void projectPartMayNotTakeAStandardLibraryName() {
         final String json = project("""
-                {"digits": {"take_while": "[0-9]"}}
+                {"digits": {"take-while": "[0-9]"}}
                 """, """
                 {"tag": "x"}
                 """);

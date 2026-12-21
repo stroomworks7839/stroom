@@ -71,13 +71,13 @@ class TestFilterRun {
     /// dissolve it (design 22 phase 1's finding).
     private static final String USERS = """
             {"name": "users", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "users", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "records"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": {"regex": {"pattern": "\\\\s*<record>.*?</record>", "flags": {"dot_all": true}}},
+               "match": {"regex": {"pattern": "\\\\s*<record>.*?</record>", "flags": {"dot-all": true}}},
                "body": [{"element": {"name": "user", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "fields"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "who", "mode": "fields",
@@ -425,7 +425,7 @@ class TestFilterRun {
     }
 
     /// Design 23 phase 2: the truncation ruling through the pipe. A record larger than
-    /// `buffer_size` ends the engine's run with a FATAL — on the worker, with most of the
+    /// `buffer-size` ends the engine's run with a FATAL — on the worker, with most of the
     /// image still to be written by the pipeline's thread. That thread must not be left writing
     /// into a pipe nobody reads: the rest of the document is discarded, endDocument is reached,
     /// and the FATAL is what the pipeline hears.
@@ -445,7 +445,7 @@ class TestFilterRun {
         // truncated view fills the window and the ruling applies. (A pattern that simply fails
         // on such a record ends the run the way DS3's does — nothing matched, nothing more said.)
         final String oversize = USERS
-                .replace("\"buffer_size\": 20000", "\"buffer_size\": 1024")
+                .replace("\"buffer-size\": 20000", "\"buffer-size\": 1024")
                 .replace("\\\\s*<record>.*?</record>", "\\\\s*<record>(?:.*?</record>|.*)");
         assertThat(oversize).contains("(?:.*?</record>|.*)");
         final FilterRun run = new FilterRun(reader(oversize), 4096, downstream,
@@ -459,7 +459,7 @@ class TestFilterRun {
         assertThat(receiver.getTotal(Severity.FATAL_ERROR)).isEqualTo(1);
         assertThat(receiver.getIndicators(new ElementId("ShapeshifterFilter")).getErrorList().stream()
                 .map(StoredError::toString).toList())
-                .anySatisfy(m -> assertThat(m).contains("larger than source buffer_size"));
+                .anySatisfy(m -> assertThat(m).contains("larger than source buffer-size"));
         assertThat(run.workerDone(1000)).isTrue();
     }
 
@@ -496,12 +496,12 @@ class TestFilterRun {
     void aConfigurationThatReadsBinaryIsRefusedInAFilter() throws Exception {
         final String parquet = """
                 {"name": "parquet_filter", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                       "name": "events"}},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                      "mode": "rows"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "rows", "match": "path",
                    "body": []}
@@ -533,13 +533,13 @@ class TestFilterRun {
     void aCopiedRecordKeepsItsProcessingInstructionThroughAFilter() throws Exception {
         final String copier = """
                 {"name": "pi_copy", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "out", "body": [
-                     {"call": {"function": "xml", "select": [{"parts": [{"text": "<b><r>x<?p d?>y</r></b>"}]}],
+                     {"read": {"format": "xml", "select": [{"parts": [{"text": "<b><r>x<?p d?>y</r></b>"}]}],
                                "name": "read"}},
-                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]},
                        "mode": "records"}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                    "match": {"path": "r[*]"},

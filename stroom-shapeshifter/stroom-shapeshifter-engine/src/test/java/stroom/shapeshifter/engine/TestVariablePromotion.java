@@ -39,7 +39,7 @@ class TestVariablePromotion {
         final String json = """
                 {
                   "name": "promote", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "match": "source",
@@ -55,12 +55,12 @@ class TestVariablePromotion {
                                                 "mode": "word"}}]}},
                        {"value-of": {"parts": [
                            {"text": "first="},
-                           {"capture": {"var_id": "word", "group": 0,
-                                        "match_index": {"index": 1, "is_offset": false}}}]}},
+                           {"capture": {"var-id": "word", "group": 0,
+                                        "match-index": {"index": 1, "is-offset": false}}}]}},
                        {"value-of": {"parts": [
                            {"text": " second="},
-                           {"capture": {"var_id": "word", "group": 0,
-                                        "match_index": {"index": 2, "is_offset": false}}}]}},
+                           {"capture": {"var-id": "word", "group": 0,
+                                        "match-index": {"index": 2, "is-offset": false}}}]}},
                        {"value-of": {"parts": [
                            {"text": " latest="},
                            {"last": {"of": "word"}}]}}

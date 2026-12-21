@@ -21,8 +21,6 @@ import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.ProjectReader;
 import stroom.shapeshifter.engine.text.Encoding;
-import stroom.shapeshifter.format.api.FormatRegistry;
-import stroom.shapeshifter.format.json.JsonFormat;
 
 import org.junit.jupiter.api.Test;
 
@@ -111,9 +109,9 @@ class TestEncodingInheritance {
     void aRecordTemplateHandsOnItsFieldsAsTheReadersUtf8() {
         final String reading = """
                 {"id": "ID", "name": "row", "match": {"regex": {"pattern": "x"}},
-                 "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                     "name": "events"}},
-                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                    "mode": "items"}}]}""";
         final String item = """
                 {"id": "ID", "name": "item", "mode": "items", "match": "path",
@@ -128,9 +126,9 @@ class TestEncodingInheritance {
     void aReadHandsRecordsNotText() {
         final String reading = """
                 {"id": "ID", "name": "row", "encoding": "utf-8", "match": {"regex": {"pattern": "x"}},
-                 "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                     "name": "events"}},
-                          {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                          {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                    "mode": "items"}}]}""";
         final String item = """
                 {"id": "ID", "name": "item", "mode": "items", "match": "path",
@@ -144,9 +142,9 @@ class TestEncodingInheritance {
         // Its events are records, as a read's are (design 51 step 3b)
         final String reading = """
                 {"id": "ID", "name": "row", "encoding": "utf-8", "match": {"regex": {"pattern": "x"}},
-                 "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                    "name": "events"}},
-                  {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "items"}}]}""";
+                  {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "items"}}]}""";
         final String item = """
                 {"id": "ID", "name": "item", "mode": "items", "match": "path",
                  "body": []}""";
@@ -194,7 +192,7 @@ class TestEncodingInheritance {
         }
         final Project project = ProjectReader.read("""
                 {"name": "inheriting", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "%s"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "%s"},
                  "templates": [%s]}
                 """.formatted(source, String.join(",\n", numbered)));
         return project.templates();
@@ -209,7 +207,7 @@ class TestEncodingInheritance {
             declared[i] = named == Encoding.AUTO ? null : named;
         }
         return EncodingInheritance.settle(list, declared, Encoding.fromLabel(source),
-                Reads.of(list, FormatRegistry.builder().register(new JsonFormat()).build()));
+                Reads.of(list));
     }
 
     // A row of the root mode, declaring the encoding given or none, handing its group 1 to the mode

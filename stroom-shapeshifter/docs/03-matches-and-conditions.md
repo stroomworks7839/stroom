@@ -20,8 +20,8 @@ A template with no `match` is not tried at all: it is a **named template**, run 
 ### A regex
 
 `{"regex": {"pattern": ...}}` matches its pattern at the front of the content; its groups are
-`{"capture": {"group": N}}`, group 0 the whole match. `flags` may say `case_insensitive` and
-`dot_all`.
+`{"capture": {"group": N}}`, group 0 the whole match. `flags` may say `case-insensitive` and
+`dot-all`.
 
 <!-- example: a-regex-with-flags -->
 ```json project
@@ -31,7 +31,7 @@ A template with no `match` is not tried at all: it is a **named template**, run 
    "body": [{"element": {"name": "levels", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "level", "mode": "line",
-   "match": {"regex": {"pattern": "(error|warn) (.*)\\n", "flags": {"case_insensitive": true}}},
+   "match": {"regex": {"pattern": "(error|warn) (.*)\\n", "flags": {"case-insensitive": true}}},
    "body": [{"element": {"name": "level", "body": [
      {"attribute": {"name": "is", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}},
      {"value-of": {"parts": [{"capture": {"group": 2}}]}}]}}]}]}
@@ -75,7 +75,7 @@ or possessive, or uses `\G`, is matched by backtracking, and has a budget of ste
 each place a match is tried, and for the whole search a million, and 256 more for each byte
 searched. An ordinary pattern stays well inside it. One whose backtracking grows exponentially, a
 repeat inside a repeat with a reference after it, say, runs out of steps, and the run stops with a
-FATAL, `ignore_errors` or not; it names the mode whose pattern it was, if the pattern was a
+FATAL, `ignore-errors` or not; it names the mode whose pattern it was, if the pattern was a
 template's match. The budget is a condition's `matches` pattern's too. Every other pattern is
 matched in time linear in its input, and cannot run out.
 
@@ -104,7 +104,7 @@ written.
 
 `{"delimiter": {"delimiter": ","}}` takes everything up to the delimiter and the delimiter, its
 group 1 what lay before it; the last field, with no delimiter after it, is taken to the end of the
-content. `container_start` and `container_end` quote a field in which the delimiter is text, and
+content. `container-start` and `container-end` quote a field in which the delimiter is text, and
 `escape` makes the character after it text.
 
 <!-- example: a-delimiter-with-quotes -->
@@ -119,7 +119,7 @@ content. `container_start` and `container_end` quote a field in which the delimi
    "body": [{"element": {"name": "row", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "field"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "field", "mode": "field",
-   "match": {"delimiter": {"delimiter": ",", "container_start": "\"", "container_end": "\""}},
+   "match": {"delimiter": {"delimiter": ",", "container-start": "\"", "container-end": "\""}},
    "body": [{"element": {"name": "f", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]}]}
 ```
 ```text input
@@ -138,9 +138,9 @@ A node is an object with one of these keys:
 | Node | What it matches |
 |---|---|
 | `{"tag": "text"}` | the text, exactly |
-| `{"take_while": "[class]"}` | a run of characters in the class, which may be any a regex writes (`\d` too), at least `min` of them (1 if not said) and at most `max` (no limit if not said) |
-| `{"take_until": "text"}` | everything up to the text, leaving the text; a one-character text that never comes takes the rest of the content, newlines and all, and a longer one fails |
-| `{"take_through": "text"}` | everything up to the text, and the text |
+| `{"take-while": "[class]"}` | a run of characters in the class, which may be any a regex writes (`\d` too), at least `min` of them (1 if not said) and at most `max` (no limit if not said) |
+| `{"take-until": "text"}` | everything up to the text, leaving the text; a one-character text that never comes takes the rest of the content, newlines and all, and a longer one fails |
+| `{"take-through": "text"}` | everything up to the text, and the text |
 | `{"take": N}` | N characters of anything, N bytes in a `raw` template |
 | `{"any": true}` | one character of anything, one byte in a `raw` template |
 | `{"regex": "pattern"}` | the regex, with `flags` as a regex match's |
@@ -156,7 +156,7 @@ Any node may carry a `label`, which makes what it matched a group the body reads
 `{"capture": {"label": "name"}}`. Group 0 is the whole match, as a regex's is. A label is used once
 in a tree, the parts its `ref`s name included. A tree has no `advance`.
 
-`peek`, `not`, and a `take_until` of more than one character that is not followed straight away by
+`peek`, `not`, and a `take-until` of more than one character that is not followed straight away by
 a `tag` of the same text, are matched as a regex's look-arounds are, by backtracking, under the
 budget of steps above.
 
@@ -169,7 +169,7 @@ budget of steps above.
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "pair", "mode": "line",
    "match": {"pattern": {"sequence": [{"ref": "identifier", "label": "key"}, {"tag": "="},
-                                      {"take_until": "\n", "label": "value"}, {"tag": "\n"}]}},
+                                      {"take-until": "\n", "label": "value"}, {"tag": "\n"}]}},
    "body": [{"element": {"name": "pair", "body": [
      {"attribute": {"name": "key", "body": [{"value-of": {"parts": [{"capture": {"label": "key"}}]}}]}},
      {"value-of": {"parts": [{"capture": {"label": "value"}}]}}]}}]}]}
@@ -328,7 +328,7 @@ dispatch.
 
 Under strict dispatch, content a project means to pass over is matched by a template that says so,
 `"consume": true`: its match is taken, it does not count as a match, and it may run a body. A
-consuming template declares no captures and has no `match_limits`, since it counts nothing.
+consuming template declares no captures and has no `match-limits`, since it counts nothing.
 
 <!-- example: a-consuming-template -->
 ```json project
@@ -511,7 +511,7 @@ stream root are not the input, and may be dispatched with `any` or `classify` as
    "declarations": [{"name": "file", "type": "bytes"}],
    "captures": [{"name": "file", "select": {"group": 0}}],
    "body": [{"element": {"name": "letters", "body": [
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "file"}}]}, "mode": "m",
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "file"}}]}, "mode": "m",
                           "dispatch": "any"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "letter", "mode": "m",
    "match": {"regex": {"pattern": "([a-z])\\n?"}},
@@ -586,14 +586,14 @@ disk at 80%
 
 ## How many times a template matches
 
-`match_limits` on a template counts its matches in the content it is handed:
+`match-limits` on a template counts its matches in the content it is handed:
 
 | Limit | What it says |
 |---|---|
-| `min_match` | the fewest the content must hold; fewer is an error once the content is read |
-| `max_match` | the most it takes; after that it is not tried, and the other templates are; `-1` is no limit |
-| `only_match` | the matches it runs its body for, by number from 1, as a list; it takes the others and writes nothing for them |
-| `"of": "parent"` | with `only_match`, the number is that of the match that handed the content, not the template's own |
+| `min-match` | the fewest the content must hold; fewer is an error once the content is read |
+| `max-match` | the most it takes; after that it is not tried, and the other templates are; `-1` is no limit |
+| `only-match` | the matches it runs its body for, by number from 1, as a list; it takes the others and writes nothing for them |
+| `"of": "parent"` | with `only-match`, the number is that of the match that handed the content, not the template's own |
 
 <!-- example: only-the-first-two -->
 ```json project
@@ -603,7 +603,7 @@ disk at 80%
    "body": [{"element": {"name": "lines", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
-   "match": {"regex": {"pattern": "([^\\n]*)\\n"}}, "match_limits": {"only_match": [1, 2]},
+   "match": {"regex": {"pattern": "([^\\n]*)\\n"}}, "match-limits": {"only-match": [1, 2]},
    "body": [{"element": {"name": "line", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]}]}
 ```
 ```text input
@@ -615,7 +615,7 @@ three
 <lines><line>one</line><line>two</line></lines>
 ```
 
-A mode that must hold a header says so with `min_match`; content with too few is an error, once
+A mode that must hold a header says so with `min-match`; content with too few is an error, once
 the content has been read.
 
 <!-- example: too-few-matches -->
@@ -626,7 +626,7 @@ the content has been read.
    "body": [{"element": {"name": "out", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "m"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "header", "mode": "m",
-   "match": {"regex": {"pattern": "#([^\\n]*)\\n"}}, "match_limits": {"min_match": 1, "max_match": 1},
+   "match": {"regex": {"pattern": "#([^\\n]*)\\n"}}, "match-limits": {"min-match": 1, "max-match": 1},
    "body": [{"element": {"name": "header", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "line", "mode": "m",
    "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
@@ -657,7 +657,7 @@ A line's fields are often read differently on the first line, a header, than on 
    "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "field"}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "heading", "mode": "field",
-   "match": {"delimiter": {"delimiter": ","}}, "match_limits": {"only_match": [1], "of": "parent"},
+   "match": {"delimiter": {"delimiter": ","}}, "match-limits": {"only-match": [1], "of": "parent"},
    "body": [{"element": {"name": "th", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000004", "name": "cell", "mode": "field",
    "match": {"delimiter": {"delimiter": ","}},
@@ -671,7 +671,7 @@ Ann,41
 <table><th>name</th><th>age</th><td>Ann</td><td>41</td></table>
 ```
 
-Of its parent's count, `only_match` decides only whether the template is tried: on the first line
+Of its parent's count, `only-match` decides only whether the template is tried: on the first line
 `heading` is, and takes each field; on every other it is not, and `cell` takes them.
 
 ## Conditions
@@ -687,9 +687,8 @@ the test fails, the template has not matched, and the next is tried.
    "body": [{"element": {"name": "files", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "big", "mode": "line",
-   "match": {"regex": {"pattern": "(\\S+) (\\d+)\\n"},
-             "conditions": {"test": {"gt": {"left": {"ref": {"parts": [{"capture": {"group": 2}}]}, "as": "number"},
-                                            "right": {"value": 1000}}}}},
+   "match": {"regex": {"pattern": "(\\S+) (\\d+)\\n"}}, "conditions": {"test": {"gt": {"left": {"ref": {"parts": [{"capture": {"group": 2}}]}, "as": "number"},
+                                            "right": {"value": 1000}}}},
    "body": [{"element": {"name": "big", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "small", "mode": "line",
    "match": {"regex": {"pattern": "(\\S+) (\\d+)\\n"}},
@@ -734,11 +733,10 @@ conditions' own, and the body cannot read them. Conditions write nothing and cha
    "body": [{"element": {"name": "hosts", "body": [
      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "web", "mode": "line",
-   "match": {"regex": {"pattern": "(\\S+)\\n"},
-             "conditions": {"let": [{"substring": {"select": [{"parts": [{"capture": {"group": 1}}]}],
+   "match": {"regex": {"pattern": "(\\S+)\\n"}}, "conditions": {"let": [{"substring": {"select": [{"parts": [{"capture": {"group": 1}}]}],
                                                    "start": 1, "length": 3, "name": "kind"}}],
-                            "test": {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "kind"}}]}},
-                                            "right": {"value": "web"}}}}},
+                            "test": {"eq": {"left": {"ref": {"parts": [{"capture": {"var-id": "kind"}}]}},
+                                            "right": {"value": "web"}}}},
    "body": [{"element": {"name": "web", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "other", "mode": "line",
    "match": {"regex": {"pattern": "(\\S+)\\n"}},
@@ -759,7 +757,7 @@ The document's template and a named template have no match to test, and take no 
 {"name": "doc", "version": 5,
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
-   "match": {"source": {}, "conditions": {"test": {"exists": {"select": {"parts": [{"capture": {"group": 0}}]}}}}},
+   "match": "source", "conditions": {"test": {"exists": {"select": {"parts": [{"capture": {"group": 0}}]}}}},
    "body": [{"text": "x"}]}]}
 ```
 ```text input
@@ -792,9 +790,8 @@ of each such pair, naming both.
    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "m",
                                  "dispatch": "any"}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "repeat", "mode": "m",
-   "match": {"regex": {"pattern": "(\\w+);"},
-             "conditions": {"test": {"eq": {"left": {"ref": {"parts": [{"capture": {"group": 1}}]}},
-                                            "right": {"ref": {"parts": [{"capture": {"var_id": "last"}}]}}}}}},
+   "match": {"regex": {"pattern": "(\\w+);"}}, "conditions": {"test": {"eq": {"left": {"ref": {"parts": [{"capture": {"group": 1}}]}},
+                                            "right": {"ref": {"parts": [{"capture": {"var-id": "last"}}]}}}}},
    "body": [{"element": {"name": "again", "body": [{"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000004", "name": "word", "mode": "m",
    "match": {"regex": {"pattern": "(\\w+);"}},
@@ -829,8 +826,8 @@ one kind of value only. Conditions over either read the record's fields, or the 
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "values", "body": [
-     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "doc"}}]}}]},
+     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "doc"}}]}}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "doc", "mode": "doc", "match": "path",
    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"label": "v"}}]}, "mode": "v"}}]},
   {"id": "00000000-0000-0000-0000-000000000003", "name": "number", "mode": "v",

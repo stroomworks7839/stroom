@@ -28,13 +28,13 @@ import java.util.List;
 
 /// Design 46's seventh rung, `json_to_xml_native` (design 42 §9c, F4; design 50 step 2d): the native
 /// JSON reader's fixture built in the editor, a story and a screenshot per step, on the mechanism in
-/// [Walkthrough]. It is the evidence that a reader is authorable as a call and a path template
+/// [Walkthrough]. It is the evidence that a reader is authorable as a read and a path template
 /// from what the reader hands it: the template born a path, its body written over the labels that
 /// are its fields (design 51 step 4b1).
 ///
 /// **It authors the reader** (design 50 step 4e, design 51 step 3e). A format is called as a
 /// function is: the walk starts from a blank document, as every rung does, adds the `records` mode
-/// and dispatches into it from the document, then calls JSON on the input and tries it on the
+/// and dispatches into it from the document, then reads the input as JSON and tries it on the
 /// workbench over the records pasted for it, before the path template that is handed them is made.
 ///
 /// **The keystone is the project as the editor writes it.** The fixture's path template writes
@@ -62,7 +62,7 @@ public final class ShapeshifterJsonNativeStories {
     // The output pane's text, read whole: each instruction is marked as its own span
     private static final String OUTPUT_BOX = ".output-pane__box";
 
-    // The call card's way to try its reader, and the workbench's sample and its field
+    // The read card's way to try its reader, and the workbench's sample and its field
     private static final String TRY = "try this reader on a sample";
     // Moves the selected card up the body
     private static final String MOVE_UP = "Move the selected instruction up";
@@ -80,13 +80,13 @@ public final class ShapeshifterJsonNativeStories {
             {
              "name": "json_to_xml_native",
              "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
                 {"text": "<records>\\n"},
-                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                   "mode": "records"}},
                 {"text": "</records>\\n"}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
@@ -111,9 +111,9 @@ public final class ShapeshifterJsonNativeStories {
     // template of its own, written as the bare word
     private static final String TRIAL_SENT = """
             {"templates": [{"match": "source", "body": [
-               {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                          "name": "trial"}},
-               {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "trial"}}]},
+               {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "trial"}}]},
                                     "mode": "records", "dispatch": "strict"}}]},
              {"mode": "records", "match": "path"}]}""";
 
@@ -319,7 +319,7 @@ public final class ShapeshifterJsonNativeStories {
     }
 
     /// Step 5. The dispatch made to select the reader's events (design 51 M16), by the name the
-    /// reader's call will bind them to.
+    /// read will bind them to.
     private static void events(final Play play, final Play screen) {
         ShapeshifterEditorStories.selectTemplate(play, "document");
         play.click(ShapeshifterEditorStories.cardLine(play, "apply-templates"));
@@ -333,16 +333,16 @@ public final class ShapeshifterJsonNativeStories {
                 ".body-card__literal")).toBeVisible());
     }
 
-    /// Step 6. The reader, a call to JSON on the whole input, its events bound to `events`
+    /// Step 6. The reader, a read with JSON of the whole input, its events bound to `events`
     /// (design 51 step 3e): the format is named as a function is, and its form follows. Its route
     /// is its templates' paths', which at the root read each top-level value (ruling P2).
     private static void reader(final Play play, final Play screen) {
         play.click(ShapeshifterEditorStories.addLink(play));
         final Play card = ShapeshifterEditorStories.cardEditor(play);
-        ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "call");
-        play.waitFor(() -> play.expect(card.getByLabelText("Function")).toBeVisible());
-        card.type(card.getByLabelText("Function"), "json");
-        card.type(card.getByLabelText("Arguments, one per line"), "$0");
+        ShapeshifterEditorStories.pickFromBox(play, screen, card.getByLabelText("Instruction"), "read");
+        play.waitFor(() -> play.expect(card.getByLabelText("Format")).toBeVisible());
+        card.type(card.getByLabelText("Format"), "json");
+        card.type(card.getByLabelText("What it reads"), "$0");
         card.type(card.getByLabelText("Name"), "events");
         play.waitFor(() -> play.expect(card.getByRole("button", TRY)).toBeVisible());
         play.expect(card.queryByLabelText("Route")).toBeNull();
@@ -377,7 +377,7 @@ public final class ShapeshifterJsonNativeStories {
     private static void readerKept(final Play play, final Play screen) {
         play.click(play.getByRole("button", TextMatch.regex("close the workbench", "i")));
         final Play card = ShapeshifterEditorStories.cardEditor(play);
-        play.waitFor(() -> play.expect(card.getByLabelText("Function")).toHaveValue("json"));
+        play.waitFor(() -> play.expect(card.getByLabelText("Format")).toHaveValue("json"));
         play.click(card.getByRole("button", StroomDom.button("OK")));
         ShapeshifterEditorStories.expectNoCardOpen(play);
         play.waitFor(() -> play.expect(play.getByText(TextMatch.containing("$0 → events"),

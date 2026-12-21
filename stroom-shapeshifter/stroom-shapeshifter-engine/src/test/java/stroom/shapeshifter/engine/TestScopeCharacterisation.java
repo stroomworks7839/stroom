@@ -40,7 +40,7 @@ class TestScopeCharacterisation {
         final String json = """
                 {
                   "name": "self", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "declarations": [{"name": "x", "type": "scalar"}],
@@ -49,9 +49,9 @@ class TestScopeCharacterisation {
                        {"variable": {"name": "x", "body": [{"text": "outer"}]}},
                        {"variable": {"name": "x", "body": [
                            {"text": "A"},
-                           {"value-of": {"parts": [{"capture": {"var_id": "x", "group": 0}}]}},
+                           {"value-of": {"parts": [{"capture": {"var-id": "x", "group": 0}}]}},
                            {"text": "B"}]}},
-                       {"value-of": {"parts": [{"capture": {"var_id": "x", "group": 0}}]}}]}
+                       {"value-of": {"parts": [{"capture": {"var-id": "x", "group": 0}}]}}]}
                   ]
                 }
                 """;
@@ -68,7 +68,7 @@ class TestScopeCharacterisation {
         final String json = """
                 {
                   "name": "rec", "version": 5,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -76,15 +76,15 @@ class TestScopeCharacterisation {
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
                      "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
-                                                   "mode": "head", "max_depth": 8}}]},
+                                                   "mode": "head", "max-depth": 8}}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "head", "mode": "head",
                      "declarations": [{"name": "c", "type": "scalar"}],
                      "match": {"regex": {"pattern": "^(.)(.*)$"}},
                      "captures": [{"name": "c", "select": {"group": 1}}],
                      "body": [
                        {"apply-templates": {"select": {"parts": [{"capture": {"group": 2}}]},
-                                            "mode": "head", "max_depth": 8}},
-                       {"value-of": {"parts": [{"capture": {"var_id": "c", "group": 0}}]}}]}
+                                            "mode": "head", "max-depth": 8}},
+                       {"value-of": {"parts": [{"capture": {"var-id": "c", "group": 0}}]}}]}
                   ]
                 }
                 """;

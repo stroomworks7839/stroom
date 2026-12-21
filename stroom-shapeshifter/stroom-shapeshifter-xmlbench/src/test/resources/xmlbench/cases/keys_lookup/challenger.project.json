@@ -2,9 +2,9 @@
  "name": "keys_lookup_challenger",
  "version": 5,
  "source": {
-  "buffer_size": 4000000,
-  "max_sequence_entries": 1000000,
-  "ignore_errors": false,
+  "buffer-size": 4000000,
+  "max-sequence-entries": 1000000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -64,7 +64,7 @@
                   "parts": [
                    {
                     "capture": {
-                     "var_id": "w",
+                     "var-id": "w",
                      "group": 0
                     }
                    }
@@ -85,7 +85,7 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "w",
+                 "var-id": "w",
                  "group": 0
                 }
                }
@@ -106,7 +106,7 @@
                    "parts": [
                     {
                      "capture": {
-                      "var_id": "w",
+                      "var-id": "w",
                       "group": 0
                      }
                     }
@@ -126,7 +126,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "h",
+                    "var-id": "h",
                     "group": 0
                    }
                   }
@@ -154,7 +154,7 @@
             "parts": [
              {
               "capture": {
-               "var_id": "w",
+               "var-id": "w",
                "group": 0
               }
              }
@@ -253,7 +253,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "none",
+             "var-id": "none",
              "group": 0
             }
            }

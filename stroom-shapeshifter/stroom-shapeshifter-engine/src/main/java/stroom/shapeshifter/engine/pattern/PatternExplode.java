@@ -16,9 +16,8 @@
 
 package stroom.shapeshifter.engine.pattern;
 
-import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.PatternNode;
-import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.regex.Flag;
 import stroom.shapeshifter.regex.comb.Matcher;
 import stroom.shapeshifter.regex.comb.Matchers;

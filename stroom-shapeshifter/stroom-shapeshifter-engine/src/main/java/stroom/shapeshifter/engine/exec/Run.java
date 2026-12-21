@@ -163,7 +163,7 @@ public final class Run {
     }
 
     /// A transcode-family source becomes UTF-8 bytes before the window machinery reads it (design
-    /// 19 phase 6): reported by default, replaced under `ignore_errors`. Never a stream root's
+    /// 19 phase 6): reported by default, replaced under `ignore-errors`. Never a stream root's
     /// input, which stays as stored (design 50 Q-P9): one that reads a binary format reads bytes no
     /// encoding describes, and the compile refuses any other over a transcode-family source.
     private InputStream transcoded(final InputStream input) {

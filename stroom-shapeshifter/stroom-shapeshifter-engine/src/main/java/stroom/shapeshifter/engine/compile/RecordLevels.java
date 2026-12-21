@@ -48,7 +48,7 @@ import java.util.Set;
 /// One instance per link.
 final class RecordLevels {
 
-    /// The formats a reader's call may name (design 50 S7).
+    /// The formats a read may name (design 50 S7).
     private final FormatRegistry formats;
 
     /// The templates whose records keep their children's order (design 52 G3).

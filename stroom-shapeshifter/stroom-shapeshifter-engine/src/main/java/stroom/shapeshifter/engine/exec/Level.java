@@ -412,7 +412,7 @@ final class Level {
     /// decides nothing (design 54): a pass any attempt of which read to the window's end, or
     /// whose match takes the window to its end, may go otherwise given more input, so with
     /// input unread it is judged again after a refill. A window that cannot grow then holds a
-    /// record larger than itself: FATAL, whatever `ignore_errors` says, and the run ends.
+    /// record larger than itself: FATAL, whatever `ignore-errors` says, and the run ends.
     ///
     /// Match counts live for the whole stream, as DS3's do — a minimum-match requirement is
     /// judged once at the end, not once per read.
@@ -591,10 +591,10 @@ final class Level {
     }
 
     // A pass's outcome needs more than a window that cannot grow: FATAL where input remains, whatever
-    // ignore_errors says. The window is full, with nothing to compact away, or holds the input's end; the
+    // ignore-errors says. The window is full, with nothing to compact away, or holds the input's end; the
     // probe byte settles which, since the window can fill exactly to its capacity without seeing the end,
     // and costs nothing once the end is seen. If input remains, nothing correct can follow, as the next
-    // window would begin inside the record; ignore_errors is for skipping past something, not for having
+    // window would begin inside the record; ignore-errors is for skipping past something, not for having
     // nowhere to go (design 23 §5.1, design 54 Q5).
     private void tooLargeUnlessEnded(final CompiledTemplate decided, final InputWindow window, final boolean placed) {
         if (window.probeExhausted()) {
@@ -605,8 +605,8 @@ final class Level {
                 + "buffer holds to decide its match, with " + (placed
                         ? "input"
                         : "the stream handed to it") + " still unread: the record is "
-                + "larger than source buffer_size (currently " + window.capacity()
-                + "). Increase buffer_size."), placed ? window.consumed() : Instrument.UNLOCATABLE);
+                + "larger than source buffer-size (currently " + window.capacity()
+                + "). Increase buffer-size."), placed ? window.consumed() : Instrument.UNLOCATABLE);
         throw new AbortRun();
     }
 
@@ -1097,8 +1097,8 @@ final class Level {
     ///
     /// Each template searches the whole region — classification asks "is this in there",
     /// not "is this here" — and a match runs as the template's first, at most once: its limits
-    /// apply as a mode of records applies them (design 53 W8), so `max_match` 0 or an
-    /// `only_match` without 1 runs no body, and a `min_match` it falls short of is reported. A
+    /// apply as a mode of records applies them (design 53 W8), so `max-match` 0 or an
+    /// `only-match` without 1 runs no body, and a `min-match` it falls short of is reported. A
     /// consuming template runs its body uncounted. Nothing is left unmatched, since nothing is
     /// taken.
     private void classify(final CompiledTemplate[] templates,
@@ -1141,7 +1141,7 @@ final class Level {
                 continue;
             }
             // An eater runs uncounted; any other match is the template's first, and its only
-            // one here, which its only_match may keep its body from (design 53 W8)
+            // one here, which its only-match may keep its body from (design 53 W8)
             if (candidate.consume()) {
                 processEater(candidate, match, out, inputBase, ignoreErrors, depth);
             } else {
@@ -1157,12 +1157,12 @@ final class Level {
     /// selected or the values it was handed, and each record offered to the mode's paths at the route
     /// that reached it (design 51 step 4b2) by the mode's strategy (S5). Strict and lax give a record
     /// to the first of those templates in order whose
-    /// conditions, evaluated for that record, hold, and which is short of its `max_match`; a
+    /// conditions, evaluated for that record, hold, and which is short of its `max-match`; a
     /// strict level then says how many records none took, as it says unmatched bytes. `classify`
     /// gives it to every such template (Q-P7). A template's groups are its own indexes into the
     /// union the reading fills, so its body sees what it would were it alone. The reading stops,
     /// saying nothing of what it left unread, once every template that reads records is at its
-    /// `max_match`.
+    /// `max-match`.
     ///
     /// @param templates    the mode's templates, in the apply's candidate order
     /// @param level        the mode as the apply enters it: its picks, each template's, and its
@@ -1241,7 +1241,7 @@ final class Level {
         // it and their nested levels overwrite
         final long parentMatch = vars.frames().savedMatch();
         // The record templates that can still take a record: none left, the reading stops, as one
-        // template's reading stopped at its max_match before the read moved to the dispatch
+        // template's reading stopped at its max-match before the read moved to the dispatch
         boolean limited = false;
         int open = 0;
         // One that counts its parent's matches and is not at this one is no candidate for any record

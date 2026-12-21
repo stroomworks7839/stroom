@@ -61,13 +61,13 @@ class TestShapeshifterFilter extends AbstractProcessIntegrationTest {
 
     private static final String USERS = """
             {"name": "users", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                "body": [{"element": {"name": "users", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "records"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
-               "match": {"regex": {"pattern": "\\\\s*<record>.*?</record>", "flags": {"dot_all": true}}},
+               "match": {"regex": {"pattern": "\\\\s*<record>.*?</record>", "flags": {"dot-all": true}}},
                "body": [{"element": {"name": "user", "body": [
                  {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "fields"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "who", "mode": "fields",

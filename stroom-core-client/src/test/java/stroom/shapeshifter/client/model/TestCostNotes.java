@@ -74,7 +74,7 @@ class TestCostNotes {
         assertThat(CostNotes.builtWhole(NOTES, "s")).hasSize(2);
     }
 
-    // A note on the reader's call `rows` in the template of the id given, both templates named source
+    // A note on the read `rows` in the template of the id given, both templates named source
     private static ShapeshifterNote reader(final String id, final String kind, final String said, final String why) {
         return new ShapeshifterNote("source", kind, "rows", said, why, id);
     }

@@ -155,7 +155,7 @@ class TestCompareSpine {
         final Project project = ProjectReader.read("""
                 {"name": "t", "version": 4,
                  "templates": [{"id": "00000000-0000-0000-0000-000000000001", "name": "t",
-                   "match": {"regex": {"pattern": "x"}, "conditions": {"test": %s}}, "body": []}]}
+                   "match": {"regex": {"pattern": "x"}}, "conditions": {"test": %s}, "body": []}]}
                 """.formatted(conditionJson));
         return project.templates().getFirst().conditions().test();
     }
@@ -200,7 +200,7 @@ class TestCompareSpine {
                                 new stroom.shapeshifter.config.MatchExpression.Source(), null,
                                 new stroom.shapeshifter.config.Template.MatchLimits(0, -1, null),
                                 java.util.List.of(),
-                                java.util.List.of(new stroom.shapeshifter.config.OutputNode.Variable("missing",
+                                java.util.List.of(new stroom.shapeshifter.config.Instruction.Variable("missing",
                                         java.util.List.of())),
                                 null, false)), null);
         final stroom.shapeshifter.engine.graph.CompiledProject compiled =
@@ -212,7 +212,7 @@ class TestCompareSpine {
     }
 
     private static final String MISSING_REF =
-            "{\"parts\": [{\"capture\": {\"var_id\": \"missing\", \"group\": 0}}]}";
+            "{\"parts\": [{\"capture\": {\"var-id\": \"missing\", \"group\": 0}}]}";
 
 
 
@@ -236,7 +236,7 @@ class TestCompareSpine {
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                              "mode": "doc"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "conditional", "mode": "doc",
-                   "match": {"regex": {"pattern": "x"}, "conditions": {"test": %s}}, "body": []}]}
+                   "match": {"regex": {"pattern": "x"}}, "conditions": {"test": %s}, "body": []}]}
                 """.formatted(conditionJson)));
     }
 
@@ -292,9 +292,9 @@ class TestCompareSpine {
                             {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                              "mode": "doc"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "conditional", "mode": "doc",
-                   "match": {"regex": {"pattern": "x"}, "conditions": {"test":
-                     {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "n", "group": 0}}]}},
-                            "right": {"value": 1}}}}}, "body": []}]}
+                   "match": {"regex": {"pattern": "x"}}, "conditions": {"test":
+                     {"eq": {"left": {"ref": {"parts": [{"capture": {"var-id": "n", "group": 0}}]}},
+                            "right": {"value": 1}}}}, "body": []}]}
                 """));
 
         assertThat(compiled.warnings()).noneMatch(m -> m.text().contains("false on every record"));

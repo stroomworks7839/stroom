@@ -38,12 +38,12 @@ class TestProjectNotes {
     // its name
     private static final String PROJECT = """
             {"name": "notes", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
-                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]}, "mode": "people"}}]},
+                {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "read"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]}, "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
                "match": {"path": "people[*]"},
                "body": [{"copy": {"select": {"parts": [{"capture": {"group": 0}}]}}},

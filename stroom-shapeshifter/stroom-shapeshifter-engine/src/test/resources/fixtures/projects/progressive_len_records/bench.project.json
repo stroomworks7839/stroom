@@ -2,8 +2,8 @@
  "name": "progressive_len_records",
  "version": 1,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": true,
+  "buffer-size": 1000000,
+  "ignore-errors": true,
   "encoding": "UTF-8"
  },
  "templates": [
@@ -11,9 +11,9 @@
    "id": "7c3a9e14-0b55-4c8e-9f21-5d6a8b0e4f32",
    "name": "document",
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -27,7 +27,7 @@
         }
        ]
       },
-      "max_depth": 64
+      "max-depth": 64
      }
     }
    ]
@@ -53,9 +53,9 @@
      }
     ]
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {

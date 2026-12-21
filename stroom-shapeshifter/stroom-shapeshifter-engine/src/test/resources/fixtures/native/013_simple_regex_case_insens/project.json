@@ -2,8 +2,8 @@
   "name": "013_simple_regex_case_insens",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -98,8 +98,8 @@
         "regex": {
           "pattern": "^(?i)(error|INFO) (.*)$",
           "flags": {
-            "case_insensitive": true,
-            "dot_all": false
+            "case-insensitive": true,
+            "dot-all": false
           }
         }
       },

@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.compile;
 
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.engine.graph.CompiledOp;
 import stroom.shapeshifter.engine.graph.CompiledTemplate;
@@ -51,7 +51,7 @@ final class Linker {
     /// Every variable name, which a call's parameters are interned in.
     private final Interner names;
 
-    /// The formats a reader's call may name (design 50 S7).
+    /// The formats a read may name (design 50 S7).
     private final FormatRegistry formats;
 
     /// The ops that cannot be finished until every template has compiled, collected as they are
@@ -326,11 +326,11 @@ final class Linker {
     }
 
     // The templates a body calls and the modes it dispatches into, however deep
-    private static void reached(final List<OutputNode> body, final Set<String> called, final Set<String> into) {
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.CallTemplate call) {
+    private static void reached(final List<Instruction> body, final Set<String> called, final Set<String> into) {
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.CallTemplate call) {
                 called.add(call.name());
-            } else if (node instanceof final OutputNode.ApplyTemplates apply) {
+            } else if (node instanceof final Instruction.ApplyTemplates apply) {
                 into.add(apply.directive().mode());
             }
         });

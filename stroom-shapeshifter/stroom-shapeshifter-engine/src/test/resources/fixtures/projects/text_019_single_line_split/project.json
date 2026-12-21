@@ -2,8 +2,8 @@
   "name": "text_019_single_line_split",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -49,8 +49,8 @@
           "delimiter": "|"
         }
       },
-      "match_limits": {
-        "max_match": 1
+      "match-limits": {
+        "max-match": 1
       },
       "body": [
         {
@@ -76,8 +76,8 @@
       "match": {
         "delimiter": {
           "delimiter": ",",
-          "container_start": "\"",
-          "container_end": "\""
+          "container-start": "\"",
+          "container-end": "\""
         }
       },
       "captures": [
@@ -135,7 +135,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -152,7 +152,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -174,8 +174,8 @@
       "match": {
         "delimiter": {
           "delimiter": ",",
-          "container_start": "\"",
-          "container_end": "\""
+          "container-start": "\"",
+          "container-end": "\""
         }
       },
       "body": [
@@ -187,9 +187,9 @@
             "parts": [
               {
                 "capture": {
-                  "var_id": "heading",
+                  "var-id": "heading",
                   "group": 0,
-                  "match_index": {
+                  "match-index": {
                     "function": "matchCount"
                   }
                 }

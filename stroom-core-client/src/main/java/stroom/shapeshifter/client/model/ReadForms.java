@@ -18,9 +18,9 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Read;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.config.Template;
@@ -33,14 +33,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/// A reader's call as the `call` card's form holds it (design 51 step 3e, which brought 5c's form
-/// forward): the format the call names and a value per option, made into the call the card saves.
-/// The route to its records is not the call's: it is the path of the templates its events are
+/// A read as the `read` card's form holds it (design 51 step 3e, which brought 5c's form
+/// forward): the format the read names and a value per option, made into the read the card saves.
+/// The route to its records is not the read's: it is the path of the templates its events are
 /// dispatched to (design 51 step 4b1).
 ///
-/// The form asks for the options the format lists; an option the call was written with that the
+/// The form asks for the options the format lists; an option the read was written with that the
 /// format does not list is kept after them, as written, for the validate to say why, since input
-/// that cannot be kept is refused and never changed. A call of a format this Stroom does not have,
+/// that cannot be kept is refused and never changed. A read of a format this Stroom does not have,
 /// or does not yet know it has, has no form, and keeps its options as they were.
 public final class ReadForms {
 
@@ -51,25 +51,25 @@ public final class ReadForms {
         // Static utility
     }
 
-    /// The call the form holds, with the options its format's form holds.
+    /// The read the form holds, with the options its format's form holds.
     ///
-    /// @param formed  the call as the rest of the form makes it: its function, arguments, encoding
+    /// @param formed  the read as the rest of the form makes it: its format, arguments, encoding
     ///                and name, with no options
-    /// @param format  the format the call names, or null where it names none this Stroom is known
+    /// @param format  the format the read names, or null where it names none this Stroom is known
     ///                to have
     /// @param values  the form's value for each option it asks for, by name: empty is the option
     ///                left out, as is a whole number that is only spaces; text is kept as typed,
     ///                spaces and all
-    /// @param written the call the card was opened with, or null: where it names the same
-    ///                function, its options the format does not list are kept, and with no format
+    /// @param written the read the card was opened with, or null: where it names the same
+    ///                format, its options the format does not list are kept, and with no format
     ///                known, all its options
-    /// @return the call
+    /// @return the read
     /// @throws ConfigException where a whole-number option holds anything else
-    public static Call call(final Call formed,
+    public static Read read(final Read formed,
                             final ShapeshifterFormats.Format format,
                             final Map<String, String> values,
-                            final Call written) {
-        final boolean same = written != null && written.function().equals(formed.function());
+                            final Read written) {
+        final boolean same = written != null && written.format().equals(formed.format());
         if (format == null) {
             return same
                     ? withOptions(formed, written.options())
@@ -92,7 +92,7 @@ public final class ReadForms {
         return withOptions(formed, options);
     }
 
-    /// The names of the formats the server says it has, which a call may name as a reader (design 51
+    /// The names of the formats the server says it has, which a read may name (design 51
     /// M20).
     ///
     /// @param formats the formats, as the server tells them
@@ -109,35 +109,35 @@ public final class ReadForms {
 
     /// What a reader's trial is, beside it in the workbench (design 50 step 4d).
     public static final String TRIAL =
-            "Paste what the reader reads, as its call would be handed it: each record it finds is marked where"
-            + " it lies, and listed with the fields above. The reader is written on its call's card; the card"
+            "Paste what the reader reads, as its read would be handed it: each record it finds is marked where"
+            + " it lies, and listed with the fields above. The reader is written on its read's card; the card"
             + " is still open behind the workbench.";
 
     /// What a binary reader's trial is, beside it in the workbench (design 50 step 4d2).
     public static final String FILE_TRIAL =
             "Choose a file of what the reader reads: it is uploaded, and each record the reader finds in it is"
             + " listed with the fields above, and marked where it lies where the format says. Up to 256 MiB of"
-            + " it is read. The reader is written on its call's card; the card is still open behind the"
+            + " it is read. The reader is written on its read's card; the card is still open behind the"
             + " workbench.";
 
-    /// A reader's call as a line: its format, and where its records are, which is the routes the
+    /// A read as a line: its format, and where its records are, which is the routes the
     /// paths of the mode its events are dispatched into pick (design 51 steps 4b1 and 4b2).
     ///
-    /// @param call The call.
+    /// @param read The read.
     /// @param project The project, or null for none.
     /// @param dispatch The dispatch of its events, or null for none.
     /// @return The line, e.g. `json, its records at people[*]` or `json, its records at head and
     ///         items[*]`.
-    public static String readLine(final Call call, final Project project, final ApplyDirective dispatch) {
+    public static String readLine(final Read read, final Project project, final ApplyDirective dispatch) {
         final List<Route> routes = dispatch == null ? List.of() : routes(project, dispatch.mode());
         if (routes.isEmpty()) {
-            return call.function() + ", its records where it starts";
+            return read.format() + ", its records where it starts";
         }
         final List<String> texts = new ArrayList<>();
         for (final Route route : routes) {
             texts.add(route.text());
         }
-        return call.function() + ", its records at " + String.join(" and ", texts);
+        return read.format() + ", its records at " + String.join(" and ", texts);
     }
 
     /// The routes the paths of a mode pick, each once, in the order they are first picked, the root
@@ -179,32 +179,32 @@ public final class ReadForms {
         return new MatchExpression.Path(route == null ? Route.ROOT : route);
     }
 
-    /// A reader's call's options as a line.
+    /// A read's options as a line.
     ///
-    /// @param call The call.
+    /// @param read The read.
     /// @return The line, e.g. `options header=true, skip=2`, or that none is set.
-    public static String optionsLine(final Call call) {
-        if (call.options().isEmpty()) {
+    public static String optionsLine(final Read read) {
+        if (read.options().isEmpty()) {
             return "no options set";
         }
         final List<String> set = new ArrayList<>();
-        for (final Map.Entry<String, String> option : call.options().entrySet()) {
+        for (final Map.Entry<String, String> option : read.options().entrySet()) {
             set.add(option.getKey() + "=" + option.getValue());
         }
         return "options " + String.join(", ", set);
     }
 
-    /// What the call card says of a call's options where it has no form to show them: a function
-    /// the card names that is no format this Stroom is known to have, which the call was written
-    /// naming with options. They are kept as written ([#call]), so they are said.
+    /// What the read card says of a read's options where it has no form to show them: a format
+    /// the card names that this Stroom is not known to have, which the read was written naming
+    /// with options. They are kept as written ([#read]), so they are said.
     ///
-    /// @param written The call as the card was opened on it, or null for a card that was another
+    /// @param written The read as the card was opened on it, or null for a card that was another
     ///                kind.
-    /// @param function The function the card names now, or null for none.
+    /// @param function The format the card names now, or null for none.
     /// @param format The format of that name this Stroom has, or null for none or not yet known.
     /// @return The note, or null where there is nothing kept unseen.
-    public static String keptNote(final Call written, final String function, final ShapeshifterFormats.Format format) {
-        if (format != null || written == null || !written.function().equals(function)) {
+    public static String keptNote(final Read written, final String function, final ShapeshifterFormats.Format format) {
+        if (format != null || written == null || !written.format().equals(function)) {
             return null;
         }
         final String kept = Instructions.readLine(written);
@@ -218,23 +218,23 @@ public final class ReadForms {
     /// dispatched into, or that nothing dispatches them yet, so that the default mode is not named
     /// for a dispatch that is not there.
     ///
-    /// @param reader The reader's call.
+    /// @param reader The read.
     /// @param dispatch The dispatch of its events, or null for none.
     /// @return The subject's line.
-    public static String subject(final Call reader, final ApplyDirective dispatch) {
+    public static String subject(final Read reader, final ApplyDirective dispatch) {
         return dispatch == null
-                ? reader.function() + ", its events not dispatched yet"
-                : reader.function() + " into mode " + Modes.label(dispatch.mode());
+                ? reader.format() + ", its events not dispatched yet"
+                : reader.format() + " into mode " + Modes.label(dispatch.mode());
     }
 
     /// What the trial lists of the fields of a reader's records where nothing dispatches its
     /// events, so no mode's templates say what they are.
     ///
-    /// @param reader The reader's call.
+    /// @param reader The read.
     /// @return The line.
-    public static String undispatched(final Call reader) {
+    public static String undispatched(final Read reader) {
         return reader.name() == null
-                ? "The call binds its events to no name yet: each record is listed with no fields."
+                ? "The read binds its events to no name yet: each record is listed with no fields."
                 : "Nothing dispatches '" + reader.name() + "' yet: each record is listed with no fields.";
     }
 
@@ -300,9 +300,9 @@ public final class ReadForms {
         }
     }
 
-    // The call formed, with a reader's options
-    private static Call withOptions(final Call formed, final Map<String, String> options) {
-        return new Call(formed.function(), formed.select(), options, formed.encoding(), formed.name());
+    // The read formed, with its options
+    private static Read withOptions(final Read formed, final Map<String, String> options) {
+        return new Read(formed.format(), formed.select(), options, formed.encoding(), formed.name());
     }
 
     private static boolean listed(final ShapeshifterFormats.Format format, final String name) {

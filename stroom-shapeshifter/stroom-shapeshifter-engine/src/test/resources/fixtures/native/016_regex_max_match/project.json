@@ -2,8 +2,8 @@
   "name": "016_regex_max_match",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -91,7 +91,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -114,7 +114,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -214,8 +214,8 @@
           "pattern": "([\\w ]+)(,|$)"
         }
       },
-      "match_limits": {
-        "max_match": 2
+      "match-limits": {
+        "max-match": 2
       },
       "body": [
         {

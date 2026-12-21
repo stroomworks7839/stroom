@@ -62,25 +62,25 @@ class TestRootPlanner {
             .register(new Seeking())
             .build();
 
-    // A reader's call of the input as JSON, and the one dispatch of its events
+    // A read of the input as JSON, and the one dispatch of its events
     private static final String READ = """
-            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+            {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
               "mode": "records"}}""";
 
     // The same, its events bound to another name, so that a template may hold both
     private static final String READ_AGAIN = READ.replace("\"events\"", "\"again\"");
 
-    // A reader's call of the input as a format that seeks, and the one dispatch of its events
+    // A read of the input as a format that seeks, and the one dispatch of its events
     private static final String SEEKING_READ = READ.replace("\"json\"", "\"seeking\"");
 
-    // A reader's call of the input as JSON, its events bound to `events` (design 51 step 3b)
+    // A read of the input as JSON, its events bound to `events` (design 51 step 3b)
     private static final String CALL = """
-            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}}""";
+            {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}}""";
 
     // The dispatch of the reader's events into mode `records`
     private static final String DISPATCH = """
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}}""";
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "records"}}""";
 
     // A walk of the reader's events (design 51 step 4f), each item bound to `item`
     private static final String WALK = """
@@ -88,25 +88,25 @@ class TestRootPlanner {
 
     // A dispatch of the walk's item into mode `records`, as a value
     private static final String DISPATCH_ITEM = """
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "item"}}]}, "mode": "records"}}""";
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "item"}}]}, "mode": "records"}}""";
 
     // The reader's events handed to the template HANDED, which dispatches them (design 51 step 3c)
     private static final String HAND_ON = """
             {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
-              {"var_id": "events"}}]}]]}}""";
+              {"var-id": "events"}}]}]]}}""";
 
     // The template the events are handed to, which dispatches them into mode `records`
     private static final String HANDED = """
             ,
             {"id": "00000000-0000-0000-0000-000000000003", "name": "handed",
              "param": [{"name": "rows"}],
-             "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+             "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]},
                "mode": "records"}}]}""";
 
     // Each line written out by a root that loops over the input through the window
     private static final String WINDOW = """
             {"name": "window", "version": 5,
-             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "c"}}]},
@@ -167,7 +167,7 @@ class TestRootPlanner {
     void aDispatchOfAWalksItemDoesNotReadTheInput() {
         final String item = WALK.replace("\"body\": []", "\"body\": [" + DISPATCH_ITEM + "]");
         final String member = WALK.replace("\"body\": []", "\"body\": [" + DISPATCH_ITEM.replace(
-                "{\"capture\": {\"var_id\": \"item\"}}", "{\"get\": {\"of\": \"item\", \"key\": \"n\"}}") + "]");
+                "{\"capture\": {\"var-id\": \"item\"}}", "{\"get\": {\"of\": \"item\", \"key\": \"n\"}}") + "]");
         final String shadowed = WALK.replace("\"body\": []", "\"body\": [{\"for-each\": {\"select\": \"items\","
                                              + " \"as\": \"item\", \"body\": [" + DISPATCH_ITEM + "]}}]");
         final String declarations = "\"declarations\": [{\"name\": \"items\", \"type\": \"list\"}],";
@@ -178,14 +178,14 @@ class TestRootPlanner {
     }
 
     /// What an item holds is a value too: an entry of a list taken from it and walked, dispatched,
-    /// or its own bytes read by a reader's call and dispatched or walked, reads none of the input;
-    /// a seeking format's call of an item's bytes seeks nothing of it.
+    /// or its own bytes read by a read and dispatched or walked, reads none of the input;
+    /// a seeking format's read of an item's bytes seeks nothing of it.
     @Test
     void whatAnItemHoldsReadsNoneOfTheInput() {
         final String children = WALK.replace("\"body\": []", "\"body\": [{\"for-each\": {\"select\": {\"parts\":"
                 + " [{\"get\": {\"of\": \"item\", \"key\": \"children\"}}]}, \"as\": \"child\", \"body\": ["
                 + DISPATCH_ITEM.replace("\"item\"", "\"child\"") + "]}}]");
-        final String inner = "{\"call\": {\"function\": \"FORMAT\", \"select\": [{\"parts\": [{\"get\": {\"of\":"
+        final String inner = "{\"read\": {\"format\": \"FORMAT\", \"select\": [{\"parts\": [{\"get\": {\"of\":"
                              + " \"item\", \"key\": \"payload\"}}]}], \"name\": \"inner\"}}";
         final String innerDispatched = WALK.replace("\"body\": []", "\"body\": [" + inner + ", "
                 + DISPATCH_ITEM.replace("\"item\"", "\"inner\"") + "]");
@@ -225,7 +225,7 @@ class TestRootPlanner {
     @Test
     void aReadInAForEachGroupDoesNotReadItOnce() {
         final String declarations = "\"declarations\": [{\"name\": \"items\", \"type\": \"list\"}],";
-        final String body = "[{\"for-each-group\": {\"select\": \"items\", \"group_by\": {\"parts\": [{\"text\": "
+        final String body = "[{\"for-each-group\": {\"select\": \"items\", \"group-by\": {\"parts\": [{\"text\": "
                             + "\"k\"}]}, \"body\": [" + READ + "]}}]";
 
         assertThat(plan(declarations, body).readsOnce()).isFalse();
@@ -265,10 +265,10 @@ class TestRootPlanner {
         final Project dispatched = ProjectReader.read(project("", "[" + call + ", " + DISPATCH + "]", ""));
 
         assertThat(RootPlanner.binaryRead(project.templates().getFirst(), formats,
-                Reads.of(project.templates(), formats))).isEqualTo("binary");
+                Reads.of(project.templates()))).isEqualTo("binary");
         assertThat(RootPlanner.binaryRead(dispatched.templates().getFirst(), formats,
-                Reads.of(dispatched.templates(), formats))).isEqualTo("binary");
-        assertThat(RootPlanner.streamRoot(project.templates().getFirst(), Reads.of(project.templates(), formats)))
+                Reads.of(dispatched.templates()))).isEqualTo("binary");
+        assertThat(RootPlanner.streamRoot(project.templates().getFirst(), Reads.of(project.templates())))
                 .as("a document that calls a format is a stream root, wherever its events go").isTrue();
     }
 
@@ -276,24 +276,24 @@ class TestRootPlanner {
     void aReadersCallWithNoArgumentReadsNothingAsBinary() {
         // Refused for its arity where its template compiles, which this asks before
         final FormatRegistry formats = FormatRegistry.builder().register(new Binary()).build();
-        final String call = "{\"call\": {\"function\": \"binary\", \"name\": \"events\"}}";
+        final String call = "{\"read\": {\"format\": \"binary\", \"name\": \"events\"}}";
         final Project project = ProjectReader.read(project("", "[" + call + "]", ""));
 
         assertThat(RootPlanner.binaryRead(project.templates().getFirst(), formats,
-                Reads.of(project.templates(), formats))).isNull();
+                Reads.of(project.templates()))).isNull();
     }
 
     @Test
     void onlyACallOfTheInputMakesTheDocumentAStreamRoot() {
         // A call of anything else, a lookup's bytes say, leaves the input to the document's loop
-        final String lookup = "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"text\":"
+        final String lookup = "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"text\":"
                               + " \"{}\"}]}], \"name\": \"events\"}}";
         final Project other = ProjectReader.read(project("", "[" + lookup + "]", ""));
         final Project input = ProjectReader.read(project("", "[" + CALL + "]", ""));
 
-        assertThat(RootPlanner.streamRoot(other.templates().getFirst(), Reads.of(other.templates(), FORMATS)))
+        assertThat(RootPlanner.streamRoot(other.templates().getFirst(), Reads.of(other.templates())))
                 .isFalse();
-        assertThat(RootPlanner.streamRoot(input.templates().getFirst(), Reads.of(input.templates(), FORMATS)))
+        assertThat(RootPlanner.streamRoot(input.templates().getFirst(), Reads.of(input.templates())))
                 .isTrue();
     }
 
@@ -306,7 +306,7 @@ class TestRootPlanner {
                  "match": {"regex": {"pattern": "x"}}, "body": [CALL]}""".replace("CALL",
                 CALL.replace("\"json\"", "\"binary\""));
         final Project project = ProjectReader.read(project("", "[]", other));
-        final Reads reads = Reads.of(project.templates(), formats);
+        final Reads reads = Reads.of(project.templates());
 
         assertThat(RootPlanner.streamRoot(project.templates().getFirst(), reads)).isFalse();
         assertThat(RootPlanner.binaryRead(project.templates().getFirst(), formats, reads)).isNull();
@@ -397,7 +397,7 @@ class TestRootPlanner {
                 Arguments.of("read in a for-each", project(items, "[{\"for-each\": {\"select\": \"items\", "
                         + "\"as\": \"item\", \"body\": [" + READ + "]}}]", "")),
                 Arguments.of("read in a for-each-group", project(items, "[{\"for-each-group\": {\"select\": "
-                        + "\"items\", \"group_by\": {\"parts\": [{\"text\": \"k\"}]}, \"body\": [" + READ + "]}}]",
+                        + "\"items\", \"group-by\": {\"parts\": [{\"text\": \"k\"}]}, \"body\": [" + READ + "]}}]",
                         "")),
                 Arguments.of("captured", project(captures, "[" + READ + "]", "")),
                 Arguments.of("its size asked", project("", "[" + READ + ", " + size + "]", "")),
@@ -407,7 +407,7 @@ class TestRootPlanner {
                         project("", "[" + CALL + ", " + DISPATCH + ", " + HAND_ON + "]", HANDED)),
                 Arguments.of("a reader's events dispatched and put in a map", project("\"declarations\": [{\"name\":"
                         + " \"held\", \"type\": \"map\"}],", "[" + CALL + ", " + DISPATCH + ", {\"put\": {\"name\":"
-                        + " \"held\", \"key\": \"k\", \"select\": {\"parts\": [{\"capture\": {\"var_id\":"
+                        + " \"held\", \"key\": \"k\", \"select\": {\"parts\": [{\"capture\": {\"var-id\":"
                         + " \"events\"}}]}}}]", "")),
                 Arguments.of("read twice as a format that seeks", project("", "[" + SEEKING_READ + ", "
                                                                               + SEEKING_READ.replace("\"events\"",
@@ -439,7 +439,7 @@ class TestRootPlanner {
     private static String project(final String document, final String body, final String more) {
         return """
                 {"name": "plan", "version": 5,
-                 "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source", DOCUMENT
                    "body": BODY},

@@ -21,18 +21,18 @@ import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Project.SourceConfig;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
-import stroom.shapeshifter.config.Template.RegexFlags;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -213,26 +213,26 @@ public final class Ds3Migration {
     }
 
     /// The bound names in a body, descending into every instruction that carries one.
-    private static void collectBound(final List<OutputNode> body, final java.util.Set<String> names) {
-        for (final OutputNode node : body) {
-            if (node instanceof OutputNode.Binding binding && binding.name() != null) {
+    private static void collectBound(final List<Instruction> body, final java.util.Set<String> names) {
+        for (final Instruction node : body) {
+            if (node instanceof Instruction.Binding binding && binding.name() != null) {
                 names.add(binding.name());
             }
             switch (node) {
-                case OutputNode.Element value -> collectBound(value.body(), names);
-                case OutputNode.Attribute value -> collectBound(value.body(), names);
-                case OutputNode.Variable value -> collectBound(value.body(), names);
-                case OutputNode.If value -> collectBound(value.then(), names);
-                case OutputNode.Choose value -> {
+                case Instruction.Element value -> collectBound(value.body(), names);
+                case Instruction.Attribute value -> collectBound(value.body(), names);
+                case Instruction.Variable value -> collectBound(value.body(), names);
+                case Instruction.If value -> collectBound(value.then(), names);
+                case Instruction.Choose value -> {
                     value.when().forEach(branch -> collectBound(branch.body(), names));
                     collectBound(value.otherwise(), names);
                 }
-                case OutputNode.Switch value -> {
+                case Instruction.Switch value -> {
                     value.cases().forEach(switchCase -> collectBound(switchCase.body(), names));
                     collectBound(value.defaultBody(), names);
                 }
-                case OutputNode.ForEach value -> collectBound(value.body(), names);
-                case OutputNode.ForEachGroup value -> collectBound(value.body(), names);
+                case Instruction.ForEach value -> collectBound(value.body(), names);
+                case Instruction.ForEachGroup value -> collectBound(value.body(), names);
                 default -> {
                 }
             }
@@ -252,15 +252,15 @@ public final class Ds3Migration {
                 MatchLimits.unlimited(),
                 List.of(),
                 List.of(
-                        new OutputNode.Text(XML_DECLARATION),
+                        new Instruction.Text(XML_DECLARATION),
                         // DS3's fixed root, as DS3Parser.startDocument declares it: the default
                         // prefix and xsi, then the schema location and version.
-                        new OutputNode.Element("records", null, false, List.of(
-                                new OutputNode.Namespace("", RECORDS_NAMESPACE),
-                                new OutputNode.Namespace("xsi", XSI_NAMESPACE),
+                        new Instruction.Element("records", null, false, List.of(
+                                new Instruction.Namespace("", RECORDS_NAMESPACE),
+                                new Instruction.Namespace("xsi", XSI_NAMESPACE),
                                 literalAttribute("xsi:schemaLocation", SCHEMA_LOCATION),
                                 literalAttribute("version", RECORDS_VERSION),
-                                new OutputNode.ApplyTemplates(new ApplyDirective(
+                                new Instruction.ApplyTemplates(new ApplyDirective(
                                         RefExpression.group(0), ROOT_MODE, List.of(),
                                         ApplyDirective.DEFAULT_MAX_DEPTH, false, null))))),
                 null,
@@ -286,7 +286,7 @@ public final class Ds3Migration {
             return;
         }
         final List<CaptureBinding> captures = new ArrayList<>();
-        final List<OutputNode> body = new ArrayList<>();
+        final List<Instruction> body = new ArrayList<>();
 
         // A single unnamed group under an expression adds nothing but a level of nesting, so its
         // contents are treated as the expression's own — unless it carries ignoreErrors, which
@@ -334,14 +334,14 @@ public final class Ds3Migration {
     /// Java's DS3 starts a record lazily, at its first `<data>`, so a line that matched but
     /// yielded no data leaves no trace. `omit-if-empty` is that laziness as a property of
     /// the element: the sink defers the start tag anyway, and drops it if nothing ever arrives.
-    private static void wrapAsRecord(final List<OutputNode> body) {
-        final List<OutputNode> inner = List.copyOf(body);
+    private static void wrapAsRecord(final List<Instruction> body) {
+        final List<Instruction> inner = List.copyOf(body);
         body.clear();
         body.add(record(inner));
     }
 
-    private static OutputNode record(final List<OutputNode> body) {
-        return new OutputNode.Element("record", null, true, body);
+    private static Instruction record(final List<Instruction> body) {
+        return new Instruction.Element("record", null, true, body);
     }
 
     // -----------------------------------------------------------------------------------
@@ -350,7 +350,7 @@ public final class Ds3Migration {
 
     private void children(final List<Ds3Config> children,
                           final List<CaptureBinding> captures,
-                          final List<OutputNode> body,
+                          final List<Instruction> body,
                           final boolean recordWrap,
                           final String path) {
         // Sibling expressions share one mode and one dispatch, as they do at the root and in a
@@ -376,7 +376,7 @@ public final class Ds3Migration {
                         if (!dispatched) {
                             // One dispatch, at the first sibling's position: the level it opens
                             // is where all of them live.
-                            body.add(new OutputNode.ApplyTemplates(new ApplyDirective(
+                            body.add(new Instruction.ApplyTemplates(new ApplyDirective(
                                     RefExpression.group(0), subMode, List.of(),
                                     ApplyDirective.DEFAULT_MAX_DEPTH, false, null)));
                             dispatched = true;
@@ -402,7 +402,7 @@ public final class Ds3Migration {
     /// becomes an instruction.
     private void variable(final Ds3Config.Var var,
                           final List<CaptureBinding> captures,
-                          final List<OutputNode> body) {
+                          final List<Instruction> body) {
         if (var.value() == null) {
             bindReadGroups(var.id(), captures);
             return;
@@ -411,21 +411,21 @@ public final class Ds3Migration {
         if (localOnly(reference)) {
             captures.add(new CaptureBinding(var.id(), new CaptureSource.Select(reference), null));
         } else {
-            body.add(new OutputNode.Variable(var.id(),
-                    List.of(new OutputNode.ValueOf(indexed(reference)))));
+            body.add(new Instruction.Variable(var.id(),
+                    List.of(new Instruction.ValueOf(indexed(reference)))));
         }
     }
 
     /// A `<group>`: a record boundary, a scope, or just a level of nesting.
     private void group(final Ds3Config.Group group,
                        final List<CaptureBinding> captures,
-                       final List<OutputNode> body,
+                       final List<Instruction> body,
                        final boolean recordWrap,
                        final String path) {
         final List<Ds3Config> members = group.children();
         final boolean hasExpression = members.stream().anyMatch(Ds3Config::isExpression);
         if (!hasExpression) {
-            final List<OutputNode> into = recordWrap ? new ArrayList<>() : body;
+            final List<Instruction> into = recordWrap ? new ArrayList<>() : body;
             children(members, captures, into, false, path);
             if (recordWrap) {
                 body.add(record(into));
@@ -441,11 +441,11 @@ public final class Ds3Migration {
             }
         }
 
-        final List<OutputNode> into = recordWrap ? new ArrayList<>() : body;
+        final List<Instruction> into = recordWrap ? new ArrayList<>() : body;
         // The group's ignoreErrors gates the level its content is dispatched to — the container
         // owns the gate in DS3, and the directive is where the container's intent survives
         // flattening.
-        into.add(new OutputNode.ApplyTemplates(new ApplyDirective(
+        into.add(new Instruction.ApplyTemplates(new ApplyDirective(
                 group.value() == null ? RefExpression.group(0) : indexed(LegacyRefs.parse(group.value())),
                 subMode, List.of(), ApplyDirective.DEFAULT_MAX_DEPTH, group.ignoreErrors(), null)));
         for (int i = 0; i < members.size(); i++) {
@@ -456,8 +456,8 @@ public final class Ds3Migration {
                         if (var.value() == null) {
                             bindReadGroups(var.id(), captures);
                         } else {
-                            into.add(new OutputNode.Variable(var.id(),
-                                    List.of(new OutputNode.ValueOf(
+                            into.add(new Instruction.Variable(var.id(),
+                                    List.of(new Instruction.ValueOf(
                                             indexed(LegacyRefs.parse(var.value()))))));
                         }
                     }
@@ -484,9 +484,9 @@ public final class Ds3Migration {
     /// construction — which is what design 20 §1 was for.
     private void data(final Ds3Config.Data data,
                       final List<CaptureBinding> captures,
-                      final List<OutputNode> body,
+                      final List<Instruction> body,
                       final String path) {
-        final List<OutputNode> inner = new ArrayList<>();
+        final List<Instruction> inner = new ArrayList<>();
         if (data.name() != null) {
             inner.add(dataAttribute("name", data.name()));
         }
@@ -494,20 +494,20 @@ public final class Ds3Migration {
             inner.add(dataAttribute("value", data.value()));
         }
         children(data.children(), captures, inner, false, path);
-        body.add(new OutputNode.Element("data", null, false, inner));
+        body.add(new Instruction.Element("data", null, false, inner));
     }
 
     /// A `name` or `value` attribute: a literal or a reference, trimmed, dropped if empty.
-    private OutputNode dataAttribute(final String attribute, final String text) {
+    private Instruction dataAttribute(final String attribute, final String text) {
         final RefExpression value = isReference(text)
                 ? indexed(LegacyRefs.parse(text))
                 : RefExpression.text(text);
-        return new OutputNode.Attribute(attribute, true, List.of(new OutputNode.Trim(List.of(value), null)));
+        return new Instruction.Attribute(attribute, true, List.of(new Instruction.Trim(List.of(value), null)));
     }
 
     /// A fixed attribute of the root, written as it is.
-    private static OutputNode literalAttribute(final String attribute, final String text) {
-        return new OutputNode.Attribute(attribute, false, List.of(new OutputNode.Text(text)));
+    private static Instruction literalAttribute(final String attribute, final String text) {
+        return new Instruction.Attribute(attribute, false, List.of(new Instruction.Text(text)));
     }
 
     /// Apply [#indexVarReads] across a whole expression.
@@ -540,7 +540,7 @@ public final class Ds3Migration {
                     0,
                     capture.matchIndex() != null
                             ? capture.matchIndex()
-                            : new MatchIndex(0, false, false, null, EngineVars.MATCH_COUNT));
+                            : new MatchIndex(0, false, false, null, EngineFunction.MATCH_COUNT));
         }
         return part;
     }

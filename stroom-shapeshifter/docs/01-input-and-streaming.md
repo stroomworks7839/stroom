@@ -37,7 +37,7 @@ host=web01
 
 ## The window
 
-The input is read through a window of `buffer_size` bytes, set on the project's `source`
+The input is read through a window of `buffer-size` bytes, set on the project's `source`
 (default 20,000). It must be at least 4 bytes, room for any byte-order mark; a smaller one is
 refused. A match is made within the window; what it consumed slides out, and the window refills
 behind what is left. Memory is the window, however long the input.
@@ -53,7 +53,7 @@ Here the window is 16 bytes and the input is 33; each record fits, and all are r
 <!-- example: a-small-window -->
 ```json project
 {"name": "pairs", "version": 5,
- "source": {"buffer_size": 16},
+ "source": {"buffer-size": 16},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"text": "<pairs>"},
@@ -84,7 +84,7 @@ template and the buffer size, and the run stops.
 <!-- example: a-record-that-fills-the-window-then-more -->
 ```json project
 {"name": "pairs", "version": 5,
- "source": {"buffer_size": 16},
+ "source": {"buffer-size": 16},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"text": "<pairs>"},
@@ -100,7 +100,7 @@ abcdefghijklm=n
 b=2
 ```
 ```text messages
-FATAL 1:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+FATAL 1:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer-size (currently 16). Increase buffer-size.
 ```
 ```xml output
 <pairs>
@@ -115,7 +115,7 @@ that says it has no more, fit, and every record is matched whole.
 <!-- example: a-match-the-window-would-cut-short -->
 ```json project
 {"name": "continued", "version": 5,
- "source": {"buffer_size": 16},
+ "source": {"buffer-size": 16},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rec"}}]},
@@ -144,7 +144,7 @@ same FATAL, and stops:
 <!-- example: a-record-larger-than-the-window -->
 ```json project
 {"name": "pairs", "version": 5,
- "source": {"buffer_size": 16},
+ "source": {"buffer-size": 16},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"text": "<pairs>"},
@@ -161,7 +161,7 @@ thiskeyismuchlongerthansixteen=x
 b=2
 ```
 ```text messages
-FATAL 2:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+FATAL 2:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer-size (currently 16). Increase buffer-size.
 ```
 ```xml output
 <pairs><pair key="a">1</pair>
@@ -172,7 +172,7 @@ Where the pattern could match more than the window holds, it is the same:
 <!-- example: a-match-that-fills-the-window -->
 ```json project
 {"name": "lines", "version": 5,
- "source": {"buffer_size": 16},
+ "source": {"buffer-size": 16},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"element": {"name": "lines", "body": [
@@ -187,7 +187,7 @@ this line is longer than sixteen bytes
 ok
 ```
 ```text messages
-FATAL 2:1 Template 'line' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+FATAL 2:1 Template 'line' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer-size (currently 16). Increase buffer-size.
 ```
 ```xml output
 <lines><line>short
@@ -200,7 +200,7 @@ next element in the pipeline is handed a whole document; the FATAL says it is no
 ## Content no template matches
 
 When no template in the mode matches the content at the front of the window, what happens
-depends on the project's `dispatch` and `ignore_errors`, both on its `source`.
+depends on the project's `dispatch` and `ignore-errors`, both on its `source`.
 
 **By default, dispatch is strict**: the content is reported as an ERROR, and the rest of the input
 is not read. This is what Stroom's data splitter does.
@@ -261,13 +261,13 @@ ERROR 2:1 Expression 'pair' failed to match from the start of the content. Skipp
 <pairs><pair key="a">1</pair><pair key="b">2</pair></pairs>
 ```
 
-**`ignore_errors`** silences the report and changes nothing else: under strict dispatch, the rest
+**`ignore-errors`** silences the report and changes nothing else: under strict dispatch, the rest
 of the input is still not read, now without a word.
 
 <!-- example: ignore-errors-is-silent -->
 ```json project
 {"name": "pairs", "version": 5,
- "source": {"ignore_errors": true},
+ "source": {"ignore-errors": true},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"text": "<pairs>"},
@@ -287,14 +287,14 @@ b=2
 <pairs><pair key="a">1</pair></pairs>
 ```
 
-A record larger than the window is not content no template matches, and `ignore_errors` does not
+A record larger than the window is not content no template matches, and `ignore-errors` does not
 silence it: the window is too small for the input, which is a fault in the project, not the data.
-The run stops with the FATAL whatever `ignore_errors` says.
+The run stops with the FATAL whatever `ignore-errors` says.
 
 <!-- example: ignore-errors-past-a-full-window -->
 ```json project
 {"name": "pairs", "version": 5,
- "source": {"buffer_size": 16, "ignore_errors": true},
+ "source": {"buffer-size": 16, "ignore-errors": true},
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"text": "<pairs>"},
@@ -311,7 +311,7 @@ thiskeyismuchlonger=2
 b=3
 ```
 ```text messages
-FATAL 2:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer_size (currently 16). Increase buffer_size.
+FATAL 2:1 Template 'pair' needs more than the buffer holds to decide its match, with input still unread: the record is larger than source buffer-size (currently 16). Increase buffer-size.
 ```
 ```xml output
 <pairs><pair key="a">1</pair>
@@ -323,13 +323,13 @@ that matches any line, as a catch-all.
 ## Reading the input as a whole
 
 A document template can also take its input as a whole rather than loop over it: by capturing its
-group 0 into a variable, or by calling a reader on it (`json`, `xml`, `parquet`; see the chapter on
+group 0 into a variable, or by reading it with a format (`json`, `xml`, `parquet`; see the chapter on
 native readers). Such a document is a **stream root**: its body runs once, and the input is handed
 to it as a stream, not held in memory unless the document asks for it.
 
 **A stream root that reads its input once, in order,** is read as any input is, through the
 window. **One that does more** (reads it twice, captures it into a variable and uses the variable,
-or calls a format that seeks within its input, as Parquet does) needs an input it can go back to. Stroom gives it one: a part of Stroom's store is
+or reads with a format that seeks within its input, as Parquet does) needs an input it can go back to. Stroom gives it one: a part of Stroom's store is
 read where it lies; any other input, a stream from an upstream element say, Stroom first copies to a
 temporary file, says so with an INFO, and deletes the file after. The copy is bounded by Stroom's
 `stroom.shapeshifter.spillLimit` (10 GiB by default); past it the project is not run, and an ERROR
@@ -348,10 +348,10 @@ Here the document reads the same JSON twice.
  "templates": [
   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
    "body": [{"text": "<r>"},
-            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "first"}},
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "first"}}]}, "mode": "rec"}},
-            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "again"}},
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "again"}}]}, "mode": "rec"}},
+            {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "first"}},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "first"}}]}, "mode": "rec"}},
+            {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "again"}},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "again"}}]}, "mode": "rec"}},
             {"text": "</r>"}]},
   {"id": "00000000-0000-0000-0000-000000000002", "name": "rec", "mode": "rec", "match": "path",
    "body": [{"text": "<n>"}, {"value-of": {"parts": [{"capture": {"label": "n"}}]}}, {"text": "</n>"}]}]}
@@ -467,7 +467,7 @@ writes only text hands on characters.
 ## What a run holds
 
 The window bounds what a run holds of its input. What a project keeps itself (lists, maps and sets
-it declares) is bounded by `max_sequence_entries` on its `source`, 100,000 by default: the most
+it declares) is bounded by `max-sequence-entries` on its `source`, 100,000 by default: the most
 entries all of the run's collections may hold between them. Past it, the run stops.
 
 Two things Stroom keeps besides:
@@ -478,5 +478,5 @@ Two things Stroom keeps besides:
 - **A project that applies templates to a group of a match**, rather than to the whole of it, has
   its groups kept as parts of the window they were found in, so that Stroom can say where in the
   input the templates applied to them matched. A value such a project keeps in a collection then
-  keeps its window with it: memory can reach `max_sequence_entries` times `buffer_size`. A project
+  keeps its window with it: memory can reach `max-sequence-entries` times `buffer-size`. A project
   that keeps few values, or applies templates only to whole matches, is not affected.

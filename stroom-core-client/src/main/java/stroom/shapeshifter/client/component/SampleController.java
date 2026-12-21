@@ -25,9 +25,9 @@ import stroom.shapeshifter.client.model.ProjectText;
 import stroom.shapeshifter.client.model.SampleTrial;
 import stroom.shapeshifter.client.model.Templates;
 import stroom.shapeshifter.client.model.TraceModel;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Read;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Call;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
@@ -208,16 +208,16 @@ public class SampleController extends Controller {
         subject(key, experiment, Templates.colour(0), null);
     }
 
-    /// A reader's call as the subject (design 50 step 4d): tried as [Templates#readExperiment], on
+    /// A read as the subject (design 50 step 4d): tried as [Templates#readExperiment], on
     /// what the author pastes, the payload the call would be handed (Q-E5), not the document's
     /// input. A sample seeded from the run, and not changed, is the document's, and is cleared; one
     /// the author typed is kept. A binary format's sample is a file chosen instead
     /// ([#setReadFile], step 4d2), shown as the run read it.
     ///
-    /// @param reader The reader's call, as its card holds it.
+    /// @param reader The read, as its card holds it.
     /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
     /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
-    public void setRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
+    public void setRead(final Read reader, final ApplyDirective dispatch, final boolean binary) {
         if (host.getProject() == null) {
             // Nothing to try a read in
             view.showNothing("");

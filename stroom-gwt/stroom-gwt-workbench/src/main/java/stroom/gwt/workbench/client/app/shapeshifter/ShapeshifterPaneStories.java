@@ -30,8 +30,8 @@ import stroom.shapeshifter.client.model.Hot;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.SampleSource;
 import stroom.shapeshifter.client.model.TraceModel;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Call;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Read;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFunctions;
@@ -519,7 +519,7 @@ public final class ShapeshifterPaneStories {
         }
 
         @Override
-        public void tryRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
+        public void tryRead(final Read reader, final ApplyDirective dispatch, final boolean binary) {
             // The pane opens no card, so never tries a reader
         }
 

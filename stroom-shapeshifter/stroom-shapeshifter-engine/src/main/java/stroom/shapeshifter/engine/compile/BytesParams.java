@@ -17,8 +17,8 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
@@ -151,9 +151,9 @@ final class BytesParams {
     }
 
     // The names a body's loops bind, however deep
-    private static void loops(final List<OutputNode> body, final Set<String> names) {
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.ForEach loop) {
+    private static void loops(final List<Instruction> body, final Set<String> names) {
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.ForEach loop) {
                 if (loop.as() != null) {
                     names.add(loop.as());
                 }
@@ -165,19 +165,19 @@ final class BytesParams {
     }
 
     // The parameters a body's calls hand bytes that were not known to be; true where any was found
-    private boolean calls(final Template template, final List<OutputNode> body) {
+    private boolean calls(final Template template, final List<Instruction> body) {
         boolean found = false;
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.CallTemplate call) {
+        for (final Instruction node : body) {
+            if (node instanceof final Instruction.CallTemplate call) {
                 final Template target = templates.get(call.name());
-                for (final OutputNode.Param param : call.withParam()) {
+                for (final Instruction.Param param : call.withParam()) {
                     if (target != null && declaresParam(target, param.name()) && isBytes(template, param.value())) {
                         found |= handedBy.putIfAbsent(new Param(target.name(), param.name()), template.name()) == null;
                     }
                 }
             }
-            if (node instanceof final OutputNode.Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
+            if (node instanceof final Instruction.Holder holder) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     found |= calls(template, inner);
                 }
             }

@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.engine.graph.CompiledCondition;
 import stroom.shapeshifter.engine.graph.CompiledOperand;
 import stroom.shapeshifter.engine.graph.CompiledRef;
@@ -148,12 +148,12 @@ public final class ConditionEvaluator {
             // for-each nothing sets position(), so both read false — E21's hazard, which the
             // compiler now warns about rather than leaving to be discovered.
             case final CompiledCondition.IsFirst ignored -> {
-                final Long position = engineNumber(vars, EngineVars.POSITION);
+                final Long position = engineNumber(vars, EngineFunction.POSITION);
                 yield position != null && position == 1L;
             }
             case final CompiledCondition.IsLast ignored -> {
-                final Long position = engineNumber(vars, EngineVars.POSITION);
-                final Long last = engineNumber(vars, EngineVars.LAST);
+                final Long position = engineNumber(vars, EngineFunction.POSITION);
+                final Long last = engineNumber(vars, EngineFunction.LAST);
                 yield position != null && position.equals(last);
             }
             case final CompiledCondition.Compare ignored -> throw new IllegalStateException("hot arm");
@@ -165,7 +165,7 @@ public final class ConditionEvaluator {
     }
 
     /// An engine variable's current whole-number value, or null when its frame is not open.
-    private static Long engineNumber(final VarRegistry vars, final EngineVars var) {
+    private static Long engineNumber(final VarRegistry vars, final EngineFunction var) {
         final TypedValue value = vars.frames().value(var);
         return value == null ? null : value.asInteger();
     }

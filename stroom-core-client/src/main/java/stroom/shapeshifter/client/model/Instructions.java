@@ -18,25 +18,26 @@ package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.EngineVars;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
-import stroom.shapeshifter.config.OutputNode.Attribute;
-import stroom.shapeshifter.config.OutputNode.Call;
-import stroom.shapeshifter.config.OutputNode.CallTemplate;
-import stroom.shapeshifter.config.OutputNode.Choose;
-import stroom.shapeshifter.config.OutputNode.Copy;
-import stroom.shapeshifter.config.OutputNode.Element;
-import stroom.shapeshifter.config.OutputNode.EmitError;
-import stroom.shapeshifter.config.OutputNode.ForEach;
-import stroom.shapeshifter.config.OutputNode.ForEachGroup;
-import stroom.shapeshifter.config.OutputNode.If;
-import stroom.shapeshifter.config.OutputNode.Namespace;
-import stroom.shapeshifter.config.OutputNode.Switch;
-import stroom.shapeshifter.config.OutputNode.Text;
-import stroom.shapeshifter.config.OutputNode.Transform;
-import stroom.shapeshifter.config.OutputNode.ValueOf;
-import stroom.shapeshifter.config.OutputNode.Variable;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyTemplates;
+import stroom.shapeshifter.config.Instruction.Attribute;
+import stroom.shapeshifter.config.Instruction.Call;
+import stroom.shapeshifter.config.Instruction.CallTemplate;
+import stroom.shapeshifter.config.Instruction.Choose;
+import stroom.shapeshifter.config.Instruction.Copy;
+import stroom.shapeshifter.config.Instruction.Element;
+import stroom.shapeshifter.config.Instruction.EmitError;
+import stroom.shapeshifter.config.Instruction.ForEach;
+import stroom.shapeshifter.config.Instruction.ForEachGroup;
+import stroom.shapeshifter.config.Instruction.If;
+import stroom.shapeshifter.config.Instruction.Namespace;
+import stroom.shapeshifter.config.Instruction.Read;
+import stroom.shapeshifter.config.Instruction.Switch;
+import stroom.shapeshifter.config.Instruction.Text;
+import stroom.shapeshifter.config.Instruction.Transform;
+import stroom.shapeshifter.config.Instruction.ValueOf;
+import stroom.shapeshifter.config.Instruction.Variable;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -44,7 +45,6 @@ import stroom.shapeshifter.config.json.JsonObject;
 import stroom.shapeshifter.config.json.JsonText;
 import stroom.shapeshifter.config.json.JsonValue;
 import stroom.shapeshifter.config.json.ProjectJson;
-import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFunctions;
 
 import java.util.ArrayList;
@@ -89,7 +89,7 @@ public final class Instructions {
     /// The kinds an author writes constantly, each with a form of its own in the card editor.
     public static final List<String> FORM_KINDS = List.of(
             "text", "value-of", "copy", "element", "attribute", "namespace", "emit-error",
-            "apply-templates", "call-template",
+            "apply-templates", "call-template", "read",
             "if", "choose", "switch", "variable", "for-each", "for-each-group",
             "append", "insert", "put", "remove", "clear",
             // Every transform has a form (design 18 Q20, carried through 2026-11-12).
@@ -130,20 +130,17 @@ public final class Instructions {
     ///
     /// @param node      the instruction
     /// @param functions the functions a call may name, each said impure or not
-    /// @param formats   the formats a call may name as a reader
     /// @return why it may not be there, or null
-    public static String refusedInLet(final OutputNode node, final ShapeshifterFunctions functions,
-                                      final ShapeshifterFormats formats) {
+    public static String refusedInLet(final Instruction node, final ShapeshifterFunctions functions) {
         final String why;
         if (!(node instanceof final Transform transform)) {
             why = "which is no function";
         } else if (transform.name() == null) {
             why = "which binds no name, and so writes";
+        } else if (transform instanceof Read) {
+            why = "a reader, whose events only an apply-templates dispatches";
         } else if (transform instanceof final Call call && functions.impure(call.function())) {
             why = "calling '" + call.function() + "', which is impure";
-        } else if (transform instanceof final Call call && !functions.registered(call.function())
-                   && formats.format(call.function()) != null) {
-            why = "a reader, whose events only an apply-templates dispatches";
         } else {
             return null;
         }
@@ -152,7 +149,7 @@ public final class Instructions {
     }
 
     /// The kind, from the wire form's own tag: the one reading of the vocabulary.
-    public static String kind(final OutputNode node) {
+    public static String kind(final Instruction node) {
         final JsonValue wire = ProjectJson.writeOutput(node);
         if (wire.isString()) {
             return wire.asString();
@@ -175,6 +172,7 @@ public final class Instructions {
                 return Category.OUTPUT;
             case "apply-templates":
             case "call-template":
+            case "read":
                 return Category.INVOKE;
             case "if":
             case "choose":
@@ -195,7 +193,7 @@ public final class Instructions {
     }
 
     /// The one line a card shows beside its kind.
-    public static String describe(final OutputNode node) {
+    public static String describe(final Instruction node) {
         if (node instanceof Text t) {
             return quote(t.value());
         } else if (node instanceof ValueOf v) {
@@ -253,12 +251,12 @@ public final class Instructions {
                 }
                 sb.append(ref(select));
             }
-            final String read = t instanceof final Call call
-                    ? readLine(call)
+            final String options = t instanceof final Read read
+                    ? readLine(read)
                     : null;
-            return sb + (read == null
+            return sb + (options == null
                     ? ""
-                    : " (" + read + ")") + (t.name() == null
+                    : " (" + options + ")") + (t.name() == null
                     ? ""
                     : " → " + t.name());
         }
@@ -541,8 +539,8 @@ public final class Instructions {
     /// @param line The line as typed.
     /// @return The cards, in order; none for an empty line.
     /// @throws ConfigException Saying why, where a `${…}` is unclosed, empty, or not a reference.
-    public static List<OutputNode> cards(final String line) {
-        final List<OutputNode> cards = new ArrayList<>();
+    public static List<Instruction> cards(final String line) {
+        final List<Instruction> cards = new ArrayList<>();
         if (line == null) {
             return cards;
         }
@@ -682,7 +680,7 @@ public final class Instructions {
         return c == '_' || isDigit(c) || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z';
     }
 
-    private static void flushText(final StringBuilder text, final List<OutputNode> cards) {
+    private static void flushText(final StringBuilder text, final List<Instruction> cards) {
         if (text.length() > 0) {
             cards.add(new Text(ControlEscapes.unescape(text.toString())));
             text.setLength(0);
@@ -787,7 +785,7 @@ public final class Instructions {
     /// Whether a token is one of the engine's functions, spelt `index()`.
     private static boolean isCounter(final String token) {
         return token.endsWith("()")
-               && EngineVars.byName(token.substring(0, token.length() - 2)) != null;
+               && EngineFunction.byName(token.substring(0, token.length() - 2)) != null;
     }
 
     /// The two words a modifier is spelt with, which no bare name may be spelt as.
@@ -950,7 +948,7 @@ public final class Instructions {
             return null;
         }
         if (base.endsWith("()")) {
-            final EngineVars counter = EngineVars.byName(base.substring(0, base.length() - 2));
+            final EngineFunction counter = EngineFunction.byName(base.substring(0, base.length() - 2));
             return counter == null
                     ? null
                     : new RefPart.Counter(counter, index);
@@ -982,7 +980,7 @@ public final class Instructions {
                     : null;
         }
         if (inner.endsWith("()")) {
-            final EngineVars counter = EngineVars.byName(inner.substring(0, inner.length() - 2));
+            final EngineFunction counter = EngineFunction.byName(inner.substring(0, inner.length() - 2));
             return counter == null
                     ? null
                     : new MatchIndex(0, false, false, null, counter);
@@ -1184,17 +1182,17 @@ public final class Instructions {
         return !text.isEmpty();
     }
 
-    /// A reader's call's options as its card shows them (design 50 §15, Q-P4; design 51 step 3e), in
+    /// A read's options as its card shows them (design 50 §15, Q-P4; design 51 step 3e), in
     /// name order. The route its records are at is its templates' paths' (design 51 step 4b1).
     ///
-    /// @param call The call.
-    /// @return The options in a line, or null for a call with none.
-    public static String readLine(final Call call) {
-        if (call.options().isEmpty()) {
+    /// @param read The read.
+    /// @return The options in a line, or null for a read with none.
+    public static String readLine(final Read read) {
+        if (read.options().isEmpty()) {
             return null;
         }
         final List<String> parts = new ArrayList<>();
-        for (final Map.Entry<String, String> option : new TreeMap<>(call.options()).entrySet()) {
+        for (final Map.Entry<String, String> option : new TreeMap<>(read.options()).entrySet()) {
             parts.add(option.getKey() + "=" + option.getValue());
         }
         return String.join(" ", parts);

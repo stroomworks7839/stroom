@@ -377,7 +377,7 @@ public final class ShapeshifterAuthoringStories {
     /// in the workbench asserts a save. What the editor would save is what it sends.
     ///
     /// Compared by containment, not equality: the editor writes defaults the fixture leaves out
-    /// (`match_limits`, `max_depth`), and containment tolerates those while still requiring every
+    /// (`match-limits`, `max-depth`), and containment tolerates those while still requiring every
     /// array to be the same length — so a missing template, or a body card in the wrong place,
     /// fails.
     ///

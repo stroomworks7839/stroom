@@ -69,9 +69,9 @@ public final class FormatRegistry {
         return formats.get(name);
     }
 
-    /// Refuse a format and a function of one name (design 51 M20): a call names either, and one name
-    /// for two would make a configuration mean different things where different plug-ins are
-    /// installed.
+    /// Refuse a format and a function of one name (design 51 M20): a name is read or called, never
+    /// both, and one name for two would make a configuration mean different things where different
+    /// plug-ins are installed.
     ///
     /// @param isFunction whether a name is a function's, of the functions registered beside these
     ///                   formats
@@ -85,7 +85,8 @@ public final class FormatRegistry {
         }
         if (!both.isEmpty()) {
             throw new IllegalArgumentException("A format and a function are both named " + both
-                                               + ": a call names either, so each name is one or the other");
+                                               + ": a format is read and a function called, so each name is one"
+                                               + " or the other");
         }
     }
 

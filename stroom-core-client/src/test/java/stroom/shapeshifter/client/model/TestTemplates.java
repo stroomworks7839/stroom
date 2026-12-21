@@ -22,9 +22,9 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Declaration.Type;
 import stroom.shapeshifter.config.Dispatch;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.Length;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
@@ -109,7 +109,7 @@ class TestTemplates {
         final Template node = new Template(ProjectText.newId(), "node", null, false,
                 List.of(new ParamDecl("parent", null)), List.of(new Declaration("seen", Type.SET)),
                 new MatchExpression.Regex("a", null, 0),
-                new Conditions(List.of(new OutputNode.Variable("near", List.of())),
+                new Conditions(List.of(new Instruction.Variable("near", List.of())),
                         new Condition.Exists(RefExpression.group(1))),
                 null, null, List.of(), null, false);
         final Project project = new Project("p", 5, null, List.of(document, node), null);
@@ -216,7 +216,7 @@ class TestTemplates {
         final Template was = template("pair", List.of());
         final Template retitled = Templates.withIdentity(was, "pairs", "kv", false,
                 List.of(new ParamDecl("depth", "1")), "utf-8", true);
-        final Template bodyChanged = Templates.withBody(was, List.of(new OutputNode.Text("<pair/>")));
+        final Template bodyChanged = Templates.withBody(was, List.of(new Instruction.Text("<pair/>")));
 
         final Template taken = Templates.withIdentityOf(bodyChanged, retitled);
 
@@ -242,7 +242,7 @@ class TestTemplates {
     void anIdentityIsTheSameUntilATitleFieldChanges() {
         final Template was = template("pair", List.of());
 
-        assertThat(Templates.sameIdentity(Templates.withBody(was, List.of(new OutputNode.Text("x"))), was))
+        assertThat(Templates.sameIdentity(Templates.withBody(was, List.of(new Instruction.Text("x"))), was))
                 .isTrue();
         assertThat(Templates.sameIdentity(Templates.withIdentity(was, "other", null, false, null, null,
                 false), was)).isFalse();
@@ -347,7 +347,7 @@ class TestTemplates {
     void theConditionsLineNamesWhatTheirLetBinds() {
         final Condition prefix = Clause.write(
                 List.of(new Clause("prefix", Clause.Op.EQ, "\"ab\"", null)), Clause.Join.ALL);
-        final OutputNode substring = new OutputNode.Substring(List.of(RefExpression.group(1)), 1, 2, "prefix");
+        final Instruction substring = new Instruction.Substring(List.of(RefExpression.group(1)), 1, 2, "prefix");
         assertThat(Templates.describeConditions(null)).isEqualTo("no conditions");
         assertThat(Templates.describeConditions(new Conditions(List.of(substring), prefix)))
                 .isEqualTo("prefix eq \"ab\" (let prefix)");
@@ -363,7 +363,7 @@ class TestTemplates {
     void aLetChangedKeepsItsConditionsTest() {
         final Condition status = Clause.write(
                 List.of(new Clause("status", Clause.Op.EQ, "400", null)), Clause.Join.ALL);
-        final OutputNode trim = new OutputNode.Trim(List.of(RefExpression.group(1)), "t");
+        final Instruction trim = new Instruction.Trim(List.of(RefExpression.group(1)), "t");
         final Template plain = limited(MatchLimits.unlimited());
         assertThat(Templates.withLet(plain, List.of(trim))).isSameAs(plain);
 
@@ -451,14 +451,14 @@ class TestTemplates {
                 .hasMessage("A length needs a count, a label or a variable");
     }
 
-    // A reader's call as its card holds it: its arguments and name are the card's, not the trial's
-    private static final OutputNode.Call READ = new OutputNode.Call("json", List.of(RefExpression.group(2)),
+    // A read as its card holds it: its arguments and name are the card's, not the trial's
+    private static final Instruction.Read READ = new Instruction.Read("json", List.of(RefExpression.group(2)),
             Map.of("strict", "true"), "utf-16", "people_events");
 
     // A dispatch of a reader's events into the mode named
-    private static OutputNode.ApplyDirective into(final String mode) {
-        return new OutputNode.ApplyDirective(Instructions.read("people_events"), mode, null,
-                OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null);
+    private static Instruction.ApplyDirective into(final String mode) {
+        return new Instruction.ApplyDirective(Instructions.read("people_events"), mode, null,
+                Instruction.ApplyDirective.DEFAULT_MAX_DEPTH, false, null);
     }
 
     private static Template path(final String name, final String mode, final String route) {
@@ -483,9 +483,9 @@ class TestTemplates {
         assertThat(document.id()).isEqualTo(Templates.TRIAL_DOCUMENT_ID);
         assertThat(document.body()).hasSize(2);
         assertThat(document.body().get(0)).as("the reader on the whole sample, its events bound to the trial's name")
-                .isEqualTo(new OutputNode.Call("json", List.of(RefExpression.group(0)), Map.of("strict", "true"),
+                .isEqualTo(new Instruction.Read("json", List.of(RefExpression.group(0)), Map.of("strict", "true"),
                         "utf-16", Templates.TRIAL_EVENTS));
-        final OutputNode.ApplyDirective dispatch = ((OutputNode.ApplyTemplates) document.body().get(1)).directive();
+        final Instruction.ApplyDirective dispatch = ((Instruction.ApplyTemplates) document.body().get(1)).directive();
         assertThat(dispatch.select()).isEqualTo(Instructions.read(Templates.TRIAL_EVENTS));
         assertThat(dispatch.mode()).isEqualTo("people");
         assertThat(dispatch.dispatch()).as("a record no template took would be said").isEqualTo(Dispatch.STRICT);
@@ -509,7 +509,8 @@ class TestTemplates {
 
         final List<Template> templates = trial.templates();
         assertThat(templates).hasSize(2);
-        final OutputNode.ApplyDirective sent = ((OutputNode.ApplyTemplates) templates.get(0).body().get(1)).directive();
+        final Instruction.ApplyDirective sent =
+                ((Instruction.ApplyTemplates) templates.get(0).body().get(1)).directive();
         assertThat(sent.mode()).isEqualTo(Templates.TRIAL_MODE);
         final Template taker = templates.get(1);
         assertThat(taker.mode()).isEqualTo(Templates.TRIAL_MODE);
@@ -528,7 +529,7 @@ class TestTemplates {
         assertThat(taker.mode()).isEqualTo(Templates.TRIAL_MODE);
         assertThat(taker.match()).isEqualTo(new MatchExpression.Path(Route.ROOT));
         assertThat(taker.body()).isEmpty();
-        assertThat(((OutputNode.ApplyTemplates) undispatched.templates().get(0).body().get(1)).directive().mode())
+        assertThat(((Instruction.ApplyTemplates) undispatched.templates().get(0).body().get(1)).directive().mode())
                 .isEqualTo(Templates.TRIAL_MODE);
         // Into the templates with no mode, they are the mode's
         assertThat(Templates.readExperiment(project, READ, into(null)).templates()).extracting(Template::name)

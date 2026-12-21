@@ -141,23 +141,23 @@ public final class Compiler {
                                       + "an instruction rather than one: settle the encoding "
                                       + "against the input before compiling");
         }
-        // A call names a function or a format, which no name may be both (design 51 M20); said as
+        // A call names a function and a read a format, and no name may be both (design 51 M20); said as
         // a compile's refusals are, where the editor shows them
         try {
             formats.refuseNamesOf(name -> registry.lookup(name) != null);
         } catch (final IllegalArgumentException e) {
             throw new ConfigException(e.getMessage());
         }
-        final Functions functions = new Functions(registry, formats);
+        final Functions functions = new Functions(registry);
         // What each dispatch reads, by the reader's events it selects (design 51 M16)
-        final Reads dispatchReads = Reads.of(project.templates(), formats);
+        final Reads dispatchReads = Reads.of(project.templates());
         // A mode's records are at one route, which its reader is made for (design 51 M14, step 4b)
         DispatchChecks.refuseRoutes(project);
         // A transcode-family source (design 19 phase 6) is decoded whole to UTF-8 before the
         // window machinery sees it, so everything below compiles as a UTF-8 feed: delimiters,
         // patterns, capture decoding. Spans are offsets into the transcoded bytes —
         // design 19 §4.0's accepted trade for the encodings that never preserved offsets anyway.
-        // A text format a reader calls decodes what it reads itself (TextInput, X6).
+        // A text format a read names decodes what it reads itself (TextInput, X6).
         final Encoding transcodeFrom = RegexEncodings.needsTranscode(source)
                 ? source
                 : null;
@@ -227,7 +227,7 @@ public final class Compiler {
         return new CompiledProject(project, compiled,
                 encoding, transcodeFrom, warnings, functions.used(), structured, names.names(),
                 RootPlanner.plan(project, compiled, formats, templates.documentReads(), dispatchReads),
-                linker.wholeNodes(), linker.keptRecords(), ReaderNotes.of(project.templates(), dispatchReads, formats),
+                linker.wholeNodes(), linker.keptRecords(), ReaderNotes.of(project.templates(), formats),
                 linker.handsOnGroups());
     }
 

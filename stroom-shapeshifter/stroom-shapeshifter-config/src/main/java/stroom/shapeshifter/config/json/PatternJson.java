@@ -27,8 +27,8 @@ import java.util.Map;
 import java.util.Set;
 
 /// The pattern tree and the match sequence as JSON (design 38 §4). A node is an object with
-/// exactly one node key — `tag`, `take_while`, `take_until`,
-/// `take_through`, `take`, `any`, `regex`, `ref`, `sequence`,
+/// exactly one node key — `tag`, `take-while`, `take-until`,
+/// `take-through`, `take`, `any`, `regex`, `ref`, `sequence`,
 /// `choice`, `optional`, `repeat`, `peek`, `not` — beside the
 /// optional `label` and `as`, and `repeat` also takes `min`, `max`
 /// and `greedy`. A part is `{"pattern": node}`, `{"take": length}` or
@@ -37,7 +37,7 @@ import java.util.Set;
 /// `{"label": name}` or `{"var": name}`.
 final class PatternJson {
 
-    private static final Set<String> NODE_KEYS = Set.of("tag", "take_while", "take_until", "take_through", "take",
+    private static final Set<String> NODE_KEYS = Set.of("tag", "take-while", "take-until", "take-through", "take",
             "any", "regex", "ref", "sequence", "choice", "optional", "repeat", "peek", "not");
 
     private PatternJson() {
@@ -66,13 +66,13 @@ final class PatternJson {
         final JsonValue body = node.get(kind);
         final PatternNode bare = switch (kind) {
             case "tag" -> new PatternNode.Tag(JsonFields.text(node, "tag", "tag"));
-            case "take_while" -> new PatternNode.TakeWhile(JsonFields.text(node, "take_while", "take_while"),
-                    JsonFields.integer(node, "min", "take_while", 1),
-                    node.has("max") ? JsonFields.integer(node, "max", "take_while") : PatternNode.Repeat.UNBOUNDED);
-            case "take_until" -> new PatternNode.TakeUntil(
-                    JsonFields.text(node, "take_until", "take_until"), false);
-            case "take_through" -> new PatternNode.TakeUntil(
-                    JsonFields.text(node, "take_through", "take_through"), true);
+            case "take-while" -> new PatternNode.TakeWhile(JsonFields.text(node, "take-while", "take-while"),
+                    JsonFields.integer(node, "min", "take-while", 1),
+                    node.has("max") ? JsonFields.integer(node, "max", "take-while") : PatternNode.Repeat.UNBOUNDED);
+            case "take-until" -> new PatternNode.TakeUntil(
+                    JsonFields.text(node, "take-until", "take-until"), false);
+            case "take-through" -> new PatternNode.TakeUntil(
+                    JsonFields.text(node, "take-through", "take-through"), true);
             case "take" -> new PatternNode.Take(JsonFields.integer(node, "take", "take"));
             case "any" -> new PatternNode.Take(1);
             case "regex" -> new PatternNode.Regex(JsonFields.text(node, "regex", "regex"),
@@ -129,7 +129,7 @@ final class PatternJson {
         } else if (node instanceof PatternNode.Tag tag) {
             out.put("tag", tag.text());
         } else if (node instanceof PatternNode.TakeWhile take) {
-            out.put("take_while", take.classExpression());
+            out.put("take-while", take.classExpression());
             if (take.min() != 1) {
                 out.put("min", take.min());
             }
@@ -137,7 +137,7 @@ final class PatternJson {
                 out.put("max", take.max());
             }
         } else if (node instanceof PatternNode.TakeUntil until) {
-            out.put(until.inclusive() ? "take_through" : "take_until",
+            out.put(until.inclusive() ? "take-through" : "take-until",
                 until.terminator());
         } else if (node instanceof PatternNode.Take take) {
             if (take.count() == 1) {

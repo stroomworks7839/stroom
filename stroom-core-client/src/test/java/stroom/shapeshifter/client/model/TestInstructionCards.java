@@ -17,12 +17,12 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.ApplyTemplates;
-import stroom.shapeshifter.config.OutputNode.Call;
-import stroom.shapeshifter.config.OutputNode.Text;
-import stroom.shapeshifter.config.OutputNode.ValueOf;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.ApplyTemplates;
+import stroom.shapeshifter.config.Instruction.Read;
+import stroom.shapeshifter.config.Instruction.Text;
+import stroom.shapeshifter.config.Instruction.ValueOf;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
 
@@ -200,24 +200,23 @@ class TestInstructionCards {
         assertThat(Instructions.oneLine("")).isEmpty();
     }
 
-    private static OutputNode group(final int group) {
+    private static Instruction group(final int group) {
         return new ValueOf(RefExpression.group(group));
     }
 
     @Test
-    void aReadersOptionsAreShownAndACallWithNoneShowsNothing() {
-        // Design 50 Q-P4: the card shows what a reader's call reads, so a configuration opens as it was
-        assertThat(Instructions.readLine(new Call("upper", List.of(), "u"))).isNull();
-        assertThat(Instructions.readLine(new Call("json", List.of(), Map.of(), null, "e"))).isNull();
-        assertThat(Instructions.readLine(new Call("xml", List.of(), Map.of("z", "2", "a", "1"), null, "e")))
+    void aReadsOptionsAreShownAndAReadWithNoneShowsNothing() {
+        // Design 50 Q-P4: the card shows what a read reads, so a configuration opens as it was
+        assertThat(Instructions.readLine(new Read("json", List.of(), Map.of(), null, "e"))).isNull();
+        assertThat(Instructions.readLine(new Read("xml", List.of(), Map.of("z", "2", "a", "1"), null, "e")))
                 .as("options in name order, whatever order they were given")
                 .isEqualTo("a=1 z=2");
     }
 
     @Test
-    void aReadersCallSummarySaysWhatItReads() {
-        final Call plain = new Call("json", List.of(RefExpression.group(0)), "events");
-        final Call reads = new Call("json", List.of(RefExpression.group(0)), Map.of("strict", "true"), null,
+    void aReadsSummarySaysWhatItReads() {
+        final Read plain = new Read("json", List.of(RefExpression.group(0)), "events");
+        final Read reads = new Read("json", List.of(RefExpression.group(0)), Map.of("strict", "true"), null,
                 "events");
 
         assertThat(Instructions.describe(reads))

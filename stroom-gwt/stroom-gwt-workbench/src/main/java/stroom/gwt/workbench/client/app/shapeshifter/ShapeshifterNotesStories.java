@@ -31,7 +31,7 @@ import stroom.shapeshifter.shared.ShapeshifterDoc;
 import com.google.gwt.user.client.ui.Widget;
 
 /// What the compile says a project's parts cost, where the author may not expect it, said where
-/// each part is (design 51 step 5d): on a reader's call, its events read again (M4) or decoded
+/// each part is (design 51 step 5d): on a read, its events read again (M4) or decoded
 /// whole (§5.4), and why when pointed at; on a template, the nodes of its records built whole
 /// (M15), a line for each reason, and why its records are kept as they stood (design 52 G1e). The
 /// notes are the compile's, from a validation or a run, so
@@ -53,13 +53,13 @@ public final class ShapeshifterNotesStories {
     // of that mode reading its image
     private static final String PROJECT = """
             {"name": "notes", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [
-                {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}},
+                {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "records"}},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "records"}},
                 {"for-each": {"select": "events", "as": "item", "body": []}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                "match": "path",
@@ -111,7 +111,7 @@ public final class ShapeshifterNotesStories {
                 // at; the record template, that it builds its record whole, and why
                 .story("Default", context -> render(context, false, false))
                 .withPlay(play -> {
-                    expectCallSays(play, BOTH);
+                    expectReadSays(play, BOTH);
                     play.expect(cost(play)).toHaveAttribute("title", "read twice: each dispatch or walk of it"
                             + " reads its bytes again, and nothing read is held between\ndecoded whole: a for-each"
                             + " walks it, and each value is built whole, so its reader decodes every field");
@@ -121,7 +121,7 @@ public final class ShapeshifterNotesStories {
                 // Read only, the notes are said as they are: they are the compile's, not an edit
                 .story("ReadOnly", context -> render(context, true, false))
                 .withPlay(play -> {
-                    expectCallSays(play, BOTH);
+                    expectReadSays(play, BOTH);
                     expectBuiltWhole(play);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
@@ -129,15 +129,15 @@ public final class ShapeshifterNotesStories {
                 // the same
                 .story("TheRunSaysThemToo", context -> render(context, false, true))
                 .withPlay(play -> {
-                    expectCallSays(play, BOTH);
+                    expectReadSays(play, BOTH);
                     expectBuiltWhole(play);
                     ShapeshifterEditorStories.expectNoProblems(play);
                 })
                 // A card taken with OK and then removed: one dispatch is left, so the events are
-                // no longer read twice, and the call says only what is still so
+                // no longer read twice, and the read says only what is still so
                 .story("ANoteFollowsAnEditTakenWithOk", context -> render(context, false, false))
                 .withPlay(play -> {
-                    expectCallSays(play, BOTH);
+                    expectReadSays(play, BOTH);
                     play.click(play.getAllByText("apply-templates", ShapeshifterEditorStories.CARD_KIND).nth(1)
                             .closest(".body-card__card"));
                     final Play card = ShapeshifterEditorStories.cardEditor(play);
@@ -153,7 +153,7 @@ public final class ShapeshifterNotesStories {
                 // last run said of it stands
                 .story("ANoteStaysWhenTheSampleCannotBeRead", context -> render(context, false, true, true))
                 .withPlay(play -> {
-                    expectCallSays(play, BOTH);
+                    expectReadSays(play, BOTH);
                     play.click(play.getAllByText("apply-templates", ShapeshifterEditorStories.CARD_KIND).nth(1)
                             .closest(".body-card__card"));
                     play.click(ShapeshifterEditorStories.cardEditor(play).getByRole("button", StroomDom.button("OK")));
@@ -172,12 +172,12 @@ public final class ShapeshifterNotesStories {
                     play.expect(state).toHaveAttribute("aria-live", "polite");
                     play.expect(state).toHaveAttribute("aria-atomic", "true");
                 })
-                // The call's card opened and let go with Cancel: nothing changed, and the note is
+                // The read's card opened and let go with Cancel: nothing changed, and the note is
                 // said as it was
                 .story("ANoteStaysWhenACardIsCancelled", context -> render(context, false, false))
                 .withPlay(play -> {
-                    expectCallSays(play, BOTH);
-                    play.click(ShapeshifterEditorStories.cardLine(play, "call"));
+                    expectReadSays(play, BOTH);
+                    play.click(ShapeshifterEditorStories.cardLine(play, "read"));
                     final Play card = ShapeshifterEditorStories.cardEditor(play);
                     play.click(card.getByRole("button", StroomDom.button("Cancel")));
                     ShapeshifterEditorStories.expectNoCardOpen(play);
@@ -225,13 +225,13 @@ public final class ShapeshifterNotesStories {
                + (sample ? ", \"sampleText\": \"{}\", \"sampleKind\": \"PASTED\"" : "") + "}";
     }
 
-    // The call's note, which is the only card with one
+    // The read's note, which is the only card with one
     private static Query cost(final Play play) {
         return play.getByText(TextMatch.containing("decoded whole"), COST);
     }
 
-    // The document shown, and its call saying what it costs
-    private static void expectCallSays(final Play play, final String said) {
+    // The document shown, and its read saying what it costs
+    private static void expectReadSays(final Play play, final String said) {
         ShapeshifterEditorStories.selectTemplate(play, "document");
         play.waitFor(() -> play.expect(cost(play)).toHaveTextContent(said));
         play.expect(cost(play)).toBeVisible();

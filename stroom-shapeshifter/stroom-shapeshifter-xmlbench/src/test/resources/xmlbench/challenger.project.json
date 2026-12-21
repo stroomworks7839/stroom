@@ -2,8 +2,8 @@
  "name": "xml_challenger",
  "version": 4,
  "source": {
-  "buffer_size": 1000000,
-  "ignore_errors": false,
+  "buffer-size": 1000000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -277,7 +277,7 @@
        },
        {
         "capture": {
-         "var_id": "Date",
+         "var-id": "Date",
          "group": 0
         }
        },
@@ -286,7 +286,7 @@
        },
        {
         "capture": {
-         "var_id": "Time",
+         "var-id": "Time",
          "group": 0
         }
        },
@@ -304,7 +304,7 @@
          "parts": [
           {
            "capture": {
-            "var_id": "Host",
+            "var-id": "Host",
             "group": 0
            }
           }
@@ -321,7 +321,7 @@
           },
           {
            "capture": {
-            "var_id": "Host",
+            "var-id": "Host",
             "group": 0
            }
           },
@@ -342,7 +342,7 @@
        },
        {
         "capture": {
-         "var_id": "User",
+         "var-id": "User",
          "group": 0
         }
        },
@@ -351,7 +351,7 @@
        },
        {
         "capture": {
-         "var_id": "Message",
+         "var-id": "Message",
          "group": 0
         }
        },
@@ -360,7 +360,7 @@
        },
        {
         "capture": {
-         "var_id": "User",
+         "var-id": "User",
          "group": 0
         }
        },
@@ -369,7 +369,7 @@
        },
        {
         "capture": {
-         "var_id": "FileNo",
+         "var-id": "FileNo",
          "group": 0
         }
        },
@@ -378,7 +378,7 @@
        },
        {
         "capture": {
-         "var_id": "LineNo",
+         "var-id": "LineNo",
          "group": 0
         }
        },

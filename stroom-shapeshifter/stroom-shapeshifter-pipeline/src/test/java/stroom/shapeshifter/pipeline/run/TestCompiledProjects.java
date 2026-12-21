@@ -50,7 +50,7 @@ class TestCompiledProjects {
     private static Project project(final String encoding) {
         return ProjectReader.read("""
                 {"name": "t", "version": 5,
-                 "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "%s"},
+                 "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "%s"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                    "match": "source", "body": [{"text": "x"}]}]}
@@ -359,7 +359,7 @@ class TestCompiledProjects {
                                       final ErrorHandler errors) throws Exception {
         final XMLReader parser = new ShapeshifterParserFactory(ProjectReader.read("""
                 {"name": "lines", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "%s"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "%s"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "lines", "body": [{"apply-templates": {"select": {"parts":

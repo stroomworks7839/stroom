@@ -57,7 +57,7 @@ public final class CompiledProject {
     private final List<WholeNode> wholeNodes;
     private final List<KeptRecord> keptRecords;
 
-    /// What the reader calls cost where the author may not expect it (design 51 M4, §5.4).
+    /// What the reads cost where the author may not expect it (design 51 M4, §5.4).
     private final List<ReaderNote> readerNotes;
 
     /// Every variable name the configuration uses, each with its slot (design 30 phase 5).
@@ -84,7 +84,7 @@ public final class CompiledProject {
     /// @param rootPlan  how a run begins and ends
     /// @param wholeNodes the nodes the record templates build whole, and why
     /// @param keptRecords the record templates whose records are kept as they stood, and why
-    /// @param readerNotes what the reader calls cost where the author may not expect it
+    /// @param readerNotes what the reads cost where the author may not expect it
     public CompiledProject(final Project project,
                            final CompiledTemplate[] templates,
                            final Encoding encoding,
@@ -205,7 +205,7 @@ public final class CompiledProject {
         return keptRecords;
     }
 
-    /// What the reader calls cost where the author may not expect it (design 51 M4, §5.4): events
+    /// What the reads cost where the author may not expect it (design 51 M4, §5.4): events
     /// read again from their bytes, each dispatch or walk reading them once more, and a reader that
     /// decodes every field, its items walked and each built whole. The editor says so on the call
     /// (design 51 step 5d).

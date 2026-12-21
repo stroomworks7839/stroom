@@ -61,7 +61,7 @@ public class InstructionEdit extends Component {
 
     private static final Binder BINDER = GWT.create(Binder.class);
 
-    // The formats a call may name as a reader, by name, in the server's order
+    // The formats a read may name, by name, in the server's order
     private final Map<String, ShapeshifterFormats.Format> formats = new LinkedHashMap<>();
     // The field of each option the named format asks for, by name
     private final Map<String, Widget> optionFields = new LinkedHashMap<>();
@@ -427,17 +427,17 @@ public class InstructionEdit extends Component {
         modeNote.setVisible(note != null);
     }
 
-    /// Shows or hides a reader's form: the options of the format the call names.
+    /// Shows or hides a reader's form: the options of the format the read names.
     ///
-    /// @param visible Whether the card is a call, which may name a format.
+    /// @param visible Whether the card is a read.
     public void setReaderVisible(final boolean visible) {
         readerShown = visible;
         showReaderFields();
     }
 
-    /// The formats a call may name as a reader, as the server says it has them. What the fields of
-    /// the format named hold is kept: a call shown before the formats arrived gets the fields its
-    /// format asks for, filled from the call.
+    /// The formats a read may name, as the server says it has them. What the fields of the format
+    /// named hold is kept: a read shown before the formats arrived gets the fields its format asks
+    /// for, filled from the read.
     ///
     /// @param offered The formats, in the order the server gives them.
     public void setFormats(final List<ShapeshifterFormats.Format> offered) {
@@ -449,9 +449,9 @@ public class InstructionEdit extends Component {
         showFormat();
     }
 
-    /// Shows a reader's call in the form: each option's value in its field, for the format it names.
+    /// Shows a read in the form: each option's value in its field, for the format it names.
     ///
-    /// @param format The function the call names, or null for none.
+    /// @param format The format the read names, or null for none.
     /// @param values The options' values by name.
     public void setReader(final String format, final Map<String, String> values) {
         valuesByFormat.clear();
@@ -462,7 +462,7 @@ public class InstructionEdit extends Component {
         showFormat();
     }
 
-    /// Says beneath the call's fields what of its reader is kept with no form to show it, or
+    /// Says beneath the read's fields what of its options is kept with no form to show them, or
     /// nothing.
     ///
     /// @param note The note, or null for none.
@@ -473,16 +473,16 @@ public class InstructionEdit extends Component {
         readerNote.setVisible(note != null);
     }
 
-    /// The function the call names as it is typed: where it is a format, its form is shown, holding
-    /// what it last held for that format.
+    /// The format the read names as it is typed: where it is one this Stroom has, its form is shown,
+    /// holding what it last held for that format.
     ///
-    /// @param function The function's name, or null for none.
-    public void setReaderFormat(final String function) {
-        if (Objects.equals(function, readerFormat)) {
+    /// @param format The format's name, or null for none.
+    public void setReaderFormat(final String format) {
+        if (Objects.equals(format, readerFormat)) {
             return;
         }
         remember();
-        readerFormat = function;
+        readerFormat = format;
         showFormat();
     }
 

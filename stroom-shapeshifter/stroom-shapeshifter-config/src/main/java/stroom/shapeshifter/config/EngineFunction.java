@@ -48,7 +48,7 @@ import java.util.stream.Collectors;
 /// nothing writes reads as absent for ever, which is exactly what E21 deleted the
 /// `is-first`/`is-last` conditions for, until design 16 brought them back with the iteration
 /// that sets them; so the grouping functions arrive with grouping, not before it (design/16 §14.3).
-public enum EngineVars {
+public enum EngineFunction {
 
     /// How many times the current template has matched, 1-based.
     MATCH_COUNT("matchCount"),
@@ -84,7 +84,7 @@ public enum EngineVars {
 
     private final String functionName;
 
-    EngineVars(final String functionName) {
+    EngineFunction(final String functionName) {
         this.functionName = functionName;
     }
 
@@ -99,25 +99,25 @@ public enum EngineVars {
     }
 
 
-    private static final Map<String, EngineVars> BY_NAME = Arrays.stream(values())
-            .collect(Collectors.toMap(EngineVars::functionName, Function.identity()));
+    private static final Map<String, EngineFunction> BY_NAME = Arrays.stream(values())
+            .collect(Collectors.toMap(EngineFunction::functionName, Function.identity()));
 
     /// The function a name means, or null if there is no such function.
-    public static EngineVars byName(final String name) {
+    public static EngineFunction byName(final String name) {
         return name == null ? null : BY_NAME.get(name);
     }
 
     /// Every spelling, for the message that says what the functions are.
     public static String spellings() {
-        return Arrays.stream(values()).map(EngineVars::spelling).collect(Collectors.joining(", "));
+        return Arrays.stream(values()).map(EngineFunction::spelling).collect(Collectors.joining(", "));
     }
 
     /// The functions only an iteration answers. Read outside one they are absent, and absence is
     /// quiet: `position()` writes nothing, and worse, `$x[index()]` falls back
     /// to the first entry rather than to nothing — a plausible wrong value. The conditions
     /// with the same failure mode already draw a lint (E21's hazard); these draw the same one.
-    public static final Set<EngineVars> ITERATION_ONLY = Set.of(INDEX, POSITION, LAST);
+    public static final Set<EngineFunction> ITERATION_ONLY = Set.of(INDEX, POSITION, LAST);
 
     /// The functions only a grouping answers, which carry the same hazard outside one.
-    public static final Set<EngineVars> GROUP_ONLY = Set.of(GROUP_KEY, GROUP, GROUP_SIZE);
+    public static final Set<EngineFunction> GROUP_ONLY = Set.of(GROUP_KEY, GROUP, GROUP_SIZE);
 }

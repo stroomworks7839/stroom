@@ -37,7 +37,7 @@ import stroom.shapeshifter.engine.value.TypedValue;
 /// [#problem] says why.
 ///
 /// The level closes its records when it has done with the region, however it got there: at the
-/// last record, at a template's `max_match`, or by a fatal error ending the run. That is when the
+/// last record, at a template's `max-match`, or by a fatal error ending the run. That is when the
 /// reader lets go of what it held for the region.
 public interface Records extends AutoCloseable {
 

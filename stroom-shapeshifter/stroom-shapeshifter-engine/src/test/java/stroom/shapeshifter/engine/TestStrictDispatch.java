@@ -69,7 +69,7 @@ class TestStrictDispatch {
         return """
                 {
                   "name": "dispatch", "version": VERSION,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -170,7 +170,7 @@ class TestStrictDispatch {
 
     // A project of the given buffer and dispatch whose templates are the rows given, in mode "row"
     private static String windowed(final int bufferSize, final String dispatch, final String rows) {
-        return project(4, dispatch, rows).replace("\"buffer_size\": 2000", "\"buffer_size\": " + bufferSize);
+        return project(4, dispatch, rows).replace("\"buffer-size\": 2000", "\"buffer-size\": " + bufferSize);
     }
 
     // The same input run whole, and streamed through the window, which must make no difference
@@ -212,7 +212,7 @@ class TestStrictDispatch {
     void classifyRestartsAMatchingTemplatesListsAsAFirstMatchDoes() {
         final String json = """
                 {"name": "lists", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]},
@@ -239,7 +239,7 @@ class TestStrictDispatch {
     void anyAndClassifyAreRefusedAsTheInputsDispatch() {
         final String document = """
                 {"name": "dispatch", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"SOURCE},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"SOURCE},
                  "templates": [DOCUMENT
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "field", "mode": "row",
                    "match": {"regex": {"pattern": "x"}}, "body": []}]}
@@ -278,15 +278,15 @@ class TestStrictDispatch {
         }
     }
 
-    /// Classify applies a template's limits as a mode of records does (design 53 W8): max_match 0
-    /// and an only_match its one match is not run no body, and a min_match it falls short of is
+    /// Classify applies a template's limits as a mode of records does (design 53 W8): max-match 0
+    /// and an only-match its one match is not run no body, and a min-match it falls short of is
     /// said; the template that runs, runs as its first match.
     @Test
     void classifyAppliesMatchLimits() {
         final Run result = run(project(4, "classify",
-                row("02", "never", "(a)", ", \"match_limits\": {\"max_match\": 0}", emit("N"))
-                + ",\n" + row("03", "second", "(a)", ", \"match_limits\": {\"only_match\": [2]}", emit("S"))
-                + ",\n" + row("04", "needed", "(z)", ", \"match_limits\": {\"min_match\": 1}", emit("Z"))
+                row("02", "never", "(a)", ", \"match-limits\": {\"max-match\": 0}", emit("N"))
+                + ",\n" + row("03", "second", "(a)", ", \"match-limits\": {\"only-match\": [2]}", emit("S"))
+                + ",\n" + row("04", "needed", "(z)", ", \"match-limits\": {\"min-match\": 1}", emit("Z"))
                 + ",\n" + row("05", "first", "(a)", "",
                         "{\"value-of\": {\"parts\": [{\"text\": \"[F:\"}, {\"function\": {\"name\":"
                         + " \"matchCount\"}}, {\"text\": \"]\"}]}}")), "abc");
@@ -342,10 +342,10 @@ class TestStrictDispatch {
     void eatersTakeNoMatchLimits() {
         // An eater's matches do not count, so a limit would limit nothing, and an eater is never
         // pruned (11/R3): any limit on one is refused, each kind alone
-        for (final String limits : List.of("{\"max_match\": 1}", "{\"min_match\": 1}", "{\"only_match\": [1]}",
-                "{\"only_match\": [1], \"of\": \"parent\"}")) {
+        for (final String limits : List.of("{\"max-match\": 1}", "{\"min-match\": 1}", "{\"only-match\": [1]}",
+                "{\"only-match\": [1], \"of\": \"parent\"}")) {
             final String json = project(4, null,
-                    row("02", "eat", "x;", ", \"match_limits\": " + limits + ", \"consume\": true", ""));
+                    row("02", "eat", "x;", ", \"match-limits\": " + limits + ", \"consume\": true", ""));
             assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(json)))
                     .as(limits)
                     .isInstanceOf(ConfigException.class)
@@ -354,7 +354,7 @@ class TestStrictDispatch {
         }
         // Unlimited, as a template with none is written, is no limit
         assertThat(run(project(4, null, row("02", "eat", "x;",
-                ", \"match_limits\": {\"min_match\": 0, \"max_match\": -1}, \"consume\": true", "")),
+                ", \"match-limits\": {\"min-match\": 0, \"max-match\": -1}, \"consume\": true", "")),
                 "x;x;x;").output()).isEmpty();
     }
 
@@ -464,10 +464,9 @@ class TestStrictDispatch {
         final String json = project(4, "classify",
                 row("02", "has_a", "a", ", \"captures\": [{\"name\": \"seen\", \"select\": {\"group\": 0}}]",
                         "{\"value-of\": {\"parts\": [{\"text\": \"[A]\"}]}}") + ",\n"
-                + row("03", "has_b", "b", "", "{\"value-of\": {\"parts\": [{\"text\": \"[B]\"}]}}")
-                        .replace("{\"pattern\": \"b\"}}", "{\"pattern\": \"b\"}, \"conditions\": {\"test\":"
-                                 + " {\"exists\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"seen\","
-                                 + " \"group\": 0}}]}}}}}"))
+                + row("03", "has_b", "b", ", \"conditions\": {\"test\": {\"exists\": {\"select\": {\"parts\":"
+                                 + " [{\"capture\": {\"var-id\": \"seen\", \"group\": 0}}]}}}}",
+                        "{\"value-of\": {\"parts\": [{\"text\": \"[B]\"}]}}"))
                 .replace("\"match\": \"source\",",
                         "\"match\": \"source\", \"declarations\": [{\"name\": \"seen\", \"type\": \"scalar\"}],");
         assertThat(run(json, "xaxb").output()).isEqualTo("[A][B]");
@@ -533,12 +532,12 @@ class TestStrictDispatch {
     @Test
     void aZeroAdvanceInAFullWindowDoesNotBlameTheBuffer() {
         final Run result = run(project(5, null, row("02", "empty", "x*", "", emit("X")))
-                .replace("\"buffer_size\": 2000", "\"buffer_size\": 16"), "y".repeat(40));
+                .replace("\"buffer-size\": 2000", "\"buffer-size\": 16"), "y".repeat(40));
 
         assertThat(result.messages()).extracting(Message::text)
                 .anyMatch(text -> text.contains("matched but took nothing"))
                 .anyMatch(text -> text.startsWith("Expressions failed to match all of the content."))
-                .noneMatch(text -> text.contains("buffer_size"));
+                .noneMatch(text -> text.contains("buffer-size"));
     }
 
     @Test
@@ -558,7 +557,7 @@ class TestStrictDispatch {
     void lineAnchoredPatternsInTheDefaultModeAtTheRootDrawAWarning() {
         final String json = """
                 {"name": "rootless", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"DISPATCH},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"DISPATCH},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "field",
                    "match": {"regex": {"pattern": "(?m)^a=([0-9])\\n"}},
@@ -577,7 +576,7 @@ class TestStrictDispatch {
     void aPatternTreeOpeningOnALineAnchorDrawsTheWarning() {
         final String json = """
                 {"name": "rootless", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "field",
                    "match": {"pattern": {"sequence": [{"regex": "LEAD"}, {"regex": "[0-9]\\n"}]}},

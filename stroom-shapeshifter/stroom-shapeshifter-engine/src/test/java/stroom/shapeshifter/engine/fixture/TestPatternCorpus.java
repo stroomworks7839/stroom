@@ -107,7 +107,7 @@ class TestPatternCorpus {
     /// Walk a `project.json` tree for the three places a regex can appear.
     ///
     /// Deliberately not "every field called `pattern`": `replace` carries a
-    /// pattern that is a plain literal unless `is_regex` says otherwise, and treating it as
+    /// pattern that is a plain literal unless `is-regex` says otherwise, and treating it as
     /// a regex is what produced the single failure in the original hand-run probe.
     private static void harvestJson(final String path, final List<FoundPattern> found) {
         walk(MAPPER.readTree(FixtureLedger.bytes(path)), path, found);
@@ -131,16 +131,16 @@ class TestPatternCorpus {
         if (holder == null || !holder.isObject() || !holder.has("pattern")) {
             return;
         }
-        if (!alwaysRegex && !holder.path("is_regex").asBoolean(false)) {
+        if (!alwaysRegex && !holder.path("is-regex").asBoolean(false)) {
             return;
         }
         final Set<Flag> flags = new LinkedHashSet<>();
         final JsonNode flagNode = holder.get("flags");
         if (flagNode != null && flagNode.isObject()) {
-            if (flagNode.path("case_insensitive").asBoolean(false)) {
+            if (flagNode.path("case-insensitive").asBoolean(false)) {
                 flags.add(Flag.CASE_INSENSITIVE);
             }
-            if (flagNode.path("dot_all").asBoolean(false)) {
+            if (flagNode.path("dot-all").asBoolean(false)) {
                 flags.add(Flag.DOT_ALL);
             }
         }

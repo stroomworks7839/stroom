@@ -18,12 +18,12 @@ package stroom.shapeshifter.config.json;
 
 import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Param;
+import stroom.shapeshifter.config.Instruction.SwitchCase;
+import stroom.shapeshifter.config.Instruction.WhenBranch;
 import stroom.shapeshifter.config.OnNoMatch;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Param;
-import stroom.shapeshifter.config.OutputNode.SwitchCase;
-import stroom.shapeshifter.config.OutputNode.WhenBranch;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
 
@@ -38,19 +38,25 @@ final class OutputJson {
     private OutputJson() {
     }
 
-    static OutputNode readOutput(final JsonValue node) {
+    static Instruction readOutput(final JsonValue node) {
         final JsonFields.Tagged tagged = JsonFields.tag(node, "output node");
         final JsonValue body = tagged.body();
         return switch (tagged.name()) {
-            case "text" -> new OutputNode.Text(JsonFields.text(body, "text"));
-            case "value-of" -> new OutputNode.ValueOf(ReferenceJson.readRef(body));
+            case "text" -> new Instruction.Text(JsonFields.text(body, "text"));
+            case "value-of" -> new Instruction.ValueOf(ReferenceJson.readRef(body));
             case "copy" -> {
                 JsonFields.checkFields(body, "copy", "select");
-                yield new OutputNode.Copy(ReferenceJson.readRef(JsonFields.required(body, "select", "copy")));
+                yield new Instruction.Copy(ReferenceJson.readRef(JsonFields.required(body, "select", "copy")));
             }
             case "call" -> {
-                JsonFields.checkFields(body, "call", "function", "select", "options", "encoding", "name");
-                yield new OutputNode.Call(JsonFields.text(body, "function", "call"),
+                JsonFields.checkFields(body, "call", "function", "select", "name");
+                yield new Instruction.Call(JsonFields.text(body, "function", "call"),
+                        JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
+                        JsonFields.optionalText(body, "name"));
+            }
+            case "read" -> {
+                JsonFields.checkFields(body, "read", "format", "select", "options", "encoding", "name");
+                yield new Instruction.Read(JsonFields.text(body, "format", "read"),
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         readOptions(JsonFields.optional(body, "options")),
                         JsonFields.optionalText(body, "encoding"),
@@ -58,46 +64,46 @@ final class OutputJson {
             }
             case "if" -> {
                 JsonFields.checkFields(body, "if", "test", "then");
-                yield new OutputNode.If(
+                yield new Instruction.If(
                         ConditionJson.readCondition(JsonFields.required(body, "test", "if")),
                         JsonFields.list(body.get("then"), "then", OutputJson::readOutput));
             }
             case "choose" -> {
                 JsonFields.checkFields(body, "choose", "when", "otherwise");
-                yield new OutputNode.Choose(
+                yield new Instruction.Choose(
                         JsonFields.list(body.get("when"), "when", OutputJson::readWhen),
                         JsonFields.list(body.get("otherwise"), "otherwise", OutputJson::readOutput));
             }
             case "switch" -> {
                 JsonFields.checkFields(body, "switch", "select", "cases", "default");
-                yield new OutputNode.Switch(
+                yield new Instruction.Switch(
                         ReferenceJson.readRef(JsonFields.required(body, "select", "switch")),
                         JsonFields.list(body.get("cases"), "cases", OutputJson::readCase),
                         JsonFields.list(body.get("default"), "default", OutputJson::readOutput));
             }
-            case "apply-templates" -> new OutputNode.ApplyTemplates(readApply(body));
+            case "apply-templates" -> new Instruction.ApplyTemplates(readApply(body));
             case "emit-error" -> {
                 JsonFields.checkFields(body, "emit-error", "severity", "message");
                 final Severity level = JsonFields.lowercase(
                         Severity.class, JsonFields.text(body, "severity", "emit-error"), "emit-error severity");
-                yield new OutputNode.EmitError(level, ReferenceJson.readRef(JsonFields.required(body, "message",
+                yield new Instruction.EmitError(level, ReferenceJson.readRef(JsonFields.required(body, "message",
                         "emit-error")));
             }
             case "call-template" -> {
                 JsonFields.checkFields(body, "call-template", "name", "with-param");
-                yield new OutputNode.CallTemplate(
+                yield new Instruction.CallTemplate(
                         JsonFields.text(body, "name", "call-template"),
                         JsonFields.list(body.get("with-param"), "with-param", OutputJson::readParam));
             }
             case "variable" -> {
                 JsonFields.checkFields(body, "variable", "name", "body");
-                yield new OutputNode.Variable(
+                yield new Instruction.Variable(
                         JsonFields.text(body, "name", "variable"), JsonFields.list(body.get("body"), "body",
                         OutputJson::readOutput));
             }
             case "element" -> {
                 JsonFields.checkFields(body, "element", "name", "namespace", "omit-if-empty", "body");
-                yield new OutputNode.Element(
+                yield new Instruction.Element(
                         JsonFields.text(body, "name", "element"),
                         JsonFields.optionalText(body, "namespace"),
                         JsonFields.flag(body, "omit-if-empty"),
@@ -105,19 +111,19 @@ final class OutputJson {
             }
             case "attribute" -> {
                 JsonFields.checkFields(body, "attribute", "name", "omit-if-empty", "body");
-                yield new OutputNode.Attribute(
+                yield new Instruction.Attribute(
                         JsonFields.text(body, "name", "attribute"),
                         JsonFields.flag(body, "omit-if-empty"),
                         JsonFields.list(body.get("body"), "body", OutputJson::readOutput));
             }
             case "namespace" -> {
                 JsonFields.checkFields(body, "namespace", "prefix", "uri");
-                yield new OutputNode.Namespace(JsonFields.optionalText(body, "prefix"), JsonFields.text(body,
+                yield new Instruction.Namespace(JsonFields.optionalText(body, "prefix"), JsonFields.text(body,
                         "uri", "namespace"));
             }
             case "translate" -> {
                 JsonFields.checkFields(body, "translate", "select", "from", "to", "name");
-                yield new OutputNode.Translate(
+                yield new Instruction.Translate(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.list(body.get("from"), "from", JsonValue::asString),
                         JsonFields.list(body.get("to"), "to", JsonValue::asString),
@@ -125,38 +131,38 @@ final class OutputJson {
             }
             case "string-join" -> {
                 JsonFields.checkFields(body, "string-join", "select", "separator", "name");
-                yield new OutputNode.StringJoin(
+                yield new Instruction.StringJoin(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.optionalText(body, "separator"),
                         JsonFields.optionalText(body, "name"));
             }
             case "replace" -> {
-                JsonFields.checkFields(body, "replace", "select", "pattern", "replacement", "is_regex", "name");
-                yield new OutputNode.Replace(
+                JsonFields.checkFields(body, "replace", "select", "pattern", "replacement", "is-regex", "name");
+                yield new Instruction.Replace(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "pattern", "replace"),
                         JsonFields.text(body, "replacement", "replace"),
-                        JsonFields.flag(body, "is_regex"),
+                        JsonFields.flag(body, "is-regex"),
                         JsonFields.optionalText(body, "name"));
             }
-            case "lower-case" -> new OutputNode.LowerCase(
+            case "lower-case" -> new Instruction.LowerCase(
                     selectList(body, "lower-case"), JsonFields.optionalText(body, "name"));
             case "decode" -> {
                 JsonFields.checkFields(body, "decode", "select", "codec", "name");
-                yield new OutputNode.Decode(JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
+                yield new Instruction.Decode(JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.lowercase(Codec.class, JsonFields.text(body, "codec", "decode"), "codec"),
                         JsonFields.optionalText(body, "name"));
             }
-            case "upper-case" -> new OutputNode.UpperCase(
+            case "upper-case" -> new Instruction.UpperCase(
                     selectList(body, "upper-case"), JsonFields.optionalText(body, "name"));
-            case "normalize-space" -> new OutputNode.NormalizeSpace(
+            case "normalize-space" -> new Instruction.NormalizeSpace(
                     selectList(body, "normalize-space"), JsonFields.optionalText(body, "name"));
-            case "trim" -> new OutputNode.Trim(selectList(body, "trim"), JsonFields.optionalText(body, "name"));
+            case "trim" -> new Instruction.Trim(selectList(body, "trim"), JsonFields.optionalText(body, "name"));
             case "substring" -> {
                 JsonFields.checkFields(body, "substring", "select", "start", "length", "name");
                 final JsonValue start = JsonFields.optional(body, "start");
                 final JsonValue length = JsonFields.optional(body, "length");
-                yield new OutputNode.Substring(
+                yield new Instruction.Substring(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         start == null ? null : JsonFields.integer(start, "substring start"),
                         length == null ? null : JsonFields.integer(length, "substring length"),
@@ -164,114 +170,114 @@ final class OutputJson {
             }
             case "tokenize" -> {
                 JsonFields.checkFields(body, "tokenize", "select", "delimiter", "name");
-                yield new OutputNode.Tokenize(
+                yield new Instruction.Tokenize(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "delimiter", "tokenize"),
                         JsonFields.optionalText(body, "name"));
             }
-            case "number" -> new OutputNode.Number(selectList(body, "number"), JsonFields.optionalText(body, "name"));
-            case "add" -> new OutputNode.Add(selectList(body, "add"), JsonFields.optionalText(body, "name"));
-            case "subtract" -> new OutputNode.Subtract(
+            case "number" -> new Instruction.Number(selectList(body, "number"), JsonFields.optionalText(body, "name"));
+            case "add" -> new Instruction.Add(selectList(body, "add"), JsonFields.optionalText(body, "name"));
+            case "subtract" -> new Instruction.Subtract(
                     selectList(body, "subtract"), JsonFields.optionalText(body, "name"));
-            case "multiply" -> new OutputNode.Multiply(
+            case "multiply" -> new Instruction.Multiply(
                     selectList(body, "multiply"), JsonFields.optionalText(body, "name"));
-            case "divide" -> new OutputNode.Divide(selectList(body, "divide"), JsonFields.optionalText(body, "name"));
-            case "mod" -> new OutputNode.Mod(selectList(body, "mod"), JsonFields.optionalText(body, "name"));
-            case "round" -> new OutputNode.Round(selectList(body, "round"), JsonFields.optionalText(body, "name"));
-            case "floor" -> new OutputNode.Floor(selectList(body, "floor"), JsonFields.optionalText(body, "name"));
-            case "ceiling" -> new OutputNode.Ceiling(
+            case "divide" -> new Instruction.Divide(selectList(body, "divide"), JsonFields.optionalText(body, "name"));
+            case "mod" -> new Instruction.Mod(selectList(body, "mod"), JsonFields.optionalText(body, "name"));
+            case "round" -> new Instruction.Round(selectList(body, "round"), JsonFields.optionalText(body, "name"));
+            case "floor" -> new Instruction.Floor(selectList(body, "floor"), JsonFields.optionalText(body, "name"));
+            case "ceiling" -> new Instruction.Ceiling(
                     selectList(body, "ceiling"), JsonFields.optionalText(body, "name"));
-            case "abs" -> new OutputNode.Abs(selectList(body, "abs"), JsonFields.optionalText(body, "name"));
-            case "string-length" -> new OutputNode.StringLength(
+            case "abs" -> new Instruction.Abs(selectList(body, "abs"), JsonFields.optionalText(body, "name"));
+            case "string-length" -> new Instruction.StringLength(
                     selectList(body, "string-length"), JsonFields.optionalText(body, "name"));
             case "substring-before" -> {
                 JsonFields.checkFields(body, "substring-before", "select", "marker", "name");
-                yield new OutputNode.SubstringBefore(
+                yield new Instruction.SubstringBefore(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "marker", "substring-before"),
                         JsonFields.optionalText(body, "name"));
             }
             case "substring-after" -> {
                 JsonFields.checkFields(body, "substring-after", "select", "marker", "name");
-                yield new OutputNode.SubstringAfter(
+                yield new Instruction.SubstringAfter(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "marker", "substring-after"),
                         JsonFields.optionalText(body, "name"));
             }
             case "starts-with" -> {
                 JsonFields.checkFields(body, "starts-with", "select", "prefix", "name");
-                yield new OutputNode.StartsWith(
+                yield new Instruction.StartsWith(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "prefix", "starts-with"),
                         JsonFields.optionalText(body, "name"));
             }
             case "ends-with" -> {
                 JsonFields.checkFields(body, "ends-with", "select", "suffix", "name");
-                yield new OutputNode.EndsWith(
+                yield new Instruction.EndsWith(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "suffix", "ends-with"),
                         JsonFields.optionalText(body, "name"));
             }
             case "contains" -> {
                 JsonFields.checkFields(body, "contains", "select", "substring", "name");
-                yield new OutputNode.Contains(
+                yield new Instruction.Contains(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "substring", "contains"),
                         JsonFields.optionalText(body, "name"));
             }
             case "format-number" -> {
                 JsonFields.checkFields(body, "format-number", "select", "picture", "name");
-                yield new OutputNode.FormatNumber(
+                yield new Instruction.FormatNumber(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "picture", "format-number"),
                         JsonFields.optionalText(body, "name"));
             }
             case "append" -> {
                 JsonFields.checkFields(body, "append", "name", "target", "select");
-                yield new OutputNode.Append(target(body, "append"),
+                yield new Instruction.Append(target(body, "append"),
                         ReferenceJson.readRef(JsonFields.required(body, "select", "append")));
             }
             case "insert" -> {
                 JsonFields.checkFields(body, "insert", "name", "target", "position", "select");
-                yield new OutputNode.Insert(target(body, "insert"),
+                yield new Instruction.Insert(target(body, "insert"),
                         ReferenceJson.readRefOrText(JsonFields.required(body, "position", "insert")),
                         ReferenceJson.readRef(JsonFields.required(body, "select", "insert")));
             }
             case "put" -> {
                 JsonFields.checkFields(body, "put", "name", "target", "key", "select");
                 final JsonValue key = JsonFields.optional(body, "key");
-                yield new OutputNode.Put(target(body, "put"),
+                yield new Instruction.Put(target(body, "put"),
                         key == null ? null : ReferenceJson.readRefOrText(key),
                         ReferenceJson.readRef(JsonFields.required(body, "select", "put")));
             }
             case "remove" -> {
                 JsonFields.checkFields(body, "remove", "name", "target", "key");
-                yield new OutputNode.Remove(target(body, "remove"),
+                yield new Instruction.Remove(target(body, "remove"),
                         ReferenceJson.readRefOrText(JsonFields.required(body, "key", "remove")));
             }
             case "clear" -> {
                 JsonFields.checkFields(body, "clear", "name", "target");
-                yield new OutputNode.Clear(target(body, "clear"));
+                yield new Instruction.Clear(target(body, "clear"));
             }
             case "for-each-group" -> {
-                JsonFields.checkFields(body, "for-each-group", "select", "group_by", "body");
-                yield new OutputNode.ForEachGroup(
+                JsonFields.checkFields(body, "for-each-group", "select", "group-by", "body");
+                yield new Instruction.ForEachGroup(
                         ReferenceJson.readRefOrName(JsonFields.required(body, "select", "for-each-group")),
-                        ReferenceJson.optionalRef(body, "group_by"),
+                        ReferenceJson.optionalRef(body, "group-by"),
                         JsonFields.list(body.get("body"), "body", OutputJson::readOutput));
             }
             case "for-each" -> {
-                JsonFields.checkFields(body, "for-each", "select", "as", "as_key", "sort", "body");
-                yield new OutputNode.ForEach(
+                JsonFields.checkFields(body, "for-each", "select", "as", "as-key", "sort", "body");
+                yield new Instruction.ForEach(
                         ReferenceJson.readRefOrName(JsonFields.required(body, "select", "for-each")),
                         JsonFields.optionalText(body, "as"),
-                        JsonFields.optionalText(body, "as_key"),
+                        JsonFields.optionalText(body, "as-key"),
                         JsonFields.list(body.get("sort"), "sort", OutputJson::readSort),
                         JsonFields.list(body.get("body"), "body", OutputJson::readOutput));
             }
             case "parse-date" -> {
                 JsonFields.checkFields(body, "parse-date", "select", "pattern", "timezone", "reference", "name");
-                yield new OutputNode.ParseDate(
+                yield new Instruction.ParseDate(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "pattern", "parse-date"),
                         JsonFields.optionalText(body, "timezone"),
@@ -280,7 +286,7 @@ final class OutputJson {
             }
             case "format-date" -> {
                 JsonFields.checkFields(body, "format-date", "select", "pattern", "timezone", "name");
-                yield new OutputNode.FormatDate(
+                yield new Instruction.FormatDate(
                         JsonFields.list(body.get("select"), "select", ReferenceJson::readRef),
                         JsonFields.text(body, "pattern", "format-date"),
                         JsonFields.optionalText(body, "timezone"),
@@ -297,38 +303,44 @@ final class OutputJson {
         return JsonFields.list(body.get("select"), "select", ReferenceJson::readRef);
     }
 
-    static JsonValue writeOutput(final OutputNode output) {
-        if (output instanceof OutputNode.Text value) {
+    static JsonValue writeOutput(final Instruction output) {
+        if (output instanceof Instruction.Text value) {
             return JsonFields.wrap("text", new JsonString(value.value()));
-        } else if (output instanceof OutputNode.ValueOf value) {
+        } else if (output instanceof Instruction.ValueOf value) {
             return JsonFields.wrap("value-of", ReferenceJson.writeRef(value.select()));
-        } else if (output instanceof OutputNode.Copy value) {
+        } else if (output instanceof Instruction.Copy value) {
             final JsonObject body = new JsonObject();
             body.put("select", ReferenceJson.writeRef(value.select()));
             return JsonFields.wrap("copy", body);
-        } else if (output instanceof OutputNode.Call value) {
+        } else if (output instanceof Instruction.Call value) {
             final JsonObject body = new JsonObject();
             body.put("function", value.function());
+            body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
+            JsonFields.putIfPresent(body, "name", value.name());
+            return JsonFields.wrap("call", body);
+        } else if (output instanceof Instruction.Read value) {
+            final JsonObject body = new JsonObject();
+            body.put("format", value.format());
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
             if (!value.options().isEmpty()) {
                 body.put("options", writeOptions(value.options()));
             }
             JsonFields.putIfPresent(body, "encoding", value.encoding());
             JsonFields.putIfPresent(body, "name", value.name());
-            return JsonFields.wrap("call", body);
-        } else if (output instanceof OutputNode.If value) {
+            return JsonFields.wrap("read", body);
+        } else if (output instanceof Instruction.If value) {
             final JsonObject body = new JsonObject();
             body.put("test", ConditionJson.writeCondition(value.test()));
             body.put("then", JsonFields.array(value.then(), OutputJson::writeOutput));
             return JsonFields.wrap("if", body);
-        } else if (output instanceof OutputNode.Choose value) {
+        } else if (output instanceof Instruction.Choose value) {
             final JsonObject body = new JsonObject();
             body.put("when", JsonFields.array(value.when(), OutputJson::writeWhen));
             if (!value.otherwise().isEmpty()) {
                 body.put("otherwise", JsonFields.array(value.otherwise(), OutputJson::writeOutput));
             }
             return JsonFields.wrap("choose", body);
-        } else if (output instanceof OutputNode.Switch value) {
+        } else if (output instanceof Instruction.Switch value) {
             final JsonObject body = new JsonObject();
             body.put("select", ReferenceJson.writeRef(value.select()));
             body.put("cases", JsonFields.array(value.cases(), OutputJson::writeCase));
@@ -336,26 +348,26 @@ final class OutputJson {
                 body.put("default", JsonFields.array(value.defaultBody(), OutputJson::writeOutput));
             }
             return JsonFields.wrap("switch", body);
-        } else if (output instanceof OutputNode.ApplyTemplates value) {
+        } else if (output instanceof Instruction.ApplyTemplates value) {
             return JsonFields.wrap("apply-templates", writeApply(value.directive()));
-        } else if (output instanceof OutputNode.EmitError value) {
+        } else if (output instanceof Instruction.EmitError value) {
             final JsonObject body = new JsonObject();
             body.put("severity", JsonFields.label(value.severity()));
             body.put("message", ReferenceJson.writeRef(value.message()));
             return JsonFields.wrap("emit-error", body);
-        } else if (output instanceof OutputNode.CallTemplate value) {
+        } else if (output instanceof Instruction.CallTemplate value) {
             final JsonObject body = new JsonObject();
             body.put("name", value.name());
             if (!value.withParam().isEmpty()) {
                 body.put("with-param", JsonFields.array(value.withParam(), OutputJson::writeParam));
             }
             return JsonFields.wrap("call-template", body);
-        } else if (output instanceof OutputNode.Variable value) {
+        } else if (output instanceof Instruction.Variable value) {
             final JsonObject body = new JsonObject();
             body.put("name", value.name());
             body.put("body", JsonFields.array(value.body(), OutputJson::writeOutput));
             return JsonFields.wrap("variable", body);
-        } else if (output instanceof OutputNode.Element value) {
+        } else if (output instanceof Instruction.Element value) {
             final JsonObject body = new JsonObject();
             body.put("name", value.name());
             JsonFields.putIfPresent(body, "namespace", value.namespace());
@@ -364,7 +376,7 @@ final class OutputJson {
             }
             body.put("body", JsonFields.array(value.body(), OutputJson::writeOutput));
             return JsonFields.wrap("element", body);
-        } else if (output instanceof OutputNode.Attribute value) {
+        } else if (output instanceof Instruction.Attribute value) {
             final JsonObject body = new JsonObject();
             body.put("name", value.name());
             if (value.omitIfEmpty()) {
@@ -372,12 +384,12 @@ final class OutputJson {
             }
             body.put("body", JsonFields.array(value.body(), OutputJson::writeOutput));
             return JsonFields.wrap("attribute", body);
-        } else if (output instanceof OutputNode.Namespace value) {
+        } else if (output instanceof Instruction.Namespace value) {
             final JsonObject body = new JsonObject();
             JsonFields.putIfPresent(body, "prefix", value.prefix());
             body.put("uri", value.uri());
             return JsonFields.wrap("namespace", body);
-        } else if (output instanceof OutputNode.Translate value) {
+        } else if (output instanceof Instruction.Translate value) {
             final JsonObject body = new JsonObject();
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
             final JsonArray from = body.putArray("from");
@@ -386,35 +398,35 @@ final class OutputJson {
             value.to().forEach(to::add);
             JsonFields.putIfPresent(body, "name", value.name());
             return JsonFields.wrap("translate", body);
-        } else if (output instanceof OutputNode.StringJoin value) {
+        } else if (output instanceof Instruction.StringJoin value) {
             final JsonObject body = new JsonObject();
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
             JsonFields.putIfPresent(body, "separator", value.separator());
             JsonFields.putIfPresent(body, "name", value.name());
             return JsonFields.wrap("string-join", body);
-        } else if (output instanceof OutputNode.Replace value) {
+        } else if (output instanceof Instruction.Replace value) {
             final JsonObject body = new JsonObject();
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
             body.put("pattern", value.pattern());
             body.put("replacement", value.replacement());
-            body.put("is_regex", value.isRegex());
+            body.put("is-regex", value.isRegex());
             JsonFields.putIfPresent(body, "name", value.name());
             return JsonFields.wrap("replace", body);
-        } else if (output instanceof OutputNode.Decode value) {
+        } else if (output instanceof Instruction.Decode value) {
             final JsonObject body = selectAndName(value.select(), value.name());
             body.put("codec", JsonFields.label(value.codec()));
             return JsonFields.wrap("decode", body);
-        } else if (output instanceof OutputNode.LowerCase value) {
+        } else if (output instanceof Instruction.LowerCase value) {
             return JsonFields.wrap("lower-case", selectAndName(value.select(),
                 value.name()));
-        } else if (output instanceof OutputNode.UpperCase value) {
+        } else if (output instanceof Instruction.UpperCase value) {
             return JsonFields.wrap("upper-case", selectAndName(value.select(),
                 value.name()));
-        } else if (output instanceof OutputNode.NormalizeSpace value) {
+        } else if (output instanceof Instruction.NormalizeSpace value) {
             return JsonFields.wrap("normalize-space", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Trim value) {
+        } else if (output instanceof Instruction.Trim value) {
             return JsonFields.wrap("trim", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Substring value) {
+        } else if (output instanceof Instruction.Substring value) {
             final JsonObject body = new JsonObject();
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
             if (value.start() != null) {
@@ -425,93 +437,93 @@ final class OutputJson {
             }
             JsonFields.putIfPresent(body, "name", value.name());
             return JsonFields.wrap("substring", body);
-        } else if (output instanceof OutputNode.Tokenize value) {
+        } else if (output instanceof Instruction.Tokenize value) {
             final JsonObject body = new JsonObject();
             body.put("select", JsonFields.array(value.select(), ReferenceJson::writeRef));
             body.put("delimiter", value.delimiter());
             JsonFields.putIfPresent(body, "name", value.name());
             return JsonFields.wrap("tokenize", body);
-        } else if (output instanceof OutputNode.Number value) {
+        } else if (output instanceof Instruction.Number value) {
             return JsonFields.wrap("number", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Add value) {
+        } else if (output instanceof Instruction.Add value) {
             return JsonFields.wrap("add", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Subtract value) {
+        } else if (output instanceof Instruction.Subtract value) {
             return JsonFields.wrap("subtract", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Multiply value) {
+        } else if (output instanceof Instruction.Multiply value) {
             return JsonFields.wrap("multiply", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Divide value) {
+        } else if (output instanceof Instruction.Divide value) {
             return JsonFields.wrap("divide", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Mod value) {
+        } else if (output instanceof Instruction.Mod value) {
             return JsonFields.wrap("mod", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Round value) {
+        } else if (output instanceof Instruction.Round value) {
             return JsonFields.wrap("round", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Floor value) {
+        } else if (output instanceof Instruction.Floor value) {
             return JsonFields.wrap("floor", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Ceiling value) {
+        } else if (output instanceof Instruction.Ceiling value) {
             return JsonFields.wrap("ceiling", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.Abs value) {
+        } else if (output instanceof Instruction.Abs value) {
             return JsonFields.wrap("abs", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.StringLength value) {
+        } else if (output instanceof Instruction.StringLength value) {
             return JsonFields.wrap("string-length", selectAndName(value.select(), value.name()));
-        } else if (output instanceof OutputNode.SubstringBefore value) {
+        } else if (output instanceof Instruction.SubstringBefore value) {
             return JsonFields.wrap("substring-before", selectAndMarker(value.select(), "marker",
                 value.marker(), value.name()));
-        } else if (output instanceof OutputNode.SubstringAfter value) {
+        } else if (output instanceof Instruction.SubstringAfter value) {
             return JsonFields.wrap("substring-after", selectAndMarker(value.select(), "marker",
                 value.marker(), value.name()));
-        } else if (output instanceof OutputNode.StartsWith value) {
+        } else if (output instanceof Instruction.StartsWith value) {
             return JsonFields.wrap("starts-with", selectAndMarker(value.select(), "prefix",
                 value.prefix(), value.name()));
-        } else if (output instanceof OutputNode.EndsWith value) {
+        } else if (output instanceof Instruction.EndsWith value) {
             return JsonFields.wrap("ends-with", selectAndMarker(value.select(), "suffix",
                 value.suffix(), value.name()));
-        } else if (output instanceof OutputNode.Contains value) {
+        } else if (output instanceof Instruction.Contains value) {
             return JsonFields.wrap("contains", selectAndMarker(value.select(), "substring",
                 value.substring(), value.name()));
-        } else if (output instanceof OutputNode.FormatNumber value) {
+        } else if (output instanceof Instruction.FormatNumber value) {
             return JsonFields.wrap("format-number", selectAndMarker(value.select(), "picture",
                 value.picture(), value.name()));
-        } else if (output instanceof OutputNode.Append value) {
+        } else if (output instanceof Instruction.Append value) {
             final JsonObject body = target(value.target());
             body.put("select", ReferenceJson.writeRef(value.select()));
             return JsonFields.wrap("append", body);
-        } else if (output instanceof OutputNode.Insert value) {
+        } else if (output instanceof Instruction.Insert value) {
             final JsonObject body = target(value.target());
             body.put("position", ReferenceJson.writeRefOrText(value.position()));
             body.put("select", ReferenceJson.writeRef(value.select()));
             return JsonFields.wrap("insert", body);
-        } else if (output instanceof OutputNode.Put value) {
+        } else if (output instanceof Instruction.Put value) {
             final JsonObject body = target(value.target());
             if (value.key() != null) {
                 body.put("key", ReferenceJson.writeRefOrText(value.key()));
             }
             body.put("select", ReferenceJson.writeRef(value.select()));
             return JsonFields.wrap("put", body);
-        } else if (output instanceof OutputNode.Remove value) {
+        } else if (output instanceof Instruction.Remove value) {
             final JsonObject body = target(value.target());
             body.put("key", ReferenceJson.writeRefOrText(value.key()));
             return JsonFields.wrap("remove", body);
-        } else if (output instanceof OutputNode.Clear value) {
+        } else if (output instanceof Instruction.Clear value) {
             return JsonFields.wrap("clear", target(value.target()));
-        } else if (output instanceof OutputNode.ForEachGroup value) {
+        } else if (output instanceof Instruction.ForEachGroup value) {
             final JsonObject body = new JsonObject();
             body.put("select", ReferenceJson.writeRefOrName(value.select()));
             if (value.groupBy() != null) {
-                body.put("group_by", ReferenceJson.writeRef(value.groupBy()));
+                body.put("group-by", ReferenceJson.writeRef(value.groupBy()));
             }
             body.put("body", JsonFields.array(value.body(), OutputJson::writeOutput));
             return JsonFields.wrap("for-each-group", body);
-        } else if (output instanceof OutputNode.ForEach value) {
+        } else if (output instanceof Instruction.ForEach value) {
             final JsonObject body = new JsonObject();
             body.put("select", ReferenceJson.writeRefOrName(value.select()));
             JsonFields.putIfPresent(body, "as", value.as());
-            JsonFields.putIfPresent(body, "as_key", value.asKey());
+            JsonFields.putIfPresent(body, "as-key", value.asKey());
             if (!value.sort().isEmpty()) {
                 body.put("sort", JsonFields.array(value.sort(), OutputJson::writeSort));
             }
             body.put("body", JsonFields.array(value.body(), OutputJson::writeOutput));
             return JsonFields.wrap("for-each", body);
-        } else if (output instanceof OutputNode.ParseDate value) {
+        } else if (output instanceof Instruction.ParseDate value) {
             final JsonObject body = selectAndMarker(value.select(), "pattern",
                     value.pattern(), value.name());
             JsonFields.putIfPresent(body, "timezone", value.timezone());
@@ -519,7 +531,7 @@ final class OutputJson {
                 body.put("reference", ReferenceJson.writeRef(value.reference()));
             }
             return JsonFields.wrap("parse-date", body);
-        } else if (output instanceof OutputNode.FormatDate value) {
+        } else if (output instanceof Instruction.FormatDate value) {
             final JsonObject body = selectAndMarker(value.select(), "pattern",
                     value.pattern(), value.name());
             JsonFields.putIfPresent(body, "timezone", value.timezone());
@@ -530,20 +542,20 @@ final class OutputJson {
 
     }
 
-    private static OutputNode.Sort readSort(final JsonValue node) {
+    private static Instruction.Sort readSort(final JsonValue node) {
         JsonFields.checkFields(node, "sort", "by", "order", "as");
         final String spelling = JsonFields.optionalText(node, "order");
-        final OutputNode.Order order = spelling == null
-                ? OutputNode.Order.ASCENDING
-                : JsonFields.lowercase(OutputNode.Order.class, spelling, "sort order");
-        return new OutputNode.Sort(ReferenceJson.readRef(JsonFields.required(node, "by", "sort")), order,
+        final Instruction.Order order = spelling == null
+                ? Instruction.Order.ASCENDING
+                : JsonFields.lowercase(Instruction.Order.class, spelling, "sort order");
+        return new Instruction.Sort(ReferenceJson.readRef(JsonFields.required(node, "by", "sort")), order,
                 JsonFields.readCast(node));
     }
 
-    private static JsonObject writeSort(final OutputNode.Sort sort) {
+    private static JsonObject writeSort(final Instruction.Sort sort) {
         final JsonObject node = new JsonObject();
         node.put("by", ReferenceJson.writeRef(sort.by()));
-        if (sort.order() != OutputNode.Order.ASCENDING) {
+        if (sort.order() != Instruction.Order.ASCENDING) {
             node.put("order", JsonFields.label(sort.order()));
         }
         JsonFields.writeCast(node, sort.as());
@@ -635,31 +647,31 @@ final class OutputJson {
     }
 
     private static ApplyDirective readApply(final JsonValue node) {
-        JsonFields.checkFields(node, "apply-templates", "select", "mode", "with-param", "max_depth",
-                "ignore_errors", "dispatch", "on_no_match");
-        final JsonValue onNoMatch = JsonFields.optional(node, "on_no_match");
+        JsonFields.checkFields(node, "apply-templates", "select", "mode", "with-param", "max-depth",
+                "ignore-errors", "dispatch", "on-no-match");
+        final JsonValue onNoMatch = JsonFields.optional(node, "on-no-match");
         return new ApplyDirective(
                 ReferenceJson.readRef(JsonFields.required(node, "select", "apply-templates")),
                 JsonFields.optionalText(node, "mode"),
                 JsonFields.list(node.get("with-param"), "with-param", OutputJson::readParam),
-                JsonFields.integer(node, "max_depth", "apply-templates",
+                JsonFields.integer(node, "max-depth", "apply-templates",
                         ApplyDirective.DEFAULT_MAX_DEPTH),
-                JsonFields.flag(node, "ignore_errors"),
+                JsonFields.flag(node, "ignore-errors"),
                 JsonFields.readDispatch(node),
-                onNoMatch == null ? null : JsonFields.lowercase(OnNoMatch.class, onNoMatch.asString(), "on_no_match"));
+                onNoMatch == null ? null : JsonFields.lowercase(OnNoMatch.class, onNoMatch.asString(), "on-no-match"));
     }
 
-    // A reader's call's options, {"name": "value"}, by name in the order written
+    // A read's options, {"name": "value"}, by name in the order written
     private static Map<String, String> readOptions(final JsonValue node) {
         final Map<String, String> options = new LinkedHashMap<>();
         if (node != null) {
             if (!node.isObject()) {
-                throw new ConfigException("A call's options are an object of names and values, not "
+                throw new ConfigException("A read's options are an object of names and values, not "
                                           + node.shape());
             }
             for (final Map.Entry<String, JsonValue> option : ((JsonObject) node).entries()) {
                 options.put(option.getKey(),
-                        JsonFields.text(option.getValue(), "call option '" + option.getKey() + "'"));
+                        JsonFields.text(option.getValue(), "read option '" + option.getKey() + "'"));
             }
         }
         return options;
@@ -680,13 +692,13 @@ final class OutputJson {
         if (!directive.withParam().isEmpty()) {
             node.put("with-param", JsonFields.array(directive.withParam(), OutputJson::writeParam));
         }
-        node.put("max_depth", directive.maxDepth());
+        node.put("max-depth", directive.maxDepth());
         if (directive.ignoreErrors()) {
-            node.put("ignore_errors", true);
+            node.put("ignore-errors", true);
         }
         JsonFields.writeDispatch(node, directive.dispatch());
         if (directive.copiesThrough()) {
-            node.put("on_no_match", "copy");
+            node.put("on-no-match", "copy");
         }
         return node;
     }

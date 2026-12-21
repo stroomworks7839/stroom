@@ -50,7 +50,7 @@ class TestParquetFormatCalled {
               optional binary name (STRING);
             }""");
 
-    private static final String HANDED_ON = "Warning\tTemplate 'source' calls parquet and hands its events,"
+    private static final String HANDED_ON = "Warning\tTemplate 'source' reads with parquet and hands its events,"
                                             + " 'rows', on: where they are dispatched or walked, a reader is made"
                                             + " for them as the run goes, rather than when the project compiles.";
 
@@ -60,15 +60,15 @@ class TestParquetFormatCalled {
     // mode of people, whose template writes the field FIELD of each
     private static final String PROJECT = """
             {"name": "parquet_called", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [{"name": "held", "type": "map"}],
-               "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}}, HAND_ON]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "dispatch",
                "param": [{"name": "handed"}],
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "handed"}}]},
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "handed"}}]},
                  "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "person", "mode": "people", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "FIELD"}}, {"text": "\\n"}]}}]}
@@ -78,11 +78,11 @@ class TestParquetFormatCalled {
     // Handed to the template called, as its parameter
     private static final String CALLED = """
             {"call-template": {"name": "dispatch", "with-param": [["handed", {"parts": [{"capture":
-              {"var_id": "rows"}}]}]]}}""";
+              {"var-id": "rows"}}]}]]}}""";
 
     // Put into a map, and dispatched from it
     private static final String MAPPED = """
-            {"put": {"name": "held", "key": "people", "select": {"parts": [{"capture": {"var_id": "rows"}}]}}},
+            {"put": {"name": "held", "key": "people", "select": {"parts": [{"capture": {"var-id": "rows"}}]}}},
             {"apply-templates": {"select": {"parts": [{"get": {"of": "held", "key": "people"}}]},
               "mode": "people"}}""";
 
@@ -125,7 +125,7 @@ class TestParquetFormatCalled {
     @Test
     void aRowIsNoRecordToCopy() {
         final String dispatched = """
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "people"}}""";
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "people"}}""";
 
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(copying(dispatched)), FunctionRegistry.EMPTY,
                 FORMATS))
@@ -146,8 +146,8 @@ class TestParquetFormatCalled {
         // Refused at the compile where the dispatch shows its reader, and where a reader is made for
         // events handed on, which the compile cannot follow (design 52 §10.3)
         final String dispatched = """
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "people",
-                  "on_no_match": "copy"}}""";
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "people",
+                  "on-no-match": "copy"}}""";
 
         assertThatThrownBy(() -> compile(dispatched, "name"))
                 .isInstanceOf(ConfigException.class)
@@ -155,7 +155,7 @@ class TestParquetFormatCalled {
                             + " takes, and parquet has no form as it stands to copy");
         final String passing = PROJECT.replace("""
                 "mode": "people"}}]},""", """
-                "mode": "people", "on_no_match": "copy"}}]},""");
+                "mode": "people", "on-no-match": "copy"}}]},""");
         final CompiledProject handedOn = Shapeshifter.compile(ProjectReader.read(passing.replace("HAND_ON", CALLED)
                 .replace("FIELD", "name")), FunctionRegistry.EMPTY, FORMATS);
         final List<Message> messages = Shapeshifter.runWhole(handedOn, people(),

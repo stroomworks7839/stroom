@@ -53,10 +53,10 @@ class TestParquetFormatWalked {
     // The document walks the file's rows, writing the id and name of each
     private static final String PROJECT = """
             {"name": "parquet_walked", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}},
                 {"for-each": {"select": "rows", "as": "row", "body": [{"value-of": {"parts": [
                   {"get": {"of": "row", "key": "id"}}, {"text": "="},

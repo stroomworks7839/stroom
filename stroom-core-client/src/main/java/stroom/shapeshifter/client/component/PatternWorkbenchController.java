@@ -18,12 +18,11 @@ package stroom.shapeshifter.client.component;
 
 import stroom.alert.client.event.AlertEvent;
 import stroom.importexport.client.ImportUtil;
-import stroom.shapeshifter.client.model.Modes;
 import stroom.shapeshifter.client.model.ProjectHost;
 import stroom.shapeshifter.client.model.ReadForms;
 import stroom.shapeshifter.client.model.Templates;
-import stroom.shapeshifter.config.OutputNode.ApplyDirective;
-import stroom.shapeshifter.config.OutputNode.Call;
+import stroom.shapeshifter.config.Instruction.ApplyDirective;
+import stroom.shapeshifter.config.Instruction.Read;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.svg.shared.SvgImage;
@@ -312,14 +311,14 @@ public class PatternWorkbenchController extends Controller {
         sample.setPattern(name);
     }
 
-    /// A reader's call as the subject (design 50 step 4d): what it reads and the fields of the
+    /// A read as the subject (design 50 step 4d): what it reads and the fields of the
     /// records it hands the mode on the left, written on its card and not here, and on the right
     /// the sample it is tried on, which is pasted for it.
     ///
-    /// @param reader The reader's call, as its card holds it.
+    /// @param reader The read, as its card holds it.
     /// @param dispatch The dispatch of its events, or null where nothing dispatches them yet.
     /// @param binary Whether the reader's format is binary, so its sample is a file chosen.
-    public void setRead(final Call reader, final ApplyDirective dispatch, final boolean binary) {
+    public void setRead(final Read reader, final ApplyDirective dispatch, final boolean binary) {
         // A part's name being typed goes with the part, as it does when another part is shown
         view.getSubject().close();
         part = null;

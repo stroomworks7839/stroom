@@ -39,7 +39,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// What a body's `apply-templates` does at its directive's `max_depth` (design 50 S19): the chain
+/// What a body's `apply-templates` does at its directive's `max-depth` (design 50 S19): the chain
 /// stops there and says so, an error under the directive's gate as a record nothing matched is.
 class TestBody {
 
@@ -47,7 +47,7 @@ class TestBody {
     // back to itself: a chain as deep as the line is long
     private static final String PROJECT = """
             {"name": "depth", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"
@@ -59,7 +59,7 @@ class TestBody {
                "match": {"regex": {"pattern": "(?s).(.*)"}},
                "body": [{"text": "."},
                         {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]}, "mode": "MODE",
-                         "max_depth": 6 INNER}}]}
+                         "max-depth": 6 INNER}}]}
               EXTRA
              ]}
             """;
@@ -74,11 +74,11 @@ class TestBody {
             {"id": "00000000-0000-0000-0000-000000000006", "name": "reader", "mode": "readers",
              "match": {"regex": {"pattern": "(?s).+"}},
              "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "rows",
-                       "max_depth": 1}},
-                      {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                       "max-depth": 1}},
+                      {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                 "name": "events"}},
-                      {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "docs",
-                       "max_depth": 1}}]}""";
+                      {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "docs",
+                       "max-depth": 1}}]}""";
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder()
             .register(FakeFormat.regions("json", (route, fields, image) -> (data, from, to) -> {
@@ -89,13 +89,13 @@ class TestBody {
     @Test
     void aChainThatReachesTheDepthLimitStopsAndSaysSo() {
         // The source's apply is the root's dispatch, so the line is depth 0 and the peels at depths
-        // 1 to 6 write six dots; the sixth's apply is at max_depth 6. Before S19 the chain stopped
+        // 1 to 6 write six dots; the sixth's apply is at max-depth 6. Before S19 the chain stopped
         // as here, silently
         final Outcome outcome = run(project("chain", "", ""), "abcdefghij\n");
 
         assertThat(outcome.output()).isEqualTo("......");
         assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
-                "Error\tTemplate 'peel' reached apply-templates' max_depth of 6 dispatching to mode 'chain': "
+                "Error\tTemplate 'peel' reached apply-templates' max-depth of 6 dispatching to mode 'chain': "
                 + "what it would have dispatched is not read");
     }
 
@@ -133,13 +133,13 @@ class TestBody {
 
         assertThat(outcome.output()).isEqualTo("......");
         assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
-                "Error\tTemplate 'peel' reached apply-templates' max_depth of 6 dispatching to the default mode: "
+                "Error\tTemplate 'peel' reached apply-templates' max-depth of 6 dispatching to the default mode: "
                 + "what it would have dispatched is not read");
     }
 
     @Test
     void theDirectivesIgnoreErrorsSilencesIt() {
-        final Outcome outcome = run(project("chain", "", ", \"ignore_errors\": true"), "abcdefghij\n");
+        final Outcome outcome = run(project("chain", "", ", \"ignore-errors\": true"), "abcdefghij\n");
 
         assertThat(outcome.output()).isEqualTo("......");
         assertThat(outcome.messages()).isEmpty();
@@ -148,7 +148,7 @@ class TestBody {
     @Test
     void anIgnoreErrorsAboveSilencesIt() {
         // DS3's gate is inherited down the tree, as it is for a record nothing matched
-        final Outcome outcome = run(project("chain", ", \"ignore_errors\": true", ""), "abcdefghij\n");
+        final Outcome outcome = run(project("chain", ", \"ignore-errors\": true", ""), "abcdefghij\n");
 
         assertThat(outcome.output()).isEqualTo("......");
         assertThat(outcome.messages()).isEmpty();
@@ -156,13 +156,13 @@ class TestBody {
 
     @Test
     void anApplyToReadersAtTheLimitSaysSoAndOpensNothing() {
-        // The line is depth 0 and the reader 1, whose applies reach their max_depth of 1
+        // The line is depth 0 and the reader 1, whose applies reach their max-depth of 1
         final Outcome outcome = run(project("chain", "readers", "", "", READERS), "abc\n");
 
         assertThat(outcome.messages()).extracting(Message::toString).containsExactly(
-                "Error\tTemplate 'reader' reached apply-templates' max_depth of 1 dispatching to mode 'rows': "
+                "Error\tTemplate 'reader' reached apply-templates' max-depth of 1 dispatching to mode 'rows': "
                 + "what it would have dispatched is not read",
-                "Error\tTemplate 'reader' reached apply-templates' max_depth of 1 dispatching to mode 'docs': "
+                "Error\tTemplate 'reader' reached apply-templates' max-depth of 1 dispatching to mode 'docs': "
                 + "what it would have dispatched is not read");
     }
 

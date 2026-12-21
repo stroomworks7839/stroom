@@ -355,7 +355,7 @@ The coverage matrix's **last** gap family; with it gone, that document no longer
 capability this engine cannot do for log transformation or data extraction, only a routing
 question (D10/E15), two unrequested XPath functions and a list of deliberate refusals.
 
-Built: `for-each` with `as`/`sort`, `sequence`, `append`, `for-each-group` with `group_by`,
+Built: `for-each` with `as`/`sort`, `sequence`, `append`, `for-each-group` with `group-by`,
 `key`/`key-get`, the five folds, `distinct-values`, `tokenize` binding a sequence, the
 restored `is-first`/`is-last`, and the engine names `__index`/`__position`/`__last`/
 `__group`/`__group_key`/`__group_size`. Five catalogue cases prove it byte-for-byte against
@@ -395,7 +395,7 @@ test it.
 
 **The memory contract**, the one architectural cost, is enforced rather than described: a
 configuration that accumulates nothing keeps the sliding window's bound exactly, one that
-accumulates is bounded by `max_sequence_entries` (100,000 per sequence by default), and
+accumulates is bounded by `max-sequence-entries` (100,000 per sequence by default), and
 `append` under a root that reads in chunks is refused fatally — a per-chunk summary being a
 number that looks like an answer.
 
@@ -441,7 +441,7 @@ phases, each audited before the next began:
 | 2 | Arithmetic and the string additions; `arithmetic` and `value_types` cases |
 | 3 | The strict comparison spine, `as`-casts, the `eq`–`ge` naming, legacy aliases |
 | 4 | The `Instant` variant and the `parse-date`/`format-date` pair |
-| 5 | The unknown-reference refusal, `strict_values`, **version 5** |
+| 5 | The unknown-reference refusal, `strict-values`, **version 5** |
 | 6 | Fixture migration to 1-based, and the §16 ruling-by-ruling sweep |
 | 7 | The A/B, this closure, and the matrix rescored |
 
@@ -585,7 +585,7 @@ emitted before any reference error is thrown, and the substring warning still co
 after the refusal that can prevent it.
 
 **The repair is not the microseconds.** `BodyScan.visit` is exhaustive over the sealed
-`OutputNode` hierarchy with **no `default` arm**, so an instruction added to the vocabulary
+`Instruction` hierarchy with **no `default` arm**, so an instruction added to the vocabulary
 without being considered here is a compile error — where before it was three separate
 switches that would each ignore it in silence. The vocabulary grew by sixteen instructions
 during design/17, which is precisely when three silently-incomplete switches would have
@@ -859,7 +859,7 @@ where the deleted shape is recorded.
 
 The same ruling settled the case's second finding: **`substring` stays 0-based, documented,
 not aligned** to XSLT's 1-based — faithful to the ported transform library and existing
-configurations. The trap note lives in `OutputNode.Substring`'s javadoc and the matrix.
+configurations. The trap note lives in `Instruction.Substring`'s javadoc and the matrix.
 
 ### E25 — The win_sec family read names nothing wrote; the cleaning chains were dead
 **`resolved` 2026-08-25, found by design/17 §10's unknown-reference check on its first corpus
@@ -1101,7 +1101,7 @@ a preview mode, and the pipeline module carrying a variant of each of Stroom's f
 functions (fifty-seven; `split-document` has no counterpart). Awaiting its §7 rulings.
 
 There is no registry, and the shape of the code is the reason: transform functions are a
-**closed** set of records in `OutputNode` (`Translate`, `StringJoin`, `Replace`, `LowerCase`, …),
+**closed** set of records in `Instruction` (`Translate`, `StringJoin`, `Replace`, `LowerCase`, …),
 compiled by an exhaustive `switch` in `CompiledOp`, and implemented as static methods in
 `exec/Transforms`, `Numbers`, `Dates`, `Codecs`. Adding one means editing the config model, the
 JSON codec, the compiler and the runtime — four edits inside the engine module. Stroom cannot
@@ -1472,7 +1472,7 @@ as shorthand for an apply-templates whose level holds the named template alone. 
 resolves the name, reserves the mode's spelling (an authored template in a `__rec_<name>` mode
 that a `template_ref` to that name would dispatch to is refused), and the graph registers the
 mode with its one template; the interpreter's skip is gone. The named template's match still
-runs against the content, its captures still bind, `max_depth` still guards the recursion and
+runs against the content, its captures still bind, `max-depth` still guards the recursion and
 the form still runs in a scope of its own. It is not `call-template`, which invokes a body with
 parameters and matches nothing, and not a library reference, resolved at import as D11
 resolves patterns. Pinned in `TestEngineBehaviour` with a template that hands the rest of its
@@ -1971,7 +1971,7 @@ Sites: `exec/Level.java` `processMatch`, `compile/Compiler.java` (the `KeyValue`
 see also [E19](#e19--a-capture-not-re-matched-keeps-the-previous-records-value).
 
 **Addendum 2026-09-14, design 35 phase 3.** Built. The key-value pairs put into the map the
-capture names, read back by `{"get": {"var_id": m, "key": k}}`; the two demonstrations phase 0
+capture names, read back by `{"get": {"var-id": m, "key": k}}`; the two demonstrations phase 0
 pinned flipped with the phase, and the four fixtures that moved when the clear was moved did not
 move now, because the migration declares on the envelope.
 

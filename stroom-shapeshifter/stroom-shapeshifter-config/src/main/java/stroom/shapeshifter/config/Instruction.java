@@ -36,17 +36,17 @@ import java.util.function.Predicate;
 /// The transform instructions at the end are the function library. Each takes one or more
 /// values, produces one, and either writes it or — when `name` is set — binds it to a
 /// variable instead. That dual behaviour is why they are instructions rather than expressions.
-public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding, OutputNode.Leaf {
+public sealed interface Instruction permits Instruction.Holder, Instruction.Binding, Instruction.Leaf {
 
     /// An instruction that holds bodies, walked in written order (D47). Every walk that needs to
     /// look inside an instruction asks here rather than carrying its own list of containers,
     /// which twice stopped short of an iteration's body before this was said once (design 27
     /// phase 1). A record is a holder or it is not: the `permits` list is the statement.
-    sealed interface Holder extends OutputNode
+    sealed interface Holder extends Instruction
             permits If, Choose, Switch, Variable, Element, Attribute, ForEach, ForEachGroup {
 
         /// The bodies nested directly inside, in written order.
-        List<List<OutputNode>> bodies();
+        List<List<Instruction>> bodies();
     }
 
     /// Visit every instruction in a body and in the bodies its holders hold, at any depth, each
@@ -56,11 +56,11 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     ///
     /// @param body  the body
     /// @param visit what is asked of each instruction
-    static void walk(final List<OutputNode> body, final Consumer<OutputNode> visit) {
-        for (final OutputNode node : body) {
+    static void walk(final List<Instruction> body, final Consumer<Instruction> visit) {
+        for (final Instruction node : body) {
             visit.accept(node);
             if (node instanceof final Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     walk(inner, visit);
                 }
             }
@@ -73,13 +73,13 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// @param body the body
     /// @param test the test
     /// @return whether one passes
-    static boolean anyMatch(final List<OutputNode> body, final Predicate<OutputNode> test) {
-        for (final OutputNode node : body) {
+    static boolean anyMatch(final List<Instruction> body, final Predicate<Instruction> test) {
+        for (final Instruction node : body) {
             if (test.test(node)) {
                 return true;
             }
             if (node instanceof final Holder holder) {
-                for (final List<OutputNode> inner : holder.bodies()) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     if (anyMatch(inner, test)) {
                         return true;
                     }
@@ -93,7 +93,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// transforms bind when named and write when not; a variable always binds. These are the
     /// two value sources that are not collection-shaped (design 35 §4, §5): everything design 16
     /// built for one collection type is now a declared type and an operation on it.
-    sealed interface Binding extends OutputNode
+    sealed interface Binding extends Instruction
             permits Transform, Variable {
 
         String name();
@@ -107,7 +107,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// A transform: one or more selected values in, one value out, written or bound (D47). The
     /// function library's shape, and a function call's.
     sealed interface Transform extends Binding
-            permits Translate, StringJoin, Call, Replace, LowerCase, UpperCase, NormalizeSpace,
+            permits Translate, StringJoin, Call, Read, Replace, LowerCase, UpperCase, NormalizeSpace,
                     Trim, Substring, Tokenize, Number, Add, Subtract, Multiply, Divide, Mod, Round,
                     Floor, Ceiling, Abs, StringLength, SubstringBefore, SubstringAfter, StartsWith,
                     EndsWith, Contains, FormatNumber, ParseDate, FormatDate, Decode {
@@ -116,7 +116,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     }
 
     /// Everything else: writes, reads or declares, and holds nothing (D47).
-    sealed interface Leaf extends OutputNode
+    sealed interface Leaf extends Instruction
             permits Text, ValueOf, Copy, EmitError, ApplyTemplates, CallTemplate, Namespace,
                     Append, Insert, Put, Remove, Clear {
 
@@ -181,20 +181,20 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     }
 
     /// Run a body if a condition holds. XSLT: `xsl:if`.
-    record If(Condition test, List<OutputNode> then) implements Holder {
+    record If(Condition test, List<Instruction> then) implements Holder {
 
         public If {
             then = then == null ? List.of() : List.copyOf(then);
         }
 
         @Override
-        public List<List<OutputNode>> bodies() {
+        public List<List<Instruction>> bodies() {
             return List.of(then);
         }
     }
 
     /// Run the first branch whose condition holds. XSLT: `xsl:choose`.
-    record Choose(List<WhenBranch> when, List<OutputNode> otherwise) implements Holder {
+    record Choose(List<WhenBranch> when, List<Instruction> otherwise) implements Holder {
 
         public Choose {
             when = when == null ? List.of() : List.copyOf(when);
@@ -203,8 +203,8 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
         /// The branches in written order, then the otherwise.
         @Override
-        public List<List<OutputNode>> bodies() {
-            final List<List<OutputNode>> bodies = new ArrayList<>(when.size() + 1);
+        public List<List<Instruction>> bodies() {
+            final List<List<Instruction>> bodies = new ArrayList<>(when.size() + 1);
             for (final WhenBranch branch : when) {
                 bodies.add(branch.body());
             }
@@ -216,7 +216,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// Run the branch whose value matches, comparing a single expression against literals.
     record Switch(RefExpression select,
                   List<SwitchCase> cases,
-                  List<OutputNode> defaultBody) implements Holder {
+                  List<Instruction> defaultBody) implements Holder {
 
         public Switch {
             cases = cases == null ? List.of() : List.copyOf(cases);
@@ -225,8 +225,8 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
         /// The cases in written order, then the default.
         @Override
-        public List<List<OutputNode>> bodies() {
-            final List<List<OutputNode>> bodies = new ArrayList<>(cases.size() + 1);
+        public List<List<Instruction>> bodies() {
+            final List<List<Instruction>> bodies = new ArrayList<>(cases.size() + 1);
             for (final SwitchCase switchCase : cases) {
                 bodies.add(switchCase.body());
             }
@@ -252,7 +252,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     }
 
     /// Bind a variable to what a nested body writes. XSLT: `xsl:variable`.
-    record Variable(String name, List<OutputNode> body) implements Holder, Binding {
+    record Variable(String name, List<Instruction> body) implements Holder, Binding {
 
         public Variable {
             if (name == null || name.isEmpty()) {
@@ -262,7 +262,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
 
         @Override
-        public List<List<OutputNode>> bodies() {
+        public List<List<Instruction>> bodies() {
             return List.of(body);
         }
     }
@@ -279,7 +279,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     ///                    given, and not already bound to the prefix, the element declares it
     /// @param omitIfEmpty leave no trace if nothing arrived — no declaration, attribute or content
     ///                    (DS3's lazy `<record>`, P1 in design 21)
-    record Element(String name, String namespace, boolean omitIfEmpty, List<OutputNode> body)
+    record Element(String name, String namespace, boolean omitIfEmpty, List<Instruction> body)
             implements Holder {
 
         public Element {
@@ -287,7 +287,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
 
         @Override
-        public List<List<OutputNode>> bodies() {
+        public List<List<Instruction>> bodies() {
             return List.of(body);
         }
     }
@@ -297,14 +297,14 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     ///
     /// @param omitIfEmpty drop the attribute if its value came out empty (DS3's normalised
     ///                    `<data>` attributes, P2 in design 21)
-    record Attribute(String name, boolean omitIfEmpty, List<OutputNode> body) implements Holder {
+    record Attribute(String name, boolean omitIfEmpty, List<Instruction> body) implements Holder {
 
         public Attribute {
             body = body == null ? List.of() : List.copyOf(body);
         }
 
         @Override
-        public List<List<OutputNode>> bodies() {
+        public List<List<Instruction>> bodies() {
             return List.of(body);
         }
     }
@@ -321,38 +321,47 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // Transform functions
     // -----------------------------------------------------------------------------------
 
-    /// A call to a registered function (design 26 §3) or a format, a reader (design 51 M20): the
-    /// function by name, its arguments as a select list — positional, absent where a reference
-    /// resolves to nothing — and, with a name, a binding rather than a write. Which it names, and
-    /// whether it takes the options and the encoding, is the registries', checked when the
-    /// configuration compiles.
+    /// A call to a registered function (design 26 §3): the function by name, its arguments as a
+    /// select list — positional, absent where a reference resolves to nothing — and, with a name, a
+    /// binding rather than a write. A format is read by [Read], not called.
     ///
-    /// @param function the function's or the format's name, as it is registered
+    /// @param function the function's name, as it is registered
     /// @param select   the arguments
-    /// @param options  a reader's options by name, in the order written; empty (or null) for none
-    /// @param encoding the encoding a text reader reads its bytes in, where the call says (design 51
-    ///                 M24); null to read them in their own
     /// @param name     the name the result is bound to; null to write it
-    record Call(String function,
+    record Call(String function, List<RefExpression> select, String name) implements Transform {
+    }
+
+    /// A read of some bytes by a format, a reader (design 51 M20, design 55 Q8): the format by
+    /// name, the bytes as a select list, the reader's options and the encoding its text is in, and
+    /// the name its records are bound to, as events a dispatch walks; without a name, the records
+    /// are written.
+    ///
+    /// @param format   the format's name, as it is registered
+    /// @param select   what it reads
+    /// @param options  the reader's options by name, in the order written; empty (or null) for none
+    /// @param encoding the encoding a text reader reads its bytes in, where the read says (design 51
+    ///                 M24); null to read them in their own
+    /// @param name     the name the records are bound to; null to write them
+    record Read(String format,
                 List<RefExpression> select,
                 Map<String, String> options,
                 String encoding,
                 String name) implements Transform {
 
-        /// A call, its options kept in the order written.
-        public Call {
+        /// A read, its options kept in the order written.
+        public Read {
             options = options == null || options.isEmpty()
                     ? Map.of()
                     : Collections.unmodifiableMap(new LinkedHashMap<>(options));
         }
 
-        /// A call with no options or encoding, as a call to a function is.
+        /// A read with no options or encoding.
         ///
-        /// @param function the function's name
-        /// @param select   the arguments
-        /// @param name     the name the result is bound to; null to write it
-        public Call(final String function, final List<RefExpression> select, final String name) {
-            this(function, select, Map.of(), null, name);
+        /// @param format the format's name
+        /// @param select what it reads
+        /// @param name   the name the records are bound to; null to write them
+        public Read(final String format, final List<RefExpression> select, final String name) {
+            this(format, select, Map.of(), null, name);
         }
     }
 
@@ -715,7 +724,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// @param asKey  binds the entry's key, for a map, or null
     /// @param body   what runs per entry, with `index()`, `position()` and
     ///               `last()` bound (§4.3)
-    record ForEach(RefExpression select, String as, String asKey, List<Sort> sort, List<OutputNode> body)
+    record ForEach(RefExpression select, String as, String asKey, List<Sort> sort, List<Instruction> body)
             implements Holder {
 
         public ForEach {
@@ -727,7 +736,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
 
         @Override
-        public List<List<OutputNode>> bodies() {
+        public List<List<Instruction>> bodies() {
             return List.of(body);
         }
     }
@@ -744,7 +753,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     /// @param select  the list whose positions are grouped
     /// @param groupBy the key, evaluated per entry with `index()` bound, or null to
     ///                group by the entry's own value
-    record ForEachGroup(RefExpression select, RefExpression groupBy, List<OutputNode> body)
+    record ForEachGroup(RefExpression select, RefExpression groupBy, List<Instruction> body)
             implements Holder {
 
         public ForEachGroup {
@@ -755,7 +764,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
         }
 
         @Override
-        public List<List<OutputNode>> bodies() {
+        public List<List<Instruction>> bodies() {
             return List.of(body);
         }
     }
@@ -828,7 +837,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     // -----------------------------------------------------------------------------------
 
     /// One branch of a [Choose]. XSLT: `xsl:when`.
-    record WhenBranch(Condition test, List<OutputNode> body) {
+    record WhenBranch(Condition test, List<Instruction> body) {
 
         public WhenBranch {
             body = body == null ? List.of() : List.copyOf(body);
@@ -836,7 +845,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
     }
 
     /// One case of a [Switch].
-    record SwitchCase(String value, List<OutputNode> body) {
+    record SwitchCase(String value, List<Instruction> body) {
 
         public SwitchCase {
             body = body == null ? List.of() : List.copyOf(body);
@@ -909,7 +918,7 @@ public sealed interface OutputNode permits OutputNode.Holder, OutputNode.Binding
 
         /// Whether what no template takes is copied to the output as it stands.
         ///
-        /// @return true where `on_no_match` is `copy`
+        /// @return true where `on-no-match` is `copy`
         public boolean copiesThrough() {
             return onNoMatch == OnNoMatch.COPY;
         }

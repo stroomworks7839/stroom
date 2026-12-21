@@ -166,12 +166,12 @@ class TestXmlFormat {
     void aPrefixedFieldIsRefusedAtCompileNamingTheTemplateThatReads() {
         final String project = """
                 {"name": "prefixed", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-                   "body": [{"call": {"function": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "xml", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                       "name": "read"}},
-                            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "read"}}]},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "read"}}]},
                      "mode": "events"}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "event", "mode": "events",
                    "match": "path", "body": [{"value-of": {"parts": [{"capture": {"label": "ev:Level"}}]}}]}]}

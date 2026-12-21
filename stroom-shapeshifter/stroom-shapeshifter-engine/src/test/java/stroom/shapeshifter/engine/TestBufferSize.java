@@ -33,7 +33,7 @@ import java.util.Random;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/// The source's `buffer_size` bounds how much input is held in memory, and decides nothing else
+/// The source's `buffer-size` bounds how much input is held in memory, and decides nothing else
 /// (design 54 §1): for any input whose records each fit the buffer, the input streamed through the
 /// window and the input run whole give the same output and the same messages, at every buffer
 /// size; a record that does not fit is refused, at every size it does not fit.
@@ -208,7 +208,7 @@ class TestBufferSize {
         }
         final String rows = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "word", "mode": "row",
-                 "match": {"pattern": {"sequence": [{"take_while": "[a-z]", "label": "w"}, {"tag": ";"}]}},
+                 "match": {"pattern": {"sequence": [{"take-while": "[a-z]", "label": "w"}, {"tag": ";"}]}},
                  "body": [LABELLED]}""".replace("LABELLED", labelled("W", "w"));
         sameAtEveryBufferSize(rows, "strict", input.toString(), longest + 1);
     }
@@ -226,7 +226,7 @@ class TestBufferSize {
         }
         final String rows = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "word", "mode": "row",
-                 "match": {"parts": [{"pattern": {"take_while": "[a-z]", "label": "w"}},
+                 "match": {"parts": [{"pattern": {"take-while": "[a-z]", "label": "w"}},
                                      {"pattern": {"tag": ";;"}}, {"seek": 2}]},
                  "body": [LABELLED]}""".replace("LABELLED", labelled("W", "w"));
         sameAtEveryBufferSize(rows, "strict", input.toString(), longest + 1);
@@ -247,7 +247,7 @@ class TestBufferSize {
         final String rows = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "word", "mode": "row",
                  "match": {"parts": [{"pattern": {"regex": "(?=[a-z]+;;)", "label": "w"}},
-                                     {"pattern": {"take_while": "[a-z]", "label": "v"}}]},
+                                     {"pattern": {"take-while": "[a-z]", "label": "v"}}]},
                  "body": [LABELLED]}""".replace("LABELLED", labelled("W", "v")) + ",\n"
                             + row("03", "other", "([a-z]+)", "", emit("O")) + ",\n"
                             + row("04", "punct", "([;.])", "", "");
@@ -270,7 +270,7 @@ class TestBufferSize {
         final Run whole = runWhole(project(4096, "lax", rows), input.toString().getBytes(StandardCharsets.UTF_8));
         for (int bufferSize = longest + 1; bufferSize <= 4 * longest; bufferSize++) {
             assertThat(run(project(bufferSize, "lax", rows), input.toString()))
-                    .as("lax at buffer_size %d", bufferSize).isEqualTo(whole);
+                    .as("lax at buffer-size %d", bufferSize).isEqualTo(whole);
         }
         final String json = project(16, "lax", rows);
         final Run tooLarge = run(json, "x" + "a".repeat(40) + ";");
@@ -339,7 +339,7 @@ class TestBufferSize {
     void laxBuildsAMatchPastTheCursorAsAtIt() {
         final String tree = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "tree", "mode": "row",
-                 "match": {"pattern": {"sequence": [{"tag": "x"}, {"take_while": "[a-z]"},
+                 "match": {"pattern": {"sequence": [{"tag": "x"}, {"take-while": "[a-z]"},
                                                     {"sequence": [], "label": "here", "as": "position"},
                                                     {"tag": ";"}]}},
                  "body": [LABELLED]}""".replace("LABELLED", labelled("H", "here"));
@@ -627,7 +627,7 @@ class TestBufferSize {
     // -----------------------------------------------------------------------------------
 
     /// A record larger than the buffer is refused, FATAL, wherever the window falls in it and
-    /// whatever `ignore_errors` says, at every size it does not fit; at every size it fits, it is
+    /// whatever `ignore-errors` says, at every size it does not fit; at every size it fits, it is
     /// matched.
     @Test
     void aRecordLargerThanTheBufferIsRefusedAtEverySizeItDoesNotFit() {
@@ -644,14 +644,14 @@ class TestBufferSize {
     }
 
     /// Where no template can be decided within a full window, it is the same: the record is
-    /// larger than the buffer, which `ignore_errors` does not silence (design 54 Q5).
+    /// larger than the buffer, which `ignore-errors` does not silence (design 54 Q5).
     @Test
     void aFullWindowNoTemplateCanDecideIsRefusedEvenIgnoringErrors() {
         final String rows = row("02", "rec", "(a+b)\\\\n", "", emit("R"));
         final String input = "a".repeat(40) + "b\n";
         for (final boolean ignoreErrors : List.of(false, true)) {
             final String json = project(16, "strict", rows)
-                    .replace("\"ignore_errors\": false", "\"ignore_errors\": " + ignoreErrors);
+                    .replace("\"ignore-errors\": false", "\"ignore-errors\": " + ignoreErrors);
             final Run streamed = run(json, input);
             assertThat(streamed.messages()).extracting(Message::severity).containsExactly(Severity.FATAL);
             assertThat(streamed.messages().getFirst().text()).startsWith("Template 'rec' needs more than the buffer");
@@ -698,7 +698,7 @@ class TestBufferSize {
                                                  "right": {"value": "VALUE"}}}}""";
         final String delimited = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "six", "mode": "row",
-                 "match": {"delimiter": {"delimiter": ";"}CONDITIONS}, "body": [EMIT]}"""
+                 "match": {"delimiter": {"delimiter": ";"}}CONDITIONS, "body": [EMIT]}"""
                 .replace("CONDITIONS", conditions.replace("GROUP", "1").replace("VALUE", "abcdef"))
                 .replace("EMIT", emit("S"));
         final String rows = delimited + ",\n" + row("03", "one", "([a-z])", "", emit("O")) + ",\n"
@@ -739,14 +739,14 @@ class TestBufferSize {
 
         final String once = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "h", "mode": "row",
-                 "match": {"regex": {"pattern": "(h;)"}}, "match_limits": {"min_match": 0, "max_match": 1},
+                 "match": {"regex": {"pattern": "(h;)"}}, "match-limits": {"min-match": 0, "max-match": 1},
                  "body": [EMIT]}""".replace("EMIT", emit("H"));
         final String rows = once + ",\n" + row("03", "x", "(xa*;)", "", emit("X"));
         final Run tooLarge = run(project(16, "lax", rows), "h;x" + "a".repeat(40) + ";");
         assertThat(tooLarge.output()).isEqualTo("[H:h;]");
         assertThat(tooLarge.messages()).extracting(Message::text).containsExactly("Template 'x' needs more than the"
                 + " buffer holds to decide its match, with input still unread: the record is larger than source"
-                + " buffer_size (currently 16). Increase buffer_size.");
+                + " buffer-size (currently 16). Increase buffer-size.");
     }
 
     /// Under lax, a match its conditions refuse, whose pattern read to the window's end, is
@@ -786,8 +786,8 @@ class TestBufferSize {
         sameAtEveryBufferSize(escape, "strict", escaped.toString(), longest + 3);
         // The review's case: the escape cut after its first byte where the window ends, at 16
         sameAtEveryBufferSize(escape, "strict", "pqrstu;abcdefg;eez;", 13);
-        sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"container_start\": \",<<\","
-                + " \"container_end\": \">>\""), "strict", contained.toString(), longest + 3);
+        sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"container-start\": \",<<\","
+                + " \"container-end\": \">>\""), "strict", contained.toString(), longest + 3);
     }
 
     /// A token the split does not test where it lies, a container's closing outside a container
@@ -798,10 +798,10 @@ class TestBufferSize {
         final String delimited = """
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "field", "mode": "row",
                  "match": {"delimiter": {DELIMITER}}, "body": [EMIT]}""".replace("EMIT", emit("F"));
-        sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"container_start\": \"<<\","
-                + " \"container_end\": \"x,yz\""), "strict", "abcdex,yq,rr,ss,tt,uu,", 8);
-        sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"container_start\": \"<<\","
-                + " \"container_end\": \",>>\""), "strict", "abcde,>q,rr,ss,tt,uu,", 7);
+        sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"container-start\": \"<<\","
+                + " \"container-end\": \"x,yz\""), "strict", "abcdex,yq,rr,ss,tt,uu,", 8);
+        sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"container-start\": \"<<\","
+                + " \"container-end\": \",>>\""), "strict", "abcde,>q,rr,ss,tt,uu,", 7);
         sameAtEveryBufferSize(delimited.replace("DELIMITER", "\"delimiter\": \",\", \"escape\": \"e,xy\""),
                 "strict", "e,xye,xq,ab,cd,ef,gh,", 7);
     }
@@ -922,7 +922,7 @@ class TestBufferSize {
         final Run whole = runWhole(project(4096, dispatch, rows), input);
         for (int bufferSize = smallest; bufferSize <= 4 * smallest + 8; bufferSize++) {
             final Run streamed = run(project(bufferSize, dispatch, rows), input);
-            assertThat(streamed).as("%s at buffer_size %d", dispatch, bufferSize).isEqualTo(whole);
+            assertThat(streamed).as("%s at buffer-size %d", dispatch, bufferSize).isEqualTo(whole);
         }
         return whole;
     }
@@ -933,17 +933,17 @@ class TestBufferSize {
                                                 final String template) {
         for (final boolean ignoreErrors : List.of(false, true)) {
             final String json = project(bufferSize, "strict", rows)
-                    .replace("\"ignore_errors\": false", "\"ignore_errors\": " + ignoreErrors);
+                    .replace("\"ignore-errors\": false", "\"ignore-errors\": " + ignoreErrors);
             final Run streamed = run(json, input);
-            assertThat(streamed.messages()).as("buffer_size %d", bufferSize).extracting(Message::text)
+            assertThat(streamed.messages()).as("buffer-size %d", bufferSize).extracting(Message::text)
                     .containsExactly(tooLarge(template, bufferSize));
         }
     }
 
     private static String tooLarge(final String template, final int bufferSize) {
         return "Template '" + template + "' needs more than the buffer holds to decide its match, with input"
-               + " still unread: the record is larger than source buffer_size (currently " + bufferSize
-               + "). Increase buffer_size.";
+               + " still unread: the record is larger than source buffer-size (currently " + bufferSize
+               + "). Increase buffer-size.";
     }
 
     private static Run run(final String json, final String input) {
@@ -972,7 +972,7 @@ class TestBufferSize {
         return """
                 {
                   "name": "buffer", "version": 5,
-                  "source": {"buffer_size": BUFFER, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": BUFFER, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -990,7 +990,7 @@ class TestBufferSize {
                               final String extra, final String body) {
         return """
                 {"id": "00000000-0000-0000-0000-0000000000ID", "name": "NAME", "mode": "row",
-                 "match": {"regex": {"pattern": "PATTERN"}EXTRA},
+                 "match": {"regex": {"pattern": "PATTERN"}}EXTRA,
                  "body": [BODY]}"""
                 .replace("ID", id).replace("NAME", name).replace("PATTERN", pattern)
                 .replace("EXTRA", extra).replace("BODY", body);

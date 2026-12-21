@@ -20,8 +20,8 @@ import stroom.shapeshifter.config.CaptureBinding;
 import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.MatchLimits;
@@ -232,7 +232,7 @@ final class TemplateCompiler {
         final CompiledOp[] let = bodies.let(conditions.let());
         final VarName[] bound = new VarName[conditions.let().size()];
         for (int i = 0; i < bound.length; i++) {
-            bound[i] = names.intern(((OutputNode.Binding) conditions.let().get(i)).name());
+            bound[i] = names.intern(((Instruction.Binding) conditions.let().get(i)).name());
         }
         final CompiledCondition test = ConditionCompiler.compile(conditions.test(), matches.patterns(), names);
         names.scope().instruction(null);
@@ -362,9 +362,9 @@ final class TemplateCompiler {
         // M16): unset on every entry, as a declaration is, so that a dispatch never reads events
         // another entry bound
         final List<VarName> readers = new ArrayList<>();
-        for (final OutputNode.Call call : reads.calls(template)) {
-            if (call.name() != null) {
-                readers.add(names.intern(call.name()));
+        for (final Instruction.Read read : reads.readsIn(template)) {
+            if (read.name() != null) {
+                readers.add(names.intern(read.name()));
             }
         }
         declared.addAll(readers);

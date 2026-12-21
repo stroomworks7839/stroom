@@ -61,7 +61,7 @@ class TestShapeshifterReader {
     /// Each character written out, through a window of four bytes.
     private static final String CHARACTERS = """
             {"name": "characters", "version": 5,
-             "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "c"}}]},
@@ -72,21 +72,21 @@ class TestShapeshifterReader {
 
     private static final String MINIMAL = """
             {"name": "phase0", "version": 3,
-             "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "auto"},
+             "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "auto"},
              "templates": []}
             """;
 
     /// The document reading its input as Parquet, each row written as an element.
     private static final String ELEMENTS = """
             {"name": "parquet_elements", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "cities", "body": [
-                 {"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                 {"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                            "name": "events"}},
                  {"apply-templates": {
-                 "select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "rows"}}]}}]},
+                 "select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "rows"}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "parquet_row", "mode": "rows",
                "match": "path",
                "body": [{"element": {"name": "city", "body": [
@@ -104,7 +104,7 @@ class TestShapeshifterReader {
     // Each word an element, in the encoding named: a space or newline between them eaten
     private static final String WORDS = """
             {"name": "words", "version": 5,
-             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "ENCODING"},
+             "source": {"buffer-size": 64, "ignore-errors": false, "encoding": "ENCODING"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "words", "body": [{"apply-templates": {
@@ -121,7 +121,7 @@ class TestShapeshifterReader {
     // element
     private static final String RECORDS = """
             {"name": "records", "version": 5,
-             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "records", "body": [READS]}}]},
@@ -132,9 +132,9 @@ class TestShapeshifterReader {
 
     // A call of the input as JSON, its events bound to `name`, and their dispatch
     private static String read(final String name) {
-        return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}],"
+        return "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}],"
                + " \"name\": \"" + name + "\"}}, {\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
-               + " {\"var_id\": \"" + name + "\"}}]}, \"mode\": \"records\"}}";
+               + " {\"var-id\": \"" + name + "\"}}]}, \"mode\": \"records\"}}";
     }
 
     // Read twice, and so seeking in its input
@@ -145,7 +145,7 @@ class TestShapeshifterReader {
 
     private static final String LINES = """
             {"name": "lines", "version": 5,
-             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 64, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
@@ -155,16 +155,16 @@ class TestShapeshifterReader {
                "body": [{"element": {"name": "line", "body": [
                  {"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "file", "mode": "never", "match": "all",
-               "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "rows"}}]}]}
             """;
 
     /// Each line written as an element, read once in order.
     private static final String TEXT_LINES = """
             {"name": "lines", "version": 5,
-             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 64, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
@@ -480,7 +480,7 @@ class TestShapeshifterReader {
     void aMatchWithinAGroupIsLocatedWhereTheGroupLies() throws IOException, SAXException {
         final String fields = """
                 {"name": "fields", "version": 5,
-                 "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 64, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
@@ -643,7 +643,7 @@ class TestShapeshifterReader {
     private static String twice(final String encoding, final String record) {
         return """
                 {"name": "twice", "version": 5,
-                 "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "ENCODING"},
+                 "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "ENCODING"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [TWICE]},
@@ -913,7 +913,7 @@ class TestShapeshifterReader {
         }
         final String text = """
                 {"name": "lines", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "lines", "body": [{"apply-templates": {
@@ -925,13 +925,13 @@ class TestShapeshifterReader {
                 """;
         final String stream = """
                 {"name": "records", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "records", "body": [
-                     {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                     {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                        "name": "events"}},
-                     {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                     {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                        "mode": "records"}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                    "match": "path", "body": [{"element": {"name": "r", "body": [

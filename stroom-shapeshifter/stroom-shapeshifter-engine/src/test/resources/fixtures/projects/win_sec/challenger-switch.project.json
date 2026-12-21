@@ -3,8 +3,8 @@
  "version": 3,
  "source": {
   "dispatch": "lax",
-  "buffer_size": 20000,
-  "ignore_errors": true,
+  "buffer-size": 20000,
+  "ignore-errors": true,
   "encoding": "auto"
  },
  "templates": [
@@ -174,9 +174,9 @@
     }
    ],
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -194,15 +194,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "root",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -553,15 +553,15 @@
     "regex": {
      "pattern": "(\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2} [AP]M\\n(?:(?!\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2} [AP]M).)*?)(?=\\n\\d{2}/\\d{2}/\\d{4} \\d{2}:\\d{2}:\\d{2} [AP]M|\\z)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "captures": [
     {
@@ -571,9 +571,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -588,15 +588,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": "record",
+          "var-id": "record",
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "event_fields",
-      "max_depth": 64,
+      "max-depth": 64,
       "dispatch": "strict"
      }
     },
@@ -613,9 +613,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -635,9 +635,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -679,9 +679,9 @@
             "parts": [
              {
               "capture": {
-               "var_id": "meridiem",
+               "var-id": "meridiem",
                "group": 0,
-               "match_index": null
+               "match-index": null
               }
              }
             ]
@@ -704,9 +704,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -727,9 +727,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -749,9 +749,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -795,9 +795,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -817,9 +817,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -863,9 +863,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -885,9 +885,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -931,9 +931,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -953,9 +953,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -999,9 +999,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1021,9 +1021,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1067,9 +1067,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1089,9 +1089,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1135,9 +1135,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1157,9 +1157,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1203,9 +1203,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1225,9 +1225,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1271,9 +1271,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1293,9 +1293,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1339,9 +1339,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1361,9 +1361,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1407,9 +1407,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1429,9 +1429,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1475,9 +1475,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "meridiem",
+                 "var-id": "meridiem",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1497,9 +1497,9 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "hour12",
+                 "var-id": "hour12",
                  "group": 0,
-                 "match_index": null
+                 "match-index": null
                 }
                }
               ]
@@ -1544,9 +1544,9 @@
             "parts": [
              {
               "capture": {
-               "var_id": "hour12",
+               "var-id": "hour12",
                "group": 0,
-               "match_index": null
+               "match-index": null
               }
              }
             ]
@@ -1567,9 +1567,9 @@
          "parts": [
           {
            "capture": {
-            "var_id": "privileges",
+            "var-id": "privileges",
             "group": 0,
-            "match_index": null
+            "match-index": null
            }
           }
          ]
@@ -1585,9 +1585,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "privilegesText",
+           "var-id": "privilegesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1605,9 +1605,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "privilegesText",
+           "var-id": "privilegesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1627,9 +1627,9 @@
          "parts": [
           {
            "capture": {
-            "var_id": "accesses",
+            "var-id": "accesses",
             "group": 0,
-            "match_index": null
+            "match-index": null
            }
           }
          ]
@@ -1645,9 +1645,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "accessesText",
+           "var-id": "accessesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1665,9 +1665,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "accessesText",
+           "var-id": "accessesText",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1684,15 +1684,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": "fObjectName",
+          "var-id": "fObjectName",
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "filename_parse",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -1701,15 +1701,15 @@
        "parts": [
         {
          "capture": {
-          "var_id": "memberAccount",
+          "var-id": "memberAccount",
           "group": 0,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
       },
       "mode": "cn_parse",
-      "max_depth": 64
+      "max-depth": 64
      }
     },
     {
@@ -1719,9 +1719,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "year",
+           "var-id": "year",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1753,9 +1753,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "month",
+           "var-id": "month",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1787,9 +1787,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "day",
+           "var-id": "day",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1821,9 +1821,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "hour24",
+           "var-id": "hour24",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1855,9 +1855,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "minute",
+           "var-id": "minute",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1889,9 +1889,9 @@
         "parts": [
          {
           "capture": {
-           "var_id": "second",
+           "var-id": "second",
            "group": 0,
-           "match_index": null
+           "match-index": null
           }
          }
         ]
@@ -1990,9 +1990,9 @@
        },
        {
         "capture": {
-         "var_id": "yearText",
+         "var-id": "yearText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2000,9 +2000,9 @@
        },
        {
         "capture": {
-         "var_id": "monthText",
+         "var-id": "monthText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2010,9 +2010,9 @@
        },
        {
         "capture": {
-         "var_id": "dayText",
+         "var-id": "dayText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2020,9 +2020,9 @@
        },
        {
         "capture": {
-         "var_id": "hourText",
+         "var-id": "hourText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2030,9 +2030,9 @@
        },
        {
         "capture": {
-         "var_id": "minuteText",
+         "var-id": "minuteText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2040,9 +2040,9 @@
        },
        {
         "capture": {
-         "var_id": "secondText",
+         "var-id": "secondText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2050,9 +2050,9 @@
        },
        {
         "capture": {
-         "var_id": "sourceNameText",
+         "var-id": "sourceNameText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2060,9 +2060,9 @@
        },
        {
         "capture": {
-         "var_id": "computerNameText",
+         "var-id": "computerNameText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2104,9 +2104,9 @@
              "parts": [
               {
                "capture": {
-                "var_id": "fSourceNetworkAddress",
+                "var-id": "fSourceNetworkAddress",
                 "group": 0,
-                "match_index": null
+                "match-index": null
                }
               }
              ]
@@ -2139,9 +2139,9 @@
             },
             {
              "capture": {
-              "var_id": "sourceNetworkAddressText",
+              "var-id": "sourceNetworkAddressText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2198,9 +2198,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonSid",
+              "var-id": "newLogonSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2208,9 +2208,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonAccount",
+              "var-id": "newLogonAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2218,9 +2218,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonDomain",
+              "var-id": "newLogonDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2350,9 +2350,9 @@
             },
             {
              "capture": {
-              "var_id": "fSecurityId",
+              "var-id": "fSecurityId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2360,9 +2360,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountName",
+              "var-id": "fAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2370,9 +2370,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountDomain",
+              "var-id": "fAccountDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2463,9 +2463,9 @@
             },
             {
              "capture": {
-              "var_id": "fSecurityId",
+              "var-id": "fSecurityId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2473,9 +2473,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountName",
+              "var-id": "fAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2483,9 +2483,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountDomain",
+              "var-id": "fAccountDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2527,9 +2527,9 @@
             },
             {
              "capture": {
-              "var_id": "fSecurityId",
+              "var-id": "fSecurityId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2537,9 +2537,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountName",
+              "var-id": "fAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2547,9 +2547,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountDomain",
+              "var-id": "fAccountDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2604,9 +2604,9 @@
        },
        {
         "capture": {
-         "var_id": "eventCodeText",
+         "var-id": "eventCodeText",
          "group": 0,
-         "match_index": null
+         "match-index": null
         }
        },
        {
@@ -2661,9 +2661,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -2696,9 +2696,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -2731,9 +2731,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -2766,9 +2766,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -2804,9 +2804,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonSid",
+              "var-id": "newLogonSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2814,9 +2814,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonAccount",
+              "var-id": "newLogonAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2824,9 +2824,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonDomain",
+              "var-id": "newLogonDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2834,9 +2834,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonType",
+              "var-id": "fLogonType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2844,9 +2844,9 @@
             },
             {
              "capture": {
-              "var_id": "newLogonId",
+              "var-id": "newLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2854,9 +2854,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonProcess",
+              "var-id": "fLogonProcess",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2864,9 +2864,9 @@
             },
             {
              "capture": {
-              "var_id": "fAuthenticationPackage",
+              "var-id": "fAuthenticationPackage",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2874,9 +2874,9 @@
             },
             {
              "capture": {
-              "var_id": "fElevatedToken",
+              "var-id": "fElevatedToken",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2884,9 +2884,9 @@
             },
             {
              "capture": {
-              "var_id": "fWorkstationName",
+              "var-id": "fWorkstationName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2894,9 +2894,9 @@
             },
             {
              "capture": {
-              "var_id": "fSourceNetworkAddress",
+              "var-id": "fSourceNetworkAddress",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2904,9 +2904,9 @@
             },
             {
              "capture": {
-              "var_id": "fProcessName",
+              "var-id": "fProcessName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2914,9 +2914,9 @@
             },
             {
              "capture": {
-              "var_id": "fProcessId",
+              "var-id": "fProcessId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2967,9 +2967,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2977,9 +2977,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountName",
+              "var-id": "fAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2987,9 +2987,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -2997,9 +2997,9 @@
             },
             {
              "capture": {
-              "var_id": "privilegesText",
+              "var-id": "privilegesText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3050,9 +3050,9 @@
             },
             {
              "capture": {
-              "var_id": "fNewProcessId",
+              "var-id": "fNewProcessId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3060,9 +3060,9 @@
             },
             {
              "capture": {
-              "var_id": "fNewProcessId",
+              "var-id": "fNewProcessId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3070,9 +3070,9 @@
             },
             {
              "capture": {
-              "var_id": "fNewProcessName",
+              "var-id": "fNewProcessName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3080,9 +3080,9 @@
             },
             {
              "capture": {
-              "var_id": "fProcessCommandLine",
+              "var-id": "fProcessCommandLine",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3090,9 +3090,9 @@
             },
             {
              "capture": {
-              "var_id": "fCreatorProcessId",
+              "var-id": "fCreatorProcessId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3100,9 +3100,9 @@
             },
             {
              "capture": {
-              "var_id": "fCreatorProcessName",
+              "var-id": "fCreatorProcessName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3110,9 +3110,9 @@
             },
             {
              "capture": {
-              "var_id": "fTokenElevationType",
+              "var-id": "fTokenElevationType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3120,9 +3120,9 @@
             },
             {
              "capture": {
-              "var_id": "fMandatoryLabel",
+              "var-id": "fMandatoryLabel",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3130,9 +3130,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3195,9 +3195,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -3230,9 +3230,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -3265,9 +3265,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -3300,9 +3300,9 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "fLogonType",
+                    "var-id": "fLogonType",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                    }
                   }
                  ]
@@ -3338,9 +3338,9 @@
             },
             {
              "capture": {
-              "var_id": "failedAccount",
+              "var-id": "failedAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3348,9 +3348,9 @@
             },
             {
              "capture": {
-              "var_id": "failedAccount",
+              "var-id": "failedAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3358,9 +3358,9 @@
             },
             {
              "capture": {
-              "var_id": "failedDomain",
+              "var-id": "failedDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3368,9 +3368,9 @@
             },
             {
              "capture": {
-              "var_id": "fSubStatus",
+              "var-id": "fSubStatus",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3378,9 +3378,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonType",
+              "var-id": "fLogonType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3388,9 +3388,9 @@
             },
             {
              "capture": {
-              "var_id": "fFailureReason",
+              "var-id": "fFailureReason",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3398,9 +3398,9 @@
             },
             {
              "capture": {
-              "var_id": "fStatus",
+              "var-id": "fStatus",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3408,9 +3408,9 @@
             },
             {
              "capture": {
-              "var_id": "fSubStatus",
+              "var-id": "fSubStatus",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3418,9 +3418,9 @@
             },
             {
              "capture": {
-              "var_id": "fWorkstationName",
+              "var-id": "fWorkstationName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3428,9 +3428,9 @@
             },
             {
              "capture": {
-              "var_id": "fSourceNetworkAddress",
+              "var-id": "fSourceNetworkAddress",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3438,9 +3438,9 @@
             },
             {
              "capture": {
-              "var_id": "fSourcePort",
+              "var-id": "fSourcePort",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3448,9 +3448,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonProcess",
+              "var-id": "fLogonProcess",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3458,9 +3458,9 @@
             },
             {
              "capture": {
-              "var_id": "fAuthenticationPackage",
+              "var-id": "fAuthenticationPackage",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3511,9 +3511,9 @@
             },
             {
              "capture": {
-              "var_id": "newAccountSid",
+              "var-id": "newAccountSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3521,9 +3521,9 @@
             },
             {
              "capture": {
-              "var_id": "newAccountName",
+              "var-id": "newAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3531,9 +3531,9 @@
             },
             {
              "capture": {
-              "var_id": "fDisplayName",
+              "var-id": "fDisplayName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3541,9 +3541,9 @@
             },
             {
              "capture": {
-              "var_id": "fSamAccountName",
+              "var-id": "fSamAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3551,9 +3551,9 @@
             },
             {
              "capture": {
-              "var_id": "fDisplayName",
+              "var-id": "fDisplayName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3561,9 +3561,9 @@
             },
             {
              "capture": {
-              "var_id": "fUserPrincipalName",
+              "var-id": "fUserPrincipalName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3571,9 +3571,9 @@
             },
             {
              "capture": {
-              "var_id": "newAccountDomain",
+              "var-id": "newAccountDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3581,9 +3581,9 @@
             },
             {
              "capture": {
-              "var_id": "fPrimaryGroupId",
+              "var-id": "fPrimaryGroupId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3591,9 +3591,9 @@
             },
             {
              "capture": {
-              "var_id": "fNewUacValue",
+              "var-id": "fNewUacValue",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3601,9 +3601,9 @@
             },
             {
              "capture": {
-              "var_id": "fPasswordLastSet",
+              "var-id": "fPasswordLastSet",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3611,9 +3611,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountExpires",
+              "var-id": "fAccountExpires",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3621,9 +3621,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3674,9 +3674,9 @@
             },
             {
              "capture": {
-              "var_id": "memberSid",
+              "var-id": "memberSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3684,9 +3684,9 @@
             },
             {
              "capture": {
-              "var_id": "memberCn",
+              "var-id": "memberCn",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3694,9 +3694,9 @@
             },
             {
              "capture": {
-              "var_id": "groupSid",
+              "var-id": "groupSid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3704,9 +3704,9 @@
             },
             {
              "capture": {
-              "var_id": "groupName",
+              "var-id": "groupName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3714,9 +3714,9 @@
             },
             {
              "capture": {
-              "var_id": "memberAccount",
+              "var-id": "memberAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3724,9 +3724,9 @@
             },
             {
              "capture": {
-              "var_id": "groupDomain",
+              "var-id": "groupDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3734,9 +3734,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3787,9 +3787,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectType",
+              "var-id": "fObjectType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3797,9 +3797,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectName",
+              "var-id": "fObjectName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3807,9 +3807,9 @@
             },
             {
              "capture": {
-              "var_id": "objectFileName",
+              "var-id": "objectFileName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3817,9 +3817,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectServer",
+              "var-id": "fObjectServer",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3827,9 +3827,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectType",
+              "var-id": "fObjectType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3837,9 +3837,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectName",
+              "var-id": "fObjectName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3847,9 +3847,9 @@
             },
             {
              "capture": {
-              "var_id": "fHandleId",
+              "var-id": "fHandleId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3857,9 +3857,9 @@
             },
             {
              "capture": {
-              "var_id": "accessesText",
+              "var-id": "accessesText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3867,9 +3867,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccessMask",
+              "var-id": "fAccessMask",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3877,9 +3877,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3930,9 +3930,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectType",
+              "var-id": "fObjectType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3940,9 +3940,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectName",
+              "var-id": "fObjectName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3950,9 +3950,9 @@
             },
             {
              "capture": {
-              "var_id": "objectFileName",
+              "var-id": "objectFileName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3960,9 +3960,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectServer",
+              "var-id": "fObjectServer",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3970,9 +3970,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectType",
+              "var-id": "fObjectType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3980,9 +3980,9 @@
             },
             {
              "capture": {
-              "var_id": "fObjectName",
+              "var-id": "fObjectName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -3990,9 +3990,9 @@
             },
             {
              "capture": {
-              "var_id": "accessesText",
+              "var-id": "accessesText",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4000,9 +4000,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccessMask",
+              "var-id": "fAccessMask",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4010,9 +4010,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4063,9 +4063,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsAccount",
+              "var-id": "credentialsAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4073,9 +4073,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsAccount",
+              "var-id": "credentialsAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4083,9 +4083,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsDomain",
+              "var-id": "credentialsDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4093,9 +4093,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountName",
+              "var-id": "fAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4103,9 +4103,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4113,9 +4113,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsAccount",
+              "var-id": "credentialsAccount",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4123,9 +4123,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsDomain",
+              "var-id": "credentialsDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4133,9 +4133,9 @@
             },
             {
              "capture": {
-              "var_id": "fTargetServerName",
+              "var-id": "fTargetServerName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4143,9 +4143,9 @@
             },
             {
              "capture": {
-              "var_id": "fAdditionalInformation",
+              "var-id": "fAdditionalInformation",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4153,9 +4153,9 @@
             },
             {
              "capture": {
-              "var_id": "fProcessName",
+              "var-id": "fProcessName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4163,9 +4163,9 @@
             },
             {
              "capture": {
-              "var_id": "fProcessId",
+              "var-id": "fProcessId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4173,9 +4173,9 @@
             },
             {
              "capture": {
-              "var_id": "fNetworkAddress",
+              "var-id": "fNetworkAddress",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4183,9 +4183,9 @@
             },
             {
              "capture": {
-              "var_id": "fPort",
+              "var-id": "fPort",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4193,9 +4193,9 @@
             },
             {
              "capture": {
-              "var_id": "credentialsLogonGuid",
+              "var-id": "credentialsLogonGuid",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4246,9 +4246,9 @@
             },
             {
              "capture": {
-              "var_id": "fSecurityId",
+              "var-id": "fSecurityId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4256,9 +4256,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountName",
+              "var-id": "fAccountName",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4266,9 +4266,9 @@
             },
             {
              "capture": {
-              "var_id": "fAccountDomain",
+              "var-id": "fAccountDomain",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4276,9 +4276,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonId",
+              "var-id": "fLogonId",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4286,9 +4286,9 @@
             },
             {
              "capture": {
-              "var_id": "fLogonType",
+              "var-id": "fLogonType",
               "group": 0,
-              "match_index": null
+              "match-index": null
              }
             },
             {
@@ -4351,15 +4351,15 @@
     "regex": {
      "pattern": "^(\\d{2})/(\\d{2})/(\\d{4}) (\\d{2}):(\\d{2}):(\\d{2}) ([AP]M)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4369,9 +4369,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4385,9 +4385,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4401,9 +4401,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4417,9 +4417,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 4,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4433,9 +4433,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 5,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4449,9 +4449,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 6,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4465,9 +4465,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 7,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4485,15 +4485,15 @@
     "regex": {
      "pattern": "(?ms)Account For Which Logon Failed:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4503,9 +4503,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4519,9 +4519,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4535,9 +4535,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4555,15 +4555,15 @@
     "regex": {
      "pattern": "(?ms)New Logon:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)\\n\\tLogon ID:\\t+(\\S+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4573,9 +4573,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4589,9 +4589,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4605,9 +4605,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4621,9 +4621,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 4,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4641,15 +4641,15 @@
     "regex": {
      "pattern": "(?m)Account Whose Credentials Were Used:\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)\\n\\tLogon GUID:\\t+(.+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4659,9 +4659,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4675,9 +4675,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4691,9 +4691,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4711,15 +4711,15 @@
     "regex": {
      "pattern": "(?ms)New Account:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(\\S+)\\n\\tAccount Domain:\\t+(\\S+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": true
+      "case-insensitive": false,
+      "dot-all": true
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4729,9 +4729,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4745,9 +4745,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4761,9 +4761,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4781,15 +4781,15 @@
     "regex": {
      "pattern": "(?m)Member:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tAccount Name:\\t+(.+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4799,9 +4799,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4815,9 +4815,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4835,15 +4835,15 @@
     "regex": {
      "pattern": "(?m)Group:\\n\\tSecurity ID:\\t+(\\S+)\\n\\tGroup Name:\\t+(.+)\\n\\tGroup Domain:\\t+(.+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4853,9 +4853,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4869,9 +4869,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 2,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4885,9 +4885,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 3,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4905,15 +4905,15 @@
     "regex": {
      "pattern": "(?m)Privileges:\\t+(.+(?:\\n\\t+\\S+)*)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4923,9 +4923,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4943,15 +4943,15 @@
     "regex": {
      "pattern": "(?m)\\tAccesses:\\t+(.+(?:\\n\\t+\\t+.+)*)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -4961,9 +4961,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -4991,8 +4991,8 @@
     "regex": {
      "pattern": "(?m)^([A-Za-z]+)=([^\\n]*)\\n?",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
@@ -5019,7 +5019,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "header_key",
+          "var-id": "header_key",
           "group": 0
          }
         }
@@ -5029,7 +5029,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "header_value",
+          "var-id": "header_value",
           "group": 0
          }
         }
@@ -5057,8 +5057,8 @@
     "regex": {
      "pattern": "(?m)^\\t([^:\\n]+):\\t+([^\\n]+)\\n?",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
@@ -5084,7 +5084,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "label",
+          "var-id": "label",
           "group": 0
          }
         }
@@ -5103,9 +5103,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sAccessMask",
+                  "var-id": "sAccessMask",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5133,7 +5133,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5160,9 +5160,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sAccountDomain",
+                  "var-id": "sAccountDomain",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5190,7 +5190,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5217,9 +5217,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sAccountExpires",
+                  "var-id": "sAccountExpires",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5247,7 +5247,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5274,9 +5274,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sAccountName",
+                  "var-id": "sAccountName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5304,7 +5304,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5331,9 +5331,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sAdditionalInformation",
+                  "var-id": "sAdditionalInformation",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5361,7 +5361,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5388,9 +5388,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sAuthenticationPackage",
+                  "var-id": "sAuthenticationPackage",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5418,7 +5418,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5445,9 +5445,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sCreatorProcessId",
+                  "var-id": "sCreatorProcessId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5475,7 +5475,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5502,9 +5502,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sCreatorProcessName",
+                  "var-id": "sCreatorProcessName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5532,7 +5532,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5559,9 +5559,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sDisplayName",
+                  "var-id": "sDisplayName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5589,7 +5589,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5616,9 +5616,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sElevatedToken",
+                  "var-id": "sElevatedToken",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5646,7 +5646,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5673,9 +5673,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sFailureReason",
+                  "var-id": "sFailureReason",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5703,7 +5703,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5730,9 +5730,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sHandleId",
+                  "var-id": "sHandleId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5760,7 +5760,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5787,9 +5787,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sLogonId",
+                  "var-id": "sLogonId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5817,7 +5817,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5844,9 +5844,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sLogonProcess",
+                  "var-id": "sLogonProcess",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5874,7 +5874,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5901,9 +5901,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sLogonType",
+                  "var-id": "sLogonType",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5931,7 +5931,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -5958,9 +5958,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sMandatoryLabel",
+                  "var-id": "sMandatoryLabel",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -5988,7 +5988,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6015,9 +6015,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sNetworkAddress",
+                  "var-id": "sNetworkAddress",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6045,7 +6045,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6072,9 +6072,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sNewProcessId",
+                  "var-id": "sNewProcessId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6102,7 +6102,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6129,9 +6129,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sNewProcessName",
+                  "var-id": "sNewProcessName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6159,7 +6159,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6186,9 +6186,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sNewUacValue",
+                  "var-id": "sNewUacValue",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6216,7 +6216,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6243,9 +6243,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sObjectName",
+                  "var-id": "sObjectName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6273,7 +6273,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6300,9 +6300,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sObjectServer",
+                  "var-id": "sObjectServer",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6330,7 +6330,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6357,9 +6357,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sObjectType",
+                  "var-id": "sObjectType",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6387,7 +6387,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6414,9 +6414,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sPasswordLastSet",
+                  "var-id": "sPasswordLastSet",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6444,7 +6444,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6471,9 +6471,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sPort",
+                  "var-id": "sPort",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6501,7 +6501,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6528,9 +6528,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sPrimaryGroupId",
+                  "var-id": "sPrimaryGroupId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6558,7 +6558,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6585,9 +6585,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sProcessCommandLine",
+                  "var-id": "sProcessCommandLine",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6615,7 +6615,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6642,9 +6642,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sProcessId",
+                  "var-id": "sProcessId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6672,7 +6672,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6699,9 +6699,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sProcessName",
+                  "var-id": "sProcessName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6729,7 +6729,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6756,9 +6756,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sSamAccountName",
+                  "var-id": "sSamAccountName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6786,7 +6786,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6813,9 +6813,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sSecurityId",
+                  "var-id": "sSecurityId",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6843,7 +6843,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6870,9 +6870,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sSourceNetworkAddress",
+                  "var-id": "sSourceNetworkAddress",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6900,7 +6900,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6927,9 +6927,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sSourcePort",
+                  "var-id": "sSourcePort",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -6957,7 +6957,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -6984,9 +6984,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sStatus",
+                  "var-id": "sStatus",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -7014,7 +7014,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -7041,9 +7041,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sSubStatus",
+                  "var-id": "sSubStatus",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -7071,7 +7071,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -7098,9 +7098,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sTargetServerName",
+                  "var-id": "sTargetServerName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -7128,7 +7128,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -7155,9 +7155,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sTokenElevationType",
+                  "var-id": "sTokenElevationType",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -7185,7 +7185,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -7212,9 +7212,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sUserPrincipalName",
+                  "var-id": "sUserPrincipalName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -7242,7 +7242,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -7269,9 +7269,9 @@
                "parts": [
                 {
                  "capture": {
-                  "var_id": "sWorkstationName",
+                  "var-id": "sWorkstationName",
                   "group": 0,
-                  "match_index": null
+                  "match-index": null
                  }
                 }
                ]
@@ -7299,7 +7299,7 @@
                  "parts": [
                   {
                    "capture": {
-                    "var_id": "value",
+                    "var-id": "value",
                     "group": 0
                    }
                   }
@@ -7328,13 +7328,13 @@
     "regex": {
      "pattern": "[^\\n]*\\n?",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {},
+   "match-limits": {},
    "body": []
   },
   {
@@ -7345,15 +7345,15 @@
     "regex": {
      "pattern": "([^\\\\]+)$",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -7363,9 +7363,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]
@@ -7383,15 +7383,15 @@
     "regex": {
      "pattern": "^CN=([^,]+)",
      "flags": {
-      "case_insensitive": false,
-      "dot_all": false
+      "case-insensitive": false,
+      "dot-all": false
      },
      "advance": 0
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "captures": [
     {
@@ -7401,9 +7401,9 @@
        "parts": [
         {
          "capture": {
-          "var_id": null,
+          "var-id": null,
           "group": 1,
-          "match_index": null
+          "match-index": null
          }
         }
        ]

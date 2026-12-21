@@ -25,11 +25,11 @@ import stroom.shapeshifter.config.Conditions;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.Length;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
@@ -97,13 +97,13 @@ public final class Templates {
             }
         }
         if (template.conditions() != null) {
-            for (final OutputNode node : template.conditions().let()) {
-                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+            for (final Instruction node : template.conditions().let()) {
+                if (node instanceof final Instruction.Binding binding && binding.name() != null) {
                     names.add(binding.name());
                 }
             }
         }
-        for (final EngineVars function : EngineVars.values()) {
+        for (final EngineFunction function : EngineFunction.values()) {
             names.add(function.spelling());
         }
         return new ArrayList<>(names);
@@ -142,9 +142,9 @@ public final class Templates {
         if (!Instructions.isPlainName(name) || !lists.contains(name)) {
             return List.of();
         }
-        final String counted = "[" + EngineVars.MATCH_COUNT.spelling() + "]";
+        final String counted = "[" + EngineFunction.MATCH_COUNT.spelling() + "]";
         return iterated
-                ? List.of(counted, "[" + EngineVars.INDEX.spelling() + "]")
+                ? List.of(counted, "[" + EngineFunction.INDEX.spelling() + "]")
                 : List.of(counted);
     }
 
@@ -244,7 +244,7 @@ public final class Templates {
     /// @param t   the template
     /// @param let the conditions' new let
     /// @return the template whose conditions bind `let`
-    public static Template withLet(final Template t, final List<OutputNode> let) {
+    public static Template withLet(final Template t, final List<Instruction> let) {
         return t.conditions() == null
                 ? t
                 : withConditions(t, new Conditions(let, t.conditions().test()));
@@ -364,8 +364,8 @@ public final class Templates {
                 ? "conditions (see workbench)"
                 : Clause.describe(conditions.test());
         final List<String> names = new ArrayList<>();
-        for (final OutputNode node : conditions.let()) {
-            if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+        for (final Instruction node : conditions.let()) {
+            if (node instanceof final Instruction.Binding binding && binding.name() != null) {
                 names.add(binding.name());
             }
         }
@@ -399,7 +399,7 @@ public final class Templates {
                 t.match(), t.conditions(), t.matchLimits(), t.captures(), t.body(), t.encoding(), t.ignoreErrors());
     }
 
-    public static Template withBody(final Template t, final List<OutputNode> body) {
+    public static Template withBody(final Template t, final List<Instruction> body) {
         return new Template(t.id(), t.name(), t.mode(), t.consume(), t.param(), t.declarations(),
                 t.match(), t.conditions(), t.matchLimits(), t.captures(), body, t.encoding(), t.ignoreErrors());
     }
@@ -420,8 +420,8 @@ public final class Templates {
     /// One factory because both routes to it — a new project, and the panel's + on the document
     /// row — must produce the same thing.
     public static Template document() {
-        final OutputNode apply = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                null, null, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
+        final Instruction apply = new Instruction.ApplyTemplates(new Instruction.ApplyDirective(
+                null, null, null, Instruction.ApplyDirective.DEFAULT_MAX_DEPTH, false, null));
         return withBody(withMatch(create("document", null, false), new MatchExpression.Source()),
                 List.of(apply));
     }
@@ -503,8 +503,8 @@ public final class Templates {
     public static final String TRIAL_EVENTS = "trial";
 
     /// The project the trial of a reader is run with (design 50 step 4d, design 51 steps 3e and
-    /// 4b1): a stream root that calls the reader on the whole sample, as its card says, and
-    /// dispatches its events into the mode the call's dispatch names, where the project's own
+    /// 4b1): a stream root that reads the whole sample, as its card says, and
+    /// dispatches its events into the mode the read's dispatch names, where the project's own
     /// templates take them, at the route their paths pick, each record's groups named by the labels
     /// they read. The compile is the one source of those names, so the trial runs the templates
     /// rather than the editor listing what they read. Every template but the document's is kept,
@@ -519,23 +519,23 @@ public final class Templates {
     ///
     /// @param project The project, which is required: its settings, library and templates are the
     ///                trial's.
-    /// @param reader The reader's call, as its card holds it: its format, options and encoding are
+    /// @param reader The read, as its card holds it: its format, options and encoding are
     ///               the trial's, and its arguments and name are not.
     /// @param dispatch The dispatch of its events, whose mode's templates take the trial's records;
     ///                 or null where nothing dispatches them yet.
     /// @return The project to try.
     /// @throws NullPointerException Where there is no project.
-    public static Project readExperiment(final Project project, final OutputNode.Call reader,
-                                         final OutputNode.ApplyDirective dispatch) {
+    public static Project readExperiment(final Project project, final Instruction.Read reader,
+                                         final Instruction.ApplyDirective dispatch) {
         Objects.requireNonNull(project, "A reader is tried in a project");
-        final OutputNode call = new OutputNode.Call(reader.function(), List.of(RefExpression.group(0)),
+        final Instruction call = new Instruction.Read(reader.format(), List.of(RefExpression.group(0)),
                 reader.options(), reader.encoding(), TRIAL_EVENTS);
         final boolean ownMode = dispatch != null && !Modes.pathTemplates(project, dispatch.mode()).isEmpty();
         final String mode = ownMode
                 ? dispatch.mode()
                 : TRIAL_MODE;
-        final OutputNode trialDispatch = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                Instructions.read(TRIAL_EVENTS), mode, null, OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH,
+        final Instruction trialDispatch = new Instruction.ApplyTemplates(new Instruction.ApplyDirective(
+                Instructions.read(TRIAL_EVENTS), mode, null, Instruction.ApplyDirective.DEFAULT_MAX_DEPTH,
                 false, Dispatch.STRICT));
         final Template document = new Template(TRIAL_DOCUMENT_ID, "document", null, false, null, null,
                 new MatchExpression.Source(), null, null, null, List.of(call, trialDispatch), null, false);
@@ -803,11 +803,11 @@ public final class Templates {
         } else if (node instanceof PatternNode.Tag tag) {
             return "tag " + quote(tag.text());
         } else if (node instanceof PatternNode.TakeWhile take) {
-            return "take_while " + take.classExpression() + bounds(take.min(), take.max());
+            return "take-while " + take.classExpression() + bounds(take.min(), take.max());
         } else if (node instanceof PatternNode.TakeUntil take) {
             return (take.inclusive()
-                    ? "take_through "
-                    : "take_until ") + quote(take.terminator());
+                    ? "take-through "
+                    : "take-until ") + quote(take.terminator());
         } else if (node instanceof PatternNode.Take take) {
             return take.count() == 1
                     ? "any"

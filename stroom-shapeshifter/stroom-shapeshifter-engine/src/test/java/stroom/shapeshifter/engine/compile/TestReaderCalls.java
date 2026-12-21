@@ -53,7 +53,7 @@ class TestReaderCalls {
     // The document's bytes, handed to what BODY calls
     private static final String PROJECT = """
             {"name": "readers", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": DECLARATIONS, "body": BODY},
@@ -70,17 +70,17 @@ class TestReaderCalls {
 
     // A dispatch of the events bound to `read` into the mode of records
     private static final String DISPATCH = "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\":"
-                                           + " {\"var_id\": \"read\"}}]}, \"mode\": \"rows\"}}";
+                                           + " {\"var-id\": \"read\"}}]}, \"mode\": \"rows\"}}";
 
     // The events bound to `read`, by name alone
-    private static final String READ = "{\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}";
+    private static final String READ = "{\"parts\": [{\"capture\": {\"var-id\": \"read\"}}]}";
 
     private static final String READ_WHOLE = "Template 'source' reads 'read', a reader's events, other than"
                                              + " whole: they are dispatched by an apply-templates that selects"
                                              + " them, walked by a for-each that selects them, or handed on by"
                                              + " name alone, as a parameter or a value put, appended or inserted";
 
-    private static final String HANDED_ON = "Template 'source' calls lines and hands its events, 'read', on:"
+    private static final String HANDED_ON = "Template 'source' reads with lines and hands its events, 'read', on:"
                                             + " where they are dispatched or walked, a reader is made for them as"
                                             + " the run goes, rather than when the project compiles.";
 
@@ -95,15 +95,15 @@ class TestReaderCalls {
 
     @Test
     void aFormatCalledAndItsEventsDispatchedCompile() {
-        final String body = then(call("lines", DOCUMENT, "{\"separator\": \";\"}", "windows-1252"), DISPATCH);
+        final String body = then(read("lines", DOCUMENT, "{\"separator\": \";\"}", "windows-1252"), DISPATCH);
 
         compile(body);
     }
 
     @Test
     void aReadersEventsAreReadOnlyWhole() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
-                "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}");
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"read\"}}]}}");
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
@@ -113,15 +113,15 @@ class TestReaderCalls {
     @Test
     void aReadersEventsHandedOnCompileAndAreWarnedOf() {
         // As a parameter of a template called, and as a value put into a map, appended or inserted
-        final String param = then(call("lines", DOCUMENT, null, null),
+        final String param = then(read("lines", DOCUMENT, null, null),
                 "{\"call-template\": {\"name\": \"named\", \"with-param\": [[\"rows\", " + READ
                 + "]]}}");
-        final String put = then(call("lines", DOCUMENT, null, null),
+        final String put = then(read("lines", DOCUMENT, null, null),
                 "{\"put\": {\"name\": \"held\", \"key\": \"k\", \"select\": " + READ + "}}");
-        final String append = then(call("lines", DOCUMENT, null, null),
+        final String append = then(read("lines", DOCUMENT, null, null),
                 "{\"append\": {\"name\": \"list\", \"select\": " + READ + "}}");
 
-        final String inElement = then(call("lines", DOCUMENT, null, null), "{\"element\": {\"name\": \"rows\","
+        final String inElement = then(read("lines", DOCUMENT, null, null), "{\"element\": {\"name\": \"rows\","
                 + " \"body\": [" + param.substring(param.lastIndexOf("{\"call-template\""), param.length() - 1)
                 + "]}}");
 
@@ -138,9 +138,9 @@ class TestReaderCalls {
     @Test
     void aReadersNameIsNotBoundAgainInItsTemplate() {
         // As a variable's, a capture's or a function's result, which would overwrite the events
-        final String variable = then(call("lines", DOCUMENT, null, null), DISPATCH,
+        final String variable = then(read("lines", DOCUMENT, null, null), DISPATCH,
                 "{\"variable\": {\"name\": \"read\", \"body\": [{\"text\": \"x\"}]}}");
-        final String function = then(call("lines", DOCUMENT, null, null), DISPATCH,
+        final String function = then(read("lines", DOCUMENT, null, null), DISPATCH,
                 "{\"call\": {\"function\": \"upper\", \"select\": [{\"parts\": [{\"text\": \"x\"}]}], \"name\":"
                 + " \"read\"}}");
 
@@ -155,7 +155,7 @@ class TestReaderCalls {
     @Test
     void templatesSharingANameBindTheirOwnReaders() {
         // Each binds a reader's events to the one name, once: neither is the other's
-        final String line = then(call("lines", DOCUMENT, null, null), DISPATCH);
+        final String line = then(read("lines", DOCUMENT, null, null), DISPATCH);
 
         compileWith(line, Map.of("LINE_NAME", "source", "LINE_BODY", line));
     }
@@ -163,7 +163,7 @@ class TestReaderCalls {
     @Test
     void aReadersEventsAreNotAnApplyTemplatesParameter() {
         // The templates it reaches are not followed by the compile, so what they read of them is unknown
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH.replace("\"mode\"",
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH.replace("\"mode\"",
                 "\"with-param\": [[\"rows\", " + READ + "]], \"mode\""));
 
         assertThatThrownBy(() -> compile(body))
@@ -176,14 +176,14 @@ class TestReaderCalls {
     @Test
     void aReadersEventsHandedOnAreHandedWhole() {
         // A key is read, not handed on, though the value it reads from is
-        final String put = then(call("lines", DOCUMENT, null, null),
+        final String put = then(read("lines", DOCUMENT, null, null),
                 "{\"put\": {\"name\": \"held\", \"key\": \"k\", \"select\": {\"parts\": [{\"get\":"
                 + " {\"of\": \"held\", \"key\": " + READ + "}}]}}}");
 
         // Nor is a reference that reads more than the name
-        final String joined = then(call("lines", DOCUMENT, null, null),
+        final String joined = then(read("lines", DOCUMENT, null, null),
                 "{\"call-template\": {\"name\": \"named\", \"with-param\": [[\"rows\", {\"parts\": [{\"capture\":"
-                + " {\"var_id\": \"read\"}}, {\"text\": \"!\"}]}]]}}");
+                + " {\"var-id\": \"read\"}}, {\"text\": \"!\"}]}]]}}");
 
         assertThatThrownBy(() -> compile(put, "[{\"name\": \"held\", \"type\": \"map\"}]"))
                 .isInstanceOf(ConfigException.class)
@@ -197,7 +197,7 @@ class TestReaderCalls {
     /// alone reads them.
     @Test
     void aReadersEventsAreWalkedWithForEach() {
-        final String body = then(call("lines", DOCUMENT, null, null),
+        final String body = then(read("lines", DOCUMENT, null, null),
                 "{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"body\": []}}");
 
         assertThat(compile(body).warnings()).isEmpty();
@@ -206,9 +206,9 @@ class TestReaderCalls {
     /// A walk of a reader's events is not sorted: its items are read one at a time as they stream.
     @Test
     void aWalkOfAReadersEventsIsNotSorted() {
-        final String body = then(call("lines", DOCUMENT, null, null),
+        final String body = then(read("lines", DOCUMENT, null, null),
                 "{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"sort\": [{\"by\": {\"parts\":"
-                + " [{\"capture\": {\"var_id\": \"row\"}}]}}], \"body\": []}}");
+                + " [{\"capture\": {\"var-id\": \"row\"}}]}}], \"body\": []}}");
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
@@ -220,8 +220,8 @@ class TestReaderCalls {
     /// A reader's events are no collection to change.
     @Test
     void aReadersEventsAreNotCleared() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
-                "{\"clear\": {\"target\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}}");
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH,
+                "{\"clear\": {\"target\": {\"parts\": [{\"capture\": {\"var-id\": \"read\"}}]}}}");
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
@@ -231,7 +231,7 @@ class TestReaderCalls {
 
     @Test
     void aReadersEventsAreBoundToANameNoDeclarationNames() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH);
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH);
 
         assertThatThrownBy(() -> compile(body, "[{\"name\": \"read\", \"type\": \"scalar\"}]"))
                 .isInstanceOf(ConfigException.class)
@@ -241,7 +241,7 @@ class TestReaderCalls {
 
     @Test
     void twoReadersEventsAreNotBoundToOneName() {
-        final String one = call("lines", DOCUMENT, null, null);
+        final String one = read("lines", DOCUMENT, null, null);
         final String body = then(one, one.substring(1, one.length() - 1));
 
         assertThatThrownBy(() -> compile(body))
@@ -253,7 +253,7 @@ class TestReaderCalls {
     @Test
     void aReadersEventsAreDispatchedOnlyIntoRecords() {
         final String bytesMode = DISPATCH.replace("\"rows\"", "\"lines\"");
-        final String body = then(call("lines", DOCUMENT, null, null), bytesMode);
+        final String body = then(read("lines", DOCUMENT, null, null), bytesMode);
 
         assertThatThrownBy(() -> compile(body))
                 .isInstanceOf(ConfigException.class)
@@ -265,11 +265,11 @@ class TestReaderCalls {
     @Test
     void aReadersEventsAreNotReadInAnotherTemplate() {
         // The run's slot for a name is every template's, so a template called would be handed them
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH,
                 "{\"call-template\": {\"name\": \"named\", \"with-param\": []}}");
 
         assertThatThrownBy(() -> compileWith(body, Map.of("NAMED_BODY",
-                "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}]")))
+                "[{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"read\"}}]}}]")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'named' reads 'read', the name template 'source' binds a reader's events to:"
                             + " they are read in the template that binds them alone.");
@@ -277,7 +277,7 @@ class TestReaderCalls {
 
     @Test
     void aReadersEventsAreNotWalkedInAnotherTemplate() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH);
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH);
 
         assertThatThrownBy(() -> compileWith(body, Map.of("NAMED_BODY",
                 "[{\"for-each\": {\"select\": \"read\", \"as\": \"row\", \"body\": []}}]")))
@@ -287,15 +287,15 @@ class TestReaderCalls {
 
     @Test
     void anotherTemplateMayBindTheNameAsItsOwn() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH);
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH);
 
         compileWith(body, Map.of("NAMED_PARAMS", "[{\"name\": \"read\"}]",
-                "NAMED_BODY", "[{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"read\"}}]}}]"));
+                "NAMED_BODY", "[{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"read\"}}]}}]"));
     }
 
     @Test
     void aReadersNameIsNotBoundInPlaceAgainInItsTemplate() {
-        final String body = then(call("lines", DOCUMENT, null, null), DISPATCH,
+        final String body = then(read("lines", DOCUMENT, null, null), DISPATCH,
                 "{\"for-each\": {\"select\": \"items\", \"as\": \"read\", \"body\": []}}");
 
         assertThatThrownBy(() -> compile(body, "[{\"name\": \"items\", \"type\": \"list\"}]"))
@@ -306,12 +306,12 @@ class TestReaderCalls {
 
     @Test
     void aReadersEventsNeverDispatchedAreWarnedOf() {
-        assertThat(compileWith("[]", Map.of("LINE_BODY", call("lines", DOCUMENT, null, null))).warnings())
+        assertThat(compileWith("[]", Map.of("LINE_BODY", read("lines", DOCUMENT, null, null))).warnings())
                 .extracting(Message::text)
-                .containsExactly("Template 'line' calls lines and binds its events to 'read', which no"
+                .containsExactly("Template 'line' reads with lines and binds its events to 'read', which no"
                                  + " apply-templates in it dispatches and no for-each in it walks: the reader is"
                                  + " never read.");
-        assertThat(compileWith("[]", Map.of("LINE_BODY", then(call("lines", DOCUMENT, null, null), DISPATCH)))
+        assertThat(compileWith("[]", Map.of("LINE_BODY", then(read("lines", DOCUMENT, null, null), DISPATCH)))
                 .warnings()).isEmpty();
     }
 
@@ -319,23 +319,38 @@ class TestReaderCalls {
     void aTemplateSharingAnothersNameKeepsItsReaders() {
         // The line template named as the record template before it, which binds no reader: a lookup
         // by the name finds the line's reader all the same
-        compileWith("[]", Map.of("LINE_NAME", "row", "LINE_BODY", then(call("lines", DOCUMENT, null, null),
+        compileWith("[]", Map.of("LINE_NAME", "row", "LINE_BODY", then(read("lines", DOCUMENT, null, null),
                 DISPATCH)));
     }
 
     @Test
     void aReadersCallBindsItsEventsToAName() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, null).replace(", \"name\": \"read\"", "")))
+        assertThatThrownBy(() -> compile(read("lines", DOCUMENT, null, null).replace(", \"name\": \"read\"", "")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls lines and writes what it returns: a reader's events are bound"
+                .hasMessage("Template 'source' reads with lines and writes what it returns: a reader's events are bound"
                             + " to a name, which an apply-templates dispatches or a for-each walks");
     }
 
     @Test
-    void aNameNeitherAFunctionNorAFormatIsUnknown() {
-        assertThatThrownBy(() -> compile(call("nowhere", DOCUMENT, null, null)))
+    void aReadOfNoFormatOrOfAFunctionIsRefusedSayingWhich() {
+        assertThatThrownBy(() -> compile(read("nowhere", DOCUMENT, null, null)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown function or format: 'nowhere'");
+                .hasMessage("Template 'source' reads with nowhere, which is no format this build has");
+        assertThatThrownBy(() -> compile(read("upper", DOCUMENT, null, null)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' reads with upper, which is a function: a function is called, with"
+                            + " call, not read");
+    }
+
+    @Test
+    void aCallOfAFormatOrOfNoFunctionIsRefusedSayingWhich() {
+        assertThatThrownBy(() -> compile(call("lines", DOCUMENT)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Template 'source' calls lines, which is a format: a format is read, with read, not"
+                            + " called");
+        assertThatThrownBy(() -> compile(call("nowhere", DOCUMENT)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown function: 'nowhere'");
     }
 
     @Test
@@ -347,66 +362,57 @@ class TestReaderCalls {
         assertThatThrownBy(() -> Shapeshifter.compile(project("[]", "[]"), clashing,
                 FORMATS))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("A format and a function are both named [lines]: a call names either, so each name is"
-                            + " one or the other");
+                .hasMessage("A format and a function are both named [lines]: a format is read and a function"
+                            + " called, so each name is one or the other");
     }
 
     @Test
     void aFormatTakesOneArgument() {
-        assertThatThrownBy(() -> compile(call("lines", "", null, null)))
+        assertThatThrownBy(() -> compile(read("lines", "", null, null)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Format 'lines' takes exactly 1 argument, but the call has 0");
+                .hasMessage("Format 'lines' takes exactly 1 argument, but is given 0");
     }
 
     @Test
-    void optionsOnAFunctionAreRefused() {
-        assertThatThrownBy(() -> compile(call("upper", DOCUMENT, "{\"separator\": \";\"}", null)))
+    void optionsAndAnEncodingAreAReadsAndACallHasNeither() {
+        // A call's fields are its function's, its arguments and its name: the wire refuses the rest
+        final String called = call("upper", DOCUMENT);
+        assertThatThrownBy(() -> compile(called.replace("\"name\"", "\"options\": {\"separator\": \";\"},"
+                                                                      + " \"name\"")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' gives function 'upper' options, which only a format's call takes");
+                .hasMessage("Unknown field 'options' in call");
+        assertThatThrownBy(() -> compile(called.replace("\"name\"", "\"encoding\": \"utf-8\", \"name\"")))
+                .isInstanceOf(ConfigException.class)
+                .hasMessage("Unknown field 'encoding' in call");
     }
 
     @Test
-    void optionsAndAnEncodingOnAFunctionAreRefusedTogether() {
-        assertThatThrownBy(() -> compile(call("upper", DOCUMENT, "{\"separator\": \";\"}", "utf-8")))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' gives function 'upper' options and an encoding, which only a"
-                            + " format's call takes");
-    }
-
-    @Test
-    void anUnknownNameWithFormatsRegisteredIsNotToldThereAreNone() {
-        assertThatThrownBy(() -> Shapeshifter.compile(project(call("jsno", DOCUMENT, null, null), "[]"),
+    void anUnknownFunctionWithFormatsRegisteredIsNotToldThereAreNone() {
+        assertThatThrownBy(() -> Shapeshifter.compile(project(call("jsno", DOCUMENT), "[]"),
                 FunctionRegistry.EMPTY, FORMATS))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown function or format: 'jsno'");
-    }
-
-    @Test
-    void anEncodingOnAFunctionIsRefused() {
-        assertThatThrownBy(() -> compile(call("upper", DOCUMENT, null, "utf-8")))
-                .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' gives function 'upper' an encoding, which only a format's call takes");
+                .hasMessage("Unknown function: 'jsno' (no functions are registered)");
     }
 
     @Test
     void anOptionTheFormatTakesNoneOfIsRefused() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, "{\"width\": \"3\"}", null)))
+        assertThatThrownBy(() -> compile(read("lines", DOCUMENT, "{\"width\": \"3\"}", null)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls lines: The lines format takes no option 'width'");
+                .hasMessage("Template 'source' reads with lines: The lines format takes no option 'width'");
     }
 
     @Test
     void aFormatRefusesAnOptionByItsOwnCheck() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, "{\"separator\": \";;\"}", null)))
+        assertThatThrownBy(() -> compile(read("lines", DOCUMENT, "{\"separator\": \";;\"}", null)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls lines: a separator is one character, not ';;'");
+                .hasMessage("Template 'source' reads with lines: a separator is one character, not ';;'");
     }
 
     @Test
     void aBinaryFormatRefusesAnEncoding() {
-        assertThatThrownBy(() -> compile(call("columns", DOCUMENT, null, "utf-8")))
+        assertThatThrownBy(() -> compile(read("columns", DOCUMENT, null, "utf-8")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls columns with an encoding, and columns is binary: it reads its"
+                .hasMessage("Template 'source' reads with columns in an encoding, and columns is binary: it reads its"
                             + " bytes as they are, its text as its specification says");
     }
 
@@ -414,46 +420,52 @@ class TestReaderCalls {
     /// compile can see it is text, a literal or text joined to anything (design 51 M24).
     @Test
     void anEncodingOverTextIsRefused() {
-        final String refused = "Template 'source' calls lines with utf-16le over text, which is characters"
+        final String refused = "Template 'source' reads with lines in utf-16le over text, which is characters"
                                + " already: an encoding says what bytes are in, so give it over bytes, or leave"
                                + " it out";
-        assertThatThrownBy(() -> compile(call("lines", "{\"parts\": [{\"text\": \"a;b\"}]}", null, "utf-16le")))
+        assertThatThrownBy(() -> compile(read("lines", "{\"parts\": [{\"text\": \"a;b\"}]}", null, "utf-16le")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage(refused);
-        assertThatThrownBy(() -> compile(call("lines",
+        assertThatThrownBy(() -> compile(read("lines",
                 "{\"parts\": [{\"capture\": {\"group\": 0}}, {\"text\": \";\"}]}", null, "utf-16le")))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage(refused);
         // A record's field is text its reader decoded
-        assertThatThrownBy(() -> compileWith(then(call("lines", DOCUMENT, null, null), DISPATCH), Map.of(
-                "ROW_BODY", call("lines", "{\"parts\": [{\"capture\": {\"label\": \"text\"}}]}", null, "utf-16le"))))
+        assertThatThrownBy(() -> compileWith(then(read("lines", DOCUMENT, null, null), DISPATCH), Map.of(
+                "ROW_BODY", read("lines", "{\"parts\": [{\"capture\": {\"label\": \"text\"}}]}", null, "utf-16le"))))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage(refused.replace("'source'", "'row'"));
     }
 
     @Test
     void anUnknownEncodingIsRefused() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, "klingon")))
+        assertThatThrownBy(() -> compile(read("lines", DOCUMENT, null, "klingon")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls lines with an unknown encoding, klingon");
+                .hasMessage("Template 'source' reads with lines in an unknown encoding, klingon");
     }
 
     @Test
     void autoNamesNoEncoding() {
-        assertThatThrownBy(() -> compile(call("lines", DOCUMENT, null, "auto")))
+        assertThatThrownBy(() -> compile(read("lines", DOCUMENT, null, "auto")))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'source' calls lines with auto, which names no encoding: leave it out to read"
+                .hasMessage("Template 'source' reads with lines in auto, which names no encoding: leave it out to read"
                             + " the bytes in their own");
     }
 
-    // A call to `function` of `select`, with options and an encoding where given
-    private static String call(final String function,
+    // A read with `format` of `select`, with options and an encoding where given
+    private static String read(final String format,
                                final String select,
                                final String options,
                                final String encoding) {
-        return "[{\"call\": {\"function\": \"" + function + "\", \"select\": [" + select + "]"
+        return "[{\"read\": {\"format\": \"" + format + "\", \"select\": [" + select + "]"
                + (options == null ? "" : ", \"options\": " + options)
                + (encoding == null ? "" : ", \"encoding\": \"" + encoding + "\"")
+               + ", \"name\": \"read\"}}]";
+    }
+
+    // A call to `function` of `select`, its result bound to the name a read in these tests binds
+    private static String call(final String function, final String select) {
+        return "[{\"call\": {\"function\": \"" + function + "\", \"select\": [" + select + "]"
                + ", \"name\": \"read\"}}]";
     }
 

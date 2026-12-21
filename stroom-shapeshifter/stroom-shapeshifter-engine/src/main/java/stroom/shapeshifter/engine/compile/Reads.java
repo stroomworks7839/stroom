@@ -17,10 +17,9 @@
 package stroom.shapeshifter.engine.compile;
 
 import stroom.shapeshifter.config.ConfigException;
-import stroom.shapeshifter.config.OutputNode;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.format.api.FormatRegistry;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,8 +30,8 @@ import java.util.Map;
 import java.util.Set;
 
 /// What each dispatch reads, and as what (design 51 M16): an apply-templates reads a format where
-/// it selects the name a call to a format, a reader, bound its events to, and then reads the
-/// format's records from the bytes the call was given, with the call's options, at the route the
+/// it selects the name a read bound its events to, and then reads the format's records from the
+/// bytes the read was given, with the read's options, at the route the
 /// templates of the mode it dispatches to pick (design 51 step 4b).
 /// Everything the compiler decides about a dispatch's reading asks here. Settled once, from the
 /// configuration and the formats, for every pass of the compile.
@@ -42,25 +41,22 @@ import java.util.Set;
 /// which another template sharing its name does not see.
 final class Reads {
 
-    private final FormatRegistry formats;
-    /// Each template's reader calls, by the name their events are bound to, by the template itself,
+    /// Each template's reads, by the name their events are bound to, by the template itself,
     /// since templates may share a name.
-    private final Map<Template, Map<String, OutputNode.Call>> readers = new IdentityHashMap<>();
+    private final Map<Template, Map<String, Instruction.Read>> readers = new IdentityHashMap<>();
 
-    private Reads(final FormatRegistry formats) {
-        this.formats = formats;
+    private Reads() {
     }
 
     /// The reads of a configuration.
     ///
     /// @param templates the configuration's templates
-    /// @param formats   the formats a call may name
     /// @return its reads
     /// @throws ConfigException where a template binds two readers' events to one name
-    static Reads of(final List<Template> templates, final FormatRegistry formats) {
-        final Reads reads = new Reads(formats);
+    static Reads of(final List<Template> templates) {
+        final Reads reads = new Reads();
         for (final Template template : templates) {
-            final Map<String, OutputNode.Call> named = new HashMap<>();
+            final Map<String, Instruction.Read> named = new HashMap<>();
             reads.collect(template, template.body(), named);
             reads.readers.put(template, named);
         }
@@ -72,7 +68,7 @@ final class Reads {
     /// @param template  the template the dispatch is in
     /// @param directive the dispatch
     /// @return the read, or null where it reads nothing: a byte mode's dispatch, or a mode of values'
-    Read of(final Template template, final OutputNode.ApplyDirective directive) {
+    Read of(final Template template, final Instruction.ApplyDirective directive) {
         return named(template, directive.select() == null ? null : directive.select().bareName());
     }
 
@@ -81,33 +77,25 @@ final class Reads {
     /// @param template the template the `for-each` is in
     /// @param each     the `for-each`
     /// @return the read, or null where it walks a collection
-    Read of(final Template template, final OutputNode.ForEach each) {
+    Read of(final Template template, final Instruction.ForEach each) {
         return named(template, each.select().bareName());
     }
 
     // The read of a reader's events selected by name alone, or null
     private Read named(final Template template, final String name) {
-        final OutputNode.Call call = name == null ? null : reader(template, name);
-        return call == null
+        final Instruction.Read read = name == null ? null : reader(template, name);
+        return read == null
                 ? null
-                : new Read(call.function(), call.options(), call.encoding(),
-                        call.select().isEmpty() ? null : call.select().getFirst(), name);
+                : new Read(read.format(), read.options(), read.encoding(),
+                        read.select().isEmpty() ? null : read.select().getFirst(), name);
     }
 
-    /// Whether a call is to a format, a reader.
-    ///
-    /// @param call the call
-    /// @return true where it names a format rather than a function
-    boolean isReader(final OutputNode.Call call) {
-        return formats.format(call.function()) != null;
-    }
-
-    /// The reader call that binds a name in a template.
+    /// The read that binds a name in a template.
     ///
     /// @param template the template
     /// @param name     the name
-    /// @return the call, or null where no reader's events are bound to the name there
-    OutputNode.Call reader(final Template template, final String name) {
+    /// @return the read, or null where no reader's events are bound to the name there
+    Instruction.Read reader(final Template template, final String name) {
         return readers.getOrDefault(template, Map.of()).get(name);
     }
 
@@ -117,8 +105,8 @@ final class Reads {
     /// @param body the body
     /// @param name the name
     /// @return true where one selects the name alone
-    static boolean dispatched(final List<OutputNode> body, final String name) {
-        return OutputNode.anyMatch(body, node -> node instanceof final OutputNode.ApplyTemplates apply
+    static boolean dispatched(final List<Instruction> body, final String name) {
+        return Instruction.anyMatch(body, node -> node instanceof final Instruction.ApplyTemplates apply
                                                  && apply.directive().select() != null
                                                  && name.equals(apply.directive().select().bareName()));
     }
@@ -129,25 +117,25 @@ final class Reads {
     /// @param body the body
     /// @param name the name
     /// @return true where one selects the name alone
-    static boolean iterated(final List<OutputNode> body, final String name) {
-        return OutputNode.anyMatch(body, node -> node instanceof final OutputNode.ForEach each
+    static boolean iterated(final List<Instruction> body, final String name) {
+        return Instruction.anyMatch(body, node -> node instanceof final Instruction.ForEach each
                                                  && name.equals(each.select().bareName()));
     }
 
-    /// Every call to a format in a template's own body, however deep, whether its events are
+    /// Every read in a template's own body, however deep, whether its events are
     /// dispatched where the compile follows them or handed on: its own, where another template
     /// shares its name.
     ///
     /// @param template the template
-    /// @return its reader calls, in body order
-    List<OutputNode.Call> calls(final Template template) {
-        final List<OutputNode.Call> calls = new ArrayList<>();
-        OutputNode.walk(template.body(), node -> {
-            if (node instanceof final OutputNode.Call call && isReader(call)) {
-                calls.add(call);
+    /// @return its reads, in body order
+    List<Instruction.Read> readsIn(final Template template) {
+        final List<Instruction.Read> found = new ArrayList<>();
+        Instruction.walk(template.body(), node -> {
+            if (node instanceof final Instruction.Read read) {
+                found.add(read);
             }
         });
-        return calls;
+        return found;
     }
 
     /// Whether a body, however deep, hands a name on whole (design 51 step 3c): as a parameter of
@@ -159,8 +147,8 @@ final class Reads {
     /// @param body the body
     /// @param name the name
     /// @return true where one does
-    static boolean handedOn(final List<OutputNode> body, final String name) {
-        return OutputNode.anyMatch(body, node -> handsOn(node, name));
+    static boolean handedOn(final List<Instruction> body, final String name) {
+        return Instruction.anyMatch(body, node -> handsOn(node, name));
     }
 
     /// Whether a node itself, not what it holds, hands a name on whole: as a parameter of a template
@@ -169,19 +157,19 @@ final class Reads {
     /// @param node the node
     /// @param name the name
     /// @return true where it does
-    static boolean handsOn(final OutputNode node, final String name) {
+    static boolean handsOn(final Instruction node, final String name) {
         return switch (node) {
-            case final OutputNode.CallTemplate call -> anyParam(call.withParam(), name);
-            case final OutputNode.Put put -> isName(put.select(), name);
-            case final OutputNode.Append append -> isName(append.select(), name);
-            case final OutputNode.Insert insert -> isName(insert.select(), name);
+            case final Instruction.CallTemplate call -> anyParam(call.withParam(), name);
+            case final Instruction.Put put -> isName(put.select(), name);
+            case final Instruction.Append append -> isName(append.select(), name);
+            case final Instruction.Insert insert -> isName(insert.select(), name);
             default -> false;
         };
     }
 
     // Whether a parameter's value is the name alone
-    private static boolean anyParam(final List<OutputNode.Param> params, final String name) {
-        for (final OutputNode.Param param : params) {
+    private static boolean anyParam(final List<Instruction.Param> params, final String name) {
+        for (final Instruction.Param param : params) {
             if (isName(param.value(), name)) {
                 return true;
             }
@@ -200,7 +188,7 @@ final class Reads {
     /// @return the first template, in the order given, that binds a reader's events to the name, or
     ///         null where none does
     String boundBy(final String name) {
-        for (final Map.Entry<Template, Map<String, OutputNode.Call>> template : readers.entrySet()) {
+        for (final Map.Entry<Template, Map<String, Instruction.Read>> template : readers.entrySet()) {
             if (template.getValue().containsKey(name)) {
                 return template.getKey().name();
             }
@@ -213,8 +201,8 @@ final class Reads {
     /// @param template the template the body is in
     /// @param body     the body
     /// @return true where one does
-    boolean any(final Template template, final List<OutputNode> body) {
-        return OutputNode.anyMatch(body, node -> node instanceof final OutputNode.ApplyTemplates apply
+    boolean any(final Template template, final List<Instruction> body) {
+        return Instruction.anyMatch(body, node -> node instanceof final Instruction.ApplyTemplates apply
                                                  && of(template, apply.directive()) != null);
     }
 
@@ -223,21 +211,21 @@ final class Reads {
     /// @param template the template the body is in
     /// @param body     the body
     /// @return true where none hands what it selects to a byte mode or a mode of values
-    boolean only(final Template template, final List<OutputNode> body) {
+    boolean only(final Template template, final List<Instruction> body) {
         return only(template, body, Set.of());
     }
 
     // Whether every dispatch in a body reads, or dispatches an item of a walk around it, which is a
     // value the walk built and none of the input's bytes
-    private boolean only(final Template template, final List<OutputNode> body, final Set<String> items) {
-        for (final OutputNode node : body) {
-            if (node instanceof final OutputNode.ApplyTemplates apply
+    private boolean only(final Template template, final List<Instruction> body, final Set<String> items) {
+        for (final Instruction node : body) {
+            if (node instanceof final Instruction.ApplyTemplates apply
                 && of(template, apply.directive()) == null && !ofAnItem(apply.directive().select(), items)) {
                 return false;
             }
-            if (node instanceof final OutputNode.Holder holder) {
+            if (node instanceof final Instruction.Holder holder) {
                 final Set<String> within = items(template, node, items);
-                for (final List<OutputNode> inner : holder.bodies()) {
+                for (final List<Instruction> inner : holder.bodies()) {
                     if (!only(template, inner, within)) {
                         return false;
                     }
@@ -256,8 +244,8 @@ final class Reads {
     /// @param node     the node
     /// @param items    the names around it
     /// @return the names within its bodies
-    Set<String> items(final Template template, final OutputNode node, final Set<String> items) {
-        if (!(node instanceof final OutputNode.ForEach each)) {
+    Set<String> items(final Template template, final Instruction node, final Set<String> items) {
+        if (!(node instanceof final Instruction.ForEach each)) {
             return items;
         }
         // A walk of events binds their items; a walk of an item, or of what is reached from one,
@@ -306,15 +294,15 @@ final class Reads {
         };
     }
 
-    // The reader calls in a body, however deep, by the name each binds
+    // The reads in a body, however deep, by the name each binds
     private void collect(final Template template,
-                         final List<OutputNode> body,
-                         final Map<String, OutputNode.Call> named) {
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.Call call && call.name() != null && isReader(call)
-                && named.putIfAbsent(call.name(), call) != null) {
+                         final List<Instruction> body,
+                         final Map<String, Instruction.Read> named) {
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.Read read && read.name() != null
+                && named.putIfAbsent(read.name(), read) != null) {
                 throw new ConfigException("Template '" + template.name() + "' binds two readers' events to '"
-                                          + call.name() + "': each reader's events have a name of their own");
+                                          + read.name() + "': each reader's events have a name of their own");
             }
         });
     }
@@ -324,8 +312,8 @@ final class Reads {
     ///
     /// @param format   the format's name
     /// @param options  the format's options by name
-    /// @param encoding the encoding the call says the bytes are in, or null for their own
-    /// @param bytes    what is read: the reader call's argument, or null where it has none
+    /// @param encoding the encoding the read says the bytes are in, or null for their own
+    /// @param bytes    what is read: the read's argument, or null where it has none
     /// @param events   the name the reader's events are bound to
     record Read(String format,
                 Map<String, String> options,

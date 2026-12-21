@@ -55,7 +55,7 @@ class TestEncodedInput {
                 {
                   "name": "encoded",
                   "version": 3,
-                  "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "ENCODING"},
+                  "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "ENCODING"},
                   "templates": [
                     {
                       "id": "00000000-0000-0000-0000-000000000001",
@@ -110,7 +110,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "override", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -118,7 +118,7 @@ class TestEncodedInput {
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "legacy_line", "mode": "row",
                      "encoding": "windows-1252",
                      "match": {"pattern": {"sequence": [
-                       {"tag": "L:"}, {"take_until": "\\n", "label": "line"}, {"tag": "\\n"}]}},
+                       {"tag": "L:"}, {"take-until": "\\n", "label": "line"}, {"tag": "\\n"}]}},
                      "body": [{"value-of": {"parts": [
                        {"text": "["}, {"capture": {"label": "line"}}, {"text": "]"}]}}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "utf8_line", "mode": "row",
@@ -151,14 +151,14 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "marked", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "windows-1252"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "windows-1252"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "row"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "row",
                      "match": {"pattern": {"sequence": [
-                       {"tag": "L:"}, {"take_until": "\\n", "label": "line"}, {"tag": "\\n"}]}},
+                       {"tag": "L:"}, {"take-until": "\\n", "label": "line"}, {"tag": "\\n"}]}},
                      "body": [{"value-of": {"parts": [
                        {"text": "["}, {"capture": {"label": "line"}}, {"text": "]"}]}}]}
                   ]
@@ -308,7 +308,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "single-byte", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "windows-1252"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "windows-1252"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -336,7 +336,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "transcoded", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-16le"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-16le"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -361,7 +361,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "malformed", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": IGNORE, "encoding": "utf-16le"},
+                  "source": {"buffer-size": 2000, "ignore-errors": IGNORE, "encoding": "utf-16le"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -395,7 +395,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "override", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "line",
                      "encoding": "iso-8859-1",
@@ -410,7 +410,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "refused", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "line",
                      "encoding": "utf-16le",
@@ -432,7 +432,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "value-domain", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "raw"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "raw"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "line",
                      "match": {"delimiter": {"delimiter": ","}},
@@ -453,7 +453,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "raw", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "raw"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "raw"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -484,7 +484,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "library", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -509,7 +509,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "refused", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "line",
                      "encoding": "utf-16le", "match": {"pattern": {"ref": "word"}}}]
@@ -531,16 +531,15 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "conditional", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "row"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "row",
                      "encoding": "windows-1252",
-                     "match": {"regex": {"pattern": "L:([^\\n]*)\\n"},
-                               "conditions": {"test": {"matches": {"select": {"parts": [{"text": "é"}]},
-                                                                   "pattern": "é"}}}},
+                     "match": {"regex": {"pattern": "L:([^\\n]*)\\n"}},
+                     "conditions": {"test": {"matches": {"select": {"parts": [{"text": "é"}]}, "pattern": "é"}}},
                      "body": [{"value-of": {"parts": [
                        {"text": "["}, {"capture": {"group": 1}}, {"text": "]"}]}}]}]
                 }
@@ -563,7 +562,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "mixed", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-16le"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-16le"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "line",
                      "encoding": "windows-1252",
@@ -585,7 +584,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "chunks", "version": 4,
-                  "source": {"buffer_size": 200000, "ignore_errors": false, "encoding": "utf-16le"},
+                  "source": {"buffer-size": 200000, "ignore-errors": false, "encoding": "utf-16le"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -636,7 +635,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "raw-capture", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "raw"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "raw"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -646,7 +645,7 @@ class TestEncodedInput {
                      "match": {"regex": {"pattern": "X([\\\\x80-\\\\xff]+)X"}},
                      "captures": [{"name": "payload", "select": {"group": 1}}],
                      "body": [{"value-of": {"parts": [
-                       {"text": "["}, {"capture": {"var_id": "payload", "group": 0}}, {"text": "]"}]}}]}]
+                       {"text": "["}, {"capture": {"var-id": "payload", "group": 0}}, {"text": "]"}]}}]}]
                 }
                 """;
         final byte[] input = {'X', (byte) 0x93, (byte) 0xE9, 'X'};
@@ -674,7 +673,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "cross", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "windows-1252"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "windows-1252"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "declarations": [{"name": "held", "type": "scalar"}],
@@ -689,7 +688,7 @@ class TestEncodedInput {
                      "encoding": "iso-8859-1",
                      "match": {"regex": {"pattern": "B:\\\\n"}},
                      "body": [{"value-of": {"parts": [
-                       {"text": "["}, {"capture": {"var_id": "held", "group": 0}}, {"text": "]"}]}}]}]
+                       {"text": "["}, {"capture": {"var-id": "held", "group": 0}}, {"text": "]"}]}}]}]
                 }
                 """;
         final byte[] input = {'A', ':', (byte) 0x93, '\n', 'B', ':', '\n'};
@@ -798,7 +797,7 @@ class TestEncodedInput {
                 "", "ÿ", """
                 {"decode": {"select": [{"parts": [{"capture": {"group": 1}}]}], "codec": "base64",
                  "name": "decoded"}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "decoded", "group": 0}}]},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "decoded", "group": 0}}]},
                  "mode": "inner"}}""");
         assertThat(xml(config, "/w==\n".getBytes(StandardCharsets.US_ASCII))).contains("<seen>");
     }
@@ -810,7 +809,7 @@ class TestEncodedInput {
         // the run's ISO-8859-1 instead, the UTF-8 row's euro would be lost
         final String config = """
                 {"name": "mixed", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "iso-8859-1"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "iso-8859-1"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "latin",
                    "match": {"regex": {"pattern": "L([^\\n]*)\\n"}},
@@ -845,7 +844,7 @@ class TestEncodedInput {
         // it is in; handed to the run's, the UTF-8 row's "é" was two ISO-8859-1 letters
         final String config = """
                 {"name": "streamed", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "iso-8859-1"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "iso-8859-1"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "latin",
                    "match": {"regex": {"pattern": "L([^\\n]*)\\n"}},
@@ -855,7 +854,7 @@ class TestEncodedInput {
                    "declarations": [{"name": "payload", "type": "bytes"}],
                    "match": {"regex": {"pattern": "U([^\\n]*)\\n"}},
                    "captures": [{"name": "payload", "select": {"group": 1}}],
-                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "payload"}}]},
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "payload"}}]},
                      "mode": "inner"}}]},
                   {"id": "00000000-0000-0000-0000-000000000003", "name": "inner", "mode": "inner",
                    "match": {"regex": {"pattern": "café.*"}},
@@ -882,7 +881,7 @@ class TestEncodedInput {
         // its author never wrote that encoding, and is told where it came from
         final String config = """
                 {"name": "refused", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "latin", "encoding": "iso-8859-1",
                    "match": {"regex": {"pattern": "L([^\\n]*)\\n"}},
@@ -926,7 +925,7 @@ class TestEncodedInput {
                                   final String body) {
         return """
                 {"name": "handing", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "%s"},
+                 "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "%s"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"element": {"name": "rows", "body": [{"apply-templates": {"select": {"parts":
@@ -956,7 +955,7 @@ class TestEncodedInput {
         final String config = """
                 {
                   "name": "structured", "version": 4,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "raw"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "raw"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"element": {"name": "doc", "body": [{"text": "x"}]}}]}]

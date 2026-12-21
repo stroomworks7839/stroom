@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.engine.value.TypedValue;
 
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /// stack — a nested level overwrites its parent's count and does not restore it.
 class TestFrames {
 
-    private static Long number(final Frames frames, final EngineVars var) {
+    private static Long number(final Frames frames, final EngineFunction var) {
         final TypedValue value = frames.value(var);
         return value == null ? null : value.asInteger();
     }
@@ -41,13 +41,13 @@ class TestFrames {
     void nothingOpenReadsAsAbsent() {
         final Frames frames = new Frames();
 
-        assertThat(frames.value(EngineVars.MATCH_COUNT)).isNull();
-        assertThat(frames.value(EngineVars.MATCH_INDEX)).isNull();
-        assertThat(frames.value(EngineVars.INDEX)).isNull();
-        assertThat(frames.value(EngineVars.POSITION)).isNull();
-        assertThat(frames.value(EngineVars.LAST)).isNull();
-        assertThat(frames.value(EngineVars.GROUP_KEY)).isNull();
-        assertThat(frames.value(EngineVars.GROUP_SIZE)).isNull();
+        assertThat(frames.value(EngineFunction.MATCH_COUNT)).isNull();
+        assertThat(frames.value(EngineFunction.MATCH_INDEX)).isNull();
+        assertThat(frames.value(EngineFunction.INDEX)).isNull();
+        assertThat(frames.value(EngineFunction.POSITION)).isNull();
+        assertThat(frames.value(EngineFunction.LAST)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP_KEY)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP_SIZE)).isNull();
     }
 
     @Test
@@ -55,8 +55,8 @@ class TestFrames {
         final Frames frames = new Frames();
         frames.match(3);
 
-        assertThat(number(frames, EngineVars.MATCH_COUNT)).isEqualTo(3L);
-        assertThat(number(frames, EngineVars.MATCH_INDEX)).isEqualTo(2L);
+        assertThat(number(frames, EngineFunction.MATCH_COUNT)).isEqualTo(3L);
+        assertThat(number(frames, EngineFunction.MATCH_INDEX)).isEqualTo(2L);
     }
 
     @Test
@@ -67,7 +67,7 @@ class TestFrames {
 
         // The behaviour the single global cell had: nothing pops a match frame, because a
         // level's count outlives the level that set it.
-        assertThat(number(frames, EngineVars.MATCH_COUNT)).isEqualTo(1L);
+        assertThat(number(frames, EngineFunction.MATCH_COUNT)).isEqualTo(1L);
     }
 
     @Test
@@ -78,14 +78,14 @@ class TestFrames {
         frames.index(2);
         frames.position(1);
 
-        assertThat(number(frames, EngineVars.INDEX)).isEqualTo(2L);
-        assertThat(number(frames, EngineVars.POSITION)).isEqualTo(1L);
-        assertThat(number(frames, EngineVars.LAST)).isEqualTo(5L);
+        assertThat(number(frames, EngineFunction.INDEX)).isEqualTo(2L);
+        assertThat(number(frames, EngineFunction.POSITION)).isEqualTo(1L);
+        assertThat(number(frames, EngineFunction.LAST)).isEqualTo(5L);
 
         frames.popIteration();
-        assertThat(frames.value(EngineVars.INDEX)).isNull();
-        assertThat(frames.value(EngineVars.POSITION)).isNull();
-        assertThat(frames.value(EngineVars.LAST)).isNull();
+        assertThat(frames.value(EngineFunction.INDEX)).isNull();
+        assertThat(frames.value(EngineFunction.POSITION)).isNull();
+        assertThat(frames.value(EngineFunction.LAST)).isNull();
     }
 
     @Test
@@ -99,15 +99,15 @@ class TestFrames {
         // What a grouping's filing walk and an ordering's key evaluation do: they bind the
         // index and nothing else, so the enclosing walk's position stays readable.
         frames.pushIteration();
-        assertThat(frames.value(EngineVars.INDEX)).isNull();
+        assertThat(frames.value(EngineFunction.INDEX)).isNull();
         frames.index(7);
 
-        assertThat(number(frames, EngineVars.INDEX)).isEqualTo(7L);
-        assertThat(number(frames, EngineVars.POSITION)).isEqualTo(2L);
-        assertThat(number(frames, EngineVars.LAST)).isEqualTo(9L);
+        assertThat(number(frames, EngineFunction.INDEX)).isEqualTo(7L);
+        assertThat(number(frames, EngineFunction.POSITION)).isEqualTo(2L);
+        assertThat(number(frames, EngineFunction.LAST)).isEqualTo(9L);
 
         frames.popIteration();
-        assertThat(number(frames, EngineVars.INDEX)).isEqualTo(4L);
+        assertThat(number(frames, EngineFunction.INDEX)).isEqualTo(4L);
     }
 
     @Test
@@ -122,12 +122,12 @@ class TestFrames {
         frames.last(8);
         frames.index(5);
         frames.position(6);
-        assertThat(number(frames, EngineVars.POSITION)).isEqualTo(6L);
+        assertThat(number(frames, EngineFunction.POSITION)).isEqualTo(6L);
 
         frames.popIteration();
-        assertThat(number(frames, EngineVars.INDEX)).isEqualTo(0L);
-        assertThat(number(frames, EngineVars.POSITION)).isEqualTo(1L);
-        assertThat(number(frames, EngineVars.LAST)).isEqualTo(3L);
+        assertThat(number(frames, EngineFunction.INDEX)).isEqualTo(0L);
+        assertThat(number(frames, EngineFunction.POSITION)).isEqualTo(1L);
+        assertThat(number(frames, EngineFunction.LAST)).isEqualTo(3L);
     }
 
     @Test
@@ -136,8 +136,8 @@ class TestFrames {
         frames.pushIteration();
         frames.index(1);
 
-        assertThat(frames.value(EngineVars.POSITION)).isNull();
-        assertThat(frames.value(EngineVars.LAST)).isNull();
+        assertThat(frames.value(EngineFunction.POSITION)).isNull();
+        assertThat(frames.value(EngineFunction.LAST)).isNull();
     }
 
     @Test
@@ -150,16 +150,16 @@ class TestFrames {
         frames.pushGroup();
         frames.groupKey(TypedValue.of("inner"));
         frames.groupSize(7);
-        assertThat(frames.value(EngineVars.GROUP_KEY).asString()).isEqualTo("inner");
-        assertThat(number(frames, EngineVars.GROUP_SIZE)).isEqualTo(7L);
+        assertThat(frames.value(EngineFunction.GROUP_KEY).asString()).isEqualTo("inner");
+        assertThat(number(frames, EngineFunction.GROUP_SIZE)).isEqualTo(7L);
 
         frames.popGroup();
-        assertThat(frames.value(EngineVars.GROUP_KEY).asString()).isEqualTo("outer");
-        assertThat(number(frames, EngineVars.GROUP_SIZE)).isEqualTo(2L);
+        assertThat(frames.value(EngineFunction.GROUP_KEY).asString()).isEqualTo("outer");
+        assertThat(number(frames, EngineFunction.GROUP_SIZE)).isEqualTo(2L);
 
         frames.popGroup();
-        assertThat(frames.value(EngineVars.GROUP_KEY)).isNull();
-        assertThat(frames.value(EngineVars.GROUP_SIZE)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP_KEY)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP_SIZE)).isNull();
     }
 
     @Test
@@ -170,8 +170,8 @@ class TestFrames {
         frames.groupSize(1);
 
         // The entries that grouped on nothing: the key is absent, the group is not.
-        assertThat(frames.value(EngineVars.GROUP_KEY)).isNull();
-        assertThat(number(frames, EngineVars.GROUP_SIZE)).isEqualTo(1L);
+        assertThat(frames.value(EngineFunction.GROUP_KEY)).isNull();
+        assertThat(number(frames, EngineFunction.GROUP_SIZE)).isEqualTo(1L);
     }
 
     @Test
@@ -179,15 +179,15 @@ class TestFrames {
         // The group's members are a list the frame holds, like its key and size: absent outside
         // any group, the list inside one, and gone again when the group closes.
         final Frames frames = new Frames();
-        assertThat(frames.value(EngineVars.GROUP)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP)).isNull();
         frames.pushGroup();
-        assertThat(frames.value(EngineVars.GROUP)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP)).isNull();
         final TypedValue.List members = new TypedValue.List();
         members.append(new TypedValue.Integer(2));
         members.append(new TypedValue.Integer(5));
         frames.groupMembers(members);
-        assertThat(frames.value(EngineVars.GROUP)).isSameAs(members);
+        assertThat(frames.value(EngineFunction.GROUP)).isSameAs(members);
         frames.popGroup();
-        assertThat(frames.value(EngineVars.GROUP)).isNull();
+        assertThat(frames.value(EngineFunction.GROUP)).isNull();
     }
 }

@@ -16,12 +16,12 @@
 
 package stroom.shapeshifter.client.model;
 
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
+import stroom.shapeshifter.config.RegexFlags;
 import stroom.shapeshifter.config.Template;
-import stroom.shapeshifter.config.Template.RegexFlags;
 
 import org.junit.jupiter.api.Test;
 
@@ -117,6 +117,6 @@ class TestProjectChange {
     }
 
     private static Template body(final Template template) {
-        return Templates.withBody(template, List.of(new OutputNode.Text("x")));
+        return Templates.withBody(template, List.of(new Instruction.Text("x")));
     }
 }

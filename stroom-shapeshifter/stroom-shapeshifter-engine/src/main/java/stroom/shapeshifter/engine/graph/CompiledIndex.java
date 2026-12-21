@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.graph;
 
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 
 /// Which of a variable's values a reference means, compiled (design 30 phase 5).
 ///
@@ -42,5 +42,5 @@ public record CompiledIndex(int index,
                             boolean isOffset,
                             boolean isLast,
                             VarName varRef,
-                            EngineVars varContext) {
+                            EngineFunction varContext) {
 }

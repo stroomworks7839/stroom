@@ -17,8 +17,8 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.client.component.InstructionEditController;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.Holder;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.Holder;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -70,7 +70,7 @@ class WireFormCensusTest {
 
     @Test
     void everyInstructionOpensAsAFormRatherThanAsJson() throws IOException {
-        final List<OutputNode> all = new ArrayList<>();
+        final List<Instruction> all = new ArrayList<>();
         int projects = 0;
         for (final Path config : configs()) {
             final Project project = read(config);
@@ -86,7 +86,7 @@ class WireFormCensusTest {
         final Map<String, Integer> wireByKind = new TreeMap<>();
         final Map<String, Integer> whyByShape = new TreeMap<>();
         int spellable = 0;
-        for (final OutputNode node : all) {
+        for (final Instruction node : all) {
             // Both halves of "opens as a form": the kind has one, and the form can spell what
             // the node holds.
             if (Instructions.FORM_KINDS.contains(Instructions.kind(node))
@@ -131,12 +131,12 @@ class WireFormCensusTest {
             if (project == null) {
                 continue;
             }
-            final List<OutputNode> all = new ArrayList<>();
+            final List<Instruction> all = new ArrayList<>();
             for (final Template template : project.templates()) {
                 collect(template.body(), all);
             }
-            for (final OutputNode node : all) {
-                if (node instanceof OutputNode.Translate translate) {
+            for (final Instruction node : all) {
+                if (node instanceof Instruction.Translate translate) {
                     assertThat(InstructionEditController.spellable(translate))
                             .as("%s in %s should open as a form", translate.name(), config)
                             .isTrue();
@@ -165,11 +165,11 @@ class WireFormCensusTest {
             if (project == null) {
                 continue;
             }
-            final List<OutputNode> all = new ArrayList<>();
+            final List<Instruction> all = new ArrayList<>();
             for (final Template template : project.templates()) {
                 collect(template.body(), all);
             }
-            for (final OutputNode node : all) {
+            for (final Instruction node : all) {
                 if (!SimpleTransforms.isSimple(node)) {
                     continue;
                 }
@@ -218,19 +218,19 @@ class WireFormCensusTest {
         assertThat(SimpleTransforms.arity("divide")).isEqualTo(SimpleTransforms.Arity.TWO);
         assertThat(SimpleTransforms.arity("add")).isEqualTo(SimpleTransforms.Arity.FOLD);
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Trim(two, "t"))).isFalse();
+                new Instruction.Trim(two, "t"))).isFalse();
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Divide(one, "d"))).isFalse();
+                new Instruction.Divide(one, "d"))).isFalse();
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Divide(two, "d"))).isTrue();
+                new Instruction.Divide(two, "d"))).isTrue();
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Add(two, "a"))).isTrue();
+                new Instruction.Add(two, "a"))).isTrue();
         // A name that is present but empty would come back as no name, turning a binding into a
         // straight write — the inversion §8.1 refused for translate.
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Trim(one, ""))).isFalse();
+                new Instruction.Trim(one, ""))).isFalse();
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Trim(one, null))).isTrue();
+                new Instruction.Trim(one, null))).isTrue();
     }
 
     @Test
@@ -240,14 +240,14 @@ class WireFormCensusTest {
         // changed. The corpus holds neither, which is why only a written case catches it.
         final List<RefExpression> one = List.of(ProjectJson.readRefOrName("a"));
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Tokenize(one, " ", "parts"))).isTrue();
+                new Instruction.Tokenize(one, " ", "parts"))).isTrue();
         assertThat(InstructionEditController.spellable(
-                new OutputNode.SubstringBefore(one, " (", "before"))).isTrue();
+                new Instruction.SubstringBefore(one, " (", "before"))).isTrue();
         // And a word the form cannot say at all stays on the wire form
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Tokenize(one, "", "parts"))).isFalse();
+                new Instruction.Tokenize(one, "", "parts"))).isFalse();
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Tokenize(one, ",", ""))).isFalse();
+                new Instruction.Tokenize(one, ",", ""))).isFalse();
     }
 
     @Test
@@ -255,15 +255,15 @@ class WireFormCensusTest {
         final List<RefExpression> one = List.of(ProjectJson.readRefOrName("a"));
         // A function of no arguments is legal, so its form must open
         assertThat(InstructionEditController.spellable(
-                new OutputNode.Call("current-user", List.of(), "user"))).isTrue();
+                new Instruction.Call("current-user", List.of(), "user"))).isTrue();
         // A string-join joins several values; one with a separator says nothing, but the form
         // can show it, and an empty list cannot be saved
         assertThat(InstructionEditController.spellable(
-                new OutputNode.StringJoin(List.of(), ",", "joined"))).isFalse();
+                new Instruction.StringJoin(List.of(), ",", "joined"))).isFalse();
         // A translate whose lists are different lengths would be rewritten by saving
-        assertThat(InstructionEditController.spellable(new OutputNode.Translate(
+        assertThat(InstructionEditController.spellable(new Instruction.Translate(
                 one, List.of("a"), List.of("b", "c"), "t"))).isFalse();
-        assertThat(InstructionEditController.spellable(new OutputNode.Translate(
+        assertThat(InstructionEditController.spellable(new Instruction.Translate(
                 one, List.of("a"), List.of("b"), ""))).isFalse();
     }
 
@@ -273,7 +273,7 @@ class WireFormCensusTest {
         // not one has a value edged with a space. `replace "," with ", "` is the ordinary case
         // that does, and trimming the lines would have deleted the space on the way back —
         // changing what the configuration does rather than refusing to.
-        final OutputNode.Translate spaces = new OutputNode.Translate(
+        final Instruction.Translate spaces = new Instruction.Translate(
                 List.of(ProjectJson.readRefOrName("line")),
                 List.of(",", "\n", " x "),
                 List.of(", ", " ", "  "),
@@ -291,11 +291,11 @@ class WireFormCensusTest {
         // neither, so it must not offer itself — a dialog whose OK can never succeed leaves the
         // author inventing a name, which turns a write into a binding.
         final List<RefExpression> select = List.of(ProjectJson.readRefOrName("line"));
-        assertThat(InstructionEditController.spellable(new OutputNode.Translate(
+        assertThat(InstructionEditController.spellable(new Instruction.Translate(
                 select, List.of("a"), List.of("b"), null))).isFalse();
-        assertThat(InstructionEditController.spellable(new OutputNode.Translate(
+        assertThat(InstructionEditController.spellable(new Instruction.Translate(
                 select, List.of(), List.of(), "named"))).isFalse();
-        assertThat(InstructionEditController.spellable(new OutputNode.Translate(
+        assertThat(InstructionEditController.spellable(new Instruction.Translate(
                 select, List.of("a"), List.of("b"), "named"))).isTrue();
     }
 
@@ -310,11 +310,11 @@ class WireFormCensusTest {
             if (project == null) {
                 continue;
             }
-            final List<OutputNode> all = new ArrayList<>();
+            final List<Instruction> all = new ArrayList<>();
             for (final Template template : project.templates()) {
                 collect(template.body(), all);
             }
-            for (final OutputNode node : all) {
+            for (final Instruction node : all) {
                 for (final RefExpression ref : refsOf(node)) {
                     if (ref == null) {
                         continue;
@@ -334,8 +334,8 @@ class WireFormCensusTest {
     }
 
     /// Why an instruction has no form: the first thing about it the form cannot show.
-    private static String whyOf(final OutputNode node) {
-        if (node instanceof final OutputNode.ForEach forEach && !forEach.sort().isEmpty()) {
+    private static String whyOf(final Instruction node) {
+        if (node instanceof final Instruction.ForEach forEach && !forEach.sort().isEmpty()) {
             return "a for-each with a sort";
         }
         for (final RefExpression ref : refsOf(node)) {
@@ -358,36 +358,36 @@ class WireFormCensusTest {
     }
 
     /// Every reference an instruction holds, in the order the form would show them.
-    private static List<RefExpression> refsOf(final OutputNode node) {
-        if (node instanceof OutputNode.StringJoin j) {
+    private static List<RefExpression> refsOf(final Instruction node) {
+        if (node instanceof Instruction.StringJoin j) {
             return j.select();
-        } else if (node instanceof OutputNode.Tokenize t) {
+        } else if (node instanceof Instruction.Tokenize t) {
             return t.select();
-        } else if (node instanceof OutputNode.SubstringBefore b) {
+        } else if (node instanceof Instruction.SubstringBefore b) {
             return b.select();
-        } else if (node instanceof OutputNode.SubstringAfter a) {
+        } else if (node instanceof Instruction.SubstringAfter a) {
             return a.select();
-        } else if (node instanceof OutputNode.StartsWith w) {
+        } else if (node instanceof Instruction.StartsWith w) {
             return w.select();
-        } else if (node instanceof OutputNode.EndsWith w) {
+        } else if (node instanceof Instruction.EndsWith w) {
             return w.select();
-        } else if (node instanceof OutputNode.Contains c) {
+        } else if (node instanceof Instruction.Contains c) {
             return c.select();
-        } else if (node instanceof OutputNode.FormatNumber f) {
+        } else if (node instanceof Instruction.FormatNumber f) {
             return f.select();
-        } else if (node instanceof OutputNode.Replace r) {
+        } else if (node instanceof Instruction.Replace r) {
             return r.select();
-        } else if (node instanceof OutputNode.Substring sub) {
+        } else if (node instanceof Instruction.Substring sub) {
             return sub.select();
-        } else if (node instanceof OutputNode.FormatDate f) {
+        } else if (node instanceof Instruction.FormatDate f) {
             return f.select();
-        } else if (node instanceof OutputNode.ParseDate d) {
+        } else if (node instanceof Instruction.ParseDate d) {
             return d.select();
-        } else if (node instanceof OutputNode.Decode d) {
+        } else if (node instanceof Instruction.Decode d) {
             return d.select();
-        } else if (node instanceof OutputNode.Call c) {
+        } else if (node instanceof Instruction.Call c) {
             return c.select();
-        } else if (node instanceof OutputNode.Translate t) {
+        } else if (node instanceof Instruction.Translate t) {
             return t.select();
         }
         if (SimpleTransforms.isSimple(node)) {
@@ -395,51 +395,51 @@ class WireFormCensusTest {
             // they belong to the invariant this file exists for.
             return SimpleTransforms.selectsOf(node);
         }
-        if (node instanceof final OutputNode.ValueOf value) {
+        if (node instanceof final Instruction.ValueOf value) {
             return refs(value.select());
         }
-        if (node instanceof final OutputNode.ApplyTemplates apply) {
+        if (node instanceof final Instruction.ApplyTemplates apply) {
             final List<RefExpression> found = new ArrayList<>();
             found.add(apply.directive().select());
             apply.directive().withParam().forEach(param -> found.add(param.value()));
             return found;
         }
-        if (node instanceof final OutputNode.CallTemplate call) {
+        if (node instanceof final Instruction.CallTemplate call) {
             // The form spells a call's parameters, so the walk has to hold them to the same
             // round trip — and to say so when one of them is why the wire form kept the card.
             final List<RefExpression> found = new ArrayList<>();
             call.withParam().forEach(param -> found.add(param.value()));
             return found;
         }
-        if (node instanceof final OutputNode.EmitError value) {
+        if (node instanceof final Instruction.EmitError value) {
             return refs(value.message());
         }
-        if (node instanceof final OutputNode.Switch value) {
+        if (node instanceof final Instruction.Switch value) {
             return refs(value.select());
         }
-        if (node instanceof final OutputNode.ForEach value) {
+        if (node instanceof final Instruction.ForEach value) {
             // The sort keys are fields of the form too, so they are held to the same round trip.
             final List<RefExpression> found = new ArrayList<>();
             found.add(value.select());
             value.sort().forEach(key -> found.add(key.by()));
             return found;
         }
-        if (node instanceof final OutputNode.ForEachGroup value) {
+        if (node instanceof final Instruction.ForEachGroup value) {
             return refs(value.select(), value.groupBy());
         }
-        if (node instanceof final OutputNode.Append value) {
+        if (node instanceof final Instruction.Append value) {
             return refs(value.target(), value.select());
         }
-        if (node instanceof final OutputNode.Insert value) {
+        if (node instanceof final Instruction.Insert value) {
             return refs(value.target(), value.position(), value.select());
         }
-        if (node instanceof final OutputNode.Put value) {
+        if (node instanceof final Instruction.Put value) {
             return refs(value.target(), value.key(), value.select());
         }
-        if (node instanceof final OutputNode.Remove value) {
+        if (node instanceof final Instruction.Remove value) {
             return refs(value.target(), value.key());
         }
-        if (node instanceof final OutputNode.Clear value) {
+        if (node instanceof final Instruction.Clear value) {
             return refs(value.target());
         }
         return List.of();
@@ -498,11 +498,11 @@ class WireFormCensusTest {
     }
 
     /// Every instruction, at every depth: a holder's branches are instructions too.
-    private static void collect(final List<OutputNode> body, final List<OutputNode> into) {
-        for (final OutputNode node : body) {
+    private static void collect(final List<Instruction> body, final List<Instruction> into) {
+        for (final Instruction node : body) {
             into.add(node);
             if (node instanceof final Holder holder) {
-                for (final List<OutputNode> branch : holder.bodies()) {
+                for (final List<Instruction> branch : holder.bodies()) {
                     collect(branch, into);
                 }
             }

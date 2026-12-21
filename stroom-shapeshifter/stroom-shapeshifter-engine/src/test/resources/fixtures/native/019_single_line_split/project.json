@@ -2,8 +2,8 @@
  "name": "019_single_line_split",
  "version": 3,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "auto"
  },
  "templates": [
@@ -17,9 +17,9 @@
     }
    ],
    "match": "source",
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -73,7 +73,7 @@
           ]
          },
          "mode": "root",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -88,13 +88,13 @@
    "match": {
     "delimiter": {
      "delimiter": ",",
-     "container_start": "\"",
-     "container_end": "\""
+     "container-start": "\"",
+     "container-end": "\""
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "captures": [
     {
@@ -115,9 +115,9 @@
      "delimiter": "|"
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": 1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": 1
    },
    "body": [
     {
@@ -137,7 +137,7 @@
           ]
          },
          "mode": "auto_0",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]
@@ -152,13 +152,13 @@
    "match": {
     "delimiter": {
      "delimiter": ",",
-     "container_start": "\"",
-     "container_end": "\""
+     "container-start": "\"",
+     "container-end": "\""
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -177,12 +177,12 @@
               "parts": [
                {
                 "capture": {
-                 "var_id": "heading",
+                 "var-id": "heading",
                  "group": 0,
-                 "match_index": {
+                 "match-index": {
                   "index": 0,
-                  "is_offset": false,
-                  "is_last": false,
+                  "is-offset": false,
+                  "is-last": false,
                   "function": "matchCount"
                  }
                 }
@@ -232,9 +232,9 @@
      "delimiter": "|"
     }
    },
-   "match_limits": {
-    "min_match": 0,
-    "max_match": -1
+   "match-limits": {
+    "min-match": 0,
+    "max-match": -1
    },
    "body": [
     {
@@ -254,7 +254,7 @@
           ]
          },
          "mode": "auto_1",
-         "max_depth": 64
+         "max-depth": 64
         }
        }
       ]

@@ -60,17 +60,17 @@ public final class ShapeshifterTreeStories {
             {
              "name": "trees",
              "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000010", "name": "source", "match": "source",
                "body": []},
               {"id": "00000000-0000-0000-0000-000000000011", "name": "kv",
-               "match": {"pattern": {"sequence": [{"take_while": "[a-z]"},
-                 {"tag": "="}, {"take_until": "\\\\n"}, {"tag": "\\\\n"}]}},
+               "match": {"pattern": {"sequence": [{"take-while": "[a-z]"},
+                 {"tag": "="}, {"take-until": "\\\\n"}, {"tag": "\\\\n"}]}},
                "body": []},
               {"id": "00000000-0000-0000-0000-000000000012", "name": "colon",
-               "match": {"pattern": {"sequence": [{"take_while": "[a-z]"},
-                 {"tag": ":"}, {"take_until": "\\\\n"}, {"tag": "\\\\n"}]}},
+               "match": {"pattern": {"sequence": [{"take-while": "[a-z]"},
+                 {"tag": ":"}, {"take-until": "\\\\n"}, {"tag": "\\\\n"}]}},
                "body": []}
              ]
             }""";
@@ -150,11 +150,11 @@ public final class ShapeshifterTreeStories {
                     play.expect(play.querySelectorAll(NODE_MARK).first()).toHaveClass("mark--node");
                     play.expect(play.querySelectorAll(NODE_MARK).first()).not().toHaveAttribute("style");
                     // Pointing at another shows it instead, and leaving it shows the chosen again
-                    play.hover(node(play, "^take_while \\[a-z\\]"));
+                    play.hover(node(play, "^take-while \\[a-z\\]"));
                     play.waitFor(() -> play.expect(play.querySelectorAll(NODE_MARK).first().textContent())
                             .toEqual("host"));
                     play.expect(play.querySelectorAll(NODE_MARK).nth(1).textContent()).toEqual("level");
-                    play.unhover(node(play, "^take_while \\[a-z\\]"));
+                    play.unhover(node(play, "^take-while \\[a-z\\]"));
                     play.waitFor(() -> play.expect(play.querySelectorAll(NODE_MARK).first().textContent())
                             .toEqual("="));
                     // A click on the chosen node's mark lets it go, as a click on a regex's group
@@ -181,7 +181,7 @@ public final class ShapeshifterTreeStories {
                     play.expect(play.querySelector(".sample__read .mark--gap[title^='Stopped here']"))
                             .not().toHaveClass("mark--tried");
                     // The run that got furthest is drawn, and its node is there to point at
-                    play.hover(node(play, "^take_while \\[a-z\\]"));
+                    play.hover(node(play, "^take-while \\[a-z\\]"));
                     play.waitFor(() -> play.expect(play.querySelectorAll(NODE_MARK).first().textContent())
                             .toEqual("host"));
                     // The mark is the tree's that stopped: another template's tree, which matches,
@@ -230,7 +230,7 @@ public final class ShapeshifterTreeStories {
                     play.type(play.getByLabelText(ADD), ";[[0-9]+");
                     play.keyboard("{Enter}");
                     play.waitFor(() -> play.expect(node(play, "^tag \";\"$")).toBeVisible());
-                    play.expect(node(play, "^take_while \\[0-9\\]")).toHaveAttribute("aria-selected", "true");
+                    play.expect(node(play, "^take-while \\[0-9\\]")).toHaveAttribute("aria-selected", "true");
                     play.expect(play.getByLabelText(ADD)).toHaveValue("");
                     play.expect(play.getByLabelText(ADD)).toHaveFocus();
                     // Both after the tag, in order
@@ -302,7 +302,7 @@ public final class ShapeshifterTreeStories {
     private static RestReply explode(final RecordedRequest request) {
         return request.getBody().contains(";[0-9]+")
                 ? RestReply.json("{\"text\": " + ShapeshifterEditorStories.asJsonString("""
-                {"sequence": [{"tag": ";"}, {"take_while": "[0-9]"}]}""") + "}")
+                {"sequence": [{"tag": ";"}, {"take-while": "[0-9]"}]}""") + "}")
                 : RestReply.of(400, "text/plain", "Not the fragment the story types");
     }
 
@@ -325,7 +325,7 @@ public final class ShapeshifterTreeStories {
         ShapeshifterEditorStories.selectTemplate(play, template);
         play.waitFor(() -> play.expect(play.querySelector(ShapeshifterEditorStories.MATCH_CHIP)).not().toBeNull());
         play.click(play.querySelector(".template-strip__match-open"));
-        play.waitFor(() -> play.expect(node(play, "^take_while \\[a-z\\]")).toBeVisible());
+        play.waitFor(() -> play.expect(node(play, "^take-while \\[a-z\\]")).toBeVisible());
     }
 
     private static Query node(final Play play, final String pattern) {

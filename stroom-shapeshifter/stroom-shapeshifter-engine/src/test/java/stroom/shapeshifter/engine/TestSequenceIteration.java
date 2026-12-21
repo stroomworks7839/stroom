@@ -87,7 +87,7 @@ class TestSequenceIteration {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "item", "body": [
                   {"text": "<i>"},
-                  {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "item", "group": 0}}]}},
                   {"text": "</i>"}]}}
                 """;
         assertThat(run(config(epilogue, APPEND_FIELD), "a\nb\nc\n"))
@@ -118,8 +118,8 @@ class TestSequenceIteration {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "at", "body": [
                   {"value-of": {"parts": [
-                     {"capture": {"var_id": "field", "group": 0,
-                       "match_index": {"var_ref": "at"}}},
+                     {"capture": {"var-id": "field", "group": 0,
+                       "match-index": {"var-ref": "at"}}},
                      {"text": ","}]}}]}}
                 """;
         assertThat(run(config(epilogue, record), "x\ny\nz\n")).isEqualTo("x,y,z,");
@@ -130,7 +130,7 @@ class TestSequenceIteration {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "item", "body": [
                   {"if": {"test": {"is-first": {}}, "then": [{"text": "["}]}},
-                  {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "item", "group": 0}}]}},
                   {"if": {"test": {"is-last": {}}, "then": [{"text": "]"}]}},
                   {"if": {"test": {"not": {"is-last": {}}}, "then": [{"text": ","}]}}]}}
                 """;
@@ -164,7 +164,7 @@ class TestSequenceIteration {
                    "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
                    "captures": [{"name": "never", "select": {"group": 2}}],
                    "body": [{"insert": {"name": "items", "position": 1, "select": {"parts": [
-                      {"capture": {"var_id": "never", "group": 0}}]}}}]}]}
+                      {"capture": {"var-id": "never", "group": 0}}]}}}]}]}
                 """;
         assertThat(run(json, "a\nb\n")).isEqualTo("0");
     }
@@ -189,7 +189,7 @@ class TestSequenceIteration {
                    "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
                    "captures": [{"name": "never", "select": {"group": 2}}],
                    "body": [{"append": {"name": "items", "select": {"parts": [
-                      {"capture": {"var_id": "never", "group": 0}}]}}}]}]}
+                      {"capture": {"var-id": "never", "group": 0}}]}}}]}]}
                 """;
         assertThat(run(json, "a\nb\n")).isEmpty();
     }
@@ -198,12 +198,12 @@ class TestSequenceIteration {
     void nestedIterationsShadowRatherThanOverwrite() {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "outer", "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "outer", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "outer", "group": 0}}]}},
                   {"text": "("},
                   {"for-each": {"select": "items", "as": "inner", "body": [
-                     {"value-of": {"parts": [{"capture": {"var_id": "inner", "group": 0}}]}}]}},
+                     {"value-of": {"parts": [{"capture": {"var-id": "inner", "group": 0}}]}}]}},
                   {"text": ")"},
-                  {"value-of": {"parts": [{"capture": {"var_id": "outer", "group": 0}}]}}]}}
+                  {"value-of": {"parts": [{"capture": {"var-id": "outer", "group": 0}}]}}]}}
                 """;
         assertThat(run(config(epilogue, APPEND_FIELD), "a\nb\n"))
                 .isEqualTo("a(ab)ab(ab)b");
@@ -230,19 +230,19 @@ class TestSequenceIteration {
     void collectionsOutgrowingTheLimitStopTheRun() {
         // Fatal rather than truncate-and-warn: a summary missing its tail is a wrong answer
         // that looks right, which is worse than one that does not arrive.
-        final String json = withSource("\"max_sequence_entries\": 3", "{\"text\": \"\"}");
+        final String json = withSource("\"max-sequence-entries\": 3", "{\"text\": \"\"}");
         final List<Message> messages = messagesFrom(json, "a\nb\nc\nd\n");
         assertThat(messages)
                 .anyMatch(m -> m.severity() == Severity.FATAL
                                && m.text().contains("items")
-                               && m.text().contains("max_sequence_entries (3)"));
+                               && m.text().contains("max-sequence-entries (3)"));
     }
 
     @Test
     void collectionsInsideTheLimitAreUntouched() {
         // The limit bounds the run's collections together (design 35 §11): three items and
         // three fields is six elements.
-        final String json = withSource("\"max_sequence_entries\": 6",
+        final String json = withSource("\"max-sequence-entries\": 6",
                 "{\"value-of\": {\"parts\": [{\"size\": {\"of\": \"items\"}}]}}");
         assertThat(messagesFrom(json, "a\nb\nc\n"))
                 .noneMatch(m -> m.severity() == Severity.FATAL);
@@ -250,7 +250,7 @@ class TestSequenceIteration {
 
     @Test
     void orderedRootAccumulatesNormally() {
-        final String json = withSource("\"buffer_size\": 8",
+        final String json = withSource("\"buffer-size\": 8",
                 "{\"value-of\": {\"parts\": [{\"size\": {\"of\": \"items\"}}]}}");
         assertThat(messagesFrom(json, "aaaa\nbbbb\n"))
                 .noneMatch(m -> m.severity() == Severity.FATAL);
@@ -265,18 +265,18 @@ class TestSequenceIteration {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "e", "body": [
                   {"if": {"test": {"not": {"exists": {"select": {"parts": [{"get": {"of": "by_value",
-                       "key": {"parts": [{"capture": {"var_id": "e", "group": 0}}]}}}]}}}},
+                       "key": {"parts": [{"capture": {"var-id": "e", "group": 0}}]}}}]}}}},
                    "then": [{"put": {"name": "by_value",
-                       "key": {"parts": [{"capture": {"var_id": "e", "group": 0}}]},
-                       "select": {"parts": [{"capture": {"var_id": "empty", "group": 0}}]}}}]}},
+                       "key": {"parts": [{"capture": {"var-id": "e", "group": 0}}]},
+                       "select": {"parts": [{"capture": {"var-id": "empty", "group": 0}}]}}}]}},
                   {"append": {"target": {"parts": [{"get": {"of": "by_value",
-                       "key": {"parts": [{"capture": {"var_id": "e", "group": 0}}]}}}]},
+                       "key": {"parts": [{"capture": {"var-id": "e", "group": 0}}]}}}]},
                      "select": {"parts": [{"function": {"name": "index"}}]}}}]}},
                 {"value-of": {"parts": [{"size": {"of": {"parts": [{"get": {"of": "by_value", "key": "%s"}}]}}}]}},
                 {"text": ":"},
                 {"for-each": {"select": {"parts": [{"get": {"of": "by_value", "key": "%s"}}]}, "as": "h", "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "field", "group": 0,
-                     "match_index": {"var_ref": "h"}}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "field", "group": 0,
+                     "match-index": {"var-ref": "h"}}}]}},
                   {"text": ","}]}}
                 """.formatted(wanted, wanted);
         return run(config(epilogue, APPEND_FIELD), "a\nb\na\nc\n");
@@ -301,7 +301,7 @@ class TestSequenceIteration {
     void aWalkOverOneValueRunsOnce() {
         final String epilogue = """
                 {"for-each": {"select": {"parts": [{"get": {"of": "items", "key": "1"}}]}, "as": "v", "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "v", "group": 0}}]}},
                   {"value-of": {"parts": [{"function": {"name": "position"}}]}},
                   {"value-of": {"parts": [{"function": {"name": "last"}}]}},
                   {"text": ","}]}}
@@ -332,7 +332,7 @@ class TestSequenceIteration {
                 {"put": {"name": "by_value", "key": "k", "select": {"parts": [{"text": "x"}]}}},
                 {"put": {"name": "by_value", "key": "j", "select": {"parts": [{"text": "y"}]}}},
                 {"for-each": {"select": {"parts": [{"each": {"of": "by_value"}}]}, "as": "v", "body": [
-                  {"value-of": {"parts": [{"size": {"of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}}}]}},
+                  {"value-of": {"parts": [{"size": {"of": {"parts": [{"capture": {"var-id": "v", "group": 0}}]}}}]}},
                   {"text": ","}]}}
                 """;
         assertThat(run(config(epilogue, APPEND_FIELD), "a\n")).isEqualTo("2,");
@@ -352,7 +352,7 @@ class TestSequenceIteration {
                 : "\"" + of + "\"";
         return """
                 {"for-each": {"select": {"parts": [{"each": {"of": %s}}]}, "as": "v", "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "v", "group": 0}}]}},
                   {"text": ","}]}}
                 """.formatted(spelt);
     }
@@ -377,9 +377,9 @@ class TestSequenceIteration {
                        "mode": "doc"}},
                      {"for-each": {"select": "items", "as": "e", "body": [
                        {"put": {"name": "by_cat",
-                           "key": {"parts": [{"capture": {"var_id": "cat", "group": 0,
-                              "match_index": {"function": "index"}}}]},
-                           "select": {"parts": [{"capture": {"var_id": "empty", "group": 0}}]}}}]}}]},
+                           "key": {"parts": [{"capture": {"var-id": "cat", "group": 0,
+                              "match-index": {"function": "index"}}}]},
+                           "select": {"parts": [{"capture": {"var-id": "empty", "group": 0}}]}}}]}}]},
                   {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "doc",
                    "match": {"regex": {"pattern": "(?:(x)|y)\\n"}},
                    "captures": [{"name": "cat", "select": {"group": 1}}],
@@ -413,8 +413,8 @@ class TestSequenceIteration {
               {"value-of": {"parts": [{"function": {"name": "groupSize"}}]}},
               {"text": "("},
               {"for-each": {"select": "group()", "as": "i", "body": [
-                 {"value-of": {"parts": [{"capture": {"var_id": "field", "group": 0,
-                    "match_index": {"var_ref": "i"}}}]}}]}},
+                 {"value-of": {"parts": [{"capture": {"var-id": "field", "group": 0,
+                    "match-index": {"var-ref": "i"}}}]}}]}},
               {"text": ") "}]}}
             """;
 
@@ -433,8 +433,8 @@ class TestSequenceIteration {
                 + "{\"function\": {\"name\": \"matchCount\"}}]}}}";
         final String body = """
                 {"for-each-group": {"select": "items",
-                  "group_by": {"parts": [{"capture": {"var_id": "field", "group": 0,
-                     "match_index": {"function": "index"}}}]},
+                  "group-by": {"parts": [{"capture": {"var-id": "field", "group": 0,
+                     "match-index": {"function": "index"}}}]},
                   "body": [
                     {"value-of": {"parts": [{"function": {"name": "groupKey"}}]}},
                     {"text": "="},
@@ -473,8 +473,8 @@ class TestSequenceIteration {
                      {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                        "mode": "doc"}},
                      {"for-each-group": {"select": "items",
-                       "group_by": {"parts": [{"capture": {"var_id": "cat", "group": 0,
-                          "match_index": {"function": "index"}}}]},
+                       "group-by": {"parts": [{"capture": {"var-id": "cat", "group": 0,
+                          "match-index": {"function": "index"}}}]},
                        "body": [
                        {"text": "["},
                        {"value-of": {"parts": [{"function": {"name": "groupKey"}}]}},
@@ -498,7 +498,7 @@ class TestSequenceIteration {
         // it — the same mistake as reading a position in a sort key (phase 4 audit).
         final String body = """
                 {"for-each-group": {"select": "items",
-                  "group_by": {"parts": [{"function": {"name": "groupKey"}}]},
+                  "group-by": {"parts": [{"function": {"name": "groupKey"}}]},
                   "body": []}}
                 """;
         assertThat(Shapeshifter.compile(ProjectReader.read(config(body, APPEND_FIELD))).warnings())
@@ -555,14 +555,14 @@ class TestSequenceIteration {
     private static String sortedBy(final String sortKeys, final String input) {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "item", "sort": [%s], "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "item", "group": 0}}]}},
                   {"text": ","}]}}
                 """.formatted(sortKeys);
         return run(config(epilogue, APPEND_FIELD), input);
     }
 
     private static final String BY_ITEM =
-            "{\"by\": {\"parts\": [{\"capture\": {\"var_id\": \"item\", \"group\": 0}}]}}";
+            "{\"by\": {\"parts\": [{\"capture\": {\"var-id\": \"item\", \"group\": 0}}]}}";
 
     @Test
     void anUncastKeyOrdersByStringForm() {
@@ -632,7 +632,7 @@ class TestSequenceIteration {
         final String key = "{\"by\": {\"parts\": [{\"function\": {\"name\": \"position\"}}]}}";
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "item", "sort": [%s], "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}}]}}
+                  {"value-of": {"parts": [{"capture": {"var-id": "item", "group": 0}}]}}]}}
                 """.formatted(key);
         final var compiled = Shapeshifter.compile(ProjectReader.read(config(epilogue, APPEND_FIELD)));
         assertThat(compiled.warnings())
@@ -643,8 +643,8 @@ class TestSequenceIteration {
     void sortKeyReadingTheIndexDrawsNothing() {
         // index() names the record, which is known before any comparison, and is how a key
         // reaches a parallel list.
-        final String key = "{\"by\": {\"parts\": [{\"capture\": {\"var_id\": \"field\","
-                + " \"group\": 0, \"match_index\": {\"function\": \"index\"}}}]}}";
+        final String key = "{\"by\": {\"parts\": [{\"capture\": {\"var-id\": \"field\","
+                + " \"group\": 0, \"match-index\": {\"function\": \"index\"}}}]}}";
         final String epilogue = """
                 {"for-each": {"select": "items", "sort": [%s], "body": []}}
                 """.formatted(key);
@@ -656,8 +656,8 @@ class TestSequenceIteration {
     @Test
     void sortKeyCanReadAParallelListAtTheSameEntry() {
         // The key is evaluated with index() bound, so it can order by a sibling field.
-        final String key = "{\"by\": {\"parts\": [{\"capture\": {\"var_id\": \"field\","
-                + " \"group\": 0, \"match_index\": {\"function\": \"index\"}}}]},"
+        final String key = "{\"by\": {\"parts\": [{\"capture\": {\"var-id\": \"field\","
+                + " \"group\": 0, \"match-index\": {\"function\": \"index\"}}}]},"
                 + " \"as\": \"number\"}";
         assertThat(sortedBy(key, "9\n10\n2\n")).isEqualTo("2,9,10,");
     }
@@ -726,9 +726,9 @@ class TestSequenceIteration {
         // What distinct-values used to do, as a declared set filled by a walk (design 35 §5).
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "v", "body": [
-                  {"put": {"name": "seen", "select": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}}}]}},
+                  {"put": {"name": "seen", "select": {"parts": [{"capture": {"var-id": "v", "group": 0}}]}}}]}},
                 {"for-each": {"select": "seen", "as": "s", "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "s", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "s", "group": 0}}]}},
                   {"text": ","}]}}
                 """;
         assertThat(run(config(epilogue, APPEND_FIELD), "b\na\nb\nc\na\n")).isEqualTo("b,a,c,");
@@ -742,7 +742,7 @@ class TestSequenceIteration {
                   "delimiter": ",", "name": "parts"}},
                 {"for-each": {"select": "parts", "as": "p", "body": [
                   {"text": "<"},
-                  {"value-of": {"parts": [{"capture": {"var_id": "p", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "p", "group": 0}}]}},
                   {"text": ">"}]}}
                 """;
         assertThat(run(config(bindThenWalk, APPEND_FIELD), "x\n")).isEqualTo("<a><b><c>");
@@ -804,7 +804,7 @@ class TestSequenceIteration {
     @Test
     void readingAListWhereTextIsWantedIsRefused() {
         // A collection has no text form; the read that used to be bare is last(l).
-        final String epilogue = "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"items\", \"group\": 0}}]}}";
+        final String epilogue = "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"items\", \"group\": 0}}]}}";
         assertThatThrownBy(() -> Shapeshifter.compile(
                 ProjectReader.read(config(epilogue, APPEND_FIELD))))
                 .isInstanceOf(ConfigException.class)
@@ -831,8 +831,8 @@ class TestSequenceIteration {
     @Test
     void anIndexReferenceOutsideAnIterationDrawsItToo() {
         final String json = config("{\"text\": \"\"}",
-                "{\"value-of\": {\"parts\": [{\"capture\": {\"var_id\": \"field\","
-                + " \"group\": 0, \"match_index\": {\"function\": \"index\"}}}]}}");
+                "{\"value-of\": {\"parts\": [{\"capture\": {\"var-id\": \"field\","
+                + " \"group\": 0, \"match-index\": {\"function\": \"index\"}}}]}}");
         assertThat(Shapeshifter.compile(ProjectReader.read(json)).warnings())
                 .anyMatch(m -> m.text().contains("index() outside any for-each"));
     }
@@ -843,7 +843,7 @@ class TestSequenceIteration {
         // is walking terminates. The alternative is a loop that never ends.
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "item", "body": [
-                  {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "item", "group": 0}}]}},
                   {"append": {"name": "items", "select": {"parts": [{"text": "extra"}]}}}]}}
                 """;
         assertThat(run(config(epilogue, APPEND_FIELD), "a\nb\n")).isEqualTo("ab");
@@ -876,7 +876,7 @@ class TestSequenceIteration {
                   "delimiter": ",", "name": "p"}},
                 {"for-each": {"select": "p", "as": "t", "body": [
                    {"text": "<t>"},
-                   {"value-of": {"parts": [{"capture": {"var_id": "t", "group": 0}}]}},
+                   {"value-of": {"parts": [{"capture": {"var-id": "t", "group": 0}}]}},
                    {"text": "</t>"}]}},
                 {"text": "</r>"}""";
         assertThat(run(config("{\"text\": \"\"}", body), "a,b\n\nc\n"))
@@ -891,9 +891,9 @@ class TestSequenceIteration {
         final String epilogue = """
                 {"for-each": {"select": "items", "as": "item", "body": [
                   {"text": "<r>"},
-                  {"number": {"select": [{"parts": [{"capture": {"var_id": "item", "group": 0}}]}],
+                  {"number": {"select": [{"parts": [{"capture": {"var-id": "item", "group": 0}}]}],
                     "name": "n"}},
-                  {"value-of": {"parts": [{"capture": {"var_id": "n", "group": 0}}]}},
+                  {"value-of": {"parts": [{"capture": {"var-id": "n", "group": 0}}]}},
                   {"text": "</r>"}]}}
                 """;
         assertThat(run(config(epilogue, APPEND_FIELD), "12\nxx\n34\n"))

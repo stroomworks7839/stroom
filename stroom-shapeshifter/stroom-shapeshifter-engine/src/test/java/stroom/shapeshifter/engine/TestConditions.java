@@ -47,7 +47,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/// A template's `conditions` (design 51 §6.3): a condition inside the match, which a match must hold to
+/// A template's `conditions` (design 51 §6.3): a condition beside the match, which a match must hold to
 /// be one, under every dispatch strategy and over bytes and records alike.
 class TestConditions {
 
@@ -78,7 +78,7 @@ class TestConditions {
                  "body": [{"apply-templates": {"select": GROUP1, "mode": "m", "dispatch": "DISPATCH"}},
                           {"text": "\\n"}]},
                 {"id": "KV", "name": "kv", "mode": "m",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "conditions": CONDITIONS},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}}, "conditions": CONDITIONS,
                  "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": "#"},
                           {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
@@ -91,7 +91,7 @@ class TestConditions {
     private static String project(final String templates) {
         return """
                 {"name": "conditions", "version": 5,
-                 "source": {"buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 4096, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -111,7 +111,7 @@ class TestConditions {
     }
 
     private static String variable(final String name) {
-        return "{\"parts\": [{\"capture\": {\"var_id\": \"" + name + "\"}}]}";
+        return "{\"parts\": [{\"capture\": {\"var-id\": \"" + name + "\"}}]}";
     }
 
     private static CompiledProject compile(final String config) {
@@ -175,7 +175,7 @@ class TestConditions {
     void conditionsAtTheRootDecideEachRecordOfTheStream() {
         final String config = project("""
                 {"id": "KV", "name": "kv", "mode": "lines",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+)\\\\n"}, "conditions": CONDITIONS},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+)\\\\n"}}, "conditions": CONDITIONS,
                  "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "lines",
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
@@ -236,8 +236,8 @@ class TestConditions {
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "field", "mode": "field",
                  "match": {"delimiter": {"delimiter": ","}}, "body": [{"text": "f"}]},
                 {"id": "00000000-0000-0000-0000-000000000004", "name": "flag", "mode": "flag",
-                 "match": {"all": {}, "conditions": {"test": {"eq": {"left": {"ref": {"parts": [{"function":
-                   {"name": "matchCount"}}]}}, "right": {"value": 1}}}}},
+                 "match": {"all": {}}, "conditions": {"test": {"eq": {"left": {"ref": {"parts": [{"function":
+                   {"name": "matchCount"}}]}}, "right": {"value": 1}}}},
                  "body": [{"text": "F"}]}
                 """);
         assertThat(run(config, "a,b,c\n")).isEqualTo("fffF1");
@@ -253,8 +253,8 @@ class TestConditions {
                  "captures": [{"name": "flag", "select": {"group": 1}}],
                  "body": [{"apply-templates": {"select": GROUP2, "mode": "m"}}, {"text": "\\n"}]},
                 {"id": "KV", "name": "kv", "mode": "m",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"},
-                           "conditions": {"test": {"eq": {"left": {"ref": FLAG}, "right": {"value": "on"}}}}},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}},
+                 "conditions": {"test": {"eq": {"left": {"ref": FLAG}, "right": {"value": "on"}}}},
                  "body": [{"text": "K"}, {"value-of": GROUP2}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",
                  "match": {"regex": {"pattern": "([^;]*);"}},
@@ -304,12 +304,12 @@ class TestConditions {
         final String config = project("""
                 {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "lines",
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
-                 "body": [{"call": {"function": "json", "select": [GROUP1], "name": "events"}},
+                 "body": [{"read": {"format": "json", "select": [GROUP1], "name": "events"}},
                           {"apply-templates": {"select": EVENTS, "dispatch": "DISPATCH", "mode": "events"}},
                           {"text": "\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "a", "mode": "events",
-                 "match": {"path": {},
-                           "conditions": {"test": {"eq": {"left": {"ref": KIND}, "right": {"value": "a"}}}}},
+                 "match": {"path": {}},
+                 "conditions": {"test": {"eq": {"left": {"ref": KIND}, "right": {"value": "a"}}}},
                  "body": [{"text": "A"}, {"value-of": V}, {"text": "#"},
                           {"value-of": {"parts": [{"function": {"name": "matchCount"}}]}}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "b", "mode": "events",
@@ -332,13 +332,12 @@ class TestConditions {
                  "declarations": [{"name": "name", "type": "scalar"}],
                  "match": {"regex": {"pattern": "(\\\\S+) ([^\\\\n]*)\\\\n"}},
                  "captures": [{"name": "name", "select": {"group": 1}}],
-                 "body": [{"call": {"function": "json", "select": [GROUP2], "encoding": "utf-8", "name": "events"}},
+                 "body": [{"read": {"format": "json", "select": [GROUP2], "encoding": "utf-8", "name": "events"}},
                           {"apply-templates": {"select": EVENTS, "mode": "events"}}, {"text": "\\n"}]},
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "same", "mode": "events",
-                 "match": {"path": {},
-                           "conditions": {"test": {"and": [
+                 "match": {"path": {}}, "conditions": {"test": {"and": [
                                {"eq": {"left": {"ref": N}, "right": {"ref": NAME}}},
-                               {"eq": {"left": {"ref": N}, "right": {"value": "café"}}}]}}},
+                               {"eq": {"left": {"ref": N}, "right": {"value": "café"}}}]}},
                  "body": [{"text": "same"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "differs", "mode": "events",
                  "match": "path", "body": [{"text": "differs"}]}
@@ -362,15 +361,15 @@ class TestConditions {
                 {"id": "00000000-0000-0000-0000-000000000012", "name": "digits", "mode": "lines",
                  "match": {"regex": {"pattern": "(\\\\d+);"}}, "body": [{"text": "D;"}]},
                 {"id": "00000000-0000-0000-0000-000000000013", "name": "word", "mode": "lines",
-                 "match": {"regex": {"pattern": "([a-z]+)"},
-                           "conditions": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"value": "abcdefgh"}}}}},
+                 "match": {"regex": {"pattern": "([a-z]+)"}},
+                 "conditions": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"value": "abcdefgh"}}}},
                  "body": [{"text": "W"}, {"value-of": GROUP1}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000014", "name": "letter", "mode": "lines",
                  "match": {"regex": {"pattern": "([a-z])"}},
                  "body": [{"text": "L"}, {"value-of": GROUP1}, {"text": ";"}]},
                 {"id": "00000000-0000-0000-0000-000000000015", "name": "semicolon", "mode": "lines",
                  "match": {"regex": {"pattern": ";"}}, "body": []}
-                """).replace("\"buffer_size\": 4096", "\"buffer_size\": 16");
+                """).replace("\"buffer-size\": 4096", "\"buffer-size\": 16");
         assertThat(run(config, "0123456789;abcdefgh;")).isEqualTo("D;Wabcdefgh;");
     }
 
@@ -448,9 +447,10 @@ class TestConditions {
                 "fetch"))), IMPURE))
                 .isInstanceOf(ConfigException.class)
                 .hasMessageStartingWith("Template 'kv' lets call in its conditions, calling 'fetch', which is impure:");
-        assertThatThrownBy(() -> compile(tokens("strict", let.replace("FN", "json"))))
+        final String read = let.replace("{\"call\": {\"function\": \"FN\"", "{\"read\": {\"format\": \"json\"");
+        assertThatThrownBy(() -> compile(tokens("strict", read)))
                 .isInstanceOf(ConfigException.class)
-                .hasMessageStartingWith("Template 'kv' lets call in its conditions, a reader, whose events only an"
+                .hasMessageStartingWith("Template 'kv' lets read in its conditions, a reader, whose events only an"
                                         + " apply-templates dispatches or a for-each walks:");
         // A function that reads the run's context and changes nothing is allowed
         assertThat(Shapeshifter.compile(ProjectReader.read(tokens("strict",
@@ -493,7 +493,7 @@ class TestConditions {
                  "match": {"regex": {"pattern": "([^\\\\n]*)\\\\n"}},
                  "body": [{"apply-templates": {"select": GROUP1, "mode": "m", "dispatch": "DISPATCH"}}]},
                 {"id": "KV", "name": "kv", "mode": "m",
-                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}, "conditions": CONDITIONS},
+                 "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}}, "conditions": CONDITIONS,
                  "body": [WRITE, {"value-of": GROUP2}]},
                 {"id": "00000000-0000-0000-0000-000000000011", "name": "other", "mode": "m",PARAM
                  "match": {"regex": {"pattern": "([^;]*);"}},
@@ -554,8 +554,8 @@ class TestConditions {
                  "test": {"eq": {"left": {"ref": PREFIX}, "right": {"value": "VALUE"}}}}
                 """.replace("GROUP1", group(1)).replace("PREFIX", variable("prefix"));
         final String config = tokens("any", conditions.replace("VALUE", "ke"))
-                .replace("\"pattern\": \"([^;]*);\"}}", "\"pattern\": \"([^;]*);\"}, \"conditions\": "
-                                                       + conditions.replace("VALUE", "dr") + "}");
+                .replace("\"pattern\": \"([^;]*);\"}}", "\"pattern\": \"([^;]*);\"}}, \"conditions\": "
+                                                       + conditions.replace("VALUE", "dr"));
 
         assertThat(compile(config).warnings()).isEmpty();
         assertThat(run(config, "keep=1;drop=2;kept=3;\n")).isEqualTo("K1#1;Odrop=2;K3#2;\n");
@@ -575,14 +575,14 @@ class TestConditions {
     private static List<Message> fromTheDocument(final String document, final String other) {
         return compile("""
                 {"name": "conditions", "version": 5,
-                 "source": {"dispatch": "any", "buffer_size": 4096, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"dispatch": "any", "buffer-size": 4096, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "declarations": [{"name": "last", "type": "scalar"}, {"name": "file", "type": "bytes"}],
                    DOCUMENT},
                   {"id": "KV", "name": "kv",
-                   "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"},
-                             "conditions": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"ref": LAST}}}}},
+                   "match": {"regex": {"pattern": "(\\\\w+)=(\\\\w+);"}},
+                   "conditions": {"test": {"eq": {"left": {"ref": GROUP1}, "right": {"ref": LAST}}}},
                    "body": [{"value-of": GROUP2}]},
                   {"id": "00000000-0000-0000-0000-000000000011", "name": "other",
                    "match": {"regex": {"pattern": "([^;]*);"}},
@@ -651,13 +651,14 @@ class TestConditions {
     @Test
     void theDocumentsTemplateAndANamedTemplateAreRefusedConditions() {
         final String document = tokens("strict", KEEP).replace("\"match\": \"source\"",
-                "\"match\": {\"source\": {}, \"conditions\": " + KEEP + "}");
+                "\"match\": \"source\", \"conditions\": " + KEEP);
         assertThatThrownBy(() -> compile(document))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'source' has conditions, but it is the document's template, matched once, and has"
                             + " no match for conditions to test");
+        // A template with no match is called by name
         final String named = tokens("strict", KEEP).replace("\"match\": {\"regex\": {\"pattern\": \"([^;]*);\"}}",
-                "\"match\": {\"conditions\": " + KEEP + "}");
+                "\"conditions\": " + KEEP);
         assertThatThrownBy(() -> compile(named))
                 .isInstanceOf(ConfigException.class)
                 .hasMessage("Template 'other' has conditions, but no match for them to test: it is called by name");

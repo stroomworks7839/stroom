@@ -57,7 +57,7 @@ class TestPatternTree {
         return """
                 {
                   "name": "tree", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "ENC"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "ENC"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                      "match": "source",
@@ -95,8 +95,8 @@ class TestPatternTree {
     @Test
     void textAtomsConsumeWhatTheyMatch() {
         final String match = """
-                {"pattern": {"sequence": [{"tag": "id="}, {"take_while": "[0-9]", "label": "n"},
-                                          {"take_until": ";", "label": "rest"}, {"take_through": ";"}]}}""";
+                {"pattern": {"sequence": [{"tag": "id="}, {"take-while": "[0-9]", "label": "n"},
+                                          {"take-until": ";", "label": "rest"}, {"take-through": ";"}]}}""";
         assertThat(run(match, "id=42 more;tail", label("n"), "{\"text\": \"|\"}", label("rest")))
                 .isEqualTo("[42| more]");
     }
@@ -104,8 +104,8 @@ class TestPatternTree {
     @Test
     void takeUntilWithAMultiByteTerminatorIsALazyRunToALookahead() {
         final String match = """
-                {"pattern": {"sequence": [{"take_until": " pid=", "label": "msg"}, {"tag": " pid="},
-                                          {"take_while": "[0-9]", "label": "pid"}]}}""";
+                {"pattern": {"sequence": [{"take-until": " pid=", "label": "msg"}, {"tag": " pid="},
+                                          {"take-while": "[0-9]", "label": "pid"}]}}""";
         assertThat(run(match, "hello world pid=7", label("msg"), "{\"text\": \"/\"}", label("pid")))
                 .isEqualTo("[hello world/7]");
     }
@@ -113,7 +113,7 @@ class TestPatternTree {
     @Test
     void classesClassifyUnderTheEffectiveEncoding() {
         final String match = """
-                {"pattern": {"sequence": [{"take_while": "\\\\p{L}", "label": "word"}]}}""";
+                {"pattern": {"sequence": [{"take-while": "\\\\p{L}", "label": "word"}]}}""";
         assertThat(run(match, "café!", label("word"))).isEqualTo("[café]");
     }
 
@@ -145,8 +145,8 @@ class TestPatternTree {
     @Test
     void varintsReadSevenBitsAtATimeAndZigzagUndoesTheSign() {
         final String varint = """
-                {"sequence": [{"take_while": "[\\\\x80-\\\\xff]", "min": 0},
-                              {"take_while": "[\\\\x00-\\\\x7f]", "max": 1}], "label": "v", "as": "CAST"}""";
+                {"sequence": [{"take-while": "[\\\\x80-\\\\xff]", "min": 0},
+                              {"take-while": "[\\\\x00-\\\\x7f]", "max": 1}], "label": "v", "as": "CAST"}""";
         assertThat(raw("{\"pattern\": " + varint.replace("CAST", "varint") + "}", "ac02", label("v")))
                 .isEqualTo("[300]");
         assertThat(raw("{\"pattern\": " + varint.replace("CAST", "zigzag") + "}", "c701", label("v")))
@@ -156,7 +156,7 @@ class TestPatternTree {
     @Test
     void wrongWidthIsAbsentNotAWrongNumber() {
         final String match = """
-                {"pattern": {"sequence": [{"take_while": "[\\\\x00-\\\\xff]", "label": "n", "as": "uint32le"}]}}""";
+                {"pattern": {"sequence": [{"take-while": "[\\\\x00-\\\\xff]", "label": "n", "as": "uint32le"}]}}""";
         assertThat(raw(match, "010203", label("n"))).isEqualTo("[]");
     }
 
@@ -183,11 +183,11 @@ class TestPatternTree {
                            {"read": {"as": "bool8", "label": "b"}}, {"read": {"as": "position", "label": "p"}},
                            {"read": {"as": "float64le", "label": "d"}}]}""";
         final String patterns = """
-                {"parts": [{"pattern": {"sequence": [{"take_while": "[\\\\x80-\\\\xff]", "min": 0},
-                                                     {"take_while": "[\\\\x00-\\\\x7f]", "max": 1}],
+                {"parts": [{"pattern": {"sequence": [{"take-while": "[\\\\x80-\\\\xff]", "min": 0},
+                                                     {"take-while": "[\\\\x00-\\\\x7f]", "max": 1}],
                                         "label": "u", "as": "varint"}},
-                           {"pattern": {"sequence": [{"take_while": "[\\\\x80-\\\\xff]", "min": 0},
-                                                     {"take_while": "[\\\\x00-\\\\x7f]", "max": 1}],
+                           {"pattern": {"sequence": [{"take-while": "[\\\\x80-\\\\xff]", "min": 0},
+                                                     {"take-while": "[\\\\x00-\\\\x7f]", "max": 1}],
                                         "label": "z", "as": "zigzag"}},
                            {"pattern": {"sequence": [{"take": 2, "label": "w", "as": "uint16be"}, {"take": 1},
                                                      {"take": 1, "label": "b", "as": "bool8"},
@@ -353,7 +353,7 @@ class TestPatternTree {
     void labelInsideAFailedAlternativeDoesNotParticipate() {
         final String match = """
                 {"pattern": {"choice": [{"sequence": [{"tag": "3a", "label": "first"}, {"tag": "Q"}]},
-                                        {"take_while": "[0-9]", "label": "second"}]}}""";
+                                        {"take-while": "[0-9]", "label": "second"}]}}""";
         assertThat(run(match, "3abc", label("first"), "{\"text\": \"|\"}", label("second")))
                 .isEqualTo("[|3]");
     }
@@ -363,7 +363,7 @@ class TestPatternTree {
         final String match = """
                 {"pattern": {"sequence": [{"sequence": [{"tag": "x"}, {"tag": "y", "label": "inner"}],
                                            "label": "outer"},
-                                          {"regex": "([0-9]+)"}, {"take_while": "[a-z]", "label": "tail"}]}}""";
+                                          {"regex": "([0-9]+)"}, {"take-while": "[a-z]", "label": "tail"}]}}""";
         assertThat(run(match, "xy3abc", label("outer"), label("inner"), "{\"capture\": {\"group\": 3}}", label("tail")))
                 .as("outer is 1, inner 2, the regex's own group 3, tail 4").isEqualTo("[xyy3abc]");
     }

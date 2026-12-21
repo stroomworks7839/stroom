@@ -16,7 +16,7 @@
 
 package stroom.shapeshifter.engine.exec;
 
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.engine.graph.CompiledIndex;
 import stroom.shapeshifter.engine.graph.CompiledRef;
@@ -632,7 +632,7 @@ final class CompiledRefs {
                                      final MatchResult match,
                                      final int matchCount,
                                      final VarRegistry vars) {
-        final TypedValue value = context.var() == EngineVars.IMAGE
+        final TypedValue value = context.var() == EngineFunction.IMAGE
                 ? match.image()
                 : vars.frames().value(context.var());
         if (value == null) {

@@ -30,19 +30,19 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-/// What a reader's call costs where the author may not expect it, as the compile says it for the
+/// What a read costs where the author may not expect it, as the compile says it for the
 /// editor (design 51 M4, §5.4, step 5d): its events read again, or its reader decoding every field.
 class TestReaderNotes {
 
     private static final FormatRegistry FORMATS = FormatRegistry.builder().register(new JsonFormat()).build();
 
-    // A reader's call of the input as JSON, its events bound to `events`
+    // A read of the input as JSON, its events bound to `events`
     private static final String CALL = """
-            {"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}}""";
+            {"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}], "name": "events"}}""";
 
     // The dispatch of the reader's events into mode `records`
     private static final String DISPATCH = """
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]}, "mode": "records"}}""";
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]}, "mode": "records"}}""";
 
     // A walk of the reader's events, each item bound to `item`, with a body
     private static final String WALK = """
@@ -51,13 +51,13 @@ class TestReaderNotes {
     // The reader's events handed to the template `handed`, which dispatches them
     private static final String HAND_ON = """
             {"call-template": {"name": "handed", "with-param": [["rows", {"parts": [{"capture":
-              {"var_id": "events"}}]}]]}}""";
+              {"var-id": "events"}}]}]]}}""";
 
     private static final String HANDED = """
             ,
             {"id": "00000000-0000-0000-0000-000000000003", "name": "handed",
              "param": [{"name": "rows"}],
-             "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+             "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]},
                "mode": "records"}}]}""";
 
     // The document template's id
@@ -111,7 +111,7 @@ class TestReaderNotes {
     /// A call in the loop with its dispatch is a new call each time round, read once each.
     @Test
     void aCallInsideTheLoopIsReadOnceEachTime() {
-        final String inner = "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"get\": {\"of\":"
+        final String inner = "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"get\": {\"of\":"
                              + " \"item\", \"key\": \"payload\"}}]}], \"name\": \"inner\"}}, "
                              + DISPATCH.replace("events", "inner");
 
@@ -152,7 +152,7 @@ class TestReaderNotes {
     private static String project(final String body, final String more) {
         return """
                 {"name": "notes", "version": 5,
-                 "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": BODY},

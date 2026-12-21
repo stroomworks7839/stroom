@@ -2,8 +2,8 @@
   "name": "parquet_cities_walked",
   "version": 5,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "utf-8"
   },
   "templates": [
@@ -13,8 +13,8 @@
       "match": "source",
       "body": [
         {
-          "call": {
-            "function": "parquet",
+          "read": {
+            "format": "parquet",
             "select": [
               {
                 "parts": [

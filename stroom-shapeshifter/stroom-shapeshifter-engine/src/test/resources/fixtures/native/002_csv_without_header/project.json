@@ -2,8 +2,8 @@
   "name": "002_csv_without_header",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -66,9 +66,9 @@
                       "parts": [
                         {
                           "capture": {
-                            "var_id": null,
+                            "var-id": null,
                             "group": 1,
-                            "match_index": null
+                            "match-index": null
                           }
                         }
                       ]
@@ -129,8 +129,8 @@
       "match": {
         "delimiter": {
           "delimiter": ",",
-          "container_start": "\"",
-          "container_end": "\"",
+          "container-start": "\"",
+          "container-end": "\"",
           "escape": "\\"
         }
       },
@@ -175,7 +175,7 @@
               },
               {
                 "capture": {
-                  "var_id": "group2Text",
+                  "var-id": "group2Text",
                   "group": 0
                 }
               },

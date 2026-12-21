@@ -2,8 +2,8 @@
  "name": "modes_challenger",
  "version": 4,
  "source": {
-  "buffer_size": 100000,
-  "ignore_errors": false,
+  "buffer-size": 100000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -504,7 +504,7 @@
        },
        {
         "capture": {
-         "var_id": "stream",
+         "var-id": "stream",
          "group": 0
         }
        },
@@ -513,7 +513,7 @@
        },
        {
         "capture": {
-         "var_id": "eventid",
+         "var-id": "eventid",
          "group": 0
         }
        },
@@ -522,7 +522,7 @@
        },
        {
         "capture": {
-         "var_id": "time",
+         "var-id": "time",
          "group": 0
         }
        },
@@ -531,7 +531,7 @@
        },
        {
         "capture": {
-         "var_id": "user",
+         "var-id": "user",
          "group": 0
         }
        },

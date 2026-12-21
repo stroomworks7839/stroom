@@ -3,8 +3,8 @@
   "version": 3,
   "source": {
     "dispatch": "lax",
-    "buffer_size": 20000,
-    "ignore_errors": true,
+    "buffer-size": 20000,
+    "ignore-errors": true,
     "encoding": "auto"
   },
   "templates": [
@@ -190,9 +190,9 @@
         }
       ],
       "match": "source",
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "body": [
         {
@@ -210,15 +210,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "root",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -239,15 +239,15 @@
         "regex": {
           "pattern": "<Event[^>]*>(.+?)</Event>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1
       },
       "captures": [
         {
@@ -257,9 +257,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -274,15 +274,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "event_record",
+                    "var-id": "event_record",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "event_fields",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -291,15 +291,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "SystemTime",
+                    "var-id": "SystemTime",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "timestamp_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -308,15 +308,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "DataField_1",
+                    "var-id": "DataField_1",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "user_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -325,15 +325,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "DataField_3",
+                    "var-id": "DataField_3",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "client_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -342,15 +342,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "DataField_2",
+                    "var-id": "DataField_2",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "detail_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -359,15 +359,15 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": "DataField_1",
+                    "var-id": "DataField_1",
                     "group": 0,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
             },
             "mode": "detail_parse",
-            "max_depth": 64
+            "max-depth": 64
           }
         },
         {
@@ -377,9 +377,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "timestamp_truncate",
+                      "var-id": "timestamp_truncate",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -411,9 +411,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "ProviderName",
+                      "var-id": "ProviderName",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -445,9 +445,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "Computer",
+                      "var-id": "Computer",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -480,7 +480,7 @@
               },
               {
                 "capture": {
-                  "var_id": "timestamp_truncateText",
+                  "var-id": "timestamp_truncateText",
                   "group": 0
                 }
               },
@@ -489,7 +489,7 @@
               },
               {
                 "capture": {
-                  "var_id": "ProviderNameText",
+                  "var-id": "ProviderNameText",
                   "group": 0
                 }
               },
@@ -498,7 +498,7 @@
               },
               {
                 "capture": {
-                  "var_id": "ComputerText",
+                  "var-id": "ComputerText",
                   "group": 0
                 }
               },
@@ -521,9 +521,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -543,9 +543,9 @@
                             "parts": [
                               {
                                 "capture": {
-                                  "var_id": "EventID",
+                                  "var-id": "EventID",
                                   "group": 0,
-                                  "match_index": null
+                                  "match-index": null
                                 }
                               }
                             ]
@@ -569,9 +569,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -579,9 +579,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "domain_user_split_2",
+                            "var-id": "domain_user_split_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -589,9 +589,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "domain_user_split_1",
+                            "var-id": "domain_user_split_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -610,9 +610,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -634,9 +634,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "SecurityUserID",
+                            "var-id": "SecurityUserID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -657,9 +657,9 @@
                 "parts": [
                   {
                     "capture": {
-                      "var_id": "EventID",
+                      "var-id": "EventID",
                       "group": 0,
-                      "match_index": null
+                      "match-index": null
                     }
                   }
                 ]
@@ -692,7 +692,7 @@
               },
               {
                 "capture": {
-                  "var_id": "EventIDText",
+                  "var-id": "EventIDText",
                   "group": 0
                 }
               },
@@ -713,9 +713,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -737,9 +737,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -747,9 +747,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "domain_user_split_2",
+                            "var-id": "domain_user_split_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -757,9 +757,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "domain_user_split_1",
+                            "var-id": "domain_user_split_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -767,9 +767,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -788,9 +788,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -812,9 +812,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -822,9 +822,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -832,9 +832,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "domain_user_split_2",
+                            "var-id": "domain_user_split_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -842,9 +842,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "domain_user_split_1",
+                            "var-id": "domain_user_split_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -852,9 +852,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -873,9 +873,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -897,9 +897,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -907,9 +907,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -917,9 +917,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -927,9 +927,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -937,9 +937,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -947,9 +947,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -968,9 +968,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -992,9 +992,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1002,9 +1002,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1012,9 +1012,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1022,9 +1022,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_7",
+                            "var-id": "DataField_7",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1032,9 +1032,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_4",
+                            "var-id": "DataField_4",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1042,9 +1042,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_8",
+                            "var-id": "DataField_8",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1052,9 +1052,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1062,9 +1062,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1072,9 +1072,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_4",
+                            "var-id": "DataField_4",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1082,9 +1082,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_5",
+                            "var-id": "DataField_5",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1092,9 +1092,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_7",
+                            "var-id": "DataField_7",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1102,9 +1102,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_8",
+                            "var-id": "DataField_8",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1112,9 +1112,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_9",
+                            "var-id": "DataField_9",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1122,9 +1122,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_11",
+                            "var-id": "DataField_11",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1132,9 +1132,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_12",
+                            "var-id": "DataField_12",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1142,9 +1142,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_13",
+                            "var-id": "DataField_13",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1152,9 +1152,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1173,9 +1173,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1197,9 +1197,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1207,9 +1207,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_6",
+                            "var-id": "DataField_6",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1217,9 +1217,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1227,9 +1227,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1237,9 +1237,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_6",
+                            "var-id": "DataField_6",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1247,9 +1247,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_7",
+                            "var-id": "DataField_7",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1257,9 +1257,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_12",
+                            "var-id": "DataField_12",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1267,9 +1267,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_9",
+                            "var-id": "DataField_9",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1277,9 +1277,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1287,9 +1287,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1297,9 +1297,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_6",
+                            "var-id": "DataField_6",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1307,9 +1307,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_7",
+                            "var-id": "DataField_7",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1317,9 +1317,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_9",
+                            "var-id": "DataField_9",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1327,9 +1327,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_12",
+                            "var-id": "DataField_12",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1337,9 +1337,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_13",
+                            "var-id": "DataField_13",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1347,9 +1347,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1368,9 +1368,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1392,9 +1392,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1402,9 +1402,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1412,9 +1412,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1422,9 +1422,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1432,9 +1432,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_4",
+                            "var-id": "DataField_4",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1442,9 +1442,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1452,9 +1452,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1462,9 +1462,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1472,9 +1472,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_4",
+                            "var-id": "DataField_4",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1482,9 +1482,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_5",
+                            "var-id": "DataField_5",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1492,9 +1492,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1513,9 +1513,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1537,9 +1537,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "ProviderName",
+                            "var-id": "ProviderName",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1547,9 +1547,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1568,9 +1568,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1592,9 +1592,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1602,9 +1602,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1612,9 +1612,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "reason_extract",
+                            "var-id": "reason_extract",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1622,9 +1622,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "client_address",
+                            "var-id": "client_address",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1632,9 +1632,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1653,9 +1653,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1677,9 +1677,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1687,9 +1687,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1697,9 +1697,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "connection_method",
+                            "var-id": "connection_method",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1707,9 +1707,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "client_address",
+                            "var-id": "client_address",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1717,9 +1717,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1738,9 +1738,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1762,9 +1762,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1772,9 +1772,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1782,9 +1782,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1792,9 +1792,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1802,9 +1802,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_1",
+                            "var-id": "DataField_1",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1812,9 +1812,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_2",
+                            "var-id": "DataField_2",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1822,9 +1822,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "DataField_3",
+                            "var-id": "DataField_3",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1832,9 +1832,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1853,9 +1853,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1877,9 +1877,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1898,9 +1898,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -1922,9 +1922,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "application_name",
+                            "var-id": "application_name",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1932,9 +1932,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "exception_info",
+                            "var-id": "exception_info",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1942,9 +1942,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "application_name",
+                            "var-id": "application_name",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1952,9 +1952,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "exception_info",
+                            "var-id": "exception_info",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1962,9 +1962,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "application_name",
+                            "var-id": "application_name",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1972,9 +1972,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "framework_version",
+                            "var-id": "framework_version",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1982,9 +1982,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "exception_info",
+                            "var-id": "exception_info",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -1992,9 +1992,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2013,9 +2013,9 @@
                         "parts": [
                           {
                             "capture": {
-                              "var_id": "EventID",
+                              "var-id": "EventID",
                               "group": 0,
-                              "match_index": null
+                              "match-index": null
                             }
                           }
                         ]
@@ -2037,9 +2037,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "RestartedApplication",
+                            "var-id": "RestartedApplication",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2047,9 +2047,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "RestartedApplication",
+                            "var-id": "RestartedApplication",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2057,9 +2057,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "RmSessionId",
+                            "var-id": "RmSessionId",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2067,9 +2067,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "OwnerProcess",
+                            "var-id": "OwnerProcess",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2077,9 +2077,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "OwnerPID",
+                            "var-id": "OwnerPID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2087,9 +2087,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "RestartedApplication",
+                            "var-id": "RestartedApplication",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2097,9 +2097,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "RestartedPID",
+                            "var-id": "RestartedPID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2107,9 +2107,9 @@
                         },
                         {
                           "capture": {
-                            "var_id": "EventRecordID",
+                            "var-id": "EventRecordID",
                             "group": 0,
-                            "match_index": null
+                            "match-index": null
                           }
                         },
                         {
@@ -2130,9 +2130,9 @@
                     },
                     {
                       "capture": {
-                        "var_id": "EventID",
+                        "var-id": "EventID",
                         "group": 0,
-                        "match_index": null
+                        "match-index": null
                       }
                     },
                     {
@@ -2140,9 +2140,9 @@
                     },
                     {
                       "capture": {
-                        "var_id": "EventRecordID",
+                        "var-id": "EventRecordID",
                         "group": 0,
-                        "match_index": null
+                        "match-index": null
                       }
                     },
                     {
@@ -2174,15 +2174,15 @@
         "regex": {
           "pattern": "<Provider Name=\"([^\"]+)",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2192,9 +2192,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2212,15 +2212,15 @@
         "regex": {
           "pattern": "<EventID[^>]*>(\\d+)</EventID>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2230,9 +2230,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2250,15 +2250,15 @@
         "regex": {
           "pattern": "<Level>(\\d+)</Level>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2268,9 +2268,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2288,15 +2288,15 @@
         "regex": {
           "pattern": "SystemTime=\"([^\"]+)\"",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2306,9 +2306,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2326,15 +2326,15 @@
         "regex": {
           "pattern": "<EventRecordID>(\\d+)</EventRecordID>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2344,9 +2344,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2364,15 +2364,15 @@
         "regex": {
           "pattern": "<Computer>([^<]+)</Computer>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2382,9 +2382,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2402,15 +2402,15 @@
         "regex": {
           "pattern": "<Security UserID=\"([^\"]+)\"",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2420,9 +2420,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2440,15 +2440,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2458,9 +2458,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2478,15 +2478,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2496,9 +2496,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2516,15 +2516,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2534,9 +2534,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2554,15 +2554,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2572,9 +2572,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2592,15 +2592,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2610,9 +2610,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2630,15 +2630,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2648,9 +2648,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2668,15 +2668,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2686,9 +2686,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2706,15 +2706,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2724,9 +2724,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2744,15 +2744,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2762,9 +2762,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2782,15 +2782,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2800,9 +2800,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2820,15 +2820,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2838,9 +2838,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2858,15 +2858,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2876,9 +2876,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2896,15 +2896,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2914,9 +2914,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2934,15 +2934,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2952,9 +2952,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -2972,15 +2972,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -2990,9 +2990,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3010,15 +3010,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3028,9 +3028,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3048,15 +3048,15 @@
         "regex": {
           "pattern": "<Data>([^<]*(?:<(?!/Data>)[^<]*)*)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3066,9 +3066,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3086,15 +3086,15 @@
         "regex": {
           "pattern": "<Data Name=\"RmSessionId\">(.*?)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3104,9 +3104,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3124,15 +3124,15 @@
         "regex": {
           "pattern": "<Data Name=\"UTCStartTime\">(.*?)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3142,9 +3142,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3162,15 +3162,15 @@
         "regex": {
           "pattern": "<Data Name=\"OwnerProcess\">(.*?)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3180,9 +3180,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3200,15 +3200,15 @@
         "regex": {
           "pattern": "<Data Name=\"OwnerPID\">(.*?)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3218,9 +3218,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3238,15 +3238,15 @@
         "regex": {
           "pattern": "<Data Name=\"RestartedApplication\">(.*?)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3256,9 +3256,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3276,15 +3276,15 @@
         "regex": {
           "pattern": "<Data Name=\"RestartedPID\">(.*?)</Data>",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": true
+            "case-insensitive": false,
+            "dot-all": true
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3294,9 +3294,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3314,15 +3314,15 @@
         "regex": {
           "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{1,3})\\d*Z$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3332,9 +3332,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3352,15 +3352,15 @@
         "regex": {
           "pattern": "^(.+)\\\\(.+)$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3370,9 +3370,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3386,9 +3386,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 2,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3406,15 +3406,15 @@
         "regex": {
           "pattern": "\\[CLIENT:\\s*([^\\]]+)\\]",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3424,9 +3424,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3444,15 +3444,15 @@
         "regex": {
           "pattern": "^\\s*Reason:\\s*(.+?)\\.?\\s*$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3462,9 +3462,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3482,15 +3482,15 @@
         "regex": {
           "pattern": "^\\s*Connection made using (.+?)\\.?\\s*$",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3500,9 +3500,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3520,15 +3520,15 @@
         "regex": {
           "pattern": "Application:\\s*(\\S+)",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3538,9 +3538,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3558,15 +3558,15 @@
         "regex": {
           "pattern": "Framework Version:\\s*(\\S+)",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3576,9 +3576,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]
@@ -3596,15 +3596,15 @@
         "regex": {
           "pattern": "Exception Info:\\s*(\\S+)",
           "flags": {
-            "case_insensitive": false,
-            "dot_all": false
+            "case-insensitive": false,
+            "dot-all": false
           },
           "advance": 0
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": 1
+      "match-limits": {
+        "min-match": 0,
+        "max-match": 1
       },
       "captures": [
         {
@@ -3614,9 +3614,9 @@
               "parts": [
                 {
                   "capture": {
-                    "var_id": null,
+                    "var-id": null,
                     "group": 1,
-                    "match_index": null
+                    "match-index": null
                   }
                 }
               ]

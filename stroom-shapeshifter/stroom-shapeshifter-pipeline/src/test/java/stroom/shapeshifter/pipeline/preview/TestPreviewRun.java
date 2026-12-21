@@ -49,7 +49,7 @@ class TestPreviewRun {
     // A document that reads its input as JSON twice, and so seeks in it
     private static final String TWICE = """
             {"name": "twice", "version": 5,
-             "source": {"buffer_size": 16, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 16, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [CALL, DISPATCH, CALL_AGAIN, DISPATCH_AGAIN]},
@@ -149,13 +149,13 @@ class TestPreviewRun {
 
     // A call of the input as JSON, its events bound to `name`
     private static String call(final String name) {
-        return "{\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}],"
+        return "{\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\": {\"group\": 0}}]}],"
                + " \"name\": \"" + name + "\"}}";
     }
 
     // A dispatch of the events bound to `name` into `records`
     private static String dispatch(final String name) {
-        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var_id\": \"" + name + "\"}}]},"
+        return "{\"apply-templates\": {\"select\": {\"parts\": [{\"capture\": {\"var-id\": \"" + name + "\"}}]},"
                + " \"mode\": \"records\"}}";
     }
 

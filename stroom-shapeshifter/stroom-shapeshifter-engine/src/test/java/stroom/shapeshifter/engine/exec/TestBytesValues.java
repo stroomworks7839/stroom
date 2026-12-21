@@ -36,7 +36,7 @@ class TestBytesValues {
     // A stream root holding its input as `file`, its body and the templates it calls as a test says
     private static final String ROOT = """
             {"name": "bytes_root", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "ENCODING"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "ENCODING"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [{"name": "file", "type": "bytes"}],
@@ -54,7 +54,7 @@ class TestBytesValues {
     // Each line's payload, its group 1, captured into `payload`, held as the match made it
     private static final String LINES = """
             {"name": "bytes_lines", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "ENCODING"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "ENCODING"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
@@ -206,7 +206,7 @@ class TestBytesValues {
                 [{"call-template": {"name": "show", "with-param": [["p", {"parts": [{"text": "x"},
                   {"capture": {"group": 1}}]}]]}}]""";
         final String show = """
-                [{"value-of": {"parts": [{"capture": {"var_id": "p"}}, {"text": ";"}]}}]""";
+                [{"value-of": {"parts": [{"capture": {"var-id": "p"}}, {"text": ";"}]}}]""";
 
         assertThat(text(run(LINES, "utf-8", body, show, "<p>abc</p>\n"))).isEqualTo("xabc;");
     }
@@ -268,7 +268,7 @@ class TestBytesValues {
     void bytesInAComparisonAreTheWholeOperand() {
         // Beside other parts, a reference is text, which bytes are not
         assertThat(refusal("""
-                [{"if": {"test": {"eq": {"left": {"ref": {"parts": [{"text": "x"}, {"capture": {"var_id": "file"}}]}},
+                [{"if": {"test": {"eq": {"left": {"ref": {"parts": [{"text": "x"}, {"capture": {"var-id": "file"}}]}},
                   "right": {"value": "x"}}}, "then": []}}]"""))
                 .startsWith("Template 'source' reads 'file', which is declared as bytes, where text is wanted");
     }
@@ -276,7 +276,7 @@ class TestBytesValues {
     @Test
     void aParameterHandedBytesIsReadAsBytesAre() {
         final String show = """
-                [{"value-of": {"parts": [{"capture": {"var_id": "p"}}]}}]""";
+                [{"value-of": {"parts": [{"capture": {"var-id": "p"}}]}}]""";
 
         assertThatThrownBy(() -> EngineHarness.runProjectSought(project(ROOT, "utf-8",
                 "[{\"call-template\": {\"name\": \"pass\", \"with-param\": [[\"q\", @file]]}}]", show), new byte[0]))
@@ -297,7 +297,7 @@ class TestBytesValues {
     // The project, each `@name` in it a reference to the name, read whole
     private static String project(final String project, final String encoding, final String body, final String show) {
         return project.replace("ENCODING", encoding).replace("BODY", body).replace("SHOW", show)
-                .replaceAll("@(\\w+)", "{\"parts\": [{\"capture\": {\"var_id\": \"$1\"}}]}");
+                .replaceAll("@(\\w+)", "{\"parts\": [{\"capture\": {\"var-id\": \"$1\"}}]}");
     }
 
     private static EngineHarness.Outcome run(final String project,

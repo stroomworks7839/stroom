@@ -45,7 +45,7 @@ import java.util.Set;
 /// @param ignoreErrors suppress the report a match draws when it starts past the cursor and
 ///                     consumes the skipped prefix. That is all it gates: unmatched-content
 ///                     reporting belongs to the container that dispatched the level, through
-///                     [OutputNode.ApplyDirective#ignoreErrors()]
+///                     [Instruction.ApplyDirective#ignoreErrors()]
 public record Template(String id,
                        String name,
                        String mode,
@@ -56,7 +56,7 @@ public record Template(String id,
                        Conditions conditions,
                        MatchLimits matchLimits,
                        List<CaptureBinding> captures,
-                       List<OutputNode> body,
+                       List<Instruction> body,
                        String encoding,
                        boolean ignoreErrors) {
 
@@ -164,22 +164,6 @@ public record Template(String id,
         /// No minimum, no maximum, every match producing output.
         public static MatchLimits unlimited() {
             return new MatchLimits(0, UNLIMITED, null);
-        }
-    }
-
-    /// Flags on a regex match.
-    ///
-    /// Only two, because the rest of the dialect's flags are spelled inline. Multiline in
-    /// particular is `(?m)` in the pattern, as
-    /// [stroom.shapeshifter.regex.BytePattern]'s dialect spells it.
-    ///
-    /// @param caseInsensitive fold case when matching
-    /// @param dotAll          let `.` match a newline
-    public record RegexFlags(boolean caseInsensitive, boolean dotAll) {
-
-        /// Neither flag set.
-        public static RegexFlags none() {
-            return new RegexFlags(false, false);
         }
     }
 }

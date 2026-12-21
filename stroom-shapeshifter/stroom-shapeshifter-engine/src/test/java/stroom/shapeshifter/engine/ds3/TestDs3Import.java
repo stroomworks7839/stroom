@@ -19,9 +19,9 @@ package stroom.shapeshifter.engine.ds3;
 import stroom.shapeshifter.config.CaptureBinding.CaptureSource;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression.MatchIndex;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -131,7 +131,7 @@ class TestDs3Import {
                 </dataSplitter>
                 """);
         assertThat(directives(project))
-                .anyMatch(OutputNode.ApplyDirective::ignoreErrors);
+                .anyMatch(Instruction.ApplyDirective::ignoreErrors);
     }
 
     @Test
@@ -174,7 +174,7 @@ class TestDs3Import {
                 </dataSplitter>
                 """);
         assertThat(variableReads(project, "b")).containsExactly(
-                new RefPart.Capture("a$1", 0, new MatchIndex(0, false, false, null, EngineVars.MATCH_COUNT)));
+                new RefPart.Capture("a$1", 0, new MatchIndex(0, false, false, null, EngineFunction.MATCH_COUNT)));
     }
 
     @Test
@@ -194,7 +194,7 @@ class TestDs3Import {
                 </dataSplitter>
                 """);
         assertThat(variableReads(project, "v")).containsExactly(
-                new RefPart.Capture("q", 0, new MatchIndex(0, false, false, null, EngineVars.MATCH_COUNT)));
+                new RefPart.Capture("q", 0, new MatchIndex(0, false, false, null, EngineFunction.MATCH_COUNT)));
     }
 
     @Test
@@ -415,44 +415,44 @@ class TestDs3Import {
     // Walking the converted project
     // -----------------------------------------------------------------------------------
 
-    private static List<OutputNode> nodes(final Project project) {
-        final List<OutputNode> all = new ArrayList<>();
+    private static List<Instruction> nodes(final Project project) {
+        final List<Instruction> all = new ArrayList<>();
         for (final Template template : project.templates()) {
             template.body().forEach(node -> walk(node, all));
         }
         return all;
     }
 
-    private static void walk(final OutputNode node, final List<OutputNode> into) {
+    private static void walk(final Instruction node, final List<Instruction> into) {
         into.add(node);
         switch (node) {
-            case OutputNode.Variable variable -> variable.body().forEach(n -> walk(n, into));
-            case OutputNode.If condition -> condition.then().forEach(n -> walk(n, into));
-            case OutputNode.Element element -> element.body().forEach(n -> walk(n, into));
-            case OutputNode.Attribute attribute -> attribute.body().forEach(n -> walk(n, into));
+            case Instruction.Variable variable -> variable.body().forEach(n -> walk(n, into));
+            case Instruction.If condition -> condition.then().forEach(n -> walk(n, into));
+            case Instruction.Element element -> element.body().forEach(n -> walk(n, into));
+            case Instruction.Attribute attribute -> attribute.body().forEach(n -> walk(n, into));
             default -> {
                 // The migration emits nothing else with children.
             }
         }
     }
 
-    private static List<OutputNode.ApplyDirective> directives(final Project project) {
+    private static List<Instruction.ApplyDirective> directives(final Project project) {
         return nodes(project).stream()
-                .filter(OutputNode.ApplyTemplates.class::isInstance)
-                .map(node -> ((OutputNode.ApplyTemplates) node).directive())
+                .filter(Instruction.ApplyTemplates.class::isInstance)
+                .map(node -> ((Instruction.ApplyTemplates) node).directive())
                 .toList();
     }
 
     /// Every [RefPart] anywhere in the project — bodies and capture bindings both.
     private static List<RefPart> refParts(final Project project) {
         final List<RefPart> parts = new ArrayList<>();
-        for (final OutputNode node : nodes(project)) {
+        for (final Instruction node : nodes(project)) {
             switch (node) {
-                case OutputNode.ValueOf valueOf -> parts.addAll(valueOf.select().parts());
-                case OutputNode.Translate translate ->
+                case Instruction.ValueOf valueOf -> parts.addAll(valueOf.select().parts());
+                case Instruction.Translate translate ->
                     translate.select().forEach(select -> parts.addAll(select.parts()));
-                case OutputNode.Trim trim -> trim.select().forEach(select -> parts.addAll(select.parts()));
-                case OutputNode.ApplyTemplates apply ->
+                case Instruction.Trim trim -> trim.select().forEach(select -> parts.addAll(select.parts()));
+                case Instruction.ApplyTemplates apply ->
                     parts.addAll(apply.directive().select().parts());
                 default -> {
                     // No expressions to collect.
@@ -472,12 +472,12 @@ class TestDs3Import {
     /// The parts read by the body-level variable of the given name.
     private static List<RefPart> variableReads(final Project project, final String name) {
         return nodes(project).stream()
-                .filter(node -> node instanceof OutputNode.Variable variable
+                .filter(node -> node instanceof Instruction.Variable variable
                                 && name.equals(variable.name()))
-                .map(OutputNode.Variable.class::cast)
+                .map(Instruction.Variable.class::cast)
                 .flatMap(variable -> variable.body().stream())
-                .filter(OutputNode.ValueOf.class::isInstance)
-                .map(node -> ((OutputNode.ValueOf) node).select())
+                .filter(Instruction.ValueOf.class::isInstance)
+                .map(node -> ((Instruction.ValueOf) node).select())
                 .flatMap(select -> select.parts().stream())
                 .toList();
     }

@@ -21,9 +21,9 @@ import stroom.shapeshifter.config.Codec;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
 import stroom.shapeshifter.config.Dispatch;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.RefExpression.RefPart;
@@ -80,7 +80,7 @@ final class BodyCompiler {
     /// Every variable name, interned as the ops that name one are built (design 30 phase 5).
     private final Interner names;
 
-    /// The formats a reader's call may name (design 50 S7).
+    /// The formats a read may name (design 50 S7).
     private final FormatRegistry formats;
 
     /// The modes whose templates are records, which an apply into enters by a level of records.
@@ -155,18 +155,18 @@ final class BodyCompiler {
     }
 
     // Whether a body copies, noting the templates it calls on the way
-    private static boolean copiesOrCalls(final List<OutputNode> body, final Set<String> called) {
-        OutputNode.walk(body, node -> {
-            if (node instanceof final OutputNode.CallTemplate call) {
+    private static boolean copiesOrCalls(final List<Instruction> body, final Set<String> called) {
+        Instruction.walk(body, node -> {
+            if (node instanceof final Instruction.CallTemplate call) {
                 called.add(call.name());
             }
         });
-        return OutputNode.anyMatch(body, node -> node instanceof OutputNode.Copy);
+        return Instruction.anyMatch(body, node -> node instanceof Instruction.Copy);
     }
 
     // A copy writes the template's record as it stood, or its children of a label: what a reader
     // kept of the record as it read it, which nothing built or handed on has (design 52 §10.2)
-    private CompiledOp copy(final OutputNode.Copy copy) {
+    private CompiledOp copy(final Instruction.Copy copy) {
         if (!copy.selectsTheRecordOrALabel()) {
             throw new ConfigException("Template '" + template + "' copies something other than its record: a copy "
                                       + "selects the record, group 0, or a label of it, since a value built or "
@@ -195,32 +195,33 @@ final class BodyCompiler {
     }
 
     /// Compile a body: one arm per instruction, so the method is as long as the vocabulary.
-    private CompiledOp[] compile(final List<OutputNode> body) {
+    private CompiledOp[] compile(final List<Instruction> body) {
         final List<CompiledOp> ops = new ArrayList<>(body.size());
         // What a node read whole is said to be read by: each instruction as it compiles, and the
         // enclosing one again once a body within it is done
         final String enclosing = names.scope().instruction(null);
-        for (final OutputNode node : body) {
+        for (final Instruction node : body) {
             names.scope().instruction(spelling(node));
             final CompiledOp op = switch (node) {
-                case final OutputNode.Text text ->
+                case final Instruction.Text text ->
                     new CompiledOp.Text(TypedValue.of(text.value()));
-                case final OutputNode.ValueOf valueOf ->
+                case final Instruction.ValueOf valueOf ->
                     new CompiledOp.ValueOf(RefCompiler.compile(valueOf.select(), names));
-                case final OutputNode.Copy value -> copy(value);
-                case final OutputNode.Call value -> call(value);
-                case final OutputNode.If value -> new CompiledOp.If(
+                case final Instruction.Copy value -> copy(value);
+                case final Instruction.Call value -> call(value);
+                case final Instruction.Read value -> read(value);
+                case final Instruction.If value -> new CompiledOp.If(
                         ConditionCompiler.compile(value.test(), patterns, names), compile(value.then()));
-                case final OutputNode.Choose value -> new CompiledOp.Choose(
+                case final Instruction.Choose value -> new CompiledOp.Choose(
                         value.when().stream()
                                 .map(branch -> new CompiledOp.When(
                                         ConditionCompiler.compile(branch.test(), patterns, names),
                                         compile(branch.body())))
                                 .toArray(CompiledOp.When[]::new),
                         compile(value.otherwise()));
-                case final OutputNode.Switch value -> new CompiledOp.Switch(
+                case final Instruction.Switch value -> new CompiledOp.Switch(
                         RefCompiler.compile(value.select(), names), cases(value), compile(value.defaultBody()));
-                case final OutputNode.ApplyTemplates apply -> {
+                case final Instruction.ApplyTemplates apply -> {
                     // Whole-parent-content is the group-0 special case of a local group, so
                     // being a local group, or the match's image, is the whole of being
                     // locatable. A dispatch of a reader's events is placed by the bytes its call
@@ -258,9 +259,9 @@ final class BodyCompiler {
                     }
                     yield applyOp;
                 }
-                case final OutputNode.EmitError value ->
+                case final Instruction.EmitError value ->
                     new CompiledOp.EmitError(value.severity(), RefCompiler.compile(value.message(), names));
-                case final OutputNode.CallTemplate value -> {
+                case final Instruction.CallTemplate value -> {
                     final CompiledOp.CallTemplate call =
                             new CompiledOp.CallTemplate(value.name(), arguments(value.withParam()));
                     linker.call(call);
@@ -270,26 +271,26 @@ final class BodyCompiler {
                     }
                     yield call;
                 }
-                case final OutputNode.Variable value ->
+                case final Instruction.Variable value ->
                     new CompiledOp.Variable(names.intern(value.name()), compile(value.body()));
-                case final OutputNode.Element value -> new CompiledOp.Element(
+                case final Instruction.Element value -> new CompiledOp.Element(
                         value.name(), value.namespace(), value.omitIfEmpty(),
                         compile(value.body()));
-                case final OutputNode.Attribute value -> new CompiledOp.Attribute(
+                case final Instruction.Attribute value -> new CompiledOp.Attribute(
                         value.name(), value.omitIfEmpty(),
                                 compile(value.body()));
-                case final OutputNode.Namespace value ->
+                case final Instruction.Namespace value ->
                     new CompiledOp.Namespace(value.prefix(), value.uri());
-                case final OutputNode.Translate value -> transform(single("translate", value.select()),
+                case final Instruction.Translate value -> transform(single("translate", value.select()),
                         value.name(), inputs ->
                                 Transforms.translate(inputs, value.from(), value.to()));
-                case final OutputNode.StringJoin value -> transform(value.select(), value.name(),
+                case final Instruction.StringJoin value -> transform(value.select(), value.name(),
                         inputs -> Transforms.stringJoin(inputs, value.separator()));
-                case final OutputNode.Replace value -> replace(value);
-                case final OutputNode.LowerCase value ->
+                case final Instruction.Replace value -> replace(value);
+                case final Instruction.LowerCase value ->
                     transform(single("lower-case", value.select()), value.name(),
                             Transforms::lowerCase);
-                case final OutputNode.Decode value -> {
+                case final Instruction.Decode value -> {
                     final Codec codec = value.codec();
                     if (!Codecs.isSupported(codec)) {
                         throw new ConfigException("decode: codec " + codec + " is not supported");
@@ -297,15 +298,15 @@ final class BodyCompiler {
                     yield transform(single("decode", value.select()), value.name(),
                             inputs -> Transforms.decode(inputs, codec));
                 }
-                case final OutputNode.UpperCase value ->
+                case final Instruction.UpperCase value ->
                     transform(single("upper-case", value.select()), value.name(),
                             Transforms::upperCase);
-                case final OutputNode.NormalizeSpace value -> transform(
+                case final Instruction.NormalizeSpace value -> transform(
                         single("normalize-space", value.select()), value.name(),
                                 Transforms::normalizeSpace);
-                case final OutputNode.Trim value ->
+                case final Instruction.Trim value ->
                     transform(single("trim", value.select()), value.name(), Transforms::trim);
-                case final OutputNode.Substring value -> {
+                case final Instruction.Substring value -> {
                     // The version gate (design/17 §7, ruled): 1-based from version 5,
                     // 0-based before. Dispatch had the same shape until design/11 §10 took the
                     // version out of it; this is now the only thing a version decides.
@@ -329,59 +330,59 @@ final class BodyCompiler {
                             inputs ->
                                     Transforms.substring(inputs, effectiveStart, effectiveLength));
                 }
-                case final OutputNode.Tokenize value -> new CompiledOp.Tokenize(
+                case final Instruction.Tokenize value -> new CompiledOp.Tokenize(
                         RefCompiler.compile(single("tokenize", value.select()).getFirst(), names),
                         value.delimiter(), names.intern(value.name()));
-                case final OutputNode.Number value ->
+                case final Instruction.Number value ->
                     transform(single("number", value.select()), value.name(),
                             Transforms::number);
-                case final OutputNode.Add value ->
+                case final Instruction.Add value ->
                     arithmetic("add", value.select(), value.name(), Arity.AT_LEAST, 1,
                             Transforms::add);
-                case final OutputNode.Subtract value ->
+                case final Instruction.Subtract value ->
                     arithmetic("subtract", value.select(), value.name(), Arity.EXACTLY, 2,
                             Transforms::subtract);
-                case final OutputNode.Multiply value ->
+                case final Instruction.Multiply value ->
                     arithmetic("multiply", value.select(), value.name(), Arity.AT_LEAST, 1,
                             Transforms::multiply);
-                case final OutputNode.Divide value ->
+                case final Instruction.Divide value ->
                     arithmetic("divide", value.select(), value.name(), Arity.EXACTLY, 2,
                             Transforms::divide);
-                case final OutputNode.Mod value ->
+                case final Instruction.Mod value ->
                     arithmetic("mod", value.select(), value.name(), Arity.EXACTLY, 2,
                             Transforms::mod);
-                case final OutputNode.Round value ->
+                case final Instruction.Round value ->
                     arithmetic("round", value.select(), value.name(), Arity.EXACTLY, 1,
                             Transforms::round);
-                case final OutputNode.Floor value ->
+                case final Instruction.Floor value ->
                     arithmetic("floor", value.select(), value.name(), Arity.EXACTLY, 1,
                             Transforms::floor);
-                case final OutputNode.Ceiling value ->
+                case final Instruction.Ceiling value ->
                     arithmetic("ceiling", value.select(), value.name(), Arity.EXACTLY, 1,
                             Transforms::ceiling);
-                case final OutputNode.Abs value ->
+                case final Instruction.Abs value ->
                     arithmetic("abs", value.select(), value.name(), Arity.EXACTLY, 1,
                             Transforms::abs);
-                case final OutputNode.StringLength value ->
+                case final Instruction.StringLength value ->
                     transform(single("string-length", value.select()), value.name(),
                             Transforms::stringLength);
-                case final OutputNode.SubstringBefore value ->
+                case final Instruction.SubstringBefore value ->
                     transform(single("substring-before", value.select()), value.name(),
                             inputs -> Transforms.substringBefore(inputs, value.marker()));
-                case final OutputNode.SubstringAfter value ->
+                case final Instruction.SubstringAfter value ->
                     transform(single("substring-after", value.select()), value.name(),
                             inputs -> Transforms.substringAfter(inputs, value.marker()));
-                case final OutputNode.StartsWith value ->
+                case final Instruction.StartsWith value ->
                     transform(single("starts-with", value.select()), value.name(),
                             inputs -> Transforms.startsWith(inputs, value.prefix()));
-                case final OutputNode.EndsWith value ->
+                case final Instruction.EndsWith value ->
                     transform(single("ends-with", value.select()), value.name(),
                             inputs -> Transforms.endsWith(inputs, value.suffix()));
-                case final OutputNode.Contains value ->
+                case final Instruction.Contains value ->
                     transform(single("contains", value.select()), value.name(),
                             inputs -> Transforms.contains(inputs, value.substring()));
-                case final OutputNode.FormatNumber value -> formatNumber(value);
-                case final OutputNode.ParseDate value -> {
+                case final Instruction.FormatNumber value -> formatNumber(value);
+                case final Instruction.ParseDate value -> {
                     final Dates.Parser parser = Dates.compileParser(
                             value.pattern(), value.timezone(), value.reference() != null,
                                     "parse-date");
@@ -391,24 +392,24 @@ final class BodyCompiler {
                             parser,
                             names.intern(value.name()));
                 }
-                case final OutputNode.Append value -> new CompiledOp.Append(
+                case final Instruction.Append value -> new CompiledOp.Append(
                         RefCompiler.compile(value.target(), names), RefCompiler.compile(value.select(), names));
-                case final OutputNode.Insert value -> new CompiledOp.Insert(
+                case final Instruction.Insert value -> new CompiledOp.Insert(
                         RefCompiler.compile(value.target(), names), RefCompiler.compile(value.position(), names),
                         RefCompiler.compile(value.select(), names));
-                case final OutputNode.Put value -> new CompiledOp.Put(
+                case final Instruction.Put value -> new CompiledOp.Put(
                         RefCompiler.compile(value.target(), names),
                         value.key() == null ? null : RefCompiler.compile(value.key(), names),
                         RefCompiler.compile(value.select(), names),
                         declaredType(value.target()));
-                case final OutputNode.Remove value -> new CompiledOp.Remove(
+                case final Instruction.Remove value -> new CompiledOp.Remove(
                         RefCompiler.compile(value.target(), names), RefCompiler.compile(value.key(), names));
-                case final OutputNode.Clear value -> new CompiledOp.Clear(RefCompiler.compile(value.target(), names));
-                case final OutputNode.ForEachGroup value -> new CompiledOp.ForEachGroup(
+                case final Instruction.Clear value -> new CompiledOp.Clear(RefCompiler.compile(value.target(), names));
+                case final Instruction.ForEachGroup value -> new CompiledOp.ForEachGroup(
                         RefCompiler.compile(value.select(), names),
                         value.groupBy() == null ? null : RefCompiler.compile(value.groupBy(), names),
                         compile(value.body()));
-                case final OutputNode.ForEach value -> new CompiledOp.ForEach(
+                case final Instruction.ForEach value -> new CompiledOp.ForEach(
                         RefCompiler.compile(value.select(), names), names.intern(value.as()),
                                 names.intern(value.asKey()),
                         value.sort().stream()
@@ -417,7 +418,7 @@ final class BodyCompiler {
                                                 key.order(), key.as()))
                                 .toArray(CompiledOp.SortKey[]::new),
                         compile(value.body()));
-                case final OutputNode.FormatDate value -> {
+                case final Instruction.FormatDate value -> {
                     final Dates.Formatter formatter = Dates.compileFormatter(
                             value.pattern(), value.timezone(), "format-date");
                     yield transform(single("format-date", value.select()), value.name(),
@@ -443,14 +444,14 @@ final class BodyCompiler {
 
     /// A `conditions`' `let`, compiled for the template whose body was compiled last (design 51 §6.4):
     /// functions that bind a name and do nothing else. An instruction that writes or changes
-    /// anything is refused, as are a transform that writes for want of a name, a call to a format,
-    /// whose events only an apply-templates dispatches or a for-each walks, and a call to an `IMPURE`
+    /// anything is refused, as are a transform that writes for want of a name, a read, whose
+    /// events only an apply-templates dispatches or a for-each walks, and a call to an `IMPURE`
     /// function (M9, M21).
     ///
     /// @param let the `let`'s instructions
     /// @return them compiled
-    CompiledOp[] let(final List<OutputNode> let) {
-        for (final OutputNode node : let) {
+    CompiledOp[] let(final List<Instruction> let) {
+        for (final Instruction node : let) {
             final String refused = refusedInLet(node);
             if (refused != null) {
                 throw new ConfigException("Template '" + template + "' lets " + spelling(node) + " in its conditions, "
@@ -462,18 +463,19 @@ final class BodyCompiler {
     }
 
     // Why an instruction may not be in the conditions' let, or null where it may
-    private String refusedInLet(final OutputNode node) {
-        if (!(node instanceof final OutputNode.Transform transform)) {
+    private String refusedInLet(final Instruction node) {
+        if (!(node instanceof final Instruction.Transform transform)) {
             return "which is no function";
         }
         if (transform.name() == null) {
             return "which binds no name, and so writes";
         }
-        if (transform instanceof final OutputNode.Call call) {
+        if (transform instanceof Instruction.Read) {
+            return "a reader, whose events only an apply-templates dispatches or a for-each walks";
+        }
+        if (transform instanceof final Instruction.Call call) {
             if (!functions.registered(call.function())) {
-                return formats.format(call.function()) != null
-                        ? "a reader, whose events only an apply-templates dispatches or a for-each walks"
-                        : null;
+                return null;
             }
             if (functions.resolve(call.function()).purity() == Purity.IMPURE) {
                 return "calling '" + call.function() + "', which is impure";
@@ -484,7 +486,7 @@ final class BodyCompiler {
 
     // An instruction as the configuration spells it: its kind's name in lower case, a hyphen
     // before each word after the first, as `value-of` and `apply-templates` are
-    private static String spelling(final OutputNode node) {
+    private static String spelling(final Instruction node) {
         final String kind = node.getClass().getSimpleName();
         final StringBuilder spelt = new StringBuilder(kind.length() + 4);
         for (int i = 0; i < kind.length(); i++) {
@@ -512,29 +514,15 @@ final class BodyCompiler {
     /// A call to a registered function (design 26 §3): the name resolved now, by name; the
     /// arity checked now against the signature; a `SEQUENCE` position required to name a
     /// list, since that is what it receives. The definition is remembered so the run can bind it.
-    private CompiledOp call(final OutputNode.Call value) {
+    private CompiledOp call(final Instruction.Call value) {
         // A name is a function's or a format's, never both (design 51 M20)
-        if (!functions.registered(value.function())) {
-            final RecordFormat format = formats.format(value.function());
-            if (format != null) {
-                return readerCall(value, format);
-            }
+        if (!functions.registered(value.function()) && formats.format(value.function()) != null) {
+            throw new ConfigException("Template '" + template + "' calls " + value.function()
+                                      + ", which is a format: a format is read, with read, not called");
         }
         final FunctionDefinition definition = functions.resolve(value.function());
-        final List<String> given = new ArrayList<>();
-        if (!value.options().isEmpty()) {
-            given.add("options");
-        }
-        if (value.encoding() != null) {
-            given.add("an encoding");
-        }
-        if (!given.isEmpty()) {
-            throw new ConfigException("Template '" + template + "' gives function '" + value.function() + "' "
-                                      + String.join(" and ", given)
-                                      + ", which only a format's call takes");
-        }
         final Signature signature = definition.signature();
-        arity("Function", value, signature);
+        arity("Function", value.function(), value.select().size(), signature);
         final int written = value.select().size();
         final CompiledRef[] select = new CompiledRef[written];
         final VarName[] sequences = new VarName[written];
@@ -563,24 +551,31 @@ final class BodyCompiler {
                 select, sequences, names.intern(value.name()), signature.result() == Kind.BYTES);
     }
 
-    /// A call to a format, a reader (design 51 M16, M20): its one argument, its options checked by the
-    /// format, and its encoding against what the format reads. Its events are bound to a name, which
-    /// the apply-templates that dispatches them selects; the reader is made there, for the
-    /// dispatch's mode, at the route its templates pick, which the format checks then.
-    private CompiledOp.CallReader readerCall(final OutputNode.Call value, final RecordFormat format) {
-        arity("Format", value, FORMAT_SIGNATURE);
+    /// A read by a format, a reader (design 51 M16, M20, design 55 Q8): its one argument, its
+    /// options checked by the format, and its encoding against what the format reads. Its events are
+    /// bound to a name, which the apply-templates that dispatches them selects; the reader is made
+    /// there, for the dispatch's mode, at the route its templates pick, which the format checks then.
+    private CompiledOp.CallReader read(final Instruction.Read value) {
+        final RecordFormat format = formats.format(value.format());
+        if (format == null) {
+            throw new ConfigException("Template '" + template + "' reads with " + value.format()
+                                      + (functions.registered(value.format())
+                    ? ", which is a function: a function is called, with call, not read"
+                    : ", which is no format this build has"));
+        }
+        arity("Format", format.name(), value.select().size(), FORMAT_SIGNATURE);
         if (value.name() == null) {
-            throw new ConfigException("Template '" + template + "' calls " + format.name() + " and writes what it"
-                                      + " returns: a reader's events are bound to a name, which an"
+            throw new ConfigException("Template '" + template + "' reads with " + format.name() + " and writes"
+                                      + " what it returns: a reader's events are bound to a name, which an"
                                       + " apply-templates dispatches or a for-each walks");
         }
         final String refused = format.check(Route.ROOT, value.options());
         if (refused != null) {
-            throw new ConfigException("Template '" + template + "' calls " + format.name() + ": " + refused);
+            throw new ConfigException("Template '" + template + "' reads with " + format.name() + ": " + refused);
         }
         final Encoding encoding = value.encoding() == null ? null : readerEncoding(value, format);
         if (encoding != null && isText(value.select().getFirst())) {
-            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
+            throw new ConfigException("Template '" + template + "' reads with " + format.name() + " in "
                                       + encoding.label() + " over text, which is characters already: an"
                                       + " encoding says what bytes are in, so give it over bytes, or leave"
                                       + " it out");
@@ -589,9 +584,9 @@ final class BodyCompiler {
                 names.intern(value.name()), format, value.options());
     }
 
-    // Whether what a reader's call reads is text however the run goes: a literal, text joined to
+    // Whether what a read reads is text however the run goes: a literal, text joined to
     // anything, or a record's field, which its reader decoded. Anything else may be bytes, and is
-    // taken to be: at run time text and bytes are one kind of value, and the call's encoding says
+    // taken to be: at run time text and bytes are one kind of value, and the read's encoding says
     // what they are in
     private boolean isText(final RefExpression select) {
         if (select.parts().size() > 1) {
@@ -604,38 +599,37 @@ final class BodyCompiler {
                    && capture.label() != null);
     }
 
-    // The encoding a reader's call names: a text format's, which this build can decode; a binary
+    // The encoding a read names: a text format's, which this build can decode; a binary
     // format reads its bytes as they are, and its text by its own specification (design 51 M24)
-    private Encoding readerEncoding(final OutputNode.Call value, final RecordFormat format) {
+    private Encoding readerEncoding(final Instruction.Read value, final RecordFormat format) {
         if (format.binary()) {
-            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with an encoding,"
+            throw new ConfigException("Template '" + template + "' reads with " + format.name() + " in an encoding,"
                                       + " and " + format.name() + " is binary: it reads its bytes as they are,"
                                       + " its text as its specification says");
         }
         final Encoding encoding = Encoding.fromLabel(value.encoding());
         if (encoding == null || encoding == Encoding.AUTO) {
-            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
+            throw new ConfigException("Template '" + template + "' reads with " + format.name() + " in "
                                       + (encoding == null ? "an unknown encoding, " + value.encoding()
                                       : "auto, which names no encoding: leave it out to read the bytes in"
                                         + " their own"));
         }
         if (!encoding.isAvailable()) {
-            throw new ConfigException("Template '" + template + "' calls " + format.name() + " with "
+            throw new ConfigException("Template '" + template + "' reads with " + format.name() + " in "
                                       + encoding.label() + ", and this build has no charset for it");
         }
         return encoding;
     }
 
-    // A call's arguments against the signature: as many as it takes, and no more
-    private static void arity(final String what, final OutputNode.Call value, final Signature signature) {
-        final int written = value.select().size();
+    // A call's or a read's arguments against the signature: as many as it takes, and no more
+    private static void arity(final String what, final String name, final int written, final Signature signature) {
         if (written < signature.minArgs() || written > signature.maxArgs()) {
-            throw new ConfigException(what + " '" + value.function() + "' takes "
+            throw new ConfigException(what + " '" + name + "' takes "
                                       + (signature.minArgs() == signature.maxArgs()
                     ? "exactly " + signature.maxArgs()
                     : signature.minArgs() + " to " + signature.maxArgs())
                                       + (signature.maxArgs() == 1 ? " argument" : " arguments")
-                                      + ", but the call has " + written);
+                                      + ", but is given " + written);
         }
     }
 
@@ -674,7 +668,7 @@ final class BodyCompiler {
     }
 
     /// A format-number closes over its picture, compiled once and refused at compile time.
-    private CompiledOp.Transform formatNumber(final OutputNode.FormatNumber value) {
+    private CompiledOp.Transform formatNumber(final Instruction.FormatNumber value) {
         final DecimalFormat format;
         try {
             format = new DecimalFormat(value.picture(),
@@ -710,16 +704,16 @@ final class BodyCompiler {
     ///
     /// `putIfAbsent` keeps the authored order's answer: the scan this replaces took the
     /// first case whose value matched, so a value written twice still runs the first branch.
-    private Map<String, CompiledOp[]> cases(final OutputNode.Switch value) {
+    private Map<String, CompiledOp[]> cases(final Instruction.Switch value) {
         final Map<String, CompiledOp[]> cases = new HashMap<>();
-        for (final OutputNode.SwitchCase branch : value.cases()) {
+        for (final Instruction.SwitchCase branch : value.cases()) {
             cases.putIfAbsent(branch.value(), compile(branch.body()));
         }
         return Map.copyOf(cases);
     }
 
     /// A regex replace closes over its compiled pattern; a literal one over its text.
-    private CompiledOp replace(final OutputNode.Replace value) {
+    private CompiledOp replace(final Instruction.Replace value) {
         single("replace", value.select());
         if (!value.isRegex()) {
             return transform(value.select(), value.name(),
@@ -758,7 +752,7 @@ final class BodyCompiler {
             return false;
         }
         if (expression.parts().getFirst() instanceof final RefPart.Counter counter) {
-            return counter.counter() == EngineVars.IMAGE && counter.matchIndex() == null;
+            return counter.counter() == EngineFunction.IMAGE && counter.matchIndex() == null;
         }
         return expression.parts().getFirst() instanceof final RefPart.Capture capture
                && capture.varId() == null
@@ -766,7 +760,7 @@ final class BodyCompiler {
     }
 
     // A call's or an apply's `with-param`, each the parameter it binds and its value, compiled
-    private CompiledOp.Arg[] arguments(final List<OutputNode.Param> withParam) {
+    private CompiledOp.Arg[] arguments(final List<Instruction.Param> withParam) {
         if (withParam.isEmpty()) {
             return CompiledOp.NO_ARGS;
         }

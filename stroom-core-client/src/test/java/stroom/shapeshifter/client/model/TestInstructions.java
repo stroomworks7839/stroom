@@ -18,13 +18,13 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.ConfigException;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.Call;
+import stroom.shapeshifter.config.Instruction.Read;
+import stroom.shapeshifter.config.Instruction.Text;
+import stroom.shapeshifter.config.Instruction.Trim;
 import stroom.shapeshifter.config.OnNoMatch;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.Call;
-import stroom.shapeshifter.config.OutputNode.Text;
-import stroom.shapeshifter.config.OutputNode.Trim;
 import stroom.shapeshifter.config.RefExpression;
-import stroom.shapeshifter.shared.ShapeshifterFormats;
 import stroom.shapeshifter.shared.ShapeshifterFunctions;
 
 import org.junit.jupiter.api.Test;
@@ -45,15 +45,12 @@ class TestInstructions {
             new ShapeshifterFunctions.Function("add-meta", true),
             new ShapeshifterFunctions.Function("hash", false)));
 
-    private static final ShapeshifterFormats FORMATS = new ShapeshifterFormats(List.of(
-            new ShapeshifterFormats.Format("json", true, false, List.of())));
-
     /// A copy's card says what it copies, the record or a label, as it stood; it is offered among the
     /// output instructions, with a form of its own.
     @Test
     void aCopySaysWhatItCopiesAsItStood() {
-        final OutputNode.Copy record = new OutputNode.Copy(RefExpression.group(0));
-        final OutputNode.Copy label = new OutputNode.Copy(new RefExpression(List.of(
+        final Instruction.Copy record = new Instruction.Copy(RefExpression.group(0));
+        final Instruction.Copy label = new Instruction.Copy(new RefExpression(List.of(
                 RefExpression.RefPart.Capture.label("@id"))));
 
         assertThat(Instructions.describe(record)).isEqualTo("the record, as it stood");
@@ -67,8 +64,8 @@ class TestInstructions {
     /// that selects nothing at all is shown too, rather than failing the card list.
     @Test
     void aCopyTheCompileRefusesSaysWhatItSelects() {
-        assertThat(Instructions.describe(new OutputNode.Copy(RefExpression.group(1)))).isEqualTo("$1");
-        assertThat(Instructions.describe(new OutputNode.Copy(new RefExpression(List.of()))))
+        assertThat(Instructions.describe(new Instruction.Copy(RefExpression.group(1)))).isEqualTo("$1");
+        assertThat(Instructions.describe(new Instruction.Copy(new RefExpression(List.of()))))
                 .isNotEqualTo("the record, as it stood");
     }
 
@@ -92,11 +89,11 @@ class TestInstructions {
         }
         // Each label's field, read again, is the same copy
         for (final String label : List.of("id", "@id", "#text", "$schema")) {
-            final OutputNode.Copy copy = new OutputNode.Copy(new RefExpression(List.of(
+            final Instruction.Copy copy = new Instruction.Copy(new RefExpression(List.of(
                     RefExpression.RefPart.Capture.label(label))));
             assertThat(Instructions.copyOf(Instructions.copyField(copy))).as(label).isEqualTo(copy);
         }
-        assertThat(Instructions.copyField(new OutputNode.Copy(RefExpression.group(0)))).isEmpty();
+        assertThat(Instructions.copyField(new Instruction.Copy(RefExpression.group(0)))).isEmpty();
     }
 
     /// A dispatch's card says it copies through what no template takes, and says nothing where it
@@ -104,8 +101,8 @@ class TestInstructions {
     @Test
     void aDispatchSaysItCopiesThrough() {
         for (final OnNoMatch onNoMatch : OnNoMatch.values()) {
-            final OutputNode.ApplyTemplates apply = new OutputNode.ApplyTemplates(new OutputNode.ApplyDirective(
-                    RefExpression.group(0), "m", List.of(), OutputNode.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
+            final Instruction.ApplyTemplates apply = new Instruction.ApplyTemplates(new Instruction.ApplyDirective(
+                    RefExpression.group(0), "m", List.of(), Instruction.ApplyDirective.DEFAULT_MAX_DEPTH, false, null,
                     onNoMatch));
             assertThat(Instructions.describe(apply)).isEqualTo(onNoMatch == OnNoMatch.COPY
                     ? "select $0 in mode m, copying through"
@@ -118,42 +115,39 @@ class TestInstructions {
     @Test
     void theLetsKindsAreTheTransforms() {
         final List<String> transforms = new ArrayList<>();
-        for (final Class<?> kind : OutputNode.Transform.class.getPermittedSubclasses()) {
+        for (final Class<?> kind : Instruction.Transform.class.getPermittedSubclasses()) {
             transforms.add(kebab(kind.getSimpleName()));
         }
+        // A read binds events, which only an apply-templates dispatches or a for-each walks
+        transforms.remove("read");
         assertThat(Instructions.LET_KINDS).containsExactlyInAnyOrderElementsOf(transforms);
         // A writing instruction is not offered
         assertThat(Instructions.LET_KINDS).doesNotContain("text", "value-of", "variable", "append", "put",
-                "apply-templates", "call-template", "emit-error", "if");
+                "apply-templates", "call-template", "emit-error", "if", "read");
     }
 
     /// A let holds a transform binding a name, a call to a pure function among them.
     @Test
     void aTransformBindingANameIsLet() {
-        assertThat(Instructions.refusedInLet(new Trim(List.of(RefExpression.group(1)), "t"), FUNCTIONS, FORMATS))
+        assertThat(Instructions.refusedInLet(new Trim(List.of(RefExpression.group(1)), "t"), FUNCTIONS))
                 .isNull();
-        assertThat(Instructions.refusedInLet(new Call("hash", List.of(RefExpression.group(1)), "h"), FUNCTIONS,
-                FORMATS)).isNull();
+        assertThat(Instructions.refusedInLet(new Call("hash", List.of(RefExpression.group(1)), "h"), FUNCTIONS))
+                .isNull();
         // A function the editor has not been told of is the compiler's to judge
-        assertThat(Instructions.refusedInLet(new Call("unknown", List.of(), "u"), FUNCTIONS, FORMATS)).isNull();
-        // A name that is a function is the function's, as the compiler reads it, though a format
-        // has it too
-        assertThat(Instructions.refusedInLet(new Call("hash", List.of(), "h"), FUNCTIONS,
-                new ShapeshifterFormats(List.of(new ShapeshifterFormats.Format("hash", true, false, List.of())))))
-                .isNull();
+        assertThat(Instructions.refusedInLet(new Call("unknown", List.of(), "u"), FUNCTIONS)).isNull();
     }
 
     /// What writes, what binds no name, an impure function and a format are each refused, saying why.
     @Test
     void whatALetMayNotHoldIsRefusedSayingWhy() {
-        assertThat(Instructions.refusedInLet(new Text("x"), FUNCTIONS, FORMATS))
+        assertThat(Instructions.refusedInLet(new Text("x"), FUNCTIONS))
                 .startsWith("The conditions' let may not hold text, which is no function:");
-        assertThat(Instructions.refusedInLet(new Trim(List.of(RefExpression.group(1)), null), FUNCTIONS, FORMATS))
+        assertThat(Instructions.refusedInLet(new Trim(List.of(RefExpression.group(1)), null), FUNCTIONS))
                 .startsWith("The conditions' let may not hold trim, which binds no name, and so writes:");
-        assertThat(Instructions.refusedInLet(new Call("add-meta", List.of(), "m"), FUNCTIONS, FORMATS))
+        assertThat(Instructions.refusedInLet(new Call("add-meta", List.of(), "m"), FUNCTIONS))
                 .startsWith("The conditions' let may not hold call, calling 'add-meta', which is impure:");
-        assertThat(Instructions.refusedInLet(new Call("json", List.of(), "events"), FUNCTIONS, FORMATS))
-                .startsWith("The conditions' let may not hold call, a reader, whose events only an apply-templates"
+        assertThat(Instructions.refusedInLet(new Read("json", List.of(), "events"), FUNCTIONS))
+                .startsWith("The conditions' let may not hold read, a reader, whose events only an apply-templates"
                             + " dispatches:");
     }
 

@@ -55,12 +55,12 @@ class TestRun {
     /// The document reading its input as JSON, each top-level value a record, its `n` written out.
     private static final String READ = """
             {"name": "read", "version": 5,
-             "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "records"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "record", "mode": "records",
                "match": "path",
@@ -70,7 +70,7 @@ class TestRun {
     /// Each character written out, through a window of four bytes.
     private static final String BYTES = """
             {"name": "bytes", "version": 5,
-             "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "c"}}]},
@@ -83,7 +83,7 @@ class TestRun {
     /// nothing else, then to a line, written out.
     private static final String RUNAWAY = """
             {"name": "runaway", "version": 5,
-             "source": {"buffer_size": 200, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 200, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "row"}}]},
@@ -98,9 +98,9 @@ class TestRun {
     /// The document reading its input as JSON twice.
     private static final String TWICE = READ.replace(
             "\"mode\": \"records\"}}]},",
-            "\"mode\": \"records\"}}, {\"call\": {\"function\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
+            "\"mode\": \"records\"}}, {\"read\": {\"format\": \"json\", \"select\": [{\"parts\": [{\"capture\":"
             + " {\"group\": 0}}]}], \"name\": \"again\"}}, {\"apply-templates\": {\"select\": {\"parts\":"
-            + " [{\"capture\": {\"var_id\": \"again\"}}]}, \"mode\": \"records\"}}]},");
+            + " [{\"capture\": {\"var-id\": \"again\"}}]}, \"mode\": \"records\"}}]},");
 
     /// The document capturing its input, and reading it as JSON once.
     private static final String CAPTURED = READ.replace(
@@ -113,13 +113,13 @@ class TestRun {
     /// every line has been read: what was kept from a window is read after the window has moved.
     private static final String KEPT = """
             {"name": "kept", "version": 5,
-             "source": {"buffer_size": 8, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 8, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [{"name": "field", "type": "list"}, {"name": "items", "type": "list"}],
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}},
                  {"for-each": {"select": "items", "as": "item", "body": [
-                   {"value-of": {"parts": [{"capture": {"var_id": "item", "group": 0}}]}}]}}]},
+                   {"value-of": {"parts": [{"capture": {"var-id": "item", "group": 0}}]}}]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "line",
                "match": {"regex": {"pattern": "(\\\\w)=(\\\\w+)\\\\n"}},
                "captures": [{"name": "field", "select": {"group": 2}}],
@@ -130,7 +130,7 @@ class TestRun {
     /// its default, a declaration, and a declared name its capture binds (design 58 Q13).
     private static final String DECLARING = """
             {"name": "declared", "version": 5,
-             "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [{"name": "total", "type": "scalar"}],
@@ -141,40 +141,40 @@ class TestRun {
                "declarations": [{"name": "seen", "type": "scalar"}, {"name": "key", "type": "scalar"}],
                "match": {"delimiter": {"delimiter": "\\n"}},
                "captures": [{"name": "key", "select": {"group": 1}}],
-               "body": [{"value-of": {"parts": [{"capture": {"var_id": "key", "group": 0}}]}}]}]}
+               "body": [{"value-of": {"parts": [{"capture": {"var-id": "key", "group": 0}}]}}]}]}
             """;
 
     /// The document calling JSON on its input and dispatching the reader's events twice (design 51
     /// M4).
     private static final String EVENTS_TWICE = READ.replace("""
-            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+            "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "records"}}]},""", """
-            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+            "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "events"}}, DISPATCH, DISPATCH]},""".replace("DISPATCH", """
-            {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+            {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "records"}}"""));
 
     /// The same events handed to a template called twice, which dispatches them each time (step 3c).
     private static final String EVENTS_HANDED_TWICE = READ.replace("""
-            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+            "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "records"}}]},""", """
-            "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+            "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "events"}}, CALL, CALL]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "dispatch",
                "param": [{"name": "rows"}],
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]},
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]},
                  "mode": "records"}}]},""".replace("CALL", """
             {"call-template": {"name": "dispatch", "with-param": [["rows", {"parts": [{"capture":
-                 {"var_id": "events"}}]}]]}}"""));
+                 {"var-id": "events"}}]}]]}}"""));
 
     /// Lines whose group `GROUP` is handed to a mode of words: group 0 is the whole match, 2 a part of it.
     private static final String FIELDS = """
             {"name": "fields", "version": 5,
-             "source": {"buffer_size": 64, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 64, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "line"}}]},
@@ -502,7 +502,7 @@ class TestRun {
     void aWatchedRunShowsADeclaredMapByWhatItHolds() {
         final String project = """
                 {"name": "lookup", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "declarations": [{"name": "months", "type": "map",
@@ -557,12 +557,12 @@ class TestRun {
                 .replace("\"match\": \"source\",",
                         "\"match\": \"source\", \"declarations\": [{\"name\": \"payload\", \"type\": \"scalar\"}],")
                 .replace("""
-                        "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],""",
+                        "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],""",
                         """
                         "body": [{"decode": {"select": [{"parts": [{"text": "ewAiAG4AIgA6ADcAfQA="}]}],
                                              "codec": "base64", "name": "payload"}},
-                                 {"call": {"function": "json",
-                                  "select": [{"parts": [{"capture": {"var_id": "payload"}}]}],
+                                 {"read": {"format": "json",
+                                  "select": [{"parts": [{"capture": {"var-id": "payload"}}]}],
                                   "encoding": "utf-16le",""");
         assertThat(project).contains("utf-16le").contains("payload");
 
@@ -615,8 +615,8 @@ class TestRun {
     @Test
     void aPatternOutOfStepsInTheDefaultModeEndsTheRunUnderIgnoreErrors() {
         final String project = RUNAWAY.replace(", \"mode\": \"row\"", "")
-                .replace("\"ignore_errors\": false", "\"ignore_errors\": true");
-        assertThat(project).doesNotContain("\"row\"").contains("\"ignore_errors\": true");
+                .replace("\"ignore-errors\": false", "\"ignore-errors\": true");
+        assertThat(project).doesNotContain("\"row\"").contains("\"ignore-errors\": true");
 
         final Ran ran = stream(project, "ok\n" + "a".repeat(40) + "\nnever\n");
 
@@ -671,7 +671,7 @@ class TestRun {
     void aPatternOutOfStepsOutsideALevelEndsTheRunWithAFatal() {
         final String project = """
                 {"name": "runaway", "version": 5,
-                 "source": {"buffer_size": 200, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 200, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                    "body": [{"value-of": {"parts": [{"text": "before"}]}},

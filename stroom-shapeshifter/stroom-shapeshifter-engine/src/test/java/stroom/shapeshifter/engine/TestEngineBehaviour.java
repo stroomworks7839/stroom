@@ -62,7 +62,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "flags", "version": 5,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -71,10 +71,10 @@ class TestEngineBehaviour {
                      "declarations": [{"name": "word", "type": "scalar"}],
                      "match": {"pattern": {"sequence": [
                        {"tag": "L:"},
-                       {"regex": "[a-z]+", "flags": {"case_insensitive": true}, "label": "word"},
+                       {"regex": "[a-z]+", "flags": {"case-insensitive": true}, "label": "word"},
                        {"tag": "\\n"}]}},
                      "captures": [{"name": "word", "select": {"label": "word"}}],
-                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "word", "group": 0}}]}},
+                     "body": [{"value-of": {"parts": [{"capture": {"var-id": "word", "group": 0}}]}},
                               {"text": ";"}]}
                   ]
                 }
@@ -105,12 +105,12 @@ class TestEngineBehaviour {
     }
 
     /// A template applying its own mode to part of its match hands it back to itself, and
-    /// `max_depth` cuts the recursion: no prefix marks the mode as recursive (D48, amended).
+    /// `max-depth` cuts the recursion: no prefix marks the mode as recursive (D48, amended).
     @Test
     void recursiveModeHandsTheMatchBackToItselfUntilMaxDepth() {
         assertThat(run(recursion(64), "abc\n").output()).isEqualTo("<a><b><c>;");
         // The row's own apply is depth 0, so a limit of 2 allows the head twice.
-        assertThat(run(recursion(2), "abc\n").output()).as("max_depth cuts the recursion")
+        assertThat(run(recursion(2), "abc\n").output()).as("max-depth cuts the recursion")
                 .isEqualTo("<a><b>;");
     }
 
@@ -119,7 +119,7 @@ class TestEngineBehaviour {
         return """
                 {
                   "name": "rec", "version": 5,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -127,13 +127,13 @@ class TestEngineBehaviour {
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
                      "match": {"regex": {"pattern": "([^\\n]*)\\n"}},
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
-                                                   "mode": "head", "max_depth": %d}},
+                                                   "mode": "head", "max-depth": %d}},
                               {"text": ";"}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "head", "mode": "head",
                      "match": {"regex": {"pattern": "^(.)(.*)$"}},
                      "body": [{"text": "<"}, {"value-of": {"parts": [{"capture": {"group": 1}}]}}, {"text": ">"},
                               {"apply-templates": {"select": {"parts": [{"capture": {"group": 2}}]},
-                                                   "mode": "head", "max_depth": %d}}]}
+                                                   "mode": "head", "max-depth": %d}}]}
                   ]
                 }
                 """.formatted(maxDepth, maxDepth);
@@ -146,7 +146,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "var", "version": 5,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -159,7 +159,7 @@ class TestEngineBehaviour {
                                    {"element": {"name": "b", "body": [
                                      {"value-of": {"parts": [{"capture": {"group": 1}}]}}]}}]}}]}},
                               {"element": {"name": "out", "body": [
-                                 {"value-of": {"parts": [{"capture": {"var_id": "v", "group": 0}}]}}]}}]}
+                                 {"value-of": {"parts": [{"capture": {"var-id": "v", "group": 0}}]}}]}}]}
                   ]
                 }
                 """, "x\n");
@@ -172,7 +172,7 @@ class TestEngineBehaviour {
         return """
                 {
                   "name": "lines", "version": 3,
-                  "source": {"buffer_size": SIZE, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": SIZE, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -207,7 +207,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "straddle", "version": 3,
-                  "source": {"buffer_size": 6, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 6, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -225,19 +225,19 @@ class TestEngineBehaviour {
 
     @Test
     void minimumMatchesAreCountedOverTheWholeStream() {
-        // Three matches spread across several window fills satisfy min_match 3 — the counts
+        // Three matches spread across several window fills satisfy min-match 3 — the counts
         // live for the stream, as DS3's do, not per read (E13).
         final Run result = run("""
                 {
                   "name": "minmatch", "version": 3,
-                  "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 4, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "row"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "line", "mode": "row",
                      "match": {"regex": {"pattern": "([a-z])\\n"}},
-                     "match_limits": {"min_match": 3},
+                     "match-limits": {"min-match": 3},
                      "body": [{"value-of": {"parts": [
                        {"text": "["}, {"capture": {"group": 1}}, {"text": "]"}]}}]}
                   ]
@@ -257,18 +257,18 @@ class TestEngineBehaviour {
         assertThat(result.messages().getFirst().severity()).isEqualTo(Severity.FATAL);
         assertThat(result.messages().getFirst().text())
                 .contains("needs more than the buffer holds to decide its match")
-                .contains("larger than source buffer_size");
+                .contains("larger than source buffer-size");
     }
 
     @Test
     void ignoreErrorsDoesNotDowngradeTheTooLargeRecord() {
-        // ignore_errors is for skipping past something; a record that does not fit has nowhere
+        // ignore-errors is for skipping past something; a record that does not fit has nowhere
         // to skip to.
-        final Run result = run(lines(4).replace("\"ignore_errors\": false", "\"ignore_errors\": true"),
+        final Run result = run(lines(4).replace("\"ignore-errors\": false", "\"ignore-errors\": true"),
                 "abcdefgh\n");
         assertThat(result.messages()).isNotEmpty();
         assertThat(result.messages().getFirst().severity()).isEqualTo(Severity.FATAL);
-        assertThat(result.messages().getFirst().text()).contains("larger than source buffer_size");
+        assertThat(result.messages().getFirst().text()).contains("larger than source buffer-size");
     }
 
     @Test
@@ -280,7 +280,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "endanchored", "version": 3,
-                  "source": {"buffer_size": 4, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 4, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -297,7 +297,7 @@ class TestEngineBehaviour {
         assertThat(result.messages()).isNotEmpty();
         assertThat(result.messages().getFirst().severity()).isEqualTo(Severity.FATAL);
         assertThat(result.messages().getFirst().text())
-                .contains("larger than source buffer_size");
+                .contains("larger than source buffer-size");
     }
 
     @Test
@@ -308,7 +308,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "exact", "version": 3,
-                  "source": {"buffer_size": 8, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 8, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -327,12 +327,12 @@ class TestEngineBehaviour {
     @Test
     void ignoreErrorsDoesNotDowngradeTheEndAnchoredRefusalEither() {
         // Design 23 §5.1 reversed the earlier escape hatch: a record that does not fit the window
-        // has nowhere to skip to, so ignore_errors leaves it fatal and nothing half-written
+        // has nowhere to skip to, so ignore-errors leaves it fatal and nothing half-written
         // reaches the output.
         final Run result = run("""
                 {
                   "name": "endanchoredlax", "version": 3,
-                  "source": {"buffer_size": 4, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 4, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -347,7 +347,7 @@ class TestEngineBehaviour {
         assertThat(result.output()).isEmpty();
         assertThat(result.messages()).isNotEmpty();
         assertThat(result.messages().getFirst().severity()).isEqualTo(Severity.FATAL);
-        assertThat(result.messages().getFirst().text()).contains("larger than source buffer_size");
+        assertThat(result.messages().getFirst().text()).contains("larger than source buffer-size");
     }
 
     @Test
@@ -369,7 +369,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "switching", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -408,7 +408,7 @@ class TestEngineBehaviour {
         return """
                 {
                   "name": "mapping", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "declarations": [{"name": "months", "type": "map",
@@ -429,7 +429,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "call", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -442,9 +442,9 @@ class TestEngineBehaviour {
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "wrap",
                      "param": [{"name": "label"}, {"name": "sep", "default": "="}, {"name": "value"}],
                      "body": [{"value-of": {"parts": [
-                       {"capture": {"var_id": "label", "group": 0}},
-                       {"capture": {"var_id": "sep", "group": 0}},
-                       {"capture": {"var_id": "value", "group": 0}},
+                       {"capture": {"var-id": "label", "group": 0}},
+                       {"capture": {"var-id": "sep", "group": 0}},
+                       {"capture": {"var-id": "value", "group": 0}},
                        {"text": ";"}]}}]}
                   ]
                 }
@@ -461,7 +461,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "image", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -485,7 +485,7 @@ class TestEngineBehaviour {
         final String json = """
                 {
                   "name": "apply-params", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -494,8 +494,8 @@ class TestEngineBehaviour {
                      "param": [{"name": "label"}, {"name": "sep", "default": "="}],
                      "match": {"delimiter": {"delimiter": "\\n"}},
                      "body": [{"value-of": {"parts": [
-                       {"capture": {"var_id": "label", "group": 0}},
-                       {"capture": {"var_id": "sep", "group": 0}},
+                       {"capture": {"var-id": "label", "group": 0}},
+                       {"capture": {"var-id": "sep", "group": 0}},
                        {"capture": {"group": 1}},
                        {"text": ";"}]}}]}
                   ]
@@ -517,7 +517,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "no-tunnel", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -525,14 +525,14 @@ class TestEngineBehaviour {
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
                      "param": [{"name": "label"}],
                      "match": {"delimiter": {"delimiter": "\\n"}},
-                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "label", "group": 0}},
+                     "body": [{"value-of": {"parts": [{"capture": {"var-id": "label", "group": 0}},
                                                       {"text": ":"}]}},
                               {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
                                                    "mode": "field"}}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "field", "mode": "field",
                      "param": [{"name": "label", "default": "none"}],
                      "match": {"regex": {"pattern": ".+"}},
-                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "label", "group": 0}},
+                     "body": [{"value-of": {"parts": [{"capture": {"var-id": "label", "group": 0}},
                                                       {"text": ";"}]}}]}
                   ]
                 }
@@ -547,7 +547,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "scope", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -559,11 +559,11 @@ class TestEngineBehaviour {
                        {"call-template": {"name": "inner", "with-param": [
                          ["p", {"parts": [{"capture": {"group": 1}}]}]]}},
                        {"value-of": {"parts": [{"text": "<"},
-                                               {"capture": {"var_id": "p", "group": 0}},
+                                               {"capture": {"var-id": "p", "group": 0}},
                                                {"text": ">"}]}}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "inner",
                      "param": [{"name": "p"}],
-                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "p", "group": 0}}]}}]}
+                     "body": [{"value-of": {"parts": [{"capture": {"var-id": "p", "group": 0}}]}}]}
                   ]
                 }
                 """, "a\n");
@@ -580,7 +580,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "shadow", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -593,11 +593,11 @@ class TestEngineBehaviour {
                        {"call-template": {"name": "inner", "with-param": [
                          ["c", {"parts": [{"text": "X"}]}]]}},
                        {"value-of": {"parts": [{"text": "<"},
-                                               {"capture": {"var_id": "c", "group": 0}},
+                                               {"capture": {"var-id": "c", "group": 0}},
                                                {"text": ">"}]}}]},
                     {"id": "00000000-0000-0000-0000-000000000003", "name": "inner",
                      "param": [{"name": "c"}],
-                     "body": [{"value-of": {"parts": [{"capture": {"var_id": "c", "group": 0}}]}}]}
+                     "body": [{"value-of": {"parts": [{"capture": {"var-id": "c", "group": 0}}]}}]}
                   ]
                 }
                 """, "a\n");
@@ -615,16 +615,15 @@ class TestEngineBehaviour {
         final String config = """
                 {
                   "name": "conditions", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "row"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "conditional", "mode": "row",
-                     "match": {"delimiter": {"delimiter": "\\n"},
-                               "conditions": {"test": {"eq": {
+                     "match": {"delimiter": {"delimiter": "\\n"}}, "conditions": {"test": {"eq": {
                                        "left": {"ref": {"parts": [{"text": "no"}]}, "as": "string"},
-                                       "right": {"value": "yes", "as": "string"}}}}},
+                                       "right": {"value": "yes", "as": "string"}}}},
                      "body": [{"text": "matched"}]}
                   ]
                 }
@@ -655,7 +654,7 @@ class TestEngineBehaviour {
         final String config = """
                 {
                   "name": "leftover", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": SOURCE_IGNORE, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": SOURCE_IGNORE, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -681,7 +680,7 @@ class TestEngineBehaviour {
                 "a\nBAD").messages()).isEmpty();
 
         // The directive gate: DS3's ignoreErrors on the group whose content is dispatched.
-        assertThat(run(plain.replace("\"mode\": \"row\"", "\"mode\": \"row\", \"ignore_errors\": true"),
+        assertThat(run(plain.replace("\"mode\": \"row\"", "\"mode\": \"row\", \"ignore-errors\": true"),
                 "a\nBAD").messages()).isEmpty();
     }
 
@@ -690,14 +689,14 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "min", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "row"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "row", "mode": "row",
                      "match": {"regex": {"pattern": "^nomatch$"}},
-                     "match_limits": {"min_match": 2, "max_match": -1}, "ignore_errors": true,
+                     "match-limits": {"min-match": 2, "max-match": -1}, "ignore-errors": true,
                      "body": [{"text": "x"}]}
                   ]
                 }
@@ -725,7 +724,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "interleave", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -754,7 +753,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "skip", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -780,7 +779,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "tie", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -830,7 +829,7 @@ class TestEngineBehaviour {
         final Run result = run("""
                 {
                   "name": "multiline", "version": 3,
-                  "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -856,7 +855,7 @@ class TestEngineBehaviour {
     private static final String STALE_CONFIG = """
             {
               "name": "stale", "version": 3,
-              "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+              "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
               "templates": [
                 {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                  "declarations": [{"name": "val", "type": "scalar"}],
@@ -868,7 +867,7 @@ class TestEngineBehaviour {
                    {"apply-templates": {"select": {"parts": [{"capture": {"group": 1}}]},
                                         "mode": "item"}},
                    {"value-of": {"parts": [{"text": "<"},
-                                           {"capture": {"var_id": "val", "group": 0}},
+                                           {"capture": {"var-id": "val", "group": 0}},
                                            {"text": ">"}]}}]},
                 {"id": "00000000-0000-0000-0000-000000000003", "name": "item", "mode": "item",
                  "match": {"regex": {"pattern": "x=([a-z]+),?"}},
@@ -886,7 +885,7 @@ class TestEngineBehaviour {
     void newMatchSequenceRestartsTheCapturesList() {
         final String listed = STALE_CONFIG
                 .replace("{\"name\": \"val\", \"type\": \"scalar\"}", "{\"name\": \"val\", \"type\": \"list\"}")
-                .replace("{\"capture\": {\"var_id\": \"val\", \"group\": 0}}", "{\"last\": {\"of\": \"val\"}}");
+                .replace("{\"capture\": {\"var-id\": \"val\", \"group\": 0}}", "{\"last\": {\"of\": \"val\"}}");
         assertThat(run(listed, "x=a,x=b;x=c").output()).isEqualTo("<b><c>");
     }
 
@@ -923,7 +922,7 @@ class TestEngineBehaviour {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read("""
                 {
                   "name": "missing", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "match":
                      {"pattern": {"ref": "noSuchThing"}}}]
@@ -938,7 +937,7 @@ class TestEngineBehaviour {
         final String reused = """
                 {
                   "name": "reuse", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "t", "match":
                      {"pattern": {"sequence": [{"ref": "digits"}, {"tag": "-"}, {"ref": "digits"}]}}}]
@@ -952,7 +951,7 @@ class TestEngineBehaviour {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read("""
                 {
                   "name": "typo", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"call-template": {"name": "wrpa", "with-param": []}}]},
@@ -973,14 +972,14 @@ class TestEngineBehaviour {
         final String config = """
                 {
                   "name": "csv", "version": 3,
-                  "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
                                                    "mode": "field"}}]},
                     {"id": "00000000-0000-0000-0000-000000000002", "name": "field", "mode": "field",
-                     "match": {"delimiter": {"delimiter": ",", "container_start": "\\"",
-                                             "container_end": "\\""}},
+                     "match": {"delimiter": {"delimiter": ",", "container-start": "\\"",
+                                             "container-end": "\\""}},
                      "body": [{"value-of": {"parts": [
                        {"text": "["}, {"capture": {"group": 1}}, {"text": "]"}]}}]}
                   ]

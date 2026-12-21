@@ -198,7 +198,7 @@ class TestInstrument {
     private static final String CONFIG = """
             {
               "name": "watched", "version": 3,
-              "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+              "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
               "templates": [
                 {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                  "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -305,7 +305,7 @@ class TestInstrument {
     private static final String STRUCTURED = """
             {
               "name": "watched", "version": 5,
-              "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+              "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
               "templates": [
                 {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                  "body": [{"element": {"name": "r", "body": [
@@ -396,7 +396,7 @@ class TestInstrument {
                 Shapeshifter.compile(ProjectReader.read("""
                         {
                           "name": "never", "version": 3,
-                          "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                          "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                              "match": "source",
@@ -422,7 +422,7 @@ class TestInstrument {
                 Shapeshifter.compile(ProjectReader.read("""
                         {
                           "name": "from-a-variable", "version": 3,
-                          "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                          "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                              "match": "source",
@@ -433,7 +433,7 @@ class TestInstrument {
                              "match": {"delimiter": {"delimiter": "\\n"}},
                              "captures": [{"name": "held", "select": {"group": 1}}],
                              "body": [{"apply-templates": {
-                               "select": {"parts": [{"capture": {"var_id": "held", "group": 0}}]},
+                               "select": {"parts": [{"capture": {"var-id": "held", "group": 0}}]},
                                "mode": "inner"}}]},
                             {"id": "00000000-0000-0000-0000-000000000003", "name": "inner",
                              "mode": "inner", "match": "all",
@@ -498,7 +498,7 @@ class TestInstrument {
                         {
                           "name": "nested", "version": 3,
                           "source": {"dispatch": "lax",
-                                     "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                                     "buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                              "match": "source",
@@ -531,7 +531,7 @@ class TestInstrument {
     private static final String PLACED = """
             {
               "name": "placed", "version": 3,
-              "source": {"dispatch": "lax", "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+              "source": {"dispatch": "lax", "buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
               "templates": [
                 {"id": "00000000-0000-0000-0000-000000000001", "name": "row",
                  "match": {"regex": {"pattern": "(?<k>[a-z]+)=(?<v>[^\\n]*)\\n"}},
@@ -607,12 +607,12 @@ class TestInstrument {
                         {
                           "name": "named", "version": 3,
                           "source": {"dispatch": "lax",
-                                     "buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                                     "buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "tree",
                              "match": {"pattern": {"sequence": [
-                               {"take_while": "[a-z]", "label": "key"}, {"tag": "="},
-                               {"take_while": "[0-9]", "label": "num"}, {"tag": ";"}]}},
+                               {"take-while": "[a-z]", "label": "key"}, {"tag": "="},
+                               {"take-while": "[0-9]", "label": "num"}, {"tag": ";"}]}},
                              "body": []},
                             {"id": "00000000-0000-0000-0000-000000000002", "name": "parts",
                              "match": {"parts": [
@@ -680,7 +680,7 @@ class TestInstrument {
                         {
                           "name": "said", "version": 3,
                           "source": {"dispatch": "lax",
-                                     "buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                                     "buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                              "match": "source",
@@ -708,7 +708,7 @@ class TestInstrument {
                 Shapeshifter.compile(ProjectReader.read("""
                         {
                           "name": "any", "version": 3,
-                          "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                          "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",
                              "match": "source",
@@ -747,7 +747,7 @@ class TestInstrument {
                 Shapeshifter.compile(ProjectReader.read("""
                         {
                           "name": "lax", "version": 3,
-                          "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8",
+                          "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8",
                                      "dispatch": "lax"},
                           "templates": [
                             {"id": "00000000-0000-0000-0000-000000000001", "name": "source",

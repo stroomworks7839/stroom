@@ -55,15 +55,15 @@ class TestHandedEvents {
     // template writes what BODY says of each record
     private static final String PROJECT = """
             {"name": "handed", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "declarations": [{"name": "held", "type": "map"}],
-               "body": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}}, HAND_ON]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "handed",
                "param": [{"name": "given"}],
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "given"}}]},
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "given"}}]},
                  "mode": "MODE"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "path",
                "body": BODY},
@@ -74,22 +74,22 @@ class TestHandedEvents {
               {"id": "00000000-0000-0000-0000-000000000006", "name": "relay",
                "param": [{"name": "via"}],
                "body": [{"call-template": {"name": "handed", "with-param": [["given", {"parts": [{"capture":
-                 {"var_id": "via"}}]}]]}}]}
+                 {"var-id": "via"}}]}]]}}]}
              ]}
             """;
 
     private static final String CALLED = """
             {"call-template": {"name": "handed", "with-param": [["given", {"parts": [{"capture":
-              {"var_id": "rows"}}]}]]}}""";
+              {"var-id": "rows"}}]}]]}}""";
 
     // Handed through a template that hands them on in turn
     private static final String RELAYED = """
             {"call-template": {"name": "relay", "with-param": [["via", {"parts": [{"capture":
-              {"var_id": "rows"}}]}]]}}""";
+              {"var-id": "rows"}}]}]]}}""";
 
     // Put into a map, and an entry of it handed to the template that dispatches them
     private static final String MAPPED = """
-            {"put": {"name": "held", "key": "k", "select": {"parts": [{"capture": {"var_id": "rows"}}]}}},
+            {"put": {"name": "held", "key": "k", "select": {"parts": [{"capture": {"var-id": "rows"}}]}}},
             {"call-template": {"name": "handed", "with-param": [["given", {"parts": [{"get": {"of": "held",
               "key": "k"}}]}]]}}""";
 
@@ -98,7 +98,7 @@ class TestHandedEvents {
     // Each line's JSON read where its flag is `y`, and the events dispatched whatever the flag
     private static final String FLAGGED = """
             {"name": "flagged", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]}, "mode": "lines"}}]},
@@ -106,9 +106,9 @@ class TestHandedEvents {
                "match": {"regex": {"pattern": "(\\\\w)([^\\\\n]*)\\\\n"}},
                "body": [{"if": {"test": {"eq": {"left": {"ref": {"parts": [{"capture": {"group": 1}}]}},
                    "right": {"value": "y"}}},
-                 "then": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 2}}]}],
+                 "then": [{"read": {"format": "told", "select": [{"parts": [{"capture": {"group": 2}}]}],
                    "name": "rows"}}]}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "a"}}]}}]}
              ]}
@@ -118,16 +118,16 @@ class TestHandedEvents {
     // the same name, but dispatches them before its call binds them
     private static final String CALLER_AND_CALLED = """
             {"name": "caller", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}},
                 {"call-template": {"name": "early", "with-param": []}},
-                {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}}]},
+                {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "early",
-               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var_id": "rows"}}]}, "mode": "rows"}},
-                {"call": {"function": "told", "select": [{"parts": [{"text": "{\\"a\\": 9}"}]}],
+               "body": [{"apply-templates": {"select": {"parts": [{"capture": {"var-id": "rows"}}]}, "mode": "rows"}},
+                {"read": {"format": "told", "select": [{"parts": [{"text": "{\\"a\\": 9}"}]}],
                  "name": "rows"}}]},
               {"id": "00000000-0000-0000-0000-000000000003", "name": "row", "mode": "rows", "match": "path",
                "body": [{"value-of": {"parts": [{"capture": {"label": "a"}}]}}]}
@@ -137,16 +137,16 @@ class TestHandedEvents {
     // The document's events handed to a template called, which hands them to a function
     private static final String TO_A_FUNCTION = """
             {"name": "function", "version": 5,
-             "source": {"buffer_size": 4096, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 4096, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
-               "body": [{"call": {"function": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "told", "select": [{"parts": [{"capture": {"group": 0}}]}],
                  "name": "rows"}},
                 {"call-template": {"name": "said", "with-param": [["given", {"parts": [{"capture":
-                  {"var_id": "rows"}}]}]]}}]},
+                  {"var-id": "rows"}}]}]]}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "said",
                "param": [{"name": "given"}], "declarations": [{"name": "said", "type": "scalar"}],
-               "body": [{"call": {"function": "anything", "select": [{"parts": [{"capture": {"var_id": "given"}}]}],
+               "body": [{"call": {"function": "anything", "select": [{"parts": [{"capture": {"var-id": "given"}}]}],
                  "name": "said"}}]}
              ]}
             """;
@@ -249,7 +249,7 @@ class TestHandedEvents {
     @Test
     void eventsWrittenAsTextEndTheRun() {
         final String held = """
-                {"put": {"name": "held", "key": "k", "select": {"parts": [{"capture": {"var_id": "rows"}}]}}},
+                {"put": {"name": "held", "key": "k", "select": {"parts": [{"capture": {"var-id": "rows"}}]}}},
                 {"value-of": {"parts": [{"get": {"of": "held", "key": "k"}}]}}""";
 
         final Ran ran = run(held, "rows", "[]", new ArrayList<>());

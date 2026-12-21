@@ -2,8 +2,8 @@
  "name": "s11_group_by",
  "version": 5,
  "source": {
-  "buffer_size": 20000,
-  "ignore_errors": false,
+  "buffer-size": 20000,
+  "ignore-errors": false,
   "encoding": "utf-8"
  },
  "templates": [
@@ -28,8 +28,8 @@
       "omit-if-empty": false,
       "body": [
        {
-        "call": {
-         "function": "xml",
+        "read": {
+         "format": "xml",
          "select": [
           {
            "parts": [
@@ -50,7 +50,7 @@
           "parts": [
            {
             "capture": {
-             "var_id": "events",
+             "var-id": "events",
              "group": 0
             }
            }
@@ -65,13 +65,13 @@
           "parts": [
            {
             "capture": {
-             "var_id": "users",
+             "var-id": "users",
              "group": 0
             }
            }
           ]
          },
-         "group_by": null,
+         "group-by": null,
          "body": [
           {
            "element": {
@@ -234,7 +234,7 @@
        "parts": [
         {
          "capture": {
-          "var_id": "total",
+          "var-id": "total",
           "group": 0
          }
         }

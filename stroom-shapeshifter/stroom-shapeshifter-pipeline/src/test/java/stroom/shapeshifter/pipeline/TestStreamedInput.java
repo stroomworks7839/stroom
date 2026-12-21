@@ -58,7 +58,7 @@ class TestStreamedInput {
     private static final int SMALL_WINDOW = 4096;
 
     private static String withWindow(final String projectJson, final int window) {
-        return projectJson.replaceFirst("\"buffer_size\": \\d+", "\"buffer_size\": " + window);
+        return projectJson.replaceFirst("\"buffer-size\": \\d+", "\"buffer-size\": " + window);
     }
 
     private static String migrated001(final int window) throws Exception {
@@ -124,7 +124,7 @@ class TestStreamedInput {
         // its input goes through the window like everything else.
         final String text = """
                 {"name": "text", "version": 5,
-                 "source": {"buffer_size": 64, "ignore_errors": true, "encoding": "utf-8"},
+                 "source": {"buffer-size": 64, "ignore-errors": true, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
                    "body": [{"text": "<r>"},
@@ -208,7 +208,7 @@ class TestStreamedInput {
         assertThat(receiver.getTotal(Severity.FATAL_ERROR)).isEqualTo(1);
         final List<String> messages = receiver.getIndicators(new ElementId("ShapeshifterParser")).getErrorList()
                 .stream().map(StoredError::toString).toList();
-        assertThat(messages).anySatisfy(m -> assertThat(m).contains("larger than source buffer_size"));
+        assertThat(messages).anySatisfy(m -> assertThat(m).contains("larger than source buffer-size"));
     }
 
     @Test

@@ -202,10 +202,10 @@ next.
 named patterns. The shape is XSLT's. A template has a *mode* (which dispatch it is a candidate
 for), a *match* (`MatchExpression`: a regex, a composed `PatternNode` tree, a delimiter, a
 binary part sequence, `path`/`value` over a reader's records, `all` content, or `source`, the
-document), optional *conditions*,
+document), optional *conditions* beside it,
 *captures* naming what the match found, and a *body*: a flat list of instructions
-(`OutputNode`) such as `element`, `value-of`, `apply-templates`, `for-each` and the transform
-library. Anything that refers to data is a `RefExpression`. `config.json` reads and writes all
+(`Instruction`) such as `element`, `value-of`, `apply-templates`, `for-each`, `read` and the
+transform library. Anything that refers to data is a `RefExpression`. `config.json` reads and writes all
 of it by hand, strictly, against its own small JSON tree, so that the browser and the server
 share one mapping; `engine.ProjectReader` adapts Jackson to that tree.
 
@@ -234,7 +234,7 @@ configuration is refused, before any input is read. Four movements:
    apply into a mode of records, with `Projections` resolving what each record template reads.
    `RootPlanner` splits the document template at its apply into prologue, loop and tail, and
    through `InputStreams` refuses `any` or `classify` over a streamed input, which is never
-   held whole. Last, `ReaderNotes` says what each reader's call costs where the author may not
+   held whole. Last, `ReaderNotes` says what each read costs where the author may not
    expect it.
 
 The order of those steps is observable (it decides which error a doubly faulty configuration
@@ -284,7 +284,7 @@ own `ByteMatcher`; a delimiter goes to `Splitter`; a part sequence runs its part
 `MatchResult`: groups, how far the cursor moves, where the match began.
 
 **The window.** The root level usually reads through an `InputWindow`, a buffer of
-`buffer_size` sliding over the input. The buffer decides nothing (design 54): if any attempt
+`buffer-size` sliding over the input. The buffer decides nothing (design 54): if any attempt
 in a pass read as far as the window's end, the pass is provisional, the window refills and the
 pass is asked again; only a record larger than the whole buffer is an error. That is why the
 windowed loops exist as separate copies of the held-content loops.
@@ -310,8 +310,8 @@ text; the sink does, and escapes accordingly. A value writes itself (`TypedValue
 which is how a slice reaches a UTF-8 sink uncopied. Four sinks: `XmlByteSink` (the default),
 `SaxEventSink` (into Stroom's pipeline), `CharacterSink` (text as SAX characters), `ByteSink`.
 
-**Readers.** Structured input is not matched byte by byte. A body `call`s a format by name
-over some bytes; the result is `Events`, which an `apply-templates` dispatches to templates
+**Readers.** Structured input is not matched byte by byte. A body `read`s some bytes with a
+format it names; the result is `Events`, which an `apply-templates` dispatches to templates
 whose match is `path`. `format.api`, the seam, which the engine's module holds, is the
 contract: a `RecordFormat` makes a `RecordReader` per dispatch at compile time, told by `Pick`s
 which routes and fields the templates read (`Picks` unpacks them once); the reader opens
@@ -591,7 +591,7 @@ steps do not depend on it unless stated.
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
 | **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
-| **S15** The model's names and the wire | C29, C32–C36, C27 | Only as ruled (Q6–Q8): `OutputNode` → `Instruction`; `OutputJson` split by family; `conditions` beside `match`; one key spelling; a reader-call instruction; `EngineVars` → `EngineFunction`; `RegexFlags` top-level. `TypedValue`: state the two families in its header and make the holders' refusals uniform. Document XML's record shape on `Map`. Shared namespace helpers for the two sinks (leave the two `Element` classes apart). | No hot path (the model is not executed), but the widest churn: `config` is shared with about 81 editor files; every `project.json` fixture, xmlbench configuration and docs example (`TestDocs`) migrates by script. Sink helpers run per element: confirm on the element-heavy row. | Functional gate including GWT compile and `TestDocs`; a scripted migration with the fixtures' inputs and outputs unchanged. |
+| **S15** The model's names and the wire. **First commit, the wire and the model, done 2026-12-21** (§6.10); the internal tidies follow | C29, C32–C36, C27 | Only as ruled (Q6–Q8): `OutputNode` → `Instruction`; `OutputJson` split by family; `conditions` beside `match`; one key spelling; a reader-call instruction; `EngineVars` → `EngineFunction`; `RegexFlags` top-level. `TypedValue`: state the two families in its header and make the holders' refusals uniform. Document XML's record shape on `Map`. Shared namespace helpers for the two sinks (leave the two `Element` classes apart). | No hot path (the model is not executed), but the widest churn: `config` is shared with about 81 editor files; every `project.json` fixture, xmlbench configuration and docs example (`TestDocs`) migrates by script. Sink helpers run per element: confirm on the element-heavy row. | Functional gate including GWT compile and `TestDocs`; a scripted migration with the fixtures' inputs and outputs unchanged. |
 
 ### 6.1 Where the analyses conflicted, and what is recommended
 
@@ -1043,6 +1043,89 @@ late refusal, not an analysis; one record level per apply; the engine picked at 
 each build; the refusals before emission; the factory and `PipelineRun` in the Stroom flow;
 `source` and `all` matches), and the table gains `xmlbench`, the shared DTOs and the editor.
 
+### 6.10 S15's first commit: the wire and the model, built (2026-12-21)
+
+Ruled 2026-12-21 (Q7, Q8): kebab keys everywhere, a `read` instruction beside `call`, and S15
+in two commits, of which this is the first. The fixtures, the editor and the docs move once.
+
+**The wire.**
+
+- **`conditions` beside `match`** (Q6). A template's `conditions` are a key of the template, as
+  the model always had them; a match is a name or a single-key object with no exception, and
+  one written with `conditions` inside it is refused as any two-key match is.
+  `MatchJson.readConditions`/`writeConditions` read and write them, `ProjectJson` puts them
+  after the match. A match written by name stays a name.
+- **Kebab keys** (Q7): the 27 snake keys (`on-no-match`, `buffer-size`, `var-id`,
+  `case-insensitive`, `match-limits` and the rest) in every reader, writer, fixture, xmlbench
+  configuration, story, doc example, message and comment. Instruction and function names
+  stand, `EngineFunction`'s camel-case names among them. The historical designs are not
+  migrated.
+- **`read`** (Q8): `{"read": {"format", "select", "options", "encoding", "name"}}` reads bytes
+  with a format and binds its events; `call` is `{"function", "select", "name"}` and calls
+  functions alone, so an `options` or `encoding` on a call is an unknown field, refused by the
+  wire. A name is still a format's or a function's, never both (`FormatRegistry` refuses the
+  clash, now worded "a format is read and a function called"), and each instruction says
+  which the other one is: a call of a format is refused as "a format is read, with read, not
+  called", a read of a function as "a function is called, with call, not read", a read of no
+  format as "no format this build has", and an unknown function is `Unknown function`, the
+  formats no longer named in it. The compiler's messages for a read say "reads with json", "in
+  utf-16le"; an arity refusal says "but is given N". `Reads` no longer needs the format
+  registry to tell a reader's call from a function's: a read is one.
+
+**The model.** `OutputNode` is `Instruction` and `EngineVars` is `EngineFunction` (new files,
+the old deleted, every use renamed, `outputNodes` with them); `RegexFlags` is a top-level record
+in `config`, no longer nested in `Template`. `Instruction.Read` is a `Transform`, so a body and
+a let hold it as they hold a call, and a let refuses it as it refused a reader's call.
+
+**The editor.** `read` is a kind of its own in the add menu and on the cards: the form's
+fields are Format, Name and What it reads, and the format's own form (its options) shows under
+it, as it showed under a call naming a format. `call` asks for a function and names only
+functions in its help. A read in an encoding is edited as its wire form, as a call in one was.
+`Modes`, `ReadForms`, `Templates.readExperiment`, the cost notes and every `tryRead` path take
+a `Read`; `Modes` no longer needs the formats to know a reader. A let still offers no read.
+The workbench stories drive the `read` card. Two stories whose premise was a function named in
+a format's place were remade: a format this Stroom does not have offers nothing to try
+(`AnUnknownFormatHasNothingToTry`), and another format named takes the first one's options off
+(`AnotherFormatNamedTakesTheOptionsOff`).
+
+**Migrated by script, then checked by hand.** 154 format calls became reads and 22
+`conditions` moved out of their match, in 87 files, by a script that walks the JSON string-aware
+in `.json`, Markdown, Python and Java (plain and escaped); the format names it knew included the
+tests' own (`kv`, `lines`, `seeking`, `told`, a `FORMAT` placeholder and others). Java tests
+that build their JSON from pieces (helpers taking a match, a `conditions` suffix or a reader's
+`function`) were rewritten by hand, as were two stories: one whose replacement the script had
+moved across a string boundary, and one whose fixture was made by replacing `"function": "json"`,
+which no longer occurred, so that it silently served the plain project (found by the review).
+`TestReaderCalls` gained a `read` builder beside `call`. `xslt-scenarios.py` takes `conditions` as a template's. The demos zip (`shapeshifter-
+demos.zip`, Q13 of design 57 not yet built) had kept its snake keys through Q7: its 72
+projects are migrated (5,238 keys) and the zip rebuilt in its entries' order. Only
+configurations moved: no fixture's input or expected output changed. The story fixture's
+digest (`TestStoryFixtureCopy`) moved with the key spelling and is updated; the copy the
+stories hold was migrated with it.
+
+**Tests.** `TestMatchJson`: conditions read and written beside the match through
+`ProjectJson`, refused inside it, a template with no match. `TestReaderCalls`: a read of no
+format or of a function, a call of a format or of no function, each refused saying which; a
+call's `options` and `encoding` refused by the wire. `TestInstructions`: a let refuses a read,
+and the let's kinds are the transforms but `read`. `TestInstructionEditController`,
+`ModesTest`, `TestReadForms`, `TestTemplates` and `TestInstructionCards` on `Read`. Expected
+messages throughout follow the new wording.
+
+**Reviewed.** An independent review found the story fixture above, the wire's messages for a
+read's options still saying "call" (now "A read's options ...", "read option"), nom's own
+combinator names kebab-cased in the regex module's historical design (reverted), two
+`on_no_match` left in `Instruction`'s javadoc, `ReaderNotes` still threaded the `Reads` it had
+used only to tell a reader's call (the parameter dropped), and comments, javadoc and names that
+still spoke of calling a format (reworded; `Reads.calls` is `readsIn`). All were fixed. It
+found no behaviour defect in the engine, the wire or the editor, and the migrated JSON clean.
+
+**Gate.** Every shapeshifter module's tests (config, engine, pipeline, the three formats,
+xmlbench, regex), `formatSeam`, Checkstyle on each, `stroom-core-client`'s tests and Checkstyle,
+the workbench's compile and Checkstyle, the GWT compile, and the Shapeshifter workbench stories
+in the browser (352, with the runner's self-test). `TestDocs` runs every doc example, migrated.
+`stroom-app`'s tests cannot compile offline here; the three it holds that name Shapeshifter
+call only functions and were read by eye.
+
 ## 7. Left alone
 
 | What | Why |
@@ -1090,7 +1173,7 @@ Ruled 2026-12-20: Q2 to Q12 as proposed, recorded in each row; Q1 reopened. Q13 
 | Q5 | **The seam's name.** `stroom.shapeshifter.engine.format` reads as "the engine's formats" beside `stroom.shapeshifter.format.json`. Rename (to `format.api` or similar), and is a module wanted after all? | Rename only if S8 is being done anyway; no module (§6.1). **Ruled 2026-12-20, as proposed.** |
 | Q6 | **Wire: `conditions` inside `match`, or beside it as the model has it (C32)?** This proposes against design 51 §6.3 and says so. | Beside. It removes the one exception to the single-key rule. If authors should read conditions as qualifying the match, keep the wire and accept the asymmetry. **Ruled 2026-12-20, as proposed.** |
 | Q7 | **Wire: one spelling rule for keys (C33)?** | Yes, once, before release, by scripted migration with a full gate. Which spelling is the owner's. **Ruled 2026-12-20, as proposed.** The spelling rule is proposed to the owner before the change is built. **Spelling ruled 2026-12-21: kebab everywhere** (`on-no-match`, `buffer-size`, `case-insensitive`); the option keys migrate, the instruction and function names stand. |
-| Q8 | **Model: a distinct reader-call instruction (C34); `OutputNode` → `Instruction` (C35).** Both reach the editor's 81 files. | Both, in one change with Q6 and Q7, so fixtures and editor move once. **Ruled 2026-12-20, as proposed.** |
+| Q8 | **Model: a distinct reader-call instruction (C34); `OutputNode` → `Instruction` (C35).** Both reach the editor's 81 files. | Both, in one change with Q6 and Q7, so fixtures and editor move once. **Ruled 2026-12-20, as proposed.** **Ruled 2026-12-21:** the reader call is `{"read": {"format": ..., "select", "options", "encoding", "name"}}` and `call` keeps function calls alone; S15 lands as two commits, the wire and the model first (fixtures and editor once), then the internal tidies; the holders' refused conversions all throw (C27); the sinks' namespace helpers are confirmed on the element-heavy row, run with the evening measurements. |
 | Q9 | **Scope.** The editor (`stroom.shapeshifter.client`, about 31.7k lines in `stroom-core-client`) and the wire DTOs (`stroom.shapeshifter.shared`, 2.1k lines) are larger than the engine and were not analysed. Is a second analysis wanted? | Yes, as its own note, after Q6–Q8 are ruled, since those decide what the editor edits. **Ruled 2026-12-20, as proposed.** |
 | Q10 | **New package names** `report` and `pattern`, and the new class names (`Winner`, `Matching`, `RecordOffer`, `LaxLevel`, `LevelReport`, `FrameTrace`, `Apply`, `Walks`, `Collections`, `Linker`, `RecordLevels`, `TemplateScope`, `DispatchChecks`, `PipelineRun`). | As listed. `RecordOffer`, not `RecordLevel`: `graph.RecordLevel` exists. **Ruled 2026-12-20, as proposed.** |
 | Q11 | **How far to go on `Level`.** S11(d), moving `Matching`, carries the highest risk for the least additional clarity once (a)–(c) are done. Attempt it? | Attempt it last and alone; keep it only if all three stages pass. **Ruled 2026-12-20, as proposed.** |

@@ -59,12 +59,12 @@ class TestStroomFormats {
     /// The document reading `people[*]` of a json input into one record template.
     private static final String PEOPLE = """
             {"name": "people", "version": 5,
-             "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+             "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
-               "body": [{"call": {"function": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
+               "body": [{"read": {"format": "json", "select": [{"parts": [{"capture": {"group": 0}}]}],
                                   "name": "events"}},
-                        {"apply-templates": {"select": {"parts": [{"capture": {"var_id": "events"}}]},
+                        {"apply-templates": {"select": {"parts": [{"capture": {"var-id": "events"}}]},
                  "mode": "people"}}]},
               {"id": "00000000-0000-0000-0000-000000000002", "name": "person", "mode": "people",
                "match": {"path": "people[*]"}}
@@ -84,13 +84,13 @@ class TestStroomFormats {
     }
 
     @Test
-    void aStroomThatInstallsNoFormatHasNoneAndRefusesACallOfOne() {
+    void aStroomThatInstallsNoFormatHasNoneAndRefusesAReadOfOne() {
         final StroomFormats none = Guice.createInjector(DECLARED).getInstance(StroomFormats.class);
 
         assertThat(none.registry().names()).isEmpty();
         assertThatThrownBy(() -> compile(none))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Unknown function or format: 'json' (no functions or formats are registered)");
+                .hasMessage("Template 'root' reads with json, which is no format this build has");
     }
 
     @Test
@@ -135,7 +135,7 @@ class TestStroomFormats {
 
     @Test
     void aFormatAndAFunctionOfOneNameStopStroomStarting() {
-        // Design 51 M20: a call names either, so one name for both would mean two things
+        // Design 51 M20: a name is read or called, never both, so one name for both would mean two things
         final Module jsonFunction = binder -> Multibinder.newSetBinder(binder, FunctionDefinition.class).addBinding()
                 .toInstance(FunctionDefinition.of("json", Signature.of(Kind.STRING), Purity.PURE,
                         context -> args -> TypedValue.of("not a reader")));
@@ -147,19 +147,19 @@ class TestStroomFormats {
         assertThatThrownBy(() -> Guice.createInjector(DECLARED, new JsonFormatModule(), jsonFunction, eager))
                 .isInstanceOf(CreationException.class)
                 .hasRootCauseInstanceOf(IllegalArgumentException.class)
-                .hasRootCauseMessage("A format and a function are both named [json]: a call names either, so each"
-                                     + " name is one or the other");
+                .hasRootCauseMessage("A format and a function are both named [json]: a format is read and a"
+                                     + " function called, so each name is one or the other");
     }
 
     @Test
-    void parquetRefusesAnEncodingOnItsCall() {
+    void parquetRefusesAnEncodingOnItsRead() {
         // Design 51 M24: a binary format reads its bytes as they are
         final String project = """
                 {"name": "columns", "version": 5,
-                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "source": {"buffer-size": 2000, "ignore-errors": false, "encoding": "utf-8"},
                  "templates": [
                   {"id": "00000000-0000-0000-0000-000000000001", "name": "root", "match": "source",
-                   "body": [{"call": {"function": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
+                   "body": [{"read": {"format": "parquet", "select": [{"parts": [{"capture": {"group": 0}}]}],
                      "encoding": "utf-8", "name": "rows"}}]}
                  ]}
                 """;
@@ -167,7 +167,7 @@ class TestStroomFormats {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(project), FunctionRegistry.EMPTY,
                 InstalledFormats.REGISTRY))
                 .isInstanceOf(ConfigException.class)
-                .hasMessage("Template 'root' calls parquet with an encoding, and parquet is binary: it reads its"
+                .hasMessage("Template 'root' reads with parquet in an encoding, and parquet is binary: it reads its"
                             + " bytes as they are, its text as its specification says");
     }
 

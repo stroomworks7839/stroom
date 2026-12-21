@@ -37,14 +37,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TestCaptureCast {
 
     /// The current match's slot, so a record that bound nothing does not read the one before.
-    private static final String CURRENT = "\"match_index\": {\"index\": 0, \"is_offset\": true}";
+    private static final String CURRENT = "\"match-index\": {\"index\": 0, \"is-offset\": true}";
 
     /// Rows of one capture, `n`, from group 1; the body is the caller's.
     private static String config(final String as, final String body) {
         return """
                 {
                   "name": "cast", "version": 5,
-                  "source": {"buffer_size": 2000, "ignore_errors": true, "encoding": "utf-8"},
+                  "source": {"buffer-size": 2000, "ignore-errors": true, "encoding": "utf-8"},
                   "templates": [
                     {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                      "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
@@ -60,7 +60,7 @@ class TestCaptureCast {
     }
 
     private static String current() {
-        return "{\"capture\": {\"var_id\": \"n\", \"group\": 0, " + CURRENT + "}}";
+        return "{\"capture\": {\"var-id\": \"n\", \"group\": 0, " + CURRENT + "}}";
     }
 
     private static List<Message> warnings(final String config) {
@@ -138,8 +138,8 @@ class TestCaptureCast {
                   "name": "compiled",
                   "version": 5,
                   "source": {
-                    "buffer_size": 2000,
-                    "ignore_errors": true,
+                    "buffer-size": 2000,
+                    "ignore-errors": true,
                     "encoding": "utf-8"
                   },
                   "templates": [
@@ -209,11 +209,11 @@ class TestCaptureCast {
                                 },
                                 {
                                   "capture": {
-                                    "var_id": "joined",
+                                    "var-id": "joined",
                                     "group": 0,
-                                    "match_index": {
+                                    "match-index": {
                                       "index": -1,
-                                      "is_offset": true
+                                      "is-offset": true
                                     }
                                   }
                                 }
@@ -226,7 +226,7 @@ class TestCaptureCast {
                           "as": "integer",
                           "select": {
                             "key-value": {
-                              "key_ref": {
+                              "key-ref": {
                                 "parts": [
                                   {
                                     "capture": {
@@ -235,7 +235,7 @@ class TestCaptureCast {
                                   }
                                 ]
                               },
-                              "value_ref": {
+                              "value-ref": {
                                 "parts": [
                                   {
                                     "capture": {
@@ -306,8 +306,8 @@ class TestCaptureCast {
         // A declared kind is the capture's whatever the match: a pattern tree's capture too
         final String tree = config("integer", textEq).replace(
                 "{\"regex\": {\"pattern\": \"([^\\n]*)\\n\"}}",
-                "{\"pattern\": {\"sequence\": [{\"take_while\": \"[0-9]\", \"label\": \"d\"}, {\"tag\": \"\\n\"}]}}");
-        assertThat(tree).contains("take_while");
+                "{\"pattern\": {\"sequence\": [{\"take-while\": \"[0-9]\", \"label\": \"d\"}, {\"tag\": \"\\n\"}]}}");
+        assertThat(tree).contains("take-while");
         assertThat(warnings(tree)).anyMatch(m -> m.text().contains("declared as integer"));
         assertThat(run(config("integer", textEq), "10\n")).isEmpty();
     }

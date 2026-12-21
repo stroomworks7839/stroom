@@ -9,7 +9,7 @@
     <lay:ScrollPane addStyleNames="max">
         <g:FlowPanel styleName="form-padding form">
             <form:FormGroup identity="shapeshifterNodeKind" label="Kind"
-                            helpText="tag, take_while, take_until, take_through, take, any, regex and ref consume bytes; sequence, choice, optional, repeat, peek and not compose other nodes.">
+                            helpText="tag, take-while, take-until, take-through, take, any, regex and ref consume bytes; sequence, choice, optional, repeat, peek and not compose other nodes.">
                 <g:FlowPanel>
                     <l:SelectionBox ui:field="kind" addStyleNames="w-100"/>
                     <t:Label ui:field="childrenNote" styleName="edit-form__hint"/>

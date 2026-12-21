@@ -18,7 +18,7 @@ package stroom.shapeshifter.client.component;
 
 import stroom.shapeshifter.client.model.SortKey;
 import stroom.shapeshifter.config.Cast;
-import stroom.shapeshifter.config.OutputNode.Order;
+import stroom.shapeshifter.config.Instruction.Order;
 import stroom.widget.form.client.TextBox;
 import stroom.widget.selection.client.SelectionBox;
 import stroom.widget.text.client.Label;

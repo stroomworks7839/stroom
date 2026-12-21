@@ -17,18 +17,18 @@
 package stroom.shapeshifter.client.model;
 
 import stroom.shapeshifter.config.Condition;
-import stroom.shapeshifter.config.OutputNode;
-import stroom.shapeshifter.config.OutputNode.Attribute;
-import stroom.shapeshifter.config.OutputNode.Choose;
-import stroom.shapeshifter.config.OutputNode.Element;
-import stroom.shapeshifter.config.OutputNode.ForEach;
-import stroom.shapeshifter.config.OutputNode.ForEachGroup;
-import stroom.shapeshifter.config.OutputNode.Holder;
-import stroom.shapeshifter.config.OutputNode.If;
-import stroom.shapeshifter.config.OutputNode.Switch;
-import stroom.shapeshifter.config.OutputNode.SwitchCase;
-import stroom.shapeshifter.config.OutputNode.Variable;
-import stroom.shapeshifter.config.OutputNode.WhenBranch;
+import stroom.shapeshifter.config.Instruction;
+import stroom.shapeshifter.config.Instruction.Attribute;
+import stroom.shapeshifter.config.Instruction.Choose;
+import stroom.shapeshifter.config.Instruction.Element;
+import stroom.shapeshifter.config.Instruction.ForEach;
+import stroom.shapeshifter.config.Instruction.ForEachGroup;
+import stroom.shapeshifter.config.Instruction.Holder;
+import stroom.shapeshifter.config.Instruction.If;
+import stroom.shapeshifter.config.Instruction.Switch;
+import stroom.shapeshifter.config.Instruction.SwitchCase;
+import stroom.shapeshifter.config.Instruction.Variable;
+import stroom.shapeshifter.config.Instruction.WhenBranch;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -93,15 +93,15 @@ public final class Bodies {
     }
 
     /// The card list at a list path, or null when the path no longer exists.
-    public static List<OutputNode> list(final List<OutputNode> body, final int[] listPath) {
-        List<OutputNode> at = body;
+    public static List<Instruction> list(final List<Instruction> body, final int[] listPath) {
+        List<Instruction> at = body;
         for (int i = 0; i + 1 < listPath.length; i += 2) {
             final int index = listPath[i];
             final int branch = listPath[i + 1];
             if (index < 0 || index >= at.size() || !(at.get(index) instanceof Holder holder)) {
                 return null;
             }
-            final List<List<OutputNode>> bodies = holder.bodies();
+            final List<List<Instruction>> bodies = holder.bodies();
             if (branch < 0 || branch >= bodies.size()) {
                 return null;
             }
@@ -117,10 +117,10 @@ public final class Bodies {
     /// @param body The template's body.
     /// @param listPath The card list.
     /// @return Whether one does; false where the path no longer exists.
-    public static boolean iterated(final List<OutputNode> body, final int[] listPath) {
+    public static boolean iterated(final List<Instruction> body, final int[] listPath) {
         // Each holder on the way down: the node at every even depth of the path
         for (int i = 0; i + 1 < listPath.length; i += 2) {
-            final OutputNode holder = get(body, Arrays.copyOf(listPath, i + 1));
+            final Instruction holder = get(body, Arrays.copyOf(listPath, i + 1));
             if (holder instanceof ForEach || holder instanceof ForEachGroup) {
                 return true;
             }
@@ -128,11 +128,11 @@ public final class Bodies {
         return false;
     }
 
-    public static OutputNode get(final List<OutputNode> body, final int[] nodePath) {
+    public static Instruction get(final List<Instruction> body, final int[] nodePath) {
         if (nodePath.length == 0) {
             return null;
         }
-        final List<OutputNode> list = list(body, parent(nodePath));
+        final List<Instruction> list = list(body, parent(nodePath));
         final int index = nodePath[nodePath.length - 1];
         return list == null || index < 0 || index >= list.size()
                 ? null
@@ -140,51 +140,53 @@ public final class Bodies {
     }
 
     /// The body with the list at a list path replaced.
-    public static List<OutputNode> replaceList(final List<OutputNode> body, final int[] listPath,
-                                               final List<OutputNode> replacement) {
+    public static List<Instruction> replaceList(final List<Instruction> body, final int[] listPath,
+                                               final List<Instruction> replacement) {
         return replaceList(body, listPath, 0, replacement);
     }
 
-    private static List<OutputNode> replaceList(final List<OutputNode> at, final int[] listPath, final int depth,
-                                                final List<OutputNode> replacement) {
+    private static List<Instruction> replaceList(final List<Instruction> at, final int[] listPath, final int depth,
+                                                final List<Instruction> replacement) {
         if (depth >= listPath.length) {
             return List.copyOf(replacement);
         }
         final int index = listPath[depth];
         final int branch = listPath[depth + 1];
         final Holder holder = (Holder) at.get(index);
-        final List<List<OutputNode>> bodies = new ArrayList<>(holder.bodies());
+        final List<List<Instruction>> bodies = new ArrayList<>(holder.bodies());
         bodies.set(branch, replaceList(bodies.get(branch), listPath, depth + 2, replacement));
-        final List<OutputNode> out = new ArrayList<>(at);
+        final List<Instruction> out = new ArrayList<>(at);
         out.set(index, withBodies(holder, bodies));
         return out;
     }
 
-    public static List<OutputNode> replace(final List<OutputNode> body, final int[] nodePath, final OutputNode node) {
+    public static List<Instruction> replace(final List<Instruction> body,
+                                            final int[] nodePath,
+                                            final Instruction node) {
         final int[] listPath = parent(nodePath);
-        final List<OutputNode> list = new ArrayList<>(list(body, listPath));
+        final List<Instruction> list = new ArrayList<>(list(body, listPath));
         list.set(nodePath[nodePath.length - 1], node);
         return replaceList(body, listPath, list);
     }
 
-    public static List<OutputNode> remove(final List<OutputNode> body, final int[] nodePath) {
+    public static List<Instruction> remove(final List<Instruction> body, final int[] nodePath) {
         final int[] listPath = parent(nodePath);
-        final List<OutputNode> list = new ArrayList<>(list(body, listPath));
+        final List<Instruction> list = new ArrayList<>(list(body, listPath));
         list.remove(nodePath[nodePath.length - 1]);
         return replaceList(body, listPath, list);
     }
 
-    public static List<OutputNode> insert(final List<OutputNode> body, final int[] listPath, final int index,
-                                          final OutputNode node) {
-        final List<OutputNode> list = new ArrayList<>(list(body, listPath));
+    public static List<Instruction> insert(final List<Instruction> body, final int[] listPath, final int index,
+                                          final Instruction node) {
+        final List<Instruction> list = new ArrayList<>(list(body, listPath));
         list.add(Math.max(0, Math.min(index, list.size())), node);
         return replaceList(body, listPath, list);
     }
 
     /// A card moved among its siblings; out of range is a no-op returning the same body.
-    public static List<OutputNode> move(final List<OutputNode> body, final int[] nodePath, final int by) {
+    public static List<Instruction> move(final List<Instruction> body, final int[] nodePath, final int by) {
         final int[] listPath = parent(nodePath);
-        final List<OutputNode> list = new ArrayList<>(list(body, listPath));
+        final List<Instruction> list = new ArrayList<>(list(body, listPath));
         final int from = nodePath[nodePath.length - 1];
         final int to = from + by;
         if (to < 0 || to >= list.size()) {
@@ -202,12 +204,12 @@ public final class Bodies {
     /// Lifting shifts what follows it in the same list, so an index after the old position is
     /// one too many once the card is out. Judged on the paths rather than by searching afterwards,
     /// because two sibling cards can be equal and the wrong one would be found.
-    public static List<OutputNode> moveTo(final List<OutputNode> body, final int[] fromPath,
+    public static List<Instruction> moveTo(final List<Instruction> body, final int[] fromPath,
                                           final int[] toListPath, final int index) {
         if (isWithin(toListPath, fromPath)) {
             return body;
         }
-        final OutputNode node = get(body, fromPath);
+        final Instruction node = get(body, fromPath);
         if (node == null) {
             return body;
         }
@@ -223,7 +225,7 @@ public final class Bodies {
         if (Arrays.equals(fromList, toListPath) && index > from) {
             at--;
         }
-        final List<OutputNode> lifted = remove(body, fromPath);
+        final List<Instruction> lifted = remove(body, fromPath);
         return insert(lifted, to, at, node);
     }
 
@@ -268,10 +270,10 @@ public final class Bodies {
     ///
     /// @param node The card.
     /// @return The number its branches hold between them; 0 for a card that holds none.
-    public static int held(final OutputNode node) {
+    public static int held(final Instruction node) {
         int held = 0;
         if (node instanceof Holder holder) {
-            for (final List<OutputNode> branch : holder.bodies()) {
+            for (final List<Instruction> branch : holder.bodies()) {
                 held += branch.size();
             }
         }
@@ -296,7 +298,7 @@ public final class Bodies {
     }
 
     /// The same holder over new branch bodies, in `bodies()` order; its head is kept.
-    public static OutputNode withBodies(final Holder holder, final List<List<OutputNode>> bodies) {
+    public static Instruction withBodies(final Holder holder, final List<List<Instruction>> bodies) {
         if (holder instanceof If i) {
             return new If(i.test(), bodies.get(0));
         } else if (holder instanceof Choose c) {

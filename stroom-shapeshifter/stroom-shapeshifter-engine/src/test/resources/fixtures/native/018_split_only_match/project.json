@@ -2,8 +2,8 @@
   "name": "018_split_only_match",
   "version": 3,
   "source": {
-    "buffer_size": 20000,
-    "ignore_errors": false,
+    "buffer-size": 20000,
+    "ignore-errors": false,
     "encoding": "auto"
   },
   "templates": [
@@ -109,7 +109,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -132,7 +132,7 @@
                   "parts": [
                     {
                       "capture": {
-                        "var_id": "record_body",
+                        "var-id": "record_body",
                         "group": 0
                       }
                     }
@@ -200,7 +200,7 @@
                       "parts": [
                         {
                           "capture": {
-                            "var_id": "row_body",
+                            "var-id": "row_body",
                             "group": 0
                           }
                         }
@@ -223,7 +223,7 @@
                       "parts": [
                         {
                           "capture": {
-                            "var_id": "row_body",
+                            "var-id": "row_body",
                             "group": 0
                           }
                         }
@@ -266,10 +266,10 @@
           "delimiter": " "
         }
       },
-      "match_limits": {
-        "min_match": 0,
-        "max_match": -1,
-        "only_match": [
+      "match-limits": {
+        "min-match": 0,
+        "max-match": -1,
+        "only-match": [
           2,
           4
         ],

@@ -58,7 +58,7 @@ class TestTextTargets {
 
     private static final String SOURCE = """
             {"name": "c", "version": 5,
-             "source": {"buffer_size": 20000, "ignore_errors": true, "encoding": "utf-8"},
+             "source": {"buffer-size": 20000, "ignore-errors": true, "encoding": "utf-8"},
              "templates": [
               {"id": "00000000-0000-0000-0000-000000000001", "name": "source", "match": "source",
                "body": [%s]}]}

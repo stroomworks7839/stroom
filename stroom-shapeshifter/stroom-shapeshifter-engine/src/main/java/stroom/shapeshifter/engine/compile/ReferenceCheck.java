@@ -21,9 +21,9 @@ import stroom.shapeshifter.config.Cast;
 import stroom.shapeshifter.config.Condition;
 import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.Declaration;
-import stroom.shapeshifter.config.EngineVars;
+import stroom.shapeshifter.config.EngineFunction;
+import stroom.shapeshifter.config.Instruction;
 import stroom.shapeshifter.config.MatchExpression;
-import stroom.shapeshifter.config.OutputNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.RefExpression;
 import stroom.shapeshifter.config.Severity;
@@ -145,7 +145,7 @@ final class ReferenceCheck {
 
     /// What bytes may be used for, said where a use is refused (design 50 S3, S11, design 51 M5).
     private static final String BYTES_USES = ": bytes are captured into bytes, handed to a byte mode by"
-                                             + " apply-templates or to a format's call, compared with eq or ne,"
+                                             + " apply-templates or to a format's read, compared with eq or ne,"
                                              + " passed to a called template's parameter, measured with size, cut"
                                              + " with slice, or read with bytes and a limit, which reads them as text"
                                              + ".";
@@ -311,8 +311,8 @@ final class ReferenceCheck {
         }
         if (template.conditions() != null) {
             // The conditions' names are their own, declared in place as a loop's are (design 51 §6.3)
-            for (final OutputNode node : template.conditions().let()) {
-                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+            for (final Instruction node : template.conditions().let()) {
+                if (node instanceof final Instruction.Binding binding && binding.name() != null) {
                     bindImplicit(binding.name());
                 }
             }
@@ -328,8 +328,8 @@ final class ReferenceCheck {
             condition(template.conditions().test());
             unboundInConditions = null;
             paramsInConditions = null;
-            for (final OutputNode node : template.conditions().let()) {
-                if (node instanceof final OutputNode.Binding binding && binding.name() != null) {
+            for (final Instruction node : template.conditions().let()) {
+                if (node instanceof final Instruction.Binding binding && binding.name() != null) {
                     conditionsOnly.add(binding.name());
                 }
             }
@@ -376,40 +376,40 @@ final class ReferenceCheck {
         body(template.body());
     }
 
-    private void body(final List<OutputNode> body) {
-        for (final OutputNode node : body) {
+    private void body(final List<Instruction> body) {
+        for (final Instruction node : body) {
             visit(node);
         }
     }
 
-    private void visit(final OutputNode node) {
+    private void visit(final Instruction node) {
         switch (node) {
-            case OutputNode.Text ignored -> {
+            case Instruction.Text ignored -> {
             }
-            case OutputNode.ValueOf value -> read(value.select());
+            case Instruction.ValueOf value -> read(value.select());
             // The record or a label of it, which compiling the copy checks; it names no value
-            case OutputNode.Copy ignored -> {
+            case Instruction.Copy ignored -> {
             }
-            case OutputNode.EmitError value -> read(value.message());
-            case OutputNode.If value -> {
+            case Instruction.EmitError value -> read(value.message());
+            case Instruction.If value -> {
                 condition(value.test());
                 body(value.then());
             }
-            case OutputNode.Choose value -> {
-                for (final OutputNode.WhenBranch branch : value.when()) {
+            case Instruction.Choose value -> {
+                for (final Instruction.WhenBranch branch : value.when()) {
                     condition(branch.test());
                     body(branch.body());
                 }
                 body(value.otherwise());
             }
-            case OutputNode.Switch value -> {
+            case Instruction.Switch value -> {
                 read(value.select());
-                for (final OutputNode.SwitchCase switchCase : value.cases()) {
+                for (final Instruction.SwitchCase switchCase : value.cases()) {
                     body(switchCase.body());
                 }
                 body(value.defaultBody());
             }
-            case OutputNode.ApplyTemplates value -> {
+            case Instruction.ApplyTemplates value -> {
                 inApplySelect = true;
                 // A byte mode is handed bytes and reads a stream through a window (design 50 0c),
                 // and a reader's events dispatched are read from them (§15); a mode of records
@@ -424,7 +424,7 @@ final class ReferenceCheck {
                 bytesOk = false;
                 handedTo = null;
                 inApplySelect = false;
-                for (final OutputNode.Param param : value.directive().withParam()) {
+                for (final Instruction.Param param : value.directive().withParam()) {
                     writable.add(param.name());
                     final String name = param.value() == null ? null : param.value().bareName();
                     if (name != null && dispatchReads.reader(template, name) != null) {
@@ -436,9 +436,9 @@ final class ReferenceCheck {
                     read(param.value());
                 }
             }
-            case OutputNode.CallTemplate value -> {
+            case Instruction.CallTemplate value -> {
                 callsByTemplate.computeIfAbsent(templateName, name -> new LinkedHashSet<>()).add(value.name());
-                for (final OutputNode.Param param : value.withParam()) {
+                for (final Instruction.Param param : value.withParam()) {
                     writable.add(param.name());
                     // A parameter may be handed bytes, which the called template reads as bytes
                     // (design 51 M5); a name it declares no parameter of reads them as nothing does
@@ -453,7 +453,7 @@ final class ReferenceCheck {
                     bytesOk = false;
                 }
             }
-            case OutputNode.Variable value -> {
+            case Instruction.Variable value -> {
                 bind(value.name());
                 // A variable's body writes text, or captures into a list, a map or a set: bytes
                 // are not text, and no body writes them (design 50 S3)
@@ -462,22 +462,23 @@ final class ReferenceCheck {
                                 Declaration.Type.SET)));
                 body(value.body());
             }
-            case OutputNode.Element value -> body(value.body());
-            case OutputNode.Attribute value -> body(value.body());
-            case OutputNode.Namespace ignored -> {
+            case Instruction.Element value -> body(value.body());
+            case Instruction.Attribute value -> body(value.body());
+            case Instruction.Namespace ignored -> {
             }
             // A call's arguments are values: a SEQUENCE position receives a whole collection,
             // which the function's signature settles at compile time and its casts at run time.
-            case OutputNode.Call value -> call(value);
+            case Instruction.Call value -> call(value);
+            case Instruction.Read value -> readerCall(value);
             // Tokenize with a name fills a list with the pieces (design/17 §16.4).
-            case OutputNode.Tokenize value -> {
+            case Instruction.Tokenize value -> {
                 transform(value.select(), value.name());
                 if (value.name() != null) {
                     typedUses.add(new TypedUse(templateName, value.name(), "tokenizes into",
                             Set.of(Declaration.Type.LIST)));
                 }
             }
-            case OutputNode.Substring value -> {
+            case Instruction.Substring value -> {
                 // Only an explicit start moves at the version gate; an omitted one means
                 // "from the beginning" under either base (design/17 §7).
                 if (value.start() != null) {
@@ -486,28 +487,28 @@ final class ReferenceCheck {
                 transform(value.select(), value.name());
                 oneValue(value.name());
             }
-            case OutputNode.ParseDate value -> {
+            case Instruction.ParseDate value -> {
                 transform(value.select(), value.name());
                 oneValue(value.name());
                 read(value.reference());
             }
             // Every other transform: its selects read, its name bound when it has one.
-            case OutputNode.Transform value -> {
+            case Instruction.Transform value -> {
                 transform(value.select(), value.name());
                 oneValue(value.name());
             }
             // The mutations (design 35 §5): the target is a collection, read as one; the value
             // may be a collection too, which is how nesting is built.
-            case OutputNode.Append value -> {
+            case Instruction.Append value -> {
                 target(value.target(), "appends to", Declaration.Type.LIST);
                 handedValue(value.select());
             }
-            case OutputNode.Insert value -> {
+            case Instruction.Insert value -> {
                 target(value.target(), "inserts into", Declaration.Type.LIST);
                 read(value.position());
                 handedValue(value.select());
             }
-            case OutputNode.Put value -> {
+            case Instruction.Put value -> {
                 if (value.key() != null) {
                     target(value.target(), "puts at a key of", Declaration.Type.LIST, Declaration.Type.MAP);
                     read(value.key());
@@ -521,14 +522,14 @@ final class ReferenceCheck {
                 }
                 handedValue(value.select());
             }
-            case OutputNode.Remove value -> {
+            case Instruction.Remove value -> {
                 target(value.target(), "removes from", Declaration.Type.LIST, Declaration.Type.MAP,
                         Declaration.Type.SET);
                 read(value.key());
             }
-            case OutputNode.Clear value ->
+            case Instruction.Clear value ->
                 target(value.target(), "clears", Declaration.Type.LIST, Declaration.Type.MAP, Declaration.Type.SET);
-            case OutputNode.ForEachGroup value -> {
+            case Instruction.ForEachGroup value -> {
                 target(value.select(), "groups", Declaration.Type.LIST);
                 // index() is bound while the key is resolved, so the key counts as
                 // inside the iteration — but *not* yet inside the group: the key is what
@@ -541,7 +542,7 @@ final class ReferenceCheck {
                 groupDepth--;
                 iterationDepth--;
             }
-            case OutputNode.ForEach value -> {
+            case Instruction.ForEach value -> {
                 final String walked = value.select().bareName();
                 if (walked != null && dispatchReads.reader(template, walked) != null) {
                     walksEvents(walked, value);
@@ -570,7 +571,7 @@ final class ReferenceCheck {
     /// A `for-each` over a reader's events (design 51 M16, step 4f): the format's items, read and
     /// built one at a time as the events stream, so there is no walk to sort before the first body
     /// runs.
-    private void walksEvents(final String name, final OutputNode.ForEach value) {
+    private void walksEvents(final String name, final Instruction.ForEach value) {
         boundBeforeConditions(name);
         if (!value.sort().isEmpty()) {
             throw new ConfigException("Template '" + templateName + "' sorts its walk of '" + name + "', a reader's"
@@ -581,20 +582,15 @@ final class ReferenceCheck {
 
     /// A call's arguments are values, judged by the signature where the function is known (an unknown
     /// one is refused where the call compiles): bytes go only to a `BYTES` position (design 51 M5),
-    /// and a `BYTES` result only to a name declared bytes, never written as text. A call to a format
-    /// is a reader's (design 51 M16), whose events are judged as [#readerCall] says; a registered
-    /// function that says it returns events is refused, since only a format's call returns them
-    /// (M20).
-    private void call(final OutputNode.Call value) {
-        if (dispatchReads.isReader(value)) {
-            readerCall(value);
-            return;
-        }
+    /// and a `BYTES` result only to a name declared bytes, never written as text. A registered
+    /// function that says it returns events is refused, since only a format's read returns them
+    /// (M20); a read is judged as [#readerCall] says.
+    private void call(final Instruction.Call value) {
         final FunctionDefinition definition = registry.lookup(value.function());
         final Signature signature = definition == null ? null : definition.signature();
         if (signature != null && signature.result() == Kind.EVENTS) {
             throw new ConfigException("Template '" + templateName + "' calls function '" + value.function()
-                    + "', which says it returns a reader's events: only a format's call returns them.");
+                    + "', which says it returns a reader's events: only a format's read returns them.");
         }
         for (int i = 0; i < value.select().size(); i++) {
             final RefExpression argument = value.select().get(i);
@@ -631,10 +627,10 @@ final class ReferenceCheck {
         }
     }
 
-    /// A call to a format, a reader (design 51 M16): its one argument is bytes, read as they are, and
+    /// A read by a format, a reader (design 51 M16): its one argument is bytes, read as they are, and
     /// its events are bound to a name of the template's own, declared in place, which only the
     /// apply-templates that dispatches them reads.
-    private void readerCall(final OutputNode.Call value) {
+    private void readerCall(final Instruction.Read value) {
         bytesOk = true;
         value.select().forEach(this::value);
         bytesOk = false;
@@ -644,13 +640,13 @@ final class ReferenceCheck {
         if (Reads.handedOn(template.body(), value.name())) {
             // Read where they are dispatched next, still told that mode's fields, but by a reader
             // made as the run goes, whose format's refusals are found then (design 51 step 3c)
-            warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
+            warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' reads with " + value.format()
                     + " and hands its events, '" + value.name() + "', on: where they are dispatched or"
                     + " walked, a reader is made for them as the run goes, rather than when the project"
                     + " compiles."));
         } else if (!Reads.dispatched(template.body(), value.name())
                    && !Reads.iterated(template.body(), value.name())) {
-            warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' calls " + value.function()
+            warnings.add(new Message(Severity.WARNING, "Template '" + templateName + "' reads with " + value.format()
                     + " and binds its events to '" + value.name() + "', which no apply-templates in it dispatches"
                     + " and no for-each in it walks: the reader is never read."));
         }
@@ -1098,8 +1094,8 @@ final class ReferenceCheck {
     }
 
     /// One function read, wherever it sits: the hazards are about where, not about what.
-    private void function(final EngineVars function) {
-        if (function == EngineVars.IMAGE && inDocumentTemplate) {
+    private void function(final EngineFunction function) {
+        if (function == EngineFunction.IMAGE && inDocumentTemplate) {
             throw new ConfigException("Template '" + templateName + "' reads image() in the document, whose input"
                     + " is no match's text but group 0, read as the input is: read group 0");
         }
@@ -1117,8 +1113,8 @@ final class ReferenceCheck {
     /// A sort key decides the order, so it cannot ask where an entry will land: nothing
     /// has a position until the keys have been compared. `index()` is fine there —
     /// it names the record, which is known — and is how a key reaches a parallel list.
-    private void sortKeyPositional(final EngineVars function) {
-        if (function == EngineVars.POSITION || function == EngineVars.LAST) {
+    private void sortKeyPositional(final EngineFunction function) {
+        if (function == EngineFunction.POSITION || function == EngineFunction.LAST) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
                     + "' reads " + function.spelling() + " in a sort key, which decides the order: this"
                     + " entry has no position until the keys have been compared, so this"
@@ -1127,8 +1123,8 @@ final class ReferenceCheck {
     }
 
     /// The grouping names carry the iteration names' hazard, outside a grouping.
-    private void groupOnly(final EngineVars function) {
-        if (EngineVars.GROUP_ONLY.contains(function)) {
+    private void groupOnly(final EngineFunction function) {
+        if (EngineFunction.GROUP_ONLY.contains(function)) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
                     + "' reads " + function.spelling() + " outside any for-each-group, where nothing"
                     + " sets it."));
@@ -1139,8 +1135,8 @@ final class ReferenceCheck {
     /// too: outside an iteration nothing sets these, and absence here is
     /// quiet — `position()` writes nothing, and an index reference falls back to
     /// the first entry, which is a wrong value rather than no value.
-    private void iterationOnly(final EngineVars function) {
-        if (EngineVars.ITERATION_ONLY.contains(function)) {
+    private void iterationOnly(final EngineFunction function) {
+        if (EngineFunction.ITERATION_ONLY.contains(function)) {
             warnings.add(new Message(Severity.WARNING, "Template '" + templateName
                     + "' reads " + function.spelling() + " outside any for-each, where nothing sets it."));
         }
@@ -1360,7 +1356,7 @@ final class ReferenceCheck {
     /// Where bytes were read that they may not go, as a refusal says it.
     private static String conditions(final Read read) {
         if (read.handedTo() != null) {
-            return "to hand to " + read.handedTo() + ", which reads records: call a format on the bytes and"
+            return "to hand to " + read.handedTo() + ", which reads records: read the bytes with a format and"
                    + " dispatch its events";
         }
         return read.asText() ? "where text is wanted" : "as a value";
