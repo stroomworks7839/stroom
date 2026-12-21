@@ -166,10 +166,10 @@ final class MatchCompiler {
                 yield new CompiledMatch.Regex(pattern, regex.advance());
             }
             case final MatchExpression.Delimiter delimiter -> new CompiledMatch.Delimiter(
-                    encode(delimiter.delimiter(), matchEncoding),
-                    encode(delimiter.escape(), matchEncoding),
-                    encode(delimiter.containerStart(), matchEncoding),
-                    encode(delimiter.containerEnd(), matchEncoding));
+                    encode(delimiter.delimiter(), matchEncoding, template, "a delimiter"),
+                    encode(delimiter.escape(), matchEncoding, template, "an escape"),
+                    encode(delimiter.containerStart(), matchEncoding, template, "a container start"),
+                    encode(delimiter.containerEnd(), matchEncoding, template, "a container end"));
             case final MatchExpression.All ignored -> new CompiledMatch.All();
             case final MatchExpression.Source ignored -> new CompiledMatch.Source();
             case final MatchExpression.Value value -> new CompiledMatch.Value(value.type());
@@ -240,7 +240,8 @@ final class MatchCompiler {
                                                           + labelled.label() + "' in two parts of its match");
                             }
                         }
-                        compiled.add(new CompiledMatch.CompiledPart.Literal(encode(tag.text(), matchEncoding), group));
+                        compiled.add(new CompiledMatch.CompiledPart.Literal(
+                                encode(tag.text(), matchEncoding, template, "a literal"), group));
                         continue;
                     }
                     final PatternCompiler.Compiled one = PatternCompiler.compile(pattern.node(), matchEncoding,
@@ -321,12 +322,24 @@ final class MatchCompiler {
         };
     }
 
-    /// A delimiter's byte form, through the same [Encoding#encode] the rest of the engine
-    /// uses: one encode path, one truth, so a RAW template's delimiter and its patterns cannot
-    /// disagree about the bytes of one text (design 19 phase 0).
-    private static byte[] encode(final String text, final Encoding encoding) {
-        return text == null
-                ? null
-                : encoding.encode(text);
+    /// A delimiter's or a literal's byte form, through the same [Encoding#encode] the rest of the
+    /// engine uses: one encode path, one truth, so a RAW template's delimiter and its patterns
+    /// cannot disagree about the bytes of one text (design 19 phase 0). A text holding a character
+    /// the encoding cannot is refused, as a regex holding one is: encoding it would write a
+    /// question mark, and match a real one in the input (design 50 §17).
+    private static byte[] encode(final String text,
+                                 final Encoding encoding,
+                                 final Template template,
+                                 final String what) {
+        if (text == null) {
+            return null;
+        }
+        final String unencodable = encoding.firstUnencodable(text);
+        if (unencodable != null) {
+            throw new ConfigException("Template '" + template.name() + "' has " + what + " '" + text
+                                      + "' whose '" + unencodable + "' has no encoding under "
+                                      + encoding.label() + ", so it can never match");
+        }
+        return encoding.encode(text);
     }
 }

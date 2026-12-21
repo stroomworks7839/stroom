@@ -23,6 +23,8 @@ import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Project;
 import stroom.shapeshifter.config.Template;
 import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.config.json.JsonText;
+import stroom.shapeshifter.config.json.ProjectJson;
 import stroom.shapeshifter.engine.PatternExplode;
 import stroom.shapeshifter.engine.PatternPrint;
 import stroom.shapeshifter.engine.ProjectReader;
@@ -164,6 +166,22 @@ class PatternExplodeTest {
         final String explained = pattern.explain();
         return explained.substring(explained.indexOf("tier:"))
                 .replaceAll("(MATCH_CHAR|SCAN_WHILE_CHAR) +\\S+ \\(", "$1 (");
+    }
+
+    /// A group directly inside a group explodes to a label on a labelled node; the tree is what
+    /// is stored, so it comes back from being written and read with both labels.
+    @Test
+    void aGroupInAGroupKeepsBothLabelsWhenWrittenAndRead() {
+        for (final String regex : List.of("(?<x>(\\d+))", "((a))", "(?<out>(?<in>a))")) {
+            final PatternNode tree = PatternExplode.explode(regex, RegexFlags.none());
+            final MatchExpression match = new MatchExpression.Pattern(tree);
+            // The case itself: a label whose body is labelled
+            assertThat(((PatternNode.Labelled) tree).body()).as(regex).isInstanceOf(PatternNode.Labelled.class);
+            final MatchExpression read = ProjectJson.readMatch(JsonText.parse(
+                    JsonText.print(ProjectJson.writeMatch(match))));
+
+            assertThat(read).as(regex).isEqualTo(match);
+        }
     }
 
     /// An exclusive take-until of a multi-character terminator followed by its tag lowers as a

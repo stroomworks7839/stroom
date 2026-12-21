@@ -186,5 +186,11 @@ final class InputLocations implements Instrument {
     interface Lines {
 
         Position locate(long offset);
+
+        /// Where the byte at an offset is, as the last byte of a match: the character it belongs
+        /// to, where it continues one. As [#locate] where a byte is always its own character's.
+        default Position locateLast(final long offset) {
+            return locate(offset);
+        }
     }
 }

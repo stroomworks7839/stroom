@@ -50,7 +50,9 @@ abstract class LocationFunction extends StroomFunction {
             if (locations == null || offset < 0) {
                 return null;
             }
-            final int value = axis == Axis.LINE ? locations.line(offset) : locations.column(offset);
+            final int value = axis == Axis.LINE
+                    ? locations.line(offset)
+                    : edge == Edge.FROM ? locations.column(offset) : locations.characterColumn(offset);
             return value < 0 ? null : text(String.valueOf(value));
         };
     }

@@ -302,6 +302,12 @@ class CaptureCastTest {
                               + " \"then\": [{\"text\": \"same\"}]}}";
         assertThat(warnings(config("integer", textEq)))
                 .anyMatch(m -> m.text().contains("declared as integer"));
+        // A declared kind is the capture's whatever the match: a pattern tree's capture too
+        final String tree = config("integer", textEq).replace(
+                "{\"regex\": {\"pattern\": \"([^\\n]*)\\n\"}}",
+                "{\"pattern\": {\"sequence\": [{\"take_while\": \"[0-9]\", \"label\": \"d\"}, {\"tag\": \"\\n\"}]}}");
+        assertThat(tree).contains("take_while");
+        assertThat(warnings(tree)).anyMatch(m -> m.text().contains("declared as integer"));
         assertThat(run(config("integer", textEq), "10\n")).isEmpty();
     }
 

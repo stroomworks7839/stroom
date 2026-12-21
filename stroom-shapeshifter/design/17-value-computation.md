@@ -8,7 +8,7 @@ and overflow (§10, §11). Not current: no legacy comparison spelling is read, o
 and `tokenize` binding a sequence (Decision 4) are design 35's collections; guards (§8) are
 `conditions` (design 51 M3); the version-gated dispatch cited as precedent (§7) went with 11 §10.3,
 and the `substring` gate itself is ruled to go (design 57 Q6, not yet built); a warning for a
-comparison between kinds that can never be equal is ruled (design 57 Q11, not yet built).
+comparison between kinds that can never be equal is built (design 57 Q11, with design 58 K8).
 
 Written 2026-08-25 against
 [14-xslt-coverage-matrix.md](14-xslt-coverage-matrix.md)'s second gap family — *value
@@ -281,7 +281,7 @@ correct and would break parity).
 *Amended by design 51 M3 (step 4e, 2026-12-14): where this section says a guard, read a template's
 `conditions`.*
 
-*Ruled 2026-12-20 (design 57 Q11), not yet built: a compile WARNING for a comparison between kinds
+*Built 2026-12-20 (design 57 Q11, design 58 K8): a compile WARNING for a comparison between kinds
 that can never be equal, beyond the lint this section describes.*
 
 [16](16-sequences-and-aggregation.md) needs ordering for `sort`, `min` and `max`; conditions
@@ -362,7 +362,12 @@ literal compared against an uncast reference earns a compile-time warning ("capt
 text; add `as: number` if a numeric comparison is meant"), in D36's warning tier — warnings
 until a lint can prove confusion rather than suspect it. *Since design 25 §9 (D50) a capture
 may declare its kind; the lint reads the binding and stays silent for one, and warns the other
-way round for a text literal against a declared kind.* Coercion's failure mode was not
+way round for a text literal against a declared kind.* *Amended by design 58 (2026-12-20, K8, with
+design 57 Q11): the lint fires for a reference known before any record to be text, a capture of the
+template's own regex or delimiter match with no declared kind, not for any uncast reference; a
+counter is a whole number and draws nothing, and a declared name, a parameter or a pattern tree's
+label is not known and draws nothing. Any other two sides of kinds known to differ, such as
+`ne(position(), "1")`, draw one general warning: false on every record, `ne` included.* Coercion's failure mode was not
 detectable at all, which is the trade the ruling takes.
 
 **Ordering uses the same `as`, and `data_type` dissolves.** A sort key is

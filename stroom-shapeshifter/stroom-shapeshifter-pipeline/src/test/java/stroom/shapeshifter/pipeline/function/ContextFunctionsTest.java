@@ -282,7 +282,7 @@ class ContextFunctionsTest {
         Mockito.when(locations.line(10L)).thenReturn(2);
         Mockito.when(locations.column(10L)).thenReturn(4);
         Mockito.when(locations.line(14L)).thenReturn(2);
-        Mockito.when(locations.column(14L)).thenReturn(8);
+        Mockito.when(locations.characterColumn(14L)).thenReturn(8);
         context.services.put(RunLocations.class, locations);
         assertThat(call("line-from")).isEqualTo("2");
         assertThat(call("col-from")).isEqualTo("4");

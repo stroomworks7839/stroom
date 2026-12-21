@@ -41,10 +41,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /// Turns a DS3 configuration into a template configuration.
 ///
@@ -66,6 +68,9 @@ import java.util.UUID;
 /// No configuration has to be migrated — D4 kept DS3 running untouched — but its fixtures are
 /// the only external oracle this port has, so the conversion has to be exact.
 public final class Ds3Migration {
+
+    /// However large a configuration asks for, its migrated source's buffer is no more than this.
+    private static final int MAX_BUFFER_SIZE = 100_000_000;
 
     /// The declaration is document-level text; the sink writes everything from the root down.
     private static final String XML_DECLARATION = "<?xml version=\"1.1\" encoding=\"UTF-8\"?>\n";
@@ -95,28 +100,60 @@ public final class Ds3Migration {
     /// holding one value, declared as scalars and read without a match index (design 35 §5).
     private final Set<String> computedVars = new HashSet<>();
 
-    private Ds3Migration() {
+    /// What the migration tells its caller about the configuration it gives, where that is not
+    /// what the DS3 configuration asked for.
+    private final Consumer<String> warnings;
+
+    private Ds3Migration(final Consumer<String> warnings) {
+        this.warnings = Objects.requireNonNull(warnings, "warnings");
+    }
+
+    /// Read a DS3 XML configuration and convert it, its warnings not wanted.
+    public static Project importXml(final String xml) {
+        return importXml(xml, warning -> {
+        });
     }
 
     /// Read a DS3 XML configuration and convert it.
-    public static Project importXml(final String xml) {
-        return convert(Ds3Parser.parse(xml));
+    ///
+    /// @param warnings told, once each, where the configuration given is not what was asked for
+    public static Project importXml(final String xml, final Consumer<String> warnings) {
+        return convert(Ds3Parser.parse(xml), warnings);
+    }
+
+    /// Convert a parsed DS3 configuration, its warnings not wanted.
+    public static Project convert(final Ds3Config root) {
+        return convert(root, warning -> {
+        });
     }
 
     /// Convert a parsed DS3 configuration.
-    public static Project convert(final Ds3Config root) {
-        final Ds3Migration migration = new Ds3Migration();
+    ///
+    /// @param warnings told, once each, where the configuration given is not what was asked for
+    public static Project convert(final Ds3Config root, final Consumer<String> warnings) {
+        final Ds3Migration migration = new Ds3Migration(warnings);
         return migration.run(root);
+    }
+
+    // A buffer below the smallest is raised to it: the buffer bounds memory and decides nothing
+    // else, and DS3 accepted any positive size, so the migration keeps what the config did. One
+    // above the largest is lowered to it, as DS3 did, and said: the ask was legitimate, the
+    // engine just will not hold that much
+    private int bufferSize(final int asked) {
+        if (asked > MAX_BUFFER_SIZE) {
+            warnings.accept("<dataSplitter> bufferSize " + asked + " is more than the largest buffer, "
+                            + MAX_BUFFER_SIZE + ": the migrated source's buffer is " + MAX_BUFFER_SIZE);
+            return MAX_BUFFER_SIZE;
+        }
+        return Math.max(asked, SourceConfig.MIN_BUFFER_SIZE);
     }
 
     private Project run(final Ds3Config root) {
         // Lax, said out loud: DS3's search-and-skip is what this configuration was written
         // against, and a migrated configuration states its own dispatch rather than inheriting
         // one from its version number (design/11 §10).
-        // A buffer below the smallest is raised to it: the buffer bounds memory and decides nothing
-        // else, and DS3 accepted any positive size, so the migration keeps what the config did
         final SourceConfig source = root instanceof Ds3Config.Root document
-                ? new SourceConfig(Math.max(document.bufferSize(), SourceConfig.MIN_BUFFER_SIZE),
+                ? new SourceConfig(bufferSize(document.bufferSize()),
                         document.ignoreErrors(), SourceConfig.AUTO,
                         Dispatch.LAX, false, SourceConfig.DEFAULT_MAX_SEQUENCE_ENTRIES)
                 : new SourceConfig(SourceConfig.DEFAULT_BUFFER_SIZE, false, SourceConfig.AUTO,

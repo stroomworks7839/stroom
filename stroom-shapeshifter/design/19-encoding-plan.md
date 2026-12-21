@@ -32,6 +32,8 @@ paired runs; results are checked in. Statuses move here.
 
 ## Phase 0 — Make the gap honest *(small; no perf surface)* — **Done 2026-08-28**
 
+*Added by design 58 (2026-12-20, K9): the one encode path refuses, at compile, a delimiter or literal the match encoding cannot hold (design 50 §17's addition).*
+
 *Amended by design 32 §4 (ruled 2026-09-10): the `AUTO` note below is replaced; `AUTO` never reaches the compiler, the encoding is sniffed and settled before anything compiles.*
 
 **What the audit found, in the order the plan asked.** The refusal is in: a template whose

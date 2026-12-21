@@ -8,8 +8,8 @@ restate the panes' marks. Not current: §5.6's step builder, library, dialogs an
 47 §3 E; §5.13.7); §4's callback signatures (§7's answered notes); §10's library and native-records
 rows (design 44 §3a; design 51 §5, §6.1); the "child stores" of §5.2, §5.5 and §8's wireframe
 (design 35: no stores; design 58 K10); the Ctrl/Cmd-click jump to the deepest match of §5.4,
-§5.11.3, §5.12.4 and Q16 (retired, design 58 Q6). Open: whether the variables pane shows parameters
-and declarations (design 58 K10). §5.10 keeps the first framing, the privileged source
+§5.11.3, §5.12.4 and Q16 (retired, design 58 Q6). Ruled, not built: the variables pane shows parameters
+and declarations too (design 58 Q13). §5.10 keeps the first framing, the privileged source
 pane, as a record of why it failed.
 
 Written 2026-08-25 from three surveys: the the prototype Leptos editor as it actually shipped,
@@ -221,7 +221,7 @@ new artifact — the model stays `Project`, the executable stays `CompiledProjec
 
 *Amended by design 58 (2026-12-20, K10): the stores of this section ("the store is the sequence type"; a child level's captures accumulating in stores the parent sees as sequences; "what its children stored") are superseded by design 35: there are no stores, and a child's bindings do not outlive it.*
 
-*Open (design 58 K10): the pane shows captures only; whether it shows parameters and declarations is for the owner.*
+*Ruled 2026-12-20 (design 58 Q13), not yet built: the pane shows the parameters and declarations bound on each frame's entry, as well as captures.*
 
 The editor's world is **variables, not an input**. A template never sees "the input" — it
 is handed a value by the dispatching apply-templates and matches against that. At the
@@ -592,7 +592,7 @@ section stands.*
 
 *Amended by design 58 (2026-12-20, K10): the "child stores" item of the pane's list below is superseded by design 35 (no stores; a child's bindings do not outlive it). As built, the pane has one section per frame on the cursor's path, "This match" and then "Outer scope · <frame>" for each ancestor, each listing that frame's captures.*
 
-*Open (design 58 K10): the pane shows captures only; whether it shows parameters and declarations is for the owner.*
+*Ruled 2026-12-20 (design 58 Q13), not yet built: the pane shows the parameters and declarations bound on each frame's entry, as well as captures.*
 
 **Four quadrants** (revised 2026-08-28), all centred on the frame:
 
@@ -2082,7 +2082,7 @@ no step builder).*
 
 *Amended by design 58 (2026-12-20, K10): the wireframe's "child stores" rows are superseded by design 35 (no stores); as built the pane's sections are "This match" and one "Outer scope" for each ancestor frame.*
 
-*Open (design 58 K10): the pane shows captures only; whether it shows parameters and declarations (the wireframe's "params" row) is for the owner.*
+*Ruled 2026-12-20 (design 58 Q13), not yet built: the pane shows the parameters and declarations bound on each frame's entry (the wireframe's "params" row), as well as captures.*
 
 Main editor (Phase B "Design" tab). The interactive version of this — cursor, breadcrumb
 steppers, both variable panes, content-variable highlighting, capture hover-linking and

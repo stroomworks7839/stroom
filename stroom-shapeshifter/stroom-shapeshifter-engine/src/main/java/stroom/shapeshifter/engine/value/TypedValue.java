@@ -618,7 +618,9 @@ public sealed interface TypedValue {
                 return true;
             }
             if (other instanceof final Double real) {
-                return java.lang.Double.compare(value, real.value) == 0;
+                // Numerically, so the two zeros are one number, as both are the integer 0; NaN is
+                // itself, as a key must be
+                return value == real.value || java.lang.Double.compare(value, real.value) == 0;
             }
             if (other instanceof final Integer whole) {
                 final Long exact = asInteger();
@@ -655,9 +657,10 @@ public sealed interface TypedValue {
 
         @Override
         public Long asInteger() {
+            // -2^63 is a long exactly, as Long.MIN_VALUE; 2^63 is one past the largest
             return value == Math.rint(value)
-                   && !java.lang.Double.isInfinite(value)
-                   && Math.abs(value) < 0x1p63
+                   && value >= -0x1p63
+                   && value < 0x1p63
                     ? (long) value
                     : null;
         }

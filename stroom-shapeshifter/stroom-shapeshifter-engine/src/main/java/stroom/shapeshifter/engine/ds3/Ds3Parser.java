@@ -51,9 +51,6 @@ public final class Ds3Parser {
     /// What a configuration gets if it does not ask for a buffer size.
     private static final int DEFAULT_BUFFER_SIZE = 20_000;
 
-    /// However large a configuration asks for, it gets no more than this.
-    private static final int MAX_BUFFER_SIZE = 100_000_000;
-
     private Ds3Parser() {
     }
 
@@ -253,17 +250,16 @@ public final class Ds3Parser {
         }
     }
 
-    /// The buffer size, positive and capped.
+    /// The buffer size as asked, positive.
     ///
-    /// A non-positive size is a configuration error and refused. A size above
-    /// [#MAX_BUFFER_SIZE] is silently clamped to it — the ask was legitimate, the engine
-    /// just will not allocate that much, and the parser has no channel for warnings.
+    /// A non-positive size is a configuration error and refused. How large a migrated source's
+    /// buffer may be is the migration's to say, and it says so when it gives less.
     private static int bufferSize(final Element element) {
         final int size = number(element, "dataSplitter", "bufferSize", DEFAULT_BUFFER_SIZE);
         if (size <= 0) {
             throw new ConfigException("<dataSplitter> bufferSize must be positive: " + size);
         }
-        return Math.min(size, MAX_BUFFER_SIZE);
+        return size;
     }
 
     private static Set<Integer> onlyMatch(final Element element) {

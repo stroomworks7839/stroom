@@ -361,6 +361,7 @@ stands apart.
 | C13 | Compile-time facts computed or spelt twice. | `readsBytes(Accessor.Kind)` in `RefCompiler` and `ReferenceCheck`; `modeName` in `Projections`, `TemplateUses` and `exec.Body`; `BytesParams.of` and `recordModes` each computed twice per compile; references classified once while emitting and again by `ReferenceCheck`. | local |
 | C14 | `exec` reads behaviour from carried model objects. | `Template.ignoreErrors()`, `matchLimits().minMatch()` in `Level`; `ApplyDirective.mode()`, `ignoreErrors()`, `maxDepth()` in `Body`; `project().source().bufferSize()`, `strictValues()`, `maxSequenceEntries()` in `Run` and `Body`. `CompiledTemplate` hoisted the others for this reason (design 29 §3.1). | local |
 | C15 | Run constants travel as parameters. | `encoding` is passed to `dispatch`, `stream`, `offer` and stored in a mutable field each time, though one value for a run. `placed` is a property of a window carried beside it through four methods and nine ternaries. | local |
+| C15a | *Added by design 58 (K6), and fixed by it 2026-12-20:* `PatternPrint` read a regex leaf's text for a top-level alternation, and was wrong for `\Q(\E\|b`. | The regex library now publishes it from its own parse (`Matchers.isAlternation`); `PatternPrint` asks. | fixed |
 
 ### 4.4 Duplicated loops and code
 

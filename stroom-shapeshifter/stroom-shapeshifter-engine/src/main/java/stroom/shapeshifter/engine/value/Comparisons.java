@@ -37,6 +37,9 @@ import java.time.format.DateTimeParseException;
 /// site in the engine — a template's conditions, decided per dispatch attempt — allocates nothing.
 public final class Comparisons {
 
+    // 2^63, the first double past every long
+    private static final double TWO_TO_THE_63 = 0x1p63;
+
     private Comparisons() {
     }
 
@@ -114,7 +117,16 @@ public final class Comparisons {
             if (left instanceof TypedValue.Integer a && right instanceof TypedValue.Integer b) {
                 return Long.compare(a.value(), b.value());
             }
-            return Double.compare(left.asNumber(), right.asNumber());
+            if (left instanceof TypedValue.Integer a && right instanceof TypedValue.Double b) {
+                return compareExactly(a.value(), b.value());
+            }
+            if (left instanceof TypedValue.Double a && right instanceof TypedValue.Integer b) {
+                return -compareExactly(b.value(), a.value());
+            }
+            // The two zeros are one number, as equals has them; otherwise Double's total order
+            final double a = left.asNumber();
+            final double b = right.asNumber();
+            return a == b ? 0 : Double.compare(a, b);
         }
         if (left instanceof TypedValue.Bool a && right instanceof TypedValue.Bool b) {
             return Boolean.compare(a.value(), b.value());
@@ -127,6 +139,29 @@ public final class Comparisons {
         // Anything else — two kinds, or a collection on either side — has no order (design 35
         // §5). A collection is not a separate case: it is simply none of the pairs above.
         return null;
+    }
+
+    // An integer against a double as the numbers they are, the integer never rounded to a double:
+    // equal exactly where TypedValue's equals has them equal (a whole double, -0.0 being 0). NaN
+    // is above every number, as Double.compare has it.
+    private static int compareExactly(final long whole, final double real) {
+        if (Double.isNaN(real)) {
+            return -1;
+        }
+        if (real >= TWO_TO_THE_63) {
+            return -1;
+        }
+        if (real < -TWO_TO_THE_63) {
+            return 1;
+        }
+        final long truncated = (long) real;
+        final int compared = Long.compare(whole, truncated);
+        if (compared != 0) {
+            return compared;
+        }
+        // The same whole part: the double's fraction, if any, decides
+        final double fraction = real - truncated;
+        return fraction > 0 ? -1 : fraction < 0 ? 1 : 0;
     }
 
     private static boolean isNumeric(final TypedValue value) {

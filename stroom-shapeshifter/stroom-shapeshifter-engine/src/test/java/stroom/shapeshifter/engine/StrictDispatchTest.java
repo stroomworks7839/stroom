@@ -569,4 +569,25 @@ class StrictDispatchTest {
                                  + " line starts. If line iteration is intended, add a line eater.");
         assertThat(run(json.replace("DISPATCH", ", \"dispatch\": \"lax\""), "a=1\n").messages()).isEmpty();
     }
+
+    /// A pattern tree opening on a line-anchored regex draws the warning a regex template does:
+    /// the tree is one pattern, and its line anchor holds at the cursor only as a regex's does.
+    @Test
+    void aPatternTreeOpeningOnALineAnchorDrawsTheWarning() {
+        final String json = """
+                {"name": "rootless", "version": 5,
+                 "source": {"buffer_size": 2000, "ignore_errors": false, "encoding": "utf-8"},
+                 "templates": [
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "field",
+                   "match": {"pattern": {"sequence": [{"regex": "LEAD"}, {"regex": "[0-9]\\n"}]}},
+                   "body": [{"value-of": {"parts": [{"text": "hit"}]}}]}]}
+                """;
+        final Run anchored = run(json.replace("LEAD", "(?m)^a="), "a=1\n");
+        assertThat(anchored.output()).isEqualTo("hit");
+        assertThat(anchored.messages()).extracting(Message::text)
+                .containsExactly("Template 'field' uses a line-anchored pattern in a mode dispatched strict or lexer:"
+                                 + " it matches at the cursor only, and the line anchor does not make it search"
+                                 + " line starts. If line iteration is intended, add a line eater.");
+        assertThat(run(json.replace("LEAD", "a="), "a=1\n").messages()).isEmpty();
+    }
 }

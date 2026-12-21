@@ -1,7 +1,7 @@
 # Design 58 — The code checked against the designs
 
 Status: check done 2026-12-20 (design 57 pass 2); §5.1 ruled 2026-12-20, every question as
-proposed (§5.2). Step 1 is built (§5.3, 2026-12-20); the code fixes of steps 2 to 5 are
+proposed (§5.2). Steps 1 and 2 are built (§5.3, §5.5, 2026-12-20); steps 3 to 5 are
 not.
 
 ## 1. Why, and how
@@ -188,3 +188,69 @@ The design corrections are as the line under step 1 records. The rest of step 1:
   `sequenceArgumentReceivesEveryEntryOfTheNamedList`, and the ledger rows that cited the last.
 - **Not pinned:** `Ds3Parser`'s silent clamp of a `bufferSize` above 100,000,000, which no design
   states; left for the owner.
+
+### 5.4 Two more, ruled 2026-12-20
+
+- **Q13, the Variables pane (K10).** The pane promises every name in scope at the selected match
+  and shows captures only. Ruled: **show them**. A trace event for a declaration or parameter
+  bound on a frame's entry, carried to the editor and listed under "This match", with a story.
+  Built with step 4.
+- **Q14, `Ds3Parser`'s clamp.** A DS3 `bufferSize` above 100,000,000 is clamped there in silence.
+  Ruled: **clamp and warn**: a migration WARNING naming the size asked and the size given, pinned
+  by a test, the limit recorded with the others (the ledger row 58/Q14 until 57/Q10's limits table
+  is built). Built with step 2.
+
+### 5.5 Step 2, built (2026-12-20)
+
+Each fix came with a test that fails without it: run against the code before the fix, or against
+the fix taken out again.
+
+- **K1** `col-to` and `source`'s `colTo` ask `LineIndex.locateLast`: where the index counts UTF-8
+  and the byte it holds at the offset continues a character, the column is that character's.
+  Asked only where a match ends, so the counting is untouched; any other index, a byte let go of,
+  and a stray continuation byte opening a line answer as `locate` does (`TestRunLocations`).
+  A first version compared the byte's column with the next byte's, which was wrong for a decoded
+  index, gave column 0 for a stray byte, and moved the index's cursor; the review caught it.
+- **K5** `Comparisons.compare` orders an integer against a double exactly, as `TypedValue#equals`
+  has them equal, never rounding the integer (`CompareSpineTest#anIntegerAndADoubleCompareExactly`:
+  2^53 + 1, -0.0, the ends of a long, NaN). `Double.asInteger` now takes -2^63, which is
+  `Long.MIN_VALUE` exactly, so compare, equals and hash agree there too. Signed zero is decided
+  once: -0.0 and 0.0 are one number in equals and compare alike, so equality is transitive
+  through the integer 0 (`CanonicalEqualityTest#theTwoZerosAreOneNumber`).
+- **K3** `PatternJson` writes a label on a labelled node on a one-item sequence holding it, and
+  reads that one shape back as the labelled node, so an exploded `(?<x>(\d+))` survives being
+  written and read (`TestPatternJson`, `PatternExplodeTest`). The reader unwraps only a labelled
+  one-item sequence whose item is labelled, the shape the writer makes. The cost: an author's own
+  labelled one-item sequence of a labelled item, which the editor builds when a sequence holding
+  one labelled node is labelled, reads back without its sequence, so after a reload there is no
+  sequence to add a second item to. Matching, groups and the printed regex are the same.
+- **K4** A literal length reads through `JsonFields`, which refuses a whole number an int cannot
+  hold, by its text, rather than narrowing it.
+- **K9** `MatchCompiler` refuses at compile a delimiter, escape, container start or end, or literal
+  part the match encoding cannot hold, through `Encoding.firstUnencodable`; `Encoding.encode` stays
+  lenient for output.
+- **K8 with 57/Q11** `ReferenceCheck` knows a side's kind only where it can before any record: an
+  `as`, a literal, a counting counter, a text-only reference, a capture of the template's own regex
+  or delimiter match. The two lints of 17 §8 keep their words where they apply, and any other pair
+  of kinds known to differ draws one general warning. A declared name, a parameter, an accessor and
+  a pattern tree's label are not known and draw nothing. A capture's own `as` is its kind whatever
+  the match, so the declared-kind lint still fires in a pattern-tree template
+  (`CaptureCastTest#lintKnowsADeclaredKind`).
+- **K15** `TemplateUses.lintDispatch` reads the leading anchor of a pattern tree's one compiled
+  pattern as it does a regex's (`StrictDispatchTest#aPatternTreeOpeningOnALineAnchorDrawsTheWarning`).
+- **K6** The regex library answers `Matchers.isAlternation` from its own parse; `PatternPrint` asks
+  it and its text scan is deleted. A leaf that does not parse is grouped, which keeps its meaning
+  (`PatternPrintTest#aRegexLeafInASequenceIsGroupedWhereItsTopLevelAlternates`).
+- **Q14** The clamp moved from `Ds3Parser`, which reads the size as asked, to `Ds3Migration`, beside
+  the raising of a size below the smallest. `importXml` and `convert` gain overloads taking a
+  warnings consumer; the one-argument forms drop the warnings, and nothing outside the tests calls
+  either yet (`Ds3ImportTest#lowersABufferAboveTheLargestToItAndSaysSo`).
+
+**Found on the way.** A template's own `conditions` read `matchCount()` with the parent level's
+count in scope (`Level.holds`, design 50 Q-P6), so where no enclosing level has counted a match it
+is absent, and `eq(matchCount(), 1)` there is false. That is the design's rule, not a fault; K8's
+text, which expected it true in any condition, was read, not run. Nothing is owed.
+
+**Not checked by the gate:** `PatternJson` and `JsonFields` are also compiled by GWT for the
+editor; the constructs used there are ones those files already used, but `gwtCompile` was not
+run.

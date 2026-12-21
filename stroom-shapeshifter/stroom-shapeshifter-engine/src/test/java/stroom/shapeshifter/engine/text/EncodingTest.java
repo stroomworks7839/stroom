@@ -220,4 +220,24 @@ class EncodingTest {
         // "auto" further in means "whatever was decided out there", not "detect again".
         assertThat(Encoding.resolve(Encoding.AUTO, Encoding.LATIN_1)).isEqualTo(Encoding.LATIN_1);
     }
+
+    /// The first character an encoding cannot express is found whole, and none where it can
+    /// express them all: what [Encoding#encode] would write as a question mark.
+    @Test
+    void findsTheFirstCharacterAnEncodingCannotExpress() {
+        final String grin = new String(Character.toChars(0x1F600));
+        final String loneHigh = String.valueOf((char) 0xD83D);
+
+        assertThat(Encoding.LATIN_1.firstUnencodable("café")).isNull();
+        assertThat(Encoding.LATIN_1.firstUnencodable("a€bĀ")).isEqualTo("€");
+        assertThat(Encoding.RAW.firstUnencodable("ÿĀ")).isEqualTo("Ā");
+        assertThat(Encoding.ASCII.firstUnencodable("abé")).isEqualTo("é");
+        // A charset's own: windows-1252 holds the euro, ISO-8859-1 does not
+        assertThat(Encoding.WINDOWS_1252.firstUnencodable("5€")).isNull();
+        assertThat(Encoding.SHIFT_JIS.firstUnencodable("日é")).isEqualTo("é");
+        // UTF-8 holds every character, a supplementary one whole, and only a lone surrogate not
+        assertThat(Encoding.UTF_8.firstUnencodable("日" + grin)).isNull();
+        assertThat(Encoding.UTF_8.firstUnencodable("a" + loneHigh)).isEqualTo(loneHigh);
+        assertThat(Encoding.LATIN_1.firstUnencodable(grin)).isEqualTo(grin);
+    }
 }

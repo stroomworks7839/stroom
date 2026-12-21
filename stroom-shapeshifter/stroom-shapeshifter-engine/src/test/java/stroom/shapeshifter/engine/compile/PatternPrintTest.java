@@ -78,6 +78,27 @@ class PatternPrintTest {
         assertThat(print(new PatternNode.Not(new PatternNode.Tag("x")))).isEqualTo("(?!x)");
     }
 
+    /// A regex leaf inside a sequence is grouped where the regex library parses it as an
+    /// alternation, and only there: a quoted bracket opens no group, so `\Q(\E|b` is two branches
+    /// and must be grouped, and an escaped one likewise; a bar inside a group or a class is not
+    /// at the top.
+    @Test
+    void aRegexLeafInASequenceIsGroupedWhereItsTopLevelAlternates() {
+        for (final String branches : List.of("\\Q(\\E|b", "\\(|b", "a|b")) {
+            assertThat(print(new PatternNode.Sequence(List.of(
+                    new PatternNode.Regex(branches, null), new PatternNode.Tag("c")))))
+                    .as(branches).isEqualTo("(?:" + branches + ")c");
+        }
+        for (final String one : List.of("(a|b)", "[|]", "\\|b")) {
+            assertThat(print(new PatternNode.Sequence(List.of(
+                    new PatternNode.Regex(one, null), new PatternNode.Tag("c")))))
+                    .as(one).isEqualTo(one + "c");
+        }
+        // A leaf that does not parse is grouped, which never changes what it means
+        assertThat(print(new PatternNode.Sequence(List.of(
+                new PatternNode.Regex("a(", null), new PatternNode.Tag("c"))))).isEqualTo("(?:a()c");
+    }
+
     @Test
     void labelsAreNamedGroupsAndNumberedOnesUnnamedAndACastIsDropped() {
         final PatternNode labelled = new PatternNode.Sequence(List.of(

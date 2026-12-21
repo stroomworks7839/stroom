@@ -18,6 +18,7 @@ package stroom.shapeshifter.engine;
 
 import stroom.shapeshifter.config.PatternNode;
 import stroom.shapeshifter.config.Template.RegexFlags;
+import stroom.shapeshifter.regex.PatternCompileException;
 import stroom.shapeshifter.regex.comb.Matcher;
 import stroom.shapeshifter.regex.comb.MatcherLibrary;
 import stroom.shapeshifter.regex.comb.Matchers;
@@ -111,7 +112,7 @@ public final class PatternPrint {
                                        + (!flags.dotAll() && outer.dotAll() ? "s" : "");
                     if (on.isEmpty() && off.isEmpty()) {
                         group(out, context == Context.QUANTIFIED
-                                   || (context == Context.SEQUENCE && hasTopLevelAlternation(regex.pattern())),
+                                   || (context == Context.SEQUENCE && isAlternation(regex, flags)),
                                 () -> out.append(regex.pattern()));
                     } else {
                         out.append("(?").append(on).append(off.isEmpty() ? "" : "-" + off).append(':')
@@ -245,27 +246,15 @@ public final class PatternPrint {
                && label.chars().skip(1).allMatch(c -> c >= '0' && c <= '9');
     }
 
-    /// Whether a regex leaf has a `|` outside any group or class, and so needs a group in a sequence.
-    private static boolean hasTopLevelAlternation(final String pattern) {
-        int depth = 0;
-        boolean inClass = false;
-        for (int i = 0; i < pattern.length(); i++) {
-            final char c = pattern.charAt(i);
-            if (c == '\\') {
-                i++;
-            } else if (inClass) {
-                inClass = c != ']';
-            } else if (c == '[') {
-                inClass = true;
-            } else if (c == '(') {
-                depth++;
-            } else if (c == ')') {
-                depth--;
-            } else if (c == '|' && depth == 0) {
-                return true;
-            }
+    // Whether a regex leaf is an alternation at its top level, as the regex library parses it:
+    // nothing here reads pattern text. A leaf that does not parse is grouped, which never changes
+    // what it means
+    private static boolean isAlternation(final PatternNode.Regex regex, final RegexFlags flags) {
+        try {
+            return Matchers.isAlternation(regex.pattern(), PatternExplode.flags(flags));
+        } catch (final PatternCompileException e) {
+            return true;
         }
-        return false;
     }
 
     /// Literal text as a regex: metacharacters escaped one by one, control characters by name.

@@ -21,6 +21,7 @@ import stroom.shapeshifter.config.ConfigException;
 import stroom.shapeshifter.config.MatchExpression;
 import stroom.shapeshifter.config.MatchExpression.Length;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
+import stroom.shapeshifter.config.PatternNode;
 
 import org.junit.jupiter.api.Test;
 
@@ -39,6 +40,32 @@ class TestPatternJson {
 
     private static String write(final MatchExpression match) {
         return JsonText.print(MatchJson.writeMatch(match));
+    }
+
+    /// A label on a labelled node keeps both labels when written and read back: the inner node
+    /// is written in a sequence of its own, so each label has an object to sit on.
+    @Test
+    void aLabelOnALabelledNodeSurvivesBeingWrittenAndRead() {
+        final PatternNode inner = new PatternNode.Labelled(new PatternNode.Tag("7"), "digits", null);
+        final MatchExpression match = new MatchExpression.Pattern(new PatternNode.Labelled(inner, "x", null));
+
+        assertThat(read(write(match))).isEqualTo(match);
+        final MatchExpression twice = new MatchExpression.Pattern(new PatternNode.Labelled(
+                new PatternNode.Labelled(new PatternNode.Tag("a"), "in", BinaryCast.of("uint8")), "out", null));
+        assertThat(read(write(twice))).isEqualTo(twice);
+    }
+
+    /// A literal length is a whole number in range, refused by name otherwise, not narrowed.
+    @Test
+    void aLiteralLengthIsAWholeNumberInRange() {
+        assertThat(read("{\"parts\": [{\"take\": 3}]}"))
+                .isEqualTo(new MatchExpression.Parts(List.of(new MatchPart.Take(new Length.Literal(3), null))));
+        assertThatThrownBy(() -> read("{\"parts\": [{\"take\": 2.5}]}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("whole number");
+        assertThatThrownBy(() -> read("{\"parts\": [{\"seek\": 4294967296}]}"))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("4294967296");
     }
 
     @Test

@@ -301,6 +301,26 @@ final class LineIndex implements InputLocations.Lines, AutoCloseable {
         return position(from);
     }
 
+    /// The one-based line and column of the character the byte at an offset belongs to, the
+    /// byte being where a match ends: a UTF-8 byte that continues a character answers that
+    /// character's column, where [#locate] answers the next's. Known only of a byte the index
+    /// still holds; a byte it has let go of answers as [#locate] does, as does a stray
+    /// continuation byte opening a line, which has no character before it on the line.
+    @Override
+    public synchronized InputLocations.Position locateLast(final long offset) {
+        final InputLocations.Position at = locate(offset);
+        if (at.column() > 1 && characters == Utf8.INSTANCE && continuesCharacter(offset)) {
+            return new InputLocations.Position(at.line(), at.column() - 1);
+        }
+        return at;
+    }
+
+    // Whether the held byte at an offset continues a UTF-8 character; false where it is not held
+    private boolean continuesCharacter(final long offset) {
+        final long index = offset - heldFrom;
+        return index >= 0 && index < heldCount && (held[(int) index] & 0xC0) == 0x80;
+    }
+
     /// Close what the index has open on a source that seeks.
     @Override
     public synchronized void close() {

@@ -175,6 +175,15 @@ public final class Matchers {
         return Explode.explode(pattern, flags);
     }
 
+    /// Whether a regex is, at its top level, an alternation of branches, from the library's own
+    /// parse: what a printer placing it inside a sequence must group (design 10 §10, one source
+    /// for what a pattern means).
+    ///
+    /// @throws stroom.shapeshifter.regex.PatternCompileException where the regex does not parse
+    public static boolean isAlternation(final String pattern, final Set<Flag> flags) {
+        return Explode.isAlternation(pattern, flags);
+    }
+
     /// Registers the built-in patterns into a library under conventional names.
     public static MatcherLibrary standardLibrary() {
         final MatcherLibrary library = new MatcherLibrary();

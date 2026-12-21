@@ -976,6 +976,12 @@ A review of where encodings are decided, after phase 3, found four faults. A run
 encoding, settled before it starts (design 32); a template may declare its own (E3), for the rows
 of a mixed stream; and every value carries the encoding its bytes are text in.
 
+*Added by design 58 (2026-12-20, K9, Q3): a delimiter, an escape, a container's start or end, or a
+literal part holding a character the template's encoding cannot hold is refused at compile as a
+regex holding one is, naming the template, the text, the character and the encoding, and saying
+where an inherited encoding came from. Encoded, it would be a question mark, and match a real one
+in the input. Output keeps the question mark (`Encoding.encode`).*
+
 | # | The fault | The fix |
 |---|---|---|
 | A | A reader element's characters, encoded to UTF-8 as they are read, were read by the configuration's `source.encoding`, which describes the feed's bytes as stored; so was the filter's UTF-8 image | Text handed as UTF-8 is read as UTF-8, whatever the configuration declares (`0a73d31411`) |

@@ -68,6 +68,14 @@ public final class Explode {
         }
     }
 
+    /// Whether a regex is, at its top level, an alternation of branches: what a printer placing
+    /// it inside a sequence must group, so that the branches stay branches.
+    ///
+    /// @throws stroom.shapeshifter.regex.PatternCompileException where the regex does not parse
+    public static boolean isAlternation(final String pattern, final Set<Flag> flags) {
+        return Parser.parse(pattern, flags).root() instanceof Hir.Alt;
+    }
+
     private static Matcher node(final Hir hir) {
         return switch (hir) {
             case final Hir.Empty ignored -> new Matcher.Sequence(List.of());

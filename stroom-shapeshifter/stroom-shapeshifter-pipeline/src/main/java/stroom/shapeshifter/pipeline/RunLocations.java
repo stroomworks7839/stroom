@@ -36,4 +36,10 @@ public final class RunLocations {
     public int column(final long offset) {
         return lines.locate(offset).column();
     }
+
+    /// The one-based column of the character the byte at an offset belongs to, or -1 when it
+    /// cannot be located: where a match ends, whose last byte may continue a character.
+    public int characterColumn(final long offset) {
+        return lines.locateLast(offset).column();
+    }
 }

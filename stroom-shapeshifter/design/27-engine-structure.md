@@ -205,6 +205,7 @@ the package edge, and that edge is now somewhere else.
 | `ReferenceJson` | Captures, capture sources, references, parts, match indexes. |
 | `ConditionJson` | Conditions, comparisons, operands. |
 | `OutputJson` | Output nodes, sorts, branches, cases, entries, `with-param` parameters, apply directives. |
+| `PatternJson` | *Added by design 58 (2026-12-20, K4):* the pattern tree and a match sequence's parts and lengths, a sixth family since design 38; its one scalar read outside `JsonFields`, a literal length, now goes through it. |
 | `JsonFields` | The shared helpers: tag and wrap, `checkFields`, required and optional fields, ids, lists and arrays, PascalCase constants, and one lowercase-enum pair that dispatch, casts, orders and severities all use. |
 
 Reader and writer for one family stay together, because the round-trip pin (`EveryVariantTest`)

@@ -345,6 +345,35 @@ class Ds3ImportTest {
         assertThat(project.source().dispatch()).isEqualTo(Dispatch.LAX);
     }
 
+    /// A buffer above the largest is lowered to it and the import says so, naming both sizes; one
+    /// within it is taken as asked, with nothing said.
+    @Test
+    void lowersABufferAboveTheLargestToItAndSaysSo() {
+        final List<String> warnings = new ArrayList<>();
+        final Project project = Ds3Migration.importXml("""
+                <dataSplitter bufferSize="250000000">
+                  <split delimiter=",">
+                    <data name="x" value="$1"/>
+                  </split>
+                </dataSplitter>
+                """, warnings::add);
+
+        assertThat(project.source().bufferSize()).isEqualTo(100_000_000);
+        assertThat(warnings).singleElement().asString().contains("250000000", "100000000");
+
+        warnings.clear();
+        final Project within = Ds3Migration.importXml("""
+                <dataSplitter bufferSize="100000000">
+                  <split delimiter=",">
+                    <data name="x" value="$1"/>
+                  </split>
+                </dataSplitter>
+                """, warnings::add);
+
+        assertThat(within.source().bufferSize()).isEqualTo(100_000_000);
+        assertThat(warnings).isEmpty();
+    }
+
     @Test
     void raisesABufferBelowTheSmallestToIt() {
         // DS3 took any positive size; the buffer decides nothing, so the smallest serves as well

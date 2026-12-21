@@ -17,6 +17,7 @@
 package stroom.shapeshifter.engine.text;
 
 import java.nio.charset.Charset;
+import java.nio.charset.CharsetEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
@@ -352,6 +353,32 @@ public enum Encoding {
             }
             default -> text.getBytes(required());
         };
+    }
+
+    /// The first character of a text this encoding cannot express, which [#encode] would write
+    /// as a question mark, or null where it can express them all.
+    ///
+    /// @return the character as a string, a supplementary character whole
+    public String firstUnencodable(final String text) {
+        final CharsetEncoder encoder = switch (this) {
+            case UTF_8, AUTO, ASCII, LATIN_1, RAW -> null;
+            default -> required().newEncoder();
+        };
+        for (int i = 0; i < text.length(); ) {
+            final int codePoint = text.codePointAt(i);
+            final String character = new String(Character.toChars(codePoint));
+            final boolean held = switch (this) {
+                case UTF_8, AUTO -> !Character.isSurrogate((char) codePoint) || codePoint > 0xFFFF;
+                case ASCII -> codePoint < 0x80;
+                case LATIN_1, RAW -> codePoint <= 0xFF;
+                default -> encoder.canEncode(character);
+            };
+            if (!held) {
+                return character;
+            }
+            i += Character.charCount(codePoint);
+        }
+        return null;
     }
 
     private Charset required() {

@@ -192,9 +192,9 @@ pattern or restructuring as classify-then-consume — both of which say what the
 In strict groups, `leadingAnchor()` stops buying speed — the anchored *question* carries the
 anchoring, whatever the pattern says. It becomes a **validator**:
 
-*Amended by design 58 (2026-12-20, K15): the `.*` lint of the first bullet below was not built. The one lint is the line-anchor lint: a regex template whose pattern is LINE-anchored, in a mode dispatched strict or lexer, draws a warning (`TemplateUses.lintDispatch`). It does not look inside a pattern tree.*
+*Amended by design 58 (2026-12-20, K15): the `.*` lint of the first bullet below was not built. The one lint is the line-anchor lint: a regex template whose pattern is LINE-anchored, in a mode dispatched strict or lexer, draws a warning (`TemplateUses.lintDispatch`). It did not look inside a pattern tree until design 58 Q11, below.*
 
-*Ruled 2026-12-20 (design 58 Q11), not yet built: a pattern tree whose leading node is a line-anchored regex draws the same warning as a regex template.*
+*Built 2026-12-20 (design 58 Q11): a pattern tree whose leading node is a line-anchored regex draws the same warning as a regex template.*
 
 - A strict-group pattern that opens `.*` or is LINE-anchored (`(?m)^`) probably expects to
   search; warn with the template's name: *in a strict group this matches at the cursor only —

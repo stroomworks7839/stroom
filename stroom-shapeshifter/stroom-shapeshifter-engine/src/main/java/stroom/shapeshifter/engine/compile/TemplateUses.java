@@ -160,8 +160,14 @@ record TemplateUses(Template template, List<String> calls, List<OutputNode.Apply
             }
         }
         for (final CompiledTemplate compiledTemplate : templates) {
+            // A pattern tree compiles to one pattern, whose leading anchor the library publishes as
+            // a regex's: a tree opening on a line-anchored regex is the same mistake
+            final CompiledMatch match = compiledTemplate.match();
+            final CompiledMatch.Regex regex = match instanceof CompiledMatch.Pattern tree
+                    ? tree.regex()
+                    : match instanceof CompiledMatch.Regex plain ? plain : null;
             if (strictModes.contains(compiledTemplate.template().mode())
-                && compiledTemplate.match() instanceof CompiledMatch.Regex regex
+                && regex != null
                 && regex.pattern().leadingAnchor() == LeadingAnchor.LINE) {
                 warnings.add(new Message(Severity.WARNING, "Template '"
                         + compiledTemplate.template().name()

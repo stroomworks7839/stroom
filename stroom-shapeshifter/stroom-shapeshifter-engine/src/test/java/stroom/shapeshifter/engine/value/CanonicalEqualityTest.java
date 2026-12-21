@@ -44,6 +44,20 @@ class CanonicalEqualityTest {
                 .isNotEqualTo(new TypedValue.Double((double) (1L << 53)));
     }
 
+    /// The two zeros are one number: equal to each other as each is to the integer 0, so
+    /// equality is transitive, with one hash, and compared equal too.
+    @Test
+    void theTwoZerosAreOneNumber() {
+        final TypedValue.Double negative = new TypedValue.Double(-0.0);
+        final TypedValue.Double positive = new TypedValue.Double(0.0);
+
+        assertThat(negative).isEqualTo(positive).hasSameHashCodeAs(positive);
+        assertThat(negative).isEqualTo(new TypedValue.Integer(0));
+        assertThat(positive).isEqualTo(new TypedValue.Integer(0));
+        assertThat(Comparisons.compare(negative, positive)).isZero();
+        assertThat(new TypedValue.Double(Double.NaN)).isEqualTo(new TypedValue.Double(Double.NaN));
+    }
+
     @Test
     void instantEqualityIgnoresTheCarriedOffset() {
         final TypedValue utc = new TypedValue.Instant(1_000, 5, 0);

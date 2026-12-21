@@ -60,7 +60,7 @@ public final class SourceFunction extends StroomFunction {
                 MetaXml.data(handler, "lineFrom", locations.line(from));
                 MetaXml.data(handler, "colFrom", locations.column(from));
                 MetaXml.data(handler, "lineTo", locations.line(to));
-                MetaXml.data(handler, "colTo", locations.column(to));
+                MetaXml.data(handler, "colTo", locations.characterColumn(to));
                 handler.endElement(MetaXml.URI, "source", "source");
                 handler.endPrefixMapping("");
                 handler.endDocument();

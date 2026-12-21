@@ -22,6 +22,7 @@ import stroom.shapeshifter.config.MatchExpression.Length;
 import stroom.shapeshifter.config.MatchExpression.MatchPart;
 import stroom.shapeshifter.config.PatternNode;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -100,13 +101,26 @@ final class PatternJson {
         if (as != null && cast == null) {
             throw new ConfigException("Unknown binary cast '" + as + "' on label '" + label + "'");
         }
-        return new PatternNode.Labelled(bare, label, cast);
+        return new PatternNode.Labelled(labelledBody(bare), label, cast);
+    }
+
+    // A label on a labelled node is written on a one-item sequence holding it, the one object
+    // each label can sit on; read back, that sequence is the labelled node again
+    private static PatternNode labelledBody(final PatternNode bare) {
+        if (bare instanceof PatternNode.Sequence sequence
+            && sequence.items().size() == 1
+            && sequence.items().get(0) instanceof PatternNode.Labelled inner) {
+            return inner;
+        }
+        return bare;
     }
 
     static JsonObject writeNode(final PatternNode node) {
         final JsonObject out = new JsonObject();
         if (node instanceof PatternNode.Labelled labelled) {
-            final JsonObject inner = writeNode(labelled.body());
+            final JsonObject inner = labelled.body() instanceof PatternNode.Labelled
+                    ? writeNode(new PatternNode.Sequence(List.of(labelled.body())))
+                    : writeNode(labelled.body());
             inner.put("label", labelled.label());
             if (labelled.as() != null) {
                 inner.put("as", labelled.as().label());
@@ -204,7 +218,7 @@ final class PatternJson {
 
     private static Length readLength(final JsonValue node, final String what) {
         if (node.isNumber()) {
-            return new Length.Literal(node.asInt());
+            return new Length.Literal(JsonFields.integer(node, what));
         }
         if (node.isObject()) {
             // A length that counts its own header takes it away (design 50 S16)

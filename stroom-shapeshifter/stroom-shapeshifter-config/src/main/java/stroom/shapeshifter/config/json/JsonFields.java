@@ -212,7 +212,14 @@ final class JsonFields {
             throw new ConfigException("Expected a whole number for " + where(field, what)
                                       + ", but was " + shape(value));
         }
-        return value.asInt();
+        try {
+            return Integer.parseInt(value.asString());
+        } catch (final NumberFormatException e) {
+            // Whole, but more than an int holds: refused, never narrowed
+            throw new ConfigException("Expected a whole number from " + Integer.MIN_VALUE + " to "
+                                      + Integer.MAX_VALUE + " for " + where(field, what) + ", but was "
+                                      + value.asString());
+        }
     }
 
     /// How a refusal names its place: the field in its owner, the field alone, or the value's

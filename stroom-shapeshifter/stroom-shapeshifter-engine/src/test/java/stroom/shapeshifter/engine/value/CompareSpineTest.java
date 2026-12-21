@@ -42,6 +42,39 @@ class CompareSpineTest {
     // The strict rule
     // -----------------------------------------------------------------------------------
 
+    /// An integer and a double compare as the numbers they are, as [TypedValue#equals] has them,
+    /// not with the integer rounded to a double: 2^53 + 1 is more than 2^53 as a double, and the
+    /// integer 0 is equal to -0.0.
+    @Test
+    void anIntegerAndADoubleCompareExactly() {
+        final long past = (1L << 53) + 1;
+        final TypedValue.Double rounded = new TypedValue.Double((double) past);
+
+        assertThat(Comparisons.compare(new TypedValue.Integer(past), rounded)).isPositive();
+        assertThat(Comparisons.compare(rounded, new TypedValue.Integer(past))).isNegative();
+        assertThat(new TypedValue.Integer(past)).isNotEqualTo(rounded);
+        assertThat(Comparisons.compare(new TypedValue.Integer(0), new TypedValue.Double(-0.0))).isZero();
+        assertThat(new TypedValue.Integer(0)).isEqualTo(new TypedValue.Double(-0.0));
+        assertThat(Comparisons.compare(new TypedValue.Integer(2), new TypedValue.Double(2.5))).isNegative();
+        assertThat(Comparisons.compare(new TypedValue.Integer(-2), new TypedValue.Double(-2.5))).isPositive();
+        assertThat(Comparisons.compare(new TypedValue.Integer(3), new TypedValue.Double(3.0))).isZero();
+        assertThat(Comparisons.compare(new TypedValue.Integer(Long.MAX_VALUE), new TypedValue.Double(9.3e18)))
+                .isNegative();
+        assertThat(Comparisons.compare(new TypedValue.Integer(Long.MIN_VALUE), new TypedValue.Double(-9.3e18)))
+                .isPositive();
+        assertThat(Comparisons.compare(new TypedValue.Integer(1), new TypedValue.Double(Double.NaN)))
+                .isNegative();
+        // The least long is a double exactly: compared and equal alike, with one hash
+        final TypedValue.Integer least = new TypedValue.Integer(Long.MIN_VALUE);
+        final TypedValue.Double leastReal = new TypedValue.Double(-0x1p63);
+        assertThat(Comparisons.compare(least, leastReal)).isZero();
+        assertThat(least).isEqualTo(leastReal).hasSameHashCodeAs(leastReal);
+        assertThat(leastReal).isEqualTo(least);
+        assertThat(Comparisons.compare(new TypedValue.Integer(Long.MAX_VALUE), new TypedValue.Double(0x1p63)))
+                .isNegative();
+        assertThat(new TypedValue.Integer(Long.MAX_VALUE)).isNotEqualTo(new TypedValue.Double(0x1p63));
+    }
+
     @Test
     void crossKindPairsDoNotCompare() {
         // Bytes "42" against Int 42: same rendering, different kinds, no answer.
@@ -214,6 +247,82 @@ class CompareSpineTest {
                 + " \"right\": {\"value\": 100}}}");
         assertThat(compiled.warnings())
                 .anyMatch(m -> m.text().contains("typed literal against an uncast reference"));
+    }
+
+    /// A counter is a whole number, known before any record is read: a typed literal against it is
+    /// no foot-gun and draws no warning, and in a body, where the match's frame is open, the
+    /// comparison holds.
+    @Test
+    void aCounterAgainstATypedLiteralDrawsNoLintAndHolds() {
+        for (final String counter : java.util.List.of("matchCount", "position")) {
+            final String test = "{\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"function\": {\"name\": \""
+                                + counter + "\"}}]}}, \"right\": {\"value\": 1}}}";
+            assertThat(compileTest(test).warnings()).as(counter)
+                    .noneMatch(m -> m.text().contains("false on every record"));
+        }
+        final CompiledProject inBody = Shapeshifter.compile(ProjectReader.read("""
+                {"name": "t", "version": 4,
+                 "templates": [{"id": "00000000-0000-0000-0000-000000000001", "name": "source",
+                   "match": "source",
+                   "body": [{"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                             "mode": "doc"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "counted", "mode": "doc",
+                   "match": {"regex": {"pattern": "x"}},
+                   "body": [{"if": {"test": {"eq": {"left": {"ref": {"parts": [{"function": {"name": "matchCount"}}]}},
+                                                    "right": {"value": 1}}},
+                                    "then": [{"value-of": {"parts": [{"text": "hit"}]}}]}}]}]}
+                """));
+        assertThat(inBody.warnings()).noneMatch(m -> m.text().contains("false on every record"));
+        final java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+        Shapeshifter.run(inBody,
+                new java.io.ByteArrayInputStream("xx".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                new stroom.shapeshifter.engine.output.XmlByteSink(output));
+        assertThat(output.toString(java.nio.charset.StandardCharsets.UTF_8)).isEqualTo("hit");
+    }
+
+    /// A declared name holds whatever it was given, which is not known before a record is read: a
+    /// typed literal against it draws no warning.
+    @Test
+    void aDeclaredNameIsNotKnownToBeText() {
+        final CompiledProject compiled = Shapeshifter.compile(ProjectReader.read("""
+                {"name": "t", "version": 4,
+                 "templates": [{"id": "00000000-0000-0000-0000-000000000001", "name": "source",
+                   "match": "source", "declarations": [{"name": "n", "type": "scalar"}],
+                   "body": [{"variable": {"name": "n", "body": [{"text": "1"}]}},
+                            {"apply-templates": {"select": {"parts": [{"capture": {"group": 0}}]},
+                             "mode": "doc"}}]},
+                  {"id": "00000000-0000-0000-0000-000000000002", "name": "conditional", "mode": "doc",
+                   "match": {"regex": {"pattern": "x"}, "conditions": {"test":
+                     {"eq": {"left": {"ref": {"parts": [{"capture": {"var_id": "n", "group": 0}}]}},
+                            "right": {"value": 1}}}}}, "body": []}]}
+                """));
+
+        assertThat(compiled.warnings()).noneMatch(m -> m.text().contains("false on every record"));
+    }
+
+    /// Two kinds known to differ, neither a typed literal against text nor text against a declared
+    /// capture, are never equal: the comparison is false on every record, ne included, and says so.
+    @Test
+    void kindsKnownToDifferDrawTheWarning() {
+        final String test = "{\"ne\": {\"left\": {\"ref\": {\"parts\": [{\"function\": {\"name\":"
+                            + " \"matchCount\"}}]}}, \"right\": {\"value\": \"1\"}}}";
+        assertThat(compileTest(test).warnings())
+                .singleElement().satisfies(m -> assertThat(m.text())
+                        .contains("compares a number with text", "false on every record, ne included"));
+
+        // A typed literal against text keeps its own words, once
+        final CompiledProject typed = compileTest(
+                "{\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 1}}]}},"
+                + " \"right\": {\"value\": true}}}");
+        assertThat(typed.warnings()).singleElement().satisfies(m -> assertThat(m.text())
+                .contains("typed literal against an uncast reference"));
+
+        // Two casts that differ
+        final CompiledProject cast = compileTest(
+                "{\"eq\": {\"left\": {\"ref\": {\"parts\": [{\"capture\": {\"group\": 1}}]}, \"as\": \"boolean\"},"
+                + " \"right\": {\"value\": 1}}}");
+        assertThat(cast.warnings()).singleElement().satisfies(m -> assertThat(m.text())
+                .contains("compares a boolean with a number"));
     }
 
     @Test

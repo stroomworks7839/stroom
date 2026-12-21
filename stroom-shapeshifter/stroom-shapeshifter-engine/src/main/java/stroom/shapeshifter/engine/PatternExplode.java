@@ -42,6 +42,11 @@ public final class PatternExplode {
 
     /// The tree a regex is, under the flags a configuration can set.
     public static PatternNode explode(final String pattern, final RegexFlags flags) {
+        return node(Matchers.explode(pattern, flags(flags)));
+    }
+
+    /// The regex library's flags for those a configuration can set.
+    static Set<Flag> flags(final RegexFlags flags) {
         final Set<Flag> set = EnumSet.noneOf(Flag.class);
         if (flags.caseInsensitive()) {
             set.add(Flag.CASE_INSENSITIVE);
@@ -49,7 +54,7 @@ public final class PatternExplode {
         if (flags.dotAll()) {
             set.add(Flag.DOT_ALL);
         }
-        return node(Matchers.explode(pattern, set));
+        return set;
     }
 
     /// The tree a composition is — the same mapping, for the library's own definitions.

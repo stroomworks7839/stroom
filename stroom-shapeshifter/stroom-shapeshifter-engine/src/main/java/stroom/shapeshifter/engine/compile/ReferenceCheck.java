@@ -836,13 +836,15 @@ final class ReferenceCheck {
         }
     }
 
-    /// Design/17 §8's lint, decided in place: a typed literal compared against an uncast
-    /// reference is the strict rule's one foot-gun — a capture is text unless it declares a
+    /// Design/17 §8's lint, decided in place: a typed literal compared against a reference known
+    /// to be text is the strict rule's one foot-gun — a capture is text unless it declares a
     /// kind (design 25 §9), so the comparison is false on every record, silently — and it is
     /// statically visible, so it draws a warning (D36's tier: warnings until a lint can prove
     /// confusion rather than suspect it). The mirror image since D50 — a text literal against a
-    /// capture that declares a kind — is the same foot-gun the other way round. Conditions
-    /// also carry reads, which are collected on the same visit.
+    /// capture that declares a kind — is the same foot-gun the other way round, and any other
+    /// pair of kinds known to differ, `ne(position(), "1")`, is false on every record too
+    /// (design 57 Q11). Where a side's kind is not known, nothing is said. Conditions also carry
+    /// reads, which are collected on the same visit.
     private void condition(final Condition condition) {
         switch (condition) {
             case Condition.Compare value -> {
@@ -857,23 +859,7 @@ final class ReferenceCheck {
                 }
                 bytesOk = false;
                 compared.add(new Compared(template, value));
-                if (mismatch(value.left(), value.right()) || mismatch(value.right(), value.left())) {
-                    warnings.add(new Message(Severity.WARNING, "Template '" + templateName
-                            + "' compares a typed literal against an uncast reference:"
-                            + " captures are text, so this is false on every record."
-                            + " Add as: \"number\" (or the intended cast) to the reference"
-                            + " if a typed comparison is meant."));
-                }
-                final Cast declared = textAgainstDeclared(value.left(), value.right());
-                final Cast declaredOther = textAgainstDeclared(value.right(), value.left());
-                if (declared != null || declaredOther != null) {
-                    warnings.add(new Message(Severity.WARNING, "Template '" + templateName
-                            + "' compares a text literal against a capture declared as "
-                            + (declared != null ? declared : declaredOther).name()
-                                    .toLowerCase(Locale.ROOT)
-                            + ": the kinds differ, so this is false on every record."
-                            + " Read the literal with the same as, or drop the capture's."));
-                }
+                lintKinds(value.left(), value.right());
             }
             case Condition.Matches value -> read(value.select());
             case Condition.Contains value -> read(value.select());
@@ -897,15 +883,103 @@ final class ReferenceCheck {
         }
     }
 
-    /// A typed literal on one side, an uncast reference to no declared kind on the other.
-    private boolean mismatch(final Condition.Operand literalSide,
-                             final Condition.Operand refSide) {
+    /// One warning, at most, for a comparison whose two sides are of kinds known to differ: the
+    /// two foot-guns design 17 §8 names in their own words, and any other pair in general ones.
+    private void lintKinds(final Condition.Operand left, final Condition.Operand right) {
+        final StaticKind leftKind = kindOf(left);
+        final StaticKind rightKind = kindOf(right);
+        if (leftKind == null || rightKind == null || leftKind == rightKind) {
+            return;
+        }
+        if (typedLiteralAgainstText(left, right) || typedLiteralAgainstText(right, left)) {
+            warnings.add(new Message(Severity.WARNING, "Template '" + templateName
+                    + "' compares a typed literal against an uncast reference:"
+                    + " captures are text, so this is false on every record."
+                    + " Add as: \"number\" (or the intended cast) to the reference"
+                    + " if a typed comparison is meant."));
+            return;
+        }
+        final Cast declared = textAgainstDeclared(left, right);
+        final Cast declaredOther = textAgainstDeclared(right, left);
+        if (declared != null || declaredOther != null) {
+            warnings.add(new Message(Severity.WARNING, "Template '" + templateName
+                    + "' compares a text literal against a capture declared as "
+                    + (declared != null ? declared : declaredOther).name().toLowerCase(Locale.ROOT)
+                    + ": the kinds differ, so this is false on every record."
+                    + " Read the literal with the same as, or drop the capture's."));
+            return;
+        }
+        warnings.add(new Message(Severity.WARNING, "Template '" + templateName
+                + "' compares " + leftKind.spelling + " with " + rightKind.spelling
+                + ": kinds that are never equal, so this is false on every record, ne included."
+                + " Read one side with as if a comparison is meant."));
+    }
+
+    /// A typed literal on one side, an uncast reference known to be text on the other.
+    private boolean typedLiteralAgainstText(final Condition.Operand literalSide,
+                                            final Condition.Operand refSide) {
         return literalSide.literal() != null
                && !(literalSide.literal() instanceof Condition.Literal.Text)
                && literalSide.as() == null
                && refSide.ref() != null
                && refSide.as() == null
-               && declaredKind(refSide.ref()) == null;
+               && refKind(refSide.ref()) == StaticKind.TEXT;
+    }
+
+    /// The kind an operand is known to have before any record is read, or null where it is not
+    /// known: what its `as` reads it as, a literal's own, or its reference's.
+    private StaticKind kindOf(final Condition.Operand operand) {
+        if (operand.as() != null) {
+            return StaticKind.of(operand.as());
+        }
+        if (operand.literal() != null) {
+            return switch (operand.literal()) {
+                case Condition.Literal.Text ignored -> StaticKind.TEXT;
+                case Condition.Literal.Whole ignored -> StaticKind.NUMBER;
+                case Condition.Literal.Fractional ignored -> StaticKind.NUMBER;
+                case Condition.Literal.Truth ignored -> StaticKind.BOOLEAN;
+            };
+        }
+        return refKind(operand.ref());
+    }
+
+    /// The kind a reference is known to have, or null. Known are the counters that count, a
+    /// reference of text alone, and a capture of this template's text match — a regex's or a
+    /// delimiter's, text unless the capture declares a kind. A pattern tree's labels may carry
+    /// a binary cast, and a declared name or a parameter holds whatever it was given, so those
+    /// are not known here.
+    private StaticKind refKind(final RefExpression ref) {
+        if (ref.parts().stream().allMatch(part -> part instanceof RefExpression.RefPart.Text)) {
+            return StaticKind.TEXT;
+        }
+        if (ref.parts().size() != 1) {
+            return null;
+        }
+        return switch (ref.parts().getFirst()) {
+            case RefExpression.RefPart.Counter counter -> switch (counter.counter()) {
+                case MATCH_COUNT, MATCH_INDEX, INDEX, POSITION, LAST, GROUP_SIZE -> StaticKind.NUMBER;
+                case GROUP_KEY, GROUP, IMAGE -> null;
+            };
+            case RefExpression.RefPart.Capture capture -> captureKind(capture);
+            default -> null;
+        };
+    }
+
+    // A capture of this template's own: the kind it declares, whatever the match, since its bind
+    // casts it; with none, text, where the match is one of text
+    private StaticKind captureKind(final RefExpression.RefPart.Capture capture) {
+        if (capture.varId() != null && ownCasts.containsKey(capture.varId())) {
+            return StaticKind.of(ownCasts.get(capture.varId()));
+        }
+        final boolean textMatch = template.match() instanceof MatchExpression.Regex
+                                  || template.match() instanceof MatchExpression.Delimiter;
+        if (!textMatch) {
+            return null;
+        }
+        if (capture.varId() == null) {
+            return capture.label() == null ? StaticKind.TEXT : null;
+        }
+        return ownCaptures.contains(capture.varId()) ? StaticKind.TEXT : null;
     }
 
     /// A text literal against an uncast reference to a capture that declares a kind: the kind.
@@ -1396,5 +1470,28 @@ final class ReferenceCheck {
     /// reached through an accessor is a run-time fact and is not here.
     private record TypedUse(String templateName, String name, String verb, Set<Declaration.Type> accepts) {
 
+    }
+
+    /// The kinds a comparison tells apart: two of different kinds are never equal.
+    private enum StaticKind {
+        TEXT("text"),
+        NUMBER("a number"),
+        BOOLEAN("a boolean"),
+        DATE("a date");
+
+        private final String spelling;
+
+        StaticKind(final String spelling) {
+            this.spelling = spelling;
+        }
+
+        private static StaticKind of(final Cast cast) {
+            return switch (cast) {
+                case STRING -> TEXT;
+                case NUMBER, INTEGER, DOUBLE -> NUMBER;
+                case BOOLEAN -> BOOLEAN;
+                case DATE -> DATE;
+            };
+        }
     }
 }

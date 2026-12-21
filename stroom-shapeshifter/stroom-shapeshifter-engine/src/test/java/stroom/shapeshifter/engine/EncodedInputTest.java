@@ -249,6 +249,37 @@ class EncodedInputTest {
         assertThat(output.toString(StandardCharsets.UTF_8)).isEqualTo("[a][b]");
     }
 
+    /// A delimiter or a literal part holding a character the template's encoding cannot is
+    /// refused at compile, as a regex holding one is: encoded, it would be a question mark, and
+    /// match a real one in the input.
+    @Test
+    void aDelimiterOrLiteralTheEncodingCannotHoldIsRefused() {
+        final String euroDelimiter = config("iso-8859-1").replace("\"delimiter\": \",\"", "\"delimiter\": \"\\u20ac\"");
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(euroDelimiter)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining(
+                        "Template 'field' has a delimiter '€' whose '€' has no encoding under iso-8859-1");
+
+        final String euroLiteral = config("iso-8859-1").replace(
+                "{\"delimiter\": {\"delimiter\": \",\"}}",
+                "{\"parts\": [{\"pattern\": {\"tag\": \"5\\u20ac\"}}]}");
+        assertThat(euroLiteral).contains("\\u20ac\"}}]}");
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(euroLiteral)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("has a literal '5€' whose '€' has no encoding under iso-8859-1");
+
+        final String rawEscape = config("raw").replace(
+                "{\"delimiter\": {\"delimiter\": \",\"}}",
+                "{\"delimiter\": {\"delimiter\": \",\", \"escape\": \"\\u0100\"}}");
+        assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(rawEscape)))
+                .isInstanceOf(ConfigException.class)
+                .hasMessageContaining("has an escape 'Ā' whose 'Ā' has no encoding under raw");
+
+        // What the encoding holds compiles as before
+        assertThat(Shapeshifter.compile(ProjectReader.read(
+                config("iso-8859-1").replace("\"delimiter\": \",\"", "\"delimiter\": \"\\u00b6\"")))).isNotNull();
+    }
+
     @Test
     void refusesAnEncodingItDoesNotKnow() {
         assertThatThrownBy(() -> Shapeshifter.compile(ProjectReader.read(config("klingon"))))
