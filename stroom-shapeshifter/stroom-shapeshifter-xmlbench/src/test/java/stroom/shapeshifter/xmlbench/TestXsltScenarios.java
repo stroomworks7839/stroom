@@ -181,7 +181,7 @@ class TestXsltScenarios {
     /// The parser parity's recording, with what a copy must keep besides: each element's
     /// declarations, in prefix order since their order is no part of the node; each attribute's
     /// namespace; comments; and processing instructions.
-    static final class Nodes extends XmlParseParityTest.Recording implements LexicalHandler {
+    static final class Nodes extends TestXmlParseParity.Recording implements LexicalHandler {
 
         private final Map<String, String> declared = new TreeMap<>();
 

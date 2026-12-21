@@ -19,7 +19,6 @@ package stroom.shapeshifter.format.xml;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFields;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -76,29 +75,6 @@ final class XmlReader implements RecordReader, WholeStream.Opener {
     /// Whether its readings say what they pass over, to be copied through (design 52 §10.3).
     private final boolean passing;
     private final boolean image;
-
-    /// A reader of one route.
-    ///
-    /// @param route  where the records are within each document's root element
-    /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads `image()`, so that a record read forward is given its
-    ///               bytes
-    XmlReader(final Route route, final Projection fields, final boolean image) {
-        this(route, fields, image, WholeStream.LIMIT);
-    }
-
-    /// A reader of one route, its text and images bounded by a limit of the caller's, so that a test
-    /// can pass one less than the heap.
-    ///
-    /// @param route  where the records are within each document's root element
-    /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads `image()`, so that a record read forward is given its
-    ///               bytes
-    /// @param limit  the most a text and a record's image read forward may be, past which the
-    ///               record is unreadable
-    XmlReader(final Route route, final Projection fields, final boolean image, final int limit) {
-        this(List.of(new Pick(route, fields, image)), limit);
-    }
 
     /// A reader of routes walked at once (design 51 step 4b2), as XML reads them ([XmlRoutes]), its
     /// text and images bounded by a limit.

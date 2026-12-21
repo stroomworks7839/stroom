@@ -37,6 +37,12 @@ import java.util.Arrays;
 ///
 /// Groups are returned as offsets into the caller's array — no copying. Call
 /// [#groupBytes(int)] only when a copy is genuinely needed.
+///
+/// The search path, `match`, `find`, `run`, `searchPlan`, the plan's attempt and
+/// `endgameSearch`, repeats itself on purpose: the entry points each test the same flags inline,
+/// and work that one method could share is split or copied wherever sharing it moved a hot call
+/// past the JIT's inlining limit. Each such split carries the measurement that made it, in a
+/// comment where it is; merge nothing here without running the regex rows again.
 public final class ByteMatcher {
 
     /// How much the backtracker's (instruction, position) bitset may occupy before a search is
@@ -100,8 +106,7 @@ public final class ByteMatcher {
     private byte[] data;
     private int regionFrom;
     private int regionTo;
-    /// One past the last byte that may be consulted as context — the array's end, bound
-    /// into the engine before each search.
+    /// Whether the last match or search succeeded, so the groups may be read.
     private boolean matched;
     /// Whether the last match examined the region's end; see [#hitEnd()].
     private boolean hitEnd;
@@ -564,7 +569,7 @@ public final class ByteMatcher {
     /// It is the same answer by the sealed set: of the three forms
     /// [stroom.shapeshifter.regex.internal.ByteForm] permits, the two single-byte ones
     /// answer `false` unconditionally and the only multi-byte one is UTF-8. A fourth form
-    /// would break that equivalence, which is why `ByteFormInvariantTest` pins it.
+    /// would break that equivalence, which is why `TestByteFormInvariant` pins it.
     ///
     /// The spelling matters because this gate runs once per candidate start position — for a
     /// `(?m)` miss it *is* the search loop — and the interface call does not inline

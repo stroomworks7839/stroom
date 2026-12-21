@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert Oniguruma's test_utf8.c into the line-based form read by OnigurumaCorpusTest.
+"""Convert Oniguruma's test_utf8.c into the line-based form read by TestOnigurumaCorpus.
 
     tools/convert-oniguruma-corpus.py \
         stroom-shapeshifter-regex/src/test/resources/oniguruma/test_utf8.c \
@@ -13,7 +13,7 @@ they convert without translation.
 The conversion drops, with a tally, only the cases whose spelling this parser would silently
 misread: Oniguruma-only escapes that this dialect reads as literals (\\O, \\h, \\g<...>, \\c
 and friends), and haystacks that are not valid UTF-8. It deliberately does NOT drop cases the
-engine merely refuses to compile — a refusal is a fact about scope, and OnigurumaCorpusTest
+engine merely refuses to compile — a refusal is a fact about scope, and TestOnigurumaCorpus
 counts refusals in its report, so filtering them here would hide the boundary rather than
 record it. Cases that compile but disagree for a documented dialect reason belong in the
 `ignore` file next to the output, never here.

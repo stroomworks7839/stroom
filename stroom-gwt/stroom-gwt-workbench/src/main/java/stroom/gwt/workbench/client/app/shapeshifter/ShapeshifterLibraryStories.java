@@ -47,7 +47,7 @@ import java.util.Map;
 /// parts are lifted from that — `FIELD` last, after `KEY` has been lifted out of it.
 ///
 /// The fixture is in the explode's spelling (design 47 §7.13), so the tree the explode makes is
-/// the fixture's line with its parts written in place. The engine's `PatternExplodeTest` holds
+/// the fixture's line with its parts written in place. The engine's `TestPatternExplode` holds
 /// that to be so for [#REGEX]; the explode route here serves that tree, [#EXPLODED].
 public final class ShapeshifterLibraryStories {
 
@@ -65,7 +65,7 @@ public final class ShapeshifterLibraryStories {
     private static final String ACE_CONTENT = ".ace_content";
     private static final String OUTPUT_BOX = ".output-pane__box";
 
-    // The line as an author writes it, as PatternExplodeTest.RUNG_FOUR has it: the engine holds
+    // The line as an author writes it, as TestPatternExplode.RUNG_FOUR has it: the engine holds
     // that regex to explode to the fixture's line with its parts in place
     private static final String REGEX = "(?<time>[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z)"
                                         + " host=(?<host>\\S+) severity=(?<severity>\\p{L}+) msg=(?<msg>.*?)"
@@ -82,7 +82,7 @@ public final class ShapeshifterLibraryStories {
               {"take_while": "[0-9]", "min": 2, "max": 2}, {"tag": "Z"}]}""";
 
     // ShapeshifterResource.explode() for REGEX: what the engine makes of it, which
-    // PatternExplodeTest holds to be the fixture's line with its parts in place
+    // TestPatternExplode holds to be the fixture's line with its parts in place
     private static final String EXPLODED = "{\"sequence\": [" + labelled(TIMESTAMP, "time") + ", " + """
             {"tag": " host="}, {"take_while": "\\\\S", "label": "host"},
             {"tag": " severity="}, {"take_while": "\\\\p{L}", "label": "severity"},

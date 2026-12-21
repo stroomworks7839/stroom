@@ -1,3 +1,19 @@
+/*
+ * Copyright 2026 Crown Copyright
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 package stroom.shapeshifter.regex;
 
 /// The input encoding a pattern compiles against — the `E` of the language spec's §4
@@ -5,10 +21,9 @@ package stroom.shapeshifter.regex;
 /// every literal and class into the byte sequences `E` uses for them, so that matching
 /// is bytes with no decode step.
 ///
-/// The spec names three compiled-in shapes: UTF-8, a 256-entry single-byte table, and RAW
-/// identity. This type grows one shape per phase of the encoding plan (design/19); phase 1
-/// declares only [#UTF_8], which is what every pattern compiled against before the
-/// parameter existed. The sealed hierarchy is the enumeration of what the compiler can lower —
+/// The spec names three compiled-in shapes, and this type has all three: [Utf8], the default;
+/// [Table], a 256-entry single-byte table; and [Raw], identity (design/19). The sealed
+/// hierarchy is the enumeration of what the compiler can lower —
 /// an encoding this library cannot compile is a type that does not exist here, which is the
 /// same refusal-by-name the engine's charset resolution practises (E22), enforced by the
 /// type system instead of a check.

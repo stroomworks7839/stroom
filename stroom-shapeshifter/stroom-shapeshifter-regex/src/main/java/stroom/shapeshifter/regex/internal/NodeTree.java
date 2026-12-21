@@ -53,6 +53,36 @@ public final class NodeTree {
     /// falls back to a flat engine that answers the same question in linear space.
     private static final int LOOP_DEPTH_LIMIT = 1024;
 
+    private NodeTree() {
+    }
+
+    /// A pattern's HIR compiled to a node chain, for the encoding it reads (design/19).
+    ///
+    /// @param root       the normalised pattern
+    /// @param groupCount its capture groups
+    /// @param pattern    the pattern's text, for messages
+    /// @param encoding   the encoding the input is in, which selects the [ByteForm]
+    /// @return the compiled tree
+    public static Compiled compile(final Hir root, final int groupCount, final String pattern,
+                                   final Encoding encoding) {
+        final ByteForm form = ByteForm.of(encoding);
+        final Compiler compiler = new Compiler(pattern, form);
+        final Node accept = compiler.node(new Accept());
+        final Node head = compiler.compile(root, accept);
+
+        final BitSet first = Analysis.first(root);
+        byte[] firstBytes = null;
+        if (!Analysis.nullable(root) && !first.isEmpty()) {
+            firstBytes = new byte[256];
+            for (int b = first.nextSetBit(0); b >= 0; b = first.nextSetBit(b + 1)) {
+                firstBytes[b] = 1;
+            }
+        }
+        return new Compiled(head, groupCount, 2 * (groupCount + 1), compiler.locals,
+                firstBytes, Analysis.startAnchor(root), Analysis.byteLength(root)[0],
+                compiler.nodes, form);
+    }
+
     /// The tree engine giving up structurally — too deep for the call stack, as opposed to
     /// [MatchLimitException]'s "pathological however you execute it". Callers treat it
     /// as "use another engine", never as an answer.
@@ -145,9 +175,6 @@ public final class NodeTree {
         int leadingByte() {
             return -1;
         }
-    }
-
-    private NodeTree() {
     }
 
     // -----------------------------------------------------------------------------------
@@ -296,28 +323,6 @@ public final class NodeTree {
     // -----------------------------------------------------------------------------------
     // Compilation: HIR in, node chain out
     // -----------------------------------------------------------------------------------
-
-    /// The `encoding` parameter, placed as phase 1's seam, is read since phase 3: it
-    /// selects the [ByteForm] the lowering compiles against (design/19).
-    public static Compiled compile(final Hir root, final int groupCount, final String pattern,
-                                   final Encoding encoding) {
-        final ByteForm form = ByteForm.of(encoding);
-        final Compiler compiler = new Compiler(pattern, form);
-        final Node accept = compiler.node(new Accept());
-        final Node head = compiler.compile(root, accept);
-
-        final BitSet first = Analysis.first(root);
-        byte[] firstBytes = null;
-        if (!Analysis.nullable(root) && !first.isEmpty()) {
-            firstBytes = new byte[256];
-            for (int b = first.nextSetBit(0); b >= 0; b = first.nextSetBit(b + 1)) {
-                firstBytes[b] = 1;
-            }
-        }
-        return new Compiled(head, groupCount, 2 * (groupCount + 1), compiler.locals,
-                firstBytes, Analysis.startAnchor(root), Analysis.byteLength(root)[0],
-                compiler.nodes, form);
-    }
 
     private static final class Compiler {
 
@@ -984,7 +989,7 @@ public final class NodeTree {
                     // One branch for everything non-ASCII since phase 2 byte-compiled the
                     // classes: accept() walks byte ranges, so the allNonAscii decode shortcut
                     // that used to live here — the one whose byte-stepping predecessor
-                    // GreedyRunRawBytesTest convicted — no longer had anything to skip.
+                    // TestGreedyRunRawBytes convicted — no longer had anything to skip.
                     final int advanced = item.accept(ctx, end);
                     if (advanced == 0) {
                         return end;

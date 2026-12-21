@@ -33,7 +33,7 @@ import java.util.Set;
 /// named groups, and an unnamed group is a label named by its number.
 ///
 /// The explode always succeeds and preserves meaning, not text: every fixture regex's
-/// explode compiles to the identical plan (`PatternExplodeTest`). What the tree cannot
+/// explode compiles to the identical plan (`TestPatternExplode`). What the tree cannot
 /// name stays a `regex` leaf.
 public final class PatternExplode {
 

@@ -144,7 +144,7 @@ Saxon direct. The notable findings:
   appender family (`*_Text.xsl`/`*_XML.xsl` — the same source emitted two ways, a good
   dual-output case), and the `CommonTranslationTest` reference-building set.
 
-**The framework.** `CaseCatalogueTest`: each case is a resource directory of `input.xml`,
+**The framework.** `TestCaseCatalogue`: each case is a resource directory of `input.xml`,
 `transform.xsl`, `challenger.project.json`; the contract is **byte-identical output with
 Saxon run live** — no goldens to go stale — plus a clean-run requirement on the engine's
 messages. Cases are listed explicitly so a broken path fails loudly.
@@ -214,7 +214,7 @@ The catalogue is fat enough — the ruling's gate is open. Three pieces make it 
   mid-cycle leaves a trailing empty group that Saxon self-closes where the challenger has
   already emitted its open tag — a real idiom limit (recorded in design/14), found by the
   amplifier before it could pollute a measurement.
-- **`CaseAmplifierTest`**: the licence for every benchmark row — each case, amplified, must
+- **`TestCaseAmplifier`**: the licence for every benchmark row — each case, amplified, must
   still pass Saxon/challenger byte-parity and run clean. The benchmark and the correctness
   catalogue cannot drift apart.
 - **`CaseCatalogueBenchmark`**: seven cases × two sizes (~10k and ~100k units) × Saxon and

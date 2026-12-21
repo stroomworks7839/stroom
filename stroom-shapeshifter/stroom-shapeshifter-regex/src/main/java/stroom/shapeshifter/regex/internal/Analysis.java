@@ -65,10 +65,6 @@ public final class Analysis {
         return violations;
     }
 
-    public static boolean isOnePass(final Hir root) {
-        return onePassViolations(root).isEmpty();
-    }
-
     /// Constructs that compile and run, but whose behaviour is not worth relying on.
     ///
     /// The one case found so far is a capture group repeated with a body that can match empty —
@@ -531,7 +527,7 @@ public final class Analysis {
 
     /// The trailing anchor every match of this node ends on: [Hir.Kind#END_INPUT],
     /// [Hir.Kind#END_LINE], or null for none — the mirror of the leading-anchor
-    /// analysis, published through `BytePattern.trailingAnchor()`.
+    /// analysis, kept as `BytePattern.trailingAnchor()`.
     ///
     /// Conservative in the leading analysis's manner: the backward walk through a concat
     /// looks only through *pure zero-width* items (`max == 0`). Looking through

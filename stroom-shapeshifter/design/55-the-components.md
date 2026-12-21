@@ -2,7 +2,7 @@
 
 Status (design 57, 2026-12-20): partly built; the analysis (§1 to §5, §7) is current, but for
 the cycles §2.3, §2.4 and C2 to C4, C6 and part of C8 describe, which S4 removed (§6.3). Of the plan
-(§6) S1, S2 and S4 are built (S2 2026-12-21, §6.2; S4 the same day, §6.3), with the step budget
+(§6) S1 to S4 are built (S2, S4 and S3 2026-12-21, §6.2 to §6.4), with the step budget
 of Q2 (`StepBudget`, design 54 §15); Q2 to Q12 are ruled as proposed (§8) and the rest is not
 built, Q7's key spelling still to be put to the owner.
 Q1 is closed by design 57 §5.1 Q4 (an instrument is a run parameter), its cost answered by design
@@ -401,7 +401,7 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 
 | Id | Finding | Evidence | Severity |
 |---|---|---|---|
-| C31 | Dead vocabulary, by grep across every module. | Regex: the `multiline` parameter threaded through four compilers and stored on `Plan` and `Nfa`, never read; `Analysis.isOnePass`; `CharClass.isByteScanSafe()`; `BytePattern.tier()` (tests only); `trailingAnchor()`/`maxLength()` whose javadoc describes an engine use that does not exist; `ByteSpan` and `group(...)` unused by the engine. Engine: `Replacer.pattern()` (one test). Formats: two test-only constructors on each of `JsonReader`, `XmlReader`. Build: xmlbench declares `regex` and imports nothing from it; six pipeline dependencies have no main import and no stated reason. | local |
+| C31 | Dead vocabulary, by grep across every module. (*S3 deleted all but the pipeline's six dependencies, §6.4*) | Regex: the `multiline` parameter threaded through four compilers and stored on `Plan` and `Nfa`, never read; `Analysis.isOnePass`; `CharClass.isByteScanSafe()`; `BytePattern.tier()` (tests only); `trailingAnchor()`/`maxLength()` whose javadoc describes an engine use that does not exist; `ByteSpan` and `group(...)` unused by the engine. Engine: `Replacer.pattern()` (one test). Formats: two test-only constructors on each of `JsonReader`, `XmlReader`. Build: xmlbench declares `regex` and imports nothing from it; six pipeline dependencies have no main import and no stated reason. | local |
 
 ### 4.8 The model and the wire format
 
@@ -417,9 +417,9 @@ Deliberate, measured duplication is **not** a finding and is listed in §7.
 
 | Id | Finding | Evidence | Severity |
 |---|---|---|---|
-| C37 | Six `package-info` files state a layering the imports do not have. | `value`, `match`, `graph` (lists `match`, omits `format`, `text`, `Message`), root, `exec`, `regex.internal`. | cosmetic, misleading |
-| C38 | Stale javadoc and history-first comments. | Regex: `BytePattern` and `Encoding` say only UTF-8 exists; `Hir` likewise; an orphaned comment on `ByteMatcher.matched`; `Engine`'s javadoc narrates D26–D32 per constant. Graph: `CompiledTemplate` cites `#of`, which does not exist; `CompiledOp` says references are not compiled. Config: `Project` describes versions 3 and 4 (the compiler tests `>= 5`); `id().toString()` on a `String`. Exec: `Run.dispatchInput` says classify and any roots "work chunk at a time" (refused since W11); several class docs narrate what the code used to be. Pipeline: three comments written in the future tense about phases long done. | cosmetic |
-| C39 | Convention drift. | `regex/Encoding.java` has no copyright header; the `package-info` files use block javadoc where the standard is `///`; about 19 pipeline and format tests and three `exec` tests are `*Test` not `Test*`; `BodyCompiler`, `NodeTree` and `Replacer` break the fields/methods/nested-types order. | cosmetic |
+| C37 | Six `package-info` files state a layering the imports do not have. (*closed by S3, §6.4*) | `value`, `match`, `graph` (lists `match`, omits `format`, `text`, `Message`), root, `exec`, `regex.internal`. | cosmetic, misleading |
+| C38 | Stale javadoc and history-first comments. (*closed by S3, §6.4*) | Regex: `BytePattern` and `Encoding` say only UTF-8 exists; `Hir` likewise; an orphaned comment on `ByteMatcher.matched`; `Engine`'s javadoc narrates D26–D32 per constant. Graph: `CompiledTemplate` cites `#of`, which does not exist; `CompiledOp` says references are not compiled. Config: `Project` describes versions 3 and 4 (the compiler tests `>= 5`); `id().toString()` on a `String`. Exec: `Run.dispatchInput` says classify and any roots "work chunk at a time" (refused since W11); several class docs narrate what the code used to be. Pipeline: three comments written in the future tense about phases long done. | cosmetic |
+| C39 | Convention drift. (*closed by S3, §6.4*) | `regex/Encoding.java` has no copyright header; the `package-info` files use block javadoc where the standard is `///`; about 19 pipeline and format tests and three `exec` tests are `*Test` not `Test*`; `BodyCompiler`, `NodeTree` and `Replacer` break the fields/methods/nested-types order. | cosmetic |
 | C40 | D35's sentence on instrumentation does not describe the code. | D35: "Decoration is a compile *option* that produces different nodes in the same graph". The code: no `compile` or `graph` file mentions `Instrument`; one is passed to each `Shapeshifter.run` and consulted at run time (`Level`'s `traced`, `Body.watchedBody`). There is no wrapper layer, so the ruling's prohibition holds; its description does not. | observation; Q1 *Superseded by design 57 §5.1 Q4 (2026-12-20): an instrument is a run parameter and the compiled graph is the same watched or not; D35's sentence to be reworded to that (ruled; done 2026-12-20, 00-decisions D35, as design 58 §3 found), its two-layer rule unchanged.* |
 | C41 | Smaller design points. | `MessageLog extends ArrayList` and overrides only `add`/`addAll`. The run's record count lives in `FunctionRuntime`. Editor notes (`WholeNode`, `KeptRecord`, `ReaderNote`, warnings) are four of `CompiledProject`'s 13 constructor arguments. `Apply.link` and `CallTemplate.link` are public mutators. Five `compile` overloads repeated on `Compiler` and `Shapeshifter`. `Services` is a by-class locator (27 `context.service(X.class)` calls, each with its own null handling). Ten function classes only pass constants to a base. `ByteMatcher.groupString` always decodes UTF-8 (latent; its one caller is always UTF-8). | local to cosmetic |
 
@@ -528,7 +528,7 @@ steps do not depend on it unless stated.
 |---|---|---|---|---|
 | **S1** Contain the step budget. **Done 2026-12-20** (design 54 B4, §14.10), naming the mode rather than the template: a catch at each match would grow the matching methods, so the level catches; tested through the run, not yet through the parser element or preview | C1 | Catch `MatchLimitException` in `Run.run` beside the other six, as the run's last FATAL message naming the template (the minimum; Q2 asks whether a record should instead be treated as unmatched, and whether the budget should be per attempt). Regression tests first: a catastrophic backreference pattern through `Shapeshifter.run`, through the parser element, and through preview. | Cold: one catch outside every loop. Behaviour visible to authors. | The new tests fail before and pass after; functional gate. |
 | **S2** Pin the measured sizes. **Done 2026-12-21** (§6.2): measured, probed, and two comments found untrue | C30 | One test reading the compiled classes with the JDK's `java.lang.classfile` (no new dependency) asserting each constraint the comments record: `Level.bindCaptures` above the hot-method size; `Level.regexMatch`, `match`, `partsMatch`, `Body.body`, `Body.apply`, `NodeTree.Machine.cannotStartAt` below theirs, each with a named margin. | None at run time. The numbers must come from one real `javap`. A JDK update may move javac's output and fail the test: that is the test working. | The test itself. Q3. |
-| **S3** Make the documents true; delete dead vocabulary | C31, C37, C38, C39, part of C35 | Rewrite the six `package-info` files (after S4, to state the new order) and the stale javadoc; add the missing header; delete the `multiline` chain, `isOnePass`, `isByteScanSafe()`, `tier()`, `Replacer.pattern()`, the test-only reader constructors; rename `WHERE_LOADED`; state `ByteMatcher`'s deliberate duplication once at its head; rename `*Test` classes to `Test*`. Performance rationale in comments is kept word for word. | Cold. `tier()` and `Replacer.pattern()` have test callers to rewrite. Q4 for the regex public surface. | Functional gate. |
+| **S3** Make the documents true; delete dead vocabulary. **Done 2026-12-21** (§6.4) | C31, C37, C38, C39, part of C35 | Rewrite the six `package-info` files (after S4, to state the new order) and the stale javadoc; add the missing header; delete the `multiline` chain, `isOnePass`, `isByteScanSafe()`, `tier()`, `Replacer.pattern()`, the test-only reader constructors; rename `WHERE_LOADED`; state `ByteMatcher`'s deliberate duplication once at its head; rename `*Test` classes to `Test*`. Performance rationale in comments is kept word for word. | Cold. `tier()` and `Replacer.pattern()` have test callers to rewrite. Q4 for the regex public surface. | Functional gate. |
 | **S4** Break the cycles by moving types. **Done 2026-12-21** (§6.3) | C2, C3, C4, C6, part of C8 | `OutputSink` → `output`. `Codecs` → `value`. `Message`, `Instrument`, `TraceRecorder` → `report`. `PatternKey`, `PatternCompiler`, `PatternPrint`, `PatternExplode`, `PatternInfo` → `pattern`. `BinaryCasts` → `match`. `UNLOCATABLE` declared on `FunctionContext`, `Instrument`'s aliasing it. `RecordFormat.SIGNATURE` to the compiler that uses it and `refuseNamesOf` to the caller holding both registries. Then a layering test in the style of `TestFormatSeam` that reads the engine's class files and fails on any upward reference, so the order in §5.1 is enforced, not described. | No method body changes, so no inlining change is expected (inferred; confirm with S2 and one `PrintInlining` diff). Public API: about 20 import lines in the pipeline, more in tests and xmlbench. `BinaryCasts`, `PatternCompiler` and its `Compiled` record become public. | Functional gate; the new layering test; stage (1). |
 | **S5** `compile`'s classes by job | C25, C13, C19 | In order: `BodyCompiler` → emitter + `Linker` + `RecordLevels` (a small per-pick builder replaces the nine parallel lists). `Interner` → name table + `TemplateScope`. `Compiler` → the nine steps + `TemplateCompiler`. `TemplateUses` → the record + `DispatchChecks`. Share `readsBytes` and `modeName`; pass the one `BytesParams` and `recordModes` into `ReferenceCheck`. One body walker beside `OutputNode.Holder` for the stateless walks. `ReferenceCheck`'s judges last, or not at all. | Compile time only. The order of refusals is observable: move code, never reorder calls. `groupReads` outlives a template and must stay with what does. | Functional gate (`TestReaderCalls`, `TestProjections`, `TestTemplateUses`, the error-order tests). |
 | **S6** Regex: name the route, one compile path | C9, C11, C7 | A `Route` enum computed once in `BytePattern`; `ByteMatcher`'s constructor, `engine()`, `explain()`, `groupCount()` read it. **`ByteMatcher.run` is not touched**: its null tests stay byte-identical. Fold the three compile paths into one builder; `compileForcing` gains an `Encoding`. `Violation` → public `Ambiguity`. One home for `NO_MATCH`, the anchor constants and the byte-safe predicate. | Cold code only if `run` is untouched. One field on the compiled pattern is not a layer. | Differential and corpus suites, now also under RAW and table encodings; stage (1) on `ByteMatcher`. |
@@ -539,7 +539,7 @@ steps do not depend on it unless stated.
 | **S11** Split `Level` | C23, C12, C17 | Four sub-steps, each alone: (a) `LevelReport` and `FrameTrace` (cold or instrument-only); (b) `RecordOffer` and `LaxLevel` (`LaxPass` absorbs the level-invariant arguments); (c) `Winner` (`bindCaptures` moved whole and unedited, `processMatch` still one method, the record twins beside the byte ones); (d) `Matching` with the hit-end flags and `ranOut` beside them. Add to `dispatchLevel` the pointer to its twin that `stream` carries. Not done: folding any measured twin (§7). | (a) low. (b) low to moderate (`avro_users`, lax rows). (c) moderate: on every match of every row. (d) the most sensitive move in the engine (25% of `ausearch_dispatch` is in `match`/`regexMatch`): bodies unchanged to the byte; be ready to leave it in `Level`. (a)–(c) stand without (d). No test moves: none constructs `Level` or `Body`. | (a): functional gate, stages (1)–(2). (b)–(d): all three stages, each its own benchmark slot. |
 | **S12** Split `Body` | C24, C18 | `Walks` first (behind `bodyRare`), then `Apply` (with `Refusing` in its own file, shared with `StreamComparison.Whole` if a close reading agrees), then `Collections` (the ten hand-kept `grew` sites become one class's invariant). | `apply` inlines into `body` (*§6.2: no longer, at 335; S12 is to take it back under 325*), and `body` gains a field load at the arm; `put` is a hot arm. Fallback if stage (1) shows `body` over its size (*it is, at 432, and need not inline*): keep `apply` and `childBase` in `Body` and move only what is already out of line. | `Walks`: functional gate. `Apply`, `Collections`: all three stages. |
 | **S13** Hoist the last behavioural reads onto graph nodes | C14 | `CompiledTemplate` gains `ignoreErrors`, `minMatch`; `Apply` gains `mode`, `ignoreErrors`, `maxDepth`; `CompiledProject` gains the run settings. Carried model objects are then read for names and messages only, as D35 words it. | Edits `Level` and `Body`. A two-hop read becomes a field read, but `CompiledTemplate` is read in the match loop. | All three stages. |
-| **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `LeadingAnchorTest`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
+| **S14** Regex: one source for the start facts | C10, C16 | Derive leading anchor and first bytes once and hand them to `Plan`, `Nfa`, `NodeTree.Compiled` (from `Analysis`, or from the closures if the corpus shows that answer strictly stronger: one source, whichever). The step budget and its message in one place. `lastStart` in one static helper; one shared gate for the two backtrackers; the four copied comments replaced by one written search contract each loop cites. The hot bodies of `NodeTree.Machine.search`, `PikeVm.search`, `ByteMatcher.searchPlan` are left alone. No common `SearchEngine` interface (devirtualisation cost recorded at 5.5x on one row). | The two derivations differ today, so some patterns' gates change strength: a visible change to `leadingAnchor()` (pinned by `TestLeadingAnchor`) and a performance change on those patterns. `lastStart` shrinks each `search`, the safe direction, but changes its shape. | Regex suites; probe harness on the tree and Pike rows; benchmark on the owner's word. |
 | **S15** The model's names and the wire | C29, C32–C36, C27 | Only as ruled (Q6–Q8): `OutputNode` → `Instruction`; `OutputJson` split by family; `conditions` beside `match`; one key spelling; a reader-call instruction; `EngineVars` → `EngineFunction`; `RegexFlags` top-level. `TypedValue`: state the two families in its header and make the holders' refusals uniform. Document XML's record shape on `Map`. Shared namespace helpers for the two sinks (leave the two `Element` classes apart). | No hot path (the model is not executed), but the widest churn: `config` is shared with about 81 editor files; every `project.json` fixture, xmlbench configuration and docs example (`TestDocs`) migrates by script. Sink helpers run per element: confirm on the element-heavy row. | Functional gate including GWT compile and `TestDocs`; a scripted migration with the fixtures' inputs and outputs unchanged. |
 
 ### 6.1 Where the analyses conflicted, and what is recommended
@@ -592,7 +592,7 @@ The moves are as S4's row: `OutputSink` to `output`; `Codecs` to `value`; `Messa
 `Instrument` and `TraceRecorder` to the new `report`; `PatternKey`, `PatternCompiler`,
 `PatternPrint`, `PatternExplode` and `PatternInfo` to the new `pattern`; `BinaryCasts` to
 `match`, public with `PatternCompiler` and its `Compiled`. Their tests went with them
-(`TestTraceRecorder` to `report`; `PatternInfoTest`, `PatternPrintTest`, `PatternExplodeTest`
+(`TestTraceRecorder` to `report`; `TestPatternInfo`, `TestPatternPrint`, `TestPatternExplode`
 to `pattern`). `UNLOCATABLE` is declared on `FunctionContext`, which documented it as its own
 contract, and `Instrument`'s is that constant; `LocationFunction` reads the function's.
 `SIGNATURE` is `BodyCompiler`'s, its one reader.
@@ -618,6 +618,52 @@ No method body changed: `TestMethodSizes` passes unchanged. S4's row also asked 
 The package documents that named a moved type are corrected, and `report` and `pattern` have
 their own; S3 rewrites them all. `Body.variable`'s `XmlByteSink` is now a downward reference,
 as §5.1 says, and the root imports nothing of `pattern`.
+
+### 6.4 S3, built (2026-12-21)
+
+**Dead vocabulary deleted.** In the regex module, the `multiline` parameter through
+`BytePattern`, `NfaCompiler`, `PlanCompiler`, `Reverse`, and the fields and accessor on `Plan`
+and `Nfa` (the parser turns the flag into its anchors, which is all it ever did);
+`Analysis.isOnePass`; `CharClass.isByteScanSafe()` and its field; `BytePattern.tier()`, its
+test callers now asserting `engine()` (Q4). `trailingAnchor()` and `maxLength()` are
+package-private, `TrailingAnchor` with them, and their documents say what reads them, the
+matcher's tail window (the regex module's own performance plan is annotated); the one test
+outside the package that read them, the end-anchored
+benchmark's fixture check, moved into `TrailingAnchorTest` (now `TestTrailingAnchor`). In the
+engine, `Replacer.pattern()`: its one reader, `CompilerWalksTest` (now `TestCompilerWalks`), now checks what the compiled
+replace does. The formats' one-route reader constructors are gone from `JsonReader`, `XmlReader`
+and, found the same way, `ParquetReader`: their tests make one through a `readerOf` helper over
+the constructor the formats use. xmlbench no longer declares `regex`. Not done: the pipeline's
+six dependencies with no main import, which S3's row did not name and §9 says need a build to
+settle.
+
+**Names.** `WHERE_LOADED` is `CONDITIONS_LOADED`. Every test class is `Test*`: 124 renamed
+across five modules (C39 counted about 22), with every reference to them in code, design
+records, the README, the corpus generator scripts, the workbench stories' comments and the
+probe scripts.
+
+**Documents.** Every `package-info` in the Shapeshifter modules is `///` (ruled 2026-12-21:
+`///` everywhere), and those C37 named, with the rest of the engine's, now say what each
+package holds, uses and is used by, as measured after S4. Two claims were found wrong beyond
+C37's: `value` said it used the regex library, and `graph` that it used `match`; and the regex
+module's three packages use one another more widely than K5 said (the composition layer uses
+`BytePattern`, and `BytePattern` the composition layer's matcher tree), which `internal`'s
+document now states. `ByteMatcher.pattern()` has no caller left once `Replacer.pattern()` went;
+it mirrors `java.util.regex.Matcher.pattern()` and is kept, for the owner. C38's items are corrected: the UTF-8-only
+claims in `BytePattern`, `Encoding` and `Hir`; `ByteMatcher`'s orphaned comment, and its
+deliberate duplication stated once at its head (§7); `Engine` described as it is, the tree
+first for ambiguous patterns too, which the old text had as a budget fallback; `CompiledTemplate`'s
+`#of`; `CompiledOp`'s uncompiled condition references, which are compiled; `Project`'s versions 3
+and 4 (the version decides only the substring base); `id().toString()`; `Run`'s chunks; the
+pipeline's function package, its build file's "nothing depends on it yet". C38's "three
+pipeline comments in the future tense" were not found beyond those two; the exec class
+documents that mention the past do so to explain the present, and are kept. Five broken javadoc
+references doclint found are fixed (`CompiledIndex`, `CompiledCapture`, `Verbatim`,
+`StructureCheck`, `CompiledTemplate`). `regex/Encoding.java` has its header.
+
+**Order.** `BodyCompiler`'s `Arity`, `Replacer`'s `Piece`, and `NodeTree`'s `compile` and
+constructor are where the convention puts them; no method body moved, and `TestMethodSizes`
+passes.
 
 ---
 

@@ -205,7 +205,7 @@ budget. Two nodes cannot print: `count`, which has no regex spelling by construc
 view, never the store.
 
 **Fidelity, and the oracle.** Explode then render preserves *meaning* exactly — both sides
-compile to the same plan, which is the identical-plan pin `CombinatorTest` already holds — and
+compile to the same plan, which is the identical-plan pin `TestCombinator` already holds — and
 does not preserve text: `[a-z]+` and `[a-z]{1,}` are one plan.
 
 *Amended by design 44 §1 (built 2026-09-21; marked by design 58, 2026-12-20, K27): a regex is a stored kind of match (`MatchExpression.Regex`) and stays one; it is exploded only when the author chooses the pattern-tree kind, and only the current kind is in the document.*
@@ -244,9 +244,9 @@ flags and means what the regex meant. The cost is text: `(?i)[a-z]+` comes back 
 `[A-Za-z\x{130}-\x{131}\x{17F}\x{212A}]` — the set it was, Kelvin sign and all — and the
 oracle is what makes that an acceptable trade.
 
-**The oracle holds, twice.** `ExplodeTest` (regex module): twenty-five regexes chosen to cover
+**The oracle holds, twice.** `TestExplode` (regex module): twenty-five regexes chosen to cover
 every construct, under flags and in raw form, each explode compiling to the identical plan.
-`PatternExplodeTest` (engine): **every regex in the fixture corpus** — 298 of them, template
+`TestPatternExplode` (engine): **every regex in the fixture corpus** — 298 of them, template
 matches under their template's encoding, `pattern` leaves, `matches` conditions and regex
 replaces — exploded, compiled back through `PatternCompiler`, and equal in plan, group count
 and every named group's number. The comparison is of instructions and sets; a character class's
@@ -394,7 +394,7 @@ slices of the span, as every regex match does since design 37 phase 3.
 
 1. `Matcher.Peek(body)` and `Matcher.Not(body)`, lowering to `Hir.Look(body, behind=false,
    negated)` — the HIR node exists; the combinators are two records, two factory methods and
-   two lowering arms, about twenty lines, all new. The identical-plan pin (`CombinatorTest`)
+   two lowering arms, about twenty lines, all new. The identical-plan pin (`TestCombinator`)
    extends to them since both have a regex spelling.
 2. **The composition compile path takes an encoding** (found in phase 3, 2026-09-16). A
    composition compiled only in UTF-8: `BytePattern.compile(matcher, …)` fixed the encoding
@@ -479,12 +479,12 @@ refused by name, the `step` and `field` capture sources that served them, and
 `ConfigException.notYet`, which nothing else raised.
 
 The pins moved before the deletion: `StepsTest`'s nineteen cases and `StepCombinatorsTest`'s
-twenty are `PatternTreeTest`'s twenty-one, on `{"pattern": …}` and `{"parts": …}` — atoms,
+twenty are `TestPatternTree`'s twenty-one, on `{"pattern": …}` and `{"parts": …}` — atoms,
 casts in both byte orders, varint and zigzag, position, a take by label, seeks forward and
 absolute, a short take failing the match, choice, optional and repeat, peek and not, a label
 inside a failed alternative not participating, labels numbered as parentheses, and D52's one
-widening (a repeat gives back) pinned to its new outcome. The `EngineBehaviourTest` and
-`EncodedInputTest` pins that drove the interpreter drive the tree: a reference to nothing is
+widening (a repeat gives back) pinned to its new outcome. The `TestEngineBehaviour` and
+`TestEncodedInput` pins that drove the interpreter drive the tree: a reference to nothing is
 refused by the library's own message, a library entry used twice compiles, a regex node's
 flags are honoured, a template encoding override reaches a regex node and a library reference,
 and a transcode-family override is refused through either.
@@ -516,7 +516,7 @@ pattern tree over text, so the ledger reads across the retirement.
 Java library (`AvroContainers`, test scope; 12,762 users in blocks of 100, 263,371 bytes —
 sized in two passes to sit just past the 256 KiB target as the repeated rows do, so an op is
 the same volume on every row — from a fixed seed), parsed whole-buffer by the fixture's
-configuration. `AvroAmplifiedTest`
+configuration. `TestAvroAmplified`
 holds the engine to the library's own reading of a 2,500-user container of the same shape,
 byte for byte, on every test run — the parity gate §7 asked for. The row was *added* beside
 `progressive` rather than replacing it, because point 53 reads the retirement on
@@ -594,7 +594,7 @@ lazy run and then the literal, no lookahead, the same leftmost-first meaning. Ti
 (778 NFA instructions; the Unicode `\S`, `\p{L}` and `\p{Nd}` classes are what make it
 large). Interleaved against 58, three rounds: **`progressive_text` +27.4, +25.9, +25.4** —
 the row ends about 15% ahead of the interpreter, which is roughly what §7 expected all along;
-`csv_header` flat. Pinned in `PatternExplodeTest`: the fused form's tier is below the
+`csv_header` flat. Pinned in `TestPatternExplode`: the fused form's tier is below the
 unfused form's and both bind the same groups.
 
 **What tier 0 would need — and why it cannot have it.** A scan plan has `SCAN_UNTIL_BYTE`

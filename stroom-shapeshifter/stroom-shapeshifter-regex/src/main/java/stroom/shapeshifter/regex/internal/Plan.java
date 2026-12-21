@@ -56,7 +56,6 @@ public final class Plan {
     final int[][] branchTables;
     final int slotCount;
     final int groupCount;
-    final boolean multiline;
 
     /// Bytes any match can begin with, as a 256-entry table, or null when the pattern can match
     /// empty. Used to skip hopeless start offsets during an unanchored search.
@@ -78,7 +77,6 @@ public final class Plan {
          final int[][] branchTables,
          final int slotCount,
          final int groupCount,
-         final boolean multiline,
          final byte[] firstBytes,
          final int minLength,
          final ByteForm form) {
@@ -93,7 +91,6 @@ public final class Plan {
         this.branchTables = branchTables;
         this.slotCount = slotCount;
         this.groupCount = groupCount;
-        this.multiline = multiline;
         this.firstBytes = firstBytes;
         this.minLength = minLength;
     }
@@ -132,10 +129,6 @@ public final class Plan {
         return kind == Hir.Kind.START_INPUT || kind == Hir.Kind.START_LINE
                 ? kind
                 : null;
-    }
-
-    public boolean multiline() {
-        return multiline;
     }
 
     /// A human-readable listing, for `BytePattern.explain()` and for asserting in tests.

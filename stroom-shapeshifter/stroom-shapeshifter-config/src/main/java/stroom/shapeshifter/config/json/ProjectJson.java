@@ -212,7 +212,7 @@ public final class ProjectJson {
 
     private static JsonObject writeTemplate(final Template template) {
         final JsonObject node = new JsonObject();
-        node.put("id", template.id().toString());
+        node.put("id", template.id());
         node.put("name", template.name());
         JsonFields.putIfPresent(node, "mode", template.mode());
         if (template.consume()) {

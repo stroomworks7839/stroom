@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 /// shape the case's own templates dispatch over), and an epilogue (root close). Amplification
 /// repeats the original units cyclically, unchanged: content variety stays whatever the case
 /// authored, which is disclosed in design/13 — repetition measures throughput, not branch
-/// surprise. `CaseAmplifierTest` holds the guarantee that matters: an amplified input
+/// surprise. `TestCaseAmplifier` holds the guarantee that matters: an amplified input
 /// still passes Saxon/challenger byte-parity, so the benchmark and the correctness catalogue
 /// cannot drift apart.
 final class CaseCorpus {

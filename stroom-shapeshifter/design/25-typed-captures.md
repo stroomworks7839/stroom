@@ -20,7 +20,7 @@ was assumed to be UTF-8 already. That gave the engine one internal text form, wh
 function, condition and comparison relied on. It also meant the engine could not write a byte
 it read: under `raw`, the byte 0x93 left as the two bytes C2 93, and a binary payload captured
 for pass-through was inflated on capture and re-encoded on write, twice, for nothing.
-`EncodedInputTest.matchesWithARegexUnderRaw` pinned exactly that, and still passes: the two
+`TestEncodedInput.matchesWithARegexUnderRaw` pinned exactly that, and still passes: the two
 bytes now leave the UTF-8 sink the same way, transcoded at the write.
 
 The reason to change it is not capability and not efficiency; it is consistency with the type
@@ -188,7 +188,7 @@ output fed to a codec — both rightly raw.
 
 - **The corpus.** Every fixture declares `utf-8` or `auto`; every sink is UTF-8. Identity end to
   end; 68/68 must stay 68/68 with no golden touched.
-- **`EncodedInputTest`, the nineteen that predate this design.** Latin-1 and Windows-1252 read
+- **`TestEncodedInput`, the nineteen that predate this design.** Latin-1 and Windows-1252 read
   and written as UTF-8;
   the per-template override; UTF-16 transcoded whole; the two refusals (a transcode-family
   override, any override under a transcoded source); `matchesWithARegexUnderRaw` — still the
@@ -210,11 +210,11 @@ output fed to a codec — both rightly raw.
 that 24's exact-fixture pins would be taken once against the final write path. The deferral
 went the other way and design 24 is built; its `CharacterSink` declares UTF-8 and decodes
 UTF-8 bytes to characters, which is what it did after phase 2 too, so nothing was redone.
-Each phase is audited before the next, and each is gated on the corpus and `EncodedInputTest`.*
+Each phase is audited before the next, and each is gated on the corpus and `TestEncodedInput`.*
 
 **Phase 1 — the tag.** §2, §3, §5: `Bytes` with its encoding and memo, `MatchResult` tagging,
 `normalise` and the provenance split deleted, `Instrument.onCapture(TypedValue)`, the
-casting-table row and E3's entry amended. *Test:* corpus and `EncodedInputTest` unchanged; the
+casting-table row and E3's entry amended. *Test:* corpus and `TestEncodedInput` unchanged; the
 provenance pins.
 
 *Built 2026-09-07. As designed, with five things to note. `TypedValue.of(byte[])` is replaced
@@ -322,7 +322,7 @@ list: a `select` or key-value source resolves through `CompiledRefs`, `Refs` los
 capture caller; the cast is `Comparisons.cast` at bind, `string` then filling the memo; a cast
 that fails removes the slot as an unmatched capture does, for a key-value binding too. The
 authored bindings stay the compile-time checks' (`ReferenceCheck`, `Compiler.refuseCaptures`)
-and the level's first-match clearing's. Pinned in `CaptureCastTest`: an `integer` capture
+and the level's first-match clearing's. Pinned in `TestCaptureCast`: an `integer` capture
 compares natively with no cast on the operand where the uncast bytes are cross-kind and
 false, `double` and `number` likewise; a cast that fails is absent — `exists` false, a
 `value-of` empty, the record's own slot rather than the one before; `boolean` is the lexical
@@ -546,7 +546,7 @@ beyond the value's type (§3). The lint that checks capture names against reads
 
 ### 9.3 Pinned
 
-*As pinned (`CaptureCastTest`, 2026-09-07):*
+*As pinned (`TestCaptureCast`, 2026-09-07):*
 
 - An `integer` capture compared with `gt` against a numeric literal, no `as` on the operand, is
   true where the bytes read `"10"` and the literal is `9` — and false uncast, since the
@@ -563,7 +563,7 @@ beyond the value's type (§3). The lint that checks capture names against reads
   through the compiled reference bind what the authored walk bound: the corpus, and a pin with a
   composite of a group, a literal and the stored variable's previous value, the cast on the
   key-value's value. - The round trip: `as` reads and writes through `ReferenceJson`,
-  `EveryVariantTest`'s one of everything carries it, and an unknown cast label is refused by
+  `TestEveryVariant`'s one of everything carries it, and an unknown cast label is refused by
   name as `Cast`'s other readers refuse it.
 
 ### 9.4 Questions for the ruling — all four ruled 2026-09-07, each as recommended (D50)

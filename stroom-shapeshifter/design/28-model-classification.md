@@ -129,7 +129,7 @@ threads through it as it does today.
 ## 4. The gate, and the cost
 
 Structure only: no golden moves, no message changes. The gate is the three suites (engine,
-pipeline, app), `StructureTest` and `ReferenceCheckBindingsTest` in particular, which pin every
+pipeline, app), `TestStructure` and `TestReferenceCheckBindings` in particular, which pin every
 binding instruction and every structure rule, and the compile rows of `EngineBenchmark`.
 `Containers`' exhaustive switch took `csv_header`'s phase 1 compile-row gain from 9–12% to
 +6.0% and the price was accepted; an interface call in its place is a different shape and is
@@ -164,7 +164,7 @@ the three after it do not build alone; the five were gated together at the last.
 
 *As built.* Every record declares its classification in its `implements` clause, as §2 draws
 it but for two: `Call` and `Tokenize` are transforms, having a select list and a name, which is
-the shape the reference check reads. `EveryVariantTest`, which walks the sealed hierarchy to
+the shape the reference check reads. `TestEveryVariant`, which walks the sealed hierarchy to
 prove one of everything round-trips, now sees through the sub-interfaces to the records. The
 walks are in §3's shape: `StructureCheck.body` has twelve arms and `producesContent` is gone;
 `ReferenceCheck.visit` has one `Transform` arm for twenty-seven; `MatchCompiler.collect`, five

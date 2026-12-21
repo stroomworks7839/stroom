@@ -22,9 +22,9 @@ import stroom.shapeshifter.engine.value.TypedValue;
 
 /// A template, its compiled match, and its compiled body, together, with what the match loop
 /// would otherwise ask the authored [Template] for decided here (design 29 §3.1, D51), so
-/// that the match loop reads a field rather than walking to the model. Build one with
-/// [#of], which derives those components; the canonical constructor takes them already
-/// derived and does not check them against the template.
+/// that the match loop reads a field rather than walking to the model. The compiler derives
+/// those components and hands them to the constructor, which does not check them against the
+/// template.
 ///
 /// Inlined rather than looked up because the match loop touches this once per candidate per
 /// position, which is the hottest thing the engine does — and what a match runs next is its

@@ -663,7 +663,7 @@ test is that the model gets smaller; this is one of the places it does.
   `Integer(7)` ordered equal to `Double(7.0)` but was not `equals` to it, and two `Instant`s of one
   moment through different offsets ordered equal but were not `equals`. Both now agree.*
   *(Phase 0 corrected this paragraph: it had claimed the structural rule distinguished encodings,
-  and `EqualityCharacterisationTest.sameTextInTwoEncodingsIsOneValue` shows it does not.)*
+  and `TestEqualityCharacterisation.sameTextInTwoEncodingsIsOneValue` shows it does not.)*
 
 **Ruled 2026-09-13: neither. Equality is canonical per type, everywhere.** Numbers compare
 numerically; text compares by its decoded string, so the same text in two encodings is one value;
@@ -673,7 +673,7 @@ cannot disagree about the same pair.
 
 *What it costs, corrected by phase 0's characterisation:* less than first thought. The structural
 `equals` already compares text by decoded content and already tells a number from its text, and the
-typed `eq` condition does too — `EqualityCharacterisationTest` pins both. What actually changes is
+typed `eq` condition does too — `TestEqualityCharacterisation` pins both. What actually changes is
 the **string-form** family: `DistinctValues` treats `1` and `"1"` as one entry and will not,
 `ValueMap` matches a number against a text entry and will not, and the legacy `equals` alias — the
 one condition comparing string forms, by documented design (design 17 §8) — is **retired**: a string
@@ -977,7 +977,7 @@ That is the same move as `append` itself.
 Today "the latest value" is *the latest present value*: `Store.lastIndex()` walks back past nulls,
 and — phase 0 found — a failed **final** capture is not recorded at all, since `Store.remove` does
 not grow the store. Either way a template that matched three times with the third capture failing
-reads the second match's value (`TrailingHoleReadTest`).
+reads the second match's value (`TestTrailingHoleRead`).
 
 **Ruled: it does not skip.** `last(list)` returns the last element, absent
 included. Skipping is the magic this design removes, and a read that walks back to an earlier match
@@ -1119,15 +1119,15 @@ disabled, the test fails.
 moves.
 
 **Done 2026-09-14, uncommitted pending review.** Existing coverage was far broader than this list
-assumed: `SequenceIterationTest` already pins `sequence`/`append` (including absence appending
+assumed: `TestSequenceIteration` already pins `sequence`/`append` (including absence appending
 nothing), all five folds, `key`/`key-get`, grouping, sorting and the chunked-root guard;
-`EngineBehaviourTest` pins params (including shadowing captures), recursion's structure, `value-map`'s
+`TestEngineBehaviour` pins params (including shadowing captures), recursion's structure, `value-map`'s
 default, and E19; `StoreTest` pins `latest()` over a middle hole. So the gaps were narrower —
 **twelve new tests in five classes**, each held by at least one sabotage:
 
 | test | sabotage | failing |
 |---|---|---|
-| `KeyValueCaptureTest` ×3 — pairs readable; E49 demo 2; E49 demo 3 | key-value branch in `bindCaptures` disabled | 3 |
+| `TestKeyValueCapture` ×3 — pairs readable; E49 demo 2; E49 demo 3 | key-value branch in `bindCaptures` disabled | 3 |
 | `variableBodyCannotReadTheValueItIsComputing` | `variable()`'s self-shadow removed | 1 |
 | `recursionLevelsKeepTheirOwnCaptures` | `recursiveShadow()` not pushed | 1 |
 | `distinctValuesTreatsANumberAndItsTextAsOneEntry` | keyed by type as well as string | 1 |
@@ -1183,7 +1183,7 @@ both-absent-is-equal, used by nothing, written by nothing.
 trailing-newline convention so nothing else in them moved. Two things the rewrite had to know
 that a naive `equals → eq` would have got wrong: an empty literal compiled to `not(exists)` /
 `exists`, and **`not-equals` compiled to `not(eq)`, not `ne`** — they differ on an absent field,
-and `CompareSpineTest` had pinned it. Three alias tests in that class go with the alias; three
+and `TestCompareSpine` had pinned it. Three alias tests in that class go with the alias; three
 others move to the `eq` spelling.
 
 *Sabotage, each against the engine suite:*
@@ -1217,7 +1217,7 @@ except at the condition nodes (a path-walking diff, after a first marker-based d
 `apache_httpd` for an original `not(equals(…))` its marker could not see through); no file had a
 duplicate key for `json.loads` to collapse; no `value-map` entry has an empty `from` for an absent
 selection to have matched; no import in the six edited main files is unused; and
-`CompareSpineTest`'s helpers all still have callers after its three alias tests went.
+`TestCompareSpine`'s helpers all still have callers after its three alias tests went.
 
 *Not measured.* The benchmark point waits for a quiet box, as every point in this sequence has.
 
@@ -1306,7 +1306,7 @@ configuration-wide set, so a parameter named `x` in one template let an undeclar
 any other; and a `with-param` was marked as the *caller's* in-place declaration, though it names
 the callee's parameter. Both are now per template, and an argument only makes the name writable.
 The placement analysis had the same leak, and had hidden five cases behind it: three
-`EngineBehaviourTest` configurations whose called template read a name its own `param` list never
+`TestEngineBehaviour` configurations whose called template read a name its own `param` list never
 declared (the caller's argument had stood in as the declaration, which §4 retires — the callee now
 declares the parameter), and the `sequence_basics` and `sort` xmlbench cases, whose `v` and `at`
 the analysis had skipped because a loop elsewhere used the same name; both were regenerated from
@@ -1493,8 +1493,8 @@ folds to accessors, bound through `put`; `distinct-values` to a set and a walk; 
 explicit build above; `key-get` to a `get` at each use; `value-map` to a declared table and a
 `get` with a default; bare reads of list-declared names in text contexts to `last`. Two DS3-shaped
 fixtures had fold and transform results declared as lists and read at the current match, which
-are scalars, and say so now. `SequenceIterationTest` was rewritten by hand to the surface;
-`CollectionSurfaceTest` pins what the phase adds.
+are scalars, and say so now. `TestSequenceIteration` was rewritten by hand to the surface;
+`TestCollectionSurface` pins what the phase adds.
 
 *Sabotage, each against the engine suite:*
 

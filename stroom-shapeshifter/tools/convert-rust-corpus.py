@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Convert the Rust `regex` crate's TOML test corpus into the line-based form read by
-RustCorpusTest.
+TestRustCorpus.
 
     git clone --depth 1 https://github.com/rust-lang/regex /tmp/regex
     tools/convert-rust-corpus.py /tmp/regex/testdata \
@@ -9,7 +9,7 @@ RustCorpusTest.
 The conversion drops only tests that ask a *different question* from the one this engine
 answers — a different match semantics, an API this engine does not offer, or a haystack that is
 not UTF-8. It deliberately does NOT drop tests merely because this engine might refuse the
-pattern: a refusal is a fact about scope, and RustCorpusTest counts refusals in its report, so
+pattern: a refusal is a fact about scope, and TestRustCorpus counts refusals in its report, so
 filtering them out here would hide the scope boundary rather than record it.
 
 Nothing is altered beyond the change of file format. Source and licence are recorded in the
@@ -71,7 +71,7 @@ def haystack_bytes(test):
 
 
 def escape(text):
-    """Back to one line, in the small escape vocabulary RustCorpusTest understands."""
+    """Back to one line, in the small escape vocabulary TestRustCorpus understands."""
     out = []
     for ch in text:
         if ch == "\\":
@@ -167,14 +167,14 @@ README = """Test cases derived from the Rust `regex` crate's corpus.
   Licence: MIT OR Apache-2.0 (this project uses them under Apache-2.0)
 
 Converted by tools/convert-rust-corpus.py from the original TOML into the line-based form read
-by RustCorpusTest, so that this module keeps its zero runtime and test dependencies. Nothing was
+by TestRustCorpus, so that this module keeps its zero runtime and test dependencies. Nothing was
 altered beyond the change of file format.
 
 Only tests asking a question this engine can answer at all were converted; the exclusions are:
 
 %s
 
-Tests this engine merely refuses to compile are NOT excluded here — RustCorpusTest counts those
+Tests this engine merely refuses to compile are NOT excluded here — TestRustCorpus counts those
 in its report, so that the scope boundary stays visible rather than being filtered away.
 """
 

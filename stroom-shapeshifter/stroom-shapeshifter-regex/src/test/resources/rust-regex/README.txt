@@ -4,7 +4,7 @@ Test cases derived from the Rust `regex` crate's corpus.
   Licence: MIT OR Apache-2.0 (this project uses them under Apache-2.0)
 
 Converted by tools/convert-rust-corpus.py from the original TOML into the line-based form read
-by RustCorpusTest, so that this module keeps its zero runtime and test dependencies. Nothing was
+by TestRustCorpus, so that this module keeps its zero runtime and test dependencies. Nothing was
 altered beyond the change of file format.
 
 Only tests asking a question this engine can answer at all were converted; the exclusions are:
@@ -18,5 +18,5 @@ Only tests asking a question this engine can answer at all were converted; the e
      5  patterns Rust refuses to compile, for Rust's own reasons
      3  regex sets (several patterns searched at once)
 
-Tests this engine merely refuses to compile are NOT excluded here — RustCorpusTest counts those
+Tests this engine merely refuses to compile are NOT excluded here — TestRustCorpus counts those
 in its report, so that the scope boundary stays visible rather than being filtered away.

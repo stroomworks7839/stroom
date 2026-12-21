@@ -57,7 +57,7 @@ convert from it, and its progressive steps classify characters under it (E5). Un
 are a compile-time error naming the template. The implementation also split value conversion
 by provenance — only the current match's bytes are converted; stored values were normalised
 at capture and now pass through untouched — which quietly fixed a latent double-conversion of
-variable reads under non-UTF-8 runs. Pinned by `EncodedInputTest`: one stream, two encodings,
+variable reads under non-UTF-8 runs. Pinned by `TestEncodedInput`: one stream, two encodings,
 0xE9 is é only where declared.
 
 *Amended 2026-09-07 by design 25 phase 1 (D43): the normalisation at capture is gone. A
@@ -66,8 +66,8 @@ consumer asks for text; the write path's split by provenance — a local group c
 stored value passes through — is gone with it, since the value carries the rule. What this
 entry guaranteed stands: a template's declared encoding governs its own content, now as the
 tag on every group of its match rather than as a conversion at bind. Pinned in
-`EncodedInputTest` (a raw capture holds the bytes it matched; a value captured under one
-template's encoding is written right by another) and `TypedValueTest`.*
+`TestEncodedInput` (a raw capture holds the bytes it matched; a value captured under one
+template's encoding is written right by another) and `TestTypedValue`.*
 
 Original text:
 
@@ -255,7 +255,7 @@ than an engine limitation.
 **`resolved` 2026-11-24 for Avro and protobuf; `deferred` for Parquet, to
 [design 42](../design/42-native-records.md).** Design 38 parses an Avro object container and
 protobuf's wire format with templates and no library: `avro_users` and `protobuf_events` pass, and
-`AvroAmplifiedTest` and `ProtobufAmplifiedTest` hold the engine to the libraries' own reading. What
+`TestAvroAmplified` and `TestProtobufAmplified` hold the engine to the libraries' own reading. What
 a library adds to those two — a reader schema, descriptors, nested and repeated messages — is
 design 42's phase 4. Parquet is a file and not a stream, templates cannot read it, and
 `parquet_cities` is the one skipped fixture; it is design 42's phase 2. The three match kinds are
@@ -559,7 +559,7 @@ The contract is right and should not change: absent-not-throwing is what makes m
 survivable. What is wrong is implementing it with an exception. Resolving it means deciding
 the numeric kind *before* committing to a parse that can throw — inspecting the text for a
 decimal point and exponent, or a non-throwing parse — so the fractional path costs a scan
-rather than a stack trace. Local to `TypedValue`, with `TypedValueTest`'s casting table
+rather than a stack trace. Local to `TypedValue`, with `TestTypedValue`'s casting table
 already pinning the behaviour that must not move.
 
 Recorded rather than fixed at the point of discovery, per the engine's own rule that
@@ -600,7 +600,7 @@ the three originals: the same names bound, the same references collected (includ
 and both capture-source shapes), the same lint sites, the same key-value stand-down, and the
 same reporting order — lints during the walk, the refusal in `report()` before the substring
 warning that the refusal can prevent. Coverage is now pinned rather than reasoned about:
-`ReferenceCheckBindingsTest` (then `BodyScanBindingsTest`) compiles one configuration per binding instruction, each writing a
+`TestReferenceCheckBindings` (then `BodyScanBindingsTest`) compiles one configuration per binding instruction, each writing a
 name and reading it straight back, and was mutation-checked — dropping `format-date`'s bind
 fails it by name. 362 engine tests.*
 
@@ -674,7 +674,7 @@ parity meant something. (The matching layer's `NEED_MORE_INPUT` answer that once
 exactly this case retired with D37; a sliding-refill fix now has to detect the boundary
 itself, which the executor's own buffering already does.)
 
-Pinned by `EngineBehaviourTest`, so the current behaviour is a test rather than an assumption,
+Pinned by `TestEngineBehaviour`, so the current behaviour is a test rather than an assumption,
 which is what makes the change safe to attempt.
 
 ### E14 — Whether the textual step subset should be lowered onto the combinator layer
@@ -825,7 +825,7 @@ and is pinned. Nothing about a lifetime is inferred any more, so nothing about o
 records as closed by ruling on 2026-08-21.** Before that:
 **`in progress` — core implemented 2026-08-21: modes strict/lax/classify/lexer live, `consume`
 and `emit-error` live, zero-advance errors, version-gated defaults (v4+ strict), validation
-and lints; `StrictDispatchTest` covers it behaviourally. Update, same day: `any` implemented
+and lints; `TestStrictDispatch` covers it behaviourally. Update, same day: `any` implemented
 (DS3's excision, list-priority over data position, attribution goes dark after the first
 excision rather than lying); four fixtures landed — `win_sec_strict` (the lax config converted
 with two dispatch attributes and two line eaters, **byte-identical output**), `strict_kv`,
@@ -945,7 +945,7 @@ names — decide at dispatch time rather than testing an optional value after th
 
 **Swept the same day.** One bug caught by accident says nothing about its neighbours, so the
 whole design/17 library was put through the case that caught this one:
-`AbsentAndMalformedValuesTest` runs all 28 value-producing instructions over a present value, an
+`TestAbsentAndMalformedValues` runs all 28 value-producing instructions over a present value, an
 absent one and a malformed one, written and bound, with the absent record between two that have
 values. Nothing else was wrong — every instruction writes nothing and binds nothing for an
 absent input, answers a malformed one with absence rather than an exception, and raises no
@@ -970,7 +970,7 @@ took its encoding parameter and its single-byte table lowering, `RegexEncodings`
 vocabulary onto the library's at one seam, the interned patterns key by (text, encoding)
 because one source text under two encodings is two byte machines, and a windows-1252
 template's regex now matches the `E9` its feed actually carries — pinned by
-`EncodedInputTest`, whose old refusal cases became the capability tests the refusal was
+`TestEncodedInput`, whose old refusal cases became the capability tests the refusal was
 holding the door for. The refusal itself narrows rather than retires — twice, the second
 by the same-day audit: RAW until phase 4 and the transcode family by design, and only for
 the match vocabulary, because guards' conditions and body replaces match resolved values
@@ -1144,7 +1144,7 @@ value: phase 0's escaping fixture put a `\r` before its line ending to pin `&#xD
 `value="cr"` back from Stroom, which is where this was found.
 
 **Phase 1 of design 21 then found that the vendored goldens are not DS3's output on this
-point.** Driven live (`Ds3EventIdentityTest`), Stroom's DS3 trims `007_regex_dotall`'s message
+point.** Driven live (`TestDs3EventIdentity`), Stroom's DS3 trims `007_regex_dotall`'s message
 values and `009_multiline_regex_2`'s `User `/`Query ` names; `stroom-pipeline`'s own copies of
 those goldens carry the trimmed forms, and the vendored copies — the prototype's — carry the untrimmed
 ones the engine reproduces. The trim has been in `DS3Parser` since 2019-01-23 and the
@@ -1230,7 +1230,7 @@ which is the idiom that hands the input to a mode and is never read. A variable 
 itself is readable there as anywhere. *Audited the same day:* a named template the document
 template calls, directly or through other calls, runs over the same no-match, so the refusal
 follows call-template edges from the document template and names the chain. Pinned in
-`StructureTest`; every fixture in the corpus still compiles, which says no migrated DS3
+`TestStructure`; every fixture in the corpus still compiles, which says no migrated DS3
 configuration relied on the silence.
 
 *As opened.* Seen during design 24 phase 1's audit, in a probe configuration whose
@@ -1248,26 +1248,26 @@ as the author wrote it; the byte sink keeps Saxon's rule, because it is a serial
 indenting serialiser at the end of a pipeline applies that rule anyway, while a non-indenting
 one writes the author's text as authored — the serialiser decides, which is Stroom's existing
 behaviour for a stylesheet's text nodes. `SaxEventSink` lost its pending-whitespace logic;
-`FullPipelineTest`'s text shape now matches Stroom's golden byte for byte. One consequence
+`TestFullPipeline`'s text shape now matches Stroom's golden byte for byte. One consequence
 named: `omit-if-empty` on an element whose only content is whitespace omits it on the byte
 path and emits it with that whitespace on the event path, by the same division.
 
-Original text (found open): Found by the module's full-pipeline tests (`FullPipelineTest`), which
+Original text (found open): Found by the module's full-pipeline tests (`TestFullPipeline`), which
 mirror Stroom's `TestFileAppender` with Shapeshifter where the DS3 configuration and the
 stylesheets were. Stroom's *text* stylesheet builds the same event-logging tree as its XML one
 and ends each `Event` with a text node of one newline — `<xsl:text>&#010;</xsl:text>` — which
 the schema filter accepts as whitespace and the `TextWriter` writes, so the text golden is one
 line per event. A structured Shapeshifter configuration writes the same text node, and both
 sinks drop it: under design 21 phase 2b's rule, whitespace-only text in an element that has no
-text of its own is the indenter's, not the author's (`XmlByteSinkTest.
+text of its own is the indenter's, not the author's (`TestXmlByteSink.
 childrenIndentByThreeAndWhitespaceContentIsTheIndentersNotTheAuthors`,
-`SaxEventSinkTest.whitespaceInsideTextIsKeptAndWhitespaceBeforeAChildIsNot`). The rule exists
+`TestSaxEventSink.whitespaceInsideTextIsKeptAndWhitespaceBeforeAChildIsNot`). The rule exists
 so that a configuration pretty-printed by hand does not get its whitespace twice on the byte
 path; on the event path there is no indenter, and the rule only loses authored text. Options:
 keep the rule on the byte path and drop it on the event path (a text node an author wrote is
 delivered; the byte sink's indentation stays its own); or an explicit escape — a `text` that
 declares itself content; or leave it, and accept that this shape of Stroom pipeline cannot be
-reproduced. Until ruled, `FullPipelineTest` pins the text golden without its newlines. *(Ruled the same day; see above.)*
+reproduced. Until ruled, `TestFullPipeline` pins the text golden without its newlines. *(Ruled the same day; see above.)*
 
 ### E39 — Conditions resolve the authored expression at run time
 **`resolved` 2026-09-10, design 30 phase 6 — on the structural half this entry left open, not
@@ -1338,7 +1338,7 @@ bytes: `TypedValue.of(bytes, encoding)` wraps them as read, so an ordinary log w
 write or a stray byte puts undecodable bytes in a `Utf8Bytes`. And the behaviour was pinned before
 it was changed, which is what made it worth doing: over an input of one `0xFF` byte, the pattern
 `^.$` **matched** — the byte had become U+FFFD, and a replacement character is a character. D38
-says undecodable bytes match nothing. `MalformedBytesTest` pins both directions, and **no golden
+says undecodable bytes match nothing. `TestMalformedBytes` pins both directions, and **no golden
 moved**, so nothing in the corpus depended on the substitution.
 
 *What it also removes*, and what the entry was originally about: a `String` and an array allocated
@@ -1451,7 +1451,7 @@ Pure hygiene, under the sink tests and the pipeline's goldens; no behaviour move
 a document, so its text is the bytes its body wrote — the buffer sink takes the faithful layout,
 and a body that writes elements leaves no serialiser newlines or indent inside the value. Typed
 values were never affected: a transform bound by name never touches a sink, and a value bound
-inside the body is promoted with its type. Pinned in `EngineBehaviourTest`; no corpus fixture
+inside the body is promoted with its type. Pinned in `TestEngineBehaviour`; no corpus fixture
 writes structure into a variable, so no golden moved.
 
 Original text (found open): A `variable` body runs through an `XmlByteSink` over a buffer with the
@@ -1475,7 +1475,7 @@ mode with its one template; the interpreter's skip is gone. The named template's
 runs against the content, its captures still bind, `max_depth` still guards the recursion and
 the form still runs in a scope of its own. It is not `call-template`, which invokes a body with
 parameters and matches nothing, and not a library reference, resolved at import as D11
-resolves patterns. Pinned in `EngineBehaviourTest` with a template that hands the rest of its
+resolves patterns. Pinned in `TestEngineBehaviour` with a template that hands the rest of its
 match back to itself.
 
 Original text (found open): `apply-templates` accepts `template_ref` — "invoke this named template
@@ -1858,7 +1858,7 @@ rewrite: 1. Binding every group rather than the read ones: 2.
 discussion. The *rule* is right — a reference naming no group reads group 0, `RefParser:139` — but
 `$h` does not name no group; it names the group `h`, and both parsers refuse it as a malformed
 number. The group-0 spellings are `$h$` and `@h`. Pinned by
-`VarGroupTest.referenceWithNoGroupReadsGroupZero` and `bareDollarNameIsRefused`.
+`TestVarGroup.referenceWithNoGroupReadsGroupZero` and `bareDollarNameIsRefused`.
 
 **Two residuals the audit found, neither built.**
 

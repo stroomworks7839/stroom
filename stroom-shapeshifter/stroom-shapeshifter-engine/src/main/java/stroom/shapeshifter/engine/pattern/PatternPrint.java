@@ -32,7 +32,7 @@ import java.util.Map;
 /// A pattern tree written back as the regex it means — [PatternExplode]'s inverse, so the
 /// editor can show a tree as a regex while it is edited, and a configuration can leave as text
 /// (design 43 §5). Meaning, not text: an exploded regex printed and compiled has the plan the
-/// regex had (`PatternPrintTest` over the fixture corpus), but its spelling is the
+/// regex had (`TestPatternPrint` over the fixture corpus), but its spelling is the
 /// tree's — every literal escaped, every group spelt out.
 ///
 /// Each node prints as the form `PatternCompiler` lowers it to, so print and compile

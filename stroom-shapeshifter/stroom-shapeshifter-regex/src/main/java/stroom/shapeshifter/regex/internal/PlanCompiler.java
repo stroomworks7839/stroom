@@ -41,7 +41,6 @@ public final class PlanCompiler {
     private static final int MAX_UNROLL = 64;
 
     private final String pattern;
-    private final boolean multiline;
 
     private final List<int[]> instructions = new ArrayList<>();
     private final List<byte[]> literals = new ArrayList<>();
@@ -51,20 +50,18 @@ public final class PlanCompiler {
 
     private final ByteForm form;
 
-    private PlanCompiler(final String pattern, final boolean multiline, final ByteForm form) {
+    private PlanCompiler(final String pattern, final ByteForm form) {
         this.form = form;
         this.pattern = pattern;
-        this.multiline = multiline;
     }
 
     /// The `encoding` parameter, placed as phase 1's seam, is read since phase 3: it
     /// selects the [ByteForm] the lowering compiles against (design/19).
     public static Plan compile(final Hir root,
                                final int groupCount,
-                               final boolean multiline,
                                final String pattern,
                                final Encoding encoding) {
-        final PlanCompiler compiler = new PlanCompiler(pattern, multiline,
+        final PlanCompiler compiler = new PlanCompiler(pattern,
                 ByteForm.of(encoding));
         compiler.emitNode(root);
         compiler.emit(Plan.ACCEPT, 0, 0, 0);
@@ -89,7 +86,6 @@ public final class PlanCompiler {
                 compiler.branchTables.toArray(new int[0][]),
                 2 * (groupCount + 1),
                 groupCount,
-                multiline,
                 Analysis.nullable(root)
                         ? null
                         : toTable(Analysis.first(root)),
@@ -256,7 +252,7 @@ public final class PlanCompiler {
     /// The equivalence proof assumes validly encoded input, and D38 makes that the caller's
     /// contract rather than this compiler's problem: on undecodable bytes these ops are
     /// deliberately permissive where the dialect's ruled semantics is strict — the licensed
-    /// deviation recorded in design/05 §3.2 and pinned by `GreedyRunRawBytesTest`.
+    /// deviation recorded in design/05 §3.2 and pinned by `TestGreedyRunRawBytes`.
     /// Composition supplies validity where a feed cannot promise it.
     private void emitScan(final Hir.CharClass charClass, final int min, final int max) {
         final boolean unbounded = max == Hir.Repeat.UNBOUNDED;

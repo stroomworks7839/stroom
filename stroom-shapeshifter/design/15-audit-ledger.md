@@ -15,7 +15,7 @@ javadoc, clarity, elegance, porting defects and inaccuracies — everything read
 deliberate blank-page Java, no porting artefacts, performance/issue comments kept.
 Eight parallel auditors swept all 91 main-source files (~19k lines); every finding below
 was re-verified against the code before being fixed or listed. Pinned behaviours
-(ISSUES.md E-entries, KnownDivergenceTest, design rulings) were excluded by brief.
+(ISSUES.md E-entries, TestKnownDivergence, design rulings) were excluded by brief.
 
 Each item: `[status]` file — claim (severity). Statuses: **fixed** (with batch),
 **pending** (verified, awaiting fix), **decision** (needs a ruling, not a fix),
@@ -55,15 +55,15 @@ but both had already written their edits. The tree compiles and 437 tests pass (
 The owner ruled three of the six queued decisions; each is applied with its regression pinned.
 
 - [fixed] ds3 children() — sibling expressions now share one mode and one dispatch, as they already did at the root and inside a group. Decision 6. `003`'s messages golden regenerated: eleven to one, and the surviving message is a true one (the first record's stray `----`, which the configuration's own `^----\n` cannot match once the split has stripped the newline). The output golden did not move a byte, which was the stop condition. E1's closing text corrected — it had called the eleven "true errors" (HIGH).
-- [fixed] compile/Compiler — call-template targets and apply-templates template refs are resolved against the templates that exist, and an unresolved name is a ConfigException naming both the referrer and the missing template. Decision 3. Pinned by `EngineBehaviourTest.refusesACallToATemplateThatDoesNotExist` (med).
-- [fixed] exec/Splitter — the closing-container trim is gated on the field having opened with one, so an unquoted field that merely ends in the container byte keeps it (`a"b"` stays `a"b"`). Decision 4. Pinned by `EngineBehaviourTest.trimsAClosingContainerOnlyForAFieldThatOpenedWithOne` (med).
+- [fixed] compile/Compiler — call-template targets and apply-templates template refs are resolved against the templates that exist, and an unresolved name is a ConfigException naming both the referrer and the missing template. Decision 3. Pinned by `TestEngineBehaviour.refusesACallToATemplateThatDoesNotExist` (med).
+- [fixed] exec/Splitter — the closing-container trim is gated on the field having opened with one, so an unquoted field that merely ends in the container byte keeps it (`a"b"` stays `a"b"`). Decision 4. Pinned by `TestEngineBehaviour.trimsAClosingContainerOnlyForAFieldThatOpenedWithOne` (med).
 
 Suite after batch 4: 439 tests, 0 failures (188 regex, 251 engine, 3 skipped).
 
 ## Fixed in batch 5 (`dd438cad83` engine, `6a04a82138` regex) — the rulings of 2026-08-21, second pass
 
-- [fixed] regex/NodeTree + FancyBacktracker — a lookbehind pinned its body's *window* as well as its end, which got the meaning wrong in both directions: a nested lookahead could never see the text it was looking for, and `$` read the cursor as the end of input and held there. Now only the end is pinned. Decision 5, ruled to match the JDK. Probing thirteen shapes against `java.util.regex` found five diverging, not the one reported — including `(?<!a(?=bc))bc`, which matched when it should not have, and `(?<=a$)b`, which matched when the JDK finds nothing. All thirteen agree now and are pinned in `KnownDivergenceTest.lookbehindBodySeesPastTheCursorAndAgrees`. `recordEdge` is live inside a lookbehind again: a bounded body cannot consume past the cursor, so only a nested lookahead reaches the window edge, and there the contact is real (med).
-- [fixed] `KnownDivergenceTest.assertAgrees` — asserted on group 0 before checking a match was found, so a case where both engines agree there is *no* match could not be written. Agreeing on no-match now returns early (low, found by writing the above).
+- [fixed] regex/NodeTree + FancyBacktracker — a lookbehind pinned its body's *window* as well as its end, which got the meaning wrong in both directions: a nested lookahead could never see the text it was looking for, and `$` read the cursor as the end of input and held there. Now only the end is pinned. Decision 5, ruled to match the JDK. Probing thirteen shapes against `java.util.regex` found five diverging, not the one reported — including `(?<!a(?=bc))bc`, which matched when it should not have, and `(?<=a$)b`, which matched when the JDK finds nothing. All thirteen agree now and are pinned in `TestKnownDivergence.lookbehindBodySeesPastTheCursorAndAgrees`. `recordEdge` is live inside a lookbehind again: a bounded body cannot consume past the cursor, so only a nested lookahead reaches the window edge, and there the contact is real (med).
+- [fixed] `TestKnownDivergence.assertAgrees` — asserted on group 0 before checking a match was found, so a case where both engines agree there is *no* match could not be written. Agreeing on no-match now returns early (low, found by writing the above).
 - [fixed] text/Encoding + compile/Compiler — E22 resolved. The approximating fallbacks are gone (`SHIFT_JIS` no longer falls back to windows-31j, `WINDOWS_874` no longer to TIS-620; both are distinct charsets, whereas the surviving multi-name entries are alternative spellings of one). A declared encoding this runtime lacks is now refused at compile time from the template path too — the hole was real: the source path refused it, `encoding=` on a template did not, and would have reached `new String(bytes, null)` at run time (med).
 
 Suite after batch 5: 440 tests, 0 failures (189 regex, 251 engine, 3 skipped).
@@ -83,9 +83,9 @@ the two findings were in the newest work, not the fixers'.
   the spurious contact costs buffering, never a wrong answer; a negative lookbehind cut off by
   the edge is likewise withheld, not wrongly affirmed). The comments now describe the overshoot
   and why the conservatism is sound (low — but a lying comment on a HIGH-severity fix).
-- [fixed] The HIGH embedded-backreference fix was unpinned: FancyTest's `\k<name>` cases are
+- [fixed] The HIGH embedded-backreference fix was unpinned: TestFancy's `\k<name>` cases are
   standalone patterns, which the unseeded-list defect never touched. Three tests added to
-  CombinatorTest: first-name resolution (was refused), later-name resolution (was silently the
+  TestCombinator: first-name resolution (was refused), later-name resolution (was silently the
   wrong group — pinned via `11,22=11`, which the old resolution would have matched), and an
   embedded name colliding with an outer label (refused).
 - [verified] Parser: `countGroups` rewrite correct at the trailing-backslash, `\Q...\E` and
@@ -311,7 +311,7 @@ with the reproductions pinned as tests:
   ASCII-only alphabet, which is why it swore the finder was sound. Fixed by
   `NfaCompiler.compileByteLevel` — the licence enforced, not assumed: byte-safe classes
   emit single-byte tables, which over-approximate (safe: proposals are verified, and
-  over-approximation cannot manufacture the false miss). `ReverseTest` now sweeps
+  over-approximation cannot manufacture the false miss). `TestReverse` now sweeps
   non-ASCII adversarial cases and a randomised multi-byte alphabet.
 - **HIGH — the tail-window jump moved `\G`.** The jump rewrites the search start, and
   `\G` is the one anchor defined relative to it: `\Gabc$` matched over `"xxabc"` where
@@ -363,7 +363,7 @@ constructor call site transposition-free — but the pass earned its cost twice 
   today, and now not a trap for the v2 that might not notice.
 - **Hygiene, including three of this session's own making:** an out-of-order import, the
   `fill()` javadoc stranded above `probeExhausted` (the same dangling-doc disease fixed in
-  ByteMatcher that morning), fully-qualified same-package names in `ReverseTest` on the
+  ByteMatcher that morning), fully-qualified same-package names in `TestReverse` on the
   day R3 closed, the compile-per-iteration in the randomised sweeps, the eagerly-computed
   search-start walk on paths where `fancy()` already proves it false, and a constructor
   comment that claimed more than its call sites delivered.
@@ -386,14 +386,14 @@ five changed signatures consistent at every caller. No correctness finding survi
 What the angles did find, and what was done:
 
 - **Two deletions the fold orphaned, now deleted:** `CharClass.mayContinue` (its only
-  callers were PlanRunner's removed edge paths) and CorpusDifferentialTest's `Anchoring`
+  callers were PlanRunner's removed edge paths) and TestCorpusDifferential's `Anchoring`
   import. The house standard is delete dead vocabulary, and the fold missed both.
 - **The docs owed the truth in fifteen places, now paid:** the module README still sold
   `StreamMatcher` and "complete or streaming" as shipped; PikeVm's header had streaming
   "today"; NodeTree claimed a shared "streaming conservatism" neither engine has;
   `Backrefs` promised edge reporting no caller does; `Utf8.splitsCharacter`'s fresh javadoc
   referenced its own deleted parameter and a stale-tail case no entry can express;
-  TailWindowTest promised a deleted pin; the retired "window" vocabulary survived in field
+  TestTailWindow promised a deleted pin; the retired "window" vocabulary survived in field
   comments and three assert strings; design/06's scope note still called the retirement
   undecided; design/01 §7 and design/02 §7 got retirement banners; design/07's streaming
   recommendation got its overtaken note; the engine module's buffer-boundary item pointed a

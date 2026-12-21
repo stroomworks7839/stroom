@@ -495,7 +495,7 @@ call-function reads `definition.signature().argKinds()` per call. The survey did
 and it is noted here rather than taken quietly.
 
 *The audit* found no correctness defect and two coverage holes, both in code this phase
-rewrote. `switch` had **no execution test at all** — `EveryVariantTest` round-trips it as
+rewrote. `switch` had **no execution test at all** — `TestEveryVariant` round-trips it as
 configuration and nothing ran one — so the scan-to-table rewrite was unverified, including the
 two shapes of the scan it was written to preserve. It now has one: a duplicated case value takes
 the first branch (with `put` for `putIfAbsent` the test reads `[second a]`), a case with an empty
@@ -507,7 +507,7 @@ The replacement parser was verified differentially rather than by inspection: th
 against the pre-phase-3 expander, over every combination of eight patterns, thirteen inputs and
 twenty-six replacements, all 2704 agreeing. The old algorithm was carried into a throwaway test
 for that run and then deleted; the branches no fixture reaches — a trailing `$`, an unclosed
-`${`, an empty `${}`, a reference past the group count — are pinned in `ReplacerTest` with the
+`${`, an empty `${}`, a reference past the group count — are pinned in `TestReplacer` with the
 answers it gave.
 
 Three things the audit checked and found sound. Nothing hashes or compares the two ops that
@@ -661,7 +661,7 @@ wrote, and all fixed before the phase closed.
   reader at each of the two use sites is `written++ == 0 ? " " : separator`. Same shape of
   mistake as design 29 phase 2's discarded first attempt, and worth naming twice.
 - **The named refusal was unpinned.** `Body.structure`'s format turned out to be pinned already
-  — `StructureTest` asserts `attribute 'late'`, which is exactly the re-composed message — but
+  — `TestStructure` asserts `attribute 'late'`, which is exactly the re-composed message — but
   `current(call, subject)`'s was not, and it is reachable from three calls.
   `callsWithNoElementOpenAreRefusedByNameAndSubject` now asserts all three in full.
 
@@ -669,7 +669,7 @@ Two things the audit checked and found sound, recorded because each was a way th
 been quietly wrong. **All seven re-composed messages are character-identical to what they
 replaced** — the pieces concatenate in the same order with the same separators, checked against
 the old text rather than assumed. And **the shared scope is covered, not merely reasoned**:
-`SaxEventSinkTest` asserts a child element resolving its parent's *inherited* default namespace,
+`TestSaxEventSink` asserts a child element resolving its parent's *inherited* default namespace,
 and `event_logging_structured` nests under two declarations byte for byte. The reasoning holds
 too — a parent cannot declare a namespace after a child opens, because `namespace()` addresses
 the innermost open element — but the tests are what settle it.

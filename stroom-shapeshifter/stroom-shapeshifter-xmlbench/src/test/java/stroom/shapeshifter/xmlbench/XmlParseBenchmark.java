@@ -57,7 +57,7 @@ import javax.xml.stream.XMLStreamReader;
 /// comments, processing instructions or DTD. It is a comparison for this document shape, not
 /// a claim that the engine is an XML parser. Its native rows read the corpus with the engine's
 /// XML reader (design 42 step 3e), which is one, Woodstox's: the same events, written by a body
-/// over the reader's fields. [XmlParseParityTest] holds all eight rows to identical events.
+/// over the reader's fields. [TestXmlParseParity] holds all eight rows to identical events.
 ///
 /// The engine is byte-native, so its string row is a UTF-8 encode and then the byte parse,
 /// and the encode is inside the measured region: that is what handing it a string costs. The
@@ -93,7 +93,7 @@ public class XmlParseBenchmark {
             parser = Shapeshifter.compile(ProjectReader.read(
                     new String(config.readAllBytes(), StandardCharsets.UTF_8)));
         }
-        nativeParser = XmlParseParityTest.compileNativeParser();
+        nativeParser = TestXmlParseParity.compileNativeParser();
     }
 
     @Benchmark

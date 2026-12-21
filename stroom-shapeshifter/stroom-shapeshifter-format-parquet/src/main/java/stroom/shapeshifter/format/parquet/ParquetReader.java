@@ -39,14 +39,6 @@ final class ParquetReader implements RecordReader, WholeStream.Opener {
     private final List<String>[] names;
     private final boolean[] records;
 
-    /// A reader of one route.
-    ///
-    /// @param route  where the records are within each row
-    /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    ParquetReader(final Route route, final Projection fields) {
-        this(List.of(new Pick(route, fields, false)));
-    }
-
     /// A reader of routes walked at once (design 51 step 4b2).
     ///
     /// @param picks each route, within each row, and what is read of the records at it

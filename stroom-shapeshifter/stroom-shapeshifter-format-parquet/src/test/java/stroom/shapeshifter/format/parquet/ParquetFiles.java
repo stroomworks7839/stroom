@@ -17,6 +17,7 @@
 package stroom.shapeshifter.format.parquet;
 
 import stroom.shapeshifter.config.Route;
+import stroom.shapeshifter.engine.format.Pick;
 import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.Records;
 import stroom.shapeshifter.engine.value.TypedValue;
@@ -111,9 +112,18 @@ final class ParquetFiles {
     /// @param fields the fields read, in group order from 1
     /// @return each answer, the last [Records#END]
     static List<Read> read(final byte[] file, final String route, final String... fields) {
-        return read(new ParquetReader(route.isEmpty() ? Route.ROOT : Route.parse(route),
+        return read(readerOf(route.isEmpty() ? Route.ROOT : Route.parse(route),
                 Projection.whole(List.of(fields)))
                 .open(file, 0, file.length), fields.length);
+    }
+
+    /// A reader of one route, as the format makes it of one template's pick.
+    ///
+    /// @param route  where the records are within each row
+    /// @param fields the fields the templates name, in group order from 1
+    /// @return the reader
+    static ParquetReader readerOf(final Route route, final Projection fields) {
+        return new ParquetReader(List.of(new Pick(route, fields, false)));
     }
 
     /// Every answer a reading gives, with the groups of each record.

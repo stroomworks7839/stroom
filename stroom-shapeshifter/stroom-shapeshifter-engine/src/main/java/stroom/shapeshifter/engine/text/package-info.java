@@ -14,13 +14,16 @@
  * limitations under the License.
  */
 
-/**
- * Text encodings, at the boundaries where they matter.
- *
- * <p>The engine matches bytes (D13), so an encoding is needed only to turn a configuration's
- * delimiters into bytes to look for ({@code Encoding}, {@code RegexEncodings}), to turn captured
- * bytes back into text on the way out, and — for the family the regex library cannot match in
- * — to transcode a whole source to UTF-8 before the window sees it ({@code Transcode}, design 19
- * phase 6). Everything between those points is encoding-agnostic by construction.
- */
+/// Text encodings, at the boundaries where they matter.
+///
+/// The engine matches bytes (D13), so an encoding is needed only to turn a configuration's
+/// delimiters into bytes to look for ([Encoding], [RegexEncodings]), to turn captured bytes back
+/// into text on the way out, to settle a source's encoding from its first bytes
+/// ([EncodingSniffer]), and, for the encodings the regex library cannot match in, to transcode a
+/// whole source to UTF-8 before the window sees it ([Transcode], design 19 phase 6). Everything
+/// between those points is encoding-agnostic by construction.
+///
+/// It uses the regex library's encodings and nothing of the engine; every package that reads or
+/// writes text uses it.
+
 package stroom.shapeshifter.engine.text;

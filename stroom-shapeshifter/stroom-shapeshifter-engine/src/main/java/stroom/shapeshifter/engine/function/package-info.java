@@ -14,12 +14,15 @@
  * limitations under the License.
  */
 
-/**
- * Extension functions (design 26): the contract a function is written to, the registry a
- * configuration is compiled against, and what a bound function may reach at run time.
- * Mirrored on Stroom's Saxon extension-function library — a definition, a call bound per run,
- * a registry — with design 17's kinds as the type language and a {@code call} instruction as
- * the only way in. The engine ships no functions of its own here; whoever owns the engine
- * builds the registry.
- */
+/// Extension functions (design 26): the contract a function is written to, the registry a
+/// configuration is compiled against, and what a bound function may reach at run time.
+///
+/// Mirrored on Stroom's Saxon extension-function library, a definition, a call bound per run and a
+/// registry, with design 17's kinds as the type language and a `call` instruction as the only way
+/// in. The engine ships no functions of its own here; whoever owns the engine builds the
+/// registry.
+///
+/// It uses the model and the values; the graph, the compiler, the run, the root and `report` (for
+/// [FunctionContext#UNLOCATABLE]) use it.
+
 package stroom.shapeshifter.engine.function;

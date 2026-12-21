@@ -14,15 +14,16 @@
  * limitations under the License.
  */
 
-/**
- * Values: what a match captures and a body computes with.
- *
- * <p>{@code TypedValue} is the captured value and its five readings — bytes, text, number,
- * whole, boolean — with bytes the default and the common case; {@code Numbers} reads numbers
- * out of text without throwing; {@code Comparisons} is the one strict ordering and the explicit
- * cast table (design 17 §8); {@code Transforms} are the pure functions a body applies;
- * {@code Dates} parse and format the date pair (design 17 §9). Nothing here knows a match, a
- * level or a run: this package depends on the configuration's casts and exceptions and on the
- * regex library, and everything above it depends on this (design 27 §2.5).
- */
+/// Values: what a match captures and a body computes with.
+///
+/// `TypedValue` is the captured value and its readings, bytes, text, number, whole and boolean,
+/// with bytes the default and the common case; `Numbers` reads numbers out of text without
+/// throwing; `Comparisons` is the one strict ordering and the explicit cast table (design 17
+/// §8); `Transforms` are the pure functions a body applies, and `Codecs` the recodings its
+/// `decode` names; `Dates` parse and format the date pair (design 17 §9); `StreamSource` is a
+/// stream a run reads.
+///
+/// Nothing here knows a match, a level or a run. It uses the model, the encodings and the output
+/// contract (a value writes itself to a sink), and every package above it but `pattern` uses it.
+
 package stroom.shapeshifter.engine.value;

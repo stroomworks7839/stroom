@@ -570,7 +570,7 @@ class TestJsonRecords {
     @Test
     void aValueLongerThanTheLimitIsUnreadableAndOnePassedOverIsNot() {
         final String longer = "x".repeat(65);
-        final JsonReader reader = new JsonReader(Route.ROOT, Projection.whole(List.of("a")), false, 64);
+        final JsonReader reader = readerOf(Route.ROOT, Projection.whole(List.of("a")), false, 64);
 
         final List<Read> read = readBoth(reader, "{\"a\": \"" + longer + "\"} {\"a\": 2}", 2);
         final List<Read> passed = readBoth(reader, "{\"pad\": \"" + longer + "\", \"a\": 1}", 2);
@@ -582,7 +582,7 @@ class TestJsonRecords {
 
     @Test
     void aRecordWhoseImageIsLongerThanTheLimitIsUnreadable() {
-        final JsonReader reader = new JsonReader(Route.ROOT, Projection.whole(List.of("a")), true, 64);
+        final JsonReader reader = readerOf(Route.ROOT, Projection.whole(List.of("a")), true, 64);
         final String many = "1, ".repeat(30) + "1";
 
         final List<Read> reads = readBoth(reader, "{\"a\": [" + many + "]} {\"a\": 2}", 2);
@@ -631,7 +631,7 @@ class TestJsonRecords {
         final Projection fields = Projection.record(List.of("a", "b"), Map.of("b", Projection.members(Map.of(
                 "c", Projection.WHOLE, "e", Projection.members(Map.of("f", Projection.WHOLE))))));
 
-        final List<Read> reads = readBoth(new JsonReader(Route.ROOT, fields, false),
+        final List<Read> reads = readBoth(readerOf(Route.ROOT, fields, false),
                 "{\"a\": 1, \"b\": {\"c\": {\"x\": 1}, \"d\": [1, 2], \"e\": [{\"f\": 1, \"g\": 2}, 3, {\"g\": 4}]}}"
                 + " {\"b\": \"text\"}", 3);
 
@@ -650,7 +650,7 @@ class TestJsonRecords {
         final Projection fields = Projection.record(List.of("b"),
                 Map.of("b", Projection.members(Map.of("c", Projection.WHOLE))));
 
-        final List<Read> reads = readBoth(new JsonReader(Route.ROOT, fields, true),
+        final List<Read> reads = readBoth(readerOf(Route.ROOT, fields, true),
                 "{\"b\": {\"c\": 1, \"d\": [2]}, \"e\": 3}", 2);
 
         assertThat(reads.getFirst().image().asString()).isEqualTo("{\"b\":{\"c\":1,\"d\":[2]},\"e\":3}");
@@ -660,9 +660,9 @@ class TestJsonRecords {
     @Test
     void aRecordWithALargeMemberNotReadAllocatesFlatAsTheMemberGrows() {
         // The gate of design 51 step 3f: b/c read, b/big passed over; built whole, b/big is built
-        final JsonReader projected = new JsonReader(Route.ROOT, Projection.record(List.of("b"),
+        final JsonReader projected = readerOf(Route.ROOT, Projection.record(List.of("b"),
                 Map.of("b", Projection.members(Map.of("c", Projection.WHOLE)))), false);
-        final JsonReader whole = new JsonReader(Route.ROOT, Projection.whole(List.of("b")), false);
+        final JsonReader whole = readerOf(Route.ROOT, Projection.whole(List.of("b")), false);
         final byte[] small = withBigMember(1_000);
         final byte[] large = withBigMember(100_000);
         allocated(projected, small);
@@ -773,8 +773,19 @@ class TestJsonRecords {
         return reads;
     }
 
+    // A reader of one route, as a format makes it of one template's pick
+    private static JsonReader readerOf(final Route route, final Projection fields, final boolean image) {
+        return readerOf(route, fields, image, WholeStream.LIMIT);
+    }
+
+    // A reader of one route whose text and images are capped at a limit
+    private static JsonReader readerOf(final Route route, final Projection fields, final boolean image,
+                                      final int limit) {
+        return new JsonReader(List.of(new Pick(route, fields, image)), limit);
+    }
+
     private static JsonReader reader(final Route route, final List<String> fields, final boolean image) {
-        return new JsonReader(route, Projection.whole(fields), image);
+        return readerOf(route, Projection.whole(fields), image);
     }
 
     // A stream of windows-1252 text with a byte between two parts that is no character in it

@@ -245,7 +245,7 @@ never compiled, where the factory's constructor used to compile regardless.
 point of the phase — but `Run.applyMark` built its refusal from it, so a source that declared
 nothing was being told it "is declared utf-8". A message whose whole value is describing the
 author's configuration was describing something else. It reads the declaration now, and
-`MarkRefusalMessageTest` pins it: **1,149 tests had not noticed, because nothing pinned that
+`TestMarkRefusalMessage` pins it: **1,149 tests had not noticed, because nothing pinned that
 message at all.**
 
 **The multi-byte grammars are unreachable.** The wiring passes no candidates, because which
@@ -281,13 +281,13 @@ it transcodes from.
 
 #### Two regressions, both caught by tests written for other things
 
-**Sniffing pulled 8 KiB before the run started**, which `StreamedInputTest` caught: the engine
+**Sniffing pulled 8 KiB before the run started**, which `TestStreamedInput` caught: the engine
 streams and never holds its input whole (design 23), and that was broken for *every* run —
 including the ones with nothing to sniff. A mark is at most three bytes, so `choose` reads
 **four**, a declaration answers without reading more, and only an undeclared *and* unmarked stream
 costs a window.
 
-**And that window was a blocking read**, which `FilterRunTest` caught by stalling against the
+**And that window was a blocking read**, which `TestFilterRun` caught by stalling against the
 filter's pipe: a slow producer would have waited on a window that never filled. It is one read of
 what is readily there now, which the sniffer already handles, since a short prefix is an outcome
 it knows.
@@ -295,7 +295,7 @@ it knows.
 #### The audit
 
 **The rule change was unpinned, and a comment claimed otherwise.** The rewritten engine test
-pointed at `CompiledProjectsTest` for the mark-beats-declaration behaviour, and that class had no
+pointed at `TestCompiledProjects` for the mark-beats-declaration behaviour, and that class had no
 mention of marks at all. Three tests cover it now — the mark outranking a declaration, the
 UTF-16 mark becoming a transcode, and a declared source costing four bytes measured with a
 counting stream — and the first was checked by sabotage: reverting to the first attempt fails it

@@ -14,17 +14,14 @@
  * limitations under the License.
  */
 
-/**
- * The composition layer: patterns built from named parts —
- * {@code sequence(takeWhile("[a-z]").label("key"), tag("="), ...)} — instead of written as one
- * string.
- *
- * <p>A composition lowers to the same intermediate representation a regex parses to, so the
- * choice between them is purely a readability decision: the central claim, pinned by
- * {@code CombinatorTest}, is that a composition and the regex that means the same thing
- * compile to the <i>identical</i> plan. Labels are capture groups; an embedded
- * {@link stroom.shapeshifter.regex.comb.Matcher.Regex} keeps its own groups, renumbered to
- * interleave with the labels around it. {@link stroom.shapeshifter.regex.comb.MatcherLibrary}
- * holds named definitions for reuse and ships a small standard library.
- */
+/// The composition layer: patterns built from named parts,
+/// `sequence(takeWhile("[a-z]").label("key"), tag("="), ...)`, instead of written as one string.
+///
+/// A composition lowers to the same intermediate representation a regex parses to, so the choice
+/// between them is a readability decision: the central claim, pinned by `TestCombinator`, is that
+/// a composition and the regex that means the same thing compile to the *identical* plan. Labels
+/// are capture groups; an embedded [Matcher.Regex] keeps its own groups, renumbered to interleave
+/// with the labels around it. [MatcherLibrary] holds named definitions for reuse and ships a small
+/// standard library.
+
 package stroom.shapeshifter.regex.comb;

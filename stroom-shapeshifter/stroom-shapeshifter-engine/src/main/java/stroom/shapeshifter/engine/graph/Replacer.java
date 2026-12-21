@@ -53,15 +53,6 @@ import java.util.List;
 /// recorded rather than hidden.
 public final class Replacer {
 
-    /// One piece of a parsed replacement: literal text, or a group to expand.
-    ///
-    /// @param text  the literal, or null when this is a group reference
-    /// @param group the group's index, or −1 for a reference that names no group in this
-    ///              pattern — which expands to nothing, as an absent group does
-    private record Piece(String text, int group) {
-
-    }
-
     private final ByteMatcher matcher;
     private final Piece[] pieces;
 
@@ -69,11 +60,6 @@ public final class Replacer {
     public Replacer(final BytePattern pattern, final String replacement) {
         this.matcher = pattern.matcher();
         this.pieces = parse(replacement, pattern);
-    }
-
-    /// The pattern this replacer runs, which is the one the compiler resolved for it.
-    public BytePattern pattern() {
-        return matcher.pattern();
     }
 
     /// Replace every match of the pattern, expanding group references in the replacement.
@@ -215,5 +201,14 @@ public final class Replacer {
             next++;
         }
         return next;
+    }
+
+    /// One piece of a parsed replacement: literal text, or a group to expand.
+    ///
+    /// @param text  the literal, or null when this is a group reference
+    /// @param group the group's index, or −1 for a reference that names no group in this
+    ///              pattern — which expands to nothing, as an absent group does
+    private record Piece(String text, int group) {
+
     }
 }

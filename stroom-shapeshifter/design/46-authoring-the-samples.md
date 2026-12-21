@@ -174,7 +174,7 @@ the dispatch default and version 5's substring starts (`Dispatch.effective`,
 and nothing else.
 
 With `"dispatch": "strict"` added to `library_parts`, `text_019_single_line_split` and
-`progressive_len_records`, **`GoldenFixtureTest` stays green — 75 tests, no failures**, each of
+`progressive_len_records`, **`TestGoldenFixture` stays green — 75 tests, no failures**, each of
 the three matching its golden byte for byte. A negative control confirms the field is live and
 the result is not vacuous: `progressive_len_records` under `classify` fails with *"output:
 expected 3 lines, got 1"*.
@@ -220,16 +220,16 @@ position `"Store": {`, with none as a value, so the change is a key rename:
 line one of those keys** — a diff that reads as what it is.
 
 Then `ReferenceJson`'s `case "capture", "Store" ->` became `case "capture" ->` with its
-comment, and `ProjectReaderTest`'s one use of the old word was converted (its assertion still
+comment, and `TestProjectReader`'s one use of the old word was converted (its assertion still
 earns its place: it covers a capture reference reading another template's variable rather than
 this match's group, which is what that case was really testing).
 
 **The gate.** All sixteen files parse; the engine module is green at **1,124 tests, 0
 failures**, with every class that reads a changed fixture re-run from clean —
-`GoldenFixtureTest` 75, `ProjectReaderTest` 55, `EngineBehaviourTest` 32 (it reads
-`e17/win_sec-original.project.json`), `ConfigurationShapesTest` 11 — and the xmlbench module
-green too, since the `challenger-*` projects are its corpus: `ChallengerParityTest` 2,
-`CaseCatalogueTest` 17, `CaseAmplifierTest` 16, `CaseShapesTest` 3. `checkstyleMain` passes on
+`TestGoldenFixture` 75, `TestProjectReader` 55, `TestEngineBehaviour` 32 (it reads
+`e17/win_sec-original.project.json`), `TestConfigurationShapes` 11 — and the xmlbench module
+green too, since the `challenger-*` projects are its corpus: `TestChallengerParity` 2,
+`TestCaseCatalogue` 17, `TestCaseAmplifier` 16, `TestCaseShapes` 3. `checkstyleMain` passes on
 the config module.
 
 Nothing in the repo now contains the word in a Shapeshifter configuration or its reader.
@@ -266,11 +266,11 @@ were rewritten to that canonical form rather than renamed:
 The fractional spelling is deliberate: `"value": 80` reads as `Literal.Whole` and compiles to
 `TypedValue.Integer`, where the alias always produced `Fractional`. Keeping the literal kind
 means nothing but the spelling changed. `as: number` also matters beyond fidelity — without it a
-typed literal against an uncast reference draws a compiler lint (`CompareSpineTest`'s
+typed literal against an uncast reference draws a compiler lint (`TestCompareSpine`'s
 `theCastSilencesTheLint`).
 
 Removed with them: `numericOrdering`, whose only callers they were; `JsonFields.number`, whose
-only caller *it* was; and `CompareSpineTest`'s
+only caller *it* was; and `TestCompareSpine`'s
 `legacyGreaterThanConstructsGtWithANumberCastOnTheLeft`, which pinned the desugaring. That test
 earned its keep on the way out — it states the alias's exact model, which is how the rewrite
 above was checked rather than guessed.
@@ -279,7 +279,7 @@ above was checked rather than guessed.
 comparisons and their **five** legacy spellings" and explained the cast for "the equality trio …
 and the ordered pair". But three of the five — `equals`, `not-equals`, `ref-equals` — had
 already been deleted, so the comment described an equality trio that no longer existed.
-`CompareSpineTest` had the matching problem: a section headed "the legacy absent rule, preserved
+`TestCompareSpine` had the matching problem: a section headed "the legacy absent rule, preserved
 through the aliases", where the aliases carrying that rule were the deleted trio, not the two
 that remained. Both now say what the code does.
 
@@ -288,7 +288,7 @@ that remained. Both now say what the code does.
 | Suspect | Verdict |
 |---|---|
 | `take_until` / `take_through` | **written**, via a ternary on `inclusive()` — the audit's regex missed it, not the writer |
-| `Dispatch.ANY` (DS3's `matchOrder="any"`) | **live and deliberate.** `Ds3Parser` refuses `matchOrder` *by name*, documented in `package-info` and asserted in `Ds3ImportTest`; no vendored DS3 config uses it. An engine capability reachable by hand, not a migration gap |
+| `Dispatch.ANY` (DS3's `matchOrder="any"`) | **live and deliberate.** `Ds3Parser` refuses `matchOrder` *by name*, documented in `package-info` and asserted in `TestDs3Import`; no vendored DS3 config uses it. An engine capability reachable by hand, not a migration gap |
 | the config model's 146 declared types | none unreferenced |
 | client vocabulary vs the wire format | `Instructions`' 49 kinds and `OutputJson`'s 49 tags match **exactly**, both ways — no drift, so Q20's conformance test would pass today, which makes it a guard rather than a fix |
 | `TODO`/`FIXME`/`HACK` in main source | none |
@@ -873,7 +873,7 @@ than the comparison being taught to ignore it: the keystone is worth more exact 
 The change is behaviour-neutral, and provably so rather than by assertion — `RootPlanner.plan`
 excludes the Source template from the root level and derives the mode, the dispatch and
 `ignoreErrors` identically whether the document template is present or absent, while its body
-contributes an empty prologue and an empty tail. `GoldenFixtureTest`: 75 tests, 0 failures, both
+contributes an empty prologue and an empty tail. `TestGoldenFixture`: 75 tests, 0 failures, both
 fixtures exercised.
 
 What survives as the design point: **a root template is not something an author must know to

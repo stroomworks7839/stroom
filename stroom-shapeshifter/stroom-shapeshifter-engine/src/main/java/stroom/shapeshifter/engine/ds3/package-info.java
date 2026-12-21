@@ -14,21 +14,21 @@
  * limitations under the License.
  */
 
-/**
- * Reading Data Splitter v3 configurations, and converting them to templates.
- *
- * <p>Nothing requires this — existing DS3 keeps running as it is — but DS3's fixtures come with
- * golden output produced by Java Stroom itself, which makes them the only external oracle this
- * engine has. Everything here exists so those fixtures can be run against it.
- *
- * <p>It is also the only place that parses reference text. Modern configurations build their
- * expressions structurally, and should keep doing so.
- *
- * <p>Not everything DS3 says is imported. {@code matchOrder} is refused by name — the engine's
- * dispatch attribute owns that decision now (E18/E20). Beyond that the import is strict rather
- * than lossy: an unknown attribute, a document element other than {@code <dataSplitter>}, or a
- * root child that is not an expression is a
- * {@link stroom.shapeshifter.config.ConfigException}, because a configuration imported
- * with pieces silently dropped would be the quietly-wrong kind of success.
- */
+/// Reading Data Splitter v3 configurations, and converting them to templates.
+///
+/// Nothing requires this, since existing DS3 keeps running as it is, but DS3's fixtures come with
+/// golden output produced by Java Stroom itself, which makes them the only external oracle this
+/// engine has. Everything here exists so those fixtures can be run against it.
+///
+/// It is also the only place that parses reference text. Modern configurations build their
+/// expressions structurally.
+///
+/// Not everything DS3 says is imported. `matchOrder` is refused by name: the engine's dispatch
+/// attribute owns that decision (E18, E20). Beyond that the import is strict rather than lossy: an
+/// unknown attribute, a document element other than `<dataSplitter>`, or a root child that is not
+/// an expression is a [stroom.shapeshifter.config.ConfigException], because a configuration
+/// imported with pieces silently dropped would be the quietly wrong kind of success.
+///
+/// It uses the model alone; the pipeline's tests and fixtures use it.
+
 package stroom.shapeshifter.engine.ds3;

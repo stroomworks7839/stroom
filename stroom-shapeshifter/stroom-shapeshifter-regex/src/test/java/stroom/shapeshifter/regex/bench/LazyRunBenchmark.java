@@ -97,7 +97,7 @@ import java.util.regex.Pattern;
 /// against itself across runs**, not against its neighbours. The `javaRegex` rows are
 /// the untouched-code drift control (`design/benchmarks/README.md`). Every shape's
 /// pattern and expected outcome is pinned on all engines and the JDK by
-/// [LazyRunBenchmarkFixtureTest], so a shape that quietly stops matching fails the build
+/// [TestLazyRunBenchmarkFixture], so a shape that quietly stops matching fails the build
 /// instead of silently measuring a scan-and-fail wearing the same name. Run with:
 ///
 /// ```

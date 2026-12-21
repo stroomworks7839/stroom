@@ -41,18 +41,11 @@ public final class CharClass {
     /// Every member is ASCII, so the lead table alone decides and a match is one byte.
     private final boolean asciiOnly;
 
-    /// Every non-ASCII code point is a member, so scanning bytes and scanning characters cover
-    /// the same span. Lets `.*` and `[^,]+` stay byte-level scans.
-    private final boolean byteScanSafe;
-
     private final String label;
 
     CharClass(final CodePointSet set, final String label, final ByteForm form) {
         this.sequences = form.sequences(set);
         this.asciiOnly = set.isAsciiOnly();
-        // Under a single-byte form every byte is a whole character, so byte and character
-        // scanning coincide for every class, not only the all-non-ASCII ones.
-        this.byteScanSafe = form.singleByte() || set.containsAllNonAscii();
         this.label = label;
 
         this.leadTable = new byte[256];
@@ -102,10 +95,6 @@ public final class CharClass {
 
     public boolean isAsciiOnly() {
         return asciiOnly;
-    }
-
-    public boolean isByteScanSafe() {
-        return byteScanSafe;
     }
 
     public String label() {

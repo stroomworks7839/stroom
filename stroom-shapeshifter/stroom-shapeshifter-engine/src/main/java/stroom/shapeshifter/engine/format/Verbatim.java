@@ -362,7 +362,7 @@ public final class Verbatim {
         count++;
     }
 
-    /// Events past the most characters they may hold ([#Verbatim(long)]): a reader says the record
+    /// Events past the most characters they may hold ([Verbatim#Verbatim(long)]): a reader says the record
     /// is unreadable where it lies.
     public static final class TooLarge extends RuntimeException {
 

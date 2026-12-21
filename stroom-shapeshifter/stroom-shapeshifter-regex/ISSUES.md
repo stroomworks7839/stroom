@@ -12,7 +12,7 @@ Performance candidates are deliberately **not** here — they live in
 row, this file's open entries included, is [design/07-ledger-plan.md](design/07-ledger-plan.md) (§6 holds the end-anchor
 programme: the tail window and reverse matching, planned in phases on 2026-08-24 and gated
 behind `EndAnchoredSearchBenchmark`). Behavioural divergences from `java.util.regex` live in
-`KnownDivergenceTest`, which pins the one that remains (captures under doubly-nested
+`TestKnownDivergence`, which pins the one that remains (captures under doubly-nested
 repetition) and the two that turned out to be defects and are now pinned agreements.
 
 **Status** is one of: `open` — decided against nothing yet; `accepted` — a measured cost,
@@ -229,7 +229,7 @@ buffer's contents.
 
 No benchmark gate: the library is untouched, and the blanking is a memset of whatever the read
 left short — zero-length until the last buffer of a stream, since `fill` loops until the window
-is full. Pinned by `RegionContextTest` (both halves of the contract) and `WindowTailTest` (the
+is full. Pinned by `TestRegionContext` (both halves of the contract) and `TestWindowTail` (the
 executor's side). The three options this entry previously offered — a bound context, a
 six-argument entry, or accepting the failure — are moot: each would have paid a field, an
 entry, or a silent bug for something the caller could fix for nothing.

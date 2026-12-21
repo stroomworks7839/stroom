@@ -16,7 +16,7 @@ which execution tier it would land on.
 
 ```
 ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:test \
-    --tests '*CorpusAnalysisTest*' -Dshapeshifter.corpus.dir=/path/to/content
+    --tests '*TestCorpusAnalysis*' -Dshapeshifter.corpus.dir=/path/to/content
 ```
 
 ---
@@ -147,7 +147,7 @@ real content.
   unambiguous, which is the right bias for a correctness-preserving optimisation.
 
 All eight tier 0 patterns are now compiled by the real engine and checked against
-`java.util.regex` in `DifferentialTest`, so this corpus is part of the correctness suite and
+`java.util.regex` in `TestDifferential`, so this corpus is part of the correctness suite and
 not only a survey.
 
 ---

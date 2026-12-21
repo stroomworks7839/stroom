@@ -21,7 +21,7 @@ dependencies {
     // The adapter D10 named on 2026-08-17 and design 21 phase 0 created: the engine stays
     // Stroom-free, and this is the one module that knows both. It depends on stroom-pipeline
     // for the parser contract (xml.converter.AbstractParser, ParserFactory) and on the engine
-    // to run configurations; nothing depends on it yet.
+    // to run configurations; the app, the headless runner and the configuration modules use it.
     implementation project(':stroom-pipeline')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-config')
     implementation project(':stroom-shapeshifter:stroom-shapeshifter-engine')

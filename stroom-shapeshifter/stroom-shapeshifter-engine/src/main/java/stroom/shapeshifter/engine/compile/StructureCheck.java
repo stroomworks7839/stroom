@@ -118,8 +118,7 @@ final class StructureCheck {
     /// body of their own; a variable's body is a document of its own; every other container
     /// passes through, its bodies walked in the enclosing element with the content seen so far.
     ///
-    /// @param contentSeen whether content has been written in the enclosing element before
-    ///                    this body
+    /// @param seen whether content has been written in the enclosing element before this body
     /// @return whether content has been written in the enclosing element after it
     private boolean body(final List<OutputNode> nodes,
                          final Enclosing within,

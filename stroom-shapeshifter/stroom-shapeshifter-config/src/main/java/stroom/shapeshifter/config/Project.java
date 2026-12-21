@@ -32,10 +32,10 @@ import java.util.Map;
 /// its captures and its output, dispatched by mode and match rather than by position in a tree.
 ///
 /// @param name      a human-readable name for the configuration
-/// @param version   the format version; 3 is the template format described here, and 4 is the
-///                  same format with the dispatch default flipped to strict (E20). The version
-///                  no longer decides the dispatch: every configuration that is not strict says
-///                  so (design/11 §10), and the version gates only the v5 substring base
+/// @param version   the format version, 5 today. It decides one thing: from version 5 a
+///                  substring's start counts from 1, and below it from 0, which the compiler
+///                  warns of. Not the dispatch, which every configuration that is not strict
+///                  says (design/11 §10)
 /// @param source    settings for the input as a whole
 /// @param templates the templates, in the order they are tried
 /// @param patterns  the project's own library of pattern parts, by name, in the order defined

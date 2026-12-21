@@ -14,23 +14,22 @@
  * limitations under the License.
  */
 
-/**
- * A byte-oriented regular expression engine: patterns match over bytes, offsets are byte
- * offsets, and no decode happens unless the pattern itself demands one.
- *
- * <p>The dialect is an RE2-style subset spelt Rust's way, with the non-regular constructs —
- * backreferences, lookaround, atomic groups, {@code \G} — as an explicitly chosen fancy tier
- * (design/01-regex-language.md). The compiler picks the cheapest machine that can give the
- * right answer and {@link stroom.shapeshifter.regex.BytePattern#explain()} names it; forcing
- * an engine is for tests and diagnostics, which is also how the engines are held to identical
- * answers. Facts a dispatching caller may act on — the leading anchor above all — are
- * published by the pattern itself, never re-derived from its text.
- *
- * <p>{@link stroom.shapeshifter.regex.BytePattern} compiles,
- * {@link stroom.shapeshifter.regex.ByteMatcher} matches over byte arrays and slices —
- * complete views, always (D37 retired the streaming surface).
- * Known behavioural divergences from {@code java.util.regex} are
- * pinned in {@code KnownDivergenceTest}, and the module's open issues in {@code ISSUES.md}
- * beside it.
- */
+/// A byte-oriented regular expression engine: patterns match over bytes, offsets are byte
+/// offsets, and no decode happens unless the pattern itself demands one.
+///
+/// The dialect is an RE2-style subset spelt Rust's way, with the non-regular constructs,
+/// backreferences, lookaround, atomic groups and `\G`, as an explicitly chosen fancy tier
+/// (`design/01-regex-language.md`). The compiler picks the cheapest machine that can give the
+/// right answer and [BytePattern#explain()] names it; forcing an engine is for tests and
+/// diagnostics, which is also how the engines are held to identical answers. Facts a caller may
+/// act on, the leading anchor above all, are published by the pattern itself, never re-derived
+/// from its text.
+///
+/// [BytePattern] compiles, [ByteMatcher] matches over byte arrays and slices, complete views
+/// always (D37 retired the streaming surface). This package also holds the vocabulary the
+/// machinery and the composition layer share, [Flag], [Encoding] and the exceptions; the three
+/// packages use one another, as `internal`'s documentation says. Known behavioural divergences from
+/// `java.util.regex` are pinned in `TestKnownDivergence`, and the module's open issues are in
+/// `ISSUES.md` beside it.
+
 package stroom.shapeshifter.regex;

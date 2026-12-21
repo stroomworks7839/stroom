@@ -28,7 +28,7 @@ package stroom.shapeshifter.engine.value;
 ///
 /// **Nothing here changes what parses.** Both methods accept and reject precisely what
 /// `Long.valueOf` and `Double.valueOf` accept and reject, which
-/// `TypedValueParseEquivalenceTest` asserts by differential comparison rather than by example.
+/// `TestTypedValueParseEquivalence` asserts by differential comparison rather than by example.
 public final class Numbers {
 
     private Numbers() {

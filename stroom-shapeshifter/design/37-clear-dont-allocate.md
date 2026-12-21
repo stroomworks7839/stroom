@@ -246,7 +246,7 @@ nothing and would have left a bind-over-a-collection allocating.
 *Departure two, and the one the audit was for: the holder the design missed.* §4 above said the
 only holder surviving a scope was the group frame. `Body.variable` is another: a variable whose
 body captures into its own name reads the inner scope's list, pops, and stores it outside — and
-the exit now parks and clears that list, which `VariablePromotionTest` caught on the first run
+the exit now parks and clears that list, which `TestVariablePromotion` caught on the first run
 (`first= second= latest=`). The fix is better than the old code: `VarRegistry.detach(name)`
 takes the collection out of its slot uncounted, the scope exits, and `adopt` installs it
 outside — a move, where before it was a copy. Nothing else crosses an exit: every other read
@@ -360,7 +360,7 @@ runs over answers `slice`, an immutable byte value with a range of itself, and (
 window with a copy. Equality across the three variants is one rule, `sameText`, over the two
 ranges; `Utf8Bytes.equals` keeps its one-class-compare fast path for a key against a key; the
 hash of a slice is `Arrays.hashCode` over its range. `Comparisons.compare` reads the ranges.
-Nothing makes a slice yet; seven pins in `ByteSliceTest`, the text-equality-and-hash one
+Nothing makes a slice yet; seven pins in `TestByteSlice`, the text-equality-and-hash one
 first, including a slice looking up a map key that was put as a copy.
 
 *What the control caught.* The first cut put the range write into `Output.write` as a type
@@ -434,7 +434,7 @@ makes; over a value it is a slice; the groups are slices either way, through `By
 to)` — positions relative to the value, in its bytes as read, its encoding — which is the 3b
 `slice(from, to)` back under a name that says what it is beside the source's absolute one.
 The regex arm takes the span's bounds over every group that took part, not from group 0,
-because a group inside a look-around lies outside the match (pinned by `SpanGroupsTest` at the
+because a group inside a look-around lies outside the match (pinned by `TestSpanGroups` at the
 root and one level down; no fixture does it). The delimiter arm's fast path makes one value
 for the field and its delimiter and the field is a range of it — one copy over the window
 where there were two — and its container path likewise; a field with escapes stripped is
@@ -904,7 +904,7 @@ question was what a map is worth against not having one, and that is answered fr
 side.* `ausearch` reads four known keys out of every record — `auid`, `key`, `success`, `res`,
 sixteen reads — and its map takes thirty to sixty puts per record to hold them. Two challengers
 beside the fixture, both writing the golden output byte-for-byte with no messages
-(`ConfigurationShapesTest`), both benchmark workloads now (`ausearch_switch`,
+(`TestConfigurationShapes`), both benchmark workloads now (`ausearch_switch`,
 `ausearch_dispatch`). Three rounds, each one JMH series over the three shapes with the order
 rotated, five forks per shape:
 
@@ -934,7 +934,7 @@ map; the map is for keys the configuration does not know.
 *The row where the map cannot be replaced by scalars: the keys are category names that arrive
 in the data, and the job is XSLT's `key()` — every `want` looks up the orders filed under its
 category, a miss included.* Three shapes beside the case's challenger, each byte-identical
-against live Saxon at amplified scale (`CaseShapesTest`), measured by `CaseShapesBenchmark`
+against live Saxon at amplified scale (`TestCaseShapes`), measured by `CaseShapesBenchmark`
 single-shot at 100,000 units, two forks, three rounds with the order rotated:
 
 | shape | mean ms | against the case |
@@ -958,7 +958,7 @@ for pairs that are written out unsplit.
 ### What phase 8 read third — 2026-09-16, `log_sessions`
 
 *The row files every request's status into a map and reads one key, `401`.* Two shapes beside
-the fixture, both writing the golden output (`ConfigurationShapesTest`), three rotated rounds,
+the fixture, both writing the golden output (`TestConfigurationShapes`), three rotated rounds,
 five forks per shape:
 
 | shape | mean ops/s | against the fixture |
@@ -1030,8 +1030,8 @@ table, a map and a switch cost the same.* For migration: a DS3 key-value capture
 fixed set of reads is emitted as per-key templates; a large one stays a map.
 
 *The shapes are kept as fixtures, not benchmarks* (ruled 2026-09-16): every shape stays
-beside its case, parity-gated on every test run — `ConfigurationShapesTest` for the engine
-fixtures, `CaseShapesTest` against live Saxon for the catalogue — and measured only when
+beside its case, parity-gated on every test run — `TestConfigurationShapes` for the engine
+fixtures, `TestCaseShapes` against live Saxon for the catalogue — and measured only when
 named (`-p workload=ausearch_dispatch`; `CaseShapesBenchmark -p shape=…`), so the default
 runs measure the engine and the shapes stay a question one can re-ask.
 

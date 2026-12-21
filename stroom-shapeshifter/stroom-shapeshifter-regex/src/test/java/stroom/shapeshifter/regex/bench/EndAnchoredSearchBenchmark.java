@@ -71,7 +71,7 @@ import java.util.regex.Pattern;
 /// the untouched-code drift control (`design/benchmarks/README.md`): they must not move
 /// when a phase lands, and cross-run comparisons are validated against them first. Every
 /// shape's pattern and expected outcome is pinned on all engines and the JDK by
-/// `EndAnchoredSearchBenchmarkFixtureTest`, so a shape that quietly stops matching
+/// `TestEndAnchoredSearchBenchmarkFixture`, so a shape that quietly stops matching
 /// fails the build instead of silently measuring something else wearing the same name.
 /// Run with:
 ///

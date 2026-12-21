@@ -115,7 +115,8 @@ class TestParquetRecords {
                 "city", Projection.WHOLE, "home", Projection.members(Map.of("number", Projection.WHOLE))))));
         final byte[] file = profiles();
 
-        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, fields).open(file, 0, file.length), 1);
+        final List<Read> reads = ParquetFiles.read(ParquetFiles.readerOf(Route.ROOT, fields)
+                .open(file, 0, file.length), 1);
 
         final TypedValue.Map profile = map("city", TypedValue.of("Leeds"));
         profile.put(TypedValue.of("home"), map("number", integer(5)));
@@ -149,7 +150,7 @@ class TestParquetRecords {
                 Map.of("home", Projection.members(Map.of("street", Projection.WHOLE))));
         final byte[] file = profiles();
 
-        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.parse("profile"), fields)
+        final List<Read> reads = ParquetFiles.read(ParquetFiles.readerOf(Route.parse("profile"), fields)
                 .open(file, 0, file.length), 2);
 
         assertThat(reads.getFirst().groups()).containsExactly(null, map("street", TypedValue.of("High Street")), null);
@@ -215,7 +216,8 @@ class TestParquetRecords {
                 Map.of("orders", Projection.members(Map.of("sku", Projection.WHOLE))));
         final byte[] file = people();
 
-        final List<Read> reads = ParquetFiles.read(new ParquetReader(Route.ROOT, fields).open(file, 0, file.length), 1);
+        final List<Read> reads = ParquetFiles.read(ParquetFiles.readerOf(Route.ROOT, fields)
+                .open(file, 0, file.length), 1);
 
         assertThat(reads.getFirst().groups()[1]).isInstanceOfSatisfying(TypedValue.List.class, orders ->
                 assertThat(((TypedValue.Map) orders.get(0)).get(TypedValue.of("qty"))).isEqualTo(integer(2)));
@@ -255,7 +257,7 @@ class TestParquetRecords {
         final byte[] buffer = new byte[file.length + 7];
         System.arraycopy(file, 0, buffer, 3, file.length);
 
-        final Records records = new ParquetReader(Route.ROOT, Projection.whole(List.of("city")))
+        final Records records = ParquetFiles.readerOf(Route.ROOT, Projection.whole(List.of("city")))
                 .open(buffer, 3, 3 + file.length);
         final TypedValue[] groups = new TypedValue[2];
 
@@ -448,7 +450,7 @@ class TestParquetRecords {
     @Test
     void twoReadingsOfOneReaderHoldTheirOwnPlaces() throws IOException {
         final byte[] file = Files.readAllBytes(CITIES);
-        final ParquetReader reader = new ParquetReader(Route.ROOT, Projection.whole(List.of("id")));
+        final ParquetReader reader = ParquetFiles.readerOf(Route.ROOT, Projection.whole(List.of("id")));
         final Records outer = reader.open(file, 0, file.length);
         final Records inner = reader.open(file, 0, file.length);
         final TypedValue[] groups = new TypedValue[2];

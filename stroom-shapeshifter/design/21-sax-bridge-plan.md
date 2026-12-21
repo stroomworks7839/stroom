@@ -123,7 +123,7 @@ go to the error handler with their severity through `ErrorHandlerAdaptor` (or as
 terms — "at line N of the output, not the input", the offending line quoted — and handed on with
 no location, since the only one available would be read as an input position; a fatal parse
 error is recorded and the parse returns, as DS3 does, rather than throwing into the element's
-second `fatal`. Input arriving as characters is re-encoded UTF-8. `Ds3EventIdentityTest` builds
+second `fatal`. Input arriving as characters is re-encoded UTF-8. `TestDs3EventIdentity` builds
 Stroom's DS3 live from each legacy config (`RootFactory` + `ConfigFilter`, no schema filter) and
 compares event streams; `ShapeshifterParserErrorsTest` pins the two error kinds and the not-XML
 case. 26 tests in the module; the engine's 26 classes unchanged.
@@ -242,7 +242,7 @@ with phase 4 or before it if stepping is wanted sooner.
 had never been run over any of this.* `test` does not run it; `check` does. Two violations were
 mine — `TreeSet` declared as a type where the rules want `SortedSet`, and a test method name
 whose second character was a capital — both fixed; six are pre-existing in the engine's
-`EncodedInputTest` (escaped Unicode literals, the encoding plan's) and are left for that
+`TestEncodedInput` (escaped Unicode literals, the encoding plan's) and are left for that
 work's owner, named here so they are not mistaken for this phase's. (5) *The serialiser's
 empty-document path is safe*: a never-edited document exports with no `json` asset,
 `getExtAssetData` returns null for it, `EncodingUtil.asString(null)` is null, and the import
@@ -292,12 +292,12 @@ compiler cannot see — a namespace or attribute after content — is refused he
 
 **The spike was made as strong as it could be.** The plan said one fixture by hand. Phase 1's
 `Ds3Oracle` drives Stroom's DS3 live, and Stroom's goldens *are* Saxon's serialisation of DS3's
-events, so `XmlByteSinkDs3GoldenTest` feeds those events through the sink for every legacy
+events, so `TestXmlByteSinkDs3Golden` feeds those events through the sink for every legacy
 fixture and compares bytes with the golden: **22 of 22 identical on the first run**, including
 003, 007, 009, 019, 021 and 022 — the ones the *engine* cannot yet reproduce, which this test
 does not involve. That is S2 answered for the serialiser: the bytes are reachable. What
 remains pending is the migration's side (E33's trim, phase 3) and the migration moving onto
-the sink at all (phase 3), not the serialiser. `XmlByteSinkTest` pins the contexts, the
+the sink at all (phase 3), not the serialiser. `TestXmlByteSink` pins the contexts, the
 entities, the wrap threshold at exactly 80 and 81 (the goldens leave 81–92 unseen), the
 namespace alignment, an attribute value split mid-character across writes, and the refusals.
 
@@ -363,14 +363,14 @@ descends through enclosing elements, opening each after its prologue and closing
 its tail, which the sink's deferred start tag makes indistinguishable from the body having run
 in one piece.
 
-**Tests.** `XmlByteSinkTest` (10), `SaxEventSinkTest` (6), `StructureTest` (5: the three
+**Tests.** `TestXmlByteSink` (10), `TestSaxEventSink` (6), `TestStructure` (5: the three
 compile refusals, the run-time refusal across two child templates the compiler cannot see, and
 a structured body serialised as Stroom would with a variable as its own document), the
-`EveryVariantTest` round-trip through the codec, and the hand-written fixture
+`TestEveryVariant` round-trip through the codec, and the hand-written fixture
 `projects/event_logging_structured` — `event-logging:3` with a default and a prefixed
 namespace, a conditional attribute, an attribute value carrying `&` and `<`, an attribute list
 long enough to wrap, text content, an eater — with its byte golden; and in the pipeline module
-`StructuredEventsTest`, the invariant that the native event sink and a parser over the byte
+`TestStructuredEvents`, the invariant that the native event sink and a parser over the byte
 sink's output agree event for event and message for message. Whole corpus unchanged: 65 in
 the ledger, 10 pending, 0 failures.
 
@@ -483,7 +483,7 @@ regenerated from the migration, which is the provenance they always had (their b
 carried its `__esc_` and `__record_body__` names), and their text-output forms are kept as
 `projects/text_003…019` under their own goldens — the text path's serialisation, pinned as
 what a text configuration produces, per the ruling that both output styles keep fixtures.
-`Ds3EventIdentityTest`'s two side-ledgers empty: every legacy fixture is event-identical to
+`TestDs3EventIdentity`'s two side-ledgers empty: every legacy fixture is event-identical to
 live DS3 as well as byte-identical to its serialiser.
 
 **Audited 2026-09-04 — against live DS3, not only the goldens; no defect.** The goldens do
@@ -532,7 +532,7 @@ them because phase 3 will meet them on its first fixture:**
   `endElement` arriving with nothing written since the start and the flag set emits nothing.
   Put to the user at phase 3's start, not decided here.
 - **P2 — the absent value.** The fused expression exists so that an absent reference yields
-  no `<data>` at all rather than half a tag (`AbsentAndMalformedValuesTest` pins it). Under
+  no `<data>` at all rather than half a tag (`TestAbsentAndMalformedValues` pins it). Under
   containers an absent `$1` yields an element with one attribute missing, and the golden says
   DS3 drops the element. *Recommendation:* `attribute` gains `required`; an absent required
   attribute suppresses its element. This is the fused expression's guarantee made structural,
@@ -543,12 +543,12 @@ which is why they sit here and not there.
 
 **Tests.** The nineteen legacy and eighteen native fixtures byte-identical — this is the phase,
 and there is no partial credit: a fixture that moves is a bug in the serialiser, a bug in the
-migration, or a ruling to re-put, and the commit says which. `legacy/020_escaped_values` still `PASS`, its golden untouched since phase 0, and `Ds3ImportTest`
+migration, or a ruling to re-put, and the commit says which. `legacy/020_escaped_values` still `PASS`, its golden untouched since phase 0, and `TestDs3Import`
 asserting the migration no longer emits a `Translate` for escaping. The phase-1 event
 identity test re-run against the structured migration, with the whitespace finding revisited:
 if the structured migration can emit exactly DS3's events *and* exactly DS3's serialised
 bytes, the normalisation goes; if it cannot do both, the plan records which one the goldens
-chose and why. `Ds3ImportTest` extended to assert the migration emits no `Text` node
+chose and why. `TestDs3Import` extended to assert the migration emits no `Text` node
 containing `<`.
 
 **Exit:** no configuration in the corpus escapes XML by hand; `escapeAttribute` is gone; the
@@ -575,7 +575,7 @@ bracketing, since `onMatch` and `onOutput` enclose a body in order and a match i
 with each parent match, so a key would not do — and, while the output is parsed, resolves the
 parser's line and column in the generated text to an output byte offset, the innermost span
 holding it, and that match's input line and column. The `Locator` the pipeline's filters
-receive is that one, not the parser's. `InputLocationsTest`: fixture 001's six records report
+receive is that one, not the parser's. `TestInputLocations`: fixture 001's six records report
 lines 2–7 and each of their twenty-four `<data>` elements reports its record's line.
 
 **Not built, and where it goes.** The preview endpoint does not exist yet — design 18 §11 is
@@ -613,7 +613,7 @@ model is already span-shaped rather than byte-shaped and needs to learn only tha
 which the preview can compute because it has both. Design 18 §5.4 is updated in the same
 commit — the same rule design 16 and 19 held to.
 
-**Tests.** `InstrumentTest` extended: the recorder on the byte sink reports `BYTES` and the
+**Tests.** `TestInstrument` extended: the recorder on the byte sink reports `BYTES` and the
 offsets it reports today; on the event sink it reports `EVENTS` with ordinals that, when the
 same run is serialised, bracket the same elements. A preview test in the editor's API module
 that the four-way hover link (input ↔ template ↔ dispatch ↔ output) resolves to the same
@@ -684,7 +684,7 @@ something a byte-identity failure in phase 3 will be traced back to.
   form; 015 and 009 pin it at depth.
 - No character content anywhere except the indentation whitespace. No comments, no PIs.
 
-*Amended by design 58 (2026-12-20, K23): the serialiser writes Saxon's forms (D41), which are more than the six below. In an attribute value they are the six and a tab as `&#x9;`, seven substitutions; in content they are `&`, `<`, `>` and a carriage return as `&#xD;`, four. Pinned by `XmlByteSinkTest#attributesAreEscapedInSaxonsFormsAndContentInItsOwn`.*
+*Amended by design 58 (2026-12-20, K23): the serialiser writes Saxon's forms (D41), which are more than the six below. In an attribute value they are the six and a tab as `&#x9;`, seven substitutions; in content they are `&`, `<`, `>` and a carriage return as `&#xD;`, four. Pinned by `TestXmlByteSink#attributesAreEscapedInSaxonsFormsAndContentInItsOwn`.*
 
 **Entities, in attribute values.** One table for captured values (`escapeCaptures`, six
 substitutions) and the serialiser must use the same six:
@@ -705,7 +705,7 @@ declaration, `prefix + 10 + uri` for a prefixed one, `name + value + 8` for an a
 (`+ 9` with a prefix); the indent, the element name and the first attribute do not count. If
 the sum exceeds 80, each attribute after the first goes on its own line, indented
 `(level − 1) × 3 + name + 2` — under the first attribute. Every legacy golden reproduces
-under it (`XmlByteSinkDs3GoldenTest`). Under D41 the goldens are Stroom's, so this is the
+under it (`TestXmlByteSinkDs3Golden`). Under D41 the goldens are Stroom's, so this is the
 rule the engine must meet, and the four fixtures that wrap are `PENDING` until phase 3
 moves the migration onto `XmlByteSink`.
 

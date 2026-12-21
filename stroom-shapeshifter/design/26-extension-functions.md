@@ -234,10 +234,10 @@ impure function in preview with one warning, turns a runtime exception into an E
 absent result and a `FunctionFailure` into a FATAL abort. `Shapeshifter.compile(project,
 registry)` and `run(compiled, input, sink, instrument, mode, services)` are the new facade
 methods; every existing one is unchanged and means the empty registry and `NORMAL`.
-*Pins:* `FunctionsTest`, thirteen cases over a registry of sixteen throwaway functions,
+*Pins:* `TestFunctions`, thirteen cases over a registry of sixteen throwaway functions,
 covering everything the phase promised plus positional absence with an optional trailing
 argument, miscast warning being the function's choice, binding once per run, services
-reaching a call, and the codec's round trip; `EveryVariantTest` covers `Call`. Corpus and
+reaching a call, and the codec's round trip; `TestEveryVariant` covers `Call`. Corpus and
 every prior test unchanged: 549 green. *Named:* `Executor` is past checkstyle's 2,000-line
 warning (2,126) — a split is due, not in this phase.
 
@@ -300,9 +300,9 @@ Saxon class it follows; `host-name` and `host-address` are impure (DNS); `format
 otherwise; `cidr-to-numeric-ip-range` returns "network,broadcast"; `json-to-xml` and
 `parse-uri` return indented text through Stroom's own serialiser with no declaration, and
 `parse-uri` wraps its nine part elements in a `uri` element because text needs one root where
-the Saxon class returns siblings. *Pins:* `StroomFunctionsTest`, the variants on the cases
+the Saxon class returns siblings. *Pins:* `TestStroomFunctions`, the variants on the cases
 Stroom's own tests use (`TestHexToDec` … `TestFormatDate`'s reference-date cases included,
-with a mocked `MetaHolder`); `StroomFunctionsVersusSaxonTest`, in `stroom.pipeline.
+with a mocked `MetaHolder`); `TestStroomFunctionsVersusSaxon`, in `stroom.pipeline.
 xsltfunctions` because the Saxon classes are package-private, running thirty-five inputs
 through the Saxon class and the variant and requiring the same string — the design's second
 pin, for fourteen of the functions; and a full-pipeline test calling `format-date`,
@@ -332,11 +332,11 @@ pool compiling with the registry, both elements binding a context per document, 
 `pipelineReference` property; the twenty-three group-A variants. *Tests:* every variant pinned
 on the same inputs Stroom's own tests use (`TestFormatDate`, `TestHexToDec` and the rest in
 stroom-pipeline's tests are the source of the cases), and a full-pipeline test in
-`FullPipelineTest`'s shape calling several from a configuration.
+`TestFullPipeline`'s shape calling several from a configuration.
 
 **Phase 3 — group B — Done 2026-09-04.** *As built:* the engine's `FunctionContext` gained
 `inputLength()`, `recordNumber()` and `message(severity, text)` as defaults, with the executor
-keeping the running match's extent and counting top-level records; pinned in `FunctionsTest`.
+keeping the running match's extent and counting top-level records; pinned in `TestFunctions`.
 In the pipeline module, `ShapeshifterServices` is injected once with everything Stroom's
 context functions are injected with — the six pipeline-scoped holders through their providers,
 `FeedProperties`, `DataService`, `AttributeMapFactory`, the data `Store`, `WordListProvider` —
@@ -351,7 +351,7 @@ The thirty variants are under Stroom's names; `feed-attribute` and `meta` share 
 Stroom binds one class to both, and so do `source-id` and `stream-id`; `manifest`,
 `meta-stream` and `source` return the `stroom-meta` documents the Saxon classes build, as
 indented text, with entries sorted by key; `meta-keys` joins with a comma; `log` maps Stroom's
-severity names onto the run's messages, unknown names an error. *Pins:* `ContextFunctionsTest`
+severity names onto the run's messages, unknown names an error. *Pins:* `TestContextFunctions`
 against real holders and mocked stores, set up as Stroom's own tests set them up, including
 the per-run caches of `parent-for-id` and `dictionary`; a full pipeline reading feed, stream
 id, record number, line and column from the engine, and a value put by one record and read

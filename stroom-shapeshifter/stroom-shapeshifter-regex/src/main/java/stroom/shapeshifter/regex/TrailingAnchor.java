@@ -16,18 +16,14 @@
 
 package stroom.shapeshifter.regex;
 
-/// Where a pattern's own trailing anchor allows a match to end — the parser's conclusion,
-/// published through [BytePattern#trailingAnchor()], the mirror of
-/// [LeadingAnchor].
+/// Where a pattern's own trailing anchor allows a match to end — the parser's conclusion, kept
+/// as `BytePattern.trailingAnchor()`, the mirror of [LeadingAnchor].
 ///
-/// Like its mirror, this is a fact about the *pattern*, with its own useful
-/// theorem: every match of an [#INPUT] pattern ends exactly at the region end, so a
-/// match that ends at the edge of a buffer known to be a partial view is guaranteed to have
-/// matched the buffer's end, not the input's — the caller can refuse it outright instead of
-/// warning. It is also what licenses the end-anchor programme's search shortcuts
-/// (`design/06-performance-plan.md` §6): candidate starts for such a pattern are
-/// confined to the region's tail.
-public enum TrailingAnchor {
+/// Like its mirror, this is a fact about the *pattern*: every match of an [#INPUT] pattern
+/// ends exactly at the region end. That licenses the end-anchor programme's search shortcut
+/// (`design/06-performance-plan.md` §6): candidate starts for such a pattern are confined to
+/// the region's tail, which [ByteMatcher] reads within the library.
+enum TrailingAnchor {
 
     /// No trailing anchor: a match may end anywhere.
     NONE,

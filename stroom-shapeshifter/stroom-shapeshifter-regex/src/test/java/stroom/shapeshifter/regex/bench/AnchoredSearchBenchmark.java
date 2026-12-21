@@ -79,7 +79,7 @@ public class AnchoredSearchBenchmark {
     /// separately measurable — it delegates to the tree engine with the flat backtracker as
     /// fallback. The bounded backtracker is absent by its own design: its memory bound refuses
     /// 256 KiB inputs outright, so it cannot exhibit the walk; its loop carries the same gate
-    /// and exit, pinned by `AnchoredSearchTest` at the sizes it accepts.
+    /// and exit, pinned by `TestAnchoredSearch` at the sizes it accepts.
     @Param({"tree", "scan_plan", "simulate"})
     public String engine;
 

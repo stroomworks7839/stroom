@@ -230,7 +230,7 @@ proved correct without the VM existing.
 
 **Consequences:** tier 0 ships first and is useful on its own; the VM becomes the fallback for
 patterns plans reject, built when those patterns need supporting rather than up front. The
-differential suite (`DifferentialTest`) is the correctness argument in both orderings, so
+differential suite (`TestDifferential`) is the correctness argument in both orderings, so
 nothing is lost.
 
 **Validated immediately:** the first differential run found a real bug — `^` and `\A` were
@@ -418,7 +418,7 @@ iteration-start slots checked in the hot loop — was rejected for that reason.
   correct and tripled the test suite's running time, because closure construction is quadratic in
   program size; the array form costs what the plain visited flag it replaced cost.
 - Eighteen Rust corpus cases held back for this defect now run and agree, and
-  `KnownDivergenceTest` keeps them pinned as agreements.
+  `TestKnownDivergence` keeps them pinned as agreements.
 - **A second, worse defect was found while probing the first**: the closure kept only the first
   arrival at each instruction, so an asserted path shadowed an unasserted one and
   `(?:\b|)a` against `"ba"` found nothing at all. Only an unasserted path closes a target off
@@ -1054,7 +1054,7 @@ CSV+DATETIME added to the gate per the new standing rule). Deleted outright:
 `StreamMatcher`, `ByteWindow`, `MatchOutcome`, `StreamingTest`, the corpus prefix
 differential, and every latch — with one addition the deletion exposed: the window entry
 was the only spelling of a fixed region with an advancing search position (the find-next
-shape, `\b` at the iteration cursor needing the byte before it — RustCorpusTest pins it),
+shape, `\b` at the iteration cursor needing the byte before it — TestRustCorpus pins it),
 so `ByteMatcher` gained the five-argument `match(data, regionFrom, from, to, anchoring)`
 and the hot four-argument entry is untouched. What stayed stayed: `contextEnd` and the
 beyond-region probe everywhere, `requireEnd` and the lookbehind overshoot logic whole,
@@ -1105,7 +1105,7 @@ of evidence that must only ever happen as an explicit, logged, configured step.
 memchr shape tier 0 is built on) implement the strict semantics exactly on validly encoded
 input and are permissive off it. Validity is therefore the caller's contract, supplied by
 composition where a feed cannot promise it; the deviation on contract-violating input is
-deliberate, documented (regex 05 §3.2), pinned by `GreedyRunRawBytesTest` so drift
+deliberate, documented (regex 05 §3.2), pinned by `TestGreedyRunRawBytes` so drift
 announces itself, and carries a deprioritised closing row in the regex performance plan
 should the contract prove unsupplyable in practice. Strictness in the scan loop itself was
 rejected on measured grounds: it forfeits the memchr, and buffer CSV lives there.
@@ -1125,7 +1125,7 @@ nothing else ever bound it, since D37 retired the growing-window paths. The tigh
 kept expressible was one of three options the stale-byte-window entry offered on 2026-08-25,
 and that entry's resolution on 2026-08-27 declared all three moot: *the contract is the
 answer, not an API* — the array holds the caller's data up to its length, `Executor.stream`
-blanks its window's tail, `RegionContextTest` and `WindowTailTest` pin both halves. A seam
+blanks its window's tail, `TestRegionContext` and `TestWindowTail` pin both halves. A seam
 whose only purpose is to keep open an option already closed is dead vocabulary, and the code
 standard says delete it rather than wire it.
 
@@ -1265,7 +1265,7 @@ the single source of every conversion, every other kind converts when asked, and
 alone was cast eagerly at capture, outside the table, losing what it was. The user ruled that
 captures are typed values like every other variable and parameter. The internal-text
 guarantee is unchanged, and so is every function, condition and comparison; the corpus and
-`EncodedInputTest` pin that. What falls out is the byte identity: a `raw` capture into a
+`TestEncodedInput` pin that. What falls out is the byte identity: a `raw` capture into a
 `raw` sink is the bytes it matched, and a binary payload passed through is neither inflated
 nor decoded. The "local group converts, stored value passes through" split in the write path
 — correct under E3 — is deleted because the value carries the rule itself. Design 25; ruled and deferred
@@ -1340,7 +1340,7 @@ had left implicit:
 - **A variable is a value, not a document.** Its text is the bytes its body wrote, with no
   serialiser layout inside it. A value the body binds by name keeps its type, as before.
 
-**Consequences:** both pinned in `EngineBehaviourTest`; no corpus golden moved. A library of
+**Consequences:** both pinned in `TestEngineBehaviour`; no corpus golden moved. A library of
 reusable templates, when it comes, is D11's import-time resolution and needs no run-time form.
 
 ## D47 — The model classifies its instructions
@@ -1426,7 +1426,7 @@ boolean or as a date, and a capture nobody casts is never converted. Four answer
    its cast, the record. E36's framing step needs the captured `Integer` phase 3 provides.
 
 **Consequences:** design 25 builds in its four phases, each audited before the next, gated on
-the corpus, `EncodedInputTest`, §9.3's pins and the capture workloads' compile and run rows.
+the corpus, `TestEncodedInput`, §9.3's pins and the capture workloads' compile and run rows.
 No golden moves: every fixture's captures are uncast. The deferral D43 recorded is over.
 
 ## D51 — The compiled graph decides: configuration read once, not per record

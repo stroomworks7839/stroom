@@ -17,7 +17,7 @@
 package stroom.shapeshifter.regex;
 
 /// The engines a pattern can run on, in order of how much machinery they need.
-/// [BytePattern#tier()] is an engine's ordinal. Machinery is not cost: [#TREE],
+/// An engine's ordinal is the tier [BytePattern#explain()] reports. Machinery is not cost: [#TREE],
 /// the biggest machine, measured faster than every flat engine on the corpus (D32).
 ///
 /// The compiler picks the cheapest engine that can give the right answer, and says which through
@@ -31,41 +31,37 @@ public enum Engine {
     SCAN_PLAN("scan plan"),
 
     /// Depth-first matching with backtracking, bounded by a bitset of every (instruction, position)
-    /// already tried so that it cannot take exponential time. Pays none of the simulation's
-    /// per-position cost and writes captures where they happen, so it is several times faster on
-    /// the short records this engine is meant for — at the price of memory proportional to program
-    /// size × input length. It was chosen per search from D26 until D32, when the tree engine
-    /// measured faster on every corpus pattern; since then it runs only when pinned, as the
-    /// differential suite's witness from a second algorithm family.
+    /// already tried so that it cannot take exponential time, at the price of memory proportional
+    /// to program size × input length. It runs only when pinned, as the differential suite's
+    /// witness from a second algorithm family; [#TREE] measured faster on every corpus pattern
+    /// (D32).
     BACKTRACK("bounded backtracking"),
 
-    /// Breadth-first simulation of a Thompson NFA — a Pike VM — advancing every live thread in
+    /// Breadth-first simulation of a Thompson NFA, a Pike VM, advancing every live thread in
     /// lockstep. Linear time whatever the input, so catastrophic backtracking is unrepresentable,
     /// but it pays a fixed cost at every input position: around 21 to 27 nanoseconds per byte
-    /// regardless of the pattern.
+    /// regardless of the pattern. It is the guarantee beneath [#TREE] for an ambiguous pattern:
+    /// whatever the tree gives up on, this finishes.
     SIMULATE("NFA simulation"),
 
     /// Unbounded backtracking over the flat program, for the constructs that are not regular:
-    /// backreferences, lookaround, atomic groups and possessive quantifiers, and `\G`.
-    /// A backreference's future depends on capture state, which is exactly what a simulation's
-    /// state cannot carry and what invalidates [#BACKTRACK]'s visited-set bound — so this
-    /// tier trades the linear-time guarantee for the capability, and contains the loss with a
-    /// step budget: a pathological pattern-input pair raises [MatchLimitException] rather
-    /// than hanging. Since D31 the fancy tier's *primary* engine is [#TREE]; this
-    /// one is its structural fallback — an explicit stack cannot run out of call-stack depth —
-    /// and remains pinnable for the differential suite.
+    /// backreferences, lookaround, atomic groups and possessive quantifiers, and `\G`. A
+    /// backreference's future depends on capture state, which a simulation's state cannot carry
+    /// and which invalidates [#BACKTRACK]'s visited-set bound, so this trades the linear-time
+    /// guarantee for the capability and contains the loss with a step budget: a pathological
+    /// pattern-input pair raises [MatchLimitException] rather than hanging. It is [#TREE]'s
+    /// structural fallback for a fancy pattern, since an explicit stack cannot run out of
+    /// call-stack depth, and is pinnable for the differential suite.
     FANCY("unbounded backtracking"),
 
-    /// The JDK's architecture, transplanted: the pattern compiles to a tree of node objects,
-    /// each construct with its own `match()`, recursion serving as the undo log — over
-    /// this dialect and byte input. Built to measure the question 05-engine-benchmarks.md
-    /// §10.2 records, it measured at or ahead of the JDK across the board (§10.3–10.4), and
-    /// since D31 the compiler chooses it: the primary engine for every fancy pattern (with
-    /// [#FANCY] as structural fallback), and the first try for ambiguous searches too
-    /// large for [#BACKTRACK]'s budget (with [#SIMULATE] as the fallback that
-    /// keeps the linear-time promise). Its one structural limit is recursion depth on long
-    /// records with stateful loops, contained by a loop-depth guard that hands the search to
-    /// the fallback instead of meeting `StackOverflowError`.
+    /// The JDK's architecture over this dialect and byte input: the pattern compiles to a tree of
+    /// node objects, each construct with its own `match()`, recursion serving as the undo log. It
+    /// measured at or ahead of the JDK across the board (`05-engine-benchmarks.md` §10.3, §10.4),
+    /// and runs first for every fancy pattern, with [#FANCY] as its fallback (D31), and for every
+    /// ambiguous one, with [#SIMULATE] as the fallback that keeps the linear-time promise (D32).
+    /// Its one structural limit is recursion depth on long records with stateful loops, contained
+    /// by a loop-depth guard that hands the search to the fallback instead of meeting
+    /// `StackOverflowError`.
     TREE("node-tree backtracking");
 
     private final String description;

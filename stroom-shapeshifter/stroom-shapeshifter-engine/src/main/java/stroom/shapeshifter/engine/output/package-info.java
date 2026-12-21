@@ -14,19 +14,18 @@
  * limitations under the License.
  */
 
-/**
- * Output: the sinks a run writes to, and {@code OutputSink}, the contract they keep.
- *
- * <p>{@code XmlByteSink} serialises the structure a run writes into bytes exactly as Saxon
- * would, and is the default sink; {@code SaxEventSink} forwards the same structure as SAX
- * events, counting events as its position; {@code CharacterSink} delivers a text
- * configuration's writes as {@code characters} events; {@code ByteSink} writes a non-UTF-8
- * target's bytes as they are and carries no structure (design 25 §4). What the three
- * structured sinks share is said once:
- * {@code Utf8.Carry} holds the bytes a write left mid-character for the next,
- * {@code SaxEvents} makes and counts the two event sinks' calls, {@code QNames} splits a
- * qualified name. This package depends on the encodings and the JDK alone; everything that writes
- * depends on its contract, and on its sinks only the body's variable buffer (design 27 §2.5,
- * ruling 8, E41).
- */
+/// Output: [OutputSink], the contract a run writes to, and the sinks that keep it.
+///
+/// [XmlByteSink] serialises the structure a run writes into bytes exactly as Saxon would, and is
+/// the default sink; [SaxEventSink] forwards the same structure as SAX events, counting events as
+/// its position; [CharacterSink] delivers a text configuration's writes as `characters` events;
+/// [ByteSink] writes a non-UTF-8 target's bytes as they are and carries no structure (design 25
+/// §4). What the three structured sinks share is said once: `Utf8.Carry` holds the bytes a write
+/// left mid-character for the next, [SaxEvents] makes and counts the two event sinks' calls,
+/// `QNames` splits a qualified name.
+///
+/// It uses the encodings and the JDK alone. Everything that writes uses its contract; of its
+/// sinks, the engine names only `XmlByteSink`, for the body's variable buffer (design 27 §2.5,
+/// ruling 8, E41).
+
 package stroom.shapeshifter.engine.output;

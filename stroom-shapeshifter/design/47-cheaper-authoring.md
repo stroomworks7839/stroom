@@ -930,7 +930,7 @@ H has two parts that only pay together.
 
 - **Re-baseline rungs 4 to 6 so their literals are `text`, and their joined lines are the
   sequences A builds.** That is the shape §2 ruled to be the model, and the one the trace
-  can show bytes for. The configuration changes and the output does not; `GoldenFixtureTest`
+  can show bytes for. The configuration changes and the output does not; `TestGoldenFixture`
   is the proof, as it was for the document templates (design 46 §6.3).
 
 - **A's line reads `${…}` as a reference of any kind.** `${record_body}` and
@@ -1269,12 +1269,12 @@ is the run inside it.
 **A fault found on the way, and fixed.** `\p{L}` and `\p{Nd}` exploded to classes written
 out in full, thousands of ranges each. The regex parser labelled a property class with `\p`
 alone, which reads back as no class, so the explode could not keep the author's spelling and
-rendered the set. The label is now the whole escape (`Parser`), and `ExplodeTest` holds a
+rendered the set. The label is now the whole escape (`Parser`), and `TestExplode` holds a
 property class to its spelling. A label is only ever shown; what a pattern matches did not
 change.
 
 **Ruled 2026-11-19: re-baseline.** `library_parts` is now in the explode's spelling. Its output
-is unchanged — `GoldenFixtureTest` — and `PatternExplodeTest.libraryPartsIsTheExplodeOfOneRegex`
+is unchanged — `TestGoldenFixture` — and `TestPatternExplode.libraryPartsIsTheExplodeOfOneRegex`
 holds the explode of the regex above to be the fixture's line with its parts written in place.
 The walk's explode route serves that tree. What the re-baseline costs and gains:
 
@@ -1282,14 +1282,14 @@ The walk's explode route serves that tree. What the re-baseline costs and gains:
   rather than the first ` pid=`: `msg=a b=1 c pid=5` reads `a`, with `b=1` as the field.
   The fixture's messages hold no `=`. What follows the pid, and a CRLF, are still the rest of
   the line, as the take-through had them, and `msg=old pid=3 died pid=5` still reads `old`
-  and `3` (`ProjectLibraryTest.libraryPartsReadsWhatFollowsThePidAsTheRestOfTheLine`).
+  and `3` (`TestProjectLibrary.libraryPartsReadsWhatFollowsThePidAsTheRestOfTheLine`).
 - *Corrected 2026-11-19.* The re-baseline was first built with the line ending in `\n` alone,
   and ruled on with its cost misstated as *"`msg` could end earlier"*. A review found the
   opposite: no line with anything after the pid, or with a CRLF, matched at all, and `msg`
   ran on to the last ` key=digits`. The regex gained `[^\n]*`, and the ruling was put again
   with the cost as it is.
 - A regex part labelled where it is named — the old `TIMESTAMP` — was the only case of it in
-  the corpus, so `ProjectLibraryTest.aRegexPartLabelledWhereItIsNamedCapturesWhatItMatched`
+  the corpus, so `TestProjectLibrary.aRegexPartLabelledWhereItIsNamedCapturesWhatItMatched`
   holds it now.
 - The demo pack, `shapeshifter-demos.zip`, is rebuilt: one entry, `library_parts`, changes.
 - `take_until` and `take_through` are each still in one other fixture, and
@@ -1316,7 +1316,7 @@ Both parts, together, as ruled.
 references is now the sequence a typed line makes of it: each literal a `text` card, each
 reference its own `value-of`. A `value-of` that held only a literal is a `text` card. That is
 `library_parts`'s event, and `text_019_single_line_split`'s envelope, record and data line.
-The output is unchanged: `GoldenFixtureTest`, 75 with one skipped as before. The demo pack is
+The output is unchanged: `TestGoldenFixture`, 75 with one skipped as before. The demo pack is
 rebuilt, and exactly those two entries change.
 
 **Rung 6 is not re-baselined yet.** `progressive_len_records` is also a row of
@@ -1443,13 +1443,13 @@ them. Now:
   workbench sent a binary sample back as UTF-8.)*
 
 Tests: `TestStreamSamples` — the bytes as stored, the segmented record, the limit — and
-`ShapeshifterResourceEndpointsTest.previewOfAStreamRunsItsBytesAndShowsThemAByteToACharacter`,
+`TestShapeshifterResourceEndpoints.previewOfAStreamRunsItsBytesAndShowsThemAByteToACharacter`,
 over a record holding 0x80 and 0xFF, which fails without the byte-to-character reading. The
 pipeline module's 183 tests pass.
 
 **The re-baseline H left for this rung, and the benchmark. Ruled 2026-11-19: a frozen copy.**
 The fixture's line is a `text`, a `value-of` and a `text` now, and its encoding is spelt
-`utf-8`, as the editor writes it; the output is unchanged (`GoldenFixtureTest`). The
+`utf-8`, as the editor writes it; the output is unchanged (`TestGoldenFixture`). The
 `progressive` row of `EngineBenchmark` — retired from the default rows since D54, run by name —
 reads its own copy of the configuration as it was, `bench.project.json`, so it measures the same
 work across commits. The demo pack is rebuilt; one entry changes.
@@ -1485,7 +1485,7 @@ checked by taking the fixes out.
 | # | Fault | Fix | Test |
 |---|---|---|---|
 | 1 | **The read skipped the View Data app permission** the viewer's fetch requires (`DataServiceImpl.fetch`), so a user with only Use on a feed could read its raw bytes through the preview | `secureResult(VIEW_DATA_PERMISSION)` round the read, as the fetch has it | `TestStreamSamples.aUserWhoMayNotViewDataReadsNothing` |
-| 2 | The workbench sent text it took from a binary sample back as a pasted sample, which was encoded as UTF-8: every byte from 0x80 up became two | The trace names its input's charset, and text taken from the input goes back in it (`TraceModel.encodingOf`, `sampleEncoding`) | `ShapeshifterResourceEndpointsTest.aBinarySampleSentBackAsItWasShownIsItsBytesAgain`, `TraceModelTest` |
+| 2 | The workbench sent text it took from a binary sample back as a pasted sample, which was encoded as UTF-8: every byte from 0x80 up became two | The trace names its input's charset, and text taken from the input goes back in it (`TraceModel.encodingOf`, `sampleEncoding`) | `TestShapeshifterResourceEndpoints.aBinarySampleSentBackAsItWasShownIsItsBytesAgain`, `TraceModelTest` |
 | 3 | The limit, a count of characters, cut bytes inside a UTF-8 character, and the whole text was then shown as no text | The cut ends where a character does | `TestStreamSamples.aRecordCutShortEndsWhereACharacterDoes` |
 | 4 | A record index past the last, or none yet, threw, where the viewer holds it within the stream | Held as the viewer holds it | `TestStreamSamples.aRecordPastTheLastIsTheLastAndNoneYetIsNothing` |
 | 5 | Output that is not UTF-8 was shown as UTF-8, while its offsets counted it otherwise | Output is shown by the same rule as input | `TestTraceChars` |

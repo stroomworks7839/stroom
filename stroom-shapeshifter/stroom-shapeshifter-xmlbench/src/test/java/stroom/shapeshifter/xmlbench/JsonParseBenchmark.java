@@ -52,7 +52,7 @@ import java.util.concurrent.TimeUnit;
 /// one object per line, string and bare values, two escapes decoded — into field events; it
 /// is a comparison for this shape, not a claim that the engine is a JSON parser. Its native
 /// rows read each line with the engine's JSON reader (design 42 step 1f), which is one: the
-/// same events, written by a body over the reader's fields. [JsonParseParityTest] holds
+/// same events, written by a body over the reader's fields. [TestJsonParseParity] holds
 /// all six rows to the same records.
 ///
 /// As in the XML row, the engine's string row encodes to UTF-8 inside the measured region.
@@ -82,7 +82,7 @@ public class JsonParseBenchmark {
             parser = Shapeshifter.compile(ProjectReader.read(
                     new String(config.readAllBytes(), StandardCharsets.UTF_8)));
         }
-        nativeParser = JsonParseParityTest.compileNativeParser();
+        nativeParser = TestJsonParseParity.compileNativeParser();
     }
 
     @Benchmark

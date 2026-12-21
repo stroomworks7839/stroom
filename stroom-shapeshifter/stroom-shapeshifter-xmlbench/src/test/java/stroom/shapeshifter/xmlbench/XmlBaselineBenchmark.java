@@ -131,7 +131,7 @@ public class XmlBaselineBenchmark {
 
     /// The challenger (design/13, Phase 3): the same job through the shapeshifter engine,
     /// compiled in setup exactly as the stylesheets are, parity-gated byte-identical by
-    /// `ChallengerParityTest` before it was allowed here.
+    /// `TestChallengerParity` before it was allowed here.
     @Benchmark
     public int shapeshifterTransform() {
         final ByteArrayOutputStream out = new ByteArrayOutputStream(input.length * 2);

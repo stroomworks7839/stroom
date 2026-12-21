@@ -52,7 +52,7 @@ left, which is the right way round.
    with surrogate pairs joined; anything else left as written, which is what a value that was
    never escaped needs. This is not a benchmark trick: it is what any configuration reading
    XML or JSON needs and did not have, and the JSON corpus now carries the `\\n` case the
-   chain got wrong. Pinned in `TransformsTest`.
+   chain got wrong. Pinned in `TestTransforms`.
 2. **`replaceLiteral` on bytes** (`Transforms`): a byte-wise search over the value where it
    lies — a UTF-8 slice in place, no copy — returning the value itself when the pattern is
    absent; `String.replace` and the re-encode only when it is present, and then only the
@@ -159,7 +159,7 @@ binds the label's group if there is one. The model is untouched: the configurati
 — this is the graph making a "how" decision the compiler is entitled to, as it already does
 for a one-character `take_until`. The parts loop was restructured so every verb yields the
 cursor or −1 and the loop has one failure test: 282 bytes with five verbs, under the
-hot-method size. Pinned in `PatternTreeTest`: a literal part binds what the tag pattern
+hot-method size. Pinned in `TestPatternTree`: a literal part binds what the tag pattern
 bound, fails where it failed, and a labelled sequence is still a pattern. Parse only, at
 fidelity: 154 → 181 ops/s — an eighth off, not the third guessed, which the profile then
 explained.

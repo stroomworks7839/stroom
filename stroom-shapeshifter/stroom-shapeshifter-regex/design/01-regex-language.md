@@ -264,7 +264,7 @@ code points and encoding them is what makes it work.
 The Unicode definitions above are exactly those `java.util.regex` uses under
 `UNICODE_CHARACTER_CLASS`, which is deliberate: it keeps the JDK usable as a differential
 oracle for this engine's *default* behaviour, rather than only for an ASCII corner of it.
-`DifferentialTest` checks each shorthand against the JDK over every code point, which is
+`TestDifferential` checks each shorthand against the JDK over every code point, which is
 how two near misses — `Character.isLetter` is not `Alphabetic`, and `Character.isWhitespace`
 is not `White_Space` — were found.
 

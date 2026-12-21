@@ -42,9 +42,9 @@ import java.util.function.Function;
 /// is the parent's whole content. The transform instructions collapse to one instruction
 /// holding its function, parameters already bound.
 ///
-/// Conditions are compiled too, since design 30: a `matches` test holds the pattern
-/// it runs rather than the text to look one up by. Their references are not — that is E39,
-/// deferred on design 29 phase 4's measurement.
+/// Conditions are compiled too ([CompiledCondition]): a `matches` test holds the pattern it runs
+/// rather than the text to look one up by, and every condition's reference is a [CompiledRef]
+/// (E39).
 ///
 /// **A body is a `CompiledOp[]`, and nothing may write to one.** The arrays replaced
 /// `List<CompiledOp>` because the interpreter walked them per instruction through an

@@ -26,6 +26,6 @@ them and the record output filter that drops them — 200 read, 141 written, 59 
 - `event-logging-v3.0.0.xsd` — the schema the schema filter validates against, as the
   event-logging content pack declares it (`event-logging:3`, group `EVENTS`).
 
-Run by `FullPipelineTest` through a real `PipelineFactory` (`stroom.pipeline.factory.ModulePipelines`,
+Run by `TestFullPipeline` through a real `PipelineFactory` (`stroom.pipeline.factory.ModulePipelines`,
 test sources), with no Stroom behind it: elements built by hand, documents and schemas in lists, the schema
 cache Stroom's own over a mocked store.

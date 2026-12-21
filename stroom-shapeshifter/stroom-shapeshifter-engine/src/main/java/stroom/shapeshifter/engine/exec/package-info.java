@@ -14,23 +14,19 @@
  * limitations under the License.
  */
 
-/**
- * Execution: one run of a compiled configuration over one input.
- *
- * <p>{@code Run} owns a run — the graph, the sink, the messages, the encoding in force, the
- * document template's split around its {@code apply-templates} — and hands the input to
- * {@code Level}, window by window through {@code InputWindow} or chunk by chunk. {@code Level}
- * dispatches one level's templates against one region and binds a winning match's captures;
- * {@code Body} interprets the match's body, the switch over the compiled instruction
- * vocabulary; {@code FunctionRuntime} binds the configuration's functions once and makes
- * their calls; {@code AbortRun} is how a fatal message ends a run. What they read and write:
- * the scoped {@code VarRegistry} of declared values, the names the engine sets
- * itself ({@code config.EngineVars}), references resolved by {@code CompiledRefs},
- * conditions decided by {@code ConditionEvaluator}. The values are {@code value}'s, the matching
- * {@code match}'s, the sinks {@code output}'s; this package depends on all three, on the
- * compiled graph, the model, the encodings, the function contract, the root's contracts and the
- * regex library, and nothing depends on it but the facade. The graph performs the execution
- * (D35): the run and its collaborators are its state for one input, and there is nothing
- * between the model and the graph.
- */
+/// Execution: one run of a compiled configuration over one input.
+///
+/// [Run] owns a run, the graph, the sink, the messages and the encoding in force, and hands the
+/// input to [Level], window by window through `InputWindow`. `Level` dispatches one level's
+/// templates against one region and binds a winning match's captures; `Body` interprets the
+/// match's body, the switch over the compiled instruction vocabulary; `FunctionRuntime` binds the
+/// configuration's functions once and makes their calls; `AbortRun` is how a fatal message ends a
+/// run. What they read and write: the scoped `VarRegistry` of declared values, references
+/// resolved by `CompiledRefs`, conditions decided by `ConditionEvaluator`.
+///
+/// The graph performs the execution (D35): the run and its collaborators are its state for one
+/// input. It uses the graph, `match`, the values, the sinks, `report`, the function contract, the
+/// formats' seam, the encodings, the model and the regex library; only the root uses it, and it
+/// uses nothing of `compile`.
+
 package stroom.shapeshifter.engine.exec;

@@ -161,7 +161,7 @@ its definition, the project's before the standard library's, refusing a cycle by
 none — so `print` can render a tree that names a part; both client callers send it. The
 `library` endpoint is unchanged: the client holds the project, so it holds the parts.
 
-**Pinned.** `ProjectLibraryTest`: a `ref` matches as the part inlined would, parts reach one
+**Pinned.** `TestProjectLibrary`: a `ref` matches as the part inlined would, parts reach one
 another with the standard library beneath, shadowing, an unknown name and a cycle are refused
 with their names, the library round-trips in order and is absent when empty, and the printer
 resolves and refuses. `library_parts` in the fixture corpus: the text-steps line composed of
@@ -1216,7 +1216,7 @@ Three things it refuses to pretend about, each found by building it rather than 
 - **The fixture that must be rejected is rejected.** `008_invalid_xml_FAIL` fails to migrate,
   which is the fixture passing.
 
-Everything in the pack is written by hand, so `ContentPackBuilderTest` reads it back the way an
+Everything in the pack is written by hand, so `TestContentPackBuilder` reads it back the way an
 import reads it — the properties as properties, the meta as a `ShapeshifterDoc`, the project as a
 `Project` — and checks that building it twice names everything the same.
 

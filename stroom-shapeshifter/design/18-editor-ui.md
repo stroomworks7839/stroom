@@ -2030,7 +2030,7 @@ was made in and where in that frame's content and the input it was tried (G3); `
 `onOutput` name their frame. The events still bracket in execution order, and the Javadoc now
 says so. `TraceRecorder` keeps it all with per-template timing, capped only on the attempts
 kept in full; `preview` runs a supplied sample whole and returns the trace with typed captures
-(5). `patternInfo` and the lint (4, 6) had landed with A2. Pinned in `InstrumentTest` and the
+(5). `patternInfo` and the lint (4, 6) had landed with A2. Pinned in `TestInstrument` and the
 endpoint test.*
 
 *Answered 2026-09-18, later the same day (7, the capture's place): `onCapture` reports where

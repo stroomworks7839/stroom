@@ -14,11 +14,12 @@
  * limitations under the License.
  */
 
-/**
- * Stroom's XSLT functions as Shapeshifter functions (design 26 section 5), under Stroom's own
- * names. Each is a thin adapter over the helper the Saxon class calls, or, where the Saxon
- * class holds its logic inline, a carrying of that logic with the Saxon class named as the
- * thing to keep in step with. Group A, the pure functions and the clock, is here; the
- * pipeline's context and the lookups follow in their phases.
- */
+/// Stroom's XSLT functions as Shapeshifter functions (design 26 §5), under Stroom's own names:
+/// the pure functions and the clock, the pipeline's context (the feed, the stream and its meta,
+/// the record and line), and the lookups.
+///
+/// Each is a thin adapter over the helper the Saxon class calls, or, where the Saxon class holds
+/// its logic inline, a carrying of that logic with the Saxon class named as the thing to keep in
+/// step with. [StroomFunction] is what they share.
+
 package stroom.shapeshifter.pipeline.function;

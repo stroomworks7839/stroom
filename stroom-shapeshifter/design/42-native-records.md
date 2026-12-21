@@ -73,7 +73,7 @@ records, and each such node is one match.
   `Protobuf(descriptor, message, select)`, `Parquet(columns, select)` — and beside the
   family, format-free, `Record(route, fields)` for every level beneath a reader. This is the two-layer
   rule deciding, not taste: the model is the *what* and is strict — sealed, every variant
-  enumerated by `EveryVariantTest`, every JSON key checked by the reader, every field typed
+  enumerated by `TestEveryVariant`, every JSON key checked by the reader, every field typed
   for the UI to render (a path editor is not an element picker is not a descriptor chooser)
   — and a generic `native` with pass-through settings would be the one place in the
   vocabulary where none of that held. The graph is the *how*, and there every format is the
@@ -439,14 +439,14 @@ body written against the canonical image is the body written against the text. A
    in the model and JSON, the fields a template uses found by the compiler, `apply-templates` over a
    collection value, the fields as labels, `MatchCompiler` resolving a
    format or refusing it by name, `Level` running a native template whole-buffer. An engine-side test reader (records from a fixed list) so the
-   engine's own tests cover the seam with no library. `EveryVariantTest` extended.
+   engine's own tests cover the seam with no library. `TestEveryVariant` extended.
 1. **JSON** over Jackson, the first sub-package of the formats module: `select` paths,
    objects as records or maps, arrays as the next level or lists, the fields not named skipped,
    the compact image as group 0. Fixtures for embedding both ways, since the feeds carry it constantly: JSON
    inside a log line's byte region, and XML inside a JSON string field opened as text —
    the second reading the XML through the byte path until phase 3 gives it a reader.
    Parity against the design 40 configuration on the JSON
-   corpus (`JsonParseParityTest` gains a native row), then the JSON parse row with a native
+   corpus (`TestJsonParseParity` gains a native row), then the JSON parse row with a native
    configuration beside the template one. A native twin of `json_to_xml` against the same
    golden as the fixture proof, the regex one kept (ruling 7's spirit: both mechanisms
    tested, the corpus grown).
@@ -495,7 +495,7 @@ gone too, what is left of it being 0c's. All four steps were built on 2026-11-26
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 0a | `RecordReader`, `Records` and `CompiledMatch.Native`, run whole-buffer at the root by a loop of their own in `Level`, over a test reader of fixed records. **Built 2026-11-26** (below) | engine only; nothing in the model can name it yet | engine tests; no golden moves |
-| 0b | The model: `MatchExpression.Native` with its `json` arm and JSON both ways; the fields as labels; `FormatRegistry`, and the compiler resolving a format or refusing it by name; a mode all byte or all one format; a format read only at the root until 0c; a mutation refused when it starts from the match; the test that a captured field is the configuration's copy. **Built 2026-11-26** (below) | the config module, which GWT compiles as well; `EveryVariantTest` | both modules' `check`, the GWT compile |
+| 0b | The model: `MatchExpression.Native` with its `json` arm and JSON both ways; the fields as labels; `FormatRegistry`, and the compiler resolving a format or refusing it by name; a mode all byte or all one format; a format read only at the root until 0c; a mutation refused when it starts from the match; the test that a captured field is the configuration's copy. **Built 2026-11-26** (below) | the config module, which GWT compiles as well; `TestEveryVariant` | both modules' `check`, the GWT compile |
 | 0c | `CompiledMatch.Record` and its model arm; `apply-templates` over a collection value, and over a byte region into a native mode, each as an instruction of its own, the root-only refusal lifted. **Built 2026-11-26** (below) | `Compiler`, `Body`, `Level` | engine tests; no golden moves |
 | 0d | The editor reads a native or `record` match, shows what it is and leaves it alone. **Built 2026-11-26** (below) | `MatchKind`, `MatchLine`, `Templates` and the match editor, where a sealed switch has to say something | client tests, a story |
 
@@ -603,7 +603,7 @@ engine's main code get the cheap check (S3), and the phase a full point at its e
 | 1c | **The formats module and the JSON reader.** `stroom-shapeshifter-formats`, its one public class `formats.json.JsonFormat`, everything else package-private (ruling 3). The reader: top-level values in turn (P2), the route walked within each, the named members filled and every other one skipped unbuilt, the kinds of §2b (P4 for numbers), `null` absent, a repeated key the last, the depth bounded, group 0 Jackson's compact form when demanded, where the record lies as byte offsets, and a document it cannot read `UNREADABLE` with Jackson's reason and place (P3). **Built 2026-11-27** (below) | the new module only | its tests, against the `Records` contract case by case |
 | 1d | **Registered where compiles happen.** A `FormatRegistry` with JSON in it — built as a constant, not bound in Guice (below) — handed to `CompiledProjects`, the parser factory, and the resource's `validate` and `preview`, so a json template runs in a pipeline, in stepping and in the editor's Run. The engine's tests take the module as a test dependency (P5), so the fixture corpus and `EngineBenchmark` can hold native rows. **Built 2026-11-28** (below) | `stroom-shapeshifter-pipeline`, two `build.gradle`s | pipeline tests, a json project through the parser and through `preview` |
 | 1e | **The fixtures.** `json_to_xml_native` against `json_to_xml`'s golden, the regex one kept (ruling 7's spirit); JSON in a log line, found by a regex and dispatched to a `json` mode; XML in a JSON string field, dispatched into a byte mode, read by the byte path until phase 3. Each new golden checked by hand. **Built 2026-11-28** (below) | engine test resources, the fixture ledger | the corpus |
-| 1f | **Parity and the speed reading.** `JsonParseParityTest` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. **Built 2026-11-28** (below); the point taken (below) | xmlbench, the engine's benchmark | parity; the full suite |
+| 1f | **Parity and the speed reading.** `TestJsonParseParity` gains a native row on design 40's corpus, `JsonParseBenchmark` a native row beside the template one, `EngineBenchmark` a `json_native` workload. The phase's point is taken. **Built 2026-11-28** (below); the point taken (below) | xmlbench, the engine's benchmark | parity; the full suite |
 
 **1a as built, 2026-11-27.** `Route` is a record of the config module, compiled into the client
 with the rest of the model: its steps are `Member(name)`, `Each` and `Index(n)`, `parse` reads the
@@ -729,7 +729,7 @@ would change the matching path, and was not done for a message.
 **1f as built, 2026-11-28.** `json-parse-native.project.json` reads design 40's JSON lines with a
 `json` match naming the seven fields and writes the template configuration's `record` and
 `field` events from them, `host` under an `exists`, the one field only every third line has.
-`JsonParseParityTest` holds it to Jackson's records from bytes and from a string, as it holds the
+`TestJsonParseParity` holds it to Jackson's records from bytes and from a string, as it holds the
 template one, and it was the same on its first run: names, order, decoded strings and numbers as
 their text. `JsonParseBenchmark` gains `shapeshifterNativeBytes` and `shapeshifterNativeString`
 beside the template rows, and the xmlbench module the formats module as a test dependency.
@@ -934,7 +934,7 @@ since nothing reads Parquet today to be compared with (§5): the phase's reading
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
 | 2a | **The spike.** `parquet-hadoop` read through an `InputFile` over the buffer the engine holds, no Hadoop `FileSystem`, on `stroom-hadoop`'s non-transitive classpath; what it then lacks found and named, each class added deliberately rather than by turning transitivity on. `parquet_cities`' three rows read in a test. Kept only if it reads them: otherwise the finding comes back here, since it reopens the library. **Built 2026-11-29** (below) | a new `stroom-shapeshifter-formats-parquet` module, the version catalogue | the test reading the three rows; the dependency report diffed |
-| 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `EveryVariantTest`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses. **Built 2026-11-29** (below) | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
+| 2b | **The model.** `MatchExpression.Native.Parquet(Route select, List<String> fields)`, read and written, checked by `TestEveryVariant`; no `select` is each row (PQ1). The compiler's demand (1b) gives the reader the columns the template uses. **Built 2026-11-29** (below) | config (GWT compiles it), engine | config and engine `check`, the GWT compile |
 | 2c | **The reader.** Row groups in turn, each row a record, only the columns demanded read (ruling 11's projection, which is what Parquet is for); nested groups maps, repeated fields lists, the route walked within each row as JSON's is; the kinds of §2b with PQ2's spelling of what they cannot hold; no group 0 and no place in the input (ruling 2: no bytes are "this record"); a file it cannot read `UNREADABLE` once and `END` (PQ3). **Built 2026-11-29** (below) | the new module only | its tests, against the `Records` contract case by case, as 1c's were |
 | 2d | **Registered where compiles happen**, beside JSON in the pipeline's `FormatRegistry`, so a parquet template runs in a pipeline, in stepping and in the editor's Run. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | a parquet project through the parser and through `preview` |
 | 2e | **The fixtures.** `parquet_cities` rewritten to today's model, its input and golden as they are (fixed: they are the fixture), and un-skipped; two new ones, a nested file (a struct and a list column, the list dispatched to a `record` mode) and one of the logical types PQ2 spells, each input made by a generator test kept beside it and each golden checked by hand. Where they run is PQ4. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
@@ -1120,7 +1120,7 @@ multiplication is exact now, and its overflow is that integer.
 
 Writing the generator caught an error of mine, not the reader's: a half is stored
 little-endian, which the reader already reads. Each golden was checked by hand against what
-the generator wrote. The 54 configurations `ProjectReaderTest` round-trips are now 57, since the
+the generator wrote. The 54 configurations `TestProjectReader` round-trips are now 57, since the
 three Parquet projects are read now.
 
 **2f as built, 2026-11-29.** Parquet is a kind like json in the editor. The match editor's
@@ -1190,7 +1190,7 @@ entities, no entity expansion past the predefined five, so a document that decla
 
 | Step | What | Where it bears | Gate |
 |---|---|---|---|
-| 3a | **The model.** `MatchExpression.Native.Xml(Route select, List<String> fields)`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}`, through `MatchJson`'s helpers as json's and parquet's are; the route grammar as X3 rules it; `binary()` as X6 rules it. `EveryVariantTest`, and the editor's sealed switches told of it as 2b told them of parquet (shown, not offered). **Built 2026-11-29** (below) | config (GWT compiles it), engine, `MatchKind` | config and engine `check`, the GWT compile, client tests |
+| 3a | **The model.** `MatchExpression.Native.Xml(Route select, List<String> fields)`, written `"xml"` bare or `{"xml": {"select": ..., "fields": [...]}}`, through `MatchJson`'s helpers as json's and parquet's are; the route grammar as X3 rules it; `binary()` as X6 rules it. `TestEveryVariant`, and the editor's sealed switches told of it as 2b told them of parquet (shown, not offered). **Built 2026-11-29** (below) | config (GWT compiles it), engine, `MatchKind` | config and engine `check`, the GWT compile, client tests |
 | 3b | **The reader.** `formats.xml.XmlFormat`, the sub-package's one public class (ruling 3). The documents in turn (X4); the route walked within each; an element a map as X2 rules; only the fields named built, every other subtree skipped unbuilt as 1c skips JSON's; group 0 as X5 rules, made only when demanded (1b); where the record lies as byte offsets; a document it cannot read `UNREADABLE` with the parser's reason and place, then `END`. **Built 2026-11-29** (below) | the formats module, the catalogue if X1 is Woodstox | its tests, against the `Records` contract case by case, as 1c's and 2c's were |
 | 3c | **Registered where compiles happen**, beside JSON and Parquet in `ShapeshifterFormats.REGISTRY`; the engine's tests already take the formats module (P5), so XML's fixtures run in the corpus, not elsewhere. **Built 2026-11-29** (below) | `stroom-shapeshifter-pipeline` | an xml project through the parser and through `preview` |
 | 3d | **The fixtures** (ruling 7: beside, not instead). Native twins of `xml_to_json` and `win_sec_xml` against the same goldens; `xml_in_json_string`'s twin, its string dispatched to an `xml` mode where 1e left it to the byte path; and the phase's reason, a fixture with CDATA, a comment, an entity reference and a namespace prefix inside the values, whose golden a regex configuration does not produce. Each new golden checked by hand. **Built 2026-11-29** (below) | test resources, the ledger, the README | the corpus |
@@ -1353,7 +1353,7 @@ each new fixture's ids are now its own.
 reader registered, beside `win_sec_xml`, its regex twin. `XmlParseBenchmark` gains
 `shapeshifterNativeBytes` and `shapeshifterNativeString` over design 13's corpus, through
 `xml-parse-native.project.json`: each `record` a record, its `data` children a list a body walks
-with `for-each` and `get`, writing the template configuration's events. `XmlParseParityTest` holds
+with `for-each` and `get`, writing the template configuration's events. `TestXmlParseParity` holds
 the two new rows to Xerces's events, as it holds the other six, and they were the same on their
 first run.
 

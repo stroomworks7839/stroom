@@ -499,7 +499,7 @@ Two mechanisms, both cheap, neither on the hot path:
 
 **Swept 2026-08-27, after E28.** The rule above says what absence *should* do; nothing checked
 that every instruction did it, and one did not. The whole library is now swept in one test
-(`AbsentAndMalformedValuesTest`): each value-producing instruction over a present value, an
+(`TestAbsentAndMalformedValues`): each value-producing instruction over a present value, an
 absent one and a malformed one, both written and bound and read back, with the absent record
 sitting *between* two that have values so a stale read has something to be stale with. Two
 rules, which are one rule from either side — an instruction with nothing to say **writes
@@ -707,7 +707,7 @@ drift on untouched rows before reading any moved one.
 | `comparison` | §8's strict rule: two `Bytes` still comparing as strings (the corpus-safety half), cross-kind without a cast reading false, `as: "number"` making the same pair compare numerically, a failed cast reading false, absent sorting last in both directions; plus legacy `greater-than` reading as its `gt`+`as:number` alias unchanged, legacy `equals` against a typed counter (`__match_count`) surviving its `as:string` alias, and the uncast-against-typed-literal lint firing | new |
 
 The catalogue's contract is unchanged: byte-identical to Saxon run live, engine messages clean,
-and each case amplifiable under `CaseAmplifierTest` before it earns a benchmark row. The
+and each case amplifiable under `TestCaseAmplifier` before it earns a benchmark row. The
 `dates` case is the one to write first if only one gets written — it is the gap the matrix
 predicted a production configuration would hit first.
 
@@ -785,7 +785,7 @@ a missing marker, `format-number`'s ordinary pictures and one documented edge. C
 day: Java's long division wraps its single unrepresentable case silently — `MIN_VALUE / -1`
 is `MIN_VALUE`, a negative "answer" for a positive quotient, the plausible wrong number §11
 exists to prevent — where the exact folds get an `ArithmeticException` to catch; `divide`
-now guards the pair and promotes, pinned in `TransformsTest` beside its modulus twin (which
+now guards the pair and promotes, pinned in `TestTransforms` beside its modulus twin (which
 has a long answer, 0, and keeps it). Phase 1's hand-forward completed: the instructions that
 first bind non-`Bytes` are `number` and the nine arithmetic ops (`Integer`/`Double`), the three
 predicates (`Bool`) and `string-length` (`Integer`); every store reader routes through
@@ -819,7 +819,7 @@ any of them, which is why every golden held and also why no gate would ever have
 The aliases now spell the legacy rule out in existing vocabulary — `not-equals` is
 `not(eq(...))`, an empty literal becomes an `exists` test, `ref-equals` carries its
 both-absent case as an explicit disjunct — and all four truth tables are pinned in
-`CompareSpineTest`, including the proof that the new spellings do **not** inherit the old
+`TestCompareSpine`, including the proof that the new spellings do **not** inherit the old
 rule. Verified beside it: the unsigned byte comparison (signed would say é < m), the exact
 `Integer`/`Integer` path above 2^53, cast identity on already-`Bytes` strings (no allocation on the
 guard path), literal JSON typing round-tripping `Whole` against `Fractional`, and the lint
@@ -875,7 +875,7 @@ doubles (approximation is a double's whole job, truncation kept so the two numer
 agree) and the exact reading returns absent when a long cannot hold it, `format-date`'s
 `epoch-millis` rendering absent with it — the same refusal as a `Double` too wide. Second,
 the ISO rendering spent its field width on the sign: year −44 rendered `-044`, malformed;
-the sign now writes outside the width. Both pinned in `TypedValueTest`. Verified beside
+the sign now writes outside the width. Both pinned in `TestTypedValue`. Verified beside
 them: `floorDiv`/`floorMod` handle negative epoch millis correctly; the resolver's failures
 inside pattern extraction all land in the absent path; `Instant` values in stores render
 ISO through every reader. Three behaviours recorded as deliberate rather than accidental:
@@ -947,20 +947,20 @@ fixtures needed only the version bump with `"dispatch": "lax"` pinned first (the
 two-defaults trap, §15). All four goldens byte-identical at version 5; the challenger's one
 explicit `start: 0` became `start: 1` and holds Saxon parity; the bump warning is gone from
 all five and `MigrationWarningCheck` pins that permanently. The planned keep-one-at-v4
-fixture is satisfied by `DiagnosticsTest` instead, which pins the 0-based reading directly at
+fixture is satisfied by `TestDiagnostics` instead, which pins the 0-based reading directly at
 version 4 — the engine's own rule that what fixtures cannot reach is tested directly.*
 
 *The §16 sweep, ruling by ruling: (1) instructions-not-expressions is structural — no
-expression parser exists — with the vocabulary pinned by `TransformsTest` and
-`EveryVariantTest`; (2) the version gate by `DiagnosticsTest` from both bases plus the
+expression parser exists — with the vocabulary pinned by `TestTransforms` and
+`TestEveryVariant`; (2) the version gate by `TestDiagnostics` from both bases plus the
 XPath edge, and now by the migration itself; (3) strict comparison, the `as`-casts, the
-`eq`–`ge` naming and the aliases with their absent rule by `CompareSpineTest` and the
+`eq`–`ge` naming and the aliases with their absent rule by `TestCompareSpine` and the
 `comparison` case; (4) **tokenize-binds-a-sequence is the sweep's one open item — it awaits
 design 16's sequence store, deliberately, and is recorded here rather than skipped**;
 (5) the parameter deferral needs no test beyond `Shapeshifter.run`'s unchanged signature;
-(6) the diagnostics by `DiagnosticsTest`, with E25 as the field evidence; (7) the `Instant`
-by `TypedValueTest`, `DatesTest` and the `dates` case; (8) the `Double` rendering by
-`TypedValueTest` and the `value_types` case against Saxon live.*
+(6) the diagnostics by `TestDiagnostics`, with E25 as the field evidence; (7) the `Instant`
+by `TestTypedValue`, `TestDates` and the `dates` case; (8) the `Double` rendering by
+`TestTypedValue` and the `value_types` case against Saxon live.*
 
 *Audited 2026-08-26, diff-scoped, landed as `c41f182de6`. One inconsistency found and
 fixed, created by the phase's own discovery: once an omitted start means "from the

@@ -9,7 +9,7 @@ an RE2-style core, which is this engine's architecture too ([D27](../../../../..
   Licence:  BSD-2-Clause (below)
 
 Converted by `tools/convert-oniguruma-corpus.py` into `oniguruma.cases`, the line-based form
-read by `OnigurumaCorpusTest`. What the Rust corpus cannot provide, this one can: Oniguruma is
+read by `TestOnigurumaCorpus`. What the Rust corpus cannot provide, this one can: Oniguruma is
 a backtracking engine, so its suite is dense in exactly the constructs of the fancy tier —
 backreferences, lookaround, atomic groups — with expected spans as **byte offsets over
 UTF-8**, which is this engine's native coordinate system.
@@ -18,7 +18,7 @@ The dialect is Ruby's, so the conversion compiles every case under MULTILINE (`^
 always line anchors there) and drops, with a printed tally, only the cases whose *spelling*
 this parser would silently misread — Oniguruma-only escapes such as `\O`, `\h`, `\g<...>` and
 `\c`, which this dialect reads as literals. Cases the engine merely refuses stay in, and
-`OnigurumaCorpusTest` counts the refusals by reason, so the scope boundary is reported rather
+`TestOnigurumaCorpus` counts the refusals by reason, so the scope boundary is reported rather
 than filtered away. Cases that compile but disagree for a *documented dialect reason* are
 listed in `ignore`, one line each with the reason — the fancy-regex project maintains the same
 file for the same corpus.

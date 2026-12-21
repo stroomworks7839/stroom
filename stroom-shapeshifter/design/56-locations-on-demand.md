@@ -327,7 +327,7 @@ threads as before (`FilterRun`'s worker does all the instrument's work). It foun
 
 | Id | Finding | Outcome |
 |---|---|---|
-| L1-1 | Older (L2-6): a record a reader cannot place, among records it can (an XML record whose start `Utf8Reader` cannot answer), closing at the top level forgot up to the read position; over an input read once, the records after it that began behind that checkpoint were placed at −1 | fixed: a match with no place forgets nothing; `InputLocationsTest.aRecordWithNoPlaceForgetsNothing`, failing before |
+| L1-1 | Older (L2-6): a record a reader cannot place, among records it can (an XML record whose start `Utf8Reader` cannot answer), closing at the top level forgot up to the read position; over an input read once, the records after it that began behind that checkpoint were placed at −1 | fixed: a match with no place forgets nothing; `TestInputLocations.aRecordWithNoPlaceForgetsNothing`, failing before |
 | L1-2 | `Instrument`'s timing javadoc did not say an instrument that reports no attempts is never called | fixed |
 | L1-3 | §6's L1 said one array indexed by depth | fixed: a note there |
 | L1-4 | Nothing pinned `InputLocations` asking for no attempts; the engine test exercises one root path | the first fixed (`reportsNoAttempts`); the second stands, the single `stopTiming` site being covered and a missed `startTiming` site harmless |

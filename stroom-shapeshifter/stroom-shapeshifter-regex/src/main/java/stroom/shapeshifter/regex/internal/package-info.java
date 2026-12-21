@@ -14,18 +14,21 @@
  * limitations under the License.
  */
 
-/**
- * The machinery, none of it API: {@code Parser} and {@code Lowering} produce {@code Hir},
- * which compiles to one of the executable forms — a {@code Plan} for one-pass patterns, an
- * {@code Nfa} for the rest, a {@code NodeTree} for the fancy tier and the ambiguous patterns
- * it runs first for (D31/D32).
- *
- * <p>Four machines execute them: {@code PlanRunner} (a straight-line scan), {@code PikeVm}
- * (the linear-time simulation and the guarantee), {@code Backtracker} (bounded, retired from
- * the default path, kept as a differential witness) and {@code FancyBacktracker} (unbounded
- * with a step budget, the tree's structural fallback). Every engine must give identical
- * answers — {@code DifferentialTest} and the corpus suites hold them to it — and shared
- * semantics live in one place each: assertions in {@code Words}, UTF-8 stepping in
- * {@code Utf8}, length and anchor facts in {@code Analysis}.
- */
+/// The machinery, none of it API: [Parser] and [Lowering] produce [Hir], which compiles to one of
+/// the executable forms, a [Plan] for one-pass patterns, an [Nfa] for the rest, a [NodeTree] for
+/// the fancy tier and the ambiguous patterns it runs first for (D31, D32).
+///
+/// Four machines execute them: [PlanRunner] (a straight-line scan), [PikeVm] (the linear-time
+/// simulation and the guarantee), [Backtracker] (bounded, retired from the default path, kept as
+/// a differential witness) and [FancyBacktracker] (unbounded with a step budget, the tree's
+/// structural fallback). Every engine must give identical answers, which `TestDifferential` and
+/// the corpus suites hold them to, and shared semantics live in one place each: assertions in
+/// [Words], UTF-8 stepping in [Utf8], length and anchor facts in [Analysis].
+///
+/// The module's three packages use one another (design 55 K5): this one uses the public
+/// package's flags, encodings and exceptions and lowers the composition layer's matcher tree;
+/// the public package's `BytePattern` and `ByteMatcher` compile and run through this one, and
+/// `BytePattern` compiles a composition's matcher tree; and the composition layer compiles to a
+/// `BytePattern` with the public flags and encodings, and explodes a tree through [Explode].
+
 package stroom.shapeshifter.regex.internal;

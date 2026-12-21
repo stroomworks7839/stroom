@@ -14,21 +14,13 @@
  * limitations under the License.
  */
 
-/**
- * The matching primitives: what a match produces, and the pieces everything that makes one
- * shares.
- *
- * <p>{@code MatchResult} is what any match produced — the groups, how far the cursor moves,
- * where the match began. {@code Splitter} splits on a delimiter with quoting and escaping, the
- * CSV problem generalised. {@code BinaryCasts} reads a labelled group's bytes as its cast says.
- *
- * <p><b>It depends on nothing above {@code value}</b> but the formats' seam, which is what makes
- * it a layer of primitives rather than a stage of the pipeline. The run reaches in for results.
- *
- * <p>Until 2026-09-10 it held three more things — the compiled step vocabulary, the pass that
- * built it and the interpreter that ran it. Four layers in one package, which is why the step
- * vocabulary looked stuck here behind a package cycle; it was not, and they moved to
- * {@code graph}, {@code compile} and {@code exec}, where design 38 retired them: the pattern
- * tree and the match sequence compile to the regex library instead.
- */
+/// What a match produces, and the pieces the run makes one with.
+///
+/// [MatchResult] is what any match produced: the groups, how far the cursor moves, where the match
+/// began. [Splitter] splits on a delimiter with quoting and escaping, the CSV problem generalised.
+/// [BinaryCasts] reads a labelled group's bytes as its cast says (design 38 §3, D56).
+///
+/// It uses the values, the encodings, the formats' seam (a result's verbatim record) and the
+/// model; only the run uses it.
+
 package stroom.shapeshifter.engine.match;

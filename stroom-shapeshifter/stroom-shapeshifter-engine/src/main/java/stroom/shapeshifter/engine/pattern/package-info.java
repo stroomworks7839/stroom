@@ -20,6 +20,7 @@
 /// says what a pattern is for whoever is writing one.
 ///
 /// It depends on the configuration, the regex library and the encodings alone; the compiler
-/// uses it.
+/// uses it, and the pipeline's resource uses its print, explode and introspection for the
+/// editor.
 
 package stroom.shapeshifter.engine.pattern;

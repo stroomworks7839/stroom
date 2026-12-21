@@ -188,7 +188,7 @@ ruling, 2 partly, 6 have no code to agree; 6 statuses were corrected (23/Ph2-par
 | S1-3 | **Every run in Stroom is a watched run.** `ShapeshifterReader` hands the run `InputLocations` as its instrument, and a run with any instrument opens the watched window, which allocates a new array at every refill and makes groups slices of it: a value kept in a collection holds a whole window. Memory is then bounded by `max_sequence_entries` × `buffer_size`, not by either alone; and the benchmarks, which run unwatched, measure a path Stroom does not take. Joins 37/§5-compaction, open since design 37. | review; code read |
 | S1-4 | *Not reproduced (1f).* **Over an input read in order, the line index holds every byte from the outermost open match on**: a stream root whose one match spans the input makes it hold the input whole. Sampled at every event of a real run over 4 MiB, a text root and a JSON stream root each hold under two spacings: the document's own match is not held open. `TestLineIndex.aRunOverAnInputReadOnceHoldsNoMoreThanAWindowAndASpacing` pins it. | review |
 | S1-5 | *Accepted and documented (W5).* **Over a stored part, the line index keeps a checkpoint every 256 KiB for the whole input**: 24 bytes each, about 100 MB for a terabyte. Bounded per input, not by the window. | review |
-| S1-6 | *Not reproduced (1f).* **The encoding sniff sees what one read returns**, about 100 bytes under Stroom's processor (its preview), not the 8 KiB window the sniffer is built for. The preview stream cannot be marked, so the parser buffers it, and `BufferedInputStream` reads on while the stream under it has bytes available: a byte at offset 303 is seen. A producer with nothing available is not waited for, as 32/Ph3-a ruled. `TestShapeshifterReader.theSniffSeesPastStroomsPreview` and `CompiledProjectsTest.theSniffDoesNotWaitForMoreThanIsThere` pin both. | review |
+| S1-6 | *Not reproduced (1f).* **The encoding sniff sees what one read returns**, about 100 bytes under Stroom's processor (its preview), not the 8 KiB window the sniffer is built for. The preview stream cannot be marked, so the parser buffers it, and `BufferedInputStream` reads on while the stream under it has bytes available: a byte at offset 303 is seen. A producer with nothing available is not waited for, as 32/Ph3-a ruled. `TestShapeshifterReader.theSniffSeesPastStroomsPreview` and `TestCompiledProjects.theSniffDoesNotWaitForMoreThanIsThere` pin both. | review |
 | S1-7 | **Engine messages reach Stroom with no line or column.** D10 required them; design 21 said unlocated messages stop being acceptable at its phase 3. Events are located; messages are not, and come after all the events. The ledger's "holds" was wrong. | chapter; 00/D10-b's row |
 | S1-8 | **Under `auto`, input that is not UTF-8 is read as UTF-8 without a word, and its bytes reach the output as U+FFFD.** 32 §6 ruled the UTF-8 fallback; the sniffer reports that it guessed and the parser element ignores it; D38's licensed deviation lets a scan match the bytes, and the output replaces them. D38 says bytes treated as characters they are not must only ever be an explicit, logged step. | chapter |
 | S1-9 | **After a FATAL the parser element leaves the document unfinished**: no `endDocument`, open elements unclosed. Stroom's error receivers record a FATAL and carry on, so the next element is handed half a document. | chapter |
@@ -220,7 +220,7 @@ does not block), 23/Ph2-parity, and 15/Dec1 (an encoding the runtime lacks, whic
 Fixed: `EncodingSniffer`'s javadoc ("nothing uses this yet", §6 "open"), `SourceConfig`'s
 `encoding`, the editor's help for *Max sequence entries* (per declaration; it is run-wide), the
 pipeline module's README (run to a buffer and parse it). Still to fix: `InputLocations`' javadoc
-(the post-run resolver), `SaxEventSink`'s parse-and-forward comment, `StreamedInputTest`'s held
+(the post-run resolver), `SaxEventSink`'s parse-and-forward comment, `TestStreamedInput`'s held
 output comment, `TestJsonFormat`/`TestXmlFormat`'s `aStreamNotOverMemoryIsReadWhole`, and the
 declaration form's help (`stream`, now `bytes`; slice 2).
 
@@ -250,7 +250,7 @@ declaration form's help (`stream`, now `bytes`; slice 2).
   `TraceRecorder` does. `Run.keepsWindow` and `Level`'s `traced` ask it rather than whether the run
   is watched at all, so `InputLocations`, which wants only where matches lie, no longer makes a run
   in Stroom keep window slices, report groups or place captures. Pinned by `TestRun`'s
-  `onlyATracedRunKeepsItsWindow` and `InstrumentTest`'s untraced recorder; a mutant counting any
+  `onlyATracedRunKeepsItsWindow` and `TestInstrument`'s untraced recorder; a mutant counting any
   instrument as tracing (the old rule) is caught.
 - **1c, W3.** `SaxEventSink.end()` closes an open attribute and each open element, starts the
   document where nothing was written, and ends it; `ShapeshifterReader` ends either sink after the
@@ -259,7 +259,7 @@ declaration form's help (`stream`, now `bytes`; slice 2).
   unmatched content where it begins, skipped content and a full-window FATAL at their record, and
   otherwise the innermost running match. `InputLocations` places each message as it is said,
   before the line index forgets the line, and the reader and the filter report it there. The
-  chapter's messages now carry a line and column; `TestShapeshifterReader` and `FilterRunTest` pin
+  chapter's messages now carry a line and column; `TestShapeshifterReader` and `TestFilterRun` pin
   a body's message at its match.
 - **1e, W2.** Where `auto` sniffs and falls back to UTF-8 over a window that is not, the reader
   says so once, naming the first such byte and its offset (`EncodingSniffer.firstInvalidUtf8`,
@@ -268,7 +268,7 @@ declaration form's help (`stream`, now `bytes`; slice 2).
 - **Found writing 1e's example (S1-10, fixed).** The sniffer took a lead byte near the window's
   end for a character the edge cut, without looking at the bytes that were there: Latin-1's
   "café\n" was valid UTF-8 to it, its 0xE9 "continued" by a newline. A sequence is now cut by the
-  edge only where every byte present continues it. `EncodingSnifferTest` pins it; its comments
+  edge only where every byte present continues it. `TestEncodingSniffer` pins it; its comments
   saying design 32 §6 was unruled are corrected.
 - The gate: eight modules green, 2,895 tests; Checkstyle clean but for `Body.java`'s length,
   2,086 lines at the last commit too. Stories: 347 of 351 at load 14, the four failures timeouts
@@ -314,8 +314,8 @@ by the bytes read a thousand events into an element on no route); 52/§10.10-a
 `TestShapeshifterFilter`: a configuration found by `${feed}`, and a document left open abandoned
 with its warning, both ways; `ModulePipelines` now finds documents by name and hands the
 elements the holders; the golden filter test already sends two documents, its split being 100 of
-200); 23/§5.3 (`FullPipelineTest.theParserElementHandsTheEngineTheFeedsBytesAsStored`); 19/Ph0-b
-(`EncodedInputTest.aRawTemplatesDelimiterIsEncodedAsItsInputIs`); 23/Ph1-lines and 32/Ph3-a (under
+200); 23/§5.3 (`TestFullPipeline.theParserElementHandsTheEngineTheFeedsBytesAsStored`); 19/Ph0-b
+(`TestEncodedInput.aRawTemplatesDelimiterIsEncodedAsItsInputIs`); 23/Ph1-lines and 32/Ph3-a (under
 S1-4 and S1-6 above); 23/Ph2-parity (W6). Each was mutated and caught.
 
 **Not tested: 15/Dec1**, an encoding this runtime has no charset for. On a full JDK every
@@ -324,7 +324,7 @@ encoding's charset resolves, so the refusals are reachable only on a runtime wit
 `--limit-modules`; a seam in the production code for it was not added.
 
 **Wording (§8.4), fixed**: `InputLocations` (rewritten in 1d), `SaxEventSink`'s note on markup
-written as text (the character sink, design 24), `StreamedInputTest`'s held-output comment, and
+written as text (the character sink, design 24), `TestStreamedInput`'s held-output comment, and
 `TestJsonFormat`/`TestXmlFormat`'s test renamed `aStreamReadOnceInOrderIsReadAsItComes` (a stream
 not over memory is read forward, `TextInput`, not held whole). The declaration form's `stream`
 help is slice 2's. The chapter also now says what Stroom keeps besides the window: the line
@@ -334,12 +334,12 @@ index, and the window a project that applies templates to a group keeps (W4 amen
 **The ledger's mutations, run.** All 81 of §8's proposed mutations were run one at a time
 against the tests their rows name, then against the mutated file's module. 77 were caught as
 proposed. The other four:
-- **22/Ph3** "survived" only because its test, `EventImageTest`, is in the pipeline module and the
+- **22/Ph3** "survived" only because its test, `TestEventImage`, is in the pipeline module and the
   first run tried the engine module alone; run where the test lives, it is caught.
 - **32/§6 and 32/§5** no longer applied as written, because the code had moved. Rewritten against
   today's code, both are caught. 32/§5's window bound now appears twice (step 1d's
   `firstInvalidUtf8` has its own), and that copy was unpinned: nothing in the pipeline hands it
-  more than a window. `EncodingSnifferTest.theFirstByteThatIsNotUtf8IsLookedForInTheWindowOnly`
+  more than a window. `TestEncodingSniffer.theFirstByteThatIsNotUtf8IsLookedForInTheWindowOnly`
   now pins it.
 - **50/S18 in `TypedValue.Stream.slice`** survived because `TestStream`'s `slice(-1, 2)` is on a
   stream at byte 0, where the constructor refuses the same thing. The check matters for a stream
@@ -355,7 +355,7 @@ that fails without the fix:
 - **The full-window hint could blame the buffer for a template's fault.** The hint was chosen from
   the window's state, so a template that matched without advancing in a full window was followed
   by "Increase buffer_size". The hint is now set only where nothing matched the front of a full
-  window (`StrictDispatchTest.aZeroAdvanceInAFullWindowDoesNotBlameTheBuffer`; the docs example
+  window (`TestStrictDispatch.aZeroAdvanceInAFullWindowDoesNotBlameTheBuffer`; the docs example
   keeps the positive case).
 - **`SaxEventSink.end()` and a half-written character.** It is now dropped deliberately and said so:
   flushing it could start an element the handler never saw, or write into an attribute `end()`
@@ -482,13 +482,13 @@ for it (§10.7).
 | # | Fault | Fix |
 |---|---|---|
 | S3-3 | **A condition reading `matchCount` after its parent's body had dispatched read the last count of that dispatch, not the parent's.** A level counts in the one match frame and left its own last count there. | Each level, of bytes, of a stream and of records, puts its parent's match frame back as it leaves. `TestConditions#conditionsReadTheParentsCountAfterItsBodyHasDispatchedElsewhere`; mutant caught. |
-| S3-4 | **Classify ignored a template's match limits** over bytes, which a mode of records applies. | W8: applied as records do. `StrictDispatchTest#classifyAppliesMatchLimits`; each of max, only and min's mutant caught. |
-| S3-5 | **Under lax, what a consuming template searched past was dropped without a word**, though the chapter (and D34) say a skip is reported. | W9: reported as any skip is, under the same `ignore_errors`. `StrictDispatchTest#laxReportsWhatAnEaterSkips`, at the input's level and one nested in a match; both mutants caught. |
-| S3-6 | **Under any, a consuming template's body never ran**: its match was cut out, and nothing more. | It runs, as under every other dispatch. `StrictDispatchTest#underAnyAnEatersBodyRuns`; mutant caught. |
-| S3-7 | **A template counting its parent's place was reported short of its `min_match` at a parent's match where it was no candidate.** | The minimum is judged only where the template was tried. `OnlyMatchTest#ofTheParentsCountItsMinimumIsJudgedOnlyWhereItWasTried`; mutant caught. |
-| S3-8 | **Match limits on a consuming template were taken and ignored**, and a `min_match` there always failed: an eater's matches do not count. | Refused at compile, any limit but the unlimited default. `StrictDispatchTest#eatersTakeNoMatchLimits` replaces `eatersAreExemptFromMatchLimits`, which pinned the old acceptance; `TestLevel#anEaterRunsItsBodyAndCountsNothing` drops its limit. |
+| S3-4 | **Classify ignored a template's match limits** over bytes, which a mode of records applies. | W8: applied as records do. `TestStrictDispatch#classifyAppliesMatchLimits`; each of max, only and min's mutant caught. |
+| S3-5 | **Under lax, what a consuming template searched past was dropped without a word**, though the chapter (and D34) say a skip is reported. | W9: reported as any skip is, under the same `ignore_errors`. `TestStrictDispatch#laxReportsWhatAnEaterSkips`, at the input's level and one nested in a match; both mutants caught. |
+| S3-6 | **Under any, a consuming template's body never ran**: its match was cut out, and nothing more. | It runs, as under every other dispatch. `TestStrictDispatch#underAnyAnEatersBodyRuns`; mutant caught. |
+| S3-7 | **A template counting its parent's place was reported short of its `min_match` at a parent's match where it was no candidate.** | The minimum is judged only where the template was tried. `TestOnlyMatch#ofTheParentsCountItsMinimumIsJudgedOnlyWhereItWasTried`; mutant caught. |
+| S3-8 | **Match limits on a consuming template were taken and ignored**, and a `min_match` there always failed: an eater's matches do not count. | Refused at compile, any limit but the unlimited default. `TestStrictDispatch#eatersTakeNoMatchLimits` replaces `eatersAreExemptFromMatchLimits`, which pinned the old acceptance; `TestLevel#anEaterRunsItsBodyAndCountsNothing` drops its limit. |
 | S3-9 | **A body's read of a name only the conditions' `let` binds compiled, and read nothing at every match.** | Refused at compile, unless the body binds the name itself. `TestConditions#aLetBindsNamesItsTestReadsWhichAreItsOwn` now asserts the refusal where it asserted the empty read. |
-| S3-10 | **The strict-dispatch lint missed the default mode at the root** (00/D36-e): with no document dispatch, the input goes to the default mode at the source's dispatch, which the lint did not count, as the `any` lint does. | Counted. The warning now says "a mode dispatched strict or lexer". `StrictDispatchTest#lineAnchoredPatternsInTheDefaultModeAtTheRootDrawAWarning`. |
+| S3-10 | **The strict-dispatch lint missed the default mode at the root** (00/D36-e): with no document dispatch, the input goes to the default mode at the source's dispatch, which the lint did not count, as the `any` lint does. | Counted. The warning now says "a mode dispatched strict or lexer". `TestStrictDispatch#lineAnchoredPatternsInTheDefaultModeAtTheRootDrawAWarning`. |
 | S3-11 | **A record template not at its parent's place was traced as a failed attempt at every record** (51/§11.4-4c-4); a byte level neither tries nor traces it, as 4c-1 rules. | Not tried, not traced. `TestLevel#aTemplateNotAtItsParentsPlaceIsNotTraced`; mutant caught. |
 
 ### 10.3 Rulings
@@ -505,9 +505,9 @@ for it (§10.7).
 
 Tests: 35/EqualsRetired and 17/R3 (`TestMatchJson#theRetiredComparisonSpellingsAreRefused`, the
 string-equality trio and the numeric aliases), 39/D56-b (`TestPatternJson#aMatchPartIsOneOfFour`),
-39/§3 (`TestPatternJson#aReadNeedsItsCast`), 41/§6-a (`PatternTreeTest#aBareTagCompilesToALiteral`),
-50/S16 (`PatternTreeTest#aLengthTakenBelowNothingFailsTheMatch`), 51/§11.4-4c-3's eater half
-(`OnlyMatchTest#ofTheParentsCountAnEatersMatchIsNoPlace`), 4d-1 (`TestConditions#underAnyInheritedFromTheSourceConditionsAreWarnedOf`,
+39/§3 (`TestPatternJson#aReadNeedsItsCast`), 41/§6-a (`TestPatternTree#aBareTagCompilesToALiteral`),
+50/S16 (`TestPatternTree#aLengthTakenBelowNothingFailsTheMatch`), 51/§11.4-4c-3's eater half
+(`TestOnlyMatch#ofTheParentsCountAnEatersMatchIsNoPlace`), 4d-1 (`TestConditions#underAnyInheritedFromTheSourceConditionsAreWarnedOf`,
 a document dispatch that inherits any, and the default mode at the root), 4d-5
 (`#underAnyWhatASiblingWritesToItsOwnNamesIsNotWarnedOf`, a loop's `as` and a parameter), 4d-6
 (`#underAnyASiblingWritingSeveralNamesIsOneWarningNamingThemAll`) and 4d-7
@@ -520,7 +520,7 @@ Wording: `Condition.Compare`'s javadoc no longer names the retired spellings as 
 `Conditions`' javadoc says the template's own captures, declarations and parameters are not
 read, and the `let`'s names not by the body (51/M9); `CompiledProjects` no longer names the
 deleted `CompiledStep.Regex`; the fixtures README says `ne` and `gt`; a DS3 import message drops
-its "see E18/E20"; `EngineBehaviourTest`'s recursion test no longer names the `__rec_` prefix; and
+its "see E18/E20"; `TestEngineBehaviour`'s recursion test no longer names the `__rec_` prefix; and
 `TestConditions`' comments say conditions, not where.
 
 ### 10.5 Status corrections
@@ -552,7 +552,7 @@ fix in §10.2 has its own mutant as well, all caught.
 `/code-review` of the slice found four faults and four slips, all fixed:
 - **S3-12:** the refusal of S3-9 refused a body that bound the name first, or read a variable another template declares, which the let hid only while it lasted. Both are accepted now (the read is judged once every declaration is known), each half pinned in `TestConditions#aLetBindsNamesItsTestReadsWhichAreItsOwn` with its mutant caught.
 - **S3-13:** S3-7 covered byte levels only: a record template the parent's count kept out was still judged short of its minimum. `TestLevel#aTemplateNotAtItsParentsPlaceHasNoMinimumThere`; mutant caught.
-- **E19 under classify**, raised by the review, is kept (W11's last sentence): `StrictDispatchTest#classifyRestartsAMatchingTemplatesListsAsAFirstMatchDoes`.
+- **E19 under classify**, raised by the review, is kept (W11's last sentence): `TestStrictDispatch#classifyRestartsAMatchingTemplatesListsAsAFirstMatchDoes`.
 - **A classify root's minimums judged per chunk**, raised by the review, led to W11.
 - Stale comments in `Frames` and `Level`, and a test's javadoc moved onto its neighbour, corrected. A loop's `as` reusing a `let` name lifts the refusal for the rest of the body, not only within the loop: kept, since the names have no scopes for the check to follow.
 
@@ -560,8 +560,8 @@ The review's per-chunk finding was put to an independent review of the whole inp
 
 | # | Fault | Fix |
 |---|---|---|
-| S3-14 | A root dispatched `any` or `classify` made results depend on the buffer. | W11: refused at compile (`RootPlanner`), said or inherited, with or without a document template; whole-buffer runs too, so a project means one thing however it runs. The chunk loop, `Body`'s chunked-root flag and its accumulation guard (design 16 Decision 7), the `any` lint's root case and the two tests of the guard are deleted. The `classify_alerts` fixture's root takes the input whole with a strict template and dispatches classify over it, its input and output unchanged. `StrictDispatchTest#anyAndClassifyAreRefusedAsTheInputsDispatch`; the chapter shows the refusal. |
-| S3-15 | A sliding window's matches depended on where it fell. | W12: `InputWindow#belowHalf`, and the stream level refills before a pass below it. `StrictDispatchTest#aRecordUpToHalfTheBufferIsMatchedWholeWhereverTheWindowFalls` and `#theWindowsEdgeDecidesNoTemplatesTurn` run each input streamed and whole and require the same; each fails without the refill. |
+| S3-14 | A root dispatched `any` or `classify` made results depend on the buffer. | W11: refused at compile (`RootPlanner`), said or inherited, with or without a document template; whole-buffer runs too, so a project means one thing however it runs. The chunk loop, `Body`'s chunked-root flag and its accumulation guard (design 16 Decision 7), the `any` lint's root case and the two tests of the guard are deleted. The `classify_alerts` fixture's root takes the input whole with a strict template and dispatches classify over it, its input and output unchanged. `TestStrictDispatch#anyAndClassifyAreRefusedAsTheInputsDispatch`; the chapter shows the refusal. |
+| S3-15 | A sliding window's matches depended on where it fell. | W12: `InputWindow#belowHalf`, and the stream level refills before a pass below it. `TestStrictDispatch#aRecordUpToHalfTheBufferIsMatchedWholeWhereverTheWindowFalls` and `#theWindowsEdgeDecidesNoTemplatesTurn` run each input streamed and whole and require the same; each fails without the refill. |
 
 A second independent review, after W11 and W12, confirmed both and found what is left: a record
 between half and all of the buffer, a record larger than the buffer whose match stops short of

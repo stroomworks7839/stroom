@@ -305,7 +305,7 @@ design), *slice 5*, or *ruled*.
 | P4-32 | The ninth check: the anchor rule sound over 71 million comparisons against the JDK; one older wrong capture of the same family: an optional part that can match empty and captures (`(?m)(^)?a`, `(\b)?a`, `()?a`) is never entered by the scan, so its group stays unset where the JDK sets it empty | fixed: the check refuses such a part; the span was always right |
 | P4-33 | The ninth check (perf, correct): of 2,131 corpus, bench and fixture patterns, one moved off the scan plan, the bench's multiline CSV row `^([^,]+),…,([^,]+)$`, whose last field may take a newline; on its newline-joined fixture the scan plan had found only the last record | left: the row now times the right answer; the benchmark reads it as such, not as a regression |
 | P4-34 | The ninth check (aside, pre-existing): compiling short patterns with nested `{2,}` over bodies that can match empty runs out of memory in the automaton's closures rather than failing with a size limit | left: a later step |
-| P4-35 | The tenth check: the optional-capture rule complete over about 59 million checks, no corpus pattern moved by it; the JDK keeps a group set by an attempt that failed at an earlier start (`(?:,(;))*b` on `,;;b`: group 1 at 1, outside the match at 3), where every engine here leaves it unset | kept, as the JDK itself answers asked from the match's start afresh; pinned in `KnownDivergenceTest` |
+| P4-35 | The tenth check: the optional-capture rule complete over about 59 million checks, no corpus pattern moved by it; the JDK keeps a group set by an attempt that failed at an earlier start (`(?:,(;))*b` on `,;;b`: group 1 at 1, outside the match at 3), where every engine here leaves it unset | kept, as the JDK itself answers asked from the match's start afresh; pinned in `TestKnownDivergence` |
 | P4-36 | The tenth check (precision): lazy optional empty-capable captures (`(^)??a`) are refused though the scan agrees with the JDK there | left: no corpus pattern has the shape, and the narrower rule was not fuzzed |
 | P4-37 | The P4-6 review: under lax, a match found past the cursor whose `advance` group ends at the cursor took nothing and was taken, the cursor never moving: `(?<=^(q?)ab)(c)` with advance 1 on `abcabc` ran for ever, whole and streamed | fixed: such a search's match is no match and out of the pass, as one at the cursor; DS3's rule, checked live |
 | P4-38 | The P4-6 review: streamed under strict, a template taking nothing listed after one the window's end decided was warned of on the provisional pass (`(\w+);` then `()`: a warning at buffers 16 to 19 the whole run never gives, or at the wrong place, deduplicating the right one away); likewise before a FATAL, strict and lax | fixed: a pass's notes are said only once it stands, dropped when it is asked again; lax, which returns at once when the end decides, needs no drop |
@@ -325,13 +325,13 @@ design), *slice 5*, or *ruled*.
 | B7 | The same check (low): the instrument would have seen one attempt per pass from a single searcher | moot with B5 |
 | P5-1 | Phase 5's Fable review: R2-5's check walked only the document's body and knew only group 0 and a name captured from it, so the input sliced, captured again by `select`, applied in a template the document calls, or handed to one as a parameter still compiled, ran whole and was FATAL streamed | fixed: `InputStreams` follows the input through captures, slices, calls and parameters to every apply-templates in the project; a test per route, each rule's mutant caught |
 | P5-2 | The review (risk): a streamed run over a source held in memory dispatched the input by `any` and now compiles no more | intended: what compiles may not depend on how the input is handed over, and the buffer decides nothing |
-| P5-3 | The review (risk): DS3 accepts any positive `bufferSize`, and one below 4 now failed migration with a message naming a JSON field | fixed: the migration raises it to 4, as the buffer decides nothing (`Ds3ImportTest`) |
+| P5-3 | The review (risk): DS3 accepts any positive `bufferSize`, and one below 4 now failed migration with a message naming a JSON field | fixed: the migration raises it to 4, as the buffer decides nothing (`TestDs3Import`) |
 | P5-4 | The review (test): P4-45's `abcd` sweep, started at 4, met no window edge | fixed: `-abcd`, so a window of 4 ends before the `d` |
 | P5-5 | The review (test): `TestConditions` lost the warning `any` gives a stream root's nested dispatch | fixed: pinned again over the input held by `bytes`, beside the refusal |
 | P5-6 | The review (nit): the refusal named no remedy for a stream root, and for an inherited dispatch pointed at the source's | fixed: its own message, naming the template, saying where the dispatch came from and offering `bytes` with a limit |
 | P5-7 | The review (nit): no test of a held input dispatched by `any`, nor of `classify` inherited over the input | fixed: both pinned |
 | P5-8 | The review (nit): no test of a 4-byte mark at buffer 4 | not needed: the engine reads UTF-8's and UTF-16's marks, three and two bytes, both pinned at 4 by the UTF-8 case and the minimum; the javadoc said UTF-32's was read, and is corrected |
-| SB-1 | The step budget's review: the larger search budget delayed the simulation's answer for an ambiguous pattern, the tree spending up to 256 steps a byte before handing over (about 68M steps on `RunLoopTest`'s 256 KiB) | fixed: a tree with the simulation behind it keeps one flat million for the search (`StepBudget.forSearch`'s `fallsBack`), as before |
+| SB-1 | The step budget's review: the larger search budget delayed the simulation's answer for an ambiguous pattern, the tree spending up to 256 steps a byte before handing over (about 68M steps on `TestRunLoop`'s 256 KiB) | fixed: a tree with the simulation behind it keeps one flat million for the search (`StepBudget.forSearch`'s `fallsBack`), as before |
 | SB-2 | The review: a lookbehind's window starts are charged nothing (fancy) or one step (tree), so `(?<=x.{0,5000})y` does some 5000 child attempts a start nearly free | open, older than the change: a constant a pattern, not quadratic in the region, since an unbounded lookbehind is refused; fix by a step a window start |
 | SB-3 | The review: the fancy engine charges a backreference a step a byte compared and the tree one step, unchecked at the charge | open, older than the change: the overshoot is one reference's length an attempt, and the next checked step throws |
 | SB-4 | The review: the search's budget grows with the region, not the starts tried, so a bounded search, each lax round and the fancy engine after a tree bailout each get a whole region's allowance | accepted: each is still bounded, at most a few times one search's |
@@ -679,7 +679,7 @@ pipeline suites. None of the 22 DS3 configurations, run as legacy and as native,
   connection phrase, so the golden had `AuthMethod` empty. It now has `SQL Server
   authentication`, which is what the input says: a defect of list order recorded in a golden, of
   E6 and E16's kind. Changed on the owner's word, 2026-12-19.
-- **Two `EngineBehaviourTest` tests pinned list order.** `late`/`early` now asserts that `early`
+- **Two `TestEngineBehaviour` tests pinned list order.** `late`/`early` now asserts that `early`
   takes the head it was named for, with no skip. The original `win_sec` configuration, kept to
   show list order stranding the Object block loudly, now reads the block: the test asserts both
   `ObjectServer` values the fixed configuration's golden has. A new test pins a tie going to list
@@ -1024,7 +1024,7 @@ guarded by a `choose` on non-empty content, as an author now writes it.
 **Docs.** The chapter on matches says what such a match now does, its example's message a
 warning.
 
-**Proof.** Regression tests in `StrictDispatchTest` per dispatch, top-level and nested; each change
+**Proof.** Regression tests in `TestStrictDispatch` per dispatch, top-level and nested; each change
 reverted (six mutants: the empty-content return, the set-aside in each of the four paths, the
 warning's once) is caught. The gate: config 67, engine 1892, format-json 58, format-parquet 90,
 format-xml 117, pipeline 452, regex 385, xmlbench 74, all passing.
@@ -1145,7 +1145,7 @@ deleted.
 
 **Ruled 2026-12-20: a budget per start position, and one for the search that grows with the
 region.** A budget per start alone was proposed first, and dropped before it was built: a search
-whose every start reads to the region's end, `(?=.*\|)` over a long line or `RunLoopTest`'s
+whose every start reads to the region's end, `(?=.*\|)` over a long line or `TestRunLoop`'s
 pinned tree, costs the square of the region and would have run for hours where it is now refused.
 Both engines take their budget from `StepBudget`: each attempt a million steps, so one
 catastrophic attempt stops in milliseconds; the search a million plus 256 a byte searched, so a

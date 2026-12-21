@@ -160,7 +160,7 @@ the caller's thread — separated from the element so the mechanics are tested w
 pipeline; the reader itself is split into a run half, callable on any thread, and a forward
 half, callable on the pipeline's; `InputLocations` takes its line starts from a counting
 stream, since a streamed input is not held to be scanned; and `ShapeshifterFilter` wires it
-with the parser's document, pool and properties. *Tests:* `FilterRunTest` — DS3's events
+with the parser's document, pool and properties. *Tests:* `TestFilterRun` — DS3's events
 through the image are Stroom's golden byte for byte (the contract is a file); a configuration
 glued after DS3 produces exactly what it produces from the file DS3 would have written (the
 exit); the locator points at the image's lines; five thousand records through a 4 KB pipe;
@@ -244,7 +244,7 @@ fatals do; processing instructions have no place in either path.
 already knows whether a configuration carries structure; when it does, the filter and the
 parser run `SaxEventSink` straight into the downstream and skip the serialise-and-parse, with
 locations resolved through event-unit spans instead of byte spans (phase 4's sweep, in the
-other currency). *Exit:* `StructuredEventsTest`'s invariant holds through both elements, and
+other currency). *Exit:* `TestStructuredEvents`'s invariant holds through both elements, and
 the re-parse is gone where it is not needed.
 
 **Phase 3 — `preserveWhitespace` — Done 2026-09-04.** *As built:* `XmlByteSink.Layout` —

@@ -116,7 +116,6 @@ public final class Nfa {
 
     final int slotCount;
     final int groupCount;
-    final boolean multiline;
 
     /// The fewest bytes any match spans; no attempt can succeed with fewer remaining.
     final int minLength;
@@ -162,7 +161,6 @@ public final class Nfa {
         final int[] subMax,
         final int slotCount,
         final int groupCount,
-        final boolean multiline,
         final int minLength,
         final ByteForm form) {
         this.form = form;
@@ -178,7 +176,6 @@ public final class Nfa {
         this.subMax = subMax;
         this.slotCount = slotCount;
         this.groupCount = groupCount;
-        this.multiline = multiline;
         boolean needsFancy = subs.length > 0;
         for (int pc = 0; pc < op.length && !needsFancy; pc++) {
             needsFancy = op[pc] == BACKREF

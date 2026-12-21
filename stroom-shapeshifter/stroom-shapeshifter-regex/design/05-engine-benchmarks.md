@@ -270,7 +270,7 @@ path may close a target off now.
   consequence of how it restores group boundaries while backtracking. Seven neighbouring shapes
   agree exactly, so this one is narrow, and no reference has been found that agrees with the JDK.
 - **Look-around sees the region, not the buffer** ([§6](#6-the-rust-regex-corpus)).
-- **Undecodable bytes split the tiers** (found 2026-08-28 by `GreedyRunRawBytesTest`, the greedy
+- **Undecodable bytes split the tiers** (found 2026-08-28 by `TestGreedyRunRawBytes`, the greedy
   mirror of the lazy-run skip's raw-bytes check). The strict engines define class
   membership as the valid encodings of members — since design 19 phase 2 all of them through
   the same `Utf8.sequences` compilation — so a byte no character can own ends a run: `(?s)(.*)é` over
@@ -335,19 +335,19 @@ outside the searched span, while this engine's region start *is* the start of th
 
 | Suite | Tests | What it covers |
 |---|---:|---|
-| `CorpusDifferentialTest` | 2 | 114 patterns × inputs against the JDK; coverage report; no early decision on partial windows |
-| `GeneratedPatternTest` | 8 | Patterns synthesised from the grammar, ~10k comparisons per seed |
-| `DifferentialTest` | 19 | Both tiers, ASCII and non-ASCII, tier-against-tier equivalence, and every shorthand against the JDK code point by code point |
-| `NestedChoiceTest` | 9 | Deep and overlapping alternation, group by group |
+| `TestCorpusDifferential` | 2 | 114 patterns × inputs against the JDK; coverage report; no early decision on partial windows |
+| `TestGeneratedPattern` | 8 | Patterns synthesised from the grammar, ~10k comparisons per seed |
+| `TestDifferential` | 19 | Both tiers, ASCII and non-ASCII, tier-against-tier equivalence, and every shorthand against the JDK code point by code point |
+| `TestNestedChoice` | 9 | Deep and overlapping alternation, group by group |
 | `StreamingTest` | 15 | Every chunking of every input agrees with the whole |
-| `Utf8ConformanceTest` | 19 | Exhaustive over the BMP for the class compiler |
-| `BytePatternTest` | 35 | Matching, rejection reasons, plan specialisation, the dialect's Unicode defaults |
-| `CombinatorTest` | 15 | Compositions compile to the same plan as the equivalent regex |
-| `RustCorpusTest` | 1 | 409 cases from the Rust `regex` corpus |
-| `OnigurumaCorpusTest` | 1 | 622 cases from Oniguruma's UTF-8 suite, 122 of them on the fancy tier |
-| `CorpusAnalysisTest` | 1 | Classifies this repository's own DS3 fixtures by tier |
-| `KnownDivergenceTest` | 4 | The remaining divergence, and the two fixed ones, pinned |
-| `ScannersTest` | 3 | The hand-written scanners the baseline benchmarks measure |
+| `TestUtf8Conformance` | 19 | Exhaustive over the BMP for the class compiler |
+| `TestBytePattern` | 35 | Matching, rejection reasons, plan specialisation, the dialect's Unicode defaults |
+| `TestCombinator` | 15 | Compositions compile to the same plan as the equivalent regex |
+| `TestRustCorpus` | 1 | 409 cases from the Rust `regex` corpus |
+| `TestOnigurumaCorpus` | 1 | 622 cases from Oniguruma's UTF-8 suite, 122 of them on the fancy tier |
+| `TestCorpusAnalysis` | 1 | Classifies this repository's own DS3 fixtures by tier |
+| `TestKnownDivergence` | 4 | The remaining divergence, and the two fixed ones, pinned |
+| `TestScanners` | 3 | The hand-written scanners the baseline benchmarks measure |
 | **Total** | **131** | |
 
 The JDK is still the oracle for the first four, which needed one addition to survive the dialect

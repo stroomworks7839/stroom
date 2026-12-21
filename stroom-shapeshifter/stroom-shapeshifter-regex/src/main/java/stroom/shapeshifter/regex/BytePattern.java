@@ -45,8 +45,8 @@ import java.util.stream.Collectors;
 /// Immutable and safe to share; obtain a [ByteMatcher] per thread to match with.
 ///
 /// ## What this slice supports
-/// - UTF-8 and ASCII input. Other encodings, and the `transcode` stage, are not built
-///       yet.
+/// - Input in UTF-8, in a single-byte table encoding, or RAW ([Encoding]). Any other
+///       encoding is the caller's to transcode first.
 /// - The RE2 subset, plus the constructs beyond it — backreferences, lookaround, atomic
 ///       groups and possessive quantifiers, `\Q...\E` and `\G` — which run on the
 ///       tree-walking backtracker ([Engine#TREE], with [Engine#FANCY] as its
@@ -75,7 +75,7 @@ public final class BytePattern {
     private final Set<Flag> flags;
 
     /// The parser's trailing-anchor conclusion, computed once from the normalised parse and
-    /// published through [#trailingAnchor()] — the mirror of the leading fact.
+    /// kept as [#trailingAnchor()] — the mirror of the leading fact.
     private final TrailingAnchor trailingAnchor;
 
     /// The maximum bytes a match can span (`Analysis.byteLength`'s upper bound, with
@@ -217,7 +217,6 @@ public final class BytePattern {
         // Factoring shared prefixes out of alternations makes patterns like (GET|POST|PUT)
         // decidable one byte at a time, so they reach tier 0 instead of the NFA.
         final Hir root = Normalise.normalise(parsed, ByteForm.of(encoding));
-        final boolean multiline = flags.contains(Flag.MULTILINE);
         final Set<Flag> copy = copyFlags(flags);
         final TrailingAnchor trailingAnchor = trailing(root);
         final int maxLength = Analysis.byteLength(root)[1];
@@ -227,7 +226,7 @@ public final class BytePattern {
         // one-pass analysis nor the tier choice below applies to it. The construct itself is the
         // author's opt-in; explain() names the engine.
         if (Analysis.fancy(root)) {
-            final Nfa nfa = NfaCompiler.compileFancy(root, groupCount, multiline, description,
+            final Nfa nfa = NfaCompiler.compileFancy(root, groupCount, description,
                     encoding);
             // The tree engine is the primary for fancy patterns (D31); the flat engine stays
             // as the structural fallback when recursion depth gives out.
@@ -243,7 +242,7 @@ public final class BytePattern {
         final List<String> warnings = merged(parseWarnings, root);
         final List<Analysis.Violation> violations = Analysis.onePassViolations(root);
         if (violations.isEmpty()) {
-            final Plan plan = PlanCompiler.compile(root, groupCount, multiline, description,
+            final Plan plan = PlanCompiler.compile(root, groupCount, description,
                     encoding);
             // \G forces the fancy path above (Analysis.fancy owns that classification),
             // so the search-start fact is false here by construction — the walk is skipped.
@@ -252,10 +251,10 @@ public final class BytePattern {
                     violations, warnings, groupNames,
                     reverseProgram(root, trailingAnchor, maxLength,
                             plan.leadingAnchor() == Hir.Kind.START_INPUT, false,
-                            multiline, description, encoding),
+                            description, encoding),
                     null, null);
         }
-        final Nfa nfa = NfaCompiler.compile(root, groupCount, multiline, description, encoding);
+        final Nfa nfa = NfaCompiler.compile(root, groupCount, description, encoding);
         // Ambiguous patterns carry the tree too: it takes the searches the bounded
         // backtracker's budget refuses, with the simulation as the linear-time fallback (D31).
         return new BytePattern(description, copy, encoding, trailingAnchor, maxLength,
@@ -263,7 +262,7 @@ public final class BytePattern {
                 violations, warnings, groupNames,
                 reverseProgram(root, trailingAnchor, maxLength,
                         nfa.startAnchor() == Nfa.ANCHOR_INPUT, false,
-                        multiline, description, encoding),
+                        description, encoding),
                 null, NodeTree.compile(
                         root, groupCount, description, encoding));
     }
@@ -326,7 +325,7 @@ public final class BytePattern {
                     List.of(), merged(parsed.warnings(), root), parsed.groupNames(),
                     reverseProgram(root, trailingAnchor, maxLength,
                             tree.startAnchor() == Nfa.ANCHOR_INPUT, movesWithSearchStart,
-                            flags.contains(Flag.MULTILINE), pattern, Encoding.UTF_8),
+                            pattern, Encoding.UTF_8),
                     engine, tree);
         }
         final BytePattern compiled = compileNfa(pattern, flags);
@@ -356,8 +355,7 @@ public final class BytePattern {
     private static BytePattern compileNfa(final String pattern, final Set<Flag> flags) {
         final Parser.Result parsed = Parser.parse(pattern, flags);
         final Hir root = Normalise.normalise(parsed.root(), ByteForm.UTF8);
-        final boolean multiline = flags.contains(Flag.MULTILINE);
-        final Nfa nfa = NfaCompiler.compile(root, parsed.groupCount(), multiline, pattern,
+        final Nfa nfa = NfaCompiler.compile(root, parsed.groupCount(), pattern,
                 Encoding.UTF_8);
         final TrailingAnchor trailingAnchor = trailing(root);
         final int maxLength = Analysis.byteLength(root)[1];
@@ -379,7 +377,7 @@ public final class BytePattern {
                         ? null
                         : reverseProgram(root, trailingAnchor, maxLength,
                                 nfa.startAnchor() == Nfa.ANCHOR_INPUT, false,
-                                multiline, pattern, Encoding.UTF_8),
+                                pattern, Encoding.UTF_8),
                 null,
                 null);
     }
@@ -450,21 +448,18 @@ public final class BytePattern {
     /// The trailing anchor the parser found — the mirror of [#leadingAnchor()], computed
     /// once from the normalised parse, so every compiled artifact carries the same conclusion.
     ///
-    /// Every match of a [TrailingAnchor#INPUT] pattern ends exactly at the region
-    /// end. A dispatching caller matching such a pattern against a buffer it knows to be a
-    /// partial view can therefore refuse an edge-touching match outright — it matched the
-    /// buffer's end, not the input's — and the search shortcuts of the end-anchor programme
-    /// (`design/06-performance-plan.md` §6) are licensed by the same fact.
-    public TrailingAnchor trailingAnchor() {
+    /// Every match of a [TrailingAnchor#INPUT] pattern ends exactly at the region end, which
+    /// licenses the end-anchor programme's search shortcut (`design/06-performance-plan.md` §6):
+    /// [ByteMatcher]'s tail window, its one reader.
+    TrailingAnchor trailingAnchor() {
         return trailingAnchor;
     }
 
     /// The maximum bytes a match can span, or [Integer#MAX_VALUE] as the "no finite
     /// bound" sentinel — the other half of the tail-window licence ([#trailingAnchor()]):
-    /// a pattern qualifies for the end-anchored jump only when both facts hold, and a caller
-    /// (or fixture) can check the qualification instead of assuming it. The same static-length
-    /// reasoning the JDK applies to lookbehind, published rather than re-derived.
-    public int maxLength() {
+    /// a pattern qualifies for the end-anchored jump only when both facts hold. The same
+    /// static-length reasoning the JDK applies to lookbehind.
+    int maxLength() {
         return maxLength;
     }
 
@@ -487,14 +482,13 @@ public final class BytePattern {
                                       final int maxLength,
                                       final boolean inputAnchoredAtStart,
                                       final boolean anchorsToSearchStart,
-                                      final boolean multiline,
                                       final String description,
                                       final Encoding encoding) {
         return trailing == TrailingAnchor.INPUT
                && maxLength == Analysis.UNBOUNDED_LENGTH
                && !inputAnchoredAtStart
                && !anchorsToSearchStart
-                ? Reverse.program(root, multiline, description, encoding)
+                ? Reverse.program(root, description, encoding)
                 : null;
     }
 
@@ -550,11 +544,6 @@ public final class BytePattern {
         return nfa.fancy()
                 ? Engine.TREE
                 : Engine.SIMULATE;
-    }
-
-    /// The execution tier, which is [#engine()]'s ordinal: higher means more machinery.
-    public int tier() {
-        return engine().ordinal();
     }
 
     /// Why this pattern could not use the scan plan, empty if it could.
@@ -616,16 +605,16 @@ public final class BytePattern {
                     .append(reverse.size()).append(" instructions)\n");
         }
         if (plan == null && nfa == null) {
-            sb.append("tier:    ").append(tier()).append(" (").append(engine().description())
+            sb.append("tier:    ").append(engine().ordinal()).append(" (").append(engine().description())
                     .append(", ").append(tree.nodeCount()).append(" nodes)\n");
             return sb.toString();
         }
         if (plan != null) {
-            sb.append("tier:    ").append(tier()).append(" (").append(engine().description())
+            sb.append("tier:    ").append(engine().ordinal()).append(" (").append(engine().description())
                     .append(", ").append(plan.size()).append(" ops)\n")
                     .append(plan.explain());
         } else {
-            sb.append("tier:    ").append(tier()).append(" (").append(engine().description())
+            sb.append("tier:    ").append(engine().ordinal()).append(" (").append(engine().description())
                     .append(", ").append(nfa.size()).append(" instructions)\n");
             ambiguities.forEach(v -> sb.append("         ambiguous — ").append(v).append('\n'));
             sb.append(nfa.explain());

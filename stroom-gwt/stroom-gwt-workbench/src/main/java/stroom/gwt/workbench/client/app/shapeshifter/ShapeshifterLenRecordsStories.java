@@ -36,7 +36,7 @@ import java.util.List;
 ///
 /// The stream is the story's: the list is served one row, and the stream viewer one record. The
 /// preview is served as every rung's is, so what the run makes of the bytes is the engine's to
-/// show, and is shown in `ShapeshifterResourceEndpointsTest` and `TestStreamSamples`, where the
+/// show, and is shown in `TestShapeshifterResourceEndpoints` and `TestStreamSamples`, where the
 /// bytes are read as stored rather than as text (design 47 §7.17).
 ///
 /// The mechanism is [Walkthrough]'s; this file is only the steps.

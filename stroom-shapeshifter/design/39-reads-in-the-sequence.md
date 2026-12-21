@@ -128,7 +128,7 @@ framing verbs and no program, and the regex library untouched.
 
 ## 6. Phases
 
-1. The verb: model, JSON, compiler, level, casts by width; `EveryVariantTest`; the
+1. The verb: model, JSON, compiler, level, casts by width; `TestEveryVariant`; the
    identical-value pin; the fixtures rewritten. One commit. Done 2026-09-17.
 2. Read: `avro_users` and `progressive` (by name) against 60, interleaved by day, a point in
    the evening.

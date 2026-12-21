@@ -144,9 +144,9 @@ declared encoding rather than letting `AbstractParser` decode it; `ShapeshifterR
 streams whatever it is given — a byte stream as it is, a reader encoded to UTF-8 a chunk at a
 time (`ReaderBytes`) — through `Shapeshifter.run`, the structured path straight into the event
 sink and the text path into the held output the output round will address; the reader's
-`runWhole` and whole-input read are deleted. *Pinned:* `EngineBehaviourTest` — a record larger
+`runWhole` and whole-input read are deleted. *Pinned:* `TestEngineBehaviour` — a record larger
 than the window is fatal, `ignore_errors` does not downgrade it, an input of exactly the window
-is not truncation, an end-anchored match is no longer special; `StreamedInputTest` — five
+is not truncation, an end-anchored match is no longer special; `TestStreamedInput` — five
 thousand records through a 4 KB window produce exactly the whole-buffer events, a reader
 produces the byte stream's events, a text configuration streams its input, a record larger
 than the window reaches the pipeline as one fatal, and the element passes bytes through

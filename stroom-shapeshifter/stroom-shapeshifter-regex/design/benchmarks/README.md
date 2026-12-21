@@ -54,7 +54,7 @@ comparable even on the same machine:
   recorded before it have no rows for them. The corpus's newly-accepted fancy patterns all
   sat in the `unsupported` category, which `PatternCorpusBenchmark` did not measure, so the
   measured categories were unchanged — first believed otherwise, corrected after checking the
-  per-category buckets in `CorpusDifferentialTest`'s report. That category has since been
+  per-category buckets in `TestCorpusDifferential`'s report. That category has since been
   renamed `fancy` and added to the benchmark, so files recorded after that commit carry a
   thirteenth `PatternCorpusBenchmark` workload that every earlier file — including
   `2026-08-19-1028` — lacks.

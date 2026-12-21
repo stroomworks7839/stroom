@@ -58,13 +58,13 @@ public final class Reverse {
     ///
     /// The `encoding` decides the byte level: placed by phase 1's audit, read since
     /// phase 3, when the table shape arrived (design/19).
-    public static Nfa program(final Hir root, final boolean multiline, final String pattern,
+    public static Nfa program(final Hir root, final String pattern,
                               final Encoding encoding) {
         final ByteForm form = ByteForm.of(encoding);
         if (!reversible(root, form)) {
             return null;
         }
-        return NfaCompiler.compileByteLevel(reverse(root), 0, multiline, pattern, form);
+        return NfaCompiler.compileByteLevel(reverse(root), 0, pattern, form);
     }
 
     private static boolean reversible(final Hir node, final ByteForm form) {

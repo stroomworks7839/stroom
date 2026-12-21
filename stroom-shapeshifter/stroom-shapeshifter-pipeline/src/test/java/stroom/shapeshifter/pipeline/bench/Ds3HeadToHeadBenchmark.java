@@ -68,7 +68,7 @@ import java.util.concurrent.TimeUnit;
 ///
 /// **Both rows end in the same serialiser.** DS3 emits SAX and shapeshifter writes bytes, so
 /// a naive pairing would compare different amounts of work. Here DS3's events go through
-/// [SaxToSink] into [XmlByteSink] — the pairing `XmlByteSinkDs3GoldenTest`
+/// [SaxToSink] into [XmlByteSink] — the pairing `TestXmlByteSinkDs3Golden`
 /// proves byte-identical to Stroom's goldens — and shapeshifter writes to the same sink.
 /// [#sink] is the floor they share: the recorded events replayed with no parsing at all, so
 /// what differs can be read off the part that differs rather than the part they have in common.

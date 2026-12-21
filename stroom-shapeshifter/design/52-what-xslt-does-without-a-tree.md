@@ -372,7 +372,7 @@ condition reading one would read the caller's: the reference check refuses it, a
 template's own captures and declarations there, and as an XSLT match pattern cannot read a template's
 parameter.
 
-The three faults were promoted. `EngineBehaviourTest` gains a dispatch's parameters passed and
+The three faults were promoted. `TestEngineBehaviour` gains a dispatch's parameters passed and
 defaulted, and that they do not tunnel; `TestRoutes` a marked element reached as a list of one, an
 unmarked map not, and the mark kept by a copy.
 
@@ -388,7 +388,7 @@ author built in a cleared or reused slot was reached as a list of one; the mark 
 so a lone child of text alone, which X2 makes plain text, was still passed over, and the rule moved
 to the parent; parameters read in `conditions` saw the caller's value, and are refused; and the
 reference check's message, and `Reads.handedOn`'s note, still said an apply's parameter binds
-nothing. `CompareSpineTest` had used a parameter as a name its conditions could read unbound, and
+nothing. `TestCompareSpine` had used a parameter as a name its conditions could read unbound, and
 now uses the document's variable.
 
 **Six mutants more, all caught:** `clear` keeping the mark (`clearKeeps`); no parent rule
@@ -485,7 +485,7 @@ S10 in the pipeline's tests.
   `data` or many; `for-each` over a record walks its members. A declared list, map or scalar may
   be read with it; a set is refused, having no one value. A value a `for-each` walks bare that is
   no collection is walked once, as XPath walks one item. The engine's tests are
-  `SequenceIterationTest`'s `each` cases; two mutants, a lone value walked no times and a map
+  `TestSequenceIteration`'s `each` cases; two mutants, a lone value walked no times and a map
   read as its members, are caught.
 
 Three frictions, not defects, each a finding for the editor:
@@ -764,7 +764,7 @@ Each step gated, reviewed and committed apart, as design 51's were.
   *Amended by design 58 (2026-12-20, K11, Q5): the reason did not cover a record the XML reader
   reads from a value inside a filter's configuration, which may hold one, and whose copy lost it
   in silence. `FilterRun` now forwards a processing instruction as it does any other event
-  (`FilterRunTest#aCopiedRecordKeepsItsProcessingInstructionThroughAFilter`), so §10.4 holds in a
+  (`TestFilterRun#aCopiedRecordKeepsItsProcessingInstructionThroughAFilter`), so §10.4 holds in a
   filter as in the parser element. The premise is also not so: the pipeline's `XMLWriter`
   (`stroom.pipeline.writer`) passes a processing instruction on; only the utility one
   (`stroom.pipeline.xml.util`) drops it. The filter's input side, `ShapeshifterFilter` and
@@ -1052,7 +1052,7 @@ That is a reference per child and a small array per element, so it is paid only 
 
 | Step | What | Proof |
 |---|---|---|
-| G3a | `children` in the model, JSON, the reference check and the editor; evaluated over a map's own order, an element's repeated name expanded | engine tests; `EveryVariantTest`; the editor's spelling |
+| G3a | `children` in the model, JSON, the reference check and the editor; evaluated over a map's own order, an element's repeated name expanded | engine tests; `TestEveryVariant`; the editor's spelling |
 | G3b | Order kept: `Pick.ordered` from the compile, the XML reader's element maps recording their children's names where it is set, copies keeping it | `s17b_interleaved` respelt with `children` and passing against Saxon; a pick not calling `children` records nothing (`TestXmlRecords`) |
 
 ### 12.5 G3a, built 2026-12-17
@@ -1070,8 +1070,8 @@ That is a reference per child and a small array per element, so it is paid only 
   copy and `children` all read; it was three private copies of `#text` and three of `@`.
 - **Tests.** `TestCompiledRefs` (an element map's attributes and text not children, a repeated
   name a child each time, an element of text alone none, a map no element's its members, a list
-  or text none); `TestElementMembers`; `TestProjections` (a JSON map's members); `DeclarationCheckTest`;
-  `EveryVariantTest`; `TestReferenceJson` (a key or default refused); the editor's spelling, and a
+  or text none); `TestElementMembers`; `TestProjections` (a JSON map's members); `TestDeclarationCheck`;
+  `TestEveryVariant`; `TestReferenceJson` (a key or default refused); the editor's spelling, and a
   second argument refused, in `BodiesTest`. Six mutants, all caught.
 - **Review, 2026-12-17.** The help and the docs said "in the order they came", which is G3b's; they
   now say grouped by name until then. `children` walks the map in place, with no list of its keys

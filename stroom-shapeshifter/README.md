@@ -192,6 +192,6 @@ repository; point it at a content export for a representative answer.
 
 ```
 ./gradlew :stroom-shapeshifter:stroom-shapeshifter-regex:test \
-    --tests '*CorpusAnalysisTest*' --rerun-tasks -i \
+    --tests '*TestCorpusAnalysis*' --rerun-tasks -i \
     -Dshapeshifter.corpus.dir=/path/to/content
 ```

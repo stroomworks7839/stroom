@@ -48,7 +48,7 @@ import java.util.List;
 /// interpreter and the level dispatcher wired to each other, and the encoding in force. It
 /// settles the byte-order mark, splits the document template's body around its
 /// `apply-templates` — the prologue written once at the start, the tail once at the end,
-/// the loop between them handing the input to the level, window by window or chunk by chunk —
+/// the loop between them handing the input to the level, window by window or held whole —
 /// and turns an abort into the run's last message.
 public final class Run {
 

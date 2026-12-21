@@ -105,15 +105,15 @@ the fixture's golden, over an input large enough to cross several windows.
 
 *Amended by design 27 §6 ruling 8: `OutputSink.of` is removed; the byte sink is constructed by name, `new XmlByteSink(out)`.*
 
-- `ShapeshifterReaderErrorsTest`'s two pins on the parse of the output — ill-formed output
+- `TestShapeshifterReaderErrors`'s two pins on the parse of the output — ill-formed output
   reported against the output line; output that is not XML is one fatal and no elements — are
   the bridge's and go with it. What replaces them: a text configuration's events are
   `characters` only, located at the input; a structured configuration's misplaced write is
   still the engine's own FATAL (design 21 phase 3).
-- `FilterRunTest.textConfigurationTakesTheBytePathAndAgreesWithTheStructuredOne` becomes:
+- `TestFilterRun.textConfigurationTakesTheBytePathAndAgreesWithTheStructuredOne` becomes:
   the text variant's characters, concatenated, are the structured variant's serialisation
   minus the markup — the same records, the same values, in order.
-- `StreamedInputTest.textConfigurationStreamsItsInputToo` gains the other half: the
+- `TestStreamedInput.textConfigurationStreamsItsInputToo` gains the other half: the
   characters are delivered *while* the input is still arriving, pinned the way the filter's
   back-pressure test pins it (`delivered()` before the end).
 - The engine's fixture corpus is untouched: `GoldenRunner` compares bytes through
@@ -134,13 +134,13 @@ for phase 2, deliberately:* `Run`, `runStreamed`, `forward(Run)`, the output par
 `LocatingHandler`, `OutputErrorHandler` and `InputLocations.Resolver` with the byte-path spans
 — the filter's byte path still runs on them, and deleting them here would have moved phase
 2's change into phase 1; the reader's javadoc names them as phase 2's. *Pins:* the sink's own
-(`CharacterSinkTest`: one event per write, a split character whole, an incomplete tail at the
+(`TestCharacterSink`: one event per write, a split character whole, an incomplete tail at the
 end as it decodes, no output is still a document, structure and late writes refused); the two
-output-parse pins in `ShapeshifterReaderErrorsTest` replaced by characters-only-and-nothing-
+output-parse pins in `TestShapeshifterReaderErrors` replaced by characters-only-and-nothing-
 parsed pins (the once "ill-formed" text is delivered as text with nothing fatal; `xml_to_json`
-is characters and no elements); `StreamedInputTest.textConfigurationStreamsItsInputToo` now
+is characters and no elements); `TestStreamedInput.textConfigurationStreamsItsInputToo` now
 pins the output side too — the first characters arrive with under a quarter of the input read;
-and `TextWriterGoldenTest` runs all seven `projects/text_*` fixtures through a real
+and `TestTextWriterGolden` runs all seven `projects/text_*` fixtures through a real
 `TextWriter` into a byte destination and compares the bytes with the golden, with the reader's
 messages compared to the engine's own for the same fixture (003's unmatched separator is an
 error DS3 reports too, and the earlier draft of the pin wrongly expected silence). Corpus
@@ -231,7 +231,7 @@ the point of phases 1 and 2.
 appender, the bytes compared whole — and its one weakness is that it is alone: a single
 computed golden, in stroom-app, behind a Stroom. On the user's direction the module now has
 full-pipeline tests of its own that mimic Stroom's, with Shapeshifter in place of DS3 and XSLT:
-`FullPipelineTest` runs a mirror of `TestFileAppender`'s fixture set (its input, its two
+`TestFullPipeline` runs a mirror of `TestFileAppender`'s fixture set (its input, its two
 goldens, its writers and appender) through a real `PipelineFactory` built inside the module —
 `ModulePipelines`, in `stroom.pipeline.factory` for the registry's constructor, elements by
 hand, documents in a map, a mocked store — keeping Stroom's whole downstream chain — record

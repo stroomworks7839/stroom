@@ -515,7 +515,7 @@ and `challenger.project.json`, byte-identical to Saxon run live, engine messages
 | `keys_lookup` | `key`/`key-get` against a genuine `xsl:key`/`key()` stylesheet, including a lookup that finds nothing | ✓ (phase 5) — and the empty lookup rediagnosed `adjacent_groups`' limit |
 | `adjacent_groups` | unchanged; the trailing-empty-group note in [14](14-xslt-coverage-matrix.md) gets its second, native answer | exists ✓ |
 
-Each amplified case must also pass `CaseAmplifierTest`, which is the licence for a benchmark
+Each amplified case must also pass `TestCaseAmplifier`, which is the licence for a benchmark
 row — and amplification is the honest stress here, because it is where an accumulation's size
 stops being hypothetical.
 
@@ -903,10 +903,10 @@ not recovered, E27's entry says where to reopen from.
 
 - A case is registered in **two** places — `CaseCorpus.UNITS` and
   `CaseCatalogueBenchmark`'s `@Param` — because JMH needs a compile-time constant.
-  `CaseCatalogueBenchmarkParamsTest` fails by name when they disagree, so this is enforced
+  `TestCaseCatalogueBenchmarkParams` fails by name when they disagree, so this is enforced
   rather than remembered. It exists because four cases were once proved correct and then
   measured by nothing.
-- Promoting `keys_grouping` means moving it from `CaseCatalogueTest`'s `WALLS` to its
+- Promoting `keys_grouping` means moving it from `TestCaseCatalogue`'s `WALLS` to its
   `CASES`. The wall test fails the day a challenger appears without that move, which is the
   point of it.
 - **Author new challengers at version 5**, where `substring` is 1-based (17 §7).

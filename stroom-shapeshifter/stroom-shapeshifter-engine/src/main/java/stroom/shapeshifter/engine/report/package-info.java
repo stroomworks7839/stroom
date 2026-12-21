@@ -18,7 +18,8 @@
 /// [Instrument], the seam a run reports to as it goes, with [TraceRecorder], the instrument the
 /// editor's trace is.
 ///
-/// It depends on the values, the output contract and the functions' (whose unlocatable offset an
-/// instrument is told), and is used by the compiled graph, the compiler and the run.
+/// It depends on the model (a message's severity), the values, the output contract and the
+/// functions' (whose unlocatable offset an instrument is told), and is used by the compiled
+/// graph, the compiler, the run and the root.
 
 package stroom.shapeshifter.engine.report;

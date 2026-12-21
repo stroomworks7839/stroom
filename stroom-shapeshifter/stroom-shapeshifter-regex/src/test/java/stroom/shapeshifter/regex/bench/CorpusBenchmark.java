@@ -164,7 +164,7 @@ public class CorpusBenchmark {
 
     /// Reported alongside the scores so each workload's tier is visible rather than guessed.
     public int tier() {
-        return ours.tier();
+        return ours.engine().ordinal();
     }
 
     public int fixtureBytes() {

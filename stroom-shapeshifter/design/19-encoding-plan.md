@@ -19,7 +19,7 @@ compiled-in shapes — UTF-8, a 256-entry single-byte table, `RAW` identity — 
 What exists already, so the plan does not re-plan it: the engine's `Encoding` enum with
 per-name refusal (E22, resolved — *an encoding decodes exactly what it says, or the
 configuration naming it does not compile*; every refusal below inherits that doctrine);
-per-template resolution (E3, resolved, `EncodedInputTest`); steps classifying characters
+per-template resolution (E3, resolved, `TestEncodedInput`); steps classifying characters
 under the effective encoding at run time (E5, resolved). The regex module is
 dependency-free (`verifyZeroDependencies`), so it takes its **own** three-shape encoding
 type and the engine maps its enum onto it — the enum never crosses the module boundary.
@@ -38,7 +38,7 @@ paired runs; results are checked in. Statuses move here.
 
 **What the audit found, in the order the plan asked.** The refusal is in: a template whose
 effective match encoding is not UTF-8-compatible and which carries a regex anywhere — match,
-step, condition, or replace — is refused by name, pinned by three `EncodedInputTest` cases
+step, condition, or replace — is refused by name, pinned by three `TestEncodedInput` cases
 (regex match under windows-1252, regex step under a template override, `matches` condition
 under RAW). The fixture census found **exactly one leaner, and it was the E3 pin itself**:
 `legacy_line` declared windows-1252 and matched with a regex, passing only because its
@@ -82,7 +82,7 @@ a type that does not exist, E22's refusal-by-name enforced by `javac` instead of
 (`NfaCompiler.compile`/`compileFancy`, `PlanCompiler.compile`, `NodeTree.compile`), where the
 parameter is deliberately unread and its javadoc says so: its job is to make each branch
 point enumerable as per-encoding work rather than remembered as it. The encoding joins the
-pattern's identity (`BytePattern.encoding()`). `EncodingSeamTest` pins the seam inert:
+pattern's identity (`BytePattern.encoding()`). `TestEncodingSeam` pins the seam inert:
 explicit UTF-8 equals the default to the byte across all three tiers, every compile path
 reports its encoding, null is refused not defaulted.
 
@@ -173,8 +173,8 @@ read of the compiled form, whichever side of the seam that row's measurement put
 
 Risk is priced honestly: this edits the primary engine's hottest nodes, the non-ASCII path
 could move either way, and the phase ships only under the full gate — canaries, the
-LazyRun rows, an evening paired full set — with `GreedyRunRawBytesTest` and
-`LazyRunSkipTest` as the semantic pins. If the tree measurably loses, the fallback is
+LazyRun rows, an evening paired full set — with `TestGreedyRunRawBytes` and
+`TestLazyRunSkip` as the semantic pins. If the tree measurably loses, the fallback is
 per-encoding decode (for `TABLE` a flat lookup, so phases 3–4 do not block on this one),
 and the loss is recorded here with numbers.
 
@@ -197,8 +197,8 @@ the one seam where the two vocabularies meet, tables built from the same `Charse
 steps decode with so the two views cannot disagree — keys the interned patterns by (text,
 encoding) as phase 1 deferred, narrows the refusal to RAW and the transcode family, and
 flips the phase-0 refusal tests into the capability tests they were holding the door for.
-`TableEncodingTest`'s 1,200-comparison JDK differential (exact oracle: offsets map 1:1)
-and the reworked `EncodedInputTest` hold it. **E29 closes.** Perf: the overnight chain
+`TestTableEncoding`'s 1,200-comparison JDK differential (exact oracle: offsets map 1:1)
+and the reworked `TestEncodedInput` hold it. **E29 closes.** Perf: the overnight chain
 gates the batch; the UTF-8 path is pinned byte-identical by the existing suites.
 
 *Amended by design 25 §2 (D43, built 2026-09-07): the rule stands, value-domain patterns compile as UTF-8, but `normalise()` is deleted; a value carries its own encoding and a pattern reads its UTF-8 form.*
@@ -231,16 +231,16 @@ Two notes that keep later arguments short: under a single-byte encoding **every 
 well-formed**, so D38's strictness is vacuously satisfied and the UTF-8 deviation pin does
 not extend — stated in the tests, not just here. And the differential oracle is unusually
 clean: decode with the table, run the JDK on the decoded `String`, and offsets map
-one-to-one, so the whole `LazyRunSkipTest`-style apparatus transfers.
+one-to-one, so the whole `TestLazyRunSkip`-style apparatus transfers.
 
 Engine integration lands here too: `compileMatch` and `intern()` pass the effective
 encoding through, the phase-0 refusal narrows to the still-unimplemented shapes,
-`EncodedInputTest` gains a regex step under `windows-1252`, and **E29 closes**. Benchmarks:
+`TestEncodedInput` gains a regex step under `windows-1252`, and **E29 closes**. Benchmarks:
 a windows-1252 corpus row alongside the canaries — which encodings matter beyond
 Latin-1/1252 is a question the arriving real DS3 configs answer, not this plan.
 
 **Exit:** a `windows-1252` template's regex matches the bytes its feed carries, proven by
-the extended `EncodedInputTest` and a checked-in benchmark row.
+the extended `TestEncodedInput` and a checked-in benchmark row.
 
 ## Phase 4 — `RAW` *(small once phase 3 exists)* — **Done 2026-08-28**
 
@@ -250,9 +250,9 @@ is dialect semantics, in the parser: no Unicode default, `u` refused rather than
 (explicit flag and inline `(?u)` both), `\p` refused at the shared class parser, `\xHH`
 meaning the byte because identity makes it so. The engine maps `Encoding.RAW` through
 `RegexEncodings`, and the refusal reaches its floor: only the transcode family remains,
-match vocabulary only. `RawEncodingTest` pins the semantics plus a 600-case JDK differential
+match vocabulary only. `TestRawEncoding` pins the semantics plus a 600-case JDK differential
 through ISO-8859-1, whose identity over every byte makes it RAW's exact oracle off the
-shorthands; `EncodedInputTest` runs a regex match over binary bytes end to end.
+shorthands; `TestEncodedInput` runs a regex match over binary bytes end to end.
 
 **The catch that paid for the phase:** `ByteMatcher` — the public entry, carrying the "one
 shared search-start gate" — still asked `Utf8.splitsCharacter` at the anchored entry and
@@ -292,7 +292,7 @@ means the byte's character and so exists exactly where one byte is one (tables, 
 a directions-bearing refusal under UTF-8; multi-byte literals carry the straddle warning
 through the parser's new warnings channel, which `Parser.Result` and the comb path's
 `Lowering.Result` now thread into `BytePattern.warnings()` beside the analysis's own.
-`ByteEscapeTest` pins the dialect corner to corner, including the traded corner and the
+`TestByteEscape` pins the dialect corner to corner, including the traded corner and the
 documented can-never-start-on-a-continuation-byte limit.
 
 **And the phase found a phase-3 escapee:** `Normalise.literalBytes` re-encoded

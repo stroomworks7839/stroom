@@ -291,7 +291,7 @@ corpus actually depends on lax, as against merely inheriting it. The version def
 so the answer was not readable from the files.
 
 **Method.** Every fixture project that ran lax *only* by version default — 45 of them — had an
-explicit `"dispatch": "strict"` added to its `source`, and `GoldenFixtureTest` was run. The
+explicit `"dispatch": "strict"` added to its `source`, and `TestGoldenFixture` was run. The
 field was set rather than the version bumped, because `version` also gates the v5 substring
 base ([17-value-computation.md §7](17-value-computation.md)) and would confound the result.
 Reverted afterwards; this is a measurement, not a change.
@@ -383,10 +383,10 @@ the default flipped gave **21 failures**, and they were worth reading rather tha
 
 | What failed | Why, and what it needed |
 |---|---|
-| `ConfigurationShapesTest` on `win_sec`'s two challenger variants, and `EngineBehaviourTest.theOriginalWinSecConfigurationStrandsLoudlyNow` | Three more lax-dependent fixtures than §10's measurement found — `challenger-perkey`, `challenger-switch` and `e17/win_sec-original`. The measurement had run `GoldenFixtureTest` only, which does not reach them. They now declare lax. |
-| 13 tests across `OnlyMatchTest`, `TrailingHoleReadTest`, `KeyValueCaptureTest`, `VariablePromotionTest`, `SpanGroupsTest`, `InstrumentTest` | Tests of *other* features whose inline configurations are written in the DS3 search idiom and said `"version": 3` to get it. Each now says `"dispatch": "lax"`, so what the test pins is unchanged and the reason is legible. |
-| `EngineBehaviourTest.passIsWonByListOrderAndTheSkipIsReported`, `.multilineAnchorsAreNotMistakenForStartAnchors` | Tests *of* lax semantics, which still exist. They say lax now. |
-| `StrictDispatchTest.versionThreeStaysLaxAndSkipsWithAReport` | A test of the removed behaviour. Rewritten as `laxSkipsWithAReport`, keeping the half that still holds, and joined by `aVersionThreeConfigurationSayingNothingIsStrictToo` — the regression this change could otherwise have left behind. |
+| `TestConfigurationShapes` on `win_sec`'s two challenger variants, and `TestEngineBehaviour.theOriginalWinSecConfigurationStrandsLoudlyNow` | Three more lax-dependent fixtures than §10's measurement found — `challenger-perkey`, `challenger-switch` and `e17/win_sec-original`. The measurement had run `TestGoldenFixture` only, which does not reach them. They now declare lax. |
+| 13 tests across `TestOnlyMatch`, `TestTrailingHoleRead`, `TestKeyValueCapture`, `TestVariablePromotion`, `TestSpanGroups`, `TestInstrument` | Tests of *other* features whose inline configurations are written in the DS3 search idiom and said `"version": 3` to get it. Each now says `"dispatch": "lax"`, so what the test pins is unchanged and the reason is legible. |
+| `TestEngineBehaviour.passIsWonByListOrderAndTheSkipIsReported`, `.multilineAnchorsAreNotMistakenForStartAnchors` | Tests *of* lax semantics, which still exist. They say lax now. |
+| `TestStrictDispatch.versionThreeStaysLaxAndSkipsWithAReport` | A test of the removed behaviour. Rewritten as `laxSkipsWithAReport`, keeping the half that still holds, and joined by `aVersionThreeConfigurationSayingNothingIsStrictToo` — the regression this change could otherwise have left behind. |
 
 The lesson for the measurement, recorded because it nearly went unnoticed: **a corpus sweep that
 runs one test class measures one test class.** The inline configurations in the engine's own unit

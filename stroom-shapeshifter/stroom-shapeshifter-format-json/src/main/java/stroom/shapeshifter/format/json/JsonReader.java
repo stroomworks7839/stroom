@@ -18,7 +18,6 @@ package stroom.shapeshifter.format.json;
 
 import stroom.shapeshifter.config.Route;
 import stroom.shapeshifter.engine.format.Pick;
-import stroom.shapeshifter.engine.format.Projection;
 import stroom.shapeshifter.engine.format.RecordFields;
 import stroom.shapeshifter.engine.format.RecordReader;
 import stroom.shapeshifter.engine.format.Records;
@@ -70,27 +69,6 @@ final class JsonReader implements RecordReader, WholeStream.Opener {
     private final boolean[] copies;
     /// Whether its readings say what they pass over, to be copied through (design 52 §10.3).
     private final boolean passing;
-
-    /// A reader of one route.
-    ///
-    /// @param route  where the records are within each top-level value
-    /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads `image()`, so that each record's compact form is made
-    JsonReader(final Route route, final Projection fields, final boolean image) {
-        this(route, fields, image, WholeStream.LIMIT);
-    }
-
-    /// A reader of one route, its values and images bounded by a limit of the caller's, so that a
-    /// test can pass one less than the heap.
-    ///
-    /// @param route  where the records are within each top-level value
-    /// @param fields the fields the templates name, in group order from 1, and what they read of each
-    /// @param image  whether the template reads `image()`, so that each record's compact form is made
-    /// @param limit  the most a value's text and a record's image may be, past which the record is
-    ///               unreadable
-    JsonReader(final Route route, final Projection fields, final boolean image, final int limit) {
-        this(List.of(new Pick(route, fields, image)), limit);
-    }
 
     /// A reader of routes walked at once (design 51 step 4b2), its values and images bounded by a
     /// limit.

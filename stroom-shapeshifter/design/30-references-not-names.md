@@ -625,7 +625,7 @@ remembers the `TypedValue` it was last asked for, so `element_storm` — which r
 counter — now allocates nothing for them at all.
 
 *Four behaviours were being said by which names a push happened to shadow, and are now said
-outright*, which is most of what `FramesTest` is for:
+outright*, which is most of what `TestFrames` is for:
 
 - **An index-only push inherits.** A filing walk and a key evaluation bind `__index` and leave
   `__position` and `__last` reading the enclosing walk's — deliberately, and previously
@@ -668,7 +668,7 @@ reference to that name reads the frame: written, and unreadable forever. That is
 failure this class already refuses configurations for, in its own words, "a configuration that
 appears to work and quietly reads absence for ever", so it is a `ConfigException` rather than a
 warning. All eleven binding sites already funnelled through one `writable.add`, so the refusal is
-one method; `ReferenceCheckBindingsTest` now runs it over all thirty binding instructions and all
+one method; `TestReferenceCheckBindings` now runs it over all thirty binding instructions and all
 eight names, which is what says the refusal is not attached to a single arm. **No configuration
 in the corpus binds one**, so nothing that compiled before stops compiling.
 
@@ -1004,7 +1004,7 @@ else was left behind, but the reasoning that said so was unfounded rather than l
 **The key/key-get agreement is guarded, and that was proved rather than assumed.** If a `key` and
 a `key-get` interned into different slots the lookup would read an unbuilt index, bind an empty
 sequence, and produce no output — silently, because an empty sequence is a legitimate answer.
-Breaking the interning deliberately fails four tests: three key cases in `SequenceIterationTest`
+Breaking the interning deliberately fails four tests: three key cases in `TestSequenceIteration`
 and the `log_sessions` golden. So the guard exists and no new test was needed — which is the
 opposite conclusion from phase 6's audit, reached the same way.
 

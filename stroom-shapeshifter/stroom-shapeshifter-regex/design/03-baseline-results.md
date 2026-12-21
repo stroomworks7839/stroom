@@ -14,7 +14,7 @@ change. Two of them did not survive.
 ## 1. Method
 
 Both workloads extract every field of every record and combine the field lengths into a
-checksum. `ScannersTest` asserts all five implementations produce the same checksum on the
+checksum. `TestScanners` asserts all five implementations produce the same checksum on the
 same input, so they are known to be doing the same work.
 
 | Workload | Records | Bytes | Shape |
@@ -159,7 +159,7 @@ bytecode per plan — a foundational difference, and much cheaper to discover no
 
 Three prototype interpreters were built (`Plans.java`), running hand-built plans that mirror
 what the compiler is specified to emit. All are checksum-equivalent to `java.util.regex` in
-`ScannersTest`.
+`TestScanners`.
 
 | Interpreter | csv MiB/s | syslog MiB/s | vs hand-written floor |
 |---|---:|---:|---:|

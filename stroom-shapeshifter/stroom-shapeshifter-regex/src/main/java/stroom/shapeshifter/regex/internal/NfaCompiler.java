@@ -57,7 +57,6 @@ public final class NfaCompiler {
     /// Slot space shared with sub-programs, so a capture inside a lookahead lands where the
     /// matcher expects it.
     private int groupCount;
-    private boolean multiline;
 
     /// Whether this program will run only on the unbounded backtracker, which is what makes
     /// [Nfa#CLASS_STAR] safe to emit.
@@ -84,20 +83,18 @@ public final class NfaCompiler {
     /// selects the [ByteForm] the lowering compiles against (design/19).
     public static Nfa compile(final Hir root,
                               final int groupCount,
-                              final boolean multiline,
                               final String pattern,
                               final Encoding encoding) {
-        return compile(root, groupCount, multiline, pattern, false, false, ByteForm.of(encoding));
+        return compile(root, groupCount, pattern, false, false, ByteForm.of(encoding));
     }
 
     /// As [#compile], for a pattern that will run only on the unbounded backtracker —
     /// which unlocks the [Nfa#CLASS_STAR] form no other engine can execute.
     public static Nfa compileFancy(final Hir root,
                                    final int groupCount,
-                                   final boolean multiline,
                                    final String pattern,
                                    final Encoding encoding) {
-        return compile(root, groupCount, multiline, pattern, true, false, ByteForm.of(encoding));
+        return compile(root, groupCount, pattern, true, false, ByteForm.of(encoding));
     }
 
     /// As [#compile], for the reverse start-finder ([Reverse]): a byte-safe class
@@ -110,29 +107,26 @@ public final class NfaCompiler {
     /// widen proposals but never produce the false miss that would be trusted.
     static Nfa compileByteLevel(final Hir root,
                                 final int groupCount,
-                                final boolean multiline,
                                 final String pattern,
                                 final ByteForm form) {
-        return compile(root, groupCount, multiline, pattern, false, true, form);
+        return compile(root, groupCount, pattern, false, true, form);
     }
 
     private static Nfa compile(final Hir root,
                                final int groupCount,
-                               final boolean multiline,
                                final String pattern,
                                final boolean fancy,
                                final boolean byteLevelClasses,
                                final ByteForm form) {
         final NfaCompiler compiler = new NfaCompiler(pattern, form);
         compiler.groupCount = groupCount;
-        compiler.multiline = multiline;
         compiler.fancy = fancy;
         compiler.byteLevelClasses = byteLevelClasses;
         compiler.emit(Nfa.SAVE, 0, 0);
         compiler.emitNode(root);
         compiler.emit(Nfa.SAVE, 1, 0);
         compiler.emit(Nfa.MATCH, 0, 0);
-        return compiler.build(groupCount, multiline, Analysis.byteLength(root)[0]);
+        return compiler.build(groupCount, Analysis.byteLength(root)[0]);
     }
 
     /// Compiles a lookaround or atomic-group body. The program shares the parent's slot space —
@@ -146,14 +140,13 @@ public final class NfaCompiler {
     private Nfa compileSub(final Hir body) {
         final NfaCompiler compiler = new NfaCompiler(pattern, form);
         compiler.groupCount = groupCount;
-        compiler.multiline = multiline;
         compiler.fancy = fancy;
         compiler.emitNode(body);
         compiler.emit(Nfa.MATCH, 0, 0);
-        return compiler.build(groupCount, multiline, 0); // sub-programs never gate a search
+        return compiler.build(groupCount, 0); // sub-programs never gate a search
     }
 
-    private Nfa build(final int groups, final boolean multiline, final int minLength) {
+    private Nfa build(final int groups, final int minLength) {
         final int count = instructions.size();
         final int[] op = new int[count];
         final int[] a = new int[count];
@@ -177,7 +170,7 @@ public final class NfaCompiler {
         return new Nfa(op, a, b, next, classes.toArray(new byte[0][]),
                 dispatchTables.toArray(new int[0][]),
                 subs.toArray(new Nfa[0]), mins, maxes,
-                2 * (groups + 1), groups, multiline, minLength, form);
+                2 * (groups + 1), groups, minLength, form);
     }
 
     private void emitNode(final Hir node) {

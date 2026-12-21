@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 ///
 /// Every implementation performs the same logical task — locate each field of every record
 /// and combine the field lengths into a checksum — so that results are comparable and any
-/// divergence is caught by `ScannersTest`. The checksum exists purely to make the work
+/// divergence is caught by `TestScanners`. The checksum exists purely to make the work
 /// observable; nothing depends on its value.
 ///
 /// The hand-written scanners are the stand-in for what a tier 0 scan plan should approach:

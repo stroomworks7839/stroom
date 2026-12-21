@@ -27,7 +27,7 @@ Three parsers, each from bytes and from a `String`:
   three entities decoded. No CDATA, comments, processing instructions or DTD. **It is a
   comparison for this document shape, not a claim that the engine is an XML parser.**
 
-`XmlParseParityTest` holds all six rows to identical events — every element with its
+`TestXmlParseParity` holds all six rows to identical events — every element with its
 namespace URI, every attribute with its decoded value, every run of text — with
 whitespace-only text between elements set aside (the configuration writes structure, not the
 indentation between it) and adjacent text coalesced (the parsers chunk it as they please).
@@ -104,7 +104,7 @@ it skip making the string, and the XML incumbents hand their handler real string
 engine does. The engine runs a configuration that tokenises *this shape* — a record per line,
 a string field and a bare field as two scan-plan templates rather than one NFA alternation,
 the two escapes decoded by a replace chain — into `record` and `field` events.
-`JsonParseParityTest` holds all four rows to the same records, names and values.
+`TestJsonParseParity` holds all four rows to the same records, names and values.
 
 | records | Jackson bytes | Jackson string | Shapeshifter bytes | Shapeshifter string |
 |---|---|---|---|---|
@@ -139,7 +139,7 @@ container and the same message stream, about 263 KB each, through the Java libra
 generically — `GenericDatumReader`, `DynamicMessage` from the fixture's own descriptor — and
 through the engine with its output taken out (every match, read, capture and dispatch kept)
 and as written. `ProtobufMessages` writes the corpus from the descriptor and is the oracle,
-as `AvroContainers` is; `ProtobufAmplifiedTest` holds the engine to it, the proto3
+as `AvroContainers` is; `TestProtobufAmplified` holds the engine to it, the proto3
 omitted-false case included.
 
 | ~263 KB | Java library, generic, nothing written | engine, parse only | engine, with output |

@@ -208,7 +208,7 @@ the package edge, and that edge is now somewhere else.
 | `PatternJson` | *Added by design 58 (2026-12-20, K4):* the pattern tree and a match sequence's parts and lengths, a sixth family since design 38; its one scalar read outside `JsonFields`, a literal length, now goes through it. |
 | `JsonFields` | The shared helpers: tag and wrap, `checkFields`, required and optional fields, ids, lists and arrays, PascalCase constants, and one lowercase-enum pair that dispatch, casts, orders and severities all use. |
 
-Reader and writer for one family stay together, because the round-trip pin (`EveryVariantTest`)
+Reader and writer for one family stay together, because the round-trip pin (`TestEveryVariant`)
 is the property that matters and it is easiest to keep when the two halves are in one place.
 
 ### 2.5 The packages after the split
@@ -236,7 +236,7 @@ it is what a match produces and `Steps` and `Splitter` fill it; the run reads it
 
 **What it costs outside the engine.** The pipeline module imports `TypedValue` in thirty-four
 places and each sink once; inside the engine, eight test classes move with their classes and
-`CompareSpineTest`, `CompiledOp` and `MatchCompiler` carry a further eleven imports (§5.3). As
+`TestCompareSpine`, `CompiledOp` and `MatchCompiler` carry a further eleven imports (§5.3). As
 built (phase 6) the churn also reached the benchmark module and the app tests, and the sixteen
 test and benchmark files that construct the byte sink by name under ruling 8. All of it is
 import churn, which is why the moves are one phase of their own (phase 6) and not mixed into a
@@ -280,7 +280,7 @@ rather than computing one in its constructor, and a call site's parameters are c
 compiler, so `CallTemplate.link` takes what it is given instead of reading `target.template()`.
 
 The passes are all package-private and only `Compiler` is the compiler's face, which cost one
-test its shortcut: `CompareSpineTest` called a factory directly and now compiles a minimal
+test its shortcut: `TestCompareSpine` called a factory directly and now compiles a minimal
 configuration. It has to *declare* the name its conditions read, because the compiler rightly
 refuses a configuration that reads a name nothing writes — declaring does not bind, so the
 absence each case is about survives.
@@ -478,7 +478,7 @@ at depth zero, so `recordNumber()` counts under a whole-buffer run and a chunked
 it had read zero; and a UTF-16 byte-order mark reaching the window on a source declared
 otherwise is refused by name — declare the encoding on the source so the stream is transcoded
 whole — where it had switched the run to an encoding the regex library cannot lower and let a
-progressive step fail with an internal message. `WindowTailTest` calls the window. Engine 561,
+progressive step fail with an internal message. `TestWindowTail` calls the window. Engine 561,
 pipeline 154, app 5.
 
 *Audited 2026-09-05.* The stream loop, decision by decision against the old one — the
@@ -512,7 +512,7 @@ unchanged from phase 1, which touched nothing at compile time, except the progre
 The two leaf regions, which reach nothing else. `InputWindow` takes the window array, the cursor
 and the fill-compact-probe trio; `stream` calls it. `FunctionRuntime` takes binding, the context,
 the preview gate and the call bookkeeping; `call` asks it. Around 400 lines leave `Executor`.
-*Test:* `WindowTailTest` moves to `InputWindow`; `FunctionsTest` unchanged.
+*Test:* `TestWindowTail` moves to `InputWindow`; `TestFunctions` unchanged.
 
 ### Phase 3 — `Level` — Done 2026-09-06
 
@@ -717,7 +717,7 @@ its origin but for its package line and one import; every package's imports the 
 exactly, checked fresh; no import order checkstyle would reject; the app tests' diff against
 the phase's base empty. **Fixed:** the collapse had also taken a blank line inside `Level` and
 one in the pipeline's `InputLocations`, that file's only change in the phase — an eightieth
-untouched file — both restored; a qualified name in `CompareSpineTest` the mover rewrote rather
+untouched file — both restored; a qualified name in `TestCompareSpine` the mover rewrote rather
 than simplified; six unused imports that predate the design, taken while the sweep was open;
 the `match` javadoc omitted that the compiler depends on it for the codecs it refuses; the
 design's import count was one high and two sentences overstated what the sink factory's
@@ -772,7 +772,7 @@ Engine 563, pipeline 154, app 5.
 
 *As written:*
 `MatchJson`, `ReferenceJson`, `ConditionJson`, `OutputJson`, `JsonFields` out of `ProjectJson`.
-`EveryVariantTest` is the gate, plus the corpus of fixtures read and written back.
+`TestEveryVariant` is the gate, plus the corpus of fixtures read and written back.
 
 ### Phase 8 — The exit review and the documentation pass — Done 2026-09-06
 
@@ -792,7 +792,7 @@ the definitions it resolves; `TemplateUses` is built as the value its javadoc de
 `StructureCheck` threads content-seen as a returned boolean instead of a one-cell array and
 walks the pass-through containers through `Containers`; the arithmetic arity rule is an enum.
 In the JSON families a scalar where a list belongs is refused by name and JSON null where a
-choice belongs means "not said" (pinned in `ProjectReaderTest`; `ReadNumeric`'s `endian` is among the
+choice belongs means "not said" (pinned in `TestProjectReader`; `ReadNumeric`'s `endian` is among the
 choices, and two refusal messages gained their owner's name: the root's, now "Expected an object
 for 'project'", and the three-argument `uuid`'s, now "Not a valid id for &lt;what&gt;"); the writer's half of
 `lowercase` is `label`; the two `uuid` readers are one rule. `EngineVars` moved to `config` and
@@ -1011,11 +1011,11 @@ phases say where each finding went. Closed by §5.6.* Severity: **line** is fixe
 
 **`Executor`, hygiene and shape** — *line:* 1765 an unused `store` and a repeated emptiness check; 1396, 1475, 115 to 124, 1364, 1701, 1706, 1769, 1884 FQNs with the imports present; 68, 698, 935, 182 "restoring", "restored", "ported for", "Phase 6" residue. *P2:* 355 to 361 and 731 to 738 byte-order-mark detection written twice; 1436 to 1486 `call(CallFunction)` is Body at 1442 to 1469 and 1485 and FunctionRuntime at 1444 to 1450 and 1470 to 1484, the seam `FunctionRuntime.invoke(name, arguments, offset, length)`. *P3:* 489, 617, 1033, 1081 `level` returns a count nobody reads; the guard loop is written four times (518, 741, 958, 1054), the winner loop twice, the max-match skip, the zero-advance error, the min-match report and the unmatched-content report three times each, the content-group selection three times; 1064 to 1079 `classify` re-implements `processMatch`'s branch; 1165 to 1190 the capture-source switch mixes value arms with a side-effecting `KeyValue` arm then special-cases it again. *P4:* 2109 to 2118 a dead branch and a runtime sniff of `"__rec_"`, a name the compiler minted at `Compiler` 954, where `CompiledOp.Apply` should carry `recursive`; two methods named `call`, two named `preview`, and `index()` beside `Refs.index` and `Numbers.index`. *P8:* 109, 194, 1370, 1556, 1576 to 1585, 1749, 1825 to 1831, 1940 audit-history narration whose rules stay. *note:* 523, 746, 964, 1055 `MatchResult.empty()` allocates per template per level with `nothing` already in hand.
 
-**The collaborators** — *line:* `Steps` 144 a mis-indented parameter, 427 a static field between methods; `Transforms` 52 to 61 `translate` returns empty where every sibling returns null against the class's own rule, 138, 272, 291, 404 FQNs; `Dates` 181 a dead `NumberFormatException` arm, 137 `patternHasYear` package-private with no outside caller; `TypedValue` 198 "the way Rust does" for a rule §16.8 owns, 37, 42, 84, 225 FQNs; `CompiledRefs` 68, 114, 157 `default` arms over the sealed `CompiledRef`, the exhaustiveness §2.2 chose; `Conditions` 115, 123 FQNs; `Numbers` 34 names `NumbersEquivalenceTest`, which is `TypedValueParseEquivalenceTest`; `VarRegistry` 71 `entry` re-implements `get`; `EngineVars` 63, 72, 76 FQNs. *P8:* `Steps` 47 to 54 "the Rust engine's behaviour, ported as-is" for the no-backtracking rule; `Transforms` 132, 163 to 169, 423 and `Conditions` 94, `Numbers` 27, `EngineVars` 24, `TypedValue` 143, 232 narration and origin. *P5:* `Transforms` 31 and `package-info` 20 name the executor. *note:* `Steps` 136 and `Splitter` 139 thread nine and eleven parameters, a per-match context is a later change; `Steps` 252 and `Conditions` 80 throw the same invariant twice; `Conditions` 83 allocates a matcher per evaluation, design 10's open row; `Refs` 64 and 146 the same per-part rule in two loops.
+**The collaborators** — *line:* `Steps` 144 a mis-indented parameter, 427 a static field between methods; `Transforms` 52 to 61 `translate` returns empty where every sibling returns null against the class's own rule, 138, 272, 291, 404 FQNs; `Dates` 181 a dead `NumberFormatException` arm, 137 `patternHasYear` package-private with no outside caller; `TypedValue` 198 "the way Rust does" for a rule §16.8 owns, 37, 42, 84, 225 FQNs; `CompiledRefs` 68, 114, 157 `default` arms over the sealed `CompiledRef`, the exhaustiveness §2.2 chose; `Conditions` 115, 123 FQNs; `Numbers` 34 names `NumbersEquivalenceTest`, which is `TestTypedValueParseEquivalence`; `VarRegistry` 71 `entry` re-implements `get`; `EngineVars` 63, 72, 76 FQNs. *P8:* `Steps` 47 to 54 "the Rust engine's behaviour, ported as-is" for the no-backtracking rule; `Transforms` 132, 163 to 169, 423 and `Conditions` 94, `Numbers` 27, `EngineVars` 24, `TypedValue` 143, 232 narration and origin. *P5:* `Transforms` 31 and `package-info` 20 name the executor. *note:* `Steps` 136 and `Splitter` 139 thread nine and eleven parameters, a per-match context is a later change; `Steps` 252 and `Conditions` 80 throw the same invariant twice; `Conditions` 83 allocates a matcher per evaluation, design 10's open row; `Refs` 64 and 146 the same per-part rule in two loops.
 
 **The method map for phases 2 to 5.** Every method of `Executor` was placed. The placements that differ from §2.1: `stream` (697 to 872) is **one method with two halves**, InputWindow at 724 to 738, 783 to 803 and 818 to 838, Level at 741 to 777, 805 to 816 and 840 to 871; `locate` has no window state and every caller is Level; `structure` (1958) and `AbortRun` (267) are shared by Run, Body and FunctionRuntime and had no row; `bindCaptures` (1160) sits under the body banner and is Level's. Cross-boundary reaches §1.1 did not count: Body writes `messages` at eight sites and reads `compiled` at five, `chunkedRoot` at 1595 and `encoding` at 1404; the stream increments `records` at 848; Level and Body are mutually recursive (669, 692, 1076 down; 2127 up), so the run must wire the cycle. §1.1's "The stream, 264 to 469" row is mislabelled: those lines are `AbortRun`, `execute`, `run`, `applyDirective`, `RootSplit`, which is `Run`'s material; the window loop is 697 to 932 under the level banner. Phase 2 therefore cuts the level region, and phase 3 folds `stream`'s Level half into `level`, which is also where the seven duplicated rules go. Two `Executor.run` overloads are live and both are called by the facade; `Run` keeps one and the facade passes the defaults.
 
-**Packages, confirmed.** Every exec-internal reference was checked; the sixteen assignments in §2.5 hold and nothing in the value or matching group reaches the run. The dependency cells need `engine.text` for `match` (`Steps` imports `text.Encoding` and `text.RegexEncodings`) and `exec` (`Transcode`, `Encoding`), and `config.ConfigException` for `value` (`Dates`, whose `compileParser`/`compileFormatter` are compile-time entry points called from `CompiledOp`). Tests move with their classes: `DatesTest`, `TransformsTest`, `TypedValueTest`, `TypedValueParseEquivalenceTest` to `value`, `StepsTest` to `match`; `CompareSpineTest`, `CompiledOp` and `Compiler` carry a further eleven imports §2.5's cost paragraph did not count.
+**Packages, confirmed.** Every exec-internal reference was checked; the sixteen assignments in §2.5 hold and nothing in the value or matching group reaches the run. The dependency cells need `engine.text` for `match` (`Steps` imports `text.Encoding` and `text.RegexEncodings`) and `exec` (`Transcode`, `Encoding`), and `config.ConfigException` for `value` (`Dates`, whose `compileParser`/`compileFormatter` are compile-time entry points called from `CompiledOp`). Tests move with their classes: `TestDates`, `TestTransforms`, `TestTypedValue`, `TestTypedValueParseEquivalence` to `value`, `StepsTest` to `match`; `TestCompareSpine`, `CompiledOp` and `Compiler` carry a further eleven imports §2.5's cost paragraph did not count.
 
 ### 5.4 Phase 0 as built, 2026-09-05
 
@@ -1024,7 +1024,7 @@ new pin), pipeline and app suites and checkstyle. Of note in the doing: the two 
 lines landed — `EmitError` resolves with the template's content encoding, and a function's
 input offset goes through `locate()` so an unlocatable call reads `UNLOCATABLE` as the contract
 says; the `field` capture source is refused by name in the compiler's per-template pass and
-pinned in `StructureTest`, and no fixture used it; the recursive-mode name is minted once, on
+pinned in `TestStructure`, and no fixture used it; the recursive-mode name is minted once, on
 `ApplyDirective`, and read by the compiler and the executor from there; `CompiledOp.compile`
 lost the `regexEncoding` parameter nothing read; `CompiledRefs`' `default` arms became named
 cases — Checkstyle refuses the unnamed pattern variable, which is the standard, so the two
@@ -1112,7 +1112,7 @@ a line, applied.
   string node) so a wrong-shaped scalar is refused by name rather than reported as invalid JSON;
   a behaviour change, so pinned when done. *Done the same day, ruled with E40: `integer`,
   `number` and `text` in `JsonFields`, every number and text site through them (booleans
-  still read through `asBoolean`), pinned in `ProjectReaderTest`; a wrong-typed scalar is now
+  still read through `asBoolean`), pinned in `TestProjectReader`; a wrong-typed scalar is now
   refused where Jackson used to coerce it.*
 - Notes, recorded and accepted: `Dispatch.effective` computed in both walks; `Steps`/`Splitter`
   parameter threading; `MatchCompiler`'s "refers to itself" naming a UUID and its linear pattern

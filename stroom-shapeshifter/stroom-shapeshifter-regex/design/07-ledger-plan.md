@@ -138,7 +138,7 @@ the body has exactly that shape (`[^\n]*\n` qualifies; `.*\n` does not, because 
 would swallow the terminator and the unit boundary would be ambiguous). The offer is still
 filtered by the continuation's `leadingByte()`, as `StarClass` does; the unit's scan is
 `StarClass.scan`'s walk; semantics are the lazy loop's exactly, pinned against the JDK and
-the simulation by `RunLoopTest`, including the 1,700-line region. Greedy unit loops stay on
+the simulation by `TestRunLoop`, including the 1,700-line region. Greedy unit loops stay on
 the general `Loop` — they need the unit boundaries kept for back-off — and no row loses on
 them.
 
@@ -179,7 +179,7 @@ unmeasured.
 One probe per engine, on the row that engine owns: `simulate` ENTRY_DOTALL and BATCH_LINE
 for the Pike VM, `fancy` ENTRY_DOTALL for the fancy tier, the `EndAnchored` KV rows for the
 reverse scanner. Where a gate costs, the fix is the one already shipped and pinned — a static
-call guarded by the form's own `singleByte()` fact, equivalent by `ByteFormInvariantTest`'s
+call guarded by the form's own `singleByte()` fact, equivalent by `TestByteFormInvariant`'s
 sealed-set argument — spelled once per engine.
 
 The probe's +3.7% on simulate ENTRY_DOTALL was measured against a ten-hour-old full-set value
@@ -296,7 +296,7 @@ the seam's only consumer on every engine is the one-byte look past the region en
 (`splitsCharacter`), its value is `data.length` on both entries and nothing else ever binds it,
 and the 2026-08-27 stale-byte resolution declared the bound-context API *moot* — "the contract
 is the answer, not an API": the array holds the caller's data up to its length, the executor
-blanks its window's tail, `RegionContextTest` and `WindowTailTest` pin both halves.
+blanks its window's tail, `TestRegionContext` and `TestWindowTail` pin both halves.
 **Recommendation: delete the seam** — read `data.length` where `contextEnd` is consulted, drop
 the per-engine field, the five binding stores and `ReverseScanner`'s fifth argument. It retires
 R1's accepted store cost on the tree's instant-rejection rows and the `match()` setup store, and
@@ -408,10 +408,10 @@ the same three tests in the same order, each mapped to `return true`, behind one
 break — identical to the loop it left; D39's deletion leaves every engine read past the
 region bounded by `to` or by `data.length` under `ByteMatcher`'s contract (backrefs and word
 boundaries decode to `to`; the reverse scanner's probe at `to` reads `at < data.length`); the
-Phase 3 revert is total (no engine carries a `singleByte` field; `ByteFormInvariantTest`
+Phase 3 revert is total (no engine carries a `singleByte` field; `TestByteFormInvariant`
 remains, guarding `ByteMatcher`'s spelling); and the pollution harness pollutes — 114
 patterns × their inputs × 200 passes through both libraries, past C2's thresholds by two
-orders, with the measured pattern compiled after. Two tests (`RunLoopTest`,
+orders, with the measured pattern compiled after. Two tests (`TestRunLoop`,
 `PollutedCorpusBenchmark`) were corrected for checkstyle; nothing in production code moved.
 
 ## Standing rows — gated, and staying gated

@@ -653,9 +653,6 @@ final class BodyCompiler {
         return modes;
     }
 
-    /// How an arithmetic instruction's select count is checked.
-    private enum Arity { EXACTLY, AT_LEAST }
-
     /// Compile a template's body.
     ///
     /// @param template the template, whose name each apply in the body carries
@@ -1290,4 +1287,7 @@ final class BodyCompiler {
         }
         return declared.toArray(CompiledOp.EMPTY_PARAMS);
     }
+
+    /// How an arithmetic instruction's select count is checked.
+    private enum Arity { EXACTLY, AT_LEAST }
 }

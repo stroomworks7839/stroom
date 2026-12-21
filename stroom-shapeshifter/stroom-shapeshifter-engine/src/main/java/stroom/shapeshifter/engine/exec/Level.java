@@ -66,7 +66,7 @@ final class Level {
     /// The type of every template's `conditions`, loaded with the level: the loops read the accessor on
     /// every attempt, and the JIT inlines an accessor only where its type is loaded, which in a
     /// project with no `conditions` nothing else would load (design 51 step 4a, its `PrintInlining`).
-    private static final Class<CompiledConditions> WHERE_LOADED = CompiledConditions.class;
+    private static final Class<CompiledConditions> CONDITIONS_LOADED = CompiledConditions.class;
 
     /// What `conditions` that read no group are decided against, before anything is matched: no groups.
     private static final MatchResult NOTHING_MATCHED = MatchResult.nothing(1);

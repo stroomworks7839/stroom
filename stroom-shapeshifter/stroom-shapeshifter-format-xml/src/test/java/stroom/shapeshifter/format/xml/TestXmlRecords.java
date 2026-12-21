@@ -70,7 +70,7 @@ class TestXmlRecords {
         final byte[] data = bytes("xx<r><e id=\"1\">é</e><e id=\"2\"/></r>yy");
         final TypedValue[] groups = new TypedValue[1];
 
-        try (Records records = new XmlReader(Route.parse("e[*]"), fields(), true).open(data, 2, data.length - 2)) {
+        try (Records records = readerOf(Route.parse("e[*]"), fields(), true).open(data, 2, data.length - 2)) {
             assertThat(records.next(groups)).isEqualTo(Records.RECORD);
             // Placed from the region's start, 2; the image is where it lies in the array
             assertThat(records.start()).isEqualTo(3);
@@ -520,7 +520,7 @@ class TestXmlRecords {
     void aByteOrderMarkIsPassedOverAndTheRecordPlacedAfterIt() {
         final byte[] data = bytes("﻿<r>x</r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, fields(), true), data, 0, data.length, 1);
+        final List<Read> reads = readAll(readerOf(Route.ROOT, fields(), true), data, 0, data.length, 1);
 
         assertThat(reads).extracting(Read::answer, Read::start, Read::end)
                 .containsExactly(tuple(Records.RECORD, 3L, 11L));
@@ -530,7 +530,7 @@ class TestXmlRecords {
     void bytesThatAreNoUtf8AreUnreadableOnceWhereTheyLieAndThenTheEnd() {
         final byte[] data = {'<', 'r', '>', (byte) 0xC3, '(', '<', '/', 'r', '>'};
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, fields("x"), true), data, 0, data.length, 2);
+        final List<Read> reads = readAll(readerOf(Route.ROOT, fields("x"), true), data, 0, data.length, 2);
 
         assertThat(reads).extracting(Read::answer, Read::start).containsExactly(tuple(Records.UNREADABLE, 3L));
         assertThat(reads.get(0).problem()).isEqualTo("the XML cannot be read at byte 3 of its content (line 1, "
@@ -547,7 +547,7 @@ class TestXmlRecords {
         System.arraycopy(bytes("<e>x</e></r>"), 0, data, good.length, data.length - good.length);
         data[good.length + 3] = (byte) 0xFF;
 
-        final List<Read> reads = readAll(new XmlReader(Route.parse("e"), fields(), true), data, 0, data.length, 1);
+        final List<Read> reads = readAll(readerOf(Route.parse("e"), fields(), true), data, 0, data.length, 1);
 
         assertThat(reads).hasSize(2001);
         assertThat(reads.subList(0, 2000)).extracting(Read::answer).containsOnly(Records.RECORD);
@@ -684,7 +684,7 @@ class TestXmlRecords {
 
     @Test
     void eachOpenIsAReadingOfItsOwn() {
-        final XmlReader reader = new XmlReader(Route.parse("u[*]"), fields("@n"), true);
+        final XmlReader reader = readerOf(Route.parse("u[*]"), fields("@n"), true);
         final byte[] outer = bytes("<r><u n=\"a\"/><u n=\"b\"/></r>");
         final byte[] inner = bytes("<r><u n=\"x\"/></r>");
         final TypedValue[] groups = new TypedValue[2];
@@ -710,7 +710,7 @@ class TestXmlRecords {
     void aCharacterOutsideTheBasicPlaneIsCountedAsTheTwoJavaCountsAndTheFourBytesItIs() {
         final byte[] data = bytes("<r><e>😀</e><e>x</e></r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.parse("e[*]"), fields(), true), data, 0, data.length, 1);
+        final List<Read> reads = readAll(readerOf(Route.parse("e[*]"), fields(), true), data, 0, data.length, 1);
 
         assertThat(reads).extracting(Read::start, Read::end).containsExactly(tuple(3L, 3L + 3 + 4 + 4),
                 tuple(14L, 22L));
@@ -721,8 +721,8 @@ class TestXmlRecords {
     void aStreamReadForwardGivesARecordsBytesOnlyWhereTheTemplateReadsThem() {
         final byte[] data = bytes("<r><e>1</e><e>é</e></r>");
 
-        final List<Read> wanted = readStream(new XmlReader(Route.parse("e[*]"), fields(), true), forward(data), 1);
-        final List<Read> unwanted = readStream(new XmlReader(Route.parse("e[*]"), fields(), false), forward(data), 1);
+        final List<Read> wanted = readStream(readerOf(Route.parse("e[*]"), fields(), true), forward(data), 1);
+        final List<Read> unwanted = readStream(readerOf(Route.parse("e[*]"), fields(), false), forward(data), 1);
 
         assertThat(wanted).extracting(read -> read.image())
                 .containsExactly(TypedValue.of("<e>1</e>"), TypedValue.of("<e>é</e>"));
@@ -737,7 +737,7 @@ class TestXmlRecords {
         // for once it has read that far: never as an unreadable record
         final InputStream failing = new Trickle(new ByteArrayInputStream(bytes("<r><e>1</e><e>2</e></r>")), 12);
         final TypedValue[] groups = new TypedValue[1];
-        try (Records records = new XmlReader(Route.parse("e[*]"), fields(), true)
+        try (Records records = readerOf(Route.parse("e[*]"), fields(), true)
                 .open(TypedValue.Stream.over(StreamSource.forward(failing)))) {
 
             assertThatThrownBy(() -> {
@@ -753,7 +753,7 @@ class TestXmlRecords {
     @Test
     void aStreamWhoseSourceEndsShortOfItsLengthIsUnreadableAtItsEnd() {
         final String cut = "the content cannot be read: The stream's source ended %d bytes into it, short of its 60";
-        final XmlReader reader = new XmlReader(Route.ROOT, fields(), true);
+        final XmlReader reader = readerOf(Route.ROOT, fields(), true);
 
         final List<Read> between = readStream(reader, forward(bytes("<r>1</r>\n<r>2</r>")).slice(0, 60), 1);
         final List<Read> within = readStream(reader, forward(bytes("<r>1</r>\n<r>2")).slice(0, 60), 1);
@@ -771,7 +771,7 @@ class TestXmlRecords {
         // finds a fault in; and after a record, the character cut short following it: each is the
         // source's ending short, as held whole it is
         final String cut = "the content cannot be read: The stream's source ended %d bytes into it, short of its 60";
-        final XmlReader reader = new XmlReader(Route.ROOT, fields(), true);
+        final XmlReader reader = readerOf(Route.ROOT, fields(), true);
         final byte[] character = Arrays.copyOf(bytes("<r>é"), 4);
         final byte[] after = Arrays.copyOf(bytes("<r/>\né"), 6);
 
@@ -793,7 +793,7 @@ class TestXmlRecords {
         // reading closed before it is asked for a record never makes one
         final Opened refused = new Opened(bytes("<?xml version=\"9.9\"?><r/>"));
         final Opened unasked = new Opened(bytes("<r/>"));
-        final XmlReader reader = new XmlReader(Route.ROOT, fields(), true);
+        final XmlReader reader = readerOf(Route.ROOT, fields(), true);
 
         final List<Read> reads = readStream(reader, TypedValue.Stream.over(refused), 1);
         reader.open(TypedValue.Stream.over(unasked)).close();
@@ -808,7 +808,7 @@ class TestXmlRecords {
         // Its records and images are those of its text as UTF-8, counted in what was decoded,
         // whether the stream is held or read forward a byte at a time
         final String xml = "<r><e a=\"café\">naïve</e><e>1</e></r>";
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields("@a", "#text"), true);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields("@a", "#text"), true);
         final List<Object> utf8 = compared(readStream(reader, forward(bytes(xml)), 3));
 
         for (final Encoding encoding : List.of(Encoding.WINDOWS_1252, Encoding.UTF_16LE, Encoding.UTF_16BE)) {
@@ -826,7 +826,7 @@ class TestXmlRecords {
     void bytesThatAreNotTextInTheEncodingAreUnreadableAfterTheRecordsBeforeThem() {
         // 0x81 is no character in windows-1252: between records, and within one
         final String notText = "the content is not windows-1252 text: Input length = 1";
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields(), true);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields(), true);
 
         final List<Read> between = readStream(reader, windows1252("<r><e>1</e>", "<e>2</e></r>"), 1);
         final List<Read> within = readStream(reader, windows1252("<r><e>1</e><e>2", "</e></r>"), 1);
@@ -841,7 +841,7 @@ class TestXmlRecords {
     void aFaultBeforeBytesThatAreNotTextIsWoodstoxsOwnAndOneTheyCutShortIsTheirs() {
         // Woodstox reads ahead past the end tag it cannot match to the bytes that are not text: the
         // end tag is still what cannot be read; an entity their end cut short is theirs
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields(), true);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields(), true);
 
         final List<Read> before = readStream(reader, windows1252("<r><e>1</e><e>2</x><e>3</e></r>", ""), 1);
         final List<Read> cut = readStream(reader, windows1252("<r><e>1</e><e>&am", ""), 1);
@@ -858,7 +858,7 @@ class TestXmlRecords {
         // buffer of characters ends, some 110 of them, and bytes that are not text after it: the markup is open
         // where the characters handed over end, but they have not ended, so the fault is not
         // what their end cut short
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields(), true);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields(), true);
         for (int padding = 90; padding < 120; padding++) {
             final List<Read> reads = readStream(reader, windows1252("<r><p>" + "x".repeat(padding)
                                                                     + "</p><e a=\"1\" b c=\"2\"/></r>", ""), 1);
@@ -876,7 +876,7 @@ class TestXmlRecords {
         // whole before it was decoded as it was read,
         // and the record after them read: windows-1252's ASCII is ASCII's bytes
         final long padding = 300L << 20;
-        final List<Read> reads = readStream(new XmlReader(Route.parse("e"), fields(), false),
+        final List<Read> reads = readStream(readerOf(Route.parse("e"), fields(), false),
                 TypedValue.Stream.over(StreamSource.forward(new Padded(bytes("<r><pad>"), padding,
                         bytes("</pad><e>1</e></r>")))).in(Encoding.WINDOWS_1252), 1);
 
@@ -892,7 +892,7 @@ class TestXmlRecords {
             ahead.readNBytes(3);
         }
 
-        final List<Read> reads = readStream(new XmlReader(Route.ROOT, fields(), true),
+        final List<Read> reads = readStream(readerOf(Route.ROOT, fields(), true),
                 TypedValue.Stream.over(source).slice(2, StreamSource.UNKNOWN), 1);
 
         assertThat(reads).extracting(Read::answer).containsExactly(Records.UNREADABLE);
@@ -907,7 +907,7 @@ class TestXmlRecords {
         final byte[] head = bytes("<r><pad>");
         final byte[] tail = bytes("</pad><e>é</e></r>");
 
-        final List<Read> reads = readStream(new XmlReader(Route.parse("e"), fields("#text"), false),
+        final List<Read> reads = readStream(readerOf(Route.parse("e"), fields("#text"), false),
                 TypedValue.Stream.over(StreamSource.forward(new Padded(head, padding, tail))), 2);
 
         final long at = head.length + padding + bytes("</pad>").length;
@@ -921,7 +921,7 @@ class TestXmlRecords {
         // after what is longer than the limit, passed over, still has its own bytes. Each run of
         // text is shorter than the limit, which Woodstox counts a text passed over against a
         // buffer at a time, so that a limit this small would refuse one longer.
-        final XmlReader reader = new XmlReader(Route.parse("e"), fields(), true, 64);
+        final XmlReader reader = readerOf(Route.parse("e"), fields(), true, 64);
         final byte[] data = bytes("<r><pad>" + "x".repeat(50) + "<i/>" + "y".repeat(50) + "</pad><e>1</e></r>");
 
         final List<Read> reads = readStream(reader, TypedValue.Stream.over(StreamSource.forward(
@@ -933,7 +933,7 @@ class TestXmlRecords {
 
     @Test
     void aRecordWhoseBytesAreMoreThanTheLimitIsUnreadableReadForward() {
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields(), true, 64);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields(), true, 64);
         final byte[] data = bytes("<r><e>" + "<i/>".repeat(20) + "</e><e>2</e></r>");
 
         final List<Read> reads = readStream(reader, forward(data), 1);
@@ -948,7 +948,7 @@ class TestXmlRecords {
     void aRecordWhoseBytesAreMoreThanTheLimitIsNamedBeforeABadByteReadAheadOfIt() {
         // Woodstox and the reader read ahead of the record, to the byte that is no UTF-8 after it:
         // the record is still what cannot be read, and where it lies
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields(), true, 64);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields(), true, 64);
         final byte[] head = bytes("<r><e>" + "<i/>".repeat(20) + "</e><e>");
         final byte[] data = Arrays.copyOf(head, head.length + 9);
         data[head.length] = (byte) 0xFF;
@@ -963,7 +963,7 @@ class TestXmlRecords {
 
     @Test
     void aTextLongerThanTheLimitIsUnreadable() {
-        final XmlReader reader = new XmlReader(Route.parse("e[*]"), fields("#text"), false, 64);
+        final XmlReader reader = readerOf(Route.parse("e[*]"), fields("#text"), false, 64);
         final byte[] data = bytes("<r><e>" + "x".repeat(65) + "</e><e>2</e></r>");
 
         final List<Read> reads = readAll(reader, data, 0, data.length, 2);
@@ -982,9 +982,9 @@ class TestXmlRecords {
         final Projection textOfB = Projection.record(List.of("b"), Map.of("b", Projection.members(Map.of(
                 "#text", Projection.WHOLE))));
 
-        final List<Read> ofText = readAll(new XmlReader(Route.parse("e[*]"), fields("#text"), false, 64),
+        final List<Read> ofText = readAll(readerOf(Route.parse("e[*]"), fields("#text"), false, 64),
                 asText, 0, asText.length, 2);
-        final List<Read> ofValue = readAll(new XmlReader(Route.ROOT, textOfB, false, 64),
+        final List<Read> ofValue = readAll(readerOf(Route.ROOT, textOfB, false, 64),
                 asValue, 0, asValue.length, 2);
 
         assertThat(ofText).extracting(Read::answer).containsExactly(Records.UNREADABLE);
@@ -1017,7 +1017,7 @@ class TestXmlRecords {
         final String text = "x".repeat(40) + "<i/>" + "x".repeat(40);
         final byte[] data = bytes("<r><b><c>1</c>" + text + "</b></r>");
 
-        final List<Read> reads = readStream(new XmlReader(Route.ROOT, fields, false, 64), forward(data), 2);
+        final List<Read> reads = readStream(readerOf(Route.ROOT, fields, false, 64), forward(data), 2);
 
         assertThat(reads).extracting(Read::answer).containsExactly(Records.RECORD);
         assertThat(((TypedValue.Map) reads.getFirst().groups()[1]).get(TypedValue.of("c")))
@@ -1035,7 +1035,7 @@ class TestXmlRecords {
                                   + "<r><b>text</b></r>"
                                   + "<r><b><c>1</c><d/></b><b><c>2</c></b></r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, fields, true), data, 0, data.length, 2);
+        final List<Read> reads = readAll(readerOf(Route.ROOT, fields, true), data, 0, data.length, 2);
 
         final TypedValue.Map first = map("c", TypedValue.of("1"));
         first.put(TypedValue.of("@x"), TypedValue.of("1"));
@@ -1052,7 +1052,7 @@ class TestXmlRecords {
                 Map.of("b", Projection.members(Map.of("#text", Projection.WHOLE))));
         final byte[] data = bytes("<r><b x=\"1\"><c>1</c>tail</b></r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, fields, true), data, 0, data.length, 2);
+        final List<Read> reads = readAll(readerOf(Route.ROOT, fields, true), data, 0, data.length, 2);
 
         assertThat(reads.getFirst().groups()[1]).isEqualTo(map("#text", TypedValue.of("tail")));
     }
@@ -1062,7 +1062,7 @@ class TestXmlRecords {
         final Projection fields = Projection.record(List.of("a", "@n", "#text"), Map.of());
         final byte[] data = bytes("<r n=\"1\"><a>1</a>text</r>");
 
-        final List<Read> reads = readAll(new XmlReader(Route.ROOT, fields, true), data, 0, data.length, 4);
+        final List<Read> reads = readAll(readerOf(Route.ROOT, fields, true), data, 0, data.length, 4);
 
         assertThat(reads.getFirst().answer()).isEqualTo(Records.RECORD);
         assertThat(Arrays.copyOfRange(reads.getFirst().groups(), 1, 4)).containsOnlyNulls();
@@ -1073,10 +1073,10 @@ class TestXmlRecords {
         // The gate of design 51 step 3f: b/c read, b/big passed over; built whole, b/big is built.
         // Woodstox allocates a little for each buffer of text it passes over, a third of a byte an
         // element here, whatever is built: so the reading is measured against one building nothing
-        final XmlReader projected = new XmlReader(Route.ROOT, Projection.record(List.of("b"),
+        final XmlReader projected = readerOf(Route.ROOT, Projection.record(List.of("b"),
                 Map.of("b", Projection.members(Map.of("c", Projection.WHOLE)))), false);
-        final XmlReader whole = new XmlReader(Route.ROOT, fields("b"), false);
-        final XmlReader nothing = new XmlReader(Route.ROOT, Projection.record(List.of("b"), Map.of()), false);
+        final XmlReader whole = readerOf(Route.ROOT, fields("b"), false);
+        final XmlReader nothing = readerOf(Route.ROOT, Projection.record(List.of("b"), Map.of()), false);
         final byte[] small = withBigMember(1_000);
         final byte[] large = withBigMember(100_000);
         allocated(projected, small);
@@ -1112,6 +1112,17 @@ class TestXmlRecords {
     }
 
     // A record whose every field named is built whole
+    // A reader of one route, as a format makes it of one template's pick
+    private static XmlReader readerOf(final Route route, final Projection fields, final boolean image) {
+        return readerOf(route, fields, image, WholeStream.LIMIT);
+    }
+
+    // A reader of one route whose text and images are capped at a limit
+    private static XmlReader readerOf(final Route route, final Projection fields, final boolean image,
+                                      final int limit) {
+        return new XmlReader(List.of(new Pick(route, fields, image)), limit);
+    }
+
     private static Projection fields(final String... names) {
         return Projection.whole(List.of(names));
     }
@@ -1130,7 +1141,7 @@ class TestXmlRecords {
         System.arraycopy(head, 0, data, 0, head.length);
         data[head.length] = (byte) 0xE9;
         System.arraycopy(tail, 0, data, head.length + 1, tail.length);
-        final XmlReader reader = new XmlReader(Route.parse(route), fields(field), true);
+        final XmlReader reader = readerOf(Route.parse(route), fields(field), true);
         final List<Read> reads = readAll(reader, data, 0, data.length, 2);
         return reads.get(reads.size() - 1).problem();
     }
@@ -1175,7 +1186,7 @@ class TestXmlRecords {
 
     private static List<Read> readAll(final String xml, final Route route, final List<String> fields) {
         final byte[] data = bytes(xml);
-        return readAll(new XmlReader(route, Projection.whole(fields), true), data, 0, data.length, fields.size() + 1);
+        return readAll(readerOf(route, Projection.whole(fields), true), data, 0, data.length, fields.size() + 1);
     }
 
     private static List<Read> readAll(final XmlReader reader,

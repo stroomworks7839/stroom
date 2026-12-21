@@ -21,11 +21,10 @@ import java.util.List;
 
 /// The normalised, byte-level intermediate representation a pattern compiles to.
 ///
-/// In the full design this is two stages — an encoding-independent HIR of code points, lowered
-/// to a byte IR by the encoding compiler. This slice supports UTF-8 and ASCII only, where a
-/// character class *is* a byte set and a literal *is* a byte sequence, so the two
-/// stages coincide and are collapsed. The separation returns with the single-byte encoding
-/// families, which need a class to become an alternation of byte-range sequences.
+/// One stage, not the design's two (an encoding-independent HIR of code points, then a byte IR):
+/// the parser lowers each literal to the bytes of the encoding the pattern compiles for, and bakes
+/// each class's lead bytes and lengths in, through that encoding's [ByteForm], so everything
+/// after the parser is bytes and reads facts rather than re-deriving them.
 public sealed interface Hir {
 
     /// Matches the empty string.
@@ -33,7 +32,7 @@ public sealed interface Hir {
 
     }
 
-    /// An exact byte sequence — a literal, already UTF-8 encoded.
+    /// An exact byte sequence — a literal, already in the pattern's encoding.
     record Bytes(byte[] value, String label) implements Hir {
 
     }

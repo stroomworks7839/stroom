@@ -20,7 +20,7 @@ import stroom.shapeshifter.config.EngineVars;
 
 /// Which of a variable's values a reference means, compiled (design 30 phase 5).
 ///
-/// The authored [MatchIndex]'s fourth form reads the index out of *another
+/// The authored [stroom.shapeshifter.config.RefExpression.MatchIndex]'s fourth form reads the index out of *another
 /// variable* at run time — `$heading[matchCount()]` is how a column's name is read
 /// beside its value — and that variable was being found by name on every such reference. Here it
 /// is a [VarName], resolved when the reference compiled.

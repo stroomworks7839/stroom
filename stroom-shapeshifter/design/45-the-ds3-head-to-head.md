@@ -22,7 +22,7 @@ proving that is most of the work. Here it was already done:
 ## 2. Both sides end in the same serialiser
 
 DS3 emits SAX; shapeshifter writes bytes. Pairing those directly compares different amounts of
-work. `XmlByteSinkDs3GoldenTest` had already shown the way out: DS3's events through
+work. `TestXmlByteSinkDs3Golden` had already shown the way out: DS3's events through
 `SaxToSink` into `XmlByteSink` are **byte-identical to Stroom's goldens**. So the benchmark
 sends DS3 through that bridge and shapeshifter into the same sink, and the difference measured
 is the parse, the dispatch and the transformation — not the writing.

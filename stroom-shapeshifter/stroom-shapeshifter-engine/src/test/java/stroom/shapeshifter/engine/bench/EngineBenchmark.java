@@ -165,7 +165,7 @@ public class EngineBenchmark {
             // file would be a header and a sync marker per copy, which is not a container.
             // Blocks of a hundred records, sized from a sample to land just past the target as
             // the repeated rows do, so an op is the same volume here as everywhere else; the
-            // parity test (AvroAmplifiedTest) holds the engine to the library's reading.
+            // parity test (TestAvroAmplified) holds the engine to the library's reading.
             case "avro_users" -> {
                 project = ProjectReader.read(FixtureLedger.text("projects/avro_users/project.json"));
                 compiled = Shapeshifter.compile(project);
